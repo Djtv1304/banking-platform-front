@@ -8,6 +8,7 @@ import sys
 from copy import deepcopy
 from datetime import date, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -42,10 +43,17 @@ patch.setattr(settings, "get_settings", lambda: config)
 patch.setattr(db, "get_engine", sql_prohibido)
 
 from app.core.security import audit
+from app.modules.auth import agencias as auth_agencias
+from app.modules.auth import service as auth_service
+from app.modules.auth.agencias_schemas import AgenciaAsignada, ContextoAgencias
 from app.main import app
 from app.modules.catalogos import repository as catalogos
+from app.modules.catalogos import router as catalogos_router
 from app.modules.catalogos import service as catalogos_service
+from app.modules.clientes import habilitacion
 from app.modules.clientes import repository as clientes
+from app.modules.cuentas import service as cuentas_service
+from app.modules.productos import programacion, programacion_api
 from app.modules.productos import repository as productos
 from app.modules.productos import vinculos
 from tests.sesion import simular_sesion, usuario_con_roles
@@ -55,7 +63,19 @@ almacen = BdFalsa()
 eventos: list[audit.EventoAuditoria] = []
 patch.setattr(audit, "_persistir", eventos.append)
 simular_sesion(app, usuario_con_roles("ADMIN"))
+patch.setattr(
+    auth_service,
+    "refrescar",
+    lambda _cookie: SimpleNamespace(sellada_nueva="sesion-e2e"),
+)
 app.dependency_overrides[db.cooperativa] = lambda: MagicMock()
+# El borrador de laboratorio no tiene vigencias programadas ni solicitudes.
+patch.setattr(
+    programacion,
+    "historia",
+    lambda *_a, **_kw: {"condiciones": [], "cupos": [], "restricciones": []},
+)
+patch.setattr(programacion_api, "motor", lambda _base: MagicMock())
 
 TIPOS = [
     (1, "CUENTA_AHORRO", "Cuenta de ahorro", "Cuenta", "Ahorro"),
@@ -97,6 +117,7 @@ for nombre, funcion in {
     "producto_en_uso": lambda _c, i: i in almacen.en_uso,
     "eliminar_producto": lambda _c, i: almacen.productos.pop(i),
     "cuentas_cliente_para_elegibilidad": lambda *_a: [],
+    "restricciones_vigentes": lambda *_a: [],
     "tarjetas_cliente_para_elegibilidad": lambda *_a: [],
 }.items():
     patch.setattr(productos, nombre, funcion)
@@ -134,12 +155,24 @@ borrador = insertar(
 almacen.insertar_sub(None, borrador, "BOR001-MN", "Subproducto borrador", 0, 17)
 
 HOY = date(2026, 11, 16)
-nacimientos = {1: date(2010, 1, 1), 2: date(1990, 1, 1)}
+nacimientos = {1: date(2010, 1, 1), 2: date(1990, 1, 1), 3: date(2011, 1, 1)}
+patch.setattr(habilitacion, "requisitos_cliente", lambda *_a: ["ARCHIVOS_NO_EXIGIDOS"])
 patch.setattr(catalogos_service, "hoy", lambda: HOY)
 patch.setattr(
     catalogos,
-    "fecha_nacimiento_cliente",
-    lambda _c, i: (i in nacimientos, nacimientos.get(i)),
+    "perfil_cliente",
+    lambda _c, i: ("Natural", nacimientos[i]) if i in nacimientos else None,
+)
+
+patch.setattr(cuentas_service, "edad_mayoria", lambda _c, _fecha: 18)
+patch.setattr(
+    catalogos_router,
+    "relacion_vigente",
+    lambda _c, cliente, tipo, _fecha: (
+        {"IdRelacion": 1, "IdClienteRelacionado": 2}
+        if cliente == 1 and tipo == "Tutor"
+        else None
+    ),
 )
 
 
@@ -153,6 +186,7 @@ def elegibilidad(_c: Any, cliente: int, sub: int) -> dict[str, Any] | None:
         "fecha_nacimiento": nacimientos[cliente],
         "estado_cliente": "Activo",
         "id_subproducto": sub,
+        "codigo_sub_producto": s["codigo_sub_producto"],
         "tipo_permitido": s.get("tipo_cliente_permitido", "Ambos"),
         "edad_minima": s["edad_minima"],
         "edad_maxima": s["edad_maxima"],
@@ -276,6 +310,25 @@ patch.setattr(
 )
 
 
+agencia_lab = AgenciaAsignada(
+    id_agencia="001", codigo="LAB", estado="A", principal=True
+)
+patch.setattr(
+    auth_agencias,
+    "contexto_usuario",
+    lambda _actor: ContextoAgencias(
+        id_agencia=agencia_lab.id_agencia,
+        agencia_es_matriz=True,
+        id_agencia_principal=agencia_lab.id_agencia,
+        agencias_asignadas=[agencia_lab],
+        agencias_permitidas=[agencia_lab],
+        requiere_seleccion_agencia=False,
+        alcance_global=True,
+        acceso_todas_agencias=True,
+    ),
+)
+
+
 def consultar_clientes(_c: Any, **filtros: Any) -> tuple[list[dict[str, Any]], int]:
     filas = []
     for id_, nacimiento in nacimientos.items():
@@ -289,7 +342,7 @@ def consultar_clientes(_c: Any, **filtros: Any) -> tuple[list[dict[str, Any]], i
                 "tipo_documento": "C",
                 "tipo_cliente": "Natural",
                 "nombres": "Cliente ficticio",
-                "apellidos": "Menor" if id_ == 1 else "Adulto",
+                "apellidos": {1: "Menor", 2: "Adulto", 3: "Menor sin tutor"}[id_],
                 "fecha_nacimiento": nacimiento,
                 "codigo_pais_nacionalidad": "ECU",
                 "telefono_celular": "0990000000",
