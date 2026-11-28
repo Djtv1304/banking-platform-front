@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
+import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
 import { Badge, Button } from '@/shared/ui'
 import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
@@ -233,6 +234,8 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
         />}
         <FirmantesCliente key={id} id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
+        <VinculosPersonalesCliente key={`personales-${id}`} id={id} admiteConyuge={cliente.tipoCliente === 'Natural'}
+          editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
       </Seccion>}
 
       {verRiesgo && <Seccion id="riesgo-titulo">
