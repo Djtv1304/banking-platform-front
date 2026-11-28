@@ -91,7 +91,7 @@ export const agenciaSchema = z.object({
   estado: z.enum(['A', 'I', 'C']),
 })
 
-export const tipoProductoSchema = z.enum(['Cuenta', 'Tarjeta', 'Credito'])
+export const tipoProductoSchema = z.enum(['Cuenta', 'Tarjeta', 'Credito', 'Inversion'])
 
 export const tipoTarjetaSchema = z.enum(['Debito', 'Credito'])
 
@@ -174,6 +174,7 @@ export const sistemaAmortizacionSchema = z.object({
 export const tipoTasaSchema = z.enum([
   'CREDITO',
   'AHORRO',
+  'INVERSION',
   'TARJETA_COMPRA',
   'TARJETA_AVANCE',
   'TARJETA_DIFERIDO',
@@ -186,6 +187,7 @@ export type TipoTasa = z.infer<typeof tipoTasaSchema>
 export const ETIQUETA_TIPO_TASA: Record<TipoTasa, string> = {
   CREDITO: 'Crédito',
   AHORRO: 'Ahorro',
+  INVERSION: 'Inversión (plazo fijo)',
   TARJETA_COMPRA: 'Tarjeta · compras',
   TARJETA_AVANCE: 'Tarjeta · avances de efectivo',
   TARJETA_DIFERIDO: 'Tarjeta · diferidos',
@@ -268,6 +270,8 @@ export const catalogoAdministrableSchema = z.object({
   permiteEliminar: z.boolean().default(false),
   /** Crear o eliminar pide el código de confirmación de 4 caracteres */
   requiereConfirmacion: z.boolean().default(false),
+  /** productos: se administra en la pestaña de cada producto, no en Catálogos */
+  ambito: z.enum(['general', 'productos']).default('general'),
 })
 
 /** Una fila: `id` y `estado` (A/I) siempre; el resto según los campos del catálogo */
@@ -289,6 +293,10 @@ export const comisionSchema = z.object({
   valor: z.number(),
   nombreCanal: z.string(),
   descripcion: z.string(),
+  /** En crédito solo se vinculan recargos */
+  naturaleza: z.enum(['COMISION', 'RECARGO']).default('COMISION'),
+  /** Producto (grupo) al que pertenece; null = catálogo anterior, sirve a todos */
+  idGrupoProducto: z.number().nullish(),
 })
 
 export const seguroSchema = z.object({
@@ -298,6 +306,7 @@ export const seguroSchema = z.object({
   aseguradora: z.string().nullish(),
   tipoCalculo: z.enum(['Fijo', 'Porcentaje']),
   valor: z.number(),
+  idGrupoProducto: z.number().nullish(),
 })
 
 export type Comision = z.infer<typeof comisionSchema>

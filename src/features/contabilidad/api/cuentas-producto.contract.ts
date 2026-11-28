@@ -52,7 +52,13 @@ export type AsignacionCuenta = z.infer<typeof asignacionSchema>
 export const asignacionesTipoSchema = z.object({
   asignaciones: asignacionSchema.array(),
   productos: z
-    .object({ idProducto: z.number(), codigoProducto: z.string(), nombreProducto: z.string(), idTipoCredito: z.number().nullable() })
+    .object({
+      idProducto: z.number(),
+      codigoProducto: z.string(),
+      nombreProducto: z.string(),
+      idTipoCredito: z.number().nullable(),
+      segmentoCredito: z.string().nullish(),
+    })
     .array(),
   subproductos: z
     .object({ idSubProducto: z.number(), idProducto: z.number(), codigoSubProducto: z.string(), nombreSubProducto: z.string() })

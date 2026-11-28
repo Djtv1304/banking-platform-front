@@ -8,6 +8,7 @@ import {
   crearSubProducto,
   eliminarProducto,
   guardarVinculos,
+  listarGrupos,
   listarProductos,
   listarTiposProducto,
   obtenerFicha,
@@ -28,6 +29,11 @@ const CLAVE_CATALOGO = ['catalogos', 'productos'] as const
 
 export function useTiposProducto() {
   return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'tipos'], queryFn: listarTiposProducto })
+}
+
+/** Las pestañas de Productos; se refrescan al editar «Tipos de productos» */
+export function useGruposProducto() {
+  return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'grupos'], queryFn: listarGrupos })
 }
 
 export function useProductosAdmin() {
