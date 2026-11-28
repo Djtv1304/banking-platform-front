@@ -24,6 +24,28 @@ export async function programarValor(clave: string, entrada: EntradaValor) {
   if (status === 201) return { tipo: 'registrado' as const, ...validar(registradoSchema, data) }
   throw new ApiError('El servidor no confirmo el registro ni una solicitud de aprobacion.', status, 'respuesta_invalida')
 }
+export type ResultadoDestino =
+  | { idAgencia: string | null; tipo: 'registrado'; idParametroValor: number }
+  | { idAgencia: string | null; tipo: 'pendiente'; idSolicitud: number }
+  | { idAgencia: string | null; tipo: 'error'; error: unknown }
+
+/**
+ * El backend registra un valor por alcance (IdAgencia o global). Para varias agencias se envia
+ * una solicitud por destino, en orden, y se informa el resultado de cada una: un fallo no
+ * deshace las que ya se registraron.
+ */
+export async function programarEnAlcance(clave: string, valor: string, vigenciaDesde: string, destinos: (string | null)[]): Promise<ResultadoDestino[]> {
+  const resultados: ResultadoDestino[] = []
+  for (const idAgencia of destinos) {
+    try {
+      const r = await programarValor(clave, { valor, vigenciaDesde, idAgencia })
+      resultados.push(r.tipo === 'pendiente' ? { idAgencia, tipo: 'pendiente', idSolicitud: r.idSolicitud } : { idAgencia, tipo: 'registrado', idParametroValor: r.idParametroValor })
+    } catch (error) {
+      resultados.push({ idAgencia, tipo: 'error', error })
+    }
+  }
+  return resultados
+}
 export async function cancelarValor(clave: string, id: number, agencia: string | null) {
   await apiClient.delete(`${base}/${encodeURIComponent(clave)}/valores/${id}`, { params: agencia ? { idAgencia: agencia } : {} })
 }
