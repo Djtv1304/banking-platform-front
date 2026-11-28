@@ -11,3 +11,4 @@ export { FichaSubProductoPage } from '@/features/organizacion/pages/FichaSubProd
 
 export { NumeracionSubProductoPage } from '@/features/organizacion/pages/NumeracionSubProductoPage'
 export { ResumenNumeracion } from '@/features/organizacion/components/ResumenNumeracion'
+export { listarAgencias } from '@/features/organizacion/api/agencias.api'
