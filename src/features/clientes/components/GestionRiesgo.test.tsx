@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
-import type { Riesgo } from '@/features/clientes/api/riesgo'
+import { mensajeResultado } from '@/features/clientes/api/riesgo'
+import type { EstadoEvaluacion, Riesgo } from '@/features/clientes/api/riesgo'
 
 const mockQueryState = vi.hoisted(() => ({
   data: [] as Riesgo[],
@@ -9,13 +10,16 @@ const mockQueryState = vi.hoisted(() => ({
   isError: false,
   isSuccess: true,
 }))
+const mockEstado = vi.hoisted(() => ({ data: { puedeEvaluar: true, motivo: 'PRIMERA_EVALUACION' } as EstadoEvaluacion, isError: false }))
+const mockTipos = vi.hoisted(() => ({ data: [{ idTipoAntecedente: 3, nombre: 'Lavado de activos' }, { idTipoAntecedente: 5, nombre: 'Narcotráfico' }] }))
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/features/clientes/components/DialogoFicha', () => ({
   DialogoFicha: ({ children }: { children: React.ReactNode }) => children,
 }))
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => mockQueryState,
+  useQuery: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+    queryKey.at(-1) === 'estado' ? mockEstado : queryKey[0] === 'catalogos' ? mockTipos : mockQueryState,
   useMutation: () => ({ isPending: false, error: null, reset: vi.fn(), mutateAsync: vi.fn() }),
   useQueryClient: () => ({ invalidateQueries: vi.fn() }),
 }))
@@ -39,6 +43,7 @@ const evaluacionBase: Riesgo = {
   esPEP: false,
   tieneAntecedentes: false,
   idTipoAntecedente: null,
+  antecedentes: [],
   resultadoEvaluacion: 'Aprobado',
   observaciones: 'Evaluación inicial satisfactoria.',
   esVigente: true,
@@ -47,6 +52,44 @@ const evaluacionBase: Riesgo = {
 }
 
 describe('GestionRiesgo', () => {
+  it('E5-06: la primera vez ofrece evaluar; ya evaluado solo deja solicitar reevaluación', () => {
+    mockQueryState.data = [evaluacionBase]
+    mockEstado.data = { puedeEvaluar: true, motivo: 'PRIMERA_EVALUACION' }
+    let html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" />)
+    expect(html).toContain('Evaluar riesgo')
+    expect(html).not.toContain('Solicitar reevaluación')
+
+    mockEstado.data = { puedeEvaluar: false, motivo: 'REQUIERE_REEVALUACION' }
+    html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" />)
+    expect(html).toContain('Solicitar reevaluación')
+    expect(html).not.toContain('Evaluar riesgo')
+
+    mockEstado.data = { puedeEvaluar: true, motivo: 'REEVALUACION_AUTORIZADA', idApertura: 4 }
+    html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" />)
+    expect(html).toContain('Realizar reevaluación')
+  })
+
+  it('un cliente eliminado no ofrece evaluar ni reevaluar', () => {
+    mockEstado.data = { puedeEvaluar: true, motivo: 'PRIMERA_EVALUACION' }
+    const html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" estado="Eliminado" />)
+    expect(html).not.toContain('Evaluar riesgo')
+    expect(html).not.toContain('Solicitar reevaluación')
+  })
+
+  it('en el historial nombra todos los antecedentes marcados', () => {
+    mockQueryState.data = [{ ...evaluacionBase, resultadoEvaluacion: 'Rechazado', tieneAntecedentes: true, idTipoAntecedente: 3, antecedentes: [3, 5] }]
+    const html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" mostrarHistorialInicial />)
+    expect(html).toContain('Lavado de activos, Narcotráfico')
+  })
+
+  it.each([
+    ['Aprobado', 'puede registrarse'],
+    ['Observado', 'no puede registrarse por ahora'],
+    ['Rechazado', 'no puede registrarse'],
+  ] as const)('el resultado %s se informa al enviar', (resultadoEvaluacion, texto) => {
+    expect(mensajeResultado({ resultadoEvaluacion, estadoCliente: 'Activo' })).toContain(texto)
+  })
+
   it('muestra la evaluación vigente con validez "Vigente hasta dd/mm/aaaa"', () => {
     mockQueryState.data = [{ ...evaluacionBase, vigenteHasta: '2027-12-31' }]
     const html = renderToStaticMarkup(<GestionRiesgo id={42} nombre="Ana Torres" />)

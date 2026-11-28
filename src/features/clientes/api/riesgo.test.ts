@@ -3,17 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
 import {
   accesoRiesgo,
+  consultarEstadoEvaluacion,
   fechaRiesgoVisible,
   formatearFechaVigencia,
   listarRiesgos,
   listarTiposAntecedente,
   registrarEvaluacion,
   riesgoCreateSchema,
+  solicitarReevaluacion,
   validezEvaluacion,
 } from '@/features/clientes/api/riesgo'
 
-const entrada = { nivelRiesgoLAFT: 'Bajo' as const, esPEP: false, resultadoEvaluacion: 'Aprobado' as const, tieneAntecedentes: false, idTipoAntecedente: null, observaciones: 'Revisión ficticia' }
-const evaluacion = { ...entrada, idEvaluacion: 1, idCliente: 1043, fechaEvaluacion: '2026-11-11T12:00:00Z', evaluador: 1, esVigente: true, vigenteHasta: '2027-11-11', idSolicitud: null }
+const entrada = { esPEP: false, antecedentes: [] as number[], observaciones: 'Revisión ficticia' }
+const evaluacion = { nivelRiesgoLAFT: 'Bajo' as const, esPEP: false, resultadoEvaluacion: 'Aprobado' as const, tieneAntecedentes: false, idTipoAntecedente: null, antecedentes: [] as number[], observaciones: 'Revisión ficticia', idEvaluacion: 1, idCliente: 1043, fechaEvaluacion: '2026-11-11T12:00:00Z', evaluador: 1, esVigente: true, vigenteHasta: '2027-11-11', idSolicitud: null }
 const respuesta = (data: unknown, status = 200) => ({ data, status, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() } })
 afterEach(() => vi.restoreAllMocks())
 
@@ -31,13 +33,15 @@ describe('C-08 contrato y permisos', () => {
     expect(accesoRiesgo(['CAJERO'])).toEqual({ registro: false, historial: false })
     expect(accesoRiesgo([])).toEqual({ registro: false, historial: false })
   })
-  it('exige un tipo cuando hay antecedentes y rechaza un tipo sin antecedentes', () => {
-    expect(riesgoCreateSchema.safeParse({ ...entrada, tieneAntecedentes: true }).success).toBe(false)
-    expect(riesgoCreateSchema.safeParse({ ...entrada, idTipoAntecedente: 2 }).success).toBe(false)
-    expect(riesgoCreateSchema.safeParse({ ...entrada, tieneAntecedentes: true, idTipoAntecedente: 2 }).success).toBe(true)
+  it('E5-06: declara varios antecedentes sin repetir y nunca envía nivel ni resultado', () => {
+    expect(riesgoCreateSchema.safeParse({ ...entrada, antecedentes: [2, 5, 9] }).success).toBe(true)
+    expect(riesgoCreateSchema.safeParse({ ...entrada, antecedentes: [2, 2] }).success).toBe(false)
+    expect(riesgoCreateSchema.safeParse({ ...entrada, antecedentes: [0] }).success).toBe(false)
+    const enviado = riesgoCreateSchema.parse({ ...entrada, nivelRiesgoLAFT: 'Bajo', resultadoEvaluacion: 'Aprobado' })
+    expect(enviado).toEqual(entrada)
   })
-  it('acepta decisiones explícitas y limita observaciones al contrato', () => {
-    expect(riesgoCreateSchema.safeParse({ ...entrada, nivelRiesgoLAFT: '' }).success).toBe(false)
+  it('exige declarar si es PEP y limita observaciones al contrato', () => {
+    expect(riesgoCreateSchema.safeParse({ antecedentes: [], observaciones: null }).success).toBe(false)
     expect(riesgoCreateSchema.safeParse({ ...entrada, observaciones: 'a'.repeat(251) }).success).toBe(false)
     expect(riesgoCreateSchema.parse({ ...entrada, observaciones: '  Sustento  ' }).observaciones).toBe('Sustento')
   })
@@ -77,9 +81,9 @@ describe('C-08 transporte', () => {
   })
   it('procesa respuesta 202 que requiere aprobación con solicitud', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta({ idSolicitud: 402, estado: 'Pendiente', requiereAprobacion: true }, 202))
-    const res = await registrarEvaluacion(1043, { ...entrada, nivelRiesgoLAFT: 'Alto' })
+    const res = await registrarEvaluacion(1043, { ...entrada, esPEP: true })
     expect(res).toEqual({ tipo: 'solicitud', idSolicitud: 402 })
-    expect(post).toHaveBeenCalledWith('/api/v1/clientes/1043/evaluaciones-riesgo', { ...entrada, nivelRiesgoLAFT: 'Alto' })
+    expect(post).toHaveBeenCalledWith('/api/v1/clientes/1043/evaluaciones-riesgo', { ...entrada, esPEP: true })
   })
   it('rechaza respuesta 202 mal formada con respuesta_invalida', async () => {
     vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta({ idSolicitud: 'invalido' }, 202))
@@ -103,6 +107,15 @@ describe('C-08 transporte', () => {
     await expect(registrarEvaluacion(1043, entrada)).rejects.toMatchObject({ code: 'respuesta_invalida' })
     await expect(registrarEvaluacion(1043, entrada)).rejects.toThrow('Fallo')
     expect(post).toHaveBeenCalledTimes(2)
+  })
+  it('E5-06: consulta si puede evaluar y pide la reevaluación con motivo', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta({ puedeEvaluar: false, motivo: 'REQUIERE_REEVALUACION' }))
+    expect(await consultarEstadoEvaluacion(1043)).toEqual({ puedeEvaluar: false, motivo: 'REQUIERE_REEVALUACION' })
+    expect(get).toHaveBeenCalledWith('/api/v1/clientes/1043/evaluaciones-riesgo/estado', { signal: undefined })
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta({ idSolicitud: 77, estado: 'Pendiente', requiereAprobacion: true }, 202))
+    expect(await solicitarReevaluacion(1043, '  Nueva información del cliente  ')).toBe(77)
+    expect(post).toHaveBeenCalledWith('/api/v1/clientes/1043/evaluaciones-riesgo/reevaluaciones', { motivo: 'Nueva información del cliente' })
+    await expect(solicitarReevaluacion(1043, 'corto')).rejects.toBeDefined()
   })
   it('lee CAT-04 y conserva la advertencia de vinculación', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta([{ idTipoAntecedente: 2, nombre: 'Prueba', categoria: 'Critico', puedeImpedirVinculacion: true }]))

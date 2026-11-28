@@ -54,12 +54,27 @@ function readFieldErrors(errors: unknown): ApiFieldError[] {
   })
 }
 
+/**
+ * Una descarga pedida con `responseType: 'text'` (CSV) recibe el ProblemDetails del error como
+ * texto: se interpreta como JSON para conservar el mensaje y el código reales del backend.
+ */
+function leerCuerpo(data: unknown): ApiErrorBody | undefined {
+  if (typeof data !== 'string') return (data ?? undefined) as ApiErrorBody | undefined
+  try {
+    const valor: unknown = JSON.parse(data)
+    return typeof valor === 'object' && valor !== null ? (valor as ApiErrorBody) : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export function toApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error
   if (!isAxiosError<ApiErrorBody>(error)) return new ApiError(DEFAULT_MESSAGE, null, 'unknown')
   if (!error.response) return new ApiError(NETWORK_MESSAGE, null, 'network_error')
 
-  const { status, data, headers } = error.response
+  const { status, headers } = error.response
+  const data = leerCuerpo(error.response.data)
   const detail = data?.detail
   const code = data?.codigo ?? data?.code ?? `http_${status}`
   const fields = readFieldErrors(data?.errors)

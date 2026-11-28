@@ -5,21 +5,33 @@ import { hasPermission, PERMISOS } from '@/shared/lib'
 export const NIVELES_LAFT = ['Bajo', 'Medio', 'Alto'] as const
 export const RESULTADOS_RIESGO = ['Aprobado', 'Observado', 'Rechazado'] as const
 
+export const MAX_ANTECEDENTES = 30
+
+/**
+ * E5-06 · Lo que declara el personal: si es PEP y TODOS los antecedentes encontrados.
+ * El nivel LAFT y el resultado los calcula el backend; el formulario no puede elegirlos.
+ */
 export const riesgoCreateSchema = z.object({
-  nivelRiesgoLAFT: z.enum(NIVELES_LAFT, { error: 'Selecciona el nivel de riesgo.' }),
+  esPEP: z.boolean({ error: 'Indica si es una persona expuesta políticamente.' }),
+  antecedentes: z.array(z.number().int().positive()).max(MAX_ANTECEDENTES)
+    .refine((ids) => new Set(ids).size === ids.length, 'Cada antecedente se marca una sola vez.'),
+  observaciones: z.string().trim().max(250, 'Usa hasta 250 caracteres.').nullable(),
+})
+
+/** Resultado calculado por el backend */
+const riesgoDatosSchema = z.object({
+  nivelRiesgoLAFT: z.enum(NIVELES_LAFT),
   esPEP: z.boolean(),
-  resultadoEvaluacion: z.enum(RESULTADOS_RIESGO, { error: 'Selecciona el resultado.' }),
+  resultadoEvaluacion: z.enum(RESULTADOS_RIESGO),
   tieneAntecedentes: z.boolean(),
   idTipoAntecedente: z.number().int().positive().nullable(),
-  observaciones: z.string().trim().max(250, 'Usa hasta 250 caracteres.').nullable(),
-}).superRefine((datos, contexto) => {
-  if (datos.tieneAntecedentes !== (datos.idTipoAntecedente !== null)) {
-    contexto.addIssue({ code: 'custom', path: ['idTipoAntecedente'], message: 'Selecciona un tipo solo cuando existan antecedentes.' })
-  }
+  /** Todos los antecedentes marcados (vacío en evaluaciones anteriores a E5-06) */
+  antecedentes: z.array(z.number().int().positive()).default([]),
+  observaciones: z.string().nullable(),
 })
 
 export const riesgoSchema = z.object({
-  ...riesgoCreateSchema.shape,
+  ...riesgoDatosSchema.shape,
   idEvaluacion: z.number().int().positive(),
   idCliente: z.number().int().positive(),
   fechaEvaluacion: z.iso.datetime({ offset: true }).or(z.iso.datetime({ local: true })),
@@ -38,6 +50,18 @@ export const tipoAntecedenteSchema = z.object({
   puedeImpedirVinculacion: z.boolean(),
 })
 
+/** E5-06 · Si se puede evaluar ahora: la primera vez o con una reevaluación autorizada */
+export const estadoEvaluacionSchema = z.object({
+  puedeEvaluar: z.boolean(),
+  motivo: z.enum(['PRIMERA_EVALUACION', 'REEVALUACION_AUTORIZADA', 'REQUIERE_REEVALUACION']),
+  idApertura: z.number().int().positive().nullable().optional(),
+})
+export type EstadoEvaluacion = z.infer<typeof estadoEvaluacionSchema>
+
+export const reevaluacionSchema = z.object({
+  motivo: z.string().trim().min(10, 'Explica el motivo (10 caracteres o más).').max(300, 'Usa hasta 300 caracteres.'),
+})
+
 export type RiesgoCreate = z.infer<typeof riesgoCreateSchema>
 export type Riesgo = z.infer<typeof riesgoSchema>
 export type RiesgoRegistrado = z.infer<typeof registradoSchema>
@@ -48,6 +72,8 @@ export type ResultadoEvaluacionRiesgo =
   | { tipo: 'solicitud'; idSolicitud: number }
 
 export const riesgoKey = (id: number) => ['clientes', 'riesgo', id] as const
+/** Cuelga de riesgoKey: invalidar el historial también relee el estado */
+export const estadoRiesgoKey = (id: number) => [...riesgoKey(id), 'estado'] as const
 const endpoint = (id: number) => `/api/v1/clientes/${id}/evaluaciones-riesgo`
 
 function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
@@ -80,6 +106,18 @@ export async function registrarEvaluacion(id: number, entrada: RiesgoCreate): Pr
   return { tipo: 'registrada', evaluacion }
 }
 
+
+export async function consultarEstadoEvaluacion(id: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(`${endpoint(id)}/estado`, { signal })
+  return validar(estadoEvaluacionSchema, data, status)
+}
+
+/** E5-06 · Pide reabrir la evaluación; la autoriza un supervisor o administrador (202) */
+export async function solicitarReevaluacion(id: number, motivo: string) {
+  const body = reevaluacionSchema.parse({ motivo })
+  const { data, status } = await apiClient.post<unknown>(`${endpoint(id)}/reevaluaciones`, body)
+  return validar(aceptadaSchema, data, status).idSolicitud
+}
 
 export async function listarTiposAntecedente(signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-antecedente', { signal })
@@ -120,4 +158,16 @@ export function formatearFechaVigencia(fecha: string | null | undefined): string
   if (partes.length !== 3) return fecha
   const [año, mes, dia] = partes
   return `${dia}/${mes}/${año}`
+}
+
+/** Lo que significa el resultado calculado para el registro del cliente */
+export function mensajeResultado(evaluacion: Pick<RiesgoRegistrado, 'resultadoEvaluacion' | 'estadoCliente'>) {
+  switch (evaluacion.resultadoEvaluacion) {
+    case 'Aprobado':
+      return `Resultado: Aprobado. El cliente puede registrarse (estado ${evaluacion.estadoCliente}).`
+    case 'Observado':
+      return `Resultado: Observado. El cliente no puede registrarse por ahora (estado ${evaluacion.estadoCliente}).`
+    case 'Rechazado':
+      return `Resultado: Rechazado. El cliente no puede registrarse (estado ${evaluacion.estadoCliente}).`
+  }
 }

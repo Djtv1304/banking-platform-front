@@ -1,8 +1,8 @@
 import { DocumentosCliente } from '@/features/clientes/components/DocumentosCliente'
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Tabs } from 'radix-ui'
-import { ArrowLeft, CircleAlert, LoaderCircle, UserRoundX } from 'lucide-react'
+import { ArrowLeft, CircleAlert, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
 
 import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
@@ -11,7 +11,9 @@ import { TutorCliente } from '@/features/clientes/components/TutorCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
 import { Badge, Button } from '@/shared/ui'
 import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
-import { GestionCliente } from '@/features/clientes/components/GestionCliente'
+import { GestionCliente, type AccionesClienteHandle } from '@/features/clientes/components/GestionCliente'
+import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
+import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
@@ -131,6 +133,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const agencia = agencias.data.find((item) => item.idAgencia === cliente.idAgenciaRegistro)
   const id = cliente.idCliente
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
+  const acciones = useRef<AccionesClienteHandle>(null)
+  const permitidos = useAccionesCliente(cliente)
+  const botonEditar = (texto: string) => permitidos.edicion && (
+    <Button type="button" variant="outline" className="self-start" onClick={() => acciones.current?.abrir('edicion')}>
+      <Pencil aria-hidden /> {texto}
+    </Button>
+  )
   const secciones = [
     { id: 'ficha-identidad', titulo: 'Identidad' },
     ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: 'Documentos' }] : []),
@@ -145,7 +154,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
   return (
     <div className="flex flex-col gap-6">
-      <GestionCliente key={id} cliente={cliente}>
+      <GestionCliente key={id} cliente={cliente} ref={acciones}>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1 className="text-3xl leading-tight font-bold tracking-tight break-words text-heading sm:text-[40px]">{nombreVisible(cliente)}</h1>
           <Badge variant={varianteEstado(cliente.estado)}>{cliente.estado}</Badge>
@@ -180,6 +189,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             {cliente.idAgenciaRegistro ? `${cliente.idAgenciaRegistro}${agencia ? ` · ${agencia.nombre}` : ''}` : 'Sin agencia registrada'}
           </Dato>
         </dl>
+        {botonEditar('Editar datos de identidad')}
       </Seccion>
 
       {verDocumentos && (
@@ -190,9 +200,11 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       <Seccion id="ficha-contacto" titulo="Contacto" conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
-          <Dato etiqueta="Correo electrónico">
-            <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo" />
-          </Dato>
+          {!permitidos.correos && (
+            <Dato etiqueta="Correo electrónico">
+              <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo" />
+            </Dato>
+          )}
           <Dato etiqueta="Celular">
             <CampoEnmascarado idCliente={id} campo="telefonoCelular" valor={cliente.telefonoCelular} etiqueta="el celular" />
           </Dato>
@@ -202,6 +214,8 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             </Dato>
           )}
         </dl>
+        {botonEditar('Editar teléfonos y correo principal')}
+        {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos} />}
       </Seccion>
 
       {verDirecciones && (
