@@ -14,6 +14,7 @@ import {
   DialogTitle,
   Input,
 } from '@/shared/ui'
+import { useRedes, useRegistrosCatalogo } from '@/features/catalogos'
 import type { ProductoAdmin } from '@/features/organizacion/api/productos.contract'
 import { CampoAgencia as Campo, inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { useCrearSubProducto } from '@/features/organizacion/hooks/useProductosAdmin'
@@ -61,20 +62,26 @@ function Formulario({
   onGuardado: (mensaje: string) => void
 }) {
   const crear = useCrearSubProducto()
+  const esTarjeta = producto.tipoProducto === 'Tarjeta'
+  // Sin tipo de tarjeta propio (catálogo anterior), el código lleva el prefijo TDB/TCR
+  const exigirPrefijo = esTarjeta && !producto.tipoTarjeta
+  const redes = useRedes()
+  const bines = useRegistrosCatalogo(esTarjeta ? 'bines' : null)
+  const codigoRed = redes.data.find((r) => r.idRed === producto.idRed)?.codigoRed
+  const binesDeLaRed = (bines.data ?? []).filter((b) => b.estado === 'A' && b.red === codigoRed)
   const {
     register,
     handleSubmit,
     setError,
     formState: { errors },
   } = useForm<SubProductoFormInput, unknown, SubProductoFormData>({
-    resolver: zodResolver(subProductoFormSchema(producto.tipoProducto)),
+    resolver: zodResolver(subProductoFormSchema(producto.tipoProducto, exigirPrefijo)),
     defaultValues: { codigoSubProducto: '', nombreSubProducto: '' },
   })
   const error = crear.error ? toApiError(crear.error) : null
-  const ayuda =
-    producto.tipoProducto === 'Tarjeta'
-      ? 'Empieza por TDB (débito) o TCR (crédito). Ej.: TDB002-VS.'
-      : `De 3 a 15 letras, números o guiones. Ej.: ${producto.codigoProducto}-PN.`
+  const ayuda = exigirPrefijo
+    ? 'Empieza por TDB (débito) o TCR (crédito). Ej.: TDB002-VS.'
+    : 'De 3 a 15 letras, números o guiones. Ej.: CDA, TVDB, CRHP.'
 
   const guardar = (datos: SubProductoFormData) =>
     crear.mutate(
@@ -86,12 +93,13 @@ function Formulario({
           if (apiError.code === 'CODIGO_DUPLICADO' || apiError.code === 'CODIGO_TARJETA_INVALIDO') {
             setError('codigoSubProducto', { message: mensajeErrorProducto(apiError) })
           }
+          if (apiError.code === 'BIN_NO_APLICA') setError('idBin', { message: mensajeErrorProducto(apiError) })
         },
       },
     )
 
   const general =
-    error && error.code !== 'CODIGO_DUPLICADO' && error.code !== 'CODIGO_TARJETA_INVALIDO' ? mensajeErrorProducto(error) : null
+    error && !['CODIGO_DUPLICADO', 'CODIGO_TARJETA_INVALIDO', 'BIN_NO_APLICA'].includes(error.code) ? mensajeErrorProducto(error) : null
 
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
@@ -115,6 +123,23 @@ function Formulario({
           {...register('nombreSubProducto')}
         />
       </Campo>
+      {esTarjeta && (
+        <Campo id="sub-bin" label={`BIN (${producto.nombreRed ?? 'red del producto'})`} error={errors.idBin?.message} ayuda="Créalo con el botón BIN de la pestaña Tarjetas si aún no existe.">
+          <select
+            id="sub-bin"
+            className={inputClassName}
+            {...register('idBin', { setValueAs: (v: string) => (v === '' ? undefined : Number(v)) })}
+            aria-invalid={!!errors.idBin}
+          >
+            <option value="">{bines.isPending ? 'Cargando…' : 'Elige el BIN'}</option>
+            {binesDeLaRed.map((b) => (
+              <option key={b.id} value={b.id}>
+                {String(b.codigo)}
+              </option>
+            ))}
+          </select>
+        </Campo>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         {(['edadMinima', 'edadMaxima', 'idSubProductoRequerido', 'maximoPorCliente'] as const).map((campo) => (
           <Campo key={campo} id={`sub-${campo}`} label={{ edadMinima: 'Edad mínima', edadMaxima: 'Edad máxima', idSubProductoRequerido: 'ID del subproducto requerido', maximoPorCliente: 'Máximo por cliente' }[campo]} error={errors[campo]?.message}>

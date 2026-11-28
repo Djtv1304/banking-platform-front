@@ -33,12 +33,14 @@ interface EditarRegistroDialogProps {
   registro: RegistroCatalogo | null
   /** alta: registro nuevo con `camposAlta` */
   modo?: 'edicion' | 'alta'
+  /** Alta: campos que ya vienen en `registro` (p. ej. el producto de la pestaña) y no se preguntan */
+  fijos?: readonly string[]
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }
 
 /** Alta o edición de una fila (solo ADMIN). Los campos de solo lectura se muestran sin control */
-export function EditarRegistroDialog({ catalogo, registro, modo = 'edicion', onCerrar, onGuardado }: EditarRegistroDialogProps) {
+export function EditarRegistroDialog({ catalogo, registro, modo = 'edicion', fijos = [], onCerrar, onGuardado }: EditarRegistroDialogProps) {
   const alta = modo === 'alta'
   return (
     <Dialog open={registro !== null} onOpenChange={(a) => !a && onCerrar()}>
@@ -57,6 +59,7 @@ export function EditarRegistroDialog({ catalogo, registro, modo = 'edicion', onC
             catalogo={catalogo}
             registro={registro}
             alta={alta}
+            fijos={fijos}
             onCancelar={onCerrar}
             onGuardado={onGuardado}
           />
@@ -70,12 +73,14 @@ function Formulario({
   catalogo,
   registro,
   alta,
+  fijos,
   onCancelar,
   onGuardado,
 }: {
   catalogo: CatalogoAdministrable
   registro: RegistroCatalogo
   alta: boolean
+  fijos: readonly string[]
   onCancelar: () => void
   onGuardado: (mensaje: string) => void
 }) {
@@ -127,7 +132,7 @@ function Formulario({
     <form onSubmit={guardar} noValidate className="flex flex-col gap-5">
       {campos.map((campo) => {
         const id = `reg-${campo.nombre}`
-        if (!campo.editable) {
+        if (!campo.editable || (alta && fijos.includes(campo.nombre))) {
           return (
             <div key={campo.nombre} className="flex flex-col gap-1">
               <span className="text-sm font-semibold text-heading">{campo.etiqueta}</span>

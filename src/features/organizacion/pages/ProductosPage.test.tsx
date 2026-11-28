@@ -7,7 +7,13 @@ import { DetalleProductoPage } from '@/features/organizacion/pages/DetalleProduc
 import { ProductosPage } from '@/features/organizacion/pages/ProductosPage'
 import type { ProductoAdmin } from '@/features/organizacion/api/productos.contract'
 
-const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], permisos: ['productosEditar', 'productosExportar'], data: [] as unknown[] }))
+const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], permisos: ['productosEditar', 'productosExportar'], data: [] as unknown[], grupo: null as string | null }))
+const GRUPOS = vi.hoisted(() => [
+  { idGrupoProducto: 1, codigo: 'CTA', nombre: 'Cuentas', naturaleza: 'Cuenta', descripcion: 'Cuentas de ahorro y corrientes.', orden: 10, estado: 'A' },
+  { idGrupoProducto: 2, codigo: 'TAR', nombre: 'Tarjetas', naturaleza: 'Tarjeta', descripcion: null, orden: 20, estado: 'A' },
+  { idGrupoProducto: 3, codigo: 'CRE', nombre: 'Créditos', naturaleza: 'Credito', descripcion: null, orden: 30, estado: 'A' },
+  { idGrupoProducto: 4, codigo: 'INV', nombre: 'Inversiones', naturaleza: 'Inversion', descripcion: null, orden: 40, estado: 'A' },
+])
 vi.mock('@/features/auth', async () => {
   const { hasPermission, PERMISOS } = await import('@/shared/lib')
   return {
@@ -21,9 +27,17 @@ vi.mock('react-router', () => ({
   Link: ({ children, to, ...props }: ComponentProps<'a'> & { to: string }) => <a href={to} {...props}>{children}</a>,
   useParams: () => ({ idProducto: '1' }),
   useNavigate: () => vi.fn(),
+  useSearchParams: () => [new URLSearchParams(estado.grupo ? { grupo: estado.grupo } : {}), vi.fn()],
+}))
+vi.mock('@/features/catalogos', () => ({ CatalogoProducto: () => null }))
+vi.mock('@/features/organizacion/components/CatalogosGrupo', () => ({
+  CatalogosGrupo: ({ grupo }: { grupo: { naturaleza: string } }) => (
+    <div data-catalogos={grupo.naturaleza}>{grupo.naturaleza === 'Credito' ? 'Recargos' : 'Comisiones y recargos'}</div>
+  ),
 }))
 vi.mock('@/features/organizacion/hooks/useProductosAdmin', () => ({
   useTiposProducto: () => ({ data: [] }),
+  useGruposProducto: () => ({ data: GRUPOS, isPending: false, isError: false, error: null }),
   useProductosAdmin: () => ({ data: estado.data, isPending: false, isError: false, error: null }),
   useProductoAdmin: () => ({ data: estado.data[0], isPending: false, isError: false, error: null }),
   useActualizarProducto: () => ({ isPending: false, mutate: vi.fn() }),
@@ -43,6 +57,11 @@ vi.mock('@/shared/ui', () => ({
   Input: (props: ComponentProps<'input'>) => <input {...props} />,
   Aviso: ({ children }: ComponentProps<'div'>) => <div>{children}</div>,
   Cargando: ({ texto }: { texto: string }) => <div>{texto}</div>,
+  Dialog: () => null,
+  DialogContent: () => null,
+  DialogDescription: () => null,
+  DialogHeader: () => null,
+  DialogTitle: () => null,
 }))
 
 const AHORRO: ProductoAdmin = {
@@ -59,6 +78,9 @@ const AHORRO: ProductoAdmin = {
   nombreRed: null,
   permiteOperacionesPresenciales: true,
   estado: 'A',
+  idGrupoProducto: 1,
+  codigoGrupo: 'CTA',
+  nombreGrupo: 'Cuentas',
   subproductos: [
     { idSubProducto: 1, idProducto: 1, codigoSubProducto: 'AHO001-PN', nombreSubProducto: 'Persona natural', estado: 'A', fechaRegistro: '2026-11-15T10:00:00', tipoTarjeta: null },
   ],
@@ -75,6 +97,10 @@ const CONSUMO: ProductoAdmin = {
   montoAperturaMinimo: null,
   idTipoCredito: 1,
   nombreTipoCredito: 'Consumo',
+  segmentoCredito: 'CONSUMO',
+  idGrupoProducto: 3,
+  codigoGrupo: 'CRE',
+  nombreGrupo: 'Créditos',
   subproductos: [
     { idSubProducto: 5, idProducto: 2, codigoSubProducto: 'CRE001-01', nombreSubProducto: 'Consumo hasta 10000', estado: 'A', fechaRegistro: '2026-11-15T10:00:00', tipoTarjeta: null },
   ],
@@ -84,28 +110,50 @@ beforeEach(() => {
   estado.roles = ['ADMIN']
   estado.permisos = ['productosEditar', 'productosExportar', 'productosEstado']
   estado.data = [AHORRO]
+  estado.grupo = null
 })
-const lista = () => renderToStaticMarkup(<ProductosPage />)
+const lista = () => renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ProductosPage /></QueryClientProvider>)
 const detalle = () => renderToStaticMarkup(
   <QueryClientProvider client={new QueryClient()}><DetalleProductoPage /></QueryClientProvider>,
 )
 
 describe('ProductosPage (listado)', () => {
-  it('agrupa por tipo y los grupos empiezan cerrados', () => {
+  it('una pestaña por producto; la primera abierta lista sus subproductos con enlace a su página', () => {
     estado.data = [AHORRO, CONSUMO]
     const salida = lista()
-    expect(salida).toContain('aria-label="Buscar productos"')
-    expect(salida.indexOf('Cuentas')).toBeLessThan(salida.indexOf('Créditos'))
-    expect(salida).not.toContain('Tarjetas')
-    expect(salida).toContain('aria-expanded="false"')
-    expect(salida).not.toContain('href="/productos/1"')
+    expect(salida).toContain('role="tablist"')
+    expect(salida.indexOf('Cuentas')).toBeLessThan(salida.indexOf('Tarjetas'))
+    expect(salida.indexOf('Créditos')).toBeLessThan(salida.indexOf('Inversiones'))
+    expect(salida).toMatch(/aria-selected="true"[^>]*>Cuentas</)
+    expect(salida).toContain('href="/productos/1"')
+    expect(salida).not.toContain('href="/productos/2"')
+    expect(salida).toContain('AHO001-PN')
+    expect(salida).toContain('Comisiones y recargos')
   })
 
-  it('ADMIN crea; ASESOR solo consulta', () => {
-    expect(lista()).toContain('Nuevo modelo comercial')
+  it('la pestaña de la URL se abre; en créditos solo hay recargos', () => {
+    estado.data = [AHORRO, CONSUMO]
+    estado.grupo = 'CRE'
+    const salida = lista()
+    expect(salida).toMatch(/aria-selected="true"[^>]*>Créditos</)
+    expect(salida).toContain('href="/productos/2"')
+    expect(salida).not.toContain('href="/productos/1"')
+    expect(salida).toContain('Recargos')
+    expect(salida).not.toContain('Comisiones y recargos')
+  })
+
+  it('un producto sin subproductos lo dice', () => {
+    estado.grupo = 'INV'
+    expect(lista()).toContain('Inversiones todavía no tiene subproductos')
+  })
+
+  it('ADMIN crea subproductos y tipos de productos; ASESOR solo consulta', () => {
+    expect(lista()).toContain('Nuevo subproducto')
+    expect(lista()).toContain('Tipos de productos')
     estado.roles = ['ASESOR']
     expect(lista()).toContain('Solo consulta')
-    expect(lista()).not.toContain('Nuevo modelo comercial')
+    expect(lista()).not.toContain('Nuevo subproducto')
+    expect(lista()).not.toContain('Tipos de productos</button>')
   })
 
   it('en la app solo se habla de clientes, nunca de socios', () => {
@@ -114,10 +162,13 @@ describe('ProductosPage (listado)', () => {
 })
 
 describe('DetalleProductoPage', () => {
-  it('muestra la descripción y los subproductos', () => {
+  it('muestra la descripción, los modelos y vuelve a la pestaña de su producto', () => {
     const salida = detalle()
     expect(salida).toContain('Cuenta de ahorro con retiros libres')
     expect(salida).toContain('AHO001-PN')
+    expect(salida).toContain('href="/productos?grupo=CTA"')
+    expect(salida).toContain('Productos · Cuentas')
+    expect(salida).toContain('data-catalogos="Cuenta"')
   })
 
   it('ADMIN edita, cambia estado y agrega subproductos', () => {
@@ -153,7 +204,7 @@ describe('DetalleProductoPage', () => {
 
 it('sin productos:editar no ofrece escrituras aunque el rol sea ADMIN', () => {
   estado.permisos = ['productosExportar']
-  expect(lista()).not.toContain('Nuevo modelo comercial')
+  expect(lista()).not.toContain('Nuevo subproducto')
   expect(detalle()).not.toContain('Editar')
 })
 it('consultar no pide permiso: sin ninguno, la lista se muestra', () => {

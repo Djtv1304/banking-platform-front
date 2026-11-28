@@ -1,87 +1,74 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { ChevronDown, ChevronRight, Eye, Plus, Search } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router'
+import { useQueryClient } from '@tanstack/react-query'
+import { ChevronRight, Eye, Layers, Plus, Search } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
-import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from '@/shared/ui'
 import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
+import { CatalogoProducto } from '@/features/catalogos'
+import type { GrupoProducto } from '@/features/organizacion/api/productos.contract'
+import { CatalogosGrupo } from '@/features/organizacion/components/CatalogosGrupo'
 import { EstadoProductoBadge } from '@/features/organizacion/components/EstadoProductoBadge'
 import { ProductoFormDialog, type ModoProducto } from '@/features/organizacion/components/ProductoFormDialog'
-import { useProductosAdmin, useTiposProducto } from '@/features/organizacion/hooks/useProductosAdmin'
+import { useGruposProducto, useProductosAdmin } from '@/features/organizacion/hooks/useProductosAdmin'
 import {
-  jerarquiaComercial,
+  condicionesDe,
   filtrarProductos,
   mensajeErrorProducto,
   rutaProducto,
+  subproductosDelGrupo,
 } from '@/features/organizacion/lib/producto-form'
 
 /**
- * Listado de productos con buscador. Al abrir uno se ven sus subproductos y sus parámetros.
- * ADMIN y ASESOR consultan; solo ADMIN crea. El backend repite la regla en cada ruta.
+ * Productos en pestañas: una por producto de primer nivel (Cuentas, Tarjetas, Créditos,
+ * Inversiones…). Cada pestaña lista sus subproductos; al abrir uno se ve su página con los
+ * modelos comerciales. ADMIN y ASESOR consultan; solo ADMIN crea. La pestaña va en la URL.
  */
 export function ProductosPage() {
   const esAdmin = hasPermission(usePermisos(), PERMISOS.productosEditar)
-  const productos = useProductosAdmin()
-  const tipos = useTiposProducto()
-  const [busqueda, setBusqueda] = useState('')
-  const [estadoFiltro, setEstadoFiltro] = useState('todos')
-  const [formulario, setFormulario] = useState<ModoProducto | null>(null)
-  const [confirmacion, setConfirmacion] = useState<string | null>(null)
-  // Los grupos empiezan cerrados para no saturar la vista
-  const [abiertos, setAbiertos] = useState<ReadonlySet<string>>(new Set())
-  const buscando = busqueda.trim() !== ''
-  const alternarGrupo = (tipo: string) =>
-    setAbiertos((actual) => {
-      const nuevo = new Set(actual)
-      if (nuevo.has(tipo)) nuevo.delete(tipo)
-      else nuevo.add(tipo)
-      return nuevo
-    })
+  const grupos = useGruposProducto()
+  const [parametros, setParametros] = useSearchParams()
+  const [tiposAbierto, setTiposAbierto] = useState(false)
+  const queryClient = useQueryClient()
+
+  const cerrarTipos = () => {
+    setTiposAbierto(false)
+    void queryClient.invalidateQueries({ queryKey: ['organizacion', 'productos'] })
+  }
 
   const contenido = (() => {
-    if (productos.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(productos.error))}</Aviso>
-    if (productos.isPending) return <Cargando texto="Cargando productos…" />
-    if (productos.data.length === 0) return <Aviso>Todavía no hay productos registrados.</Aviso>
-    const familias = jerarquiaComercial(filtrarProductos(productos.data, busqueda), tipos.data, estadoFiltro)
-    if (familias.length === 0) return <Aviso>No hay modelos que coincidan con los filtros.</Aviso>
+    if (grupos.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(grupos.error))}</Aviso>
+    if (grupos.isPending) return <Cargando texto="Cargando productos…" />
+    if (grupos.data.length === 0) return <Aviso>Todavía no hay tipos de productos. Crea el primero en «Tipos de productos».</Aviso>
+    const codigo = parametros.get('grupo')
+    const activo = grupos.data.find((g) => g.codigo === codigo) ?? grupos.data[0]
     return (
-      <div className="flex flex-col gap-6">
-        {familias.map((familia) => {
-          const desplegado = buscando || abiertos.has(familia.tipo)
-          return (
-            <section key={familia.tipo} className="rounded-2xl border border-border">
-              <h2>
-                <button type="button" aria-expanded={desplegado} aria-controls={`grupo-${familia.tipo}`} onClick={() => alternarGrupo(familia.tipo)} className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left hover:bg-muted/60">
-                  <span className="text-base font-semibold text-heading">{familia.nombre}</span>
-                  <ChevronDown className={cn('size-5 text-muted-foreground transition-transform', desplegado && 'rotate-180')} aria-hidden />
-                </button>
-              </h2>
-              {desplegado && <div id={`grupo-${familia.tipo}`} className="space-y-5 px-4 pb-4">
-                {familia.subproductos.map((grupo) => <section key={grupo.clave} aria-label={grupo.nombre}>
-                  <h3 className="mb-2 text-base font-semibold text-heading">{grupo.nombre} <span className="text-sm font-normal text-muted-foreground">({grupo.modelos.length})</span></h3>
-                  <ul className="divide-y divide-border rounded-xl border border-border">
-                    {grupo.modelos.map(({ producto, subproducto }) => <li key={subproducto ? `sub-${subproducto.idSubProducto}` : `producto-${producto.idProducto}`} className="flex flex-wrap items-center justify-between gap-3 p-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-heading">{subproducto?.nombreSubProducto ?? producto.nombreProducto}</span>
-                          <EstadoProductoBadge estado={subproducto?.estado ?? producto.estado} estadoCatalogo={subproducto ? subproducto.estadoCatalogo : producto.estadoCatalogo} />
-                        </div>
-                        <p className="text-xs text-muted-foreground">{subproducto?.codigoSubProducto ?? producto.codigoProducto} - {producto.nombreProducto}</p>
-                        <p className="text-xs text-muted-foreground">{subproducto ? 'Consulta las condiciones y elegibilidad en la ficha.' : 'Sin modelos comerciales; completa el borrador.'}</p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3 text-sm">
-                        {subproducto && <Link to={`/productos/subproductos/${subproducto.idSubProducto}/ficha`} className="rounded-lg p-2 text-primary hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Ficha</Link>}
-                        <Link to={rutaProducto(producto.idProducto)} aria-label={`Configurar ${subproducto?.codigoSubProducto ?? producto.codigoProducto}`} className="flex items-center gap-1 rounded-lg p-2 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">Configuracion <ChevronRight className="size-4" aria-hidden /></Link>
-                      </div>
-                    </li>)}
-                  </ul>
-                </section>)}
-              </div>}
-            </section>
-          )
-        })}
-      </div>
+      <>
+        <div role="tablist" aria-label="Productos" className="flex gap-2 overflow-x-auto border-b border-border">
+          {grupos.data.map((g) => (
+            <button
+              key={g.idGrupoProducto}
+              type="button"
+              role="tab"
+              id={`pestana-${g.codigo}`}
+              aria-selected={g.idGrupoProducto === activo.idGrupoProducto}
+              aria-controls={`panel-${g.codigo}`}
+              onClick={() => setParametros({ grupo: g.codigo }, { replace: true })}
+              className={cn(
+                '-mb-px shrink-0 border-b-2 px-4 py-2.5 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-ring',
+                g.idGrupoProducto === activo.idGrupoProducto
+                  ? 'border-primary text-heading'
+                  : 'border-transparent text-muted-foreground hover:text-heading',
+              )}
+            >
+              {g.nombre}
+            </button>
+          ))}
+        </div>
+        <PestanaGrupo key={activo.idGrupoProducto} grupo={activo} esAdmin={esAdmin} />
+      </>
     )
   })()
 
@@ -91,13 +78,13 @@ export function ProductosPage() {
         <div>
           <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Productos</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Cuentas, creditos y tarjetas. Abre un producto y su subproducto para consultar los modelos comerciales.
+            Elige un producto, abre uno de sus subproductos y configura sus modelos comerciales.
           </p>
         </div>
         {esAdmin ? (
-          <Button size="lg" onClick={() => setFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
-            <Plus />
-            Nuevo modelo comercial
+          <Button size="lg" variant="outline" onClick={() => setTiposAbierto(true)} className="rounded-lg px-4 font-semibold">
+            <Layers />
+            Tipos de productos
           </Button>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -107,29 +94,124 @@ export function ProductosPage() {
         )}
       </header>
 
-      {confirmacion && <Aviso>{confirmacion}</Aviso>}
+      {contenido}
 
-      <section aria-label="Productos" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8">
-        <div className="relative">
+      <Dialog open={tiposAbierto} onOpenChange={(a) => !a && cerrarTipos()}>
+        <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-4xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-heading">Tipos de productos</DialogTitle>
+            <DialogDescription>
+              Cada tipo es una pestaña de Productos. La naturaleza (cuenta, tarjeta, crédito o inversión) fija qué datos
+              pide y qué catálogos usa; no cambia después de crearlo.
+            </DialogDescription>
+          </DialogHeader>
+          {tiposAbierto && <CatalogoProducto clave="grupos-producto" />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
+function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boolean }) {
+  const productos = useProductosAdmin()
+  const [busqueda, setBusqueda] = useState('')
+  const [estadoFiltro, setEstadoFiltro] = useState('todos')
+  const [formulario, setFormulario] = useState<ModoProducto | null>(null)
+  const [confirmacion, setConfirmacion] = useState<string | null>(null)
+
+  const lista = (() => {
+    if (productos.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(productos.error))}</Aviso>
+    if (productos.isPending) return <Cargando texto="Cargando subproductos…" />
+    const delGrupo = subproductosDelGrupo(productos.data, grupo)
+    if (delGrupo.length === 0) {
+      return <Aviso>{grupo.nombre} todavía no tiene subproductos.{esAdmin ? ' Crea el primero con «Nuevo subproducto».' : ''}</Aviso>
+    }
+    const visibles = subproductosDelGrupo(filtrarProductos(delGrupo, busqueda), grupo, estadoFiltro)
+    if (visibles.length === 0) return <Aviso>Ningún subproducto coincide con los filtros.</Aviso>
+    return (
+      <ul className="grid gap-4 md:grid-cols-2">
+        {visibles.map((p) => (
+          <li key={p.idProducto}>
+            <Link
+              to={rutaProducto(p.idProducto)}
+              aria-label={`Abrir ${p.nombreProducto}`}
+              className="flex h-full flex-col gap-3 rounded-2xl border border-border bg-card p-5 hover:border-primary/60 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-lg font-semibold text-heading">{p.nombreProducto}</p>
+                  <p className="text-xs text-muted-foreground">{p.codigoProducto} · {condicionesDe(p)}</p>
+                </div>
+                <EstadoProductoBadge estado={p.estado} estadoCatalogo={p.estadoCatalogo} />
+              </div>
+              {p.subproductos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Sin modelos comerciales todavía.</p>
+              ) : (
+                <ul className="flex flex-wrap gap-1.5" aria-label={`Modelos de ${p.nombreProducto}`}>
+                  {p.subproductos.map((s) => (
+                    <li key={s.idSubProducto} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-heading">
+                      {s.codigoSubProducto} · {s.nombreSubProducto}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <span className="mt-auto flex items-center gap-1 text-sm font-medium text-primary">
+                {p.subproductos.length} {p.subproductos.length === 1 ? 'modelo comercial' : 'modelos comerciales'}
+                <ChevronRight className="size-4" aria-hidden />
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    )
+  })()
+
+  return (
+    <section
+      role="tabpanel"
+      id={`panel-${grupo.codigo}`}
+      aria-labelledby={`pestana-${grupo.codigo}`}
+      className="flex flex-col gap-5 rounded-3xl border border-border bg-card p-6 sm:p-8"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-2xl font-semibold text-heading">{grupo.nombre}</h2>
+          <p className="text-sm text-muted-foreground">{grupo.descripcion ?? `Código ${grupo.codigo}`}</p>
+        </div>
+        {esAdmin && (
+          <Button onClick={() => setFormulario({ tipo: 'crear', grupo })} className="rounded-lg px-4 font-semibold">
+            <Plus />
+            Nuevo subproducto
+          </Button>
+        )}
+      </div>
+      <CatalogosGrupo grupo={grupo} />
+      {confirmacion && <Aviso>{confirmacion}</Aviso>}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-60 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <Input
             type="search"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por codigo, nombre, subproducto o modelo"
-            aria-label="Buscar productos"
+            placeholder="Buscar por código, nombre o modelo comercial"
+            aria-label={`Buscar en ${grupo.nombre}`}
             maxLength={100}
             className="h-11 rounded-xl pl-9"
           />
         </div>
-        <label className="flex items-center gap-3 text-sm">Estado
+        <label className="flex items-center gap-3 text-sm">
+          Estado
           <select className="rounded-lg border border-border bg-card p-2" value={estadoFiltro} onChange={(e) => setEstadoFiltro(e.target.value)}>
-            {['todos', 'Borrador', 'Activo', 'Suspendido', 'Retirado'].map((e) => <option key={e} value={e}>{e === 'todos' ? 'Todos' : e}</option>)}
+            {['todos', 'Borrador', 'Activo', 'Suspendido', 'Retirado'].map((e) => (
+              <option key={e} value={e}>
+                {e === 'todos' ? 'Todos' : e}
+              </option>
+            ))}
           </select>
         </label>
-        {contenido}
-      </section>
-
+      </div>
+      {lista}
       {esAdmin && (
         <ProductoFormDialog
           modo={formulario}
@@ -140,6 +222,6 @@ export function ProductosPage() {
           }}
         />
       )}
-    </div>
+    </section>
   )
 }

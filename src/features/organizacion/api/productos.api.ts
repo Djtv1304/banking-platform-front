@@ -4,6 +4,7 @@ import { ApiError, apiClient } from '@/shared/api'
 import {
   PRODUCTOS_ENDPOINTS,
   productoAdminSchema,
+  grupoProductoSchema,
   tipoProductoInfoSchema,
   cupoCanalSchema,
   fichaSubProductoSchema,
@@ -26,6 +27,12 @@ function validar<T extends z.ZodType>(schema: T, data: unknown, status: number):
   const result = schema.safeParse(data)
   if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
   return result.data
+}
+
+/** Productos de primer nivel activos (una pestaña cada uno) */
+export async function listarGrupos() {
+  const { data, status } = await apiClient.get<unknown>(PRODUCTOS_ENDPOINTS.grupos)
+  return validar(grupoProductoSchema.array(), data, status)
 }
 
 /** Todos los productos (activos e inactivos) con todos sus subproductos */

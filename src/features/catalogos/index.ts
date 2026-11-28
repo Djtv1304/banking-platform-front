@@ -42,4 +42,7 @@ export {
 export { CATALOGOS_ROLES } from '@/features/catalogos/api/catalogos.contract'
 export { useTiposDireccion } from '@/features/catalogos/hooks/useTiposDireccion'
 export { CatalogosPage } from '@/features/catalogos/pages/CatalogosPage'
+export { CatalogoProducto } from '@/features/catalogos/components/CatalogoProducto'
+export { useRegistrosCatalogo } from '@/features/catalogos/hooks/useCatalogos'
+export type { RegistroCatalogo } from '@/features/catalogos/api/catalogos.contract'
 export { ETIQUETA_TIPO_TASA } from '@/features/catalogos/api/catalogos.contract'

@@ -13,7 +13,7 @@ import {
 import type { DestinoVinculos, ProductoAdmin, Vinculos, VinculosVista } from '@/features/organizacion/api/productos.contract'
 import { useGuardarVinculos, useVinculos } from '@/features/organizacion/hooks/useProductosAdmin'
 import { dinero, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
-import { alternar, marcarComision, marcarSeguro, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
+import { alternar, comisionesPermitidas, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
 
 interface SeccionVinculosProps {
   producto: ProductoAdmin
@@ -103,6 +103,8 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
   const heredado = inicial.delProducto ?? null
   const esCredito = producto.tipoProducto === 'Credito'
   const permitidas = tasasPermitidas(producto, tasas.data)
+  const comisionesDelProducto = comisionesPermitidas(producto, comisiones.data)
+  const segurosDelProducto = segurosPermitidos(producto, seguros.data)
 
   const fallos = [tasas, comisiones, seguros, ...(esCredito ? [sistemas] : [])].filter(q => q.isError)
   if (fallos.length) return <div className="space-y-3"><Aviso tono="error">No se cargaron todos los catalogos. {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>Reintentar catalogos</Button></div>
@@ -145,8 +147,11 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         })}
       </Grupo>
 
-      <Grupo titulo="Comisiones y recargos" vacio={comisiones.data.length === 0 ? 'No hay comisiones activas.' : null}>
-        {comisiones.data.map((c) => {
+      <Grupo
+        titulo={esCredito ? 'Recargos' : 'Comisiones y recargos'}
+        vacio={comisionesDelProducto.length === 0 ? (esCredito ? 'No hay recargos activos para este producto.' : 'No hay comisiones activas para este producto.') : null}
+      >
+        {comisionesDelProducto.map((c) => {
           const delProducto = heredado?.comisiones.some((x) => x.idComision === c.idComision) ?? false
           const propia = v.comisiones.find((x) => x.idComision === c.idComision)
           const valor = c.tipoCalculo === 'Porcentaje' ? `${c.valor} %` : dinero(c.valor)
@@ -184,8 +189,8 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         })}
       </Grupo>
 
-      <Grupo titulo="Seguros" vacio={seguros.data.length === 0 ? 'No hay seguros activos.' : null}>
-        {seguros.data.map((s) => {
+      <Grupo titulo="Seguros" vacio={segurosDelProducto.length === 0 ? 'No hay seguros activos para este producto.' : null}>
+        {segurosDelProducto.map((s) => {
           const delProducto = heredado?.seguros.find((x) => x.idSeguro === s.idSeguro)
           const propio = v.seguros.find((x) => x.idSeguro === s.idSeguro)
           const valor = s.tipoCalculo === 'Porcentaje' ? `${s.valor} %` : dinero(s.valor)

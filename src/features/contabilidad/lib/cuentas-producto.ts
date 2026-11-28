@@ -11,8 +11,17 @@ const TIPOS: Record<string, string> = {
   CERTIFICADO_APORTACION: 'Certificados de aportación',
   CREDITO: 'Crédito',
   TARJETA: 'Tarjetas',
+  DEPOSITO_PLAZO: 'Depósito a plazo',
 }
-const CREDITOS: Record<string, string> = { CONSUMO: 'Crédito de consumo', MICRO: 'Microcrédito' }
+/** Las clases de crédito son por segmento SEPS (Credito.TipoCredito.Segmento) */
+const CREDITOS: Record<string, string> = {
+  CONSUMO: 'Crédito de consumo',
+  MICROCREDITO: 'Microcrédito',
+  MICRO: 'Microcrédito',
+  INMOBILIARIO: 'Crédito inmobiliario',
+  VIVIENDA_IP: 'Vivienda de interés social y público',
+  PRODUCTIVO: 'Crédito productivo',
+}
 const SITUACIONES: Record<string, string> = { POR_VENCER: 'por vencer', NO_DEVENGA: 'que no devenga intereses', VENCIDA: 'vencida' }
 const CONDICIONES: Record<string, string> = { ORIGINAL: '', REFINANCIADA: 'refinanciada', REESTRUCTURADA: 'reestructurada' }
 
@@ -20,20 +29,21 @@ export interface Pestana {
   clave: string
   etiqueta: string
   idTipoProducto: number
-  idTipoCredito: number | null
+  /** Segmento SEPS del crédito (null fuera de crédito) */
+  segmento: string | null
 }
 
-/** Una pestaña por tipo de producto; el crédito, una por tipo de crédito (el CUC los separa) */
+/** Una pestaña por tipo de producto; el crédito, una por segmento (el CUC los separa) */
 export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
   const vistas = new Map<string, Pestana>()
   for (const k of clases) {
-    const clave = `${k.idTipoProducto}-${k.idTipoCredito ?? ''}`
+    const clave = `${k.idTipoProducto}-${k.codigoTipoCredito ?? ''}`
     if (vistas.has(clave)) continue
     vistas.set(clave, {
       clave,
       etiqueta: k.codigoTipoCredito ? (CREDITOS[k.codigoTipoCredito] ?? etiquetaContable(k.codigoTipoCredito)) : (TIPOS[k.codigoTipoProducto] ?? etiquetaContable(k.codigoTipoProducto)),
       idTipoProducto: k.idTipoProducto,
-      idTipoCredito: k.idTipoCredito,
+      segmento: k.codigoTipoCredito,
     })
   }
   return [...vistas.values()]
