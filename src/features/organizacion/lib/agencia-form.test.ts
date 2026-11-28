@@ -26,7 +26,6 @@ const agencia: AgenciaDetalle = {
   telefono: '022345678',
   direccion: null,
   fechaCreacion: '2026-11-01T10:00:00-05:00',
-  vinculadaWorkos: false,
 }
 
 describe('una sola Matriz en el formulario', () => {

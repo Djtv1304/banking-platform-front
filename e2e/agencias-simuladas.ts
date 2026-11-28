@@ -26,7 +26,7 @@ async function leerJson<T>(req: IncomingMessage): Promise<T> {
 function crearFicha(idAgencia: string, body: AgenciaCreate, estado: AgenciaDetalle['estado'] = 'I'): AgenciaDetalle {
   return {
     ...body, idAgencia, estado, telefono: body.telefono ?? null, direccion: body.direccion ?? null,
-    fechaCreacion: new Date().toISOString(), vinculadaWorkos: false,
+    fechaCreacion: new Date().toISOString(),
   }
 }
 

@@ -23,7 +23,7 @@ export interface AgenciaEstadoUpdate {
   motivo: string
 }
 
-/** Respuesta del detalle, de ORG-01 (201) y de ORG-02 (200). El valor de KeyAgencia no se publica */
+/** Respuesta del detalle, de ORG-01 (201) y de ORG-02 (200). */
 export const agenciaDetalleSchema = z.object({
   idAgencia: z.string().trim().min(1),
   codigo: z.string(),
@@ -33,7 +33,6 @@ export const agenciaDetalleSchema = z.object({
   telefono: z.string().nullish(),
   direccion: z.string().nullish(),
   fechaCreacion: z.string(),
-  vinculadaWorkos: z.boolean(),
 })
 
 export type TipoAgencia = z.infer<typeof tipoAgenciaSchema>

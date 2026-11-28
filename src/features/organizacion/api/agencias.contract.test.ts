@@ -14,7 +14,6 @@ const agencia = {
   telefono: null,
   direccion: 'Av. Amazonas y Naciones Unidas',
   fechaCreacion: '2026-11-12T10:30:00-05:00',
-  vinculadaWorkos: false,
 }
 
 const respuesta = (data: unknown, status = 200) => ({
