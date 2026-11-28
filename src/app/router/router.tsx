@@ -49,7 +49,7 @@ export const router = createBrowserRouter([
           { element: <RequireRoles allowed={PARAMETROS_ROLES} />, children: [
             { path: '/parametros', element: <ParametrosPage /> },
             { path: '/parametros/:clave', element: <ParametroDetallePage /> },
-            { path: '/parametros/comisiones', element: <Navigate to="/catalogos?catalogo=comisiones" replace /> },
+            { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
           { element: <RequirePermiso permiso={PERMISOS.plantillasEditar} />, children: [
             { element: <RequireMatriz />, children: [{ path: '/contabilidad/plantillas', element: <PlantillasPage /> }] },

@@ -56,18 +56,17 @@ export function CuentasProductoPage() {
   if (clases.isPending || !activa) return <Cargando texto="Cargando las cuentas de los productos…" />
 
   const hoy = hoyEcuador()
-  const delTipo = (clases.data ?? []).filter((k) => k.idTipoProducto === activa.idTipoProducto && k.idTipoCredito === activa.idTipoCredito)
+  const delTipo = (clases.data ?? []).filter((k) => k.idTipoProducto === activa.idTipoProducto && k.codigoTipoCredito === activa.segmento)
   const porTipo = delTipo.filter((k) => k.nivel === 'TIPO')
   const porProducto = delTipo.filter((k) => k.nivel === 'PRODUCTO')
   const asignaciones = datos.data?.asignaciones ?? []
-  const productos = (datos.data?.productos ?? []).filter((p) => activa.idTipoCredito === null || p.idTipoCredito === activa.idTipoCredito)
-  const subproductos = (datos.data?.subproductos ?? []).filter((s) => productos.some((p) => p.idProducto === s.idProducto))
+  const productos = (datos.data?.productos ?? []).filter((p) => activa.segmento === null || p.segmentoCredito === activa.segmento)
   const grupos = [...new Set(porTipo.map(grupoClase))]
 
   const opciones = (clase: ClaseCuenta): OpcionAlcance[] => [
     ...(clase.nivel === 'TIPO' ? [{ clave: 'tipo', etiqueta: `Todo el tipo (${activa.etiqueta})`, alcance: { nivel: 'TIPO' as const } }] : []),
-    ...productos.map((p) => ({ clave: `p${p.idProducto}`, etiqueta: `Producto ${p.codigoProducto} · ${p.nombreProducto}`, alcance: { nivel: 'PRODUCTO' as const, id: p.idProducto } })),
-    ...subproductos.map((s) => ({ clave: `s${s.idSubProducto}`, etiqueta: `Subproducto ${s.codigoSubProducto} · ${s.nombreSubProducto}`, alcance: { nivel: 'SUBPRODUCTO' as const, id: s.idSubProducto } })),
+    // Hasta el subproducto (Ahorros, Hipotecarios…): el modelo comercial no lleva cuentas propias
+    ...productos.map((p) => ({ clave: `p${p.idProducto}`, etiqueta: `Subproducto ${p.codigoProducto} · ${p.nombreProducto}`, alcance: { nivel: 'PRODUCTO' as const, id: p.idProducto } })),
   ]
   const abrir = (clase: ClaseCuenta, inicial: string) => {
     setResultado(null)
@@ -109,8 +108,8 @@ export function CuentasProductoPage() {
       <header>
         <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Cuentas por producto</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Cada rol contable se asigna una vez por tipo de producto (el capital de los depósitos, por producto) y lo heredan sus
-          subproductos: crear un subproducto no crea cuentas. Una cuenta propia de un producto o subproducto es una excepción.
+          Cada rol contable se asigna una vez por tipo (el capital de los depósitos, por subproducto: Ahorros, Corriente,
+          Plazo Fijo…) y lo heredan sus modelos comerciales, que no llevan cuentas propias. El crédito se separa por segmento.
           {!puedeEditar && ' Tienes acceso de solo consulta.'}
         </p>
       </header>

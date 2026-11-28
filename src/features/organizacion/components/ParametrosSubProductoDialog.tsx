@@ -27,6 +27,7 @@ const DESCRIPCION = {
   Credito: 'Tasas, comisiones, seguros y tablas de amortización de este subproducto.',
   Cuenta: 'Cupos por canal, restricciones, tasas de ahorro, comisiones y seguros.',
   Tarjeta: 'Cupos por canal, tasas de tarjeta, comisiones y seguros.',
+  Inversion: 'Montos, tasas por plazo, restricciones, recargos y seguros.',
 } as const
 
 /**
