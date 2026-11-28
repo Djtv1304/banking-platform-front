@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accesoDatosSensibles, accesoGestionClientes, estadosPermitidos, requiereAprobacionEstado } from '@/features/clientes/lib/gestion-clientes'
+import { accesoDatosSensibles, accesoGestionClientes, accionEstado, estadosPermitidos, requiereAprobacionEstado } from '@/features/clientes/lib/gestion-clientes'
 import { leerDetalleHistorial } from '@/features/clientes/lib/historial'
 
 describe('E5-05: respaldo por rol de datos sensibles', () => {
@@ -55,6 +55,19 @@ describe('E5-07: transiciones que requieren aprobación', () => {
     ['Suspendido', 'Activo', false],
   ] as const)('desde %s hacia %s requiereAprobacion=%s', (actual, destino, requiere) => {
     expect(requiereAprobacionEstado(actual, destino)).toBe(requiere)
+  })
+})
+
+describe('E5-07: botones de cambio de estado', () => {
+  it.each([
+    ['Activo', 'Bloqueado', 'Bloquear', false],
+    ['Bloqueado', 'Activo', 'Desbloquear', false],
+    ['Inactivo', 'Activo', 'Reactivar', false],
+    ['Activo', 'Inactivo', 'Inactivar', false],
+    ['Activo', 'Suspendido', 'Suspender', false],
+    ['Activo', 'Eliminado', 'Eliminar cliente', true],
+  ] as const)('desde %s hacia %s muestra %s', (actual, destino, etiqueta, destructiva) => {
+    expect(accionEstado(actual, destino)).toEqual({ etiqueta, destructiva })
   })
 })
 

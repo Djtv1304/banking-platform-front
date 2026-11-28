@@ -45,7 +45,10 @@ export function BuscarClientesPage() {
   const consulta = useBuscarClientes(aplicada.params)
   const agencias = useAgencias()
   const roles = useAuthStore((estado) => estado.user?.roles)
-  const puedeExportar = usePuedeFuncion('clientes.exportar', accesoDatosSensibles(roles ?? [], usePermisos()).exportar)
+  const permisos = usePermisos()
+  const puedeExportar = usePuedeFuncion('clientes.exportar', accesoDatosSensibles(roles ?? [], permisos).exportar)
+  // El backend exige además el permiso org-exportar de WorkOS, aunque la función esté concedida.
+  const faltaPermisoExportar = !permisos.includes('organizacionExportar')
   const exportacion = useMutation({ mutationFn: (params: ParametrosBusqueda) => exportarClientes(params) })
   const esperandoTexto = FILTROS_TEXTO.some((campo) => filtros[campo].trim() !== busqueda.filtros[campo].trim())
   const actualizando = aplicada.params !== null && (esperandoTexto || consulta.isFetching)
@@ -155,7 +158,8 @@ export function BuscarClientesPage() {
         <div className="flex flex-col-reverse gap-3 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
           {puedeExportar && (
             <Button type="button" variant="outline" className="h-[52px] rounded-xl px-6 text-base"
-              disabled={!aplicada.params || exportacion.isPending}
+              disabled={!aplicada.params || exportacion.isPending || faltaPermisoExportar}
+              aria-describedby={faltaPermisoExportar ? 'clientes-exportar-ayuda' : undefined}
               onClick={() => { if (aplicada.params) exportacion.mutate(aplicada.params) }}>
               <Download aria-hidden />
               {exportacion.isPending ? 'Preparando CSV…' : 'Exportar CSV'}
@@ -170,6 +174,14 @@ export function BuscarClientesPage() {
             Buscar
           </Button>
         </div>
+        {puedeExportar && faltaPermisoExportar && (
+          <p id="clientes-exportar-ayuda" className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
+            Para exportar, tu usuario necesita el permiso org-exportar en WorkOS. Pídeselo al administrador.
+          </p>
+        )}
+        {exportacion.isSuccess && (
+          <p role="status" className="text-sm text-link sm:col-span-2 lg:col-span-3">Se descargó clientes.csv con los datos enmascarados.</p>
+        )}
         {exportacion.isError && (
           <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-3">{exportacion.error.message}</p>
         )}
