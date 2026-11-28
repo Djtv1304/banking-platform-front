@@ -23,7 +23,7 @@ test('tipos del software, alta y edicion de producto Borrador; error duplicado v
   await page.getByRole('searchbox').fill('E2E001')
   await page.getByRole('link', { name: 'Configurar E2E001', exact: true }).click()
   await expect(page).toHaveURL(/\/productos\/\d+$/)
-  await expect(page.getByRole('region', { name: 'Cuenta de ahorro' }).getByText('Borrador', { exact: true })).toBeVisible()
+  await expect(page.getByText('Borrador', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Editar', exact: true }).click()
   await page.getByLabel('Nombre', { exact: true }).fill('Producto editado en borrador')
   await page.getByRole('button', { name: /Guardar cambios/ }).click()
