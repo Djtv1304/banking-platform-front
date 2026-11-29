@@ -3,7 +3,7 @@ import { SlidersHorizontal, ClipboardCheck, Building2, BookOpenText, Calculator,
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
-import { CONTABILIDAD_ROLES } from '@/features/contabilidad'
+import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -122,7 +122,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         to: '/contabilidad/plantillas',
         label: 'Plantillas contables',
         Icon: Files,
-        permiso: PERMISOS.plantillasEditar,
+        profiles: ROUTE_ACCESS.cuentasContables,
+        roles: PLANTILLAS_ROLES.consultar,
       },
       {
         to: '/contabilidad/fecha-contable',
