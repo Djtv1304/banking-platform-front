@@ -6,18 +6,21 @@ import { Aviso, AvisoRequiereAprobacion, Button, Cargando } from '@/shared/ui'
 import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
 import type { AsignacionCuenta, CambioAsignacion, ClaseCuenta } from '@/features/contabilidad/api/cuentas-producto.contract'
 import { AsignarCuentaDialog, type Asignando, type OpcionAlcance } from '@/features/contabilidad/components/AsignarCuentaDialog'
-import { useAsignacionesTipo, useClasesCuenta, useSolicitarAsignaciones } from '@/features/contabilidad/hooks/useCuentasProducto'
+import { useAsignacionesTipo, useAsignacionesTipos, useClasesCuenta, useSolicitarAsignaciones } from '@/features/contabilidad/hooks/useCuentasProducto'
 import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import { construirArbol } from '@/features/contabilidad/lib/arbol'
 import {
   asignacionVigente,
   descripcionClase,
   excepciones,
+  GRUPOS_CONTABLES,
   grupoClase,
   hoyEcuador,
   mensajeCuentasProducto,
+  opcionesDelGrupo,
   pestanas,
-  type Pestana,
+  type GrupoContable,
+  type ProductoContable,
 } from '@/features/contabilidad/lib/cuentas-producto'
 
 interface Pendiente {
@@ -34,7 +37,10 @@ const Cuenta = ({ a }: { a?: AsignacionCuenta }) =>
     <span className="font-semibold text-destructive">Sin cuenta</span>
   )
 
-/** E3-05 · Cuentas contables de cada tipo de producto: se asignan una vez y las heredan sus productos */
+/**
+ * E3-05 · Cuentas contables por producto. Se elige el grupo (Cuentas, Tarjetas, Créditos,
+ * Inversiones) y el producto: se ven su capital y los roles comunes de su tipo o segmento.
+ */
 export function CuentasProductoPage() {
   const puedeEditar = hasPermission(usePermisos(), PERMISOS.cuentasProductoEditar)
   const puedeCrearCuenta = hasPermission(usePermisos(), PERMISOS.contabilidadEditar)
@@ -43,8 +49,16 @@ export function CuentasProductoPage() {
   const arbol = useMemo(() => construirArbol(plan.data ?? []), [plan.data])
   const lista = useMemo(() => pestanas(clases.data ?? []), [clases.data])
 
-  const [claveActiva, setClaveActiva] = useState<string | null>(null)
-  const activa: Pestana | undefined = lista.find((p) => p.clave === claveActiva) ?? lista[0]
+  const [grupo, setGrupo] = useState<GrupoContable>(GRUPOS_CONTABLES[0])
+  const [seleccion, setSeleccion] = useState<string | null>(null)
+  const vistas = lista.filter((v) => (grupo.tipos as readonly string[]).includes(v.codigoTipoProducto))
+  const idsTipo = [...new Set(vistas.map((v) => v.idTipoProducto))]
+  const consultas = useAsignacionesTipos(idsTipo)
+  const productosPorTipo = new Map<number, ProductoContable[]>(idsTipo.map((id, i) => [id, consultas[i]?.data?.productos ?? []]))
+  const gruposOpciones = opcionesDelGrupo(grupo, lista, productosPorTipo)
+  const todas = gruposOpciones.flatMap((g) => g.opciones)
+  const elegida = todas.find((o) => o.valor === seleccion) ?? todas[0]
+  const activa = elegida?.pestana
   const datos = useAsignacionesTipo(activa?.idTipoProducto ?? null)
   const solicitar = useSolicitarAsignaciones(activa?.idTipoProducto ?? 0)
 
@@ -53,18 +67,19 @@ export function CuentasProductoPage() {
   const [resultado, setResultado] = useState<{ tono?: 'error'; texto: string } | null>(null)
 
   if (clases.isError) return <Aviso tono="error">{toApiError(clases.error).message}</Aviso>
-  if (clases.isPending || !activa) return <Cargando texto="Cargando las cuentas de los productos…" />
+  if (clases.isPending) return <Cargando texto="Cargando las cuentas de los productos…" />
 
   const hoy = hoyEcuador()
-  const delTipo = (clases.data ?? []).filter((k) => k.idTipoProducto === activa.idTipoProducto && k.codigoTipoCredito === activa.segmento)
+  const delTipo = activa ? (clases.data ?? []).filter((k) => k.idTipoProducto === activa.idTipoProducto && k.codigoTipoCredito === activa.segmento) : []
   const porTipo = delTipo.filter((k) => k.nivel === 'TIPO')
   const porProducto = delTipo.filter((k) => k.nivel === 'PRODUCTO')
   const asignaciones = datos.data?.asignaciones ?? []
-  const productos = (datos.data?.productos ?? []).filter((p) => activa.segmento === null || p.segmentoCredito === activa.segmento)
+  // Solo el producto elegido; con «roles comunes» no hay capital por producto que mostrar
+  const productos = elegida?.producto ? [elegida.producto] : []
   const grupos = [...new Set(porTipo.map(grupoClase))]
 
   const opciones = (clase: ClaseCuenta): OpcionAlcance[] => [
-    ...(clase.nivel === 'TIPO' ? [{ clave: 'tipo', etiqueta: `Todo el tipo (${activa.etiqueta})`, alcance: { nivel: 'TIPO' as const } }] : []),
+    ...(clase.nivel === 'TIPO' && activa ? [{ clave: 'tipo', etiqueta: `Común a ${activa.etiqueta.toLowerCase()}`, alcance: { nivel: 'TIPO' as const } }] : []),
     // Hasta el subproducto (Ahorros, Hipotecarios…): el modelo comercial no lleva cuentas propias
     ...productos.map((p) => ({ clave: `p${p.idProducto}`, etiqueta: `Subproducto ${p.codigoProducto} · ${p.nombreProducto}`, alcance: { nivel: 'PRODUCTO' as const, id: p.idProducto } })),
   ]
@@ -72,10 +87,19 @@ export function CuentasProductoPage() {
     setResultado(null)
     setAsignando({ clase, opciones: opciones(clase), inicial })
   }
-  const cambiarPestana = (clave: string) => {
-    setClaveActiva(clave)
+  const limpiar = () => {
     setPendientes([])
     setResultado(null)
+  }
+  const cambiarGrupo = (nuevo: GrupoContable) => {
+    setGrupo(nuevo)
+    setSeleccion(null)
+    limpiar()
+  }
+  const cambiarProducto = (valor: string) => {
+    // Los cambios por enviar son de una vista: al pasar a otra vista se descartan
+    if (todas.find((o) => o.valor === valor)?.pestana.clave !== activa?.clave) limpiar()
+    setSeleccion(valor)
   }
   const enviar = () =>
     solicitar.mutate(
@@ -108,19 +132,42 @@ export function CuentasProductoPage() {
       <header>
         <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Cuentas por producto</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Cada rol contable se asigna una vez por tipo (el capital de los depósitos, por subproducto: Ahorros, Corriente,
-          Plazo Fijo…) y lo heredan sus modelos comerciales, que no llevan cuentas propias. El crédito se separa por segmento.
+          Elige el grupo y el producto. El capital es propio de cada producto; los demás roles son comunes a su tipo (o a su
+          segmento en créditos) y los comparten todos sus productos: cambiar uno los cambia para todos.
           {!puedeEditar && ' Tienes acceso de solo consulta.'}
         </p>
       </header>
 
-      <nav aria-label="Tipos de producto" className="flex flex-wrap gap-2">
-        {lista.map((p) => (
-          <Button key={p.clave} variant={p.clave === activa.clave ? 'default' : 'outline'} aria-pressed={p.clave === activa.clave} onClick={() => cambiarPestana(p.clave)}>
-            {p.etiqueta}
-          </Button>
-        ))}
-      </nav>
+      <div className="flex flex-wrap items-end gap-4">
+        <nav aria-label="Grupos de productos" className="flex flex-wrap gap-2">
+          {GRUPOS_CONTABLES.map((g) => (
+            <Button key={g.clave} variant={g.clave === grupo.clave ? 'default' : 'outline'} aria-pressed={g.clave === grupo.clave} onClick={() => cambiarGrupo(g)}>
+              {g.nombre}
+            </Button>
+          ))}
+        </nav>
+        <label className="flex min-w-72 flex-col gap-1 text-sm font-semibold text-heading">
+          Producto
+          <select
+            className="h-10 rounded-lg border border-border bg-card px-3 font-normal"
+            value={elegida?.valor ?? ''}
+            onChange={(e) => cambiarProducto(e.target.value)}
+            disabled={todas.length === 0}
+          >
+            {gruposOpciones.map((g) => (
+              <optgroup key={g.etiqueta} label={g.etiqueta}>
+                {g.opciones.map((o) => (
+                  <option key={o.valor} value={o.valor}>
+                    {o.etiqueta}
+                  </option>
+                ))}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {!activa && <Aviso>Este grupo todavía no tiene cuentas contables configuradas.</Aviso>}
 
       {datos.data?.solicitudPendiente && <AvisoRequiereAprobacion idSolicitud={datos.data.solicitudPendiente} />}
       {resultado && <Aviso tono={resultado.tono}>{resultado.texto}</Aviso>}

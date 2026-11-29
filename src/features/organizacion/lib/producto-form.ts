@@ -191,7 +191,6 @@ export function subProductoFormSchema(tipoProducto: TipoProductoAdmin, exigirPre
       edadMaxima: z.number().int().min(0).max(120).optional(),
       tipoClientePermitido: z.enum(['Natural', 'Juridico', 'Ambos']).optional(),
       requiereTutor: z.boolean().optional(),
-      idSubProductoRequerido: z.number().int().positive().optional(),
       maximoPorCliente: z.number().int().min(1).max(32767).optional(),
     })
     .superRefine((valor, ctx) => {

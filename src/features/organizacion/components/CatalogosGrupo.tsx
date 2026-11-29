@@ -45,19 +45,20 @@ interface Configuracion {
 
 /** Cómo se ve y se crea cada catálogo dentro de la pestaña del grupo */
 function configuracion(catalogo: CatalogoDelGrupo, grupo: GrupoProducto): Configuracion {
-  const delGrupo = (r: RegistroCatalogo) => texto(r, 'grupo') === grupo.codigo
+  // Los de este grupo y los anteriores a los grupos (sin grupo), que sirven a todos
+  const delGrupo = (r: RegistroCatalogo) => [grupo.codigo, null].includes(texto(r, 'grupo'))
   switch (catalogo) {
     case 'comisiones':
-      return { clave: 'comisiones', filtrar: delGrupo, fijos: { grupo: grupo.codigo }, ocultos: ['grupo'] }
+      return { clave: 'comisiones', filtrar: delGrupo, fijos: { grupo: grupo.codigo } }
     case 'recargos':
       return {
         clave: 'comisiones',
         filtrar: (r: RegistroCatalogo) => delGrupo(r) && texto(r, 'naturaleza') === 'RECARGO',
         fijos: { grupo: grupo.codigo, naturaleza: 'RECARGO' },
-        ocultos: ['grupo', 'naturaleza'],
+        ocultos: ['naturaleza'],
       }
     case 'seguros':
-      return { clave: 'seguros', filtrar: delGrupo, fijos: { grupo: grupo.codigo }, ocultos: ['grupo'] }
+      return { clave: 'seguros', filtrar: delGrupo, fijos: { grupo: grupo.codigo } }
     case 'tasas-interes': {
       const tipos = TASAS_POR_NATURALEZA[grupo.naturaleza]
       return {
