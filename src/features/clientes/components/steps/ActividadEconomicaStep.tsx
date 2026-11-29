@@ -10,7 +10,7 @@ import { EstadoCatalogo } from '@/features/clientes/components/EstadoCatalogo'
 import { fieldClassName, FormSection, StepActions } from '@/features/clientes/components/form-fields'
 import type { ActividadData, ActividadInput } from '@/features/clientes/schemas/registro-cliente.schema'
 
-const TODAS = 'Todas'
+const TODAS = ''
 
 const normalizar = (texto: string) =>
   texto
@@ -36,11 +36,15 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
 
   const consultaActividades = useActividadesEconomicas()
   const { data: actividades } = consultaActividades
-  const areas = [TODAS, ...new Set(actividades.map((actividad) => actividad.areaActividad))]
+  // Secciones CIIU (A-U) para filtrar; las actividades anteriores sin código van por su área
+  const etiquetaSeccion = (actividad: (typeof actividades)[number]) =>
+    actividad.codigoSeccion && actividad.seccion ? `${actividad.codigoSeccion} · ${actividad.seccion}` : actividad.areaActividad
+  const areas = [...new Set(actividades.map(etiquetaSeccion))]
+  const texto = normalizar(busqueda.trim())
   const filtradas = actividades.filter(
     (actividad) =>
-      (area === TODAS || actividad.areaActividad === area) &&
-      normalizar(actividad.descripcion).includes(normalizar(busqueda.trim())),
+      (area === TODAS || etiquetaSeccion(actividad) === area) &&
+      (normalizar(actividad.descripcion).includes(texto) || (actividad.codigoCiiu ?? '').startsWith(texto)),
   )
 
   const idSeleccionada = useWatch({ control, name: 'idActividadEconomica' })
@@ -60,30 +64,25 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
               type="search"
               value={busqueda}
               onChange={(event) => setBusqueda(event.target.value)}
-              placeholder="Busca por descripción, p. ej. «comercio» o «cacao»"
+              placeholder="Busca por descripción o código CIIU, p. ej. «comercio» o «47»"
               aria-label="Buscar actividad económica"
               className={cn(fieldClassName, 'pl-12')}
             />
           </div>
 
-          <div role="group" aria-label="Filtrar por área" className="flex flex-wrap gap-2">
+          <select
+            aria-label="Filtrar por sección CIIU"
+            value={area}
+            onChange={(event) => setArea(event.target.value)}
+            className={cn(fieldClassName, 'cursor-pointer')}
+          >
+            <option value={TODAS}>Todas las secciones</option>
             {areas.map((nombre) => (
-              <button
-                key={nombre}
-                type="button"
-                aria-pressed={area === nombre}
-                onClick={() => setArea(nombre)}
-                className={cn(
-                  'h-9 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  area === nombre
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-field text-muted-foreground hover:border-primary/50 hover:text-foreground',
-                )}
-              >
+              <option key={nombre} value={nombre}>
                 {nombre}
-              </button>
+              </option>
             ))}
-          </div>
+          </select>
         </div>
 
         <EstadoCatalogo id="actividad-estado-catalogo" nombre="actividades económicas" consulta={consultaActividades} />
@@ -124,8 +123,11 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
                 <BriefcaseBusiness className="size-[18px]" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium text-heading">{actividad.descripcion}</span>
-                <span className="text-sm text-muted-foreground">{actividad.areaActividad}</span>
+                <span className="font-medium text-heading">
+                  {actividad.codigoCiiu && <span className="mr-2 tabular-nums text-muted-foreground">{actividad.codigoCiiu}</span>}
+                  {actividad.descripcion}
+                </span>
+                <span className="text-sm text-muted-foreground">{etiquetaSeccion(actividad)}</span>
               </span>
               <CircleCheck className="size-5 shrink-0 text-link opacity-0 transition-opacity peer-checked:opacity-100" />
             </label>

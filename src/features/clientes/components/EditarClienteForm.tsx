@@ -125,7 +125,9 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
             <option value="">Sin actividad</option>
             {valorActividad && !actividadEnLista && <option value={valorActividad}>Actividad registrada (ID {valorActividad})</option>}
             {actividades.data?.map((actividad) => (
-              <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>{actividad.descripcion}</option>
+              <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>
+                {actividad.codigoCiiu ? `${actividad.codigoCiiu} · ${actividad.descripcion}` : actividad.descripcion}
+              </option>
             ))}
           </select>
           {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando actividades…</p>}

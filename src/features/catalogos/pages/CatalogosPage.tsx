@@ -24,7 +24,8 @@ export function CatalogosPage() {
   const eliminar = usePuedeFuncion('catalogos.eliminar', anterior)
   const esAdmin = editar || crear || eliminar
   const todos = useCatalogosAdministrables()
-  const catalogos = { ...todos, data: todos.data.filter((c) => c.ambito !== 'productos') }
+  // Productos y cajas tienen su propia pantalla: aquí solo los datos externos
+  const catalogos = { ...todos, data: todos.data.filter((c) => c.ambito !== 'productos' && c.ambito !== 'cajas') }
   const [parametros, setParametros] = useSearchParams()
   const clave = parametros.get('catalogo') ?? catalogos.data[0]?.clave ?? null
   const catalogo = catalogos.data.find((c) => c.clave === clave) ?? null
@@ -58,7 +59,7 @@ export function CatalogosPage() {
         <Cargando texto="Cargando catálogos…" />
       ) : (
         <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-          <nav aria-label="Catálogos" className="flex gap-2 overflow-x-auto lg:flex-col">
+          <nav aria-label="Catálogos" className="flex gap-2 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start">
             <Button variant="ghost" type="button" onClick={() => elegir('tipos-documento')}>Tipos de documento</Button>
             {catalogos.data.map((c) => (
               <button
@@ -75,20 +76,19 @@ export function CatalogosPage() {
               </button>
             ))}
           </nav>
-          {confirmacion && (
-            <div className="lg:col-start-2">
-              <Aviso>{confirmacion}</Aviso>
-            </div>
-          )}
-          {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
-          {catalogo && (
-            <TablaCatalogo
-              key={catalogo.clave}
-              catalogo={catalogo}
-              esAdmin={esAdmin}
-              onConfirmar={setConfirmacion}
-            />
-          )}
+          {/* Una sola columna: el aviso de confirmación se apila sobre la tabla y no la empuja a otra fila */}
+          <div className="flex min-w-0 flex-col gap-4">
+            {confirmacion && <Aviso>{confirmacion}</Aviso>}
+            {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
+            {catalogo && (
+              <TablaCatalogo
+                key={catalogo.clave}
+                catalogo={catalogo}
+                esAdmin={esAdmin}
+                onConfirmar={setConfirmacion}
+              />
+            )}
+          </div>
         </div>
       )}
     </div>

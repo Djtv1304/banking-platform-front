@@ -46,7 +46,8 @@ export const registradoSchema = riesgoSchema.safeExtend({ estadoCliente: z.strin
 export const tipoAntecedenteSchema = z.object({
   idTipoAntecedente: z.number().int().positive(),
   nombre: z.string(),
-  categoria: z.enum(['EnRevision', 'Critico']),
+  categoria: z.enum(['Critico', 'Alto', 'EnRevision']),
+  grupoCoip: z.string().nullish(),
   puedeImpedirVinculacion: z.boolean(),
 })
 
