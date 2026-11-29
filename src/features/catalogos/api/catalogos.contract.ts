@@ -55,17 +55,24 @@ export const ciudadSchema = z.object({
 })
 
 /** CAT-03 · Solo activas, ordenadas por área y descripción (la SPA agrupa por área) */
+/** CAT-03 · División CIIU 4.0 (nivel 2) con su sección; las actividades anteriores no traen código */
 export const actividadEconomicaSchema = z.object({
   idActividadEconomica: z.number(),
   descripcion: z.string(),
   areaActividad: z.string(),
+  codigoCiiu: z.string().nullish(),
+  codigoSeccion: z.string().nullish(),
+  seccion: z.string().nullish(),
+  versionCiiu: z.string().nullish(),
 })
 
 /** CAT-04 · `puedeImpedirVinculacion` solo informa; la regla que bloquea vive en C-08 */
 export const tipoAntecedenteSchema = z.object({
   idTipoAntecedente: z.number(),
   nombre: z.string(),
-  categoria: z.enum(['EnRevision', 'Critico']),
+  categoria: z.enum(['Critico', 'Alto', 'EnRevision']),
+  /** Grupo de delitos del COIP; los antecedentes anteriores no lo tienen */
+  grupoCoip: z.string().nullish(),
   puedeImpedirVinculacion: z.boolean(),
 })
 
@@ -271,7 +278,8 @@ export const catalogoAdministrableSchema = z.object({
   /** Crear o eliminar pide el código de confirmación de 4 caracteres */
   requiereConfirmacion: z.boolean().default(false),
   /** productos: se administra en la pestaña de cada producto, no en Catálogos */
-  ambito: z.enum(['general', 'productos']).default('general'),
+  // general: Catálogos · productos: pestaña de cada producto · cajas: Tesorería
+  ambito: z.enum(['general', 'productos', 'cajas']).default('general'),
 })
 
 /** Una fila: `id` y `estado` (A/I) siempre; el resto según los campos del catálogo */

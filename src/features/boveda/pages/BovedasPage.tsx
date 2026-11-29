@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { ArrowRight, FileClock, RefreshCw, Vault } from 'lucide-react'
+import { ArrowRight, FileClock, ListTree, RefreshCw, Vault } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
-import { useAgencias } from '@/features/catalogos'
+import { CATALOGOS_ROLES, CatalogoProducto, useAgencias } from '@/features/catalogos'
 import { mensajeErrorBoveda } from '@/features/boveda/api/bovedas.api'
 import { TIPOS_BOVEDA, type Boveda } from '@/features/boveda/api/bovedas.contract'
 import { Campo } from '@/features/boveda/components/Campo'
@@ -24,7 +24,7 @@ import {
 } from '@/features/boveda/lib/filtros'
 import { etiquetaTipoBoveda, formatearMonto, nivelSaldo, nombreAgencia } from '@/features/boveda/lib/formato'
 
-type Vista = 'bovedas' | 'solicitudes'
+type Vista = 'bovedas' | 'solicitudes' | 'tipos-movimiento'
 
 /** Solo para el contador de la pestaña: basta el `total` de la primera página */
 const PARAMS_PENDIENTES = armarParametrosSolicitudes({ idAgencia: '', estado: 'PENDIENTE' }, 1, 1)
@@ -35,13 +35,20 @@ export function BovedasPage() {
   const acceso = accesoBoveda(roles ?? [])
   // La pestaña vive en la URL: al volver del detalle de una solicitud se sigue en la cola
   const [busqueda, setBusqueda] = useSearchParams()
-  const vista: Vista = acceso.solicitudes && busqueda.get('vista') === 'solicitudes' ? 'solicitudes' : 'bovedas'
+  // Tipos de movimiento de caja: catálogo interno de caja (antes en Catálogos). Lo ven los
+  // roles que consultan catálogos; editarlo sigue pidiendo el permiso de catálogos.
+  const verTipos = (roles ?? []).some((rol) => (CATALOGOS_ROLES.consultar as readonly string[]).includes(rol.trim().toUpperCase()))
+  const pedida = busqueda.get('vista')
+  const vista: Vista =
+    acceso.solicitudes && pedida === 'solicitudes' ? 'solicitudes' : verTipos && pedida === 'tipos-movimiento' ? 'tipos-movimiento' : 'bovedas'
   const cambiarVista = (nueva: Vista) => setBusqueda(nueva === 'bovedas' ? {} : { vista: nueva }, { replace: true })
   const pendientes = useSolicitudesMovimiento(PARAMS_PENDIENTES, acceso.solicitudes)
   const pestanas: Pestana<Vista>[] = [
     { id: 'bovedas', texto: 'Bóvedas', Icono: Vault },
-    { id: 'solicitudes', texto: 'Solicitudes de movimiento', Icono: FileClock, contador: pendientes.data?.total },
+    ...(acceso.solicitudes ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de movimiento', Icono: FileClock, contador: pendientes.data?.total }] : []),
+    ...(verTipos ? [{ id: 'tipos-movimiento' as const, texto: 'Tipos de movimiento de caja', Icono: ListTree }] : []),
   ]
+  const conPestanas = pestanas.length > 1
   const [filtros, setFiltros] = useState<FiltrosBovedas>(FILTROS_BOVEDAS_VACIOS)
   const bovedas = useBovedas(armarParametrosBovedas(filtros), acceso.listar)
   const agencias = useAgencias()
@@ -97,7 +104,9 @@ export function BovedasPage() {
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
             {vista === 'solicitudes'
               ? 'Movimientos de efectivo solicitados que esperan aprobación, y cómo se resolvieron los anteriores.'
-              : acceso.listar
+              : vista === 'tipos-movimiento'
+                ? 'Motivos de ingreso y egreso de efectivo que usan las cajas. Nada se borra: se desactiva.'
+                : acceso.listar
                 ? 'Efectivo que custodia cada bóveda y cómo está frente a sus límites.'
                 : 'Consulta los movimientos de efectivo de una bóveda.'}
           </p>
@@ -139,11 +148,17 @@ export function BovedasPage() {
         )}
       </header>
 
-      {acceso.solicitudes && <Pestanas id="vista-bovedas" etiqueta="Secciones de bóvedas" pestanas={pestanas} activa={vista} onCambiar={cambiarVista} />}
+      {conPestanas && <Pestanas id="vista-bovedas" etiqueta="Secciones de bóvedas" pestanas={pestanas} activa={vista} onCambiar={cambiarVista} />}
 
-      {acceso.solicitudes ? (
+      {conPestanas ? (
         <PanelPestana id="vista-bovedas" valor={vista}>
-          {vista === 'solicitudes' ? <SolicitudesMovimiento puedeListarBovedas={acceso.listar} /> : listado}
+          {vista === 'solicitudes' ? (
+            <SolicitudesMovimiento puedeListarBovedas={acceso.listar} />
+          ) : vista === 'tipos-movimiento' ? (
+            <CatalogoProducto clave="tipos-movimiento-caja" />
+          ) : (
+            listado
+          )}
         </PanelPestana>
       ) : (
         listado

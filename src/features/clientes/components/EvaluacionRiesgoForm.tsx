@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { Field } from '@/features/clientes/components/form-fields'
-import { listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate } from '@/features/clientes/api/riesgo'
+import { listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate, type TipoAntecedente } from '@/features/clientes/api/riesgo'
 
 /*
  * E5-06 · El personal solo declara lo que encontró: si el cliente es PEP y TODOS sus
@@ -23,6 +23,16 @@ interface Props {
 }
 
 type Pep = '' | 'si' | 'no'
+
+/** Antecedentes por grupo del COIP, en el orden del catálogo; los anteriores sin grupo al final */
+function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[]][] {
+  const grupos = new Map<string, TipoAntecedente[]>()
+  for (const tipo of tipos) {
+    const grupo = tipo.grupoCoip ?? 'Otros antecedentes'
+    grupos.set(grupo, [...(grupos.get(grupo) ?? []), tipo])
+  }
+  return [...grupos.entries()]
+}
 
 export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false }: Props) {
   const [pep, setPep] = useState<Pep>('')
@@ -98,16 +108,20 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             )}
             {catalogo.isSuccess && (
               <ul className="grid gap-2 sm:grid-cols-2">
-                {tipos.map((tipo) => {
-                  const idCampo = `riesgo-antecedente-${tipo.idTipoAntecedente}`
-                  return (
-                    <li key={tipo.idTipoAntecedente} className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5">
-                      <Checkbox id={idCampo} className="mt-0.5" checked={marcados.includes(tipo.idTipoAntecedente)}
-                        onCheckedChange={(valor) => alternar(tipo.idTipoAntecedente, valor === true)} />
-                      <Label htmlFor={idCampo} className="text-sm font-normal leading-snug">{tipo.nombre}</Label>
-                    </li>
-                  )
-                })}
+                {/* Por grupo de delitos del COIP; la categoría no se muestra para no anticipar el resultado */}
+                {gruposAntecedentes(tipos).map(([grupo, delGrupo]) => [
+                  <li key={`grupo-${grupo}`} className="pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">{grupo}</li>,
+                  ...delGrupo.map((tipo) => {
+                    const idCampo = `riesgo-antecedente-${tipo.idTipoAntecedente}`
+                    return (
+                      <li key={tipo.idTipoAntecedente} className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5">
+                        <Checkbox id={idCampo} className="mt-0.5" checked={marcados.includes(tipo.idTipoAntecedente)}
+                          onCheckedChange={(valor) => alternar(tipo.idTipoAntecedente, valor === true)} />
+                        <Label htmlFor={idCampo} className="text-sm font-normal leading-snug">{tipo.nombre}</Label>
+                      </li>
+                    )
+                  }),
+                ])}
                 <li className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5 sm:col-span-2">
                   <Checkbox id="riesgo-antecedente-ninguno" className="mt-0.5" checked={ninguno}
                     onCheckedChange={(valor) => {
