@@ -137,6 +137,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
   const acciones = useRef<AccionesClienteHandle>(null)
   const permitidos = useAccionesCliente(cliente)
+  const contactoTutor = fichaCompleta && cliente.email === null
+    ? <ContactoTutorFicha id={id} editable={permitidos.edicion} />
+    : undefined
   const botonEditar = (texto: string) => permitidos.edicion && (
     <Button type="button" variant="outline" className="self-start" onClick={() => acciones.current?.abrir('edicion')}>
       <Pencil aria-hidden /> {texto}
@@ -216,9 +219,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             </Dato>
           )}
         </dl>
-        {cliente.email === null && <ContactoTutorFicha id={id} editable={permitidos.edicion} />}
+        {!permitidos.correos && contactoTutor && <div className="grid gap-1 rounded-xl border border-border bg-field px-4 py-3">
+          <p className="text-sm text-muted-foreground">Correo de contacto</p>
+          {contactoTutor}
+        </div>}
         {botonEditar('Editar teléfonos y correo principal')}
-        {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos} />}
+        {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos}
+          contactoTutor={contactoTutor} />}
       </Seccion>
 
       {verDirecciones && (

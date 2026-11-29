@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Input, Label } from '@/shared/ui'
 import {
@@ -14,6 +14,7 @@ interface Props {
   puedeGestionar: boolean
   onBorrador?: (sucio: boolean) => void
   onProcesando?: (procesando: boolean) => void
+  contactoTutor?: ReactNode
 }
 type Confirmacion = { tipo: 'principal' } | { tipo: 'verificar' | 'quitar'; correo: ClienteEmail }
 
@@ -22,7 +23,7 @@ const ESTADOS_SIN_ESCRITURA = ['Bloqueado', 'Eliminado']
 /** E5-05 · Los correos llegan enmascarados; los secundarios completos se piden juntos con MFA */
 const CAMPOS_SECUNDARIOS = ['correosSecundarios'] as const
 
-export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesando }: Props) {
+export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesando, contactoTutor }: Props) {
   const id = cliente.idCliente
   const cache = useQueryClient()
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null)
@@ -94,7 +95,7 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
       {errorAccion && <ErrorClientes error={errorAccion} />}
 
       <div className="rounded-xl border border-border bg-field px-4 py-3">
-        <p className="text-sm text-muted-foreground">Correo principal</p>
+        <p className="mb-1 text-sm text-muted-foreground">{contactoTutor ? 'Correo de contacto' : 'Correo principal'}</p>
         {cliente.email ? <>
           <div className="flex flex-wrap items-center gap-2 font-medium text-heading">
             <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo principal" />
@@ -104,7 +105,7 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
             <Button type="button" size="sm" variant="outline" className="mt-2" disabled={pendiente} onClick={() => pedir({ tipo: 'principal' })}
               aria-label={`Marcar como verificado el correo principal ${cliente.email}`}>Marcar como verificado</Button>}
           {acciones && confirmacion?.tipo === 'principal' && panelConfirmacion(AVISO_VERIFICAR, 'Confirmar verificación')}
-        </> : <p className="text-sm text-muted-foreground">El cliente no tiene correo principal registrado.</p>}
+        </> : contactoTutor ?? <p className="text-sm text-muted-foreground">El cliente no tiene correo principal registrado.</p>}
       </div>
 
       <div className="flex flex-col gap-2">

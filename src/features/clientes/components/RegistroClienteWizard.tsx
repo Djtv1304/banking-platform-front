@@ -16,7 +16,7 @@ import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
-import { ConfirmacionCorreoTutor } from '@/features/clientes/components/ContactoTutor'
+import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/components/ContactoTutor'
 import { DireccionesStep } from '@/features/clientes/components/steps/DireccionesStep'
 import { ActividadEconomicaStep } from '@/features/clientes/components/steps/ActividadEconomicaStep'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
@@ -313,15 +313,10 @@ export function RegistroClienteWizard({
             <DatosClienteStep form={datosForm} onNext={() => { if (validarTutor()) irA(2) }}
               usaCorreoTutor={puedeDelegar && usaCorreoTutor}
               correoTutor={(puedeDelegar || usaCorreoTutor) && <div className="grid gap-3">
-                <label className="flex items-start gap-2 text-sm">
-                  <input type="checkbox" className="mt-0.5" checked={puedeDelegar && usaCorreoTutor}
-                    disabled={!puedeDelegar && !usaCorreoTutor}
-                    onChange={() => {
-                      datosForm.setValue('usaCorreoTutor', puedeDelegar && !usaCorreoTutor, { shouldDirty: true, shouldValidate: true })
-                      setRevisionCorreo(undefined)
-                    }} />
-                  Usar correo del tutor
-                </label>
+                {puedeDelegar && <OrigenCorreo delegado={usaCorreoTutor} cambiar={delegado => {
+                  datosForm.setValue('usaCorreoTutor', delegado, { shouldDirty: true, shouldValidate: true })
+                  setRevisionCorreo(undefined)
+                }} />}
                 {!puedeDelegar && usaCorreoTutor && <Button type="button" variant="outline" onClick={() => {
                   datosForm.setValue('usaCorreoTutor', false, { shouldDirty: true, shouldValidate: true })
                   setRevisionCorreo(undefined)

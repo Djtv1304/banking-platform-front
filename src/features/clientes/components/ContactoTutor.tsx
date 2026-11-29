@@ -1,9 +1,61 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Button } from '@/shared/ui'
+import { Mail, UserRoundCheck } from 'lucide-react'
+import { Badge, Button, Checkbox, Label } from '@/shared/ui'
 import {
   confirmarContactoTutor, consultarContactoTutor, consultarCorreoTutor, revisarContactoTutor,
 } from '@/features/clientes/api/tutores'
+
+export function OrigenCorreo({ delegado, cambiar }: {
+  delegado: boolean
+  cambiar: (delegado: boolean) => void
+}) {
+  const nombre = useId()
+  return <fieldset className="grid gap-2">
+    <legend className="mb-2 text-sm font-semibold text-heading">Correo de contacto</legend>
+    <div className="grid gap-2 sm:grid-cols-2">
+      {[
+        { valor: false, titulo: 'Correo propio', Icono: Mail },
+        { valor: true, titulo: 'Usar correo del tutor', Icono: UserRoundCheck },
+      ].map(({ valor, titulo, Icono }) => (
+        <label key={titulo} className="relative cursor-pointer">
+          <input type="radio" name={nombre} value={String(valor)} className="peer sr-only"
+            checked={delegado === valor} onChange={() => cambiar(valor)} />
+          <span className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-field px-3 py-2 text-sm font-medium text-heading transition-colors hover:border-primary peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+            <Icono aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+            {titulo}
+            {delegado === valor && <span aria-hidden="true" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />}
+          </span>
+        </label>
+      ))}
+    </div>
+  </fieldset>
+}
+
+function RevisionCorreo({ correo, confirmado, cambiar }: {
+  correo: string
+  confirmado: boolean
+  cambiar: (confirmado: boolean) => void
+}) {
+  const id = useId()
+  return <div className="grid gap-3 rounded-xl border border-border bg-muted/35 p-3 sm:p-4">
+    <div className="flex items-start gap-3">
+      <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-heading">Correo del tutor</p>
+        <p className="break-all text-sm text-muted-foreground">{correo}</p>
+      </div>
+    </div>
+    <div className="flex items-start gap-3 border-t border-border pt-3">
+      <Checkbox id={id} checked={confirmado} aria-describedby={`${id}-ayuda`}
+        onCheckedChange={valor => cambiar(valor === true)} className="mt-0.5 shrink-0" />
+      <div className="grid gap-1">
+        <Label htmlFor={id} className="cursor-pointer leading-snug">Confirmar autorización del tutor</Label>
+        <p id={`${id}-ayuda`} className="text-sm text-muted-foreground">Marca esta opción si el tutor autorizó usar su correo para contactar al menor.</p>
+      </div>
+    </div>
+  </div>
+}
 
 export function ConfirmacionCorreoTutor({ tutor, titular, revision, cambiar }: {
   tutor: number | null
@@ -25,13 +77,9 @@ export function ConfirmacionCorreoTutor({ tutor, titular, revision, cambiar }: {
   </p>
 
   return <div className="grid gap-2">
-    <p className="break-all">Correo del tutor: {consulta.data.correo}</p>
-    <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" className="mt-0.5" checked={revision === consulta.data.revision}
-        onChange={event => cambiar(event.target.checked ? consulta.data.revision : undefined)} />
-      El tutor confirmó que podemos usar este correo para el menor
-    </label>
-    <Button type="button" variant="outline" className="w-fit"
+    <RevisionCorreo correo={consulta.data.correo} confirmado={revision === consulta.data.revision}
+      cambiar={confirmado => cambiar(confirmado ? consulta.data.revision : undefined)} />
+    <Button type="button" variant="ghost" size="sm" className="w-fit"
       onClick={() => { cambiar(undefined); void consulta.refetch() }}>Volver a consultar el correo</Button>
   </div>
 }
@@ -59,7 +107,10 @@ export function ContactoTutorFicha({ id, editable }: { id: number; editable: boo
   if (consulta.isError) return <p role="alert">No pudimos consultar el contacto.{' '}
     <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>Reintentar</Button></p>
   if (consulta.data.estado === 'Propio') return null
-  if (consulta.data.estado === 'Tutor') return <p className="break-all">{consulta.data.correo} · Correo del tutor</p>
+  if (consulta.data.estado === 'Tutor') return <div className="flex flex-wrap items-center gap-2">
+    <span className="break-all font-medium text-heading">{consulta.data.correo}</span>
+    <Badge variant="outline">Correo del tutor</Badge>
+  </div>
 
   return <div className="grid gap-2">
     <p>Contacto pendiente de confirmar</p>
@@ -69,12 +120,8 @@ export function ContactoTutorFicha({ id, editable }: { id: number; editable: boo
     {revisar && candidato.isPending && <p role="status">Consultando tutor vigente…</p>}
     {revisar && candidato.isError && <p role="alert">{candidato.error.message}</p>}
     {revisar && candidato.data && !candidato.isError && <>
-      <p className="break-all">Correo del tutor: {candidato.data.correo}</p>
-      <label className="flex items-start gap-2 text-sm">
-        <input type="checkbox" className="mt-0.5" checked={revision === candidato.data.revision}
-          onChange={event => setRevision(event.target.checked ? candidato.data.revision : undefined)} />
-        El tutor confirmó que podemos usar este correo para el menor
-      </label>
+      <RevisionCorreo correo={candidato.data.correo} confirmado={revision === candidato.data.revision}
+        cambiar={confirmado => setRevision(confirmado ? candidato.data.revision : undefined)} />
       <Button type="button" className="w-fit" disabled={mutacion.isPending || revision !== candidato.data.revision}
         onClick={() => {
           if (candidato.data) mutacion.mutate({ idRelacion: candidato.data.idRelacion, revision: candidato.data.revision })
