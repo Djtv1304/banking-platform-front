@@ -19,6 +19,7 @@ import {
   ProgramacionSubProductoPage,
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
+import { TiposMovimientoCajaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -194,6 +195,11 @@ export const router = createBrowserRouter([
               { path: '/seguridad/roles', element: <RolesAccesosPage roles={ROLES_USUARIO} seccionesParaRol={getRoleNavigation} /> },
               { path: '/seguridad/pestanas', element: <FuncionesRolPage /> },
             ],
+          },
+          {
+            // Caja · tipos de movimiento (antes en Catálogos)
+            element: <RequireRoles allowed={CATALOGOS_ROLES.consultar} />,
+            children: [{ path: '/caja/tipos-movimiento', element: <TiposMovimientoCajaPage /> }],
           },
           {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto
