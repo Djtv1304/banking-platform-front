@@ -34,7 +34,7 @@ interface DatosClienteStepProps {
   correoTutor?: ReactNode
   usaCorreoTutor?: boolean
   soloDocumento?: boolean
-  verificar?: (documento: { tipoDocumento: string; numero: string; codigoPaisEmision?: string }) => Promise<void>
+  verificar?: (documento: { tipoDocumento: string; numero: string; codigoPaisEmision?: string; tipoCliente?: 'Natural' | 'Juridico' }) => Promise<void>
 }
 
 export function DatosClienteStep({ form, onNext, soloDocumento = false, verificar, tutor, correoTutor, usaCorreoTutor }: DatosClienteStepProps) {
@@ -88,6 +88,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
     await verificar?.({
       tipoDocumento: codigoCatalogo(datos.tipoDocumento), numero,
       codigoPaisEmision: datos.codigoPaisEmision || undefined,
+      tipoCliente: natural ? 'Natural' : 'Juridico',
     })
   }
 
