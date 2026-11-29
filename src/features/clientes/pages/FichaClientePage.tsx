@@ -1,3 +1,4 @@
+import { SituacionFinanciera } from '@/features/credito/SituacionFinanciera'
 import { DocumentosCliente } from '@/features/clientes/components/DocumentosCliente'
 import { useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
@@ -134,6 +135,10 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const agencias = useAgencias()
   const agencia = agencias.data.find((item) => item.idAgencia === cliente.idAgenciaRegistro)
   const id = cliente.idCliente
+  const permisosFinancieros = useAuthStore((estado) => estado.user?.permisos)
+  const verSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN', 'APROBADOR_CREDITO'].includes(rol))
+  const editarSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol)) &&
+    permisosFinancieros?.includes('cre-evaluacion') === true && !['Eliminado', 'Bloqueado'].includes(cliente.estado)
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
   const acciones = useRef<AccionesClienteHandle>(null)
   const permitidos = useAccionesCliente(cliente)
@@ -152,6 +157,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: 'Relacionados' }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: 'Direcciones' }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: 'Riesgo' }] : []),
+    ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: 'Situación financiera' }] : []),
     ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: 'Productos' }] : []),
   ]
   const pedida = ubicacion.hash.slice(1)
@@ -250,6 +256,12 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       {verRiesgo && <Seccion id="riesgo-titulo">
         <GestionRiesgo key={`riesgo-${id}`} id={id} nombre={nombreVisible(cliente)} estado={cliente.estado} />
       </Seccion>}
+
+      {verSituacion && (
+        <Seccion id="ficha-situacion-financiera" titulo="Situación financiera" conservar={false}>
+          <SituacionFinanciera key={id} id={id} editable={editarSituacion} />
+        </Seccion>
+      )}
 
       {verHabilitacion && (
         <Seccion id="ficha-productos" titulo="Productos">
