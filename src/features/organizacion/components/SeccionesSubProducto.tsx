@@ -44,10 +44,10 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
   const texto = (v: number | null | undefined) => (v == null ? '' : String(v))
   const [minima, setMinima] = useState(() => texto(subproducto.edadMinima))
   const [maxima, setMaxima] = useState(() => texto(subproducto.edadMaxima))
+  const [codigo, setCodigo] = useState(subproducto.codigoSubProducto)
   const [nombre, setNombre] = useState(subproducto.nombreSubProducto)
   const [tipoCliente, setTipoCliente] = useState(subproducto.tipoClientePermitido ?? 'Ambos')
   const [tutor, setTutor] = useState(subproducto.requiereTutor ?? false)
-  const [requerido, setRequerido] = useState(() => texto(subproducto.idSubProductoRequerido))
   const [maximo, setMaximo] = useState(() => texto(subproducto.maximoPorCliente))
   const [error, setError] = useState<string | null>(null)
 
@@ -61,11 +61,13 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
     if (edadMinima !== null && edadMaxima !== null && edadMaxima < edadMinima) {
       return setError('La edad máxima no puede ser menor que la mínima.')
     }
-    if ([[requerido, 2147483647], [maximo, 32767]].some(([valor, limite]) => String(valor) !== '' && (!/^\d+$/.test(String(valor)) || Number(valor) < 1 || Number(valor) > Number(limite)))) return setError('Usa identificadores y cantidades enteras positivas.')
+    if (maximo !== '' && (!/^\d+$/.test(maximo) || Number(maximo) < 1 || Number(maximo) > 32767)) return setError('El máximo por cliente es un entero positivo.')
+    const codigoNuevo = codigo.trim().toUpperCase()
+    if (!/^[A-Z0-9-]{3,15}$/.test(codigoNuevo)) return setError('El código usa de 3 a 15 letras, números o guiones.')
     setError(null)
     actualizar.mutate(
-      { idSubProducto: subproducto.idSubProducto, body: { nombreSubProducto: nombre.trim(), edadMinima, edadMaxima, tipoClientePermitido: tipoCliente, requiereTutor: tutor, idSubProductoRequerido: requerido ? Number(requerido) : null, maximoPorCliente: maximo ? Number(maximo) : null } },
-      { onSuccess: () => onGuardado(`Guardamos la elegibilidad de ${subproducto.codigoSubProducto}.`) },
+      { idSubProducto: subproducto.idSubProducto, body: { ...(codigoNuevo !== subproducto.codigoSubProducto ? { codigoSubProducto: codigoNuevo } : {}), nombreSubProducto: nombre.trim(), edadMinima, edadMaxima, tipoClientePermitido: tipoCliente, requiereTutor: tutor, maximoPorCliente: maximo ? Number(maximo) : null } },
+      { onSuccess: () => onGuardado(`Guardamos los datos de ${codigoNuevo}.`) },
     )
   }
 
@@ -86,14 +88,14 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
 
   return (
     <Seccion
-      titulo="Elegibilidad"
+      titulo="Datos y elegibilidad"
       descripcion="Edad del cliente para ofrecerle este subproducto. Vacío = sin límite. Rige la edad mínima más alta entre esta, la de la red (tarjetas) y la política de crédito EDAD_MINIMA (créditos); la ficha muestra la que rige."
     >
       <form onSubmit={enviar} noValidate className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
+          <Campo id="eleg-codigo" label="Código"><Input id="eleg-codigo" value={codigo} maxLength={15} className="uppercase" onChange={(e) => setCodigo(e.target.value)} disabled={soloLectura} /></Campo>
           <Campo id="eleg-nombre" label="Nombre"><Input id="eleg-nombre" value={nombre} minLength={3} maxLength={100} onChange={(e) => setNombre(e.target.value)} disabled={soloLectura} /></Campo>
           <Campo id="eleg-tipo" label="Tipo de cliente"><select id="eleg-tipo" className={inputClassName} value={tipoCliente} onChange={(e) => setTipoCliente(e.target.value as typeof tipoCliente)} disabled={soloLectura}><option value="Ambos">Ambos</option><option value="Natural">Natural</option><option value="Juridico">Jurídico</option></select></Campo>
-          <Campo id="eleg-requerido" label="ID del subproducto requerido"><Input id="eleg-requerido" type="number" min={1} step={1} value={requerido} onChange={(e) => setRequerido(e.target.value)} disabled={soloLectura} /></Campo>
           <Campo id="eleg-maximo" label="Máximo por cliente"><Input id="eleg-maximo" type="number" min={1} max={32767} step={1} value={maximo} onChange={(e) => setMaximo(e.target.value)} disabled={soloLectura} /></Campo>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tutor} onChange={(e) => setTutor(e.target.checked)} disabled={soloLectura} />Requiere tutor</label>
           {campo('eleg-min', 'Edad mínima (años)', minima, setMinima, 'Ej.: 18.')}

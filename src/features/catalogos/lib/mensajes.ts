@@ -1,11 +1,11 @@
 import type { ApiError } from '@/shared/api'
 
 const MENSAJES: Record<string, string> = {
-  REGISTRO_DUPLICADO: 'Ya existe otro registro con ese nombre o código.',
+  REGISTRO_DUPLICADO: 'Ya existe otro registro con ese nombre o código (puede pertenecer a otro grupo de productos).',
   REGISTRO_NO_ENCONTRADO: 'El registro ya no existe. Recarga la lista.',
   CATALOGO_NO_EXISTE: 'Ese catálogo no existe.',
   DATOS_INVALIDOS: 'Revisa los datos: hay valores que no son válidos.',
-  CODIGO_DUPLICADO: 'Ya existe un registro con ese código o nombre.',
+  CODIGO_DUPLICADO: 'Ya existe un registro con ese código o nombre (puede pertenecer a otro grupo de productos).',
   ITEM_EN_USO: 'El registro se usa en otros datos: no se elimina. Desactívalo para que deje de ofrecerse.',
   ALTA_NO_PERMITIDA: 'Este catálogo no admite altas desde aquí.',
   BAJA_NO_PERMITIDA: 'Este catálogo no admite eliminar: desactiva el registro.',

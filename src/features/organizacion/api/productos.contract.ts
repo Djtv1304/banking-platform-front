@@ -70,7 +70,6 @@ export const subProductoAdminSchema = z.object({
   edadMaxima: z.number().nullish(),
   tipoClientePermitido: tipoClientePermitidoSchema.optional(),
   requiereTutor: z.boolean().optional(),
-  idSubProductoRequerido: z.number().nullish(),
   maximoPorCliente: z.number().nullish(),
 })
 
@@ -148,12 +147,13 @@ export interface SubProductoCreate {
   edadMinima?: number
   tipoClientePermitido?: z.infer<typeof tipoClientePermitidoSchema>
   requiereTutor?: boolean
-  idSubProductoRequerido?: number | null
   maximoPorCliente?: number | null
   edadMaxima?: number
 }
 
 export interface SubProductoUpdate {
+  /** Solo en Borrador */
+  codigoSubProducto?: string
   nombreSubProducto?: string
   idBin?: number | null
   estadoCatalogo?: z.infer<typeof estadoCatalogoSchema>
@@ -162,7 +162,6 @@ export interface SubProductoUpdate {
   edadMinima?: number | null
   tipoClientePermitido?: z.infer<typeof tipoClientePermitidoSchema>
   requiereTutor?: boolean
-  idSubProductoRequerido?: number | null
   maximoPorCliente?: number | null
   edadMaxima?: number | null
 }
@@ -236,7 +235,6 @@ export const fichaSubProductoSchema = z.object({
     edadMaxima: z.number().nullish(),
     tipoClientePermitido: tipoClientePermitidoSchema.optional(),
     requiereTutor: z.boolean().optional(),
-    idSubProductoRequerido: z.number().nullish(),
     maximoPorCliente: z.number().nullish(),
     edadMinimaSubproducto: z.number().nullish(),
     edadMinimaRed: z.number().nullish(),

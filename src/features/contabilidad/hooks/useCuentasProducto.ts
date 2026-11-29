@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
   getAsignacionesTipo,
@@ -17,6 +17,12 @@ export const useAsignacionesTipo = (idTipo: number | null) =>
     queryKey: [...CLAVE, 'tipo', idTipo],
     queryFn: () => getAsignacionesTipo(idTipo as number),
     enabled: idTipo !== null,
+  })
+
+/** Asignaciones y productos de varios tipos a la vez (los de un grupo: ahorro, corriente…) */
+export const useAsignacionesTipos = (idsTipo: readonly number[]) =>
+  useQueries({
+    queries: idsTipo.map((idTipo) => ({ queryKey: [...CLAVE, 'tipo', idTipo], queryFn: () => getAsignacionesTipo(idTipo) })),
   })
 
 export const useCuentasSubproducto = (idSub: number) =>

@@ -141,8 +141,8 @@ function Formulario({
         </Campo>
       )}
       <div className="grid gap-3 sm:grid-cols-2">
-        {(['edadMinima', 'edadMaxima', 'idSubProductoRequerido', 'maximoPorCliente'] as const).map((campo) => (
-          <Campo key={campo} id={`sub-${campo}`} label={{ edadMinima: 'Edad mínima', edadMaxima: 'Edad máxima', idSubProductoRequerido: 'ID del subproducto requerido', maximoPorCliente: 'Máximo por cliente' }[campo]} error={errors[campo]?.message}>
+        {(['edadMinima', 'edadMaxima', 'maximoPorCliente'] as const).map((campo) => (
+          <Campo key={campo} id={`sub-${campo}`} label={{ edadMinima: 'Edad mínima', edadMaxima: 'Edad máxima', maximoPorCliente: 'Máximo por cliente' }[campo]} error={errors[campo]?.message}>
             <Input id={`sub-${campo}`} type="number" min={campo.startsWith('edad') ? 0 : 1} max={campo.startsWith('edad') ? 120 : undefined} step={1} {...register(campo, { setValueAs: (v: string) => v === '' ? undefined : Number(v) })} aria-invalid={!!errors[campo]} aria-describedby={errors[campo] ? `sub-${campo}-error` : undefined} />
           </Campo>
         ))}
