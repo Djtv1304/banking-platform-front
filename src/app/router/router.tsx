@@ -33,7 +33,8 @@ import { AsientosPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePag
 import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
-import { Aviso, ModuloEnPreparacion } from '@/shared/ui'
+import { ConfiguracionCreditoPage } from '@/features/credito'
+import { Aviso } from '@/shared/ui'
 
 export const router = createBrowserRouter([
   {
@@ -109,17 +110,7 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.consultar} />,
-            children: [
-              {
-                path: '/creditos',
-                element: (
-                  <ModuloEnPreparacion
-                    modulo="Créditos"
-                    descripcion="Aquí se registrarán, evaluarán y aprobarán las solicitudes de crédito."
-                  />
-                ),
-              },
-            ],
+            children: [{ path: '/creditos', element: <ConfiguracionCreditoPage /> }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
