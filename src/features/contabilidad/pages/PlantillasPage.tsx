@@ -9,6 +9,7 @@ import {
   consultarCatalogosPlantillas, consultarPlantilla, consultarSolicitudPlantilla, listarPlantillas,
   type PlantillaDetallada,
 } from '@/features/contabilidad/api/plantillas.api'
+import { PLANTILLAS_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
 import { consultarReglasContables, type ReglaBoveda, type ReglaContable, type ReglaVersionada } from '@/features/contabilidad/api/reglas-contables.api'
 import { EditarVersionPlantilla } from '@/features/contabilidad/components/EditarVersionPlantilla'
 import { ErrorPlantilla } from '@/features/contabilidad/components/ErrorPlantilla'
@@ -174,8 +175,9 @@ function TablaDesplazable({ etiqueta, children }: { etiqueta: string; children: 
 
 export function PlantillasPage() {
   const permisos = usePermisos()
-  const esContador = useAuthStore(s => s.user?.roles.some(rol => rol.trim().toUpperCase() === 'CONTADOR') ?? false)
-  const puedeEditar = hasPermission(permisos, PERMISOS.plantillasEditar) && esContador
+  // CONTADOR, ADMIN y SUPERVISOR editan (con-plantilla-editar); el AUDITOR solo consulta
+  const editaPorRol = useAuthStore(s => s.user?.roles.some(rol => (PLANTILLAS_ROLES.editar as readonly string[]).includes(rol.trim().toUpperCase())) ?? false)
+  const puedeEditar = hasPermission(permisos, PERMISOS.plantillasEditar) && editaPorRol
   const cliente = useQueryClient()
   const [filtros, setFiltros] = useState<Filtros>({})
   const [borrador, setBorrador] = useState<Filtros>({})
