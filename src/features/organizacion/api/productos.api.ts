@@ -5,6 +5,7 @@ import {
   PRODUCTOS_ENDPOINTS,
   productoAdminSchema,
   grupoProductoSchema,
+  segmentoCreditoInfoSchema,
   tipoProductoInfoSchema,
   cupoCanalSchema,
   fichaSubProductoSchema,
@@ -33,6 +34,12 @@ function validar<T extends z.ZodType>(schema: T, data: unknown, status: number):
 export async function listarGrupos() {
   const { data, status } = await apiClient.get<unknown>(PRODUCTOS_ENDPOINTS.grupos)
   return validar(grupoProductoSchema.array(), data, status)
+}
+
+/** Segmentos de crédito SEPS activos */
+export async function listarSegmentosCredito() {
+  const { data, status } = await apiClient.get<unknown>(PRODUCTOS_ENDPOINTS.segmentos)
+  return validar(segmentoCreditoInfoSchema.array(), data, status)
 }
 
 /** Todos los productos (activos e inactivos) con todos sus subproductos */

@@ -45,13 +45,24 @@ export const ETIQUETA_TIPO: Record<TipoProductoAdmin, string> = {
   Inversion: 'Inversión',
 }
 
-/** Cartera SEPS: fija las cuentas contables del tipo de crédito */
-export const ETIQUETA_SEGMENTO: Record<SegmentoCredito, string> = {
-  CONSUMO: 'Consumo',
-  MICROCREDITO: 'Microcrédito',
-  INMOBILIARIO: 'Inmobiliario',
-  VIVIENDA_IP: 'Vivienda de interés social y público',
+/** Grupos de los segmentos de crédito SEPS, en el orden del selector */
+export const ETIQUETA_GRUPO_SEGMENTO: Record<string, string> = {
   PRODUCTIVO: 'Productivo',
+  CONSUMO: 'Consumo',
+  EDUCATIVO: 'Educativo',
+  VIVIENDA: 'Vivienda',
+  MICROCREDITO: 'Microcrédito',
+}
+
+/** Segmentos agrupados para el selector, respetando el orden del catálogo */
+export function segmentosAgrupados(segmentos: readonly { codigo: string; nombre: string; grupo: string; orden: number }[]) {
+  const grupos = new Map<string, { grupo: string; etiqueta: string; segmentos: { codigo: string; nombre: string }[] }>()
+  for (const s of [...segmentos].sort((a, b) => a.orden - b.orden)) {
+    const g = grupos.get(s.grupo) ?? { grupo: s.grupo, etiqueta: ETIQUETA_GRUPO_SEGMENTO[s.grupo] ?? s.grupo, segmentos: [] }
+    g.segmentos.push({ codigo: s.codigo, nombre: s.nombre })
+    grupos.set(s.grupo, g)
+  }
+  return [...grupos.values()]
 }
 
 const camposProducto = z.object({
@@ -59,7 +70,7 @@ const camposProducto = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z0-9]{3,10}$/, 'Usa de 3 a 10 letras o números, sin espacios.'),
+    .regex(/^[A-Z0-9-]{3,10}$/, 'Usa de 3 a 10 letras, números o guiones, sin espacios.'),
   nombreProducto: nombre,
   descripcion,
   tipoCuenta: z.string(),
@@ -254,7 +265,8 @@ export function condicionesDe(producto: ProductoAdmin) {
     return `Cuenta de ${(producto.tipoCuenta ?? '').toLowerCase()} · apertura mínima ${monto}`
   }
   if (producto.tipoProducto === 'Credito') {
-    return producto.segmentoCredito ? `Crédito · segmento ${ETIQUETA_SEGMENTO[producto.segmentoCredito].toLowerCase()}` : 'Crédito'
+    if (!producto.segmentoCredito) return 'Crédito'
+    return `Crédito · ${producto.segmentoCredito} – ${producto.nombreSegmento ?? 'segmento'}`
   }
   if (producto.tipoProducto === 'Inversion') return 'Depósito a plazo'
   const tipo = producto.tipoTarjeta === 'Debito' ? 'de débito' : producto.tipoTarjeta === 'Credito' ? 'de crédito' : ''
@@ -301,13 +313,13 @@ export function subproductosDelGrupo(productos: readonly ProductoAdmin[], grupo:
 }
 
 /** Catálogos del grupo que se administran desde su pestaña, según su naturaleza */
-export type CatalogoDelGrupo = 'comisiones' | 'recargos' | 'seguros' | 'tasas-interes' | 'sistemas-amortizacion' | 'redes' | 'bines'
+export type CatalogoDelGrupo = 'comisiones' | 'recargos' | 'seguros' | 'tasas-interes' | 'sistemas-amortizacion' | 'redes' | 'bines' | 'segmentos-credito'
 
 export const CATALOGOS_POR_NATURALEZA: Record<TipoProductoAdmin, readonly CatalogoDelGrupo[]> = {
   Cuenta: ['comisiones', 'tasas-interes', 'seguros'],
   Tarjeta: ['comisiones', 'tasas-interes', 'seguros', 'redes', 'bines'],
   // Res. 165-2015-F art. 12: en crédito no hay comisiones, solo recargos
-  Credito: ['sistemas-amortizacion', 'seguros', 'tasas-interes', 'recargos'],
+  Credito: ['segmentos-credito', 'sistemas-amortizacion', 'seguros', 'tasas-interes', 'recargos'],
   Inversion: ['tasas-interes', 'recargos', 'seguros'],
 }
 
@@ -319,6 +331,7 @@ export const ETIQUETA_CATALOGO: Record<CatalogoDelGrupo, string> = {
   'sistemas-amortizacion': 'Sistemas de amortización',
   redes: 'Redes',
   bines: 'BIN',
+  'segmentos-credito': 'Segmentos de crédito',
 }
 
 /** Tipos de tasa que se crean desde la pestaña de cada naturaleza */

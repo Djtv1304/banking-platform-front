@@ -11,6 +11,7 @@ import {
   payloadEdicion,
   productoFormSchema,
   rutaGrupo,
+  segmentosAgrupados,
   subProductoFormSchema,
   subproductosDelGrupo,
   VALORES_NUEVO,
@@ -45,8 +46,8 @@ describe('formulario de subproducto (Ahorros, Débito, Hipotecarios…)', () => 
     const tarjeta = productoFormSchema('Tarjeta').parse({ ...cuenta, idRed: '2', tipoTarjeta: 'Debito' })
     expect(payloadCrear(tarjeta, TARJETAS)).toMatchObject({ tipoProducto: 'Tarjeta', idRed: 2, tipoTarjeta: 'Debito' })
     expect(payloadCrear(tarjeta, TARJETAS)).not.toHaveProperty('tipoCuenta')
-    const credito = productoFormSchema('Credito').parse({ ...cuenta, segmentoCredito: 'INMOBILIARIO' })
-    expect(payloadCrear(credito, CREDITOS)).toMatchObject({ idGrupoProducto: 3, segmentoCredito: 'INMOBILIARIO' })
+    const credito = productoFormSchema('Credito').parse({ ...cuenta, segmentoCredito: 'IN' })
+    expect(payloadCrear(credito, CREDITOS)).toMatchObject({ idGrupoProducto: 3, segmentoCredito: 'IN' })
     const inversion = productoFormSchema('Inversion').parse({ ...cuenta, codigoProducto: 'ipf' })
     expect(payloadCrear(inversion, INVERSIONES)).toEqual({
       idGrupoProducto: 4,
@@ -55,6 +56,10 @@ describe('formulario de subproducto (Ahorros, Débito, Hipotecarios…)', () => 
       tipoProducto: 'Inversion',
       permiteOperacionesPresenciales: true,
     })
+  })
+
+  it('el código admite guiones', () => {
+    expect(productoFormSchema('Cuenta').parse({ ...cuenta, codigoProducto: 'cta-aho' }).codigoProducto).toBe('CTA-AHO')
   })
 
   it('rechaza códigos y montos inválidos', () => {
@@ -67,9 +72,9 @@ describe('formulario de subproducto (Ahorros, Débito, Hipotecarios…)', () => 
     const datos = productoFormSchema('Cuenta').parse({ ...inicial, descripcion: '' })
     expect(payloadEdicion(inicial, datos, 'Cuenta')).toEqual({ descripcion: null })
     expect(payloadEdicion(inicial, productoFormSchema('Cuenta').parse(inicial), 'Cuenta')).toEqual({})
-    const credito = { ...VALORES_NUEVO, codigoProducto: 'CHI', nombreProducto: 'Hipotecarios', segmentoCredito: 'INMOBILIARIO' }
-    const cambio = productoFormSchema('Credito').parse({ ...credito, segmentoCredito: 'VIVIENDA_IP' })
-    expect(payloadEdicion(credito, cambio, 'Credito')).toEqual({ segmentoCredito: 'VIVIENDA_IP' })
+    const credito = { ...VALORES_NUEVO, codigoProducto: 'CHI', nombreProducto: 'Hipotecarios', segmentoCredito: 'IN' }
+    const cambio = productoFormSchema('Credito').parse({ ...credito, segmentoCredito: 'VI' })
+    expect(payloadEdicion(credito, cambio, 'Credito')).toEqual({ segmentoCredito: 'VI' })
   })
 })
 
@@ -117,6 +122,16 @@ it('el buscador ignora tildes y mayúsculas y busca también en modelos comercia
   expect(filtrarProductos(productos, '  ')).toHaveLength(2)
 })
 
+it('agrupa los segmentos de crédito en el orden del catálogo', () => {
+  const grupos = segmentosAgrupados([
+    { codigo: 'CO', nombre: 'Consumo', grupo: 'CONSUMO', orden: 40 },
+    { codigo: 'EP', nombre: 'Productivo empresarial', grupo: 'PRODUCTIVO', orden: 20 },
+    { codigo: 'CP', nombre: 'Productivo corporativo', grupo: 'PRODUCTIVO', orden: 10 },
+  ])
+  expect(grupos.map((g) => g.etiqueta)).toEqual(['Productivo', 'Consumo'])
+  expect(grupos[0].segmentos.map((s) => s.codigo)).toEqual(['CP', 'EP'])
+})
+
 describe('pestañas por grupo', () => {
   it('cada pestaña lista los subproductos de su grupo (o, sin grupo, de su naturaleza)', () => {
     const productos = [
@@ -138,7 +153,7 @@ describe('pestañas por grupo', () => {
   it('arma la ruta de la pestaña y describe cada subproducto', () => {
     expect(rutaGrupo('CRE')).toBe('/productos?grupo=CRE')
     expect(rutaGrupo(null)).toBe('/productos')
-    expect(condicionesDe(producto(1, 'CHI', 'Hipotecarios', { segmentoCredito: 'INMOBILIARIO' }))).toBe('Crédito · segmento inmobiliario')
+    expect(condicionesDe(producto(1, 'CHI', 'Hipotecarios', { segmentoCredito: 'IN', nombreSegmento: 'Inmobiliario' }))).toBe('Crédito · IN – Inmobiliario')
     expect(condicionesDe(producto(2, 'TDB', 'Débito', { tipoProducto: 'Tarjeta', tipoTarjeta: 'Debito', nombreRed: 'Visa' }))).toBe('Tarjeta de débito Visa')
     expect(condicionesDe(producto(3, 'IPF', 'Plazo Fijo', { tipoProducto: 'Inversion' }))).toBe('Depósito a plazo')
   })

@@ -9,6 +9,7 @@ import { z } from 'zod'
 export const PRODUCTOS_ENDPOINTS = {
   lista: '/api/v1/productos',
   grupos: '/api/v1/productos/grupos',
+  segmentos: '/api/v1/productos/segmentos-credito',
   tipos: '/api/v1/productos/tipos',
   producto: (idProducto: number) => `/api/v1/productos/${idProducto}`,
   subproductos: (idProducto: number) => `/api/v1/productos/${idProducto}/subproductos`,
@@ -25,7 +26,16 @@ export const PRODUCTOS_ENDPOINTS = {
 export const tipoProductoSchema = z.enum(['Cuenta', 'Credito', 'Tarjeta', 'Inversion'])
 export const tipoTarjetaSchema = z.enum(['Debito', 'Credito'])
 /** Cartera SEPS del tipo de crédito: fija sus cuentas contables */
-export const segmentoCreditoSchema = z.enum(['CONSUMO', 'MICROCREDITO', 'INMOBILIARIO', 'VIVIENDA_IP', 'PRODUCTIVO'])
+/** Código SEPS de 2 letras (CP, EP, PY, CO, EC, ES, VI, VS, IN, MI, AS, AA) */
+export const segmentoCreditoSchema = z.string()
+/** Segmento de crédito SEPS y la cartera contable en la que registra */
+export const segmentoCreditoInfoSchema = z.object({
+  codigo: z.string(),
+  nombre: z.string(),
+  grupo: z.string(),
+  segmentoContable: z.string(),
+  orden: z.number(),
+})
 
 /** Producto de primer nivel (Cuentas, Tarjetas, Créditos, Inversiones): una pestaña */
 export const grupoProductoSchema = z.object({
@@ -82,6 +92,8 @@ export const productoAdminSchema = z.object({
   nombreGrupo: z.string().nullish(),
   tipoTarjeta: tipoTarjetaSchema.nullish(),
   segmentoCredito: segmentoCreditoSchema.nullish(),
+  nombreSegmento: z.string().nullish(),
+  segmentoContable: z.string().nullish(),
   permiteOperacionesPresenciales: z.boolean(),
   estado: estadoProductoSchema,
   estadoCatalogo: estadoCatalogoSchema.nullish(),
@@ -95,6 +107,7 @@ export type ProductoAdmin = z.infer<typeof productoAdminSchema>
 export type GrupoProducto = z.infer<typeof grupoProductoSchema>
 export type TipoTarjeta = z.infer<typeof tipoTarjetaSchema>
 export type SegmentoCredito = z.infer<typeof segmentoCreditoSchema>
+export type SegmentoCreditoInfo = z.infer<typeof segmentoCreditoInfoSchema>
 export type SubProductoAdmin = z.infer<typeof subProductoAdminSchema>
 
 /** POST · El grupo fija el tipo. Cuenta pide tipoCuenta (y monto); Credito, segmentoCredito (crea
