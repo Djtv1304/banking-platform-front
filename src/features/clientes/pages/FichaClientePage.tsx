@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
+import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor'
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
 import { Badge, Button } from '@/shared/ui'
@@ -136,6 +137,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
   const acciones = useRef<AccionesClienteHandle>(null)
   const permitidos = useAccionesCliente(cliente)
+  const contactoTutor = fichaCompleta && cliente.email === null
+    ? <ContactoTutorFicha id={id} editable={permitidos.edicion} />
+    : undefined
   const botonEditar = (texto: string) => permitidos.edicion && (
     <Button type="button" variant="outline" className="self-start" onClick={() => acciones.current?.abrir('edicion')}>
       <Pencil aria-hidden /> {texto}
@@ -201,7 +205,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       <Seccion id="ficha-contacto" titulo="Contacto" conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
-          {!permitidos.correos && (
+          {!permitidos.correos && cliente.email && (
             <Dato etiqueta="Correo electrónico">
               <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo" />
             </Dato>
@@ -215,8 +219,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             </Dato>
           )}
         </dl>
+        {!permitidos.correos && contactoTutor && <div className="grid gap-1 rounded-xl border border-border bg-field px-4 py-3">
+          <p className="text-sm text-muted-foreground">Correo de contacto</p>
+          {contactoTutor}
+        </div>}
         {botonEditar('Editar teléfonos y correo principal')}
-        {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos} />}
+        {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos}
+          contactoTutor={contactoTutor} />}
       </Seccion>
 
       {verDirecciones && (
@@ -230,7 +239,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       {fichaCompleta && <Seccion id="ficha-relacionados" titulo="Relacionados">
         {cliente.tipoCliente === 'Natural' && <TutorCliente
-          key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)}
+          key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)} sinCorreoPropio={cliente.email === null}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
         />}
         <FirmantesCliente key={id} id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />

@@ -7,6 +7,7 @@ import { Field, fieldClassName } from '@/features/clientes/components/form-field
 import { consultarTutor, guardarTutor, type AltaTutor, type Tutor } from '@/features/clientes/api/tutores'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
 import { formatearFecha } from '@/features/clientes/lib/consulta'
+import { ConfirmacionCorreoTutor } from '@/features/clientes/components/ContactoTutor'
 
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 const registroEcuador = new Intl.DateTimeFormat('es-EC', {
@@ -20,15 +21,18 @@ function registro(valor: string, actor: number | null) {
   return actor === null ? fecha : `${fecha} · Usuario ${actor}`
 }
 
-function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado }: {
+function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado, sinCorreoPropio, fechaActual }: {
   id: number
   titular: string
   vigente?: Tutor
   disparador: RefObject<HTMLButtonElement | null>
   cancelar: () => void
   guardado: () => void
+  sinCorreoPropio: boolean
+  fechaActual?: string
 }) {
   const [persona, elegir] = useState<PersonaRelacionada | null>(null)
+  const [revisionCorreo, setRevisionCorreo] = useState<string>()
   const [fecha, setFecha] = useState('')
   const [tipo, setTipo] = useState('')
   const [referencia, setReferencia] = useState('')
@@ -38,7 +42,7 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado 
     onSuccess: guardado,
     retry: false,
   })
-  const fechaHoy = fechaEcuador.format(new Date())
+  const fechaHoy = fechaActual ?? fechaEcuador.format(new Date())
   const futura = fecha > fechaHoy
   const valida = z.iso.date().safeParse(fecha).success && !futura
   return (
@@ -54,6 +58,7 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado 
             fechaEfectiva: fecha,
             tipoRespaldo: tipo.trim(),
             referenciaRespaldo: referencia.trim(),
+            ...(revisionCorreo ? { revisionCorreoTutor: revisionCorreo } : {}),
           })
         }
       }}>
@@ -65,11 +70,18 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado 
               <div><dt className="font-medium">Tutor nuevo</dt><dd>{persona.nombre}</dd></div>
               <div><dt className="font-medium">Representa desde</dt><dd>{formatearFecha(confirmacion.fechaEfectiva)}</dd></div>
               <div><dt className="font-medium">Respaldo</dt><dd>{confirmacion.tipoRespaldo} · {confirmacion.referenciaRespaldo}</dd></div>
+              {sinCorreoPropio && <div><dt className="font-medium">Contacto</dt><dd>{confirmacion.revisionCorreoTutor
+                ? 'Se usará el correo confirmado del nuevo tutor.' : 'Quedará pendiente de confirmar.'}</dd></div>}
             </dl>
           ) : (
             <>
-              <SelectorPersona titular={id} elegir={elegir} etiqueta="Tutor" />
+              <SelectorPersona titular={id} elegir={seleccion => {
+                if (seleccion?.id !== persona?.id) setRevisionCorreo(undefined)
+                elegir(seleccion)
+              }} etiqueta="Tutor" />
               {persona && <p>Tutor seleccionado: {persona.nombre}</p>}
+              {sinCorreoPropio && persona && <ConfirmacionCorreoTutor tutor={persona.id} titular={id}
+                revision={revisionCorreo} cambiar={setRevisionCorreo} />}
               <FechaInput id="tutor-fecha" label="Fecha efectiva del documento" value={fecha}
                 onChange={setFecha} onBlur={() => {}} inputClassName={fieldClassName} required
                 accion={<Button type="button" variant="outline" size="form" className="w-full sm:w-auto" onClick={() => setFecha(fechaHoy)}>Usar fecha de hoy</Button>} />
@@ -100,7 +112,10 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado 
   )
 }
 
-export function TutorCliente({ id, titular, editable }: { id: number; titular: string; editable: boolean }) {
+export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, fechaActual }: {
+  id: number; titular: string; editable: boolean; sinCorreoPropio?: boolean
+  fechaActual?: string
+}) {
   const cache = useQueryClient()
   const key = ['clientes', id, 'tutor']
   const consulta = useQuery({ queryKey: key, queryFn: ({ signal }) => consultarTutor(id, signal) })
@@ -139,10 +154,13 @@ export function TutorCliente({ id, titular, editable }: { id: number; titular: s
       )}
       {editable && datos.admiteTutor && edicion && (
         <FormularioTutor id={id} titular={titular} vigente={edicion === 'alta' ? undefined : edicion} disparador={disparador}
+          sinCorreoPropio={sinCorreoPropio}
+          fechaActual={fechaActual}
           cancelar={() => setEdicion(null)} guardado={() => {
           setAviso(edicion === 'alta' ? 'Tutor registrado.' : 'Relevo guardado.')
           setEdicion(null)
           void cache.invalidateQueries({ queryKey: key })
+          void cache.invalidateQueries({ queryKey: ['clientes', id, 'contacto-tutor'] })
         }} />
       )}
     </section>

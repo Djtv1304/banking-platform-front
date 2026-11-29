@@ -14,11 +14,12 @@ export const clienteCreateSchema = z.object({
   razonSocial: z.null(), nombreComercial: z.null(), fechaNacimiento: z.iso.date(),
   genero: z.enum(['M', 'F']), estadoCivil: z.enum(['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre']),
   codigoPaisNacionalidad: z.string().length(3), telefonoCelular: z.string().min(7).max(15),
-  telefonoConvencional: z.string().max(15).nullable(), email: z.email().max(150),
+  telefonoConvencional: z.string().max(15).nullable(), email: z.email().max(150).nullable(),
   idActividadEconomica: z.number().int().positive(), consentimientoDatos: z.literal(true),
   tutor: z.object({
     idClienteRelacionado: z.number().int().positive(), fechaEfectiva: z.iso.date(),
     tipoRespaldo: z.string().trim().min(1).max(80), referenciaRespaldo: z.string().trim().min(1).max(250),
+    revisionCorreoTutor: z.uuid().optional(),
   }).strict().optional(),
   direccion: z.object({
     tipoDireccion: z.enum(['Domicilio', 'Trabajo', 'Correspondencia', 'Otra']), codigoPais: z.string().length(3),
