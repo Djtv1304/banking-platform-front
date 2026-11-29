@@ -74,7 +74,7 @@ export function GestionRiesgo({
     onSuccess: async (resultado) => {
       setVista(null)
       if (resultado.tipo === 'solicitud') {
-        setAviso('Cliente PEP: la evaluación queda pendiente de la aprobación de otra persona.')
+        setAviso('La evaluación queda pendiente de la revisión del supervisor (cliente PEP o con un delito de categoría Alto).')
         setSolicitud(resultado.idSolicitud)
       } else {
         setSolicitud(null)
