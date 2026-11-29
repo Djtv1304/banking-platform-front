@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { BadgePercent, CreditCard, Landmark, Network, ReceiptText, ShieldCheck, TableProperties } from 'lucide-react'
+import { BadgePercent, CreditCard, Landmark, Layers, Network, ReceiptText, ShieldCheck, TableProperties } from 'lucide-react'
 
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui'
 import { CatalogoProducto, type RegistroCatalogo, type TipoTasa } from '@/features/catalogos'
@@ -19,6 +19,7 @@ const ICONO: Record<CatalogoDelGrupo, typeof ReceiptText> = {
   'sistemas-amortizacion': TableProperties,
   redes: Network,
   bines: CreditCard,
+  'segmentos-credito': Layers,
 }
 
 const AYUDA: Record<CatalogoDelGrupo, string> = {
@@ -29,6 +30,7 @@ const AYUDA: Record<CatalogoDelGrupo, string> = {
   'sistemas-amortizacion': 'Tablas de amortización que pueden ofrecer los modelos de crédito.',
   redes: 'Redes de tarjeta y sus requisitos de emisión.',
   bines: 'Primeros dígitos de la tarjeta que asigna la red. Cada modelo comercial usa uno.',
+  'segmentos-credito': 'Segmentos SEPS que puede tener un producto de crédito. Su cartera contable fija las cuentas del producto.',
 }
 
 const texto = (r: RegistroCatalogo, campo: string) => (typeof r[campo] === 'string' ? r[campo] : null)

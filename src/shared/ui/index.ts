@@ -29,7 +29,7 @@ export { Input } from '@/shared/ui/input';
 export { FechaInput } from '@/shared/ui/fecha-input';
 export { MontoInput } from '@/shared/ui/monto-input';
 export { Label } from '@/shared/ui/label';
-export { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select';
+export { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/shared/ui/select';
 export { ThemeToggle } from '@/shared/ui/theme-toggle';
 export { Paginacion } from '@/shared/ui/paginacion';
 export { ModuloEnPreparacion } from '@/shared/ui/modulo-en-preparacion';

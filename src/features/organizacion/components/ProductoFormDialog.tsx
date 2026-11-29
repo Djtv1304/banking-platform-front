@@ -18,23 +18,24 @@ import {
   Label,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui'
 import { useRedes } from '@/features/catalogos'
 import {
-  segmentoCreditoSchema,
   type GrupoProducto,
   type ProductoAdmin,
   type TipoProductoAdmin,
 } from '@/features/organizacion/api/productos.contract'
 import { CampoAgencia as Campo, inputClassName, selectClassName } from '@/features/organizacion/components/CampoAgencia'
-import { useActualizarProducto, useCrearProducto } from '@/features/organizacion/hooks/useProductosAdmin'
+import { useActualizarProducto, useCrearProducto, useSegmentosCredito } from '@/features/organizacion/hooks/useProductosAdmin'
 import { a11yCampo } from '@/features/organizacion/lib/agencias'
 import {
   campoDelError,
-  ETIQUETA_SEGMENTO,
+  segmentosAgrupados,
   mensajeErrorProducto,
   payloadCrear,
   payloadEdicion,
@@ -59,7 +60,7 @@ interface ProductoFormDialogProps {
 const AYUDA_NATURALEZA: Record<TipoProductoAdmin, string> = {
   Cuenta: 'Ahorros, Corriente… Sus modelos comerciales definen condiciones, cupos y numeración.',
   Tarjeta: 'Débito o Crédito, de una red. Sus modelos comerciales usan un BIN de esa red.',
-  Credito: 'Hipotecarios, Consumo… Es también el tipo de crédito: el segmento fija sus cuentas contables.',
+  Credito: 'Hipotecarios, Consumo, Productivo… Es también el tipo de crédito: el segmento SEPS fija sus cuentas contables.',
   Inversion: 'Plazo fijo… Sus modelos comerciales definen montos, tasas por plazo y numeración.',
 }
 
@@ -110,6 +111,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   const [inicial] = useState(() => (modo.tipo === 'editar' ? valoresEdicion(modo.producto) : VALORES_NUEVO))
   const [sinCambios, setSinCambios] = useState(false)
   const redes = useRedes()
+  const segmentos = useSegmentosCredito(naturaleza === 'Credito')
   const crear = useCrearProducto()
   const actualizar = useActualizarProducto()
   const mutacion = editando ? actualizar : crear
@@ -153,7 +155,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
     )
   }
 
-  const AYUDA_CODIGO = 'De 3 a 10 letras o números. Se edita solo en Borrador.'
+  const AYUDA_CODIGO = 'De 3 a 10 letras, números o guiones (CTA-AHO). Se edita solo en Borrador.'
   const AYUDA_DESCRIPCION = 'Opcional. Qué es y para quién, en una línea.'
 
   const lista = (
@@ -249,13 +251,36 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
 
         {naturaleza === 'Credito' && (
           <div className="sm:col-span-2">
-            {lista(
-              'producto-segmento',
-              'segmentoCredito',
-              'Segmento de crédito (SEPS)',
-              segmentoCreditoSchema.options.map((s) => ({ valor: s, texto: ETIQUETA_SEGMENTO[s] })),
-              { deshabilitado: !enBorrador, placeholder: 'Elige el segmento' },
-            )}
+            <Campo id="producto-segmento" label="Segmento de crédito (SEPS)" error={errors.segmentoCredito?.message}>
+              <Controller
+                control={control}
+                name="segmentoCredito"
+                render={({ field }) => (
+                  <Select value={field.value} onValueChange={field.onChange} disabled={!enBorrador || segmentos.isPending}>
+                    <SelectTrigger
+                      id="producto-segmento"
+                      onBlur={field.onBlur}
+                      className={selectClassName}
+                      {...a11yCampo('producto-segmento', errors.segmentoCredito?.message)}
+                    >
+                      <SelectValue placeholder={segmentos.isPending ? 'Cargando…' : 'Elige el segmento'} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {segmentosAgrupados(segmentos.data ?? []).map((g) => (
+                        <SelectGroup key={g.grupo}>
+                          <SelectLabel>{g.etiqueta}</SelectLabel>
+                          {g.segmentos.map((s) => (
+                            <SelectItem key={s.codigo} value={s.codigo}>
+                              {s.codigo} – {s.nombre}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              />
+            </Campo>
           </div>
         )}
 

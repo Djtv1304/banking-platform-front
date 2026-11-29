@@ -21,6 +21,7 @@ const CREDITOS: Record<string, string> = {
   INMOBILIARIO: 'Crédito inmobiliario',
   VIVIENDA_IP: 'Vivienda de interés social y público',
   PRODUCTIVO: 'Crédito productivo',
+  EDUCATIVO: 'Crédito educativo',
 }
 const SITUACIONES: Record<string, string> = { POR_VENCER: 'por vencer', NO_DEVENGA: 'que no devenga intereses', VENCIDA: 'vencida' }
 const CONDICIONES: Record<string, string> = { ORIGINAL: '', REFINANCIADA: 'refinanciada', REESTRUCTURADA: 'reestructurada' }

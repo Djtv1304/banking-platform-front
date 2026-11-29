@@ -9,6 +9,7 @@ import {
   eliminarProducto,
   guardarVinculos,
   listarGrupos,
+  listarSegmentosCredito,
   listarProductos,
   listarTiposProducto,
   obtenerFicha,
@@ -34,6 +35,11 @@ export function useTiposProducto() {
 /** Las pestañas de Productos; se refrescan al editar «Tipos de productos» */
 export function useGruposProducto() {
   return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'grupos'], queryFn: listarGrupos })
+}
+
+/** Segmentos de crédito SEPS para el formulario del producto de crédito */
+export function useSegmentosCredito(activo = true) {
+  return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'segmentos'], queryFn: listarSegmentosCredito, enabled: activo })
 }
 
 export function useProductosAdmin() {
