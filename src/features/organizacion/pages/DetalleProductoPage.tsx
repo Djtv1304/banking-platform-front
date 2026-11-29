@@ -28,10 +28,10 @@ import { condicionesDe, ETIQUETA_TIPO, mensajeErrorProducto, rutaGrupo } from '@
 import { PestanaHistorial } from '@/features/auditoria'
 
 const AYUDA_PARAMETROS = {
-  Credito: 'Cada modelo comercial personaliza sus tasas, recargos, seguros y tablas de amortización.',
-  Cuenta: 'Cada modelo comercial define sus cupos por canal, restricciones, tasas de ahorro y comisiones.',
-  Tarjeta: 'Cada modelo comercial define su BIN, cupos por canal, tasas de tarjeta y comisiones.',
-  Inversion: 'Cada modelo comercial define sus montos, tasas por plazo, restricciones y numeración.',
+  Credito: 'Cada subproducto personaliza sus tasas, recargos, seguros y tablas de amortización.',
+  Cuenta: 'Cada subproducto define su elegibilidad (p. ej. menores de edad), cupos por canal, restricciones, tasas y comisiones.',
+  Tarjeta: 'Cada subproducto define su BIN, cupos por canal, tasas de tarjeta y comisiones.',
+  Inversion: 'Cada subproducto define sus montos, tasas por plazo, restricciones y numeración.',
 } as const
 
 /**
@@ -160,7 +160,7 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
 
       {grupo && (
         <section aria-label={`Catálogos de ${grupo.nombre}`} className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">Catálogos de {grupo.nombre}: lo que crees aquí se puede vincular a los modelos comerciales.</p>
+          <p className="text-sm text-muted-foreground">Catálogos de {grupo.nombre}: lo que crees aquí se puede vincular a los subproductos.</p>
           <CatalogosGrupo grupo={grupo} />
         </section>
       )}
@@ -171,19 +171,19 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
       <section aria-labelledby="titulo-subproductos" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="titulo-subproductos" className="text-lg font-semibold text-heading">Modelos comerciales</h2>
+            <h2 id="titulo-subproductos" className="text-lg font-semibold text-heading">Subproductos</h2>
             <p className="text-sm text-muted-foreground">{AYUDA_PARAMETROS[producto.tipoProducto]}</p>
           </div>
           {esAdmin && (
             <Button variant="outline" onClick={() => setNuevoSub(true)}>
               <Plus />
-              Modelo comercial
+              Nuevo subproducto
             </Button>
           )}
         </div>
 
         {producto.subproductos.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Sin modelos comerciales. Agrega un modelo en Borrador para definir su elegibilidad.</p>
+          <p className="text-sm text-muted-foreground">Sin subproductos. Agrega uno en Borrador para definir su elegibilidad y condiciones.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-left text-sm">

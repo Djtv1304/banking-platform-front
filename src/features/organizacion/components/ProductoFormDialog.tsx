@@ -46,7 +46,7 @@ import {
   type ProductoFormInput,
 } from '@/features/organizacion/lib/producto-form'
 
-/** crear: un subproducto nuevo del grupo de la pestaña (Ahorros en Cuentas, Hipotecarios en Créditos…) */
+/** crear: un producto nuevo del grupo de la pestaña (Ahorros en Cuentas, Hipotecarios en Créditos…) */
 export type ModoProducto = { tipo: 'crear'; grupo: GrupoProducto } | { tipo: 'editar'; producto: ProductoAdmin }
 
 interface ProductoFormDialogProps {
@@ -57,13 +57,13 @@ interface ProductoFormDialogProps {
 }
 
 const AYUDA_NATURALEZA: Record<TipoProductoAdmin, string> = {
-  Cuenta: 'Ahorros, Corriente… Sus modelos comerciales definen condiciones, cupos y numeración.',
-  Tarjeta: 'Débito o Crédito, de una red. Sus modelos comerciales usan un BIN de esa red.',
+  Cuenta: 'Ahorros, Ahorros Menores, Corriente… Sus subproductos definen elegibilidad, condiciones, cupos y numeración.',
+  Tarjeta: 'Débito o Crédito, de una red. Sus subproductos usan un BIN de esa red.',
   Credito: 'Hipotecarios, Consumo… Es también el tipo de crédito: el segmento fija sus cuentas contables.',
-  Inversion: 'Plazo fijo… Sus modelos comerciales definen montos, tasas por plazo y numeración.',
+  Inversion: 'Plazo fijo… Sus subproductos definen montos, tasas por plazo y numeración.',
 }
 
-/** Alta y edición de un subproducto (solo ADMIN). El grupo y el tipo no cambian después de crearlo */
+/** Alta y edición de un producto (solo ADMIN). El grupo y el tipo no cambian después de crearlo */
 export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormDialogProps) {
   const naturaleza = modo?.tipo === 'crear' ? modo.grupo.naturaleza : modo?.producto.tipoProducto
   return (
@@ -73,7 +73,7 @@ export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormD
           <DialogTitle className="text-lg font-semibold text-heading">
             {modo?.tipo === 'editar'
               ? `Editar ${modo.producto.codigoProducto}`
-              : `Nuevo subproducto${modo ? ` de ${modo.grupo.nombre}` : ''}`}
+              : `Nuevo producto${modo ? ` de ${modo.grupo.nombre}` : ''}`}
           </DialogTitle>
           <DialogDescription>
             {modo?.tipo === 'editar'
@@ -137,7 +137,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
     setSinCambios(false)
     if (modo.tipo === 'crear') {
       crear.mutate(payloadCrear(datos, modo.grupo), {
-        onSuccess: (p) => onGuardado(`Creamos ${p.nombreProducto} en Borrador. Ahora agrega sus modelos comerciales.`),
+        onSuccess: (p) => onGuardado(`Creamos ${p.nombreProducto} en Borrador. Ábrelo para agregar sus subproductos.`),
         onError: alFallar,
       })
       return

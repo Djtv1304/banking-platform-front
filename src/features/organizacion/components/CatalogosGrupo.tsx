@@ -22,13 +22,13 @@ const ICONO: Record<CatalogoDelGrupo, typeof ReceiptText> = {
 }
 
 const AYUDA: Record<CatalogoDelGrupo, string> = {
-  comisiones: 'Cobros por servicio y recargos de este producto. Luego se vinculan a cada modelo comercial.',
+  comisiones: 'Cobros por servicio y recargos de este grupo. Luego se vinculan a cada producto o subproducto.',
   recargos: 'En créditos no se cobran comisiones (Res. 165-2015-F art. 12): solo recargos, como los gastos de cobranza.',
-  seguros: 'Seguros de este producto. Se vinculan a cada modelo comercial y pueden ser obligatorios.',
-  'tasas-interes': 'Tasas con rango de monto, plazo y vigencia. Se vinculan a cada modelo comercial.',
+  seguros: 'Seguros de este grupo. Se vinculan a cada producto o subproducto y pueden ser obligatorios.',
+  'tasas-interes': 'Tasas con rango de monto, plazo y vigencia. Se vinculan a cada producto o subproducto.',
   'sistemas-amortizacion': 'Tablas de amortización que pueden ofrecer los modelos de crédito.',
   redes: 'Redes de tarjeta y sus requisitos de emisión.',
-  bines: 'Primeros dígitos de la tarjeta que asigna la red. Cada modelo comercial usa uno.',
+  bines: 'Primeros dígitos de la tarjeta que asigna la red. Cada subproducto de tarjeta usa uno.',
 }
 
 const texto = (r: RegistroCatalogo, campo: string) => (typeof r[campo] === 'string' ? r[campo] : null)
@@ -72,7 +72,7 @@ function configuracion(catalogo: CatalogoDelGrupo, grupo: GrupoProducto): Config
 
 /**
  * Botones con los catálogos que aplican al producto (grupo) y su ventana de consulta y alta.
- * Lo que se crea aquí queda asociado al producto: solo aparece en sus modelos comerciales.
+ * Lo que se crea aquí queda asociado al grupo: solo aparece en sus productos y subproductos.
  */
 export function CatalogosGrupo({ grupo }: { grupo: GrupoProducto }) {
   const [abierto, setAbierto] = useState<CatalogoDelGrupo | null>(null)

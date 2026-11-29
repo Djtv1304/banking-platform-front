@@ -144,16 +144,16 @@ describe('ProductosPage (listado)', () => {
 
   it('un producto sin subproductos lo dice', () => {
     estado.grupo = 'INV'
-    expect(lista()).toContain('Inversiones todavía no tiene subproductos')
+    expect(lista()).toContain('Inversiones todavía no tiene productos')
   })
 
-  it('ADMIN crea subproductos y tipos de productos; ASESOR solo consulta', () => {
-    expect(lista()).toContain('Nuevo subproducto')
-    expect(lista()).toContain('Tipos de productos')
+  it('ADMIN crea productos y grupos de productos; ASESOR solo consulta', () => {
+    expect(lista()).toContain('Nuevo producto')
+    expect(lista()).toContain('Grupos de productos')
     estado.roles = ['ASESOR']
     expect(lista()).toContain('Solo consulta')
-    expect(lista()).not.toContain('Nuevo subproducto')
-    expect(lista()).not.toContain('Tipos de productos</button>')
+    expect(lista()).not.toContain('Nuevo producto')
+    expect(lista()).not.toContain('Grupos de productos</button>')
   })
 
   it('en la app solo se habla de clientes, nunca de socios', () => {
@@ -176,7 +176,7 @@ describe('DetalleProductoPage', () => {
     expect(salida).toContain('Editar')
     expect(salida).toContain('Suspender</button>')
     expect(salida).toContain('Retirar</button>')
-    expect(salida).toContain('Modelo comercial</button>')
+    expect(salida).toContain('Nuevo subproducto</button>')
   })
 
   it('todos los subproductos se parametrizan, con la ayuda de su tipo', () => {
@@ -197,14 +197,14 @@ describe('DetalleProductoPage', () => {
     expect(salida).not.toContain('Editar')
     expect(salida).not.toContain('Suspender</button>')
     expect(salida).toContain('Historial de estado')
-    expect(salida).not.toContain('Modelo comercial</button>')
+    expect(salida).not.toContain('Nuevo subproducto</button>')
   })
 })
 
 
 it('sin productos:editar no ofrece escrituras aunque el rol sea ADMIN', () => {
   estado.permisos = ['productosExportar']
-  expect(lista()).not.toContain('Nuevo subproducto')
+  expect(lista()).not.toContain('Nuevo producto')
   expect(detalle()).not.toContain('Editar')
 })
 it('consultar no pide permiso: sin ninguno, la lista se muestra', () => {

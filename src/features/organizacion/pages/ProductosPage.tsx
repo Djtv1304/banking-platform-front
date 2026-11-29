@@ -22,9 +22,9 @@ import {
 } from '@/features/organizacion/lib/producto-form'
 
 /**
- * Productos en pestañas: una por producto de primer nivel (Cuentas, Tarjetas, Créditos,
- * Inversiones…). Cada pestaña lista sus subproductos; al abrir uno se ve su página con los
- * modelos comerciales. ADMIN y ASESOR consultan; solo ADMIN crea. La pestaña va en la URL.
+ * Productos en pestañas: una por grupo (Cuentas, Tarjetas, Créditos, Inversiones…). Cada pestaña
+ * lista sus productos (Ahorros, Hipotecarios…); al abrir uno se ve su página con sus subproductos
+ * (CDA, CRHP…). ADMIN y ASESOR consultan; solo ADMIN crea. La pestaña va en la URL.
  */
 export function ProductosPage() {
   const esAdmin = hasPermission(usePermisos(), PERMISOS.productosEditar)
@@ -41,7 +41,7 @@ export function ProductosPage() {
   const contenido = (() => {
     if (grupos.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(grupos.error))}</Aviso>
     if (grupos.isPending) return <Cargando texto="Cargando productos…" />
-    if (grupos.data.length === 0) return <Aviso>Todavía no hay tipos de productos. Crea el primero en «Tipos de productos».</Aviso>
+    if (grupos.data.length === 0) return <Aviso>Todavía no hay grupos de productos. Crea el primero en «Grupos de productos».</Aviso>
     const codigo = parametros.get('grupo')
     const activo = grupos.data.find((g) => g.codigo === codigo) ?? grupos.data[0]
     return (
@@ -78,13 +78,13 @@ export function ProductosPage() {
         <div>
           <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Productos</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Elige un producto, abre uno de sus subproductos y configura sus modelos comerciales.
+            Elige un grupo, crea o abre uno de sus productos y configura sus subproductos.
           </p>
         </div>
         {esAdmin ? (
           <Button size="lg" variant="outline" onClick={() => setTiposAbierto(true)} className="rounded-lg px-4 font-semibold">
             <Layers />
-            Tipos de productos
+            Grupos de productos
           </Button>
         ) : (
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -99,10 +99,10 @@ export function ProductosPage() {
       <Dialog open={tiposAbierto} onOpenChange={(a) => !a && cerrarTipos()}>
         <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-4xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-heading">Tipos de productos</DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-heading">Grupos de productos</DialogTitle>
             <DialogDescription>
-              Cada tipo es una pestaña de Productos. La naturaleza (cuenta, tarjeta, crédito o inversión) fija qué datos
-              pide y qué catálogos usa; no cambia después de crearlo.
+              Cada grupo es una pestaña de Productos. La naturaleza (cuenta, tarjeta, crédito o inversión) fija qué datos
+              piden sus productos y qué catálogos usa; no cambia después de crearlo.
             </DialogDescription>
           </DialogHeader>
           {tiposAbierto && <CatalogoProducto clave="grupos-producto" />}
@@ -121,13 +121,13 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
 
   const lista = (() => {
     if (productos.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(productos.error))}</Aviso>
-    if (productos.isPending) return <Cargando texto="Cargando subproductos…" />
+    if (productos.isPending) return <Cargando texto="Cargando productos…" />
     const delGrupo = subproductosDelGrupo(productos.data, grupo)
     if (delGrupo.length === 0) {
-      return <Aviso>{grupo.nombre} todavía no tiene subproductos.{esAdmin ? ' Crea el primero con «Nuevo subproducto».' : ''}</Aviso>
+      return <Aviso>{grupo.nombre} todavía no tiene productos.{esAdmin ? ' Crea el primero con «Nuevo producto».' : ''}</Aviso>
     }
     const visibles = subproductosDelGrupo(filtrarProductos(delGrupo, busqueda), grupo, estadoFiltro)
-    if (visibles.length === 0) return <Aviso>Ningún subproducto coincide con los filtros.</Aviso>
+    if (visibles.length === 0) return <Aviso>Ningún producto coincide con los filtros.</Aviso>
     return (
       <ul className="grid gap-4 md:grid-cols-2">
         {visibles.map((p) => (
@@ -145,9 +145,9 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
                 <EstadoProductoBadge estado={p.estado} estadoCatalogo={p.estadoCatalogo} />
               </div>
               {p.subproductos.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sin modelos comerciales todavía.</p>
+                <p className="text-sm text-muted-foreground">Sin subproductos todavía.</p>
               ) : (
-                <ul className="flex flex-wrap gap-1.5" aria-label={`Modelos de ${p.nombreProducto}`}>
+                <ul className="flex flex-wrap gap-1.5" aria-label={`Subproductos de ${p.nombreProducto}`}>
                   {p.subproductos.map((s) => (
                     <li key={s.idSubProducto} className="rounded-full bg-muted px-2.5 py-0.5 text-xs text-heading">
                       {s.codigoSubProducto} · {s.nombreSubProducto}
@@ -156,7 +156,7 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
                 </ul>
               )}
               <span className="mt-auto flex items-center gap-1 text-sm font-medium text-primary">
-                {p.subproductos.length} {p.subproductos.length === 1 ? 'modelo comercial' : 'modelos comerciales'}
+                {p.subproductos.length} {p.subproductos.length === 1 ? 'subproducto' : 'subproductos'}
                 <ChevronRight className="size-4" aria-hidden />
               </span>
             </Link>
@@ -181,7 +181,7 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
         {esAdmin && (
           <Button onClick={() => setFormulario({ tipo: 'crear', grupo })} className="rounded-lg px-4 font-semibold">
             <Plus />
-            Nuevo subproducto
+            Nuevo producto
           </Button>
         )}
       </div>
@@ -194,7 +194,7 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
             type="search"
             value={busqueda}
             onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar por código, nombre o modelo comercial"
+            placeholder="Buscar por código, nombre o subproducto"
             aria-label={`Buscar en ${grupo.nombre}`}
             maxLength={100}
             className="h-11 rounded-xl pl-9"
