@@ -31,11 +31,13 @@ interface DatosClienteStepProps {
   form: UseFormReturn<DatosClienteInput, unknown, DatosClienteData>
   onNext: () => void
   tutor?: ReactNode
+  correoTutor?: ReactNode
+  usaCorreoTutor?: boolean
   soloDocumento?: boolean
   verificar?: (documento: { tipoDocumento: string; numero: string; codigoPaisEmision?: string }) => Promise<void>
 }
 
-export function DatosClienteStep({ form, onNext, soloDocumento = false, verificar, tutor }: DatosClienteStepProps) {
+export function DatosClienteStep({ form, onNext, soloDocumento = false, verificar, tutor, correoTutor, usaCorreoTutor }: DatosClienteStepProps) {
   const {
     register,
     control,
@@ -391,7 +393,8 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
             />
           </Field>
 
-          <Field id="email" label="Correo electrónico" error={errors.email?.message} className="sm:col-span-2">
+          {correoTutor && <div className="sm:col-span-2">{correoTutor}</div>}
+          {!usaCorreoTutor && <Field id="email" label="Correo electrónico" error={errors.email?.message} className="sm:col-span-2">
             <Input
               id="email"
               type="email"
@@ -401,7 +404,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
               {...a11y('email', errors.email?.message)}
               {...register('email')}
             />
-          </Field>
+          </Field>}
         </div>
       </FormSection>
 

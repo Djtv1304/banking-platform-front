@@ -16,6 +16,7 @@ import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
+import { ConfirmacionCorreoTutor } from '@/features/clientes/components/ContactoTutor'
 import { DireccionesStep } from '@/features/clientes/components/steps/DireccionesStep'
 import { ActividadEconomicaStep } from '@/features/clientes/components/steps/ActividadEconomicaStep'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
@@ -70,6 +71,7 @@ export function RegistroClienteWizard({
   const [idSolicitudReincorporacion, setIdSolicitudReincorporacion] = useState<number | null>(initialIdSolicitud)
   const [ultimoPayload, setUltimoPayload] = useState<RegistroClienteData | null>(initialPayload)
   const [tutor, setTutor] = useState(TUTOR_VACIO)
+  const [revisionCorreo, setRevisionCorreo] = useState<string>()
   const [errorTutor, setErrorTutor] = useState('')
 
   const consultaDocumento = useMutation({ mutationFn: comprobarDocumento, retry: false })
@@ -128,18 +130,25 @@ export function RegistroClienteWizard({
       - Number(politica.fechaActual.slice(5) < fechaNacimiento.slice(5))
     : null
   const esMenor = requierePolitica && politica && edad !== null && edad < politica.edadMayoria
+  const usaCorreoTutor = useWatch({ control: datosForm.control, name: 'usaCorreoTutor' }) === true
+  const puedeDelegar = Boolean(esMenor) && !modoReincorporacion
   const datosTutor = esMenor && tutor.idClienteRelacionado !== null && tutor.fechaEfectiva
     && tutor.fechaEfectiva >= fechaNacimiento && tutor.fechaEfectiva <= politica.fechaActual
     && tutor.tipoRespaldo.trim() && tutor.referenciaRespaldo.trim()
     ? {
       idClienteRelacionado: tutor.idClienteRelacionado, fechaEfectiva: tutor.fechaEfectiva,
       tipoRespaldo: tutor.tipoRespaldo.trim(), referenciaRespaldo: tutor.referenciaRespaldo.trim(),
+      ...(usaCorreoTutor && revisionCorreo ? { revisionCorreoTutor: revisionCorreo } : {}),
     }
     : undefined
   const validarTutor = () => {
     if (requierePolitica && !politica) return false
     if (esMenor && !datosTutor) {
       setErrorTutor('Selecciona al tutor, indica su respaldo y usa una fecha entre el nacimiento del menor y hoy.')
+      return false
+    }
+    if (usaCorreoTutor && (!puedeDelegar || !revisionCorreo)) {
+      setErrorTutor('Confirma el correo del tutor en Contacto o selecciona Correo propio.')
       return false
     }
     return true
@@ -153,6 +162,8 @@ export function RegistroClienteWizard({
 
   const verificarDocumento = async (documento: Parameters<typeof comprobarDocumento>[0]) => {
     setTutor(TUTOR_VACIO)
+    setRevisionCorreo(undefined)
+    datosForm.setValue('usaCorreoTutor', false)
     setErrorTutor('')
     setCoincidencia(null)
     setModoReincorporacion(false)
@@ -300,14 +311,33 @@ export function RegistroClienteWizard({
               <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>Reintentar</Button>
             </Aviso>}
             <DatosClienteStep form={datosForm} onNext={() => { if (validarTutor()) irA(2) }}
+              usaCorreoTutor={puedeDelegar && usaCorreoTutor}
+              correoTutor={(puedeDelegar || usaCorreoTutor) && <div className="grid gap-3">
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-0.5" checked={puedeDelegar && usaCorreoTutor}
+                    disabled={!puedeDelegar && !usaCorreoTutor}
+                    onChange={() => {
+                      datosForm.setValue('usaCorreoTutor', puedeDelegar && !usaCorreoTutor, { shouldDirty: true, shouldValidate: true })
+                      setRevisionCorreo(undefined)
+                    }} />
+                  Usar correo del tutor
+                </label>
+                {!puedeDelegar && usaCorreoTutor && <Button type="button" variant="outline" onClick={() => {
+                  datosForm.setValue('usaCorreoTutor', false, { shouldDirty: true, shouldValidate: true })
+                  setRevisionCorreo(undefined)
+                }}>Usar correo propio</Button>}
+                {puedeDelegar && usaCorreoTutor && <ConfirmacionCorreoTutor
+                  tutor={tutor.idClienteRelacionado} revision={revisionCorreo} cambiar={setRevisionCorreo} />}
+              </div>}
               tutor={esMenor && politica && <>
-                <TutorAltaCliente datos={tutor} fechaActual={politica.fechaActual} cambiar={actualizar => {
+                <TutorAltaCliente datos={tutor} fechaActual={politica.fechaActual}
+                  invalidarCorreo={() => setRevisionCorreo(undefined)} cambiar={actualizar => {
                   setTutor(actualizar)
                   setErrorTutor('')
                 }} />
-                {errorTutor && <p role="alert" className="text-destructive">{errorTutor}</p>}
               </>}
             />
+            {errorTutor && <p role="alert" className="text-destructive">{errorTutor}</p>}
           </>
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
@@ -389,7 +419,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente;
     { label: cliente.tipoDocumento === 'P' ? 'Pasaporte' : cliente.tipoDocumento === 'C' ? 'Cédula' : cliente.tipoDocumento, valor: cliente.identificacion },
     { label: 'Tipo de cliente', valor: cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica' },
     { label: 'Estado', valor: cliente.estado },
-    { label: 'Correo', valor: cliente.email },
+    { label: 'Correo', valor: cliente.email ?? 'Correo del tutor' },
   ]
 
   return (

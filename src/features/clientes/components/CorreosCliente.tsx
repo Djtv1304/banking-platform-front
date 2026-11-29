@@ -10,7 +10,7 @@ import { AvisoOcultamiento, CampoEnmascarado, PanelRevelacion } from '@/features
 import { usePuedeVerSensible, useRevelacion } from '@/features/clientes/hooks/useRevelacion'
 
 interface Props {
-  cliente: { idCliente: number; email: string; emailVerificado: boolean; estado: string }
+  cliente: { idCliente: number; email: string | null; emailVerificado: boolean; estado: string }
   puedeGestionar: boolean
   onBorrador?: (sucio: boolean) => void
   onProcesando?: (procesando: boolean) => void

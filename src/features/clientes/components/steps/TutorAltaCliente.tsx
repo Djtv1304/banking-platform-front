@@ -19,10 +19,11 @@ const TIPOS_DOCUMENTO = [
   { value: 'PAS', label: 'Pasaporte' },
 ] as const
 
-export function TutorAltaCliente({ datos, cambiar, fechaActual }: {
+export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo }: {
   datos: BorradorTutor
   cambiar: (actualizar: (actual: BorradorTutor) => BorradorTutor) => void
   fechaActual: string
+  invalidarCorreo?: () => void
 }) {
   const consulta = datos.documentoConsulta ?? DOCUMENTO_VACIO
   const { tipo, numero, pais } = consulta
@@ -33,6 +34,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual }: {
   const localizar = async () => {
     if (!numero.trim() || (tipo === 'PAS' && !pais) || inFlight.current) return
     inFlight.current = true
+    invalidarCorreo?.()
     const doc = numero.trim().toUpperCase()
     cambiar(actual => ({ ...actual, idClienteRelacionado: null, documento: '' }))
     setAviso('')
@@ -58,6 +60,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual }: {
     }
   }
   const cambiarDocumento = (cambio: Partial<BorradorTutor['documentoConsulta']>) => {
+    invalidarCorreo?.()
     setAviso('')
     cambiar(actual => ({
       ...actual,

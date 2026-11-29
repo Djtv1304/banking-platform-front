@@ -27,6 +27,7 @@ export type AltaTutor = {
   fechaEfectiva: string
   tipoRespaldo: string
   referenciaRespaldo: string
+  revisionCorreoTutor?: string
 }
 
 const ruta = (id: number) => `${CLIENTES_ENDPOINTS.detalle(id)}/relaciones/tutor`
@@ -47,4 +48,31 @@ export async function guardarTutor(id: number, datos: AltaTutor, anterior: numbe
 export async function consultarRequisitosAlta(signal?: AbortSignal) {
   const { data } = await apiClient.get('/api/v1/clientes/registro/requisitos', { signal })
   return z.object({ edadMayoria: z.number().int().positive(), fechaActual: z.iso.date() }).parse(data)
+}
+
+const correoRevisionSchema = z.object({ correo: z.string(), revision: z.uuid() })
+const rutaContacto = (id: number) => `${CLIENTES_ENDPOINTS.detalle(id)}/contacto-tutor`
+
+export async function consultarCorreoTutor(tutor: number, signal?: AbortSignal, titular?: number) {
+  const url = titular === undefined
+    ? `/api/v1/clientes/registro/tutores/${tutor}/correo`
+    : `${ruta(titular)}/candidatos/${tutor}/correo`
+  const { data } = await apiClient.get<unknown>(url, { signal })
+  return correoRevisionSchema.parse(data)
+}
+
+export async function consultarContactoTutor(id: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(rutaContacto(id), { signal })
+  return z.object({
+    estado: z.enum(['Propio', 'Tutor', 'Pendiente']), correo: z.string().nullable(), admiteTutor: z.boolean(),
+  }).parse(data)
+}
+
+export async function revisarContactoTutor(id: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(`${rutaContacto(id)}/revision`, { signal })
+  return correoRevisionSchema.extend({ idRelacion: z.number().int().positive() }).parse(data)
+}
+
+export async function confirmarContactoTutor(id: number, datos: { idRelacion: number; revision: string }) {
+  await apiClient.put(rutaContacto(id), datos)
 }

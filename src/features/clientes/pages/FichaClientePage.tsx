@@ -8,6 +8,7 @@ import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
+import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor'
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
 import { Badge, Button } from '@/shared/ui'
@@ -201,7 +202,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       <Seccion id="ficha-contacto" titulo="Contacto" conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
-          {!permitidos.correos && (
+          {!permitidos.correos && cliente.email && (
             <Dato etiqueta="Correo electrónico">
               <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo" />
             </Dato>
@@ -215,6 +216,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             </Dato>
           )}
         </dl>
+        {cliente.email === null && <ContactoTutorFicha id={id} editable={permitidos.edicion} />}
         {botonEditar('Editar teléfonos y correo principal')}
         {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos} />}
       </Seccion>
@@ -230,7 +232,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       {fichaCompleta && <Seccion id="ficha-relacionados" titulo="Relacionados">
         {cliente.tipoCliente === 'Natural' && <TutorCliente
-          key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)}
+          key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)} sinCorreoPropio={cliente.email === null}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
         />}
         <FirmantesCliente key={id} id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
