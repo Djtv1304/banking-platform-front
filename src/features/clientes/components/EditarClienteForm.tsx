@@ -58,6 +58,14 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
   const cambiar = (campo: Campo, texto: string) => setBorrador((previo) => ({ ...previo, [campo]: texto }))
   const valorActividad = valor('idActividadEconomica')
   const actividadEnLista = actividades.data?.some((opcion) => String(opcion.idActividadEconomica) === valorActividad)
+  // Dos niveles CIIU: el grupo (sección) y luego sus actividades (divisiones)
+  const grupoDe = (a: { codigoSeccion?: string | null; seccion?: string | null; areaActividad: string }) =>
+    a.codigoSeccion && a.seccion ? `${a.codigoSeccion} · ${a.seccion}` : a.areaActividad
+  const grupos = [...new Set((actividades.data ?? []).map(grupoDe))]
+  const actual = actividades.data?.find((a) => String(a.idActividadEconomica) === valorActividad)
+  const [grupoElegido, setGrupo] = useState('')
+  const grupo = grupoElegido || (actual ? grupoDe(actual) : '')
+  const delGrupo = (actividades.data ?? []).filter((a) => grupoDe(a) === grupo)
 
   const textosOrdinarios = [...(natural ? [] : [nombreComercial]), ...contacto]
   const textosSensibles = [...(natural ? identidadNatural : identidadJuridico), ...identidadComun]
@@ -119,12 +127,22 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
             </select>
           </Field>
         )}
-        <Field id="editar-actividad" label="Actividad económica" optional>
-          <select id="editar-actividad" className={selector} disabled={!actividades.data.length} value={valorActividad}
-            onChange={(event) => cambiar('idActividadEconomica', event.target.value)}>
+        <Field id="editar-grupo-actividad" label="Grupo de actividad económica" optional>
+          <select id="editar-grupo-actividad" className={selector} disabled={!actividades.data.length} value={grupo}
+            onChange={(event) => {
+              setGrupo(event.target.value)
+              cambiar('idActividadEconomica', '')
+            }}>
             <option value="">Sin actividad</option>
+            {grupos.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+          </select>
+        </Field>
+        <Field id="editar-actividad" label="Actividad económica" optional>
+          <select id="editar-actividad" className={selector} disabled={!grupo} value={valorActividad}
+            onChange={(event) => cambiar('idActividadEconomica', event.target.value)}>
+            <option value="">{grupo ? 'Elige la actividad' : 'Elige primero el grupo'}</option>
             {valorActividad && !actividadEnLista && <option value={valorActividad}>Actividad registrada (ID {valorActividad})</option>}
-            {actividades.data?.map((actividad) => (
+            {delGrupo.map((actividad) => (
               <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>
                 {actividad.codigoCiiu ? `${actividad.codigoCiiu} · ${actividad.descripcion}` : actividad.descripcion}
               </option>
