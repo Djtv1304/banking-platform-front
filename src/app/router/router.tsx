@@ -151,13 +151,20 @@ export const router = createBrowserRouter([
             element: <RequireProfile allowed={ROUTE_ACCESS.cuentasContables} />,
             children: [{ element: <RequireMatriz />, children: [
               {
-                // CON-03: CONTADOR, AUDITOR y ADMIN (las acciones se deciden por rol dentro de la página)
-                element: <RequireRoles allowed={CONTABILIDAD_ROLES.consultar} />,
+                // CON-03 y E3-05: plan de cuentas y cuentas por producto (también SUPERVISOR);
+                // las acciones se deciden dentro de cada página
+                element: <RequireRoles allowed={CONTABILIDAD_ROLES.planCuentas} />,
                 children: [
                   { path: '/contabilidad', element: <PlanCuentasPage /> },
                   { path: '/contabilidad/importar-catalogo', element: <ImportarCatalogoPage /> },
-                  // E3-05: cuentas contables de los productos; asignar exige con-cuenta-editar
+                  // Asignar exige con-cuenta-editar
                   { path: '/contabilidad/cuentas-producto', element: <CuentasProductoPage /> },
+                ],
+              },
+              {
+                // CON-04 y demás consultas contables: CONTADOR, AUDITOR y ADMIN
+                element: <RequireRoles allowed={CONTABILIDAD_ROLES.consultar} />,
+                children: [
                   // CON-04: mismos roles que el plan de cuentas, solo consulta
                   { path: '/contabilidad/asientos', element: <AsientosPage /> },
                   {

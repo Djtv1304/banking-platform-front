@@ -102,14 +102,14 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         Icon: Calculator,
         end: true,
         profiles: ROUTE_ACCESS.cuentasContables,
-        roles: CONTABILIDAD_ROLES.consultar,
+        roles: CONTABILIDAD_ROLES.planCuentas,
       },
       {
         to: '/contabilidad/cuentas-producto',
         label: 'Cuentas por producto',
         Icon: Package,
         profiles: ROUTE_ACCESS.cuentasContables,
-        roles: CONTABILIDAD_ROLES.consultar,
+        roles: CONTABILIDAD_ROLES.planCuentas,
       },
       {
         to: '/contabilidad/asientos',
