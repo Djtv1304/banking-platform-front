@@ -36,7 +36,7 @@ export const ASIENTOS_ENDPOINTS = {
  * - POST /contabilidad/asientos/{id}/reverso    { motivo } → 202 (sólo CONTABILIZADO y manual; si no, 409 ASIENTO_DE_OPERACION)
  *
  * La fecha la pone el servidor (fecha contable vigente) y el tipo de asiento también (el manual).
- * Funciones: contabilidad.asientos.registrar (crear, editar, enviar y anular) y contabilidad.asientos.reversar; sólo CONTADOR.
+ * Funciones: contabilidad.asientos.registrar (crear, editar, enviar y anular) y contabilidad.asientos.reversar; CONTADOR, ADMIN y SUPERVISOR.
  */
 
 /** Largo máximo del concepto (propuesto; el backend tiene la última palabra con 422) */

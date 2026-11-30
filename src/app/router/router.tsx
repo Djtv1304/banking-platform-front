@@ -160,7 +160,7 @@ export const router = createBrowserRouter([
                   // CON-04: mismos roles que el plan de cuentas, solo consulta
                   { path: '/contabilidad/asientos', element: <AsientosPage /> },
                   {
-                    // E4-04: registrar asientos manuales (sólo CONTADOR, o la función contabilidad.asientos.registrar)
+                    // E4-04: registrar asientos manuales (CONTADOR, ADMIN y SUPERVISOR, o la función contabilidad.asientos.registrar)
                     element: <RequireRoles allowed={CONTABILIDAD_ROLES.asientosManuales} />,
                     children: [
                       { path: '/contabilidad/asientos/nuevo', element: <NuevoAsientoPage /> },

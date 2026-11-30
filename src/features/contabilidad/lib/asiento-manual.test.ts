@@ -136,8 +136,8 @@ describe('esAsientoDeOperacion', () => {
 })
 
 describe('roles de asientos manuales (contrato del #554)', () => {
-  it('registrar y reversar quedan sólo para el CONTADOR', () => {
-    expect(CONTABILIDAD_ROLES.asientosManuales).toEqual(['CONTADOR'])
-    expect(CONTABILIDAD_ROLES.reversos).toEqual(['CONTADOR'])
+  it('registran y reversan CONTADOR, ADMIN y SUPERVISOR; el AUDITOR sólo consulta', () => {
+    expect(CONTABILIDAD_ROLES.asientosManuales).toEqual(['CONTADOR', 'ADMIN', 'SUPERVISOR'])
+    expect(CONTABILIDAD_ROLES.reversos).toEqual(['CONTADOR', 'ADMIN', 'SUPERVISOR'])
   })
 })
