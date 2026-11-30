@@ -1,5 +1,6 @@
-import { usePuedeFuncion } from '@/features/auth'
+import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { Pencil, Plus, Power } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
@@ -13,10 +14,17 @@ import { AgenciaFormDialog, type ModoAgencia } from '@/features/organizacion/com
 import { CambiarEstadoAgenciaDialog, type CambioEstado } from '@/features/organizacion/components/CambiarEstadoAgenciaDialog'
 import { EstadoAgenciaBadge } from '@/features/organizacion/components/EstadoAgenciaBadge'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
+import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
+import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { accionEstado, ETIQUETA_ESTADO } from '@/features/organizacion/lib/agencias'
 
 const TAMANO_PAGINA = 10
 export function AgenciasPage() {
+  const roles = useAuthStore(state => state.user?.roles) ?? []
+  const permisos = usePermisos()
+  const verDirectorios = hasAnyRole(roles, ROLES_MATRIZ_ORGANIZACION) ||
+    hasPermission(permisos, PERMISOS.organizacionExportar)
+
   const puedeCrear = usePuedeFuncion('agencias.crear', true)
   const puedeEditar = usePuedeFuncion('agencias.editar', true)
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', true)
@@ -65,7 +73,7 @@ export function AgenciasPage() {
     if (agencias.data.length === 0) return <Aviso>Todavía no hay agencias registradas.</Aviso>
     const busqueda = filtro.trim().toUpperCase()
     const filtradas = agencias.data.filter((agencia) =>
-      (!estado || agencia.estado === estado) &&
+      agencia.estado !== 'C' && (!estado || agencia.estado === estado) &&
       (agencia.codigo.toUpperCase().includes(busqueda) || agencia.idAgencia.includes(busqueda)),
     )
     const totalPaginas = Math.max(1, Math.ceil(filtradas.length / TAMANO_PAGINA))
@@ -83,7 +91,7 @@ export function AgenciasPage() {
             <Label htmlFor="filtro-estado-agencia">Estado</Label>
             <select id="filtro-estado-agencia" className="block h-9 rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" value={estado} onChange={(event) => { setEstado(event.target.value); setPagina(1) }}>
               <option value="">Todos</option>
-              {Object.entries(ETIQUETA_ESTADO).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+              {Object.entries(ETIQUETA_ESTADO).filter(([valor]) => valor !== 'C').map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
             </select>
           </div>
           <ExportarCsvButton ruta="/api/v1/organizacion/agencias" parametros={{ ...(estado ? { estado } : {}), ...(busqueda ? { q: busqueda } : {}) }} archivo="agencias.csv" />
@@ -120,10 +128,14 @@ export function AgenciasPage() {
             Matriz y sucursales de la cooperativa. Crea agencias, corrige sus datos o cambia su estado.
           </p>
         </div>
-        {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
+        <div className="flex flex-wrap gap-2">
+          {hasAnyRole(roles, PARAMETROS_ROLES) && <Button asChild variant="outline"><Link to="/parametros">Parámetros</Link></Button>}
+          {verDirectorios && <Button asChild variant="outline"><Link to="/organizacion/directorios">Directorios</Link></Button>}
+          {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
           <Plus />
           Nueva agencia
-        </Button>}
+          </Button>}
+        </div>
       </header>
 
       {typeof confirmacion === 'number' ? <AvisoRequiereAprobacion idSolicitud={confirmacion} /> : confirmacion && <Aviso>{confirmacion}</Aviso>}

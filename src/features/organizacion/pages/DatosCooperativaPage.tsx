@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { Building2, CircleAlert, LoaderCircle, Pencil, Plus } from 'lucide-react'
 
-import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
+import { hasAnyRole, usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
 import { Button } from '@/shared/ui'
 import {
   accesoEntidad,
@@ -12,6 +13,7 @@ import {
   type Entidad,
   type EntidadPatch,
 } from '@/features/organizacion/api/entidad'
+import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { EncabezadoEntidad } from '@/features/organizacion/components/EncabezadoEntidad'
 import { EntidadForm } from '@/features/organizacion/components/EntidadForm'
 import { useActualizarEntidad, useEntidad } from '@/features/organizacion/hooks/useEntidad'
@@ -64,6 +66,9 @@ export function DatosCooperativaPage() {
             Consulta la información institucional y mantén actualizados sus datos.
           </p>
         </div>
+        {acceso.consulta && hasAnyRole(roles ?? [], PARAMETROS_ROLES) && (
+          <Button asChild variant="outline"><Link to="/parametros">Parámetros</Link></Button>
+        )}
         {acceso.edicion && consulta.isSuccess && consulta.data && !editando && !creando && (
           <Button
             className="min-h-11 rounded-xl"

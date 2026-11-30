@@ -55,7 +55,7 @@ describe('contratos de consulta por rol', () => {
   it('auditor recibe los directorios y las consultas de E1-14 sin abrir administración de usuarios', () => {
     const operativas = ['Bóvedas', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Plantillas contables', 'Fecha contable']
     expect(opciones('CONTADOR')).toEqual(['Inicio', ...operativas])
-    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Parámetros', 'Directorios de auditoría', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora'])
+    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Parámetros', 'Directorios', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora'])
   })
 
   it.each(['CAJERO', 'SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'])('%s ve Bóvedas', (rol) => {
@@ -124,8 +124,8 @@ describe('contratos de consulta por rol', () => {
 
 describe('matriz completa de consultas del menu por rol', () => {
   const rutas: Record<string, string[]> = {
-    ADMIN: ['/', '/organizacion/entidad', '/parametros', '/organizacion/agencias', '/organizacion/directorios', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad'],
-    ASESOR: ['/', '/organizacion/entidad', '/parametros', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento'],
+    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad'],
+    ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento'],
     CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/bovedas'],
     SUPERVISOR: ['/', '/parametros', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/plantillas', '/auditoria', '/auditoria/integridad'],
     APROBADOR_CREDITO: ['/', '/productos'],

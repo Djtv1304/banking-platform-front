@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { destinosAlcance, etiquetaAlcance, opcionesAgencia } from '@/features/parametros/lib/alcance'
+import { agenciaConsultada, destinosAlcance, etiquetaAlcance, opcionesAgencia } from '@/features/parametros/lib/alcance'
 import * as api from '@/features/parametros/api/parametros.api'
 import { apiClient } from '@/shared/api'
 
@@ -12,6 +12,12 @@ const agencias = opcionesAgencia(permitidas, [{ idAgencia: '001', tipoAgencia: '
 
 describe('alcance de parametros', () => {
   afterEach(() => { vi.restoreAllMocks() })
+
+  it('conserva el alcance explicito, incluido Global, al navegar al detalle', () => {
+    expect(agenciaConsultada(new URLSearchParams(), '002')).toBe('002')
+    expect(agenciaConsultada(new URLSearchParams('idAgencia='), '002')).toBeNull()
+    expect(agenciaConsultada(new URLSearchParams('idAgencia=001'), '002')).toBe('001')
+  })
 
   it('solo ofrece agencias activas y marca la matriz', () => {
     expect(agencias).toEqual([{ idAgencia: '001', codigo: 'MAT', esMatriz: true }, { idAgencia: '002', codigo: 'NORTE', esMatriz: false }])

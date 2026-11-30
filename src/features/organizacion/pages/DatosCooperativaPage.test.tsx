@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
@@ -6,7 +7,8 @@ import { DatosCooperativaPage } from '@/features/organizacion/pages/DatosCoopera
 
 const estado = vi.hoisted(() => ({ roles: ['ADMIN'], data: undefined as unknown, error: null as unknown, pendiente: false }))
 vi.mock('@/features/auth', () => ({
-    usePuedeFuncion: (_funcion: string, anterior: boolean) => anterior,
+  hasAnyRole: (roles: string[], permitidos: string[]) => roles.some(rol => permitidos.includes(rol)),
+  usePuedeFuncion: (_funcion: string, anterior: boolean) => anterior,
   useAuthStore: () => estado.roles,
   usePermisos: () => (estado.roles.includes('ADMIN') ? ['organizacionEditar'] : []),
 }))
@@ -18,14 +20,18 @@ vi.mock('@/features/organizacion/hooks/useEntidad', () => ({
 vi.mock('@/features/organizacion/hooks/useCrearEntidad', () => ({ useCrearEntidad: () => ({ registrar: vi.fn(), pendiente: false, error: null, reset: vi.fn() }) }))
 vi.mock('@/features/organizacion/components/EntidadForm', () => ({ EntidadForm: () => null }))
 vi.mock('@/shared/ui', () => ({
-  Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
+  Button: ({ children, asChild, ...props }: ComponentProps<'button'> & { asChild?: boolean }) => asChild ? children : <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
 }))
 
 beforeEach(() => { estado.roles = ['ADMIN']; estado.data = undefined; estado.error = null; estado.pendiente = false })
-const html = () => renderToStaticMarkup(<DatosCooperativaPage />)
+const html = () => renderToStaticMarkup(<MemoryRouter><DatosCooperativaPage /></MemoryRouter>)
 
 describe('Visibilidad de la creación inicial', () => {
+  it('ofrece acceso a parámetros en la cabecera', () => {
+    expect(html()).toContain('href="/parametros"')
+  })
+
   it('ofrece crear solo cuando GET confirma ausencia y el perfil es ADMIN', () => {
     estado.error = new ApiError('Sin entidad', 404, 'ENTIDAD_NO_ENCONTRADA')
     expect(html()).toContain('Crear cooperativa</button>')
