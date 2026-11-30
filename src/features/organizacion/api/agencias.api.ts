@@ -41,3 +41,8 @@ export async function cambiarEstadoAgencia(idAgencia: string, body: AgenciaEstad
   if (status === 202) return validar(aceptadaSchema, data, status)
   return validar(agenciaEstadoSchema, data, status)
 }
+
+export async function restaurarAgencia(idAgencia: string, motivo: string) {
+  const { data, status } = await apiClient.post<unknown>(AGENCIAS_ENDPOINTS.restauracion(idAgencia), { motivo })
+  return validar(agenciaEstadoSchema, data, status)
+}

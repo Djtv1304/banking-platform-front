@@ -5,6 +5,7 @@ import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contra
 import {
   campoDelError,
   agenciaFormSchema,
+  cambioEstadoAgenciaFormSchema,
   esquemaTipoAgencia,
   existeMatriz,
   soloPermitirSucursal,
@@ -27,6 +28,17 @@ const agencia: AgenciaDetalle = {
   direccion: null,
   fechaCreacion: '2026-11-01T10:00:00-05:00',
 }
+
+describe('confirmación al eliminar', () => {
+  it.each(['', 'eliminar', 'ELIMINAR '])('rechaza la confirmación %j', (confirmacion) => {
+    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion }).success).toBe(false)
+  })
+
+  it('acepta ELIMINAR y restaura con solo un motivo', () => {
+    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion: 'ELIMINAR' }).success).toBe(true)
+    expect(cambioEstadoAgenciaFormSchema('restaurar').safeParse({ motivo: 'Recuperar', confirmacion: '' }).success).toBe(true)
+  })
+})
 
 describe('una sola Matriz en el formulario', () => {
   const valores = { ...VALORES_NUEVA, codigo: 'SUC-QA', tipoAgencia: 'Sucursal', idCiudad: '1' }
