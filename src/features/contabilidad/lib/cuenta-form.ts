@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { LARGO_CODIGO_PADRE, LARGO_CODIGO_SUBCUENTA, LARGO_CODIGO_ULTIMO_NIVEL } from '@/features/contabilidad/lib/cuenta-contable'
+import { admiteSubcuentas, LARGO_CODIGO_PADRE, LARGO_CODIGO_SUBCUENTA } from '@/features/contabilidad/lib/cuenta-contable'
 
 /* Formularios de nueva subcuenta y de cambio de nombre (contrato propuesto al backend) */
 
@@ -12,17 +12,12 @@ const nombreCuenta = z
   .min(1, 'Escribe el nombre de la cuenta.')
   .max(LARGO_MAXIMO_NOMBRE, `Usa ${LARGO_MAXIMO_NOMBRE} caracteres como máximo.`)
 
-/** Dígitos que la subcuenta agrega al código de su cuenta de 6: 6 + 2 = 8 */
+/** Dígitos que la subcuenta agrega al código de su cuenta superior */
 export const DIGITOS_POR_NIVEL = LARGO_CODIGO_SUBCUENTA - LARGO_CODIGO_PADRE
 
 const SUFIJOS = Array.from({ length: 99 }, (_, i) => String(i + 1).padStart(DIGITOS_POR_NIVEL, '0'))
 
-/**
- * El padre admite subcuentas si es de 6 dígitos o, según el CUC («adicionar dígitos a las
- * subcuentas de los últimos niveles»), si es una cuenta de 4 dígitos sin subcuentas (p. ej. 2105).
- */
-export const admiteSubcuentas = (codigoPadre: string, ultimoNivel = false) =>
-  codigoPadre.length === LARGO_CODIGO_PADRE || (ultimoNivel && codigoPadre.length === LARGO_CODIGO_ULTIMO_NIVEL)
+export { admiteSubcuentas }
 
 /** Menor código libre del padre (sufijo 01 a 99); null si están los 99 ocupados o el padre no admite subcuentas */
 export function siguienteCodigoLibre(codigoPadre: string, codigosHijas: Iterable<string>, ultimoNivel = false): string | null {
@@ -38,7 +33,7 @@ const esCodigoDeHija = (codigo: string, codigoPadre: string, ultimoNivel: boolea
   codigo.startsWith(codigoPadre) &&
   /^(0[1-9]|[1-9]\d)$/.test(codigo.slice(codigoPadre.length))
 
-/** El código de la subcuenta es de 8 dígitos: el del padre (6) más 2 (01 a 99), y no repite el de otra hija */
+/** El código de la subcuenta añade dos dígitos (01 a 99) al del padre y no repite el de otra hija */
 export function subcuentaFormSchema(codigoPadre: string, codigosHijas: readonly string[] = [], ultimoNivel = false) {
   const existentes = new Set(codigosHijas)
   const largo = admiteSubcuentas(codigoPadre, ultimoNivel) ? codigoPadre.length + DIGITOS_POR_NIVEL : LARGO_CODIGO_SUBCUENTA

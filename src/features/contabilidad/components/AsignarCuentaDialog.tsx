@@ -92,9 +92,9 @@ function Formulario({ asignando, plan, arbol, puedeCrearCuenta, onAgregar, onCer
 
   const agregar = (quitar: boolean) => {
     if (!opcion) return setError('Elige a qué se aplica la cuenta.')
-    if (!quitar && !cuenta) return setError('Elige una cuenta.')
     if (!desde) return setError('Indica desde cuándo rige.')
     const elegida = candidatas.find((c) => String(c.idCuentaContable) === cuenta)
+    if (!quitar && !elegida) return setError('Elige una cuenta habilitada.')
     onAgregar(
       {
         idClase: clase.idClase,

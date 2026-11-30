@@ -114,8 +114,12 @@ describe('versiones de plantillas contables', () => {
       { ...cuenta, idCuentaContable: 43, estado: 'Inactivo' },
       { ...cuenta, idCuentaContable: 44, esImputable: false },
       { ...cuenta, idCuentaContable: 45, codigoCuenta: '299005' },
+      { ...cuenta, idCuentaContable: 46, codigoCuenta: '2990' },
+      { ...cuenta, idCuentaContable: 47, codigoCuenta: '2990050101', soloAutomatica: true },
+      { ...cuenta, idCuentaContable: 48, codigoCuenta: '59' },
+      { ...cuenta, idCuentaContable: 49, codigoCuenta: '299005010101' },
     ] })
-    await expect(consultarAuxiliares()).resolves.toEqual([cuenta, { ...cuenta, idCuentaContable: 45, codigoCuenta: '299005' }])
+    expect((await consultarAuxiliares()).map(c => c.codigoCuenta)).toEqual(['11010101', '299005', '2990', '2990050101'])
     expect(apiClient.get).toHaveBeenLastCalledWith('/api/v1/contabilidad/cuentas-contables', { signal: undefined })
   })
 })

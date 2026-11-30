@@ -88,9 +88,12 @@ describe('cuentas por producto', () => {
       cuenta(4, '2101350501', 2),
       cuenta(5, '210140', null),
       { ...cuenta(6, '21013599', 1), estado: 'Inactivo' },
+      cuenta(7, '21013599001', 1),
+      cuenta(8, '59', null),
     ]
     expect(cuentasCandidatas(plan, '210135').map((c) => c.codigoCuenta)).toEqual(['2101350501', '21013510'])
     expect(cuentasCandidatas([cuenta(9, '2105', null)], '2105').map((c) => c.codigoCuenta)).toEqual(['2105'])
+    expect(cuentasCandidatas(plan, '59')).toEqual([])
   })
 
   it('elige la asignación vigente del alcance y reconoce las excepciones', () => {
