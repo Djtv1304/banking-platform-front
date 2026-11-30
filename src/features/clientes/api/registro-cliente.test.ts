@@ -9,7 +9,11 @@ const registro = {
   cliente: { ...datosClienteSchema.parse(entrada), ...actividadSchema.parse({ idActividadEconomica: '1', consentimientoDatos: true }) },
   direcciones: direccionesSchema.parse({ direcciones: [direccion] }).direcciones,
 }
-const respuesta = { ...aClienteCreate(registro), idCliente: 2001, estado: 'Pendiente', nombreComercial: null, fechaRegistro: '2026-11-09T18:00:00Z', direcciones: [{ ...aClienteCreate(registro).direccion, idDireccion: 1 }] }
+// E5-06: el alta lleva la verificación de antecedentes; la reincorporación no
+const riesgo = { esPEP: false, antecedentes: [], observaciones: null }
+const alta = { ...registro, riesgo }
+const evaluacionRiesgo = { estado: 'REGISTRADA', resultado: 'Aprobado', idSolicitud: null, codigo: null }
+const respuesta = { ...aClienteCreate(registro), idCliente: 2001, estado: 'Activo', nombreComercial: null, fechaRegistro: '2026-11-09T18:00:00Z', direcciones: [{ ...aClienteCreate(registro).direccion, idDireccion: 1 }], evaluacionRiesgo }
 afterEach(() => vi.restoreAllMocks())
 
 describe('C-01 · adaptación al contrato', () => {
@@ -37,28 +41,40 @@ describe('C-01 · adaptación al contrato', () => {
 
 describe('C-01 · confirmación de guardado', () => {
   it('registra pasaporte como P sin alterar el número ni la dirección extranjera', async () => {
-    const conPasaporte = { ...registro, cliente: { ...registro.cliente, tipoDocumento: 'PASAPORTE', identificacion: 'AB1234567' } }
+    const conPasaporte = { ...alta, cliente: { ...registro.cliente, tipoDocumento: 'PASAPORTE', identificacion: 'AB1234567' } }
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: { ...respuesta, tipoDocumento: 'P', identificacion: 'AB1234567' } })
     expect(await registrarCliente(conPasaporte)).toMatchObject({ tipoDocumento: 'P', identificacion: 'AB1234567' })
     expect(post.mock.calls[0][1]).toMatchObject({ tipoDocumento: 'P', identificacion: 'AB1234567', codigoPaisNacionalidad: 'ECU', direccion: { codigoPais: 'COL' } })
   })
   it('rechaza una respuesta que cambia el tipo de documento enviado', async () => {
-    const conPasaporte = { ...registro, cliente: { ...registro.cliente, tipoDocumento: 'PASAPORTE', identificacion: 'AB1234567' } }
+    const conPasaporte = { ...alta, cliente: { ...registro.cliente, tipoDocumento: 'PASAPORTE', identificacion: 'AB1234567' } }
     vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: { ...respuesta, identificacion: 'AB1234567', tipoDocumento: 'C' } })
     await expect(registrarCliente(conPasaporte)).rejects.toMatchObject({ code: 'registro_sin_confirmar' })
   })
-  it('envía un solo POST y usa id/estado devueltos por el servidor', async () => {
+  it('envía un solo POST con la verificación y usa id, estado y evaluación del servidor', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: respuesta })
-    expect(await registrarCliente(registro)).toMatchObject({ idCliente: 2001, estado: 'Pendiente' })
-    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes', aClienteCreate(registro))
+    expect(await registrarCliente(alta)).toMatchObject({ idCliente: 2001, estado: 'Activo', evaluacionRiesgo })
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes', aClienteCreate(alta))
+    expect(post.mock.calls[0][1]).toMatchObject({ riesgo })
+  })
+  it('no registra sin la verificación de antecedentes', async () => {
+    const post = vi.spyOn(apiClient, 'post')
+    await expect(registrarCliente(registro)).rejects.toMatchObject({ code: 'RIESGO_REQUERIDO' })
+    expect(post).not.toHaveBeenCalled()
+  })
+  it('no anuncia éxito si falta el resultado de la verificación', async () => {
+    const { evaluacionRiesgo: _omitida, ...sinEvaluacion } = respuesta
+    void _omitida
+    vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: sinEvaluacion })
+    await expect(registrarCliente(alta)).rejects.toMatchObject({ code: 'registro_sin_confirmar' })
   })
   it.each([[201, '<html>'], [200, respuesta], [201, { ...respuesta, identificacion: 'otra' }], [201, { ...respuesta, idCliente: 0 }]])('no anuncia éxito sin confirmación válida', async (status, data) => {
     vi.spyOn(apiClient, 'post').mockResolvedValue({ status, data })
-    await expect(registrarCliente(registro)).rejects.toMatchObject({ code: 'registro_sin_confirmar' })
+    await expect(registrarCliente(alta)).rejects.toMatchObject({ code: 'registro_sin_confirmar' })
   })
   it('conserva el conflicto de duplicado sin repetir POST', async () => {
     const post = vi.spyOn(apiClient, 'post').mockRejectedValue(new ApiError('Duplicado', 409, 'CLIENTE_DUPLICADO'))
-    await expect(registrarCliente(registro)).rejects.toMatchObject({ status: 409, code: 'CLIENTE_DUPLICADO' })
+    await expect(registrarCliente(alta)).rejects.toMatchObject({ status: 409, code: 'CLIENTE_DUPLICADO' })
     expect(post).toHaveBeenCalledTimes(1)
     expect(errorRegistro(new ApiError('', 409, 'CLIENTE_DUPLICADO'))).toContain('Ya existe')
   })
@@ -72,7 +88,7 @@ describe('C-01 · confirmación de guardado', () => {
     try { aClienteCreate({ ...registro, cliente: { ...registro.cliente, consentimientoDatos: false } }) } catch (error) {
       expect(errorRegistro(error)).toContain('No se envió el registro')
     }
-    await expect(registrarCliente({ ...registro, cliente: { ...registro.cliente, genero: 'O' } })).rejects.toThrow()
+    await expect(registrarCliente({ ...alta, cliente: { ...registro.cliente, genero: 'O' } })).rejects.toThrow()
     expect(post).not.toHaveBeenCalled()
   })
 })
@@ -85,6 +101,13 @@ describe('C-01 / E5-05 · reincorporar cliente eliminado', () => {
     const resultado = await reincorporarCliente(registro)
     expect(resultado).toEqual(respuesta202)
     expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes/reincorporaciones', aClienteCreate(registro))
+  })
+
+  it('no envía la verificación de antecedentes del alta', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: respuesta202 })
+    await reincorporarCliente(alta)
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes/reincorporaciones', aClienteCreate(registro))
+    expect(post.mock.calls[0][1]).not.toHaveProperty('riesgo')
   })
 
   it('acepta directamente el payload validado del alta', async () => {
