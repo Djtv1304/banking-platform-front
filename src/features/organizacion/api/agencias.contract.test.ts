@@ -2,7 +2,7 @@ import { AxiosHeaders } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/shared/api'
-import { actualizarAgencia, cambiarEstadoAgencia, crearAgencia, listarAgencias } from '@/features/organizacion/api/agencias.api'
+import { actualizarAgencia, cambiarEstadoAgencia, crearAgencia, listarAgencias, restaurarAgencia } from '@/features/organizacion/api/agencias.api'
 import { agenciaDetalleSchema } from '@/features/organizacion/api/agencias.contract'
 
 const agencia = {
@@ -82,6 +82,22 @@ describe('API de agencias', () => {
     await expect(cambiarEstadoAgencia('002', body)).resolves.toEqual(aceptada)
     llamada.mockResolvedValue(respuesta(agencia, 202))
     await expect(cambiarEstadoAgencia('002', body)).rejects.toMatchObject({ code: 'respuesta_invalida' })
+  })
+
+  it('solicita la eliminación con confirmación y restaura a inactiva por la ruta de restauración', async () => {
+    const eliminada = { ...agencia, estado: 'E' }
+    expect(agenciaDetalleSchema.parse(eliminada)).toEqual(eliminada)
+
+    const aceptada = { idSolicitud: 42, estado: 'Pendiente', requiereAprobacion: true }
+    const patch = vi.spyOn(apiClient, 'patch').mockResolvedValue(respuesta(aceptada, 202))
+    const body = { estado: 'E', motivo: 'Duplicada', confirmacion: 'ELIMINAR' } as const
+    await expect(cambiarEstadoAgencia('002', body)).resolves.toEqual(aceptada)
+    expect(patch).toHaveBeenCalledWith('/api/v1/organizacion/agencias/002/estado', body)
+
+    const inactiva = { idAgencia: '002', estado: 'I' }
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta(inactiva))
+    await expect(restaurarAgencia('002', 'Recuperar sucursal')).resolves.toEqual(inactiva)
+    expect(post).toHaveBeenCalledWith('/api/v1/organizacion/agencias/002/restauracion', { motivo: 'Recuperar sucursal' })
   })
 
   it('rechaza un 200 que no es una agencia', async () => {

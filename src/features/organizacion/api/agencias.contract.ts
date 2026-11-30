@@ -6,22 +6,21 @@ export const AGENCIAS_ENDPOINTS = {
   lista: BASE,
   agencia: (id: string) => `${BASE}/${encodeURIComponent(id)}`,
   estado: (id: string) => `${BASE}/${encodeURIComponent(id)}/estado`,
+  restauracion: (id: string) => `${BASE}/${encodeURIComponent(id)}/restauracion`,
 } as const
 
 export const tipoAgenciaSchema = z.enum(['Matriz', 'Sucursal'])
 
-/** `A` activa, `I` inactiva, `C` cerrada (la API no llega a `C` ni sale de él) */
-export const estadoAgenciaSchema = z.enum(['A', 'I', 'C'])
+export const estadoAgenciaSchema = z.enum(['A', 'I', 'C', 'E'])
 
 export const agenciaEstadoSchema = z.object({
   idAgencia: z.string().min(1),
   estado: estadoAgenciaSchema,
 })
 
-export interface AgenciaEstadoUpdate {
-  estado: 'A' | 'I'
-  motivo: string
-}
+export type AgenciaEstadoUpdate =
+  | { estado: 'A' | 'I'; motivo: string }
+  | { estado: 'E'; motivo: string; confirmacion: 'ELIMINAR' }
 
 /** Respuesta del detalle, de ORG-01 (201) y de ORG-02 (200). */
 export const agenciaDetalleSchema = z.object({

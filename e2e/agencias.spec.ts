@@ -149,6 +149,47 @@ test('bloqueos y baja pendiente hasta que otra sesión aprueba en E0-08', async 
   expect(await (await page.request.get(`${agencias}/003`)).json()).toMatchObject({ idAgencia: '003', estado: 'I' })
 })
 
+test('pide confirmación, conserva la agencia tras eliminarla y la restaura como inactiva', async ({ page, browser }) => {
+  await ingresar(page)
+  const fila = page.getByRole('row').filter({ hasText: 'SUC-SUR' })
+  await fila.getByRole('button', { name: 'Eliminar SUC-SUR' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Motivo').fill('Sucursal duplicada')
+  await dialogo.getByLabel('Escribe ELIMINAR para confirmar').fill('eliminar')
+  await dialogo.getByRole('button', { name: 'Solicitar eliminación' }).click()
+  await expect(dialogo.getByText('Escribe ELIMINAR exactamente.')).toBeVisible()
+  await dialogo.getByLabel('Escribe ELIMINAR para confirmar').fill('ELIMINAR')
+  await dialogo.getByRole('button', { name: 'Solicitar eliminación' }).click()
+  await expect(fila.getByText('Inactiva', { exact: true })).toBeVisible()
+  const id = (await page.getByRole('link', { name: 'Consultar solicitud' }).getAttribute('href'))?.split('/').at(-1)
+  expect(Number(id)).toBeGreaterThan(0)
+  const propia = await page.request.post(`/api/v1/aprobaciones/${id}/aprobar`, { data: {} })
+  expect(propia.status()).toBe(403)
+
+  const segunda = await browser.newContext()
+  try {
+    const aprobador = await segunda.newPage()
+    await ingresar(aprobador, 'aprobador', '/aprobaciones')
+    const aprobada = await aprobador.request.post(`/api/v1/aprobaciones/${id}/aprobar`, { data: {} })
+    expect(await aprobada.json()).toMatchObject({ estado: 'Ejecutada' })
+  } finally {
+    await segunda.close()
+  }
+
+  await page.reload()
+  await expect(fila).toHaveCount(0)
+  await page.getByRole('link', { name: 'Directorios' }).click()
+  await expect(fila).toContainText('Eliminado')
+  await fila.getByRole('button', { name: 'Restaurar SUC-SUR' }).click()
+  await dialogo.getByLabel('Motivo').fill('Se conserva la sucursal')
+  await dialogo.getByRole('button', { name: 'Restaurar', exact: true }).click()
+  await expect(page.getByText('Restauramos la agencia SUC-SUR.')).toBeVisible()
+  await expect(fila).toContainText('Inactivo')
+  await page.goto('/organizacion/agencias')
+  await expect(fila).toContainText('ID 004')
+  await expect(fila).toContainText('Inactiva')
+})
+
 test('carga, error recuperable, lista vacía y acceso denegado', async ({ page }) => {
   let peticiones = 0
   let liberar!: () => void

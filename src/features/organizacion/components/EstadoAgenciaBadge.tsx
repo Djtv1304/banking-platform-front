@@ -7,6 +7,7 @@ const ESTILOS: Record<EstadoAgencia, string> = {
   A: 'bg-primary/15 text-foreground',
   I: 'bg-muted text-muted-foreground',
   C: 'border-border bg-transparent text-muted-foreground',
+  E: 'border-border bg-transparent text-muted-foreground',
 }
 
 export function EstadoAgenciaBadge({ estado }: { estado: EstadoAgencia }) {

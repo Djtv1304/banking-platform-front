@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
 import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
+import type { AccionEstado } from '@/features/organizacion/lib/agencias'
 
 export const MAX_LONGITUD_CODIGO_AGENCIA = 20
 
@@ -144,6 +145,15 @@ export const motivoFormSchema = z.object({
 
 export type MotivoFormInput = z.input<typeof motivoFormSchema>
 export type MotivoFormData = z.output<typeof motivoFormSchema>
+
+export function cambioEstadoAgenciaFormSchema(accion: AccionEstado) {
+  return motivoFormSchema.extend({
+    confirmacion: z.string().refine(
+      (valor) => accion !== 'eliminar' || valor === 'ELIMINAR',
+      'Escribe ELIMINAR exactamente.',
+    ),
+  })
+}
 
 /*
  * Errores de ORG-01/ORG-02 por `code`. Los que no están aquí (MATRIZ_NO_DESACTIVABLE,
