@@ -20,7 +20,7 @@ import { esCedulaValida } from '@/shared/lib'
 const BASE = '/api/v1/usuarios'
 
 export const USUARIOS_ENDPOINTS = {
-  listar: BASE,
+  listar: `${BASE}/busqueda`,
   crear: BASE,
   detalle: (idUsuario: number) => `${BASE}/${idUsuario}`,
   agencia: (idUsuario: number) => `${BASE}/${idUsuario}/agencia`,

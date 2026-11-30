@@ -314,3 +314,52 @@ function responderBase(route: import('@playwright/test').Route) {
   if (path === '/api/v1/aprobaciones/notificaciones') return route.fulfill({ json: { items: [], total: 0 } })
   return route.fulfill({ status: 404 })
 }
+
+test('directorios envia filtros personales en el cuerpo para buscar y exportar', async ({ page }) => {
+  const consultas: { url: string; datos: unknown }[] = []
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/me') {
+      return route.fulfill({ json: {
+        idUsuario: 'user_qa_directorios', nombre: 'Admin QA', email: 'admin@example.invalid',
+        roles: ['ADMIN'], permisos: ['org-exportar'], idOrganizacion: null, idAgencia: '001',
+      } })
+    }
+    if (path === '/api/v1/seguridad/directorio-agencias') {
+      return route.fulfill({ json: [{
+        idAgencia: '001', codigo: 'MTZ-UIO', tipoAgencia: 'Matriz',
+        estado: 'A', idCiudad: 1, telefono: null, direccion: null, fechaCreacion: '2026-11-29',
+      }] })
+    }
+    if (path === '/api/v1/seguridad/directorio-usuarios/busqueda') {
+      expect(route.request().method()).toBe('POST')
+      const datos = route.request().postDataJSON()
+      consultas.push({ url: route.request().url(), datos })
+      if (datos.formato === 'csv') {
+        return route.fulfill({ contentType: 'text/csv; charset=utf-8', body: 'idUsuario,estado\n32,Activo\n' })
+      }
+      return route.fulfill({ json: {
+        items: [{ ...usuarioSeguridad, idAgencia: '001', email: '' }],
+        page: 1, pageSize: 20, total: 1,
+      } })
+    }
+    return responderBase(route)
+  })
+
+  await page.goto('/organizacion/directorios')
+  await expect(page.getByRole('heading', { name: 'Directorios' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Activo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Usuarios', exact: true }).click()
+  await page.getByLabel('Nombre', { exact: true }).fill('Persona de prueba')
+  await page.getByRole('button', { name: 'Aplicar filtros' }).click()
+  await expect(page.getByRole('cell', { name: '001 – MTZ-UIO' })).toBeVisible()
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar página CSV' }).click()
+  expect((await descarga).suggestedFilename()).toBe('usuarios.csv')
+  const filtradas = consultas.filter(({ datos }) => (datos as { nombre?: string }).nombre === 'Persona de prueba')
+  expect(filtradas).toHaveLength(2)
+  for (const { url, datos } of filtradas) {
+    expect(new URL(url).search).toBe('')
+    expect(datos).toMatchObject({ nombre: 'Persona de prueba', page: 1, pageSize: 20 })
+  }
+})
