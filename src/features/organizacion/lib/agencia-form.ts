@@ -3,6 +3,8 @@ import { z } from 'zod'
 import type { ApiError } from '@/shared/api'
 import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
 
+export const MAX_LONGITUD_CODIGO_AGENCIA = 20
+
 /*
  * Formulario de alta (ORG-01) y edición (ORG-02) de una agencia. Mismas reglas que `AgenciaCreate`
  * y `AgenciaUpdate` del backend. Los campos son texto; el esquema arma los valores del body y los
@@ -29,7 +31,7 @@ const camposAgencia = z.object({
     .trim()
     .toUpperCase()
     .min(1, 'Ingresa el código.')
-    .max(10, 'Usa 10 caracteres como máximo.')
+    .max(MAX_LONGITUD_CODIGO_AGENCIA, `Usa ${MAX_LONGITUD_CODIGO_AGENCIA} caracteres como máximo.`)
     .regex(/^[A-Z0-9-]+$/, 'Usa solo letras, números y guiones.'),
   tipoAgencia: z
     .string()
