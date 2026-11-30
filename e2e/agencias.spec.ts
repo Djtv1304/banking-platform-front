@@ -139,3 +139,40 @@ test('carga, error recuperable, lista vacía y acceso denegado', async ({ page }
   await expect(page.getByRole('button', { name: 'Nueva agencia' })).toHaveCount(0)
   expect((await page.request.get(agencias)).status()).toBe(403)
 })
+
+
+test('Parametros conserva Global y la agencia al abrir y volver del detalle', async ({ page }) => {
+  const agencia = { idAgencia: '001', codigo: 'MATRIZ', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { idUsuario: 'user_fixture_parametros', nombre: 'Admin QA', email: 'admin@example.invalid', roles: ['ADMIN'], permisos: [], idOrganizacion: null, idAgencia: '001' } }))
+  await page.route('**/api/v1/auth/agencias', route => route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, accesoTodasAgencias: true } }))
+  await page.route(/\/api\/v1\/parametros(?:\/VIGENCIA_QA)?(?:\?.*)?$/, route => {
+    const url = new URL(route.request().url())
+    const idAgencia = url.searchParams.get('idAgencia')
+    const valorActual = {
+      idParametroValor: idAgencia ? 2 : 1, idAgencia, valor: idAgencia ? '14' : '6',
+      vigenciaDesde: '2026-11-30', vigenciaHasta: null, estado: 'A',
+      creadoPor: null, responsable: 'QA', fechaCreacion: '2026-11-30T12:00:00Z',
+    }
+    const item = {
+      clave: 'VIGENCIA_QA', modulo: 'Creditos', descripcion: 'Vigencia QA', tipoDato: 'Entero',
+      unidad: 'meses', minimo: null, maximo: null, puedeEditar: false, valoresPermitidos: null,
+      esSensible: false, admiteAgencia: true, estado: 'A', valorActual, proximoValor: null,
+      valoresProgramados: [], historial: [], agenciaConsultada: idAgencia, fechaConsulta: '2026-11-30',
+    }
+    return route.fulfill({ json: url.pathname.endsWith('/VIGENCIA_QA') ? item : { items: [item], total: 1, page: 1, pageSize: 20, modulos: ['Creditos'] } })
+  })
+  await ingresar(page, 'solicitante', '/parametros')
+  const alcance = page.getByLabel('Alcance de consulta')
+  await expect(alcance).toHaveValue('001')
+  await alcance.selectOption('')
+  await page.getByRole('link', { name: 'Ver detalle' }).click()
+  await expect(page.getByText('6 meses', { exact: true }).first()).toBeVisible()
+  await expect(page).toHaveURL(/idAgencia=$/)
+  await page.getByRole('link', { name: 'Volver a parametros' }).click()
+  await expect(alcance).toHaveValue('')
+  await alcance.selectOption('001')
+  await page.getByRole('link', { name: 'Ver detalle' }).click()
+  await expect(page.getByText('14 meses', { exact: true }).first()).toBeVisible()
+  await page.getByRole('link', { name: 'Volver a parametros' }).click()
+  await expect(alcance).toHaveValue('001')
+})
