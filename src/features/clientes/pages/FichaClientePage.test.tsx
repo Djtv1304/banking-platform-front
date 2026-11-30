@@ -72,7 +72,14 @@ describe('E5-05 · ficha con datos enmascarados por sección', () => {
     expect(html).not.toContain('historial-firmantes')
     expect(html).not.toContain('>Direcciones</button>')
     expect(html).not.toContain('>Riesgo</button>')
+    expect(html).not.toContain('Buró de crédito')
     expect(render('#riesgo-titulo')).toContain('data-campo="identificacion"')
+  })
+
+  it('el asesor puede abrir el buró desde la ficha', () => {
+    expect(render()).toContain('Buró de crédito')
+    expect(render()).not.toContain('Verificando si hay un reporte vigente')
+    expect(render('#ficha-buro')).toContain('Verificando si hay un reporte vigente')
   })
 
   it('con las funciones correspondientes muestra direcciones y riesgo', () => {

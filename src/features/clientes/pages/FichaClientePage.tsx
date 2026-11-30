@@ -19,6 +19,7 @@ import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
 import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
+import { BuroCredito } from '@/features/clientes/components/BuroCredito'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
@@ -44,6 +45,7 @@ import { PestanaHistorial } from '@/features/auditoria'
  */
 
 const ROLES_HABILITACION = ['ASESOR', 'SUPERVISOR', 'AUDITOR', 'ADMIN']
+const ROLES_BURO = ['ASESOR', 'ADMIN']
 
 export function FichaClientePage() {
   const { idCliente } = useParams()
@@ -132,6 +134,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const verRiesgo = usePuedeFuncion('clientes.riesgo.consultar', accesoRiesgo(roles ?? [], usePermisos()).historial)
   // Mismos roles que GET /clientes/{id}/habilitacion: el cajero no la consulta (ficha reducida).
   const verHabilitacion = (roles ?? []).some((rol) => ROLES_HABILITACION.includes(rol.trim().toUpperCase()))
+  const verBuro = (roles ?? []).some((rol) => ROLES_BURO.includes(rol.trim().toUpperCase()))
   const agencias = useAgencias()
   const agencia = agencias.data.find((item) => item.idAgencia === cliente.idAgenciaRegistro)
   const id = cliente.idCliente
@@ -154,6 +157,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     { id: 'ficha-identidad', titulo: 'Identidad' },
     ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: 'Documentos' }] : []),
     { id: 'ficha-contacto', titulo: 'Contacto' },
+    ...(verBuro ? [{ id: 'ficha-buro', titulo: 'Buró de crédito' }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: 'Relacionados' }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: 'Direcciones' }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: 'Riesgo' }] : []),
@@ -233,6 +237,12 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos}
           contactoTutor={contactoTutor} />}
       </Seccion>
+
+      {verBuro && (
+        <Seccion id="ficha-buro" titulo="Buró de crédito" conservar={false}>
+          {seleccionada === 'ficha-buro' && <BuroCredito idCliente={id} />}
+        </Seccion>
+      )}
 
       {verDirecciones && (
         <Seccion id="ficha-direcciones" titulo="Direcciones">
