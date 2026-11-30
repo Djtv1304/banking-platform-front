@@ -10,6 +10,7 @@ export function useAgenciasAdmin() {
   return useQuery({
     queryKey: [...CLAVE_ADMIN, 'lista'],
     queryFn: ({ signal }) => listarAgencias(signal),
+    refetchInterval: 30_000,
     staleTime: 0,
     retry: false,
   })

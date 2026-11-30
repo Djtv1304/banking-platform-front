@@ -13,12 +13,12 @@ export function useClaveAprobaciones() {
 export function useAccesosAprobaciones() {
   const key = useClaveAprobaciones()
   const authenticated = useAuthStore((s) => s.status === 'authenticated')
-  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchInterval: (query) => query.state.data?.puedeVer ? 30_000 : false })
 }
 
-export function useBandejaAprobaciones(bandeja: BandejaNombre, page: number) {
+export function useBandejaAprobaciones(bandeja: BandejaNombre, page: number, autorizado: boolean) {
   const key = useClaveAprobaciones()
-  return useQuery({ queryKey: [...key, 'bandeja', bandeja, page], queryFn: () => obtenerBandeja(bandeja, page), retry: false, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: [...key, 'bandeja', bandeja, page], queryFn: () => obtenerBandeja(bandeja, page), enabled: autorizado, retry: false, refetchInterval: 30_000 })
 }
 
 export function useDetalleAprobacion(id: number) {
