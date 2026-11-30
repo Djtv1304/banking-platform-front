@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { CONCEPTO_ASIENTO_MAXIMO } from '@/features/contabilidad/api/asientos.contract'
+import { CONTABILIDAD_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
 import {
   accionesDeAsiento,
   cuerpoAsiento,
@@ -51,7 +52,7 @@ describe('errores del backend', () => {
     expect(mensajeErrorAsientoManual(new ApiError('x', 501, 'cualquiera'))).toBe(MENSAJE_ASIENTO_MANUAL_NO_DISPONIBLE)
   })
 
-  it.each(['ASIENTO_NO_CUADRA', 'CUENTA_SOLO_AUTOMATICA', 'CUENTA_CONTABLE_NO_HABILITADA', 'ASIENTO_DE_OPERACION', 'AUTOAPROBACION_NO_PERMITIDA', 'MOTIVO_INVALIDO'])(
+  it.each(['ASIENTO_NO_CUADRA', 'CUENTA_SOLO_AUTOMATICA', 'CUENTA_CONTABLE_NO_HABILITADA', 'ASIENTO_DE_OPERACION', 'AUTOAPROBACION_NO_PERMITIDA', 'MOTIVO_INVALIDO', 'ASIENTO_NO_REVERSABLE', 'PERIODO_CONTABLE_NO_ABIERTO', 'ASIENTO_NO_EDITABLE'])(
     '%s tiene un mensaje propio',
     code => {
       const mensaje = mensajeErrorAsientoManual(new ApiError('genérico', 409, code))
@@ -131,5 +132,12 @@ describe('esAsientoDeOperacion', () => {
     expect(esAsientoDeOperacion({ estado: 'CONTABILIZADO', origen: 'manual ' })).toBe(false)
     expect(esAsientoDeOperacion({ estado: 'BORRADOR', origen: 'CAJA' })).toBe(false)
     expect(MENSAJE_ASIENTO_DE_OPERACION).toContain('operación')
+  })
+})
+
+describe('roles de asientos manuales (contrato del #554)', () => {
+  it('registrar y reversar quedan sólo para el CONTADOR', () => {
+    expect(CONTABILIDAD_ROLES.asientosManuales).toEqual(['CONTADOR'])
+    expect(CONTABILIDAD_ROLES.reversos).toEqual(['CONTADOR'])
   })
 })
