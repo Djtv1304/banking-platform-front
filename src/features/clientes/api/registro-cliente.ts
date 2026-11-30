@@ -3,6 +3,7 @@ import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import { CLIENTES_ENDPOINTS, clienteSchema } from '@/features/clientes/api/clientes.contract'
 import type { RegistroClienteData } from '@/features/clientes/schemas/registro-cliente.schema'
 import { codigoCatalogo, codigoCliente } from '@/features/clientes/api/documentos-identidad'
+import { riesgoCreateSchema } from '@/features/clientes/api/riesgo'
 
 const ESTADO_CIVIL = { SOLTERO: 'Soltero', CASADO: 'Casado', DIVORCIADO: 'Divorciado', VIUDO: 'Viudo', UNION_HECHO: 'Union Libre' } as const
 const TIPO_DIRECCION = { DOMICILIO: 'Domicilio', TRABAJO: 'Trabajo', CORRESPONDENCIA: 'Correspondencia', OTRA: 'Otra' } as const
@@ -27,9 +28,29 @@ export const clienteCreateSchema = z.object({
     calleDireccion: z.string().trim().min(1).max(250), referenciaUbicacion: z.string().trim().min(1).max(250),
     codigoPostal: z.string().regex(/^[0-9]{6}$/).nullable(), esPrincipal: z.literal(true),
   }).strict(),
+  riesgo: riesgoCreateSchema.strict().optional(),
 }).strict()
 
 export type ClienteCreatePayload = z.infer<typeof clienteCreateSchema>
+
+/**
+ * E5-06 · Resultado de la verificación enviada con el alta. REGISTRADA: el backend calculó
+ * la evaluación (el cliente queda Activo, Observado o Rechazado). EN_REVISION: PEP o delito
+ * Alto, espera la aprobación del supervisor. NO_REGISTRADA: el cliente quedó creado pero la
+ * evaluación falló; se completa desde la ficha.
+ */
+export const evaluacionAltaSchema = z.object({
+  estado: z.enum(['REGISTRADA', 'EN_REVISION', 'NO_REGISTRADA']),
+  resultado: z.enum(['Aprobado', 'Observado', 'Rechazado']).nullable(),
+  idSolicitud: z.number().int().positive().nullable(),
+  codigo: z.string().nullable(),
+})
+export type EvaluacionAlta = z.infer<typeof evaluacionAltaSchema>
+const clienteRegistradoSchema = clienteSchema.extend({
+  idCliente: z.number().int().positive(),
+  evaluacionRiesgo: evaluacionAltaSchema,
+})
+export type ClienteRegistrado = z.infer<typeof clienteRegistradoSchema>
 
 export function aClienteCreate(registro: RegistroClienteData) {
   if (registro.cliente.tipoCliente !== 'NATURAL') throw new ApiError('El registro de empresas está pendiente de acordar con backend.', 400, 'JURIDICO_PENDIENTE')
@@ -40,6 +61,7 @@ export function aClienteCreate(registro: RegistroClienteData) {
     identificacion: cliente.identificacion.toUpperCase(),
     estadoCivil: ESTADO_CIVIL[cliente.estadoCivil as keyof typeof ESTADO_CIVIL],
     tutor: registro.tutor,
+    ...(registro.riesgo ? { riesgo: registro.riesgo } : {}),
     direccion: { ...direccion, tipoDireccion: TIPO_DIRECCION[direccion.tipoDireccion as keyof typeof TIPO_DIRECCION] },
   })
 }
@@ -47,8 +69,9 @@ export function aClienteCreate(registro: RegistroClienteData) {
 /** CLI-02. No reintentar POST automáticamente: una respuesta perdida no prueba rollback. */
 export async function registrarCliente(registro: RegistroClienteData) {
   const payload = aClienteCreate(registro)
+  if (!payload.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de registrar al cliente.', 400, 'RIESGO_REQUERIDO')
   const { data, status } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.registrar, payload)
-  const respuesta = clienteSchema.extend({ idCliente: z.number().int().positive() }).safeParse(data)
+  const respuesta = clienteRegistradoSchema.safeParse(data)
   const mascara = payload.identificacion.length <= 4
     ? '*'.repeat(payload.identificacion.length)
     : '*'.repeat(payload.identificacion.length - 4) + payload.identificacion.slice(-4)
@@ -59,7 +82,9 @@ export async function registrarCliente(registro: RegistroClienteData) {
 }
 
 export async function reincorporarCliente(datos: RegistroClienteData | ClienteCreatePayload) {
-  const payload = 'cliente' in datos ? aClienteCreate(datos) : clienteCreateSchema.parse(datos)
+  // La reincorporación no lleva la verificación: el backend la rechaza (extra=forbid)
+  const completo = 'cliente' in datos ? aClienteCreate({ ...datos, riesgo: undefined }) : clienteCreateSchema.parse(datos)
+  const payload = Object.fromEntries(Object.entries(completo).filter(([campo]) => campo !== 'riesgo'))
   const { data, status } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.reincorporar, payload)
   if (status !== 202) {
     throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')

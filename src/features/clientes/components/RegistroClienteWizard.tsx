@@ -10,15 +10,16 @@ import {
   DialogFooter, DialogHeader, DialogTitle,
 } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
-import { registrarCliente, reincorporarCliente, errorRegistro } from '@/features/clientes/api/registro-cliente'
+import { registrarCliente, reincorporarCliente, errorRegistro, type ClienteRegistrado, type EvaluacionAlta } from '@/features/clientes/api/registro-cliente'
+import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
 import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
-import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
 import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/components/ContactoTutor'
 import { DireccionesStep } from '@/features/clientes/components/steps/DireccionesStep'
 import { ActividadEconomicaStep } from '@/features/clientes/components/steps/ActividadEconomicaStep'
+import { EvaluacionRiesgoForm } from '@/features/clientes/components/EvaluacionRiesgoForm'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
@@ -47,7 +48,11 @@ const PASOS = [
   { titulo: 'Datos del cliente', descripcion: 'Identificación y contacto' },
   { titulo: 'Direcciones', descripcion: 'Principal y adicionales' },
   { titulo: 'Actividad económica', descripcion: 'Actividad y consentimiento' },
+  { titulo: 'Antecedentes', descripcion: 'LAFT, PEP y antecedentes' },
 ] as const satisfies readonly Paso[]
+// La reincorporación no evalúa antecedentes en el alta: la ficha existente conserva los suyos
+const PASOS_REINCORPORACION = PASOS.slice(0, 4)
+const PASO_ANTECEDENTES = 4
 
 export interface RegistroClienteWizardProps {
   initialError?: unknown
@@ -66,7 +71,7 @@ export function RegistroClienteWizard({
 }: RegistroClienteWizardProps = {}) {
   const [paso, setPaso] = useState(0)
   const [alcanzado, setAlcanzado] = useState(0)
-  const [registro, setRegistro] = useState<Cliente | null>(null)
+  const [registro, setRegistro] = useState<ClienteRegistrado | null>(null)
   const [errorExterno, setErrorExterno] = useState<unknown>(initialError)
   const [idSolicitudReincorporacion, setIdSolicitudReincorporacion] = useState<number | null>(initialIdSolicitud)
   const [ultimoPayload, setUltimoPayload] = useState<RegistroClienteData | null>(initialPayload)
@@ -131,6 +136,8 @@ export function RegistroClienteWizard({
     : null
   const esMenor = requierePolitica && politica && edad !== null && edad < politica.edadMayoria
   const usaCorreoTutor = useWatch({ control: datosForm.control, name: 'usaCorreoTutor' }) === true
+  const [nombres, apellidos] = useWatch({ control: datosForm.control, name: ['nombres', 'apellidos'] })
+  const nombreBorrador = [nombres, apellidos].filter(Boolean).join(' ') || 'el cliente'
   const puedeDelegar = Boolean(esMenor) && !modoReincorporacion
   const datosTutor = esMenor && tutor.idClienteRelacionado !== null && tutor.fechaEfectiva
     && tutor.fechaEfectiva >= fechaNacimiento && tutor.fechaEfectiva <= politica.fechaActual
@@ -183,17 +190,19 @@ export function RegistroClienteWizard({
     }
   }
 
-  const registrar = async (actividad: ActividadData) => {
-    if (guardado.isPending || reincorporacion.isPending) return
+  /** true si el alta (o la solicitud de reincorporación) quedó registrada */
+  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate): Promise<boolean> => {
+    if (guardado.isPending || reincorporacion.isPending) return false
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
-    if (!(await datosForm.trigger())) return irA(1)
-    if (!validarTutor()) return irA(1)
-    if (!(await direccionesForm.trigger())) return irA(2)
+    if (!(await datosForm.trigger())) { irA(1); return false }
+    if (!validarTutor()) { irA(1); return false }
+    if (!(await direccionesForm.trigger())) { irA(2); return false }
 
     const solicitud: RegistroClienteData = {
       cliente: { ...datosClienteSchema.parse(datosForm.getValues()), ...actividad },
       direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
       ...(datosTutor ? { tutor: datosTutor } : {}),
+      ...(riesgo && !modoReincorporacion ? { riesgo } : {}),
     }
     setUltimoPayload(solicitud)
     setErrorExterno(null)
@@ -202,14 +211,23 @@ export function RegistroClienteWizard({
     try {
       if (modoReincorporacion) {
         await reincorporacion.mutateAsync(solicitud)
-        return
+        return true
       }
       const cliente = await guardado.mutateAsync(solicitud)
       setRegistro(cliente)
       irA(PASOS.length)
+      return true
     } catch {
-      // La mutación presenta el error sin limpiar los tres formularios.
+      // La mutación presenta el error sin limpiar los formularios.
+      return false
     }
+  }
+
+  const registrarConAntecedentes = async (riesgo: RiesgoCreate) => {
+    const actividad = actividadSchema.safeParse(actividadForm.getValues())
+    if (!actividad.success) { irA(3); throw new Error('Revisa la actividad económica.') }
+    // El formulario de antecedentes reabre su confirmación si el registro no se completó
+    if (!(await registrar(actividad.data, riesgo))) throw new Error('No se registró el cliente.')
   }
 
   const solicitarReincorporacion = async () => {
@@ -278,7 +296,7 @@ export function RegistroClienteWizard({
   return (
     <div ref={inicioRef} className="flex scroll-mt-6 flex-col gap-8">
       <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-8" aria-busy={ocupado}>
-      <RegistroStepper pasos={PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
+      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
 
       <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
         {paso === 0 && (
@@ -336,7 +354,22 @@ export function RegistroClienteWizard({
           </>
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
-        {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)} onSubmit={registrar} />}
+        {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
+          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : 'Continuar a antecedentes'}
+          onSubmit={async (actividad) => { if (modoReincorporacion) await registrar(actividad); else irA(PASO_ANTECEDENTES) }} />}
+        {paso === PASO_ANTECEDENTES && !modoReincorporacion && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold text-heading">Verificación de antecedentes</h2>
+              <p className="text-sm text-muted-foreground">
+                LAFT evalúa el riesgo de lavado de activos y financiamiento del terrorismo; PEP identifica a personas expuestas políticamente.
+                El resultado decide si el cliente queda activo.
+              </p>
+            </div>
+            <EvaluacionRiesgoForm alta nombre={nombreBorrador} ocupado={enviando} error={null}
+              guardar={registrarConAntecedentes} cancelar={() => irA(3)} />
+          </div>
+        )}
         {guardado.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Guardando cliente…</p>}
         {reincorporacion.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Solicitando reincorporación…</p>}
 
@@ -406,7 +439,21 @@ export function RegistroClienteWizard({
   )
 }
 
-function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente; onNuevo: () => void }) {
+const MENSAJE_EVALUACION: Record<EvaluacionAlta['estado'], string> = {
+  REGISTRADA: '',
+  EN_REVISION: ' La verificación requiere la aprobación de un supervisor (PEP o antecedente alto); el cliente queda pendiente hasta entonces.',
+  NO_REGISTRADA: ' No se pudo registrar la verificación de antecedentes: complétala desde la ficha del cliente; todavía no está activo.',
+}
+
+function mensajeEvaluacion(cliente: ClienteRegistrado) {
+  const evaluacion = cliente.evaluacionRiesgo
+  if (evaluacion.estado !== 'REGISTRADA') return MENSAJE_EVALUACION[evaluacion.estado]
+  if (evaluacion.resultado === 'Rechazado') return ' La verificación de antecedentes no permite habilitar al cliente.'
+  if (cliente.estado === 'Activo') return ' La verificación de antecedentes lo habilitó: el cliente queda activo.'
+  return ' La verificación quedó registrada; el cliente aún no está activo (revisa sus documentos en la ficha).'
+}
+
+function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteRegistrado; onNuevo: () => void }) {
   const { direcciones } = cliente
   const nombre = cliente.razonSocial ?? `${cliente.nombres} ${cliente.apellidos ?? ''}`
 
@@ -426,7 +473,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente;
         <h2 className="text-2xl font-bold text-heading">Cliente registrado</h2>
         <p className="max-w-md text-muted-foreground">
           El backend confirmó el registro de <span className="font-semibold text-heading">{nombre}</span>.
-          {cliente.estado === 'Pendiente' && ' El cliente queda pendiente de su evaluación de riesgo; todavía no está activo.'}
+          {mensajeEvaluacion(cliente)}
         </p>
       </div>
 

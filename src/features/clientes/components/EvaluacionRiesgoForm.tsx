@@ -20,6 +20,8 @@ interface Props {
   cancelar: () => void
   /** Se usa una reevaluación autorizada (solo cambia los textos) */
   reevaluacion?: boolean
+  /** Paso del registro: enviar registra al cliente con esta verificación (solo cambia los textos) */
+  alta?: boolean
 }
 
 type Pep = '' | 'si' | 'no'
@@ -34,7 +36,7 @@ function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[
   return [...grupos.entries()]
 }
 
-export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false }: Props) {
+export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false }: Props) {
   const [pep, setPep] = useState<Pep>('')
   const [marcados, setMarcados] = useState<number[]>([])
   const [ninguno, setNinguno] = useState(false)
@@ -72,7 +74,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
     try { await guardar(confirmacion) } catch { setConfirmacion(null) }
   }
 
-  const textoEnviar = reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
+  const textoEnviar = alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
 
   return (
     <>
@@ -145,7 +147,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
         </fieldset>
         {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{error.message}</p></div>}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>Cancelar</Button>
+          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{alta ? 'Anterior' : 'Cancelar'}</Button>
           <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? 'Enviando…' : 'Revisar y enviar'}</Button>
         </div>
       </form>
@@ -153,7 +155,10 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
         <DialogContent showCloseButton={!ocupado}>
           <DialogHeader>
             <DialogTitle>Confirmar la evaluación</DialogTitle>
-            <DialogDescription>Para {nombre}. Una vez enviada no se puede modificar.</DialogDescription>
+            <DialogDescription>
+              {alta ? 'Se registrará al cliente con esta verificación; el resultado decide si queda activo. ' : `Para ${nombre}. `}
+              Una vez enviada no se puede modificar.
+            </DialogDescription>
           </DialogHeader>
           {confirmacion && (
             <dl className="grid gap-2 text-sm">
