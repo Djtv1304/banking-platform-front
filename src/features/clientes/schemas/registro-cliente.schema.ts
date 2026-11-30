@@ -245,4 +245,6 @@ export interface RegistroClienteData {
   cliente: DatosClienteData & ActividadData
   direcciones: DireccionesData['direcciones']
   tutor?: import('@/features/clientes/api/tutores').AltaTutor
+  /** E5-06: verificación de antecedentes del alta; la reincorporación no la envía */
+  riesgo?: import('@/features/clientes/api/riesgo').RiesgoCreate
 }

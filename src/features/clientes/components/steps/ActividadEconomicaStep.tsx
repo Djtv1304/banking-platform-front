@@ -22,9 +22,11 @@ interface ActividadEconomicaStepProps {
   form: UseFormReturn<ActividadInput, unknown, ActividadData>
   onBack: () => void
   onSubmit: (actividad: ActividadData) => Promise<void>
+  /** Texto del botón: en el alta sigue la verificación de antecedentes */
+  submitLabel?: string
 }
 
-export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEconomicaStepProps) {
+export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = 'Registrar cliente' }: ActividadEconomicaStepProps) {
   const {
     control,
     register,
@@ -195,7 +197,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
         </div>
       </FormSection>
 
-      <StepActions submitLabel="Registrar cliente" onBack={onBack} submitting={isSubmitting} />
+      <StepActions submitLabel={submitLabel} onBack={onBack} submitting={isSubmitting} />
     </form>
   )
 }

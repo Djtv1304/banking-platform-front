@@ -163,7 +163,7 @@ const MENSAJES: Record<string, string> = {
   ROL_NO_APLICA: 'El rol no corresponde a ese producto.',
   ROL_POR_PRODUCTO: 'Este rol se asigna a cada producto.',
   VIGENCIA_PASADA: 'La asignación no puede iniciar en el pasado.',
-  VIGENCIA_SOLAPADA: 'Ya hay una asignación que inicia en esa fecha o después.',
+  // VIGENCIA_SOLAPADA no se traduce: el backend nombra la asignación que ya existe (fecha, cuenta y solicitud)
   SOLICITUD_YA_PENDIENTE: 'Ya hay una solicitud en curso para este tipo de producto: espera a que la aprueben o la rechacen.',
   CAMBIO_REPETIDO: 'Cada rol y alcance va una sola vez en la solicitud.',
   CUENTA_OBLIGATORIA: 'El rol del tipo necesita una cuenta; solo una excepción se puede quitar.',
