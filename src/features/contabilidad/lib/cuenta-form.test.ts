@@ -44,8 +44,11 @@ describe('subcuentaFormSchema', () => {
     expect(error('1'.repeat(31))).toMatch(formato)
   })
 
-  it('el código es siempre de 8 dígitos, también si el padre no es de 6', () => {
-    expect(error('2101050101', subcuentaFormSchema('21010501'))).toMatch(/8 dígitos/)
+  it('acepta diez dígitos exclusivamente bajo su padre de ocho', () => {
+    const auxiliar = subcuentaFormSchema('21010501')
+    expect(auxiliar.safeParse({ ...valido, codigoCuenta: '2101050101' }).success).toBe(true)
+    expect(error('2101050201', auxiliar)).toMatch(/10 dígitos/)
+    expect(error('21010501', auxiliar)).toMatch(/10 dígitos/)
     expect(error('21010501', subcuentaFormSchema('2101'))).toMatch(/8 dígitos/)
   })
 
@@ -86,9 +89,10 @@ describe('siguienteCodigoLibre', () => {
     expect(siguienteCodigoLibre('210140', [])).toHaveLength(8)
   })
 
-  it('devuelve null si el padre no es de 6 dígitos', () => {
+  it('propone el nivel permitido para cada padre', () => {
     expect(siguienteCodigoLibre('2101', [])).toBeNull()
     expect(siguienteCodigoLibre('2105', [], true)).toBe('210501')
-    expect(siguienteCodigoLibre('21014001', [])).toBeNull()
+    expect(siguienteCodigoLibre('21014001', ['2101400101'])).toBe('2101400102')
+    expect(siguienteCodigoLibre('2101400101', [])).toBeNull()
   })
 })

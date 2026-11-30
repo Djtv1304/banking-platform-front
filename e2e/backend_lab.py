@@ -104,6 +104,8 @@ def insertar(conn: Any, datos: dict[str, Any]) -> int:
 
 for nombre, funcion in {
     "listar_tipos": lambda _c: deepcopy(tipos),
+    "listar_grupos": lambda _c: deepcopy(list(almacen.grupos.values())),
+    "obtener_grupo": lambda _c, i: deepcopy(almacen.grupos.get(i)),
     "obtener_producto": almacen.obtener,
     "listar_productos": almacen.listar,
     "listar_subproductos": almacen.listar_subs,
@@ -133,6 +135,8 @@ base = {
     "id_red": None,
     "permite_operaciones_presenciales": True,
     "id_tipo_producto": 1,
+    "id_grupo_producto": 1,
+    "tipo_tarjeta": None,
 }
 padre = insertar(None, base)
 almacen.productos[padre].update(estado="A", estado_catalogo="Activo")
