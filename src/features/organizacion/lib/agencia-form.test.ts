@@ -94,6 +94,13 @@ describe('alta (ORG-01)', () => {
     expect(payloadCrear(datos)).toEqual({ codigo: 'SUC-SUR', tipoAgencia: 'Sucursal', idCiudad: 1 })
   })
 
+  it.each([10, 11, 20])('envía un código completo de %i caracteres al crear y editar', (longitud) => {
+    const codigo = 'A'.repeat(longitud)
+    const datos = agenciaFormSchema.parse({ ...valores, codigo })
+    expect(payloadCrear(datos).codigo).toBe(codigo)
+    expect(payloadEdicion(valoresEdicion(agencia), datos).codigo).toBe(codigo)
+  })
+
   it('no pide ni envía ID, incluso si llegan valores heredados de un formulario anterior', () => {
     expect(VALORES_NUEVA).not.toHaveProperty('idAgencia')
     const datos = agenciaFormSchema.parse({ ...valores, idAgencia: '999' })
@@ -108,7 +115,7 @@ describe('alta (ORG-01)', () => {
 
   it.each([
     ['codigo', 'SUC_SUR'],
-    ['codigo', 'ABCDEFGHIJK'],
+    ['codigo', 'A'.repeat(21)],
     ['tipoAgencia', ''],
     ['idCiudad', ''],
     ['telefono', '12345'],
