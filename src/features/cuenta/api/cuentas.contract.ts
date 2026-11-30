@@ -3,7 +3,7 @@ import { z } from 'zod'
 /*
  * Contrato de la consulta de saldo y cuenta (A-02) en camelCase.
  *
- * - CTA-02 GET /cuentas?idCliente&numeroCuenta&estado&idAgencia&page&pageSize → búsqueda paginada, sin saldos
+ * - CTA-02 POST /cuentas/busqueda con filtros en el cuerpo → búsqueda paginada, sin saldos
  * - CTA-03 GET /cuentas/{idCuenta}       → detalle de la cuenta en cualquier estado
  * - CTA-04 GET /cuentas/{idCuenta}/saldo → saldo, retenido y disponible (los tres en 0 si está CERRADA)
  * - CLI-03 POST /clientes/busqueda `{ identificacion }` → el `idCliente` para filtrar por cliente (E5-05:
@@ -17,7 +17,7 @@ import { z } from 'zod'
 const BASE = '/api/v1'
 
 export const CUENTAS_ENDPOINTS = {
-  buscar: `${BASE}/cuentas`,
+  buscar: `${BASE}/cuentas/busqueda`,
   detalle: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}`,
   saldo: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}/saldo`,
   clientes: `${BASE}/clientes/busqueda`,
