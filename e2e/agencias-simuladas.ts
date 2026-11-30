@@ -3,7 +3,7 @@ import type { Plugin } from 'vite'
 
 import { sanitizeReturnTo } from '../src/features/auth/lib/return-to.ts'
 
-import type { AgenciaCreate, AgenciaDetalle, AgenciaEstadoUpdate, AgenciaUpdate } from '../src/features/organizacion/api/agencias.contract.ts'
+import type { AgenciaCreate, AgenciaDetalle, AgenciaEstadoUpdate, AgenciaUpdate, AltaBovedaAgencia } from '../src/features/organizacion/api/agencias.contract.ts'
 import type { DetalleSolicitud } from '../src/features/aprobaciones/api/aprobaciones.contract.ts'
 
 const API = '/api/v1'
@@ -39,6 +39,20 @@ export function agenciasSimuladas(): Plugin {
     crearFicha('004', { codigo: 'SUC-SUR', tipoAgencia: 'Sucursal', idCiudad: 17 }),
   ]
   const solicitudes: DetalleSolicitud[] = []
+  const bovedas = [{
+    idBoveda: 1, idAgencia: '001', tipoBoveda: 'General' as AltaBovedaAgencia['tipoBoveda'],
+    codigoBoveda: 'GEN-MTZ', idBovedaSuperior: null as number | null, estado: 'A',
+  }]
+
+  function bloqueosBovedas(id: string) {
+    const mayores = bovedas.filter(b => b.idAgencia === id && b.tipoBoveda === 'Mayor' && b.estado === 'A')
+    const hayPulmon = bovedas.some(p => p.idAgencia === id && p.tipoBoveda === 'Menor' && p.estado === 'A'
+      && mayores.some(m => m.idBoveda === p.idBovedaSuperior))
+    return [
+      ...(mayores.length ? [] : ['Bóveda Mayor activa de la agencia']),
+      ...(hayPulmon ? [] : ['Bóveda Pulmón activa de la agencia vinculada a la Mayor']),
+    ]
+  }
 
   function vista(s: DetalleSolicitud, usuario: Usuario): DetalleSolicitud {
     const propia = s.solicitante.sujeto === USUARIOS[usuario].sujeto
@@ -124,6 +138,17 @@ export function agenciasSimuladas(): Plugin {
             }
             if (!agencia) return problema(404, 'AGENCIA_NO_ENCONTRADA', 'No existe la agencia.')
             if (req.method === 'GET' && !recurso) return responder(200, agencia)
+            if (req.method === 'GET' && recurso === 'bovedas') return responder(200, {
+              bovedas: bovedas.filter(b => b.idAgencia === id),
+              superioresMayor: bovedas.filter(b => b.tipoBoveda === 'General' && b.estado === 'A'),
+              bloqueosActivacion: bloqueosBovedas(id),
+            })
+            if (req.method === 'POST' && recurso === 'bovedas') {
+              const alta = await leerJson<AltaBovedaAgencia>(req)
+              const creada = { ...alta, idBoveda: bovedas.length + 1, idAgencia: id, idBovedaSuperior: alta.idBovedaSuperior ?? null, estado: 'A' }
+              bovedas.push(creada)
+              return responder(201, creada)
+            }
             if (req.method === 'POST' && recurso === 'restauracion') {
               const { motivo } = await leerJson<{ motivo: string }>(req)
               if (!motivo?.trim()) return problema(400, 'DATOS_INVALIDOS', 'Indica el motivo.')
@@ -145,6 +170,8 @@ export function agenciasSimuladas(): Plugin {
                 if (agencia.estado !== 'I') return problema(409, 'AGENCIA_DEBE_ESTAR_INACTIVA', 'Solo se puede eliminar una agencia inactiva.')
               }
               if (body.estado === 'A') {
+                const bloqueos = bloqueosBovedas(id)
+                if (bloqueos.length) return problema(409, 'AGENCIA_SIN_BOVEDAS', 'Configure las bóvedas requeridas antes de activar la agencia.', { bloqueos })
                 agencia.estado = 'A'
                 return responder(200, { idAgencia: id, estado: agencia.estado })
               }

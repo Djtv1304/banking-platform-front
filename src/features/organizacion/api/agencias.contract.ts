@@ -22,6 +22,16 @@ export type AgenciaEstadoUpdate =
   | { estado: 'A' | 'I'; motivo: string }
   | { estado: 'E'; motivo: string; confirmacion: 'ELIMINAR' }
 
+export const tipoBovedaAgencia = z.enum(['General', 'Mayor', 'Menor'])
+
+export type AltaBovedaAgencia = {
+  tipoBoveda: z.infer<typeof tipoBovedaAgencia>
+  codigoBoveda: string
+  idBovedaSuperior?: number
+  limiteMinimo: string
+  limiteMaximo: string
+}
+
 /** Respuesta del detalle, de ORG-01 (201) y de ORG-02 (200). */
 export const agenciaDetalleSchema = z.object({
   idAgencia: z.string().trim().min(1),
