@@ -20,6 +20,7 @@ import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
 import { BuroCredito } from '@/features/clientes/components/BuroCredito'
+import { SolicitudesCredito } from '@/features/credito/SolicitudesCredito'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
@@ -158,6 +159,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: 'Documentos' }] : []),
     { id: 'ficha-contacto', titulo: 'Contacto' },
     ...(verBuro ? [{ id: 'ficha-buro', titulo: 'Buró de crédito' }] : []),
+    ...(verBuro ? [{ id: 'ficha-solicitudes', titulo: 'Solicitudes de crédito' }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: 'Relacionados' }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: 'Direcciones' }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: 'Riesgo' }] : []),
@@ -241,6 +243,11 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       {verBuro && (
         <Seccion id="ficha-buro" titulo="Buró de crédito" conservar={false}>
           {seleccionada === 'ficha-buro' && <BuroCredito idCliente={id} />}
+        </Seccion>
+      )}
+      {verBuro && (
+        <Seccion id="ficha-solicitudes" titulo="Solicitudes de crédito" conservar={false}>
+          {seleccionada === 'ficha-solicitudes' && <SolicitudesCredito idCliente={id} />}
         </Seccion>
       )}
 
