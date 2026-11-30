@@ -74,6 +74,21 @@ export function armarParametros(filtros: FiltrosUsuarios, orden: Orden, page: nu
   return params
 }
 
+/** Adapta los campos del formulario al contrato JSON de la consulta. */
+export function filtrosUsuariosEnCuerpo(parametros: Record<string, string>): Record<string, string | number | boolean> {
+  const cuerpo: Record<string, string | number | boolean> = {}
+  for (const [campo, valor] of Object.entries(parametros)) {
+    if (campo === 'page' || campo === 'pageSize' || campo === 'idUsuario') {
+      cuerpo[campo] = Number(valor)
+    } else if (campo === 'vinculado') {
+      cuerpo[campo] = valor === 'true'
+    } else {
+      cuerpo[campo] = valor
+    }
+  }
+  return cuerpo
+}
+
 /** Cuántos filtros (sin contar la búsqueda) están aplicados */
 export const filtrosActivos = (filtros: FiltrosUsuarios) =>
   [filtros.nombre, filtros.idUsuario, filtros.estado, filtros.rol, filtros.idAgencia, filtros.vinculado].filter(Boolean).length

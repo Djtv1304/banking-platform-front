@@ -5,7 +5,7 @@ import { CircleCheck, UserPlus, X } from 'lucide-react'
 import { Aviso, Button, Cargando, Paginacion } from '@/shared/ui'
 import { useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { mensajeErrorListado } from '@/features/usuarios/api/usuarios.api'
-import type { CampoOrden, UsuarioCreado } from '@/features/usuarios/api/usuarios.contract'
+import { USUARIOS_ENDPOINTS, type CampoOrden, type UsuarioCreado } from '@/features/usuarios/api/usuarios.contract'
 import { CrearUsuarioDialog } from '@/features/usuarios/components/CrearUsuarioDialog'
 import { FiltrosUsuarios } from '@/features/usuarios/components/FiltrosUsuarios'
 import { TablaUsuarios } from '@/features/usuarios/components/TablaUsuarios'
@@ -13,6 +13,7 @@ import { useUsuarios } from '@/features/usuarios/hooks/useUsuarios'
 import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
 import {
   armarParametros,
+  filtrosUsuariosEnCuerpo,
   filtrosActivos,
   filtrosDesdeRol,
   ORDEN_INICIAL,
@@ -82,7 +83,7 @@ export function UsuariosPage() {
     return (
       <div className="flex flex-col gap-4">
         {usuarios.isError && <Aviso tono="error">{mensajeErrorListado(usuarios.error)}</Aviso>}
-        <div className="self-end"><ExportarCsvButton ruta="/api/v1/usuarios" parametros={armarParametros(filtros, orden, page)} archivo="usuarios.csv" etiqueta="Exportar página CSV" /></div>
+        <div className="self-end"><ExportarCsvButton ruta={USUARIOS_ENDPOINTS.listar} metodo="POST" parametros={filtrosUsuariosEnCuerpo(armarParametros(filtros, orden, page))} archivo="usuarios.csv" etiqueta="Exportar página CSV" /></div>
         <TablaUsuarios usuarios={items} orden={orden} ocupado={usuarios.isFetching} onOrdenar={ordenar} />
         <Paginacion
           resumen={resumenPaginacion(page, total, pageSize)}

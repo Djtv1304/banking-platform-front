@@ -31,8 +31,12 @@ export async function buscarIdCliente(identificacion: string) {
 }
 
 /** CTA-02 · `params` ya viene sin filtros vacíos (ver `armarParametros`) */
-export const buscarCuentas = (params: Record<string, string>) =>
-  getValidado(CUENTAS_ENDPOINTS.buscar, pageSchema(cuentaSchema), params)
+export async function buscarCuentas(params: Record<string, string>) {
+  const { data, status } = await apiClient.post<unknown>(CUENTAS_ENDPOINTS.buscar, params)
+  const result = pageSchema(cuentaSchema).safeParse(data)
+  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
+  return result.data
+}
 
 /** CTA-03 · Cuenta inexistente → 404 CUENTA_NO_ENCONTRADA */
 export const getCuenta = (idCuenta: number) => getValidado(CUENTAS_ENDPOINTS.detalle(idCuenta), cuentaSchema)

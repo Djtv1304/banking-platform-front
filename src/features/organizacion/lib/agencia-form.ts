@@ -41,8 +41,8 @@ const camposAgencia = z.object({
     .refine((valor) => valor === '' || (/^\d+$/.test(valor) && Number(valor) >= 1 && Number(valor) <= 2_147_483_647), 'Elige una ciudad de la lista.')
     .transform((valor) => (valor ? Number(valor) : undefined)),
   telefono: opcional(
-    (valor) => valor.length >= 6 && valor.length <= 15 && /^[0-9+() -]+$/.test(valor),
-    'Usa de 6 a 15 caracteres: números, espacios, +, ( ) o -.',
+    (valor) => valor.length >= 6 && valor.length <= 15 && /^[+]?[0-9() -]+$/.test(valor) && valor.replace(/[^0-9]/g, '').length >= 6,
+    'Usa al menos 6 dígitos, hasta 15 caracteres en total y + solo al inicio.',
   ),
   direccion: opcional(
     (valor) => valor.length <= 250 && sinControl(valor),

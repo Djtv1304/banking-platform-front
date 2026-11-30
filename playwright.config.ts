@@ -8,15 +8,16 @@ const python = process.env.BANKING_BACKEND_PYTHON ?? path.join(backendRoot, proc
 const simulado = process.env.E010_SIMULADO === '1'
 const usuariosSimulados = process.env.E104_SIMULADO === '1'
 const situacionSimulada = process.env.E902_SIMULADO === '1'
-const soloFrontend = usuariosSimulados || situacionSimulada
+const cuentasSimuladas = process.env.E602_SIMULADO === '1'
+const soloFrontend = usuariosSimulados || situacionSimulada || cuentasSimuladas
 const reglasSimuladas = process.env.E403_SIMULADO === '1'
 const tarjetasSimuladas = process.env.E610_SIMULADO === '1'
-const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : usuariosSimulados ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
+const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : usuariosSimulados || cuentasSimuladas ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: situacionSimulada ? '**/situacion-financiera.spec.ts' : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
-  testIgnore: usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts'],
+  testMatch: cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? '**/situacion-financiera.spec.ts' : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testIgnore: cuentasSimuladas || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

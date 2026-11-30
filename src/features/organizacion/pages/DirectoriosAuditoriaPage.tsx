@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -6,11 +7,15 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
 import { agenciaDetalleSchema } from '@/features/organizacion/api/agencias.contract'
 import { paginaUsuariosSchema, type CampoOrden } from '@/features/usuarios/api/usuarios.contract'
-import { ORDEN_INICIAL, siguienteOrden } from '@/features/usuarios/lib/filtros'
+import { filtrosUsuariosEnCuerpo, ORDEN_INICIAL, siguienteOrden } from '@/features/usuarios/lib/filtros'
 import { apiClient } from '@/shared/api'
 import { Aviso, Button, Cargando, ErrorApi, Input, Label, Paginacion } from '@/shared/ui'
 
 const TAMANO = 20
+const estadoDirectorio: Record<string, string> = { A: 'Activo', I: 'Inactivo', C: 'Cerrado', E: 'Eliminado' }
+const agenciaDirectorioSchema = agenciaDetalleSchema.extend({
+  estado: agenciaDetalleSchema.shape.estado.or(z.literal('E')),
+})
 const columnasUsuarios: { etiqueta: string; campo: CampoOrden }[] = [
   { etiqueta: 'ID', campo: 'idUsuario' },
   { etiqueta: 'Usuario', campo: 'username' },
@@ -43,18 +48,21 @@ export function DirectoriosAuditoriaPage() {
     enabled: directorio === 'usuarios',
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<unknown>(rutas.agencias, { signal })
-      return agenciaDetalleSchema.array().parse(data)
+      return agenciaDirectorioSchema.array().parse(data)
     },
   })
+  const codigosAgencia = new Map(agenciasDisponibles.data?.map(a => [a.idAgencia, a.codigo]))
   const consulta = useQuery({
     queryKey: ['organizacion', 'directorios', directorio, parametros],
     queryFn: async ({ signal }) => {
-      const { data } = await apiClient.get<unknown>(ruta, { params: parametros, signal })
+      const { data } = directorio === 'usuarios'
+        ? await apiClient.post<unknown>(ruta + '/busqueda', filtrosUsuariosEnCuerpo(parametros), { signal })
+        : await apiClient.get<unknown>(ruta, { params: parametros, signal })
       if (directorio === 'agencias') {
-        const agencias = agenciaDetalleSchema.array().parse(data)
+        const agencias = agenciaDirectorioSchema.array().parse(data)
         return {
           columnas: ['Agencia', 'Código', 'Tipo', 'Estado'],
-          filas: agencias.map(a => [a.idAgencia, a.codigo, a.tipoAgencia, a.estado]),
+          filas: agencias.map(a => [a.idAgencia, a.codigo, a.tipoAgencia, estadoDirectorio[a.estado]]),
           total: agencias.length,
         }
       }
@@ -71,7 +79,7 @@ export function DirectoriosAuditoriaPage() {
 
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
     <header className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-bold text-heading">Directorios de auditoría</h1>
+      <h1 className="text-3xl font-bold text-heading">Directorios</h1>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline"><Link to="/organizacion/historial-parametros">Historial de parámetros</Link></Button>
         <Button asChild variant="outline"><Link to="/aprobaciones">Historial de aprobaciones</Link></Button>
@@ -112,7 +120,9 @@ export function DirectoriosAuditoriaPage() {
         <div className="grid gap-2"><Label htmlFor="buscar-directorio">Buscar</Label><Input id="buscar-directorio" maxLength={100} value={texto} onChange={event => setTexto(event.target.value)} /></div>
         <Button type="submit" variant="outline">Aplicar filtro</Button>
       </form>}
-      <ExportarCsvButton ruta={ruta} parametros={parametros} archivo={`${directorio}.csv`} etiqueta={directorio === 'usuarios' ? 'Exportar página CSV' : 'Exportar CSV'} />
+      <ExportarCsvButton ruta={directorio === 'usuarios' ? ruta + '/busqueda' : ruta}
+        metodo={directorio === 'usuarios' ? 'POST' : 'GET'}
+        parametros={directorio === 'usuarios' ? filtrosUsuariosEnCuerpo(parametros) : parametros} archivo={`${directorio}.csv`} etiqueta={directorio === 'usuarios' ? 'Exportar página CSV' : 'Exportar CSV'} />
     </div>
     {consulta.isPending && <Cargando texto="Consultando directorio…" />}
     {consulta.isError && <ErrorApi error={consulta.error} />}
@@ -129,7 +139,9 @@ export function DirectoriosAuditoriaPage() {
               </button>
             </th>
           }) : datos.columnas.map(columna => <th scope="col" key={columna} className="p-3">{columna}</th>)}</tr></thead>
-          <tbody>{filas?.map(fila => <tr key={fila[0]} className="border-t border-border">{fila.map((valor, indice) => <td key={datos.columnas[indice]} className="p-3">{valor}</td>)}</tr>)}</tbody>
+          <tbody>{filas?.map(fila => <tr key={fila[0]} className="border-t border-border">{fila.map((valor, indice) => <td key={datos.columnas[indice]} className="p-3">{directorio === 'usuarios' && columnasUsuarios[indice]?.campo === 'idAgencia' && codigosAgencia.has(String(valor))
+        ? `${valor} – ${codigosAgencia.get(String(valor))}`
+        : valor}</td>)}</tr>)}</tbody>
         </table>
       </div>
       <Paginacion resumen={`${datos.total} resultados`} page={page} totalPaginas={Math.ceil(datos.total / TAMANO)} ocupado={consulta.isFetching} onCambiar={setPage} />

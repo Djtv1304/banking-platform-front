@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth'
 import { obtenerAccesos, obtenerBandeja, obtenerSolicitud, resolverSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
-import type { Accion, BandejaNombre } from '@/features/aprobaciones/api/aprobaciones.contract'
+import type { Accion, BandejaNombre, EstadoResuelto } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { invalidarComisiones, OPERACION_TARIFA_COMISION } from '@/features/catalogos/api/comisiones.api'
 
 export function useClaveAprobaciones() {
@@ -13,12 +13,12 @@ export function useClaveAprobaciones() {
 export function useAccesosAprobaciones() {
   const key = useClaveAprobaciones()
   const authenticated = useAuthStore((s) => s.status === 'authenticated')
-  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchInterval: (query) => query.state.data?.puedeVer ? 30_000 : false })
 }
 
-export function useBandejaAprobaciones(bandeja: BandejaNombre, page: number) {
+export function useBandejaAprobaciones(bandeja: BandejaNombre, page: number, autorizado: boolean, estado?: EstadoResuelto) {
   const key = useClaveAprobaciones()
-  return useQuery({ queryKey: [...key, 'bandeja', bandeja, page], queryFn: () => obtenerBandeja(bandeja, page), retry: false, refetchOnWindowFocus: false })
+  return useQuery({ queryKey: [...key, 'bandeja', bandeja, page, estado], queryFn: () => obtenerBandeja(bandeja, page, estado), enabled: autorizado, retry: false, refetchInterval: 30_000 })
 }
 
 export function useDetalleAprobacion(id: number) {
