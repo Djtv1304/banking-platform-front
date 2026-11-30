@@ -7,13 +7,15 @@ const python = process.env.BANKING_BACKEND_PYTHON ?? path.join(backendRoot, proc
 
 const simulado = process.env.E010_SIMULADO === '1'
 const usuariosSimulados = process.env.E104_SIMULADO === '1'
+const situacionSimulada = process.env.E902_SIMULADO === '1'
+const soloFrontend = usuariosSimulados || situacionSimulada
 const reglasSimuladas = process.env.E403_SIMULADO === '1'
 const tarjetasSimuladas = process.env.E610_SIMULADO === '1'
-const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : usuariosSimulados ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
+const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : usuariosSimulados ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testMatch: situacionSimulada ? '**/situacion-financiera.spec.ts' : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
   testIgnore: usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts'],
   fullyParallel: false,
   workers: 1,
@@ -33,8 +35,10 @@ export default defineConfig({
     url: baseURL,
     reuseExistingServer: false,
     timeout: 30000,
-  } : usuariosSimulados ? {
-    command: 'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort',
+  } : soloFrontend ? {
+    command: situacionSimulada
+      ? 'npm run dev -- --host 127.0.0.1 --port 5182 --strictPort'
+      : 'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort',
     url: baseURL,
     reuseExistingServer: false,
     timeout: 30000,

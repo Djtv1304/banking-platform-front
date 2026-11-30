@@ -19,21 +19,22 @@ import {
   ProgramacionSubProductoPage,
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
+import { CAJA_ROLES, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
-import { CAJA_ROLES, VentanillaPage } from '@/features/caja'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, NuevoAsientoPage, PlanCuentasPage } from '@/features/contabilidad'
+import { AsientosPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
 import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
-import { Aviso, ModuloEnPreparacion } from '@/shared/ui'
+import { ConfiguracionCreditoPage } from '@/features/credito'
+import { Aviso } from '@/shared/ui'
 
 export const router = createBrowserRouter([
   {
@@ -50,9 +51,10 @@ export const router = createBrowserRouter([
           { element: <RequireRoles allowed={PARAMETROS_ROLES} />, children: [
             { path: '/parametros', element: <ParametrosPage /> },
             { path: '/parametros/:clave', element: <ParametroDetallePage /> },
-            { path: '/parametros/comisiones', element: <Navigate to="/catalogos?catalogo=comisiones" replace /> },
+            { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
-          { element: <RequirePermiso permiso={PERMISOS.plantillasEditar} />, children: [
+          // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
+          { element: <RequireRoles allowed={PLANTILLAS_ROLES.consultar} />, children: [
             { element: <RequireMatriz />, children: [{ path: '/contabilidad/plantillas', element: <PlantillasPage /> }] },
           ] },
           { path: '/aprobaciones', element: <AprobacionesPage /> },
@@ -108,17 +110,7 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.consultar} />,
-            children: [
-              {
-                path: '/creditos',
-                element: (
-                  <ModuloEnPreparacion
-                    modulo="Créditos"
-                    descripcion="Aquí se registrarán, evaluarán y aprobarán las solicitudes de crédito."
-                  />
-                ),
-              },
-            ],
+            children: [{ path: '/creditos', element: <ConfiguracionCreditoPage /> }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
@@ -151,13 +143,20 @@ export const router = createBrowserRouter([
             element: <RequireProfile allowed={ROUTE_ACCESS.cuentasContables} />,
             children: [{ element: <RequireMatriz />, children: [
               {
-                // CON-03: CONTADOR, AUDITOR y ADMIN (las acciones se deciden por rol dentro de la página)
-                element: <RequireRoles allowed={CONTABILIDAD_ROLES.consultar} />,
+                // CON-03 y E3-05: plan de cuentas y cuentas por producto (también SUPERVISOR);
+                // las acciones se deciden dentro de cada página
+                element: <RequireRoles allowed={CONTABILIDAD_ROLES.planCuentas} />,
                 children: [
                   { path: '/contabilidad', element: <PlanCuentasPage /> },
                   { path: '/contabilidad/importar-catalogo', element: <ImportarCatalogoPage /> },
-                  // E3-05: cuentas contables de los productos; asignar exige con-cuenta-editar
+                  // Asignar exige con-cuenta-editar
                   { path: '/contabilidad/cuentas-producto', element: <CuentasProductoPage /> },
+                ],
+              },
+              {
+                // CON-04 y demás consultas contables: CONTADOR, AUDITOR y ADMIN
+                element: <RequireRoles allowed={CONTABILIDAD_ROLES.consultar} />,
+                children: [
                   // CON-04: mismos roles que el plan de cuentas, solo consulta
                   { path: '/contabilidad/asientos', element: <AsientosPage /> },
                   {
@@ -187,6 +186,11 @@ export const router = createBrowserRouter([
               { path: '/seguridad/roles', element: <RolesAccesosPage roles={ROLES_USUARIO} seccionesParaRol={getRoleNavigation} /> },
               { path: '/seguridad/pestanas', element: <FuncionesRolPage /> },
             ],
+          },
+          {
+            // Caja · tipos de movimiento (antes en Catálogos)
+            element: <RequireRoles allowed={CATALOGOS_ROLES.consultar} />,
+            children: [{ path: '/caja/tipos-movimiento', element: <TiposMovimientoCajaPage /> }],
           },
           {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto

@@ -1,4 +1,4 @@
-import type { ChangeEvent, FormEvent } from 'react'
+import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { codigoCatalogo, useTiposIdentidad } from '@/features/clientes/api/documentos-identidad'
 import { usePaises } from '@/features/catalogos/hooks/useCatalogos'
 import { Controller, useWatch, type UseFormReturn } from 'react-hook-form'
@@ -30,11 +30,14 @@ const soloDigitos = (valor: string) => valor.replace(/\D/g, '')
 interface DatosClienteStepProps {
   form: UseFormReturn<DatosClienteInput, unknown, DatosClienteData>
   onNext: () => void
+  tutor?: ReactNode
+  correoTutor?: ReactNode
+  usaCorreoTutor?: boolean
   soloDocumento?: boolean
-  verificar?: (documento: { tipoDocumento: string; numero: string; codigoPaisEmision?: string }) => Promise<void>
+  verificar?: (documento: { tipoDocumento: string; numero: string; codigoPaisEmision?: string; tipoCliente?: 'Natural' | 'Juridico' }) => Promise<void>
 }
 
-export function DatosClienteStep({ form, onNext, soloDocumento = false, verificar }: DatosClienteStepProps) {
+export function DatosClienteStep({ form, onNext, soloDocumento = false, verificar, tutor, correoTutor, usaCorreoTutor }: DatosClienteStepProps) {
   const {
     register,
     control,
@@ -85,6 +88,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
     await verificar?.({
       tipoDocumento: codigoCatalogo(datos.tipoDocumento), numero,
       codigoPaisEmision: datos.codigoPaisEmision || undefined,
+      tipoCliente: natural ? 'Natural' : 'Juridico',
     })
   }
 
@@ -132,10 +136,25 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
           )}
           {regla?.requiereVencimiento && (
             <Controller control={control} name="fechaVencimiento" render={({ field, fieldState }) => (
-              <div><FechaInput id="fechaVencimiento" label="Fecha de vencimiento" value={field.value ?? ''}
-                onChange={field.onChange} onBlur={field.onBlur} invalid={!!fieldState.error}
-                errorId={fieldState.error ? 'fecha-vencimiento-error' : undefined} />
-                {fieldState.error && <p role="alert" id="fecha-vencimiento-error">{fieldState.error.message}</p>}</div>
+              <div className="flex min-w-0 flex-col gap-2.5 sm:col-span-2">
+                <FechaInput
+                  id="fechaVencimiento"
+                  label="Fecha de vencimiento"
+                  value={field.value ?? ''}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  inputRef={field.ref}
+                  inputClassName={fieldClassName}
+                  required
+                  invalid={!!fieldState.error}
+                  errorId={fieldState.error ? 'fecha-vencimiento-error' : undefined}
+                />
+                {fieldState.error && (
+                  <p role="alert" id="fecha-vencimiento-error" className="text-sm text-destructive">
+                    {fieldState.error.message}
+                  </p>
+                )}
+              </div>
             )} />
           )}
 
@@ -375,7 +394,8 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
             />
           </Field>
 
-          <Field id="email" label="Correo electrónico" error={errors.email?.message} className="sm:col-span-2">
+          {correoTutor && <div className="sm:col-span-2">{correoTutor}</div>}
+          {!usaCorreoTutor && <Field id="email" label="Correo electrónico" error={errors.email?.message} className="sm:col-span-2">
             <Input
               id="email"
               type="email"
@@ -385,10 +405,11 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
               {...a11y('email', errors.email?.message)}
               {...register('email')}
             />
-          </Field>
+          </Field>}
         </div>
       </FormSection>
 
+      {tutor}
       <StepActions submitLabel="Continuar" />
     </form>
   )

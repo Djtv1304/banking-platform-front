@@ -80,7 +80,7 @@ export const direccionSchema = z.object({
 /** CLI-04 · Ficha del cliente */
 export const clienteSchema = clienteResumenSchema.extend({
   tipoDocumento: z.string().min(1).max(10),
-  email: z.string(),
+  email: z.string().nullable(),
   telefonoCelular: z.string(),
   telefonoConvencional: z.string().nullish(),
   nombreComercial: z.string().nullable(),

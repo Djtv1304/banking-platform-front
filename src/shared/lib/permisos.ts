@@ -24,7 +24,8 @@ const ESCRITURAS = {
   cuentasCupos: { roles: ['ASESOR', 'SUPERVISOR', 'ADMIN'] },
   tarjetasEmitir: { roles: ['ASESOR', 'ADMIN'] },
   tarjetasEstado: { roles: ['ASESOR', 'SUPERVISOR', 'ADMIN'] },
-  contabilidadEditar: { roles: ['CONTADOR'] },
+  // Plan de cuentas: crear, editar y eliminar (CONTADOR, ADMIN y SUPERVISOR)
+  contabilidadEditar: { roles: ['CONTADOR', 'ADMIN', 'SUPERVISOR'] },
   plantillasEditar: { permiso: 'con-plantilla-editar' },
   cuentasProductoEditar: { permiso: 'con-cuenta-editar' },
   cajaOperar: { roles: ['CAJERO'] },

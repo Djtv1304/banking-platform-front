@@ -1,19 +1,26 @@
-import { useRef, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
-import { useForm } from 'react-hook-form'
+import { useEffect, useRef, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useBlocker } from 'react-router'
+import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleCheck, UserPlus } from 'lucide-react'
 
-import { Aviso, AvisoRequiereAprobacion, Button } from '@/shared/ui'
+import {
+  Aviso, AvisoRequiereAprobacion, Button, Dialog, DialogContent, DialogDescription,
+  DialogFooter, DialogHeader, DialogTitle,
+} from '@/shared/ui'
 import { toApiError } from '@/shared/api'
-import { registrarCliente, reincorporarCliente, errorRegistro } from '@/features/clientes/api/registro-cliente'
+import { registrarCliente, reincorporarCliente, errorRegistro, type ClienteRegistrado, type EvaluacionAlta } from '@/features/clientes/api/registro-cliente'
+import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
-import type { Cliente } from '@/features/clientes/api/clientes.contract'
+import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
+import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/components/ContactoTutor'
 import { DireccionesStep } from '@/features/clientes/components/steps/DireccionesStep'
 import { ActividadEconomicaStep } from '@/features/clientes/components/steps/ActividadEconomicaStep'
+import { EvaluacionRiesgoForm } from '@/features/clientes/components/EvaluacionRiesgoForm'
+import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
   ACTIVIDAD_VACIA,
@@ -31,12 +38,21 @@ import {
   type RegistroClienteData,
 } from '@/features/clientes/schemas/registro-cliente.schema'
 
+const TUTOR_VACIO: BorradorTutor = {
+  idClienteRelacionado: null, documento: '', fechaEfectiva: '', tipoRespaldo: '', referenciaRespaldo: '',
+  documentoConsulta: { tipo: 'CED', numero: '', pais: '' },
+}
+
 const PASOS = [
   { titulo: 'Documento', descripcion: 'Comprobación de identidad' },
   { titulo: 'Datos del cliente', descripcion: 'Identificación y contacto' },
   { titulo: 'Direcciones', descripcion: 'Principal y adicionales' },
   { titulo: 'Actividad económica', descripcion: 'Actividad y consentimiento' },
+  { titulo: 'Antecedentes', descripcion: 'LAFT, PEP y antecedentes' },
 ] as const satisfies readonly Paso[]
+// La reincorporación no evalúa antecedentes en el alta: la ficha existente conserva los suyos
+const PASOS_REINCORPORACION = PASOS.slice(0, 4)
+const PASO_ANTECEDENTES = 4
 
 export interface RegistroClienteWizardProps {
   initialError?: unknown
@@ -55,10 +71,13 @@ export function RegistroClienteWizard({
 }: RegistroClienteWizardProps = {}) {
   const [paso, setPaso] = useState(0)
   const [alcanzado, setAlcanzado] = useState(0)
-  const [registro, setRegistro] = useState<Cliente | null>(null)
+  const [registro, setRegistro] = useState<ClienteRegistrado | null>(null)
   const [errorExterno, setErrorExterno] = useState<unknown>(initialError)
   const [idSolicitudReincorporacion, setIdSolicitudReincorporacion] = useState<number | null>(initialIdSolicitud)
   const [ultimoPayload, setUltimoPayload] = useState<RegistroClienteData | null>(initialPayload)
+  const [tutor, setTutor] = useState(TUTOR_VACIO)
+  const [revisionCorreo, setRevisionCorreo] = useState<string>()
+  const [errorTutor, setErrorTutor] = useState('')
 
   const consultaDocumento = useMutation({ mutationFn: comprobarDocumento, retry: false })
   const [modoReincorporacion, setModoReincorporacion] = useState(false)
@@ -101,6 +120,46 @@ export function RegistroClienteWizard({
     resolver: zodResolver(actividadSchema),
     defaultValues: ACTIVIDAD_VACIA,
   })
+  const [tipoCliente, fechaNacimiento] = useWatch({
+    control: datosForm.control, name: ['tipoCliente', 'fechaNacimiento'],
+  })
+  const requierePolitica = !modoReincorporacion && tipoCliente === 'NATURAL'
+  const requisitos = useQuery({
+    queryKey: ['clientes', 'requisitos-alta'],
+    queryFn: ({ signal }) => consultarRequisitosAlta(signal),
+    enabled: requierePolitica && paso >= 1 && !registro,
+  })
+  const politica = requisitos.data
+  const edad = politica && fechaNacimiento
+    ? Number(politica.fechaActual.slice(0, 4)) - Number(fechaNacimiento.slice(0, 4))
+      - Number(politica.fechaActual.slice(5) < fechaNacimiento.slice(5))
+    : null
+  const esMenor = requierePolitica && politica && edad !== null && edad < politica.edadMayoria
+  const usaCorreoTutor = useWatch({ control: datosForm.control, name: 'usaCorreoTutor' }) === true
+  const [nombres, apellidos] = useWatch({ control: datosForm.control, name: ['nombres', 'apellidos'] })
+  const nombreBorrador = [nombres, apellidos].filter(Boolean).join(' ') || 'el cliente'
+  const puedeDelegar = Boolean(esMenor) && !modoReincorporacion
+  const datosTutor = esMenor && tutor.idClienteRelacionado !== null && tutor.fechaEfectiva
+    && tutor.fechaEfectiva >= fechaNacimiento && tutor.fechaEfectiva <= politica.fechaActual
+    && tutor.tipoRespaldo.trim() && tutor.referenciaRespaldo.trim()
+    ? {
+      idClienteRelacionado: tutor.idClienteRelacionado, fechaEfectiva: tutor.fechaEfectiva,
+      tipoRespaldo: tutor.tipoRespaldo.trim(), referenciaRespaldo: tutor.referenciaRespaldo.trim(),
+      ...(usaCorreoTutor && revisionCorreo ? { revisionCorreoTutor: revisionCorreo } : {}),
+    }
+    : undefined
+  const validarTutor = () => {
+    if (requierePolitica && !politica) return false
+    if (esMenor && !datosTutor) {
+      setErrorTutor('Selecciona al tutor, indica su respaldo y usa una fecha entre el nacimiento del menor y hoy.')
+      return false
+    }
+    if (usaCorreoTutor && (!puedeDelegar || !revisionCorreo)) {
+      setErrorTutor('Confirma el correo del tutor en Contacto o selecciona Correo propio.')
+      return false
+    }
+    return true
+  }
 
   const irA = (indice: number) => {
     setPaso(indice)
@@ -109,6 +168,10 @@ export function RegistroClienteWizard({
   }
 
   const verificarDocumento = async (documento: Parameters<typeof comprobarDocumento>[0]) => {
+    setTutor(TUTOR_VACIO)
+    setRevisionCorreo(undefined)
+    datosForm.setValue('usaCorreoTutor', false)
+    setErrorTutor('')
     setCoincidencia(null)
     setModoReincorporacion(false)
     setAvisosDocumento([])
@@ -127,15 +190,19 @@ export function RegistroClienteWizard({
     }
   }
 
-  const registrar = async (actividad: ActividadData) => {
-    if (guardado.isPending || reincorporacion.isPending) return
+  /** true si el alta (o la solicitud de reincorporación) quedó registrada */
+  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate): Promise<boolean> => {
+    if (guardado.isPending || reincorporacion.isPending) return false
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
-    if (!(await datosForm.trigger())) return irA(1)
-    if (!(await direccionesForm.trigger())) return irA(2)
+    if (!(await datosForm.trigger())) { irA(1); return false }
+    if (!validarTutor()) { irA(1); return false }
+    if (!(await direccionesForm.trigger())) { irA(2); return false }
 
     const solicitud: RegistroClienteData = {
       cliente: { ...datosClienteSchema.parse(datosForm.getValues()), ...actividad },
       direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
+      ...(datosTutor ? { tutor: datosTutor } : {}),
+      ...(riesgo && !modoReincorporacion ? { riesgo } : {}),
     }
     setUltimoPayload(solicitud)
     setErrorExterno(null)
@@ -144,14 +211,23 @@ export function RegistroClienteWizard({
     try {
       if (modoReincorporacion) {
         await reincorporacion.mutateAsync(solicitud)
-        return
+        return true
       }
       const cliente = await guardado.mutateAsync(solicitud)
       setRegistro(cliente)
       irA(PASOS.length)
+      return true
     } catch {
-      // La mutación presenta el error sin limpiar los tres formularios.
+      // La mutación presenta el error sin limpiar los formularios.
+      return false
     }
+  }
+
+  const registrarConAntecedentes = async (riesgo: RiesgoCreate) => {
+    const actividad = actividadSchema.safeParse(actividadForm.getValues())
+    if (!actividad.success) { irA(3); throw new Error('Revisa la actividad económica.') }
+    // El formulario de antecedentes reabre su confirmación si el registro no se completó
+    if (!(await registrar(actividad.data, riesgo))) throw new Error('No se registró el cliente.')
   }
 
   const solicitarReincorporacion = async () => {
@@ -169,6 +245,8 @@ export function RegistroClienteWizard({
   }
 
   const nuevoRegistro = () => {
+    setTutor(TUTOR_VACIO)
+    setErrorTutor('')
     datosForm.reset(DATOS_CLIENTE_VACIOS)
     direccionesForm.reset(DIRECCIONES_VACIAS)
     actividadForm.reset(ACTIVIDAD_VACIA)
@@ -186,11 +264,39 @@ export function RegistroClienteWizard({
   }
 
   const ocupado = guardado.isPending || reincorporacion.isPending || consultaDocumento.isPending
+  const enviando = guardado.isPending || reincorporacion.isPending
+  const { isDirty: datosPendientes } = datosForm.formState
+  const { isDirty: direccionesPendientes } = direccionesForm.formState
+  const { isDirty: actividadPendiente } = actividadForm.formState
+  const tutorPendiente = Boolean(
+    tutor.idClienteRelacionado !== null || tutor.fechaEfectiva || tutor.tipoRespaldo || tutor.referenciaRespaldo ||
+    tutor.documentoConsulta.tipo !== TUTOR_VACIO.documentoConsulta.tipo ||
+    tutor.documentoConsulta.numero || tutor.documentoConsulta.pais,
+  )
+  const protegerSalida = !registro && idSolicitudReincorporacion === null &&
+    (datosPendientes || direccionesPendientes || actividadPendiente || tutorPendiente || enviando)
+  const salida = useBlocker(({ currentLocation, nextLocation }) =>
+    protegerSalida && currentLocation.pathname !== nextLocation.pathname,
+  )
+
+  useEffect(() => {
+    if (!protegerSalida) return
+    const avisar = (evento: BeforeUnloadEvent) => {
+      evento.preventDefault()
+      evento.returnValue = ''
+    }
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [protegerSalida])
+
+  useEffect(() => {
+    if (!protegerSalida && salida.state === 'blocked') salida.reset()
+  }, [protegerSalida, salida])
 
   return (
     <div ref={inicioRef} className="flex scroll-mt-6 flex-col gap-8">
       <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-8" aria-busy={ocupado}>
-      <RegistroStepper pasos={PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
+      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
 
       <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
         {paso === 0 && (
@@ -217,11 +323,53 @@ export function RegistroClienteWizard({
          {paso === 1 && (
           <>
             {avisosDocumento.length > 0 && <Aviso tono="info">{avisosDocumento.join(' ')}</Aviso>}
-            <DatosClienteStep form={datosForm} onNext={() => irA(2)} />
+            {requierePolitica && requisitos.isPending && <p role="status">Consultando requisitos del registro…</p>}
+            {requierePolitica && requisitos.isError && <Aviso tono="error">
+              No se pudo consultar la mayoría de edad.
+              <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>Reintentar</Button>
+            </Aviso>}
+            <DatosClienteStep form={datosForm} onNext={() => { if (validarTutor()) irA(2) }}
+              usaCorreoTutor={puedeDelegar && usaCorreoTutor}
+              correoTutor={(puedeDelegar || usaCorreoTutor) && <div className="grid gap-3">
+                {puedeDelegar && <OrigenCorreo delegado={usaCorreoTutor} cambiar={delegado => {
+                  datosForm.setValue('usaCorreoTutor', delegado, { shouldDirty: true, shouldValidate: true })
+                  setRevisionCorreo(undefined)
+                }} />}
+                {!puedeDelegar && usaCorreoTutor && <Button type="button" variant="outline" onClick={() => {
+                  datosForm.setValue('usaCorreoTutor', false, { shouldDirty: true, shouldValidate: true })
+                  setRevisionCorreo(undefined)
+                }}>Usar correo propio</Button>}
+                {puedeDelegar && usaCorreoTutor && <ConfirmacionCorreoTutor
+                  tutor={tutor.idClienteRelacionado} revision={revisionCorreo} cambiar={setRevisionCorreo} />}
+              </div>}
+              tutor={esMenor && politica && <>
+                <TutorAltaCliente datos={tutor} fechaActual={politica.fechaActual}
+                  invalidarCorreo={() => setRevisionCorreo(undefined)} cambiar={actualizar => {
+                  setTutor(actualizar)
+                  setErrorTutor('')
+                }} />
+              </>}
+            />
+            {errorTutor && <p role="alert" className="text-destructive">{errorTutor}</p>}
           </>
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
-        {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)} onSubmit={registrar} />}
+        {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
+          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : 'Continuar a antecedentes'}
+          onSubmit={async (actividad) => { if (modoReincorporacion) await registrar(actividad); else irA(PASO_ANTECEDENTES) }} />}
+        {paso === PASO_ANTECEDENTES && !modoReincorporacion && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold text-heading">Verificación de antecedentes</h2>
+              <p className="text-sm text-muted-foreground">
+                LAFT evalúa el riesgo de lavado de activos y financiamiento del terrorismo; PEP identifica a personas expuestas políticamente.
+                El resultado decide si el cliente queda activo.
+              </p>
+            </div>
+            <EvaluacionRiesgoForm alta nombre={nombreBorrador} ocupado={enviando} error={null}
+              guardar={registrarConAntecedentes} cancelar={() => irA(3)} />
+          </div>
+        )}
         {guardado.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Guardando cliente…</p>}
         {reincorporacion.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Solicitando reincorporación…</p>}
 
@@ -267,11 +415,45 @@ export function RegistroClienteWizard({
         {registro && <RegistroCompletado registro={registro} onNuevo={nuevoRegistro} />}
       </section>
       </fieldset>
+      {salida.state === 'blocked' && (
+        <Dialog open onOpenChange={abierto => { if (!abierto) salida.reset() }}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>{enviando ? 'Guardado en curso' : 'Tienes datos sin guardar'}</DialogTitle>
+              <DialogDescription>
+                {enviando
+                  ? 'Espera a que termine el envío antes de salir del registro.'
+                  : 'Si sales del registro, se perderán los datos ingresados.'}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => salida.reset()}>Seguir editando</Button>
+              {!enviando && (
+                <Button type="button" variant="destructive" onClick={() => salida.proceed()}>Salir sin guardar</Button>
+              )}
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }
 
-function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente; onNuevo: () => void }) {
+const MENSAJE_EVALUACION: Record<EvaluacionAlta['estado'], string> = {
+  REGISTRADA: '',
+  EN_REVISION: ' La verificación requiere la aprobación de un supervisor (PEP o antecedente alto); el cliente queda pendiente hasta entonces.',
+  NO_REGISTRADA: ' No se pudo registrar la verificación de antecedentes: complétala desde la ficha del cliente; todavía no está activo.',
+}
+
+function mensajeEvaluacion(cliente: ClienteRegistrado) {
+  const evaluacion = cliente.evaluacionRiesgo
+  if (evaluacion.estado !== 'REGISTRADA') return MENSAJE_EVALUACION[evaluacion.estado]
+  if (evaluacion.resultado === 'Rechazado') return ' La verificación de antecedentes no permite habilitar al cliente.'
+  if (cliente.estado === 'Activo') return ' La verificación de antecedentes lo habilitó: el cliente queda activo.'
+  return ' La verificación quedó registrada; el cliente aún no está activo (revisa sus documentos en la ficha).'
+}
+
+function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteRegistrado; onNuevo: () => void }) {
   const { direcciones } = cliente
   const nombre = cliente.razonSocial ?? `${cliente.nombres} ${cliente.apellidos ?? ''}`
 
@@ -279,7 +461,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente;
     { label: cliente.tipoDocumento === 'P' ? 'Pasaporte' : cliente.tipoDocumento === 'C' ? 'Cédula' : cliente.tipoDocumento, valor: cliente.identificacion },
     { label: 'Tipo de cliente', valor: cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica' },
     { label: 'Estado', valor: cliente.estado },
-    { label: 'Correo', valor: cliente.email },
+    { label: 'Correo', valor: cliente.email ?? 'Correo del tutor' },
   ]
 
   return (
@@ -291,7 +473,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: Cliente;
         <h2 className="text-2xl font-bold text-heading">Cliente registrado</h2>
         <p className="max-w-md text-muted-foreground">
           El backend confirmó el registro de <span className="font-semibold text-heading">{nombre}</span>.
-          {cliente.estado === 'Pendiente' && ' El cliente queda pendiente de su evaluación de riesgo; todavía no está activo.'}
+          {mensajeEvaluacion(cliente)}
         </p>
       </div>
 

@@ -1,9 +1,9 @@
-import { SlidersHorizontal, ClipboardCheck, Building2, BookOpenText, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { SlidersHorizontal, ClipboardCheck, Building2, BookOpenText, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
-import { CONTABILIDAD_ROLES } from '@/features/contabilidad'
+import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
@@ -90,14 +90,18 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     ],
   },
   {
+    title: 'Caja',
+    items: [
+      // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
+      { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
+      // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
+      { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
+    ],
+  },
+  {
     title: 'Tesorería',
     // SUPERVISOR, CONTADOR, AUDITOR y ADMIN; la página muestra a cada rol solo lo que puede consultar
     items: [{ to: '/bovedas', label: 'Bóvedas', Icon: Vault, roles: BOVEDA_ROLES.acceso }],
-  },
-  {
-    title: 'Caja',
-    // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
-    items: [{ to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla }],
   },
   {
     title: 'Cuentas contables',
@@ -108,14 +112,14 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         Icon: Calculator,
         end: true,
         profiles: ROUTE_ACCESS.cuentasContables,
-        roles: CONTABILIDAD_ROLES.consultar,
+        roles: CONTABILIDAD_ROLES.planCuentas,
       },
       {
         to: '/contabilidad/cuentas-producto',
         label: 'Cuentas por producto',
         Icon: Package,
         profiles: ROUTE_ACCESS.cuentasContables,
-        roles: CONTABILIDAD_ROLES.consultar,
+        roles: CONTABILIDAD_ROLES.planCuentas,
       },
       {
         to: '/contabilidad/asientos',
@@ -128,7 +132,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         to: '/contabilidad/plantillas',
         label: 'Plantillas contables',
         Icon: Files,
-        permiso: PERMISOS.plantillasEditar,
+        profiles: ROUTE_ACCESS.cuentasContables,
+        roles: PLANTILLAS_ROLES.consultar,
       },
       {
         to: '/contabilidad/fecha-contable',

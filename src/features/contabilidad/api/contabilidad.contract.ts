@@ -19,8 +19,16 @@ export const CONTABILIDAD_ENDPOINTS = {
 } as const
 
 /** `x-roles` de CON-03; mantener el plan depende del permiso contabilidad:editar */
+/** Plantillas contables: consultan los cuatro; editan y aprueban CONTADOR, ADMIN y SUPERVISOR */
+export const PLANTILLAS_ROLES = {
+  consultar: ['CONTADOR', 'ADMIN', 'SUPERVISOR', 'AUDITOR'],
+  editar: ['CONTADOR', 'ADMIN', 'SUPERVISOR'],
+} as const
+
 export const CONTABILIDAD_ROLES = {
   consultar: ['CONTADOR', 'AUDITOR', 'ADMIN'],
+  /** Plan de cuentas y cuentas por producto: también el SUPERVISOR, que asigna cuentas */
+  planCuentas: ['CONTADOR', 'AUDITOR', 'ADMIN', 'SUPERVISOR'],
   /** E4-04 · registrar y enviar asientos manuales (si la autorización por funciones no está activa) */
   asientosManuales: ['CONTADOR', 'ADMIN'],
   /** E4-04 · solicitar el reverso de un asiento manual contabilizado */

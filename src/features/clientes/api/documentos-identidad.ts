@@ -35,6 +35,8 @@ export const useTiposIdentidad = () => useQuery({
 
 export async function comprobarDocumento(documento: {
   tipoDocumento: string; numero: string; codigoPaisEmision?: string
+  /** Una ficha jurídica no se cruza con la cédula de una persona natural: son clientes independientes */
+  tipoCliente?: 'Natural' | 'Juridico'
 }) {
   const { data } = await apiClient.post('/api/v1/clientes/validaciones/documento', documento)
   return z.object({

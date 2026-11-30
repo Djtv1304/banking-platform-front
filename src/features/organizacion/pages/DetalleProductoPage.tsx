@@ -18,17 +18,19 @@ import {
 } from '@/features/organizacion/components/ParametrosSubProductoDialog'
 import { ProductoFormDialog, type ModoProducto } from '@/features/organizacion/components/ProductoFormDialog'
 import { SubProductoFormDialog } from '@/features/organizacion/components/SubProductoFormDialog'
+import { CatalogosGrupo } from '@/features/organizacion/components/CatalogosGrupo'
 import {
   useEliminarProducto,
+  useGruposProducto,
   useProductoAdmin,
 } from '@/features/organizacion/hooks/useProductosAdmin'
-import { condicionesDe, ETIQUETA_TIPO, mensajeErrorProducto } from '@/features/organizacion/lib/producto-form'
-import { PestanaHistorial } from '@/features/auditoria'
+import { condicionesDe, ETIQUETA_TIPO, mensajeErrorProducto, rutaGrupo } from '@/features/organizacion/lib/producto-form'
 
 const AYUDA_PARAMETROS = {
-  Credito: 'Cada subproducto personaliza sus tasas, comisiones, seguros y tablas de amortización.',
-  Cuenta: 'Cada subproducto define sus cupos por canal, restricciones, tasas de ahorro y comisiones.',
-  Tarjeta: 'Cada subproducto define sus cupos por canal, tasas de tarjeta y comisiones.',
+  Credito: 'Cada modelo comercial personaliza sus tasas, recargos, seguros y tablas de amortización.',
+  Cuenta: 'Cada modelo comercial define sus cupos por canal, restricciones, tasas de ahorro y comisiones.',
+  Tarjeta: 'Cada modelo comercial define su BIN, cupos por canal, tasas de tarjeta y comisiones.',
+  Inversion: 'Cada modelo comercial define sus montos, tasas por plazo, restricciones y numeración.',
 } as const
 
 /**
@@ -40,9 +42,12 @@ export function DetalleProductoPage() {
   const producto = useProductoAdmin(Number(idProducto))
 
   const volver = (
-    <Link to="/productos" className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-heading">
+    <Link
+      to={rutaGrupo(producto.data?.codigoGrupo)}
+      className="flex w-fit items-center gap-2 text-sm text-muted-foreground hover:text-heading"
+    >
       <ArrowLeft className="size-4" aria-hidden />
-      Productos
+      {producto.data?.nombreGrupo ? `Productos · ${producto.data.nombreGrupo}` : 'Productos'}
     </Link>
   )
 
@@ -71,10 +76,12 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
   const [porEliminar, setPorEliminar] = useState(false)
   const eliminar = useEliminarProducto()
   const navegar = useNavigate()
+  const grupos = useGruposProducto()
+  const grupo = grupos.data?.find((g) => g.idGrupoProducto === producto.idGrupoProducto) ?? null
 
   const confirmarEliminar = () =>
     eliminar.mutate(producto.idProducto, {
-      onSuccess: () => navegar('/productos'),
+      onSuccess: () => navegar(rutaGrupo(producto.codigoGrupo)),
       onError: (e) => {
         setPorEliminar(false)
         setError(mensajeErrorProducto(toApiError(e)))
@@ -150,6 +157,13 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
         </div>
       </header>
 
+      {grupo && (
+        <section aria-label={`Catálogos de ${grupo.nombre}`} className="flex flex-col gap-2">
+          <p className="text-sm text-muted-foreground">Catálogos de {grupo.nombre}: lo que crees aquí se puede vincular a los modelos comerciales.</p>
+          <CatalogosGrupo grupo={grupo} />
+        </section>
+      )}
+
       {confirmacion && <Aviso>{confirmacion}</Aviso>}
       {error && <Aviso tono="error">{error}</Aviso>}
 
@@ -203,7 +217,7 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
                           <SlidersHorizontal />
                           Parámetros
                         </Button>
-                        {producto.tipoProducto === 'Cuenta' && <Button asChild variant="ghost" size="sm"><Link to={`/productos/subproductos/${sub.idSubProducto}/numeracion`} aria-label={`Numeracion de ${sub.codigoSubProducto}`}>Numeracion</Link></Button>}
+                        {(producto.tipoProducto === 'Cuenta' || producto.tipoProducto === 'Inversion') && <Button asChild variant="ghost" size="sm"><Link to={`/productos/subproductos/${sub.idSubProducto}/numeracion`} aria-label={`Numeracion de ${sub.codigoSubProducto}`}>Numeracion</Link></Button>}
                         <EstadoProductoAcciones ruta={PRODUCTOS_ENDPOINTS.subproducto(sub.idSubProducto)}
                           estado={sub.estadoCatalogo ?? (sub.estado === 'A' ? 'Activo' : 'Suspendido')}
                           puedeSolicitar={puedeSolicitarEstado} />
@@ -233,7 +247,6 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
         onCerrar={() => setParametrizar(null)}
         onGuardado={alGuardar}
       />
-      <PestanaHistorial tipo="ProductosFinancieros.Producto" id={producto.idProducto} />
       {esAdmin && (
         <>
           <ProductoFormDialog modo={formulario} onCerrar={() => setFormulario(null)} onGuardado={alGuardar} />

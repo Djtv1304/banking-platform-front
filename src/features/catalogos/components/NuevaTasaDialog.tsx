@@ -23,6 +23,7 @@ import {
   ETIQUETA_TIPO_TASA,
   tipoTasaSchema,
   type TasaInteres,
+  type TipoTasa,
 } from '@/features/catalogos/api/catalogos.contract'
 import { Campo, inputClassName } from '@/features/catalogos/components/CampoCatalogo'
 import { useCrearTasaInteres, useTiposCredito } from '@/features/catalogos/hooks/useCatalogos'
@@ -43,12 +44,14 @@ const mensajeError = (error: ApiError) =>
 const porcentaje = (fraccion: number) => `${(fraccion * 100).toLocaleString('es-EC', { maximumFractionDigits: 2 })} %`
 interface NuevaTasaDialogProps {
   abierto: boolean
+  /** Tipos que se ofrecen (los del producto de la pestaña); sin esto, todos */
+  tipos?: readonly TipoTasa[]
   onCerrar: () => void
   onGuardado: (mensaje: string) => void
 }
 
 /** Alta de una tasa de interés (solo ADMIN). Luego se vincula a subproductos desde Productos */
-export function NuevaTasaDialog({ abierto, onCerrar, onGuardado }: NuevaTasaDialogProps) {
+export function NuevaTasaDialog({ abierto, tipos, onCerrar, onGuardado }: NuevaTasaDialogProps) {
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && onCerrar()}>
       <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-xl">
@@ -60,6 +63,7 @@ export function NuevaTasaDialog({ abierto, onCerrar, onGuardado }: NuevaTasaDial
         </DialogHeader>
         {abierto && (
           <FormularioTasa
+            tipos={tipos ?? tipoTasaSchema.options}
             onCancelar={onCerrar}
             onGuardado={(t) =>
               onGuardado(`Creamos la tasa de ${porcentaje(t.tasaNominalAnual)} (${t.nombreTipoCredito ?? ETIQUETA_TIPO_TASA[t.tipoTasa]}).`)
@@ -71,7 +75,15 @@ export function NuevaTasaDialog({ abierto, onCerrar, onGuardado }: NuevaTasaDial
   )
 }
 
-function FormularioTasa({ onCancelar, onGuardado }: { onCancelar: () => void; onGuardado: (t: TasaInteres) => void }) {
+function FormularioTasa({
+  tipos: permitidos,
+  onCancelar,
+  onGuardado,
+}: {
+  tipos: readonly TipoTasa[]
+  onCancelar: () => void
+  onGuardado: (t: TasaInteres) => void
+}) {
   const tipos = useTiposCredito()
   const crear = useCrearTasaInteres()
   const {
@@ -82,7 +94,7 @@ function FormularioTasa({ onCancelar, onGuardado }: { onCancelar: () => void; on
   } = useForm<TasaFormInput, unknown, TasaFormData>({
     resolver: zodResolver(tasaFormSchema),
     defaultValues: {
-      tipoTasa: 'CREDITO',
+      tipoTasa: permitidos[0] ?? 'CREDITO',
       idTipoCredito: '',
       tasa: '',
       recargoMora: '',
@@ -132,7 +144,7 @@ function FormularioTasa({ onCancelar, onGuardado }: { onCancelar: () => void; on
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {tipoTasaSchema.options.map((t) => (
+                {permitidos.map((t) => (
                   <SelectItem key={t} value={t}>
                     {ETIQUETA_TIPO_TASA[t]}
                   </SelectItem>

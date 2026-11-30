@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { useActividadesEconomicas } from '@/features/catalogos'
 
 import type { Cliente, ClienteUpdate } from '@/features/clientes/api/gestion-clientes'
@@ -42,11 +42,12 @@ const selector = `${fieldClassName} w-full border text-foreground outline-none f
  * E5-04 · Dos secciones que se guardan por separado: los datos ordinarios se aplican al
  * instante; los de identidad y el correo principal los aprueba otra persona.
  */
-export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
+export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador }: {
   cliente: Cliente
   guardar: (cambios: ClienteUpdate) => Promise<void>
   ocupado: boolean
   error: Error | null
+  onBorrador?: (sucio: boolean) => void
 }) {
   const [borrador, setBorrador] = useState<Partial<Record<Campo, string>>>({})
   const [enviada, setEnviada] = useState<Seccion | null>(null)
@@ -57,6 +58,14 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
   const cambiar = (campo: Campo, texto: string) => setBorrador((previo) => ({ ...previo, [campo]: texto }))
   const valorActividad = valor('idActividadEconomica')
   const actividadEnLista = actividades.data?.some((opcion) => String(opcion.idActividadEconomica) === valorActividad)
+  // Dos niveles CIIU: el grupo (sección) y luego sus actividades (divisiones)
+  const grupoDe = (a: { codigoSeccion?: string | null; seccion?: string | null; areaActividad: string }) =>
+    a.codigoSeccion && a.seccion ? `${a.codigoSeccion} · ${a.seccion}` : a.areaActividad
+  const grupos = [...new Set((actividades.data ?? []).map(grupoDe))]
+  const actual = actividades.data?.find((a) => String(a.idActividadEconomica) === valorActividad)
+  const [grupoElegido, setGrupo] = useState('')
+  const grupo = grupoElegido || (actual ? grupoDe(actual) : '')
+  const delGrupo = (actividades.data ?? []).filter((a) => grupoDe(a) === grupo)
 
   const textosOrdinarios = [...(natural ? [] : [nombreComercial]), ...contacto]
   const textosSensibles = [...(natural ? identidadNatural : identidadJuridico), ...identidadComun]
@@ -66,6 +75,8 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
   }
   const cambiados = (seccion: Seccion) =>
     camposSeccion[seccion].filter((campo) => borrador[campo] !== undefined && borrador[campo].trim() !== original(campo))
+  const hayBorrador = cambiados('ordinarios').length > 0 || cambiados('sensibles').length > 0
+  useEffect(() => onBorrador?.(hayBorrador), [hayBorrador, onBorrador])
 
   function armar(seccion: Seccion): ClienteUpdate {
     const cambios: Record<string, unknown> = {}
@@ -95,7 +106,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
     <Field key={campo.campo} id={`editar-${campo.campo}`} label={campo.label} optional={!campo.requerido && !ENMASCARADOS.includes(campo.campo)}>
       <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'}
         minLength={campo.min} maxLength={campo.max} required={campo.requerido} value={valor(campo.campo)}
-        placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente]) : undefined}
+        placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo) : undefined}
         pattern={campo.requerido && !campo.type ? '.*\\S.*' : undefined}
         onChange={(event) => cambiar(campo.campo, event.target.value)} />
     </Field>
@@ -116,13 +127,25 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
             </select>
           </Field>
         )}
-        <Field id="editar-actividad" label="Actividad económica" optional>
-          <select id="editar-actividad" className={selector} disabled={!actividades.data.length} value={valorActividad}
-            onChange={(event) => cambiar('idActividadEconomica', event.target.value)}>
+        <Field id="editar-grupo-actividad" label="Grupo de actividad económica" optional>
+          <select id="editar-grupo-actividad" className={selector} disabled={!actividades.data.length} value={grupo}
+            onChange={(event) => {
+              setGrupo(event.target.value)
+              cambiar('idActividadEconomica', '')
+            }}>
             <option value="">Sin actividad</option>
+            {grupos.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
+          </select>
+        </Field>
+        <Field id="editar-actividad" label="Actividad económica" optional>
+          <select id="editar-actividad" className={selector} disabled={!grupo} value={valorActividad}
+            onChange={(event) => cambiar('idActividadEconomica', event.target.value)}>
+            <option value="">{grupo ? 'Elige la actividad' : 'Elige primero el grupo'}</option>
             {valorActividad && !actividadEnLista && <option value={valorActividad}>Actividad registrada (ID {valorActividad})</option>}
-            {actividades.data?.map((actividad) => (
-              <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>{actividad.descripcion}</option>
+            {delGrupo.map((actividad) => (
+              <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>
+                {actividad.codigoCiiu ? `${actividad.codigoCiiu} · ${actividad.descripcion}` : actividad.descripcion}
+              </option>
             ))}
           </select>
           {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando actividades…</p>}
@@ -146,7 +169,8 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error }: {
   )
 }
 
-function placeholderEnmascarado(actual: unknown) {
+function placeholderEnmascarado(actual: unknown, campo: Campo) {
+  if (campo === 'telefonoCelular') return typeof actual === 'string' && actual ? actual : 'Nuevo número'
   return typeof actual === 'string' && actual ? `${actual} · ${AYUDA_ENMASCARADO}` : AYUDA_ENMASCARADO
 }
 

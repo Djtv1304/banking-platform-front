@@ -60,14 +60,17 @@ const asignacion = (cambios: Partial<AsignacionCuenta>): AsignacionCuenta => ({
 })
 
 describe('cuentas por producto', () => {
-  it('arma una pestaña por tipo y separa el crédito por tipo de crédito', () => {
+  it('arma una pestaña por tipo y separa el crédito por segmento', () => {
     const lista = pestanas([
       clase({}),
       clase({ idClase: 2, codigoRol: 'RESTRINGIDO' }),
-      clase({ idClase: 3, idTipoProducto: 4, codigoTipoProducto: 'CREDITO', idTipoCredito: 1, codigoTipoCredito: 'CONSUMO' }),
-      clase({ idClase: 4, idTipoProducto: 4, codigoTipoProducto: 'CREDITO', idTipoCredito: 2, codigoTipoCredito: 'MICRO' }),
+      clase({ idClase: 3, idTipoProducto: 4, codigoTipoProducto: 'CREDITO', codigoTipoCredito: 'CONSUMO' }),
+      clase({ idClase: 4, idTipoProducto: 4, codigoTipoProducto: 'CREDITO', codigoTipoCredito: 'MICROCREDITO' }),
+      clase({ idClase: 5, idTipoProducto: 4, codigoTipoProducto: 'CREDITO', codigoTipoCredito: 'INMOBILIARIO' }),
+      clase({ idClase: 6, idTipoProducto: 6, codigoTipoProducto: 'DEPOSITO_PLAZO' }),
     ])
-    expect(lista.map((p) => p.etiqueta)).toEqual(['Cuenta de ahorro', 'Crédito de consumo', 'Microcrédito'])
+    expect(lista.map((p) => p.etiqueta)).toEqual(['Cuenta de ahorro', 'Crédito de consumo', 'Microcrédito', 'Crédito inmobiliario', 'Depósito a plazo'])
+    expect(lista[3].segmento).toBe('INMOBILIARIO')
   })
 
   it('describe la cartera por condición, situación y tramo', () => {

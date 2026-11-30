@@ -25,6 +25,14 @@ describe('toApiError', () => {
     expect(error.message).toBe('La jornada no está abierta.')
   })
 
+  it('lee el ProblemDetails que llega como texto en una descarga CSV', () => {
+    const cuerpo = JSON.stringify({ status: 403, code: 'SIN_PERMISO', detail: 'No tiene permiso para exportar listados.' })
+    const error = toApiError(axiosError(403, cuerpo))
+    expect(error.code).toBe('SIN_PERMISO')
+    expect(error.message).toBe('No tiene permiso para exportar listados.')
+    expect(toApiError(axiosError(502, '<html>Bad gateway</html>')).code).toBe('http_502')
+  })
+
   it('conserva los errores por campo válidos de ProblemDetails', () => {
     const error = toApiError(
       axiosError(422, {

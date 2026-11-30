@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Save } from 'lucide-react'
 
@@ -18,28 +18,37 @@ import {
   Label,
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui'
-import { useRedes, useTiposCredito } from '@/features/catalogos'
-import type { ProductoAdmin } from '@/features/organizacion/api/productos.contract'
+import { useRedes } from '@/features/catalogos'
+import {
+  type GrupoProducto,
+  type ProductoAdmin,
+  type TipoProductoAdmin,
+} from '@/features/organizacion/api/productos.contract'
 import { CampoAgencia as Campo, inputClassName, selectClassName } from '@/features/organizacion/components/CampoAgencia'
-import { useActualizarProducto, useCrearProducto, useTiposProducto } from '@/features/organizacion/hooks/useProductosAdmin'
+import { useActualizarProducto, useCrearProducto, useSegmentosCredito } from '@/features/organizacion/hooks/useProductosAdmin'
 import { a11yCampo } from '@/features/organizacion/lib/agencias'
 import {
   campoDelError,
+  segmentosAgrupados,
   mensajeErrorProducto,
   payloadCrear,
   payloadEdicion,
   productoFormSchema,
   valoresEdicion,
   VALORES_NUEVO,
+  type CampoProducto,
   type ProductoFormData,
   type ProductoFormInput,
 } from '@/features/organizacion/lib/producto-form'
 
-export type ModoProducto = { tipo: 'crear' } | { tipo: 'editar'; producto: ProductoAdmin }
+/** crear: un subproducto nuevo del grupo de la pestaña (Ahorros en Cuentas, Hipotecarios en Créditos…) */
+export type ModoProducto = { tipo: 'crear'; grupo: GrupoProducto } | { tipo: 'editar'; producto: ProductoAdmin }
 
 interface ProductoFormDialogProps {
   /** null = cerrado */
@@ -48,26 +57,38 @@ interface ProductoFormDialogProps {
   onGuardado: (mensaje: string) => void
 }
 
-/** Alta y edición de un producto (solo ADMIN). Código y tipo no cambian después de crearlo */
+const AYUDA_NATURALEZA: Record<TipoProductoAdmin, string> = {
+  Cuenta: 'Ahorros, Corriente… Sus modelos comerciales definen condiciones, cupos y numeración.',
+  Tarjeta: 'Débito o Crédito, de una red. Sus modelos comerciales usan un BIN de esa red.',
+  Credito: 'Hipotecarios, Consumo, Productivo… Es también el tipo de crédito: el segmento SEPS fija sus cuentas contables.',
+  Inversion: 'Plazo fijo… Sus modelos comerciales definen montos, tasas por plazo y numeración.',
+}
+
+/** Alta y edición de un subproducto (solo ADMIN). El grupo y el tipo no cambian después de crearlo */
 export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormDialogProps) {
-  const editando = modo?.tipo === 'editar'
+  const naturaleza = modo?.tipo === 'crear' ? modo.grupo.naturaleza : modo?.producto.tipoProducto
   return (
     <Dialog open={modo !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
-            {modo?.tipo === 'editar' ? `Editar datos comunes de ${modo.producto.codigoProducto}` : 'Nueva linea comercial'}
+            {modo?.tipo === 'editar'
+              ? `Editar ${modo.producto.codigoProducto}`
+              : `Nuevo subproducto${modo ? ` de ${modo.grupo.nombre}` : ''}`}
           </DialogTitle>
           <DialogDescription>
-            {editando
-              ? 'Los datos se editan solo mientras el producto está en Borrador y sin uso.'
-              : 'Elige el producto y su subproducto predefinido. Guarda los datos comunes en Borrador y agrega sus modelos comerciales.'}
+            {modo?.tipo === 'editar'
+              ? 'Los datos se editan solo mientras está en Borrador y sin uso.'
+              : naturaleza
+                ? AYUDA_NATURALEZA[naturaleza]
+                : ''}
           </DialogDescription>
         </DialogHeader>
-        {modo && (
+        {modo && naturaleza && (
           <FormularioProducto
-            key={modo.tipo === 'editar' ? modo.producto.idProducto : 'nuevo'}
+            key={modo.tipo === 'editar' ? modo.producto.idProducto : `nuevo-${modo.grupo.idGrupoProducto}`}
             modo={modo}
+            naturaleza={naturaleza}
             onCancelar={onCerrar}
             onGuardado={onGuardado}
           />
@@ -79,17 +100,18 @@ export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormD
 
 interface FormularioProductoProps {
   modo: ModoProducto
+  naturaleza: TipoProductoAdmin
   onCancelar: () => void
   onGuardado: (mensaje: string) => void
 }
 
-function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProductoProps) {
+function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: FormularioProductoProps) {
   const editando = modo.tipo === 'editar'
+  const enBorrador = !editando || modo.producto.estadoCatalogo === 'Borrador'
   const [inicial] = useState(() => (modo.tipo === 'editar' ? valoresEdicion(modo.producto) : VALORES_NUEVO))
   const [sinCambios, setSinCambios] = useState(false)
-  const tipos = useTiposProducto()
-  const tiposCredito = useTiposCredito()
   const redes = useRedes()
+  const segmentos = useSegmentosCredito(naturaleza === 'Credito')
   const crear = useCrearProducto()
   const actualizar = useActualizarProducto()
   const mutacion = editando ? actualizar : crear
@@ -99,13 +121,11 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
     control,
     handleSubmit,
     setError,
-    setValue,
     formState: { errors },
   } = useForm<ProductoFormInput, unknown, ProductoFormData>({
-    resolver: zodResolver(productoFormSchema),
+    resolver: zodResolver(productoFormSchema(naturaleza)),
     defaultValues: inicial,
   })
-  const tipo = useWatch({ control, name: 'tipoProducto' })
 
   const errorApi = mutacion.error ? toApiError(mutacion.error) : null
   const errorGeneral = errorApi && !campoDelError(errorApi) ? mensajeErrorProducto(errorApi) : null
@@ -118,99 +138,79 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
   const guardar = (datos: ProductoFormData) => {
     setSinCambios(false)
     if (modo.tipo === 'crear') {
-      crear.mutate(payloadCrear(datos), {
-        onSuccess: (p) => onGuardado(`Guardamos los datos comunes de ${p.codigoProducto}. Agrega un modelo comercial en Borrador.`),
+      crear.mutate(payloadCrear(datos, modo.grupo), {
+        onSuccess: (p) => onGuardado(`Creamos ${p.nombreProducto} en Borrador. Ahora agrega sus modelos comerciales.`),
         onError: alFallar,
       })
       return
     }
-    const body = payloadEdicion(inicial, datos)
+    const body = payloadEdicion(inicial, datos, naturaleza)
     if (Object.keys(body).length === 0) {
       setSinCambios(true)
       return
     }
     actualizar.mutate(
       { idProducto: modo.producto.idProducto, body },
-      { onSuccess: (p) => onGuardado(`Guardamos los cambios del producto ${p.codigoProducto}.`), onError: alFallar },
+      { onSuccess: (p) => onGuardado(`Guardamos los cambios de ${p.codigoProducto}.`), onError: alFallar },
     )
   }
 
-  const AYUDA_CODIGO = 'De 3 a 10 letras o números. Se edita solo en Borrador.'
-  const AYUDA_DESCRIPCION = 'Opcional. Qué es el producto y para quién, en una línea.'
+  const AYUDA_CODIGO = 'De 3 a 10 letras, números o guiones (CTA-AHO). Se edita solo en Borrador.'
+  const AYUDA_DESCRIPCION = 'Opcional. Qué es y para quién, en una línea.'
+
+  const lista = (
+    id: string,
+    nombre: CampoProducto,
+    label: string,
+    opciones: readonly { valor: string; texto: string }[],
+    { deshabilitado = false, placeholder = 'Elige' } = {},
+  ) => (
+    <Campo id={id} label={label} error={errors[nombre]?.message}>
+      <Controller
+        control={control}
+        name={nombre}
+        render={({ field }) => (
+          <Select value={String(field.value ?? '')} onValueChange={field.onChange} disabled={deshabilitado}>
+            <SelectTrigger id={id} onBlur={field.onBlur} className={selectClassName} {...a11yCampo(id, errors[nombre]?.message)}>
+              <SelectValue placeholder={placeholder} />
+            </SelectTrigger>
+            <SelectContent>
+              {opciones.map((o) => (
+                <SelectItem key={o.valor} value={o.valor}>
+                  {o.texto}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      />
+    </Campo>
+  )
 
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
-      {tipos.isError && <Aviso tono="error">No pudimos cargar los tipos de producto.</Aviso>}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="producto-codigo" label="Código" error={errors.codigoProducto?.message} ayuda={AYUDA_CODIGO}>
           <Input
             id="producto-codigo"
             autoComplete="off"
             maxLength={10}
-            disabled={editando && modo.producto.estadoCatalogo !== 'Borrador'}
+            disabled={!enBorrador}
             className={`${inputClassName} uppercase`}
             {...a11yCampo('producto-codigo', errors.codigoProducto?.message, AYUDA_CODIGO)}
             {...register('codigoProducto')}
           />
         </Campo>
-        <Campo id="producto-familia" label="Producto" error={errors.tipoProducto?.message}>
-          <Controller control={control} name="tipoProducto" render={({ field }) => (
-            <Select value={field.value} disabled={editando || tipos.isPending || tipos.isError} onValueChange={(valor) => {
-              field.onChange(valor)
-              const tipoPredefinido = valor === 'Cuenta' ? undefined : tipos.data?.find((t) => t.tipoProducto === valor)
-              setValue('idTipoProducto', tipoPredefinido ? String(tipoPredefinido.idTipoProducto) : '')
-              setValue('tipoCuenta', '')
-              setValue('idTipoCredito', '')
-              setValue('idRed', '')
-            }}>
-              <SelectTrigger id="producto-familia" className={selectClassName} onBlur={field.onBlur}><SelectValue placeholder="Elige el producto" /></SelectTrigger>
-              <SelectContent><SelectItem value="Cuenta">Cuentas</SelectItem><SelectItem value="Credito">Creditos</SelectItem><SelectItem value="Tarjeta">Tarjetas</SelectItem></SelectContent>
-            </Select>
-          )} />
-        </Campo>
-        {tipo === 'Cuenta' && <Campo id="producto-tipo" label="Subproducto predefinido" error={errors.idTipoProducto?.message}>
-          <Controller
-            control={control}
-            name="idTipoProducto"
-            render={({ field }) => (
-              <Select value={field.value} onValueChange={(id) => {
-                const elegido = tipos.data?.find((t) => String(t.idTipoProducto) === id)
-                if (!elegido) return
-                field.onChange(id)
-                setValue('tipoProducto', elegido.tipoProducto, { shouldValidate: true })
-                setValue('tipoCuenta', elegido.tipoCuenta ?? '')
-              }} disabled={editando || tipos.isPending || tipos.isError}>
-                <SelectTrigger
-                  id="producto-tipo"
-                  onBlur={field.onBlur}
-                  className={selectClassName}
-                  {...a11yCampo('producto-tipo', errors.tipoProducto?.message)}
-                >
-                  <SelectValue placeholder="Elige el subproducto" />
-                </SelectTrigger>
-                <SelectContent>
-                  {tipos.data?.filter((t) => t.tipoProducto === tipo).map((t) => (
-                    <SelectItem key={t.idTipoProducto} value={String(t.idTipoProducto)}>
-                      {t.nombre}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
+        <Campo id="producto-nombre" label="Nombre" error={errors.nombreProducto?.message}>
+          <Input
+            id="producto-nombre"
+            autoComplete="off"
+            maxLength={100}
+            className={inputClassName}
+            {...a11yCampo('producto-nombre', errors.nombreProducto?.message)}
+            {...register('nombreProducto')}
           />
-        </Campo>}
-        <div className="sm:col-span-2">
-          <Campo id="producto-nombre" label="Nombre" error={errors.nombreProducto?.message}>
-            <Input
-              id="producto-nombre"
-              autoComplete="off"
-              maxLength={100}
-              className={inputClassName}
-              {...a11yCampo('producto-nombre', errors.nombreProducto?.message)}
-              {...register('nombreProducto')}
-            />
-          </Campo>
-        </div>
+        </Campo>
         <div className="sm:col-span-2">
           <Campo id="producto-descripcion" label="Descripción" error={errors.descripcion?.message} ayuda={AYUDA_DESCRIPCION}>
             <Input
@@ -224,69 +224,57 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
           </Campo>
         </div>
 
-        {tipo === 'Cuenta' && (
+        {naturaleza === 'Cuenta' && (
           <>
-            <Campo id="producto-tipo-cuenta" label="Tipo de cuenta" error={errors.tipoCuenta?.message}>
-              <Controller
-                control={control}
-                name="tipoCuenta"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange} disabled>
-                    <SelectTrigger
-                      id="producto-tipo-cuenta"
-                      onBlur={field.onBlur}
-                      className={selectClassName}
-                      {...a11yCampo('producto-tipo-cuenta', errors.tipoCuenta?.message)}
-                    >
-                      <SelectValue placeholder="Elige" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="Ahorro">Ahorro</SelectItem>
-                      <SelectItem value="Corriente">Corriente</SelectItem>
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </Campo>
-            <Campo
-              id="producto-monto"
-              label="Monto mínimo de apertura (USD)"
-              error={errors.montoAperturaMinimo?.message}
-              ayuda="Vacío = 0."
-            >
+            {lista(
+              'producto-tipo-cuenta',
+              'tipoCuenta',
+              'Tipo de cuenta',
+              [
+                { valor: 'Ahorro', texto: 'Ahorro' },
+                { valor: 'Corriente', texto: 'Corriente' },
+              ],
+              { deshabilitado: editando },
+            )}
+            <Campo id="producto-monto" label="Monto mínimo de apertura (USD)" error={errors.montoAperturaMinimo?.message} ayuda="Vacío = 0. Cada modelo fija el suyo.">
               <Input
                 id="producto-monto"
                 inputMode="decimal"
                 autoComplete="off"
                 className={inputClassName}
-                {...a11yCampo('producto-monto', errors.montoAperturaMinimo?.message, 'Vacío = 0.')}
+                {...a11yCampo('producto-monto', errors.montoAperturaMinimo?.message, 'Vacío = 0. Cada modelo fija el suyo.')}
                 {...register('montoAperturaMinimo')}
               />
             </Campo>
           </>
         )}
 
-        {tipo === 'Credito' && (
+        {naturaleza === 'Credito' && (
           <div className="sm:col-span-2">
-            <Campo id="producto-tipo-credito" label="Subproducto de credito" error={errors.idTipoCredito?.message}>
+            <Campo id="producto-segmento" label="Segmento de crédito (SEPS)" error={errors.segmentoCredito?.message}>
               <Controller
                 control={control}
-                name="idTipoCredito"
+                name="segmentoCredito"
                 render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange} disabled={editando}>
+                  <Select value={field.value} onValueChange={field.onChange} disabled={!enBorrador || segmentos.isPending}>
                     <SelectTrigger
-                      id="producto-tipo-credito"
+                      id="producto-segmento"
                       onBlur={field.onBlur}
                       className={selectClassName}
-                      {...a11yCampo('producto-tipo-credito', errors.idTipoCredito?.message)}
+                      {...a11yCampo('producto-segmento', errors.segmentoCredito?.message)}
                     >
-                      <SelectValue placeholder={tiposCredito.isPending ? 'Cargando…' : 'Elige el tipo de crédito'} />
+                      <SelectValue placeholder={segmentos.isPending ? 'Cargando…' : 'Elige el segmento'} />
                     </SelectTrigger>
                     <SelectContent>
-                      {tiposCredito.data.map((t) => (
-                        <SelectItem key={t.idTipoCredito} value={String(t.idTipoCredito)}>
-                          {t.nombre}
-                        </SelectItem>
+                      {segmentosAgrupados(segmentos.data ?? []).map((g) => (
+                        <SelectGroup key={g.grupo}>
+                          <SelectLabel>{g.etiqueta}</SelectLabel>
+                          {g.segmentos.map((s) => (
+                            <SelectItem key={s.codigo} value={s.codigo}>
+                              {s.codigo} – {s.nombre}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
                       ))}
                     </SelectContent>
                   </Select>
@@ -296,34 +284,26 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
           </div>
         )}
 
-        {tipo === 'Tarjeta' && (
-          <div className="sm:col-span-2">
-            <Campo id="producto-red" label="Red" error={errors.idRed?.message}>
-              <Controller
-                control={control}
-                name="idRed"
-                render={({ field }) => (
-                  <Select value={field.value} onValueChange={field.onChange} disabled={editando}>
-                    <SelectTrigger
-                      id="producto-red"
-                      onBlur={field.onBlur}
-                      className={selectClassName}
-                      {...a11yCampo('producto-red', errors.idRed?.message)}
-                    >
-                      <SelectValue placeholder={redes.isPending ? 'Cargando…' : 'Elige la red'} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {redes.data.map((r) => (
-                        <SelectItem key={r.idRed} value={String(r.idRed)}>
-                          {r.nombre}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                )}
-              />
-            </Campo>
-          </div>
+        {naturaleza === 'Tarjeta' && (
+          <>
+            {lista(
+              'producto-red',
+              'idRed',
+              'Red',
+              redes.data.map((r) => ({ valor: String(r.idRed), texto: r.nombre })),
+              { deshabilitado: editando, placeholder: redes.isPending ? 'Cargando…' : 'Elige la red' },
+            )}
+            {lista(
+              'producto-tipo-tarjeta',
+              'tipoTarjeta',
+              'Tipo de tarjeta',
+              [
+                { valor: 'Debito', texto: 'Débito' },
+                { valor: 'Credito', texto: 'Crédito' },
+              ],
+              { deshabilitado: editando },
+            )}
+          </>
         )}
 
         <div className="flex items-center gap-3 sm:col-span-2">
@@ -331,11 +311,7 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
             control={control}
             name="permiteOperacionesPresenciales"
             render={({ field }) => (
-              <Checkbox
-                id="producto-presencial"
-                checked={field.value}
-                onCheckedChange={(v) => field.onChange(v === true)}
-              />
+              <Checkbox id="producto-presencial" checked={field.value} onCheckedChange={(v) => field.onChange(v === true)} />
             )}
           />
           <Label htmlFor="producto-presencial" className="text-sm text-heading">
@@ -353,7 +329,7 @@ function FormularioProducto({ modo, onCancelar, onGuardado }: FormularioProducto
         </Button>
         <Button type="submit" size="lg" disabled={mutacion.isPending} className="rounded-lg px-4 font-semibold">
           {mutacion.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-          {editando ? 'Guardar cambios' : 'Guardar datos comunes'}
+          {editando ? 'Guardar cambios' : 'Crear en Borrador'}
         </Button>
       </DialogFooter>
     </form>

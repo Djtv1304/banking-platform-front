@@ -1,12 +1,15 @@
 import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
+import type { TipoTasa } from '@/features/catalogos'
 import type {
+  GrupoProducto,
   ProductoAdmin,
-  SubProductoAdmin,
   ProductoCreate,
   ProductoUpdate,
+  SegmentoCredito,
   TipoProductoAdmin,
+  TipoTarjeta,
 } from '@/features/organizacion/api/productos.contract'
 
 /*
@@ -39,6 +42,27 @@ export const ETIQUETA_TIPO: Record<TipoProductoAdmin, string> = {
   Cuenta: 'Cuenta',
   Credito: 'Crédito',
   Tarjeta: 'Tarjeta',
+  Inversion: 'Inversión',
+}
+
+/** Grupos de los segmentos de crédito SEPS, en el orden del selector */
+export const ETIQUETA_GRUPO_SEGMENTO: Record<string, string> = {
+  PRODUCTIVO: 'Productivo',
+  CONSUMO: 'Consumo',
+  EDUCATIVO: 'Educativo',
+  VIVIENDA: 'Vivienda',
+  MICROCREDITO: 'Microcrédito',
+}
+
+/** Segmentos agrupados para el selector, respetando el orden del catálogo */
+export function segmentosAgrupados(segmentos: readonly { codigo: string; nombre: string; grupo: string; orden: number }[]) {
+  const grupos = new Map<string, { grupo: string; etiqueta: string; segmentos: { codigo: string; nombre: string }[] }>()
+  for (const s of [...segmentos].sort((a, b) => a.orden - b.orden)) {
+    const g = grupos.get(s.grupo) ?? { grupo: s.grupo, etiqueta: ETIQUETA_GRUPO_SEGMENTO[s.grupo] ?? s.grupo, segmentos: [] }
+    g.segmentos.push({ codigo: s.codigo, nombre: s.nombre })
+    grupos.set(s.grupo, g)
+  }
+  return [...grupos.values()]
 }
 
 const camposProducto = z.object({
@@ -46,31 +70,35 @@ const camposProducto = z.object({
     .string()
     .trim()
     .toUpperCase()
-    .regex(/^[A-Z0-9]{3,10}$/, 'Usa de 3 a 10 letras o números, sin espacios.'),
+    .regex(/^[A-Z0-9-]{3,10}$/, 'Usa de 3 a 10 letras, números o guiones, sin espacios.'),
   nombreProducto: nombre,
   descripcion,
-  idTipoProducto: z.string().optional(),
-  tipoProducto: z.string(),
   tipoCuenta: z.string(),
   montoAperturaMinimo: z.string().trim(),
-  idTipoCredito: z.string(),
+  segmentoCredito: z.string(),
   idRed: z.string(),
+  tipoTarjeta: z.string(),
   permiteOperacionesPresenciales: z.boolean(),
 })
 
-/** Lo que pide cada tipo: Cuenta (tipo de cuenta y monto), Crédito (tipo de crédito), Tarjeta (red) */
-export const productoFormSchema = camposProducto.superRefine((valor, ctx) => {
-  const falta = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
-  if (!['Cuenta', 'Credito', 'Tarjeta'].includes(valor.tipoProducto)) falta('tipoProducto', 'Elige el tipo de producto.')
-  if (valor.tipoProducto === 'Cuenta') {
-    if (!['Ahorro', 'Corriente'].includes(valor.tipoCuenta)) falta('tipoCuenta', 'Elige el tipo de cuenta.')
-    if (valor.montoAperturaMinimo !== '' && !/^\d{1,13}(\.\d{1,2})?$/.test(valor.montoAperturaMinimo)) {
-      falta('montoAperturaMinimo', 'Usa un monto en dólares, con hasta 2 decimales.')
+/** Lo que pide cada naturaleza: Cuenta (tipo de cuenta y monto), Crédito (segmento), Tarjeta
+ * (red y tipo); Inversión, nada más. La naturaleza la fija el producto de la pestaña */
+export function productoFormSchema(naturaleza: TipoProductoAdmin) {
+  return camposProducto.superRefine((valor, ctx) => {
+    const falta = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+    if (naturaleza === 'Cuenta') {
+      if (!['Ahorro', 'Corriente'].includes(valor.tipoCuenta)) falta('tipoCuenta', 'Elige el tipo de cuenta.')
+      if (valor.montoAperturaMinimo !== '' && !/^\d{1,13}(\.\d{1,2})?$/.test(valor.montoAperturaMinimo)) {
+        falta('montoAperturaMinimo', 'Usa un monto en dólares, con hasta 2 decimales.')
+      }
     }
-  }
-  if (valor.tipoProducto === 'Credito' && !valor.idTipoCredito) falta('idTipoCredito', 'Elige el tipo de crédito.')
-  if (valor.tipoProducto === 'Tarjeta' && !valor.idRed) falta('idRed', 'Elige la red de la tarjeta.')
-})
+    if (naturaleza === 'Credito' && !valor.segmentoCredito) falta('segmentoCredito', 'Elige el segmento de crédito.')
+    if (naturaleza === 'Tarjeta') {
+      if (!valor.idRed) falta('idRed', 'Elige la red de la tarjeta.')
+      if (!['Debito', 'Credito'].includes(valor.tipoTarjeta)) falta('tipoTarjeta', 'Elige si es de débito o de crédito.')
+    }
+  })
+}
 
 export type ProductoFormInput = z.input<typeof camposProducto>
 export type ProductoFormData = z.output<typeof camposProducto>
@@ -80,12 +108,11 @@ export const VALORES_NUEVO: ProductoFormInput = {
   codigoProducto: '',
   nombreProducto: '',
   descripcion: '',
-  idTipoProducto: '',
-  tipoProducto: '',
   tipoCuenta: '',
   montoAperturaMinimo: '',
-  idTipoCredito: '',
+  segmentoCredito: '',
   idRed: '',
+  tipoTarjeta: '',
   permiteOperacionesPresenciales: true,
 }
 
@@ -93,37 +120,39 @@ export const valoresEdicion = (producto: ProductoAdmin): ProductoFormInput => ({
   codigoProducto: producto.codigoProducto,
   nombreProducto: producto.nombreProducto,
   descripcion: producto.descripcion ?? '',
-  idTipoProducto: producto.idTipoProducto != null ? String(producto.idTipoProducto) : '',
-  tipoProducto: producto.tipoProducto,
   tipoCuenta: producto.tipoCuenta ?? '',
   montoAperturaMinimo: producto.montoAperturaMinimo != null ? String(producto.montoAperturaMinimo) : '',
-  idTipoCredito: producto.idTipoCredito != null ? String(producto.idTipoCredito) : '',
+  segmentoCredito: producto.segmentoCredito ?? '',
   idRed: producto.idRed != null ? String(producto.idRed) : '',
+  tipoTarjeta: producto.tipoTarjeta ?? '',
   permiteOperacionesPresenciales: producto.permiteOperacionesPresenciales,
 })
 
-/** Solo los campos del tipo elegido: el backend rechaza los que no aplican */
-export function payloadCrear(datos: ProductoFormData): ProductoCreate {
-  const tipo = datos.tipoProducto as TipoProductoAdmin
+/** Solo los campos de la naturaleza del grupo: el backend rechaza los que no aplican */
+export function payloadCrear(datos: ProductoFormData, grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'>): ProductoCreate {
+  const tipo = grupo.naturaleza
   const body: ProductoCreate = {
+    idGrupoProducto: grupo.idGrupoProducto,
     codigoProducto: datos.codigoProducto,
     nombreProducto: datos.nombreProducto,
     tipoProducto: tipo,
     permiteOperacionesPresenciales: datos.permiteOperacionesPresenciales,
   }
-  if (datos.idTipoProducto) body.idTipoProducto = Number(datos.idTipoProducto)
   if (datos.descripcion) body.descripcion = datos.descripcion
   if (tipo === 'Cuenta') {
     body.tipoCuenta = datos.tipoCuenta as ProductoCreate['tipoCuenta']
     if (datos.montoAperturaMinimo) body.montoAperturaMinimo = Number(datos.montoAperturaMinimo)
   }
-  if (tipo === 'Credito') body.idTipoCredito = Number(datos.idTipoCredito)
-  if (tipo === 'Tarjeta') body.idRed = Number(datos.idRed)
+  if (tipo === 'Credito') body.segmentoCredito = datos.segmentoCredito as SegmentoCredito
+  if (tipo === 'Tarjeta') {
+    body.idRed = Number(datos.idRed)
+    body.tipoTarjeta = datos.tipoTarjeta as TipoTarjeta
+  }
   return body
 }
 
 /** Solo lo que cambió. Objeto vacío = nada que enviar. Descripción vaciada = `null` (se borra) */
-export function payloadEdicion(inicial: ProductoFormInput, datos: ProductoFormData): ProductoUpdate {
+export function payloadEdicion(inicial: ProductoFormInput, datos: ProductoFormData, naturaleza?: TipoProductoAdmin): ProductoUpdate {
   const body: ProductoUpdate = {}
   if (datos.codigoProducto !== inicial.codigoProducto.trim().toUpperCase()) body.codigoProducto = datos.codigoProducto
   if (datos.nombreProducto !== inicial.nombreProducto) body.nombreProducto = datos.nombreProducto
@@ -132,19 +161,23 @@ export function payloadEdicion(inicial: ProductoFormInput, datos: ProductoFormDa
     body.permiteOperacionesPresenciales = datos.permiteOperacionesPresenciales
   }
   if (
-    datos.tipoProducto === 'Cuenta' &&
+    naturaleza === 'Cuenta' &&
     datos.montoAperturaMinimo !== '' &&
     Number(datos.montoAperturaMinimo) !== Number(inicial.montoAperturaMinimo || '0')
   ) {
     body.montoAperturaMinimo = Number(datos.montoAperturaMinimo)
   }
+  if (naturaleza === 'Credito' && datos.segmentoCredito && datos.segmentoCredito !== inicial.segmentoCredito) {
+    body.segmentoCredito = datos.segmentoCredito as SegmentoCredito
+  }
   return body
 }
 
-/** Prefijos que definen débito o crédito en la emisión de tarjetas */
+/** Prefijos que definían débito o crédito antes de que el producto guardara su tipo de tarjeta */
 export const PREFIJOS_TARJETA = ['TDB', 'TCR'] as const
 
-export function subProductoFormSchema(tipoProducto: TipoProductoAdmin) {
+/** exigirPrefijo: solo en productos de tarjeta anteriores, sin tipo de tarjeta propio */
+export function subProductoFormSchema(tipoProducto: TipoProductoAdmin, exigirPrefijo = false) {
   return z
     .object({
       codigoSubProducto: z
@@ -153,18 +186,18 @@ export function subProductoFormSchema(tipoProducto: TipoProductoAdmin) {
         .toUpperCase()
         .regex(/^[A-Z0-9-]{3,15}$/, 'Usa de 3 a 15 letras, números o guiones.'),
       nombreSubProducto: nombre,
+      idBin: z.number().int().positive().optional(),
       edadMinima: z.number().int().min(0).max(120).optional(),
       edadMaxima: z.number().int().min(0).max(120).optional(),
       tipoClientePermitido: z.enum(['Natural', 'Juridico', 'Ambos']).optional(),
       requiereTutor: z.boolean().optional(),
-      idSubProductoRequerido: z.number().int().positive().optional(),
       maximoPorCliente: z.number().int().min(1).max(32767).optional(),
     })
     .superRefine((valor, ctx) => {
       if (valor.edadMinima != null && valor.edadMaxima != null && valor.edadMaxima < valor.edadMinima) {
-        ctx.addIssue({ code: 'custom', path: ['edadMaxima'], message: 'La edad m\u00e1xima no puede ser menor que la m\u00ednima.' })
+        ctx.addIssue({ code: 'custom', path: ['edadMaxima'], message: 'La edad máxima no puede ser menor que la mínima.' })
       }
-      if (tipoProducto === 'Tarjeta' && !PREFIJOS_TARJETA.some((p) => valor.codigoSubProducto.startsWith(p))) {
+      if (tipoProducto === 'Tarjeta' && exigirPrefijo && !PREFIJOS_TARJETA.some((p) => valor.codigoSubProducto.startsWith(p))) {
         ctx.addIssue({
           code: 'custom',
           path: ['codigoSubProducto'],
@@ -180,9 +213,12 @@ export type SubProductoFormData = z.output<ReturnType<typeof subProductoFormSche
 const MENSAJES: Record<string, string> = {
   CODIGO_DUPLICADO: 'Ya existe un registro con ese código.',
   PRODUCTO_SIN_SUBPRODUCTOS: 'Agrega al menos un subproducto antes de activar el producto.',
-  TIPO_CREDITO_NO_EXISTE: 'El tipo de crédito elegido no existe o está inactivo.',
+  GRUPO_NO_EXISTE: 'El producto de esta pestaña no existe o está inactivo. Recarga la página.',
+  BIN_NO_APLICA: 'El BIN no existe, está inactivo o es de otra red.',
+  COMISION_NO_APLICA: 'Hay comisiones o recargos de otro producto.',
+  SEGURO_NO_APLICA: 'Hay seguros que pertenecen a otro producto.',
   RED_NO_EXISTE: 'La red elegida no existe o está inactiva.',
-  CODIGO_TARJETA_INVALIDO: 'En tarjetas, el código empieza por TDB (débito) o TCR (crédito).',
+  CODIGO_TARJETA_INVALIDO: 'En este producto de tarjeta, el código empieza por TDB (débito) o TCR (crédito).',
   PRODUCTO_NO_ENCONTRADO: 'El producto ya no existe. Recarga la lista.',
   SUBPRODUCTO_NO_ENCONTRADO: 'El subproducto ya no existe. Recarga la lista.',
   DATOS_INVALIDOS: 'Revisa los datos: hay valores que no son válidos.',
@@ -200,7 +236,7 @@ const MENSAJES: Record<string, string> = {
   PRODUCTO_NO_EDITABLE: 'Los datos solo se editan en Borrador y sin uso.',
   PRODUCTO_EN_USO: 'El producto tiene cuentas, tarjetas o créditos: no se elimina, solo se desactiva.',
   PRODUCTO_CON_CUENTAS: 'Tiene cuentas, tarjetas o créditos abiertos: no se retira. Suspéndelo para dejar de venderlo.',
-  COMISION_NO_APLICA_CREDITO: 'Un producto de crédito no lleva comisiones (Res. 165-2015-F art. 12).',
+  COMISION_NO_APLICA_CREDITO: 'Un crédito no lleva comisiones, solo recargos (Res. 165-2015-F art. 12).',
   SEGURO_SOLO_CREDITO: 'Los seguros se vinculan solo a créditos o a tarjetas de crédito.',
   PRODUCTO_ACTIVO: 'Desactiva el producto antes de eliminarlo.',
   ELEGIBILIDAD_INVALIDA: 'La edad máxima no puede ser menor que la mínima.',
@@ -216,7 +252,6 @@ export function mensajeErrorProducto(error: ApiError) {
 
 const CAMPO_DEL_ERROR: Record<string, CampoProducto> = {
   CODIGO_DUPLICADO: 'codigoProducto',
-  TIPO_CREDITO_NO_EXISTE: 'idTipoCredito',
   RED_NO_EXISTE: 'idRed',
 }
 
@@ -228,8 +263,13 @@ export function condicionesDe(producto: ProductoAdmin) {
     const monto = (producto.montoAperturaMinimo ?? 0).toLocaleString('es-EC', { style: 'currency', currency: 'USD' })
     return `Cuenta de ${(producto.tipoCuenta ?? '').toLowerCase()} · apertura mínima ${monto}`
   }
-  if (producto.tipoProducto === 'Credito') return `Crédito ${producto.nombreTipoCredito ?? ''}`.trim()
-  return `Tarjeta ${producto.nombreRed ?? ''}`.trim()
+  if (producto.tipoProducto === 'Credito') {
+    if (!producto.segmentoCredito) return 'Crédito'
+    return `Crédito · ${producto.segmentoCredito} – ${producto.nombreSegmento ?? 'segmento'}`
+  }
+  if (producto.tipoProducto === 'Inversion') return 'Depósito a plazo'
+  const tipo = producto.tipoTarjeta === 'Debito' ? 'de débito' : producto.tipoTarjeta === 'Credito' ? 'de crédito' : ''
+  return ['Tarjeta', tipo, producto.nombreRed ?? ''].filter(Boolean).join(' ')
 }
 
 /** Sin tildes ni mayúsculas: «credito» encuentra «Crédito de consumo» */
@@ -258,55 +298,47 @@ export function filtrarProductos(productos: readonly ProductoAdmin[], busqueda: 
 
 export const rutaProducto = (idProducto: number) => `/productos/${idProducto}`
 
-/** Títulos de los grupos del listado, en este orden */
-export const GRUPO_TIPO: Record<TipoProductoAdmin, string> = {
-  Cuenta: 'Cuentas',
-  Credito: 'Créditos',
-  Tarjeta: 'Tarjetas',
+/** La pestaña del grupo en la lista de Productos */
+export const rutaGrupo = (codigoGrupo: string | null | undefined) =>
+  codigoGrupo ? `/productos?grupo=${encodeURIComponent(codigoGrupo)}` : '/productos'
+
+/** Subproductos del grupo (por id; los anteriores a los grupos, por su naturaleza) */
+export function subproductosDelGrupo(productos: readonly ProductoAdmin[], grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'>, estado = 'todos') {
+  return productos.filter((p) => {
+    const delGrupo = p.idGrupoProducto != null ? p.idGrupoProducto === grupo.idGrupoProducto : p.tipoProducto === grupo.naturaleza
+    const estadoProducto = p.estadoCatalogo ?? (p.estado === 'A' ? 'Activo' : 'Suspendido')
+    return delGrupo && (estado === 'todos' || estadoProducto === estado || p.subproductos.some((s) => (s.estadoCatalogo ?? (s.estado === 'A' ? 'Activo' : 'Suspendido')) === estado))
+  })
 }
 
-/** Productos agrupados por tipo (solo los grupos que tienen alguno) */
-export function agruparPorTipo(productos: readonly ProductoAdmin[], tipos: readonly { idTipoProducto: number; codigo: string; nombre: string }[] = []) {
-  const definidos = tipos.map((t) => ({ tipo: t.codigo, nombre: t.nombre, productos: productos.filter((p) => p.idTipoProducto === t.idTipoProducto) }))
-  const sinTipo = productos.filter((p) => !tipos.some((t) => t.idTipoProducto === p.idTipoProducto))
-  return [...definidos, ...(Object.keys(GRUPO_TIPO) as TipoProductoAdmin[])
-    .map((tipo) => ({ tipo, nombre: GRUPO_TIPO[tipo], productos: sinTipo.filter((p) => p.tipoProducto === tipo) }))]
-    .filter((g) => g.productos.length > 0)
+/** Catálogos del grupo que se administran desde su pestaña, según su naturaleza */
+export type CatalogoDelGrupo = 'comisiones' | 'recargos' | 'seguros' | 'tasas-interes' | 'sistemas-amortizacion' | 'redes' | 'bines' | 'segmentos-credito'
+
+export const CATALOGOS_POR_NATURALEZA: Record<TipoProductoAdmin, readonly CatalogoDelGrupo[]> = {
+  Cuenta: ['comisiones', 'tasas-interes', 'seguros'],
+  Tarjeta: ['comisiones', 'tasas-interes', 'seguros', 'redes', 'bines'],
+  // Res. 165-2015-F art. 12: en crédito no hay comisiones, solo recargos
+  Credito: ['segmentos-credito', 'sistemas-amortizacion', 'seguros', 'tasas-interes', 'recargos'],
+  Inversion: ['tasas-interes', 'recargos', 'seguros'],
 }
 
-/** Tres niveles de negocio. Los contenedores SQL no agregan un nivel al arbol. */
-export function jerarquiaComercial(
-  productos: readonly ProductoAdmin[],
-  tipos: readonly { idTipoProducto: number; codigo: string; nombre: string }[] = [],
-  estado = 'todos',
-) {
-  type Modelo = { producto: ProductoAdmin; subproducto: SubProductoAdmin | null }
-  const familias: { tipo: TipoProductoAdmin; nombre: string; subproductos: { clave: string; nombre: string; modelos: Modelo[] }[] }[] = []
-  for (const tipo of Object.keys(GRUPO_TIPO) as TipoProductoAdmin[]) {
-    const grupos = new Map<string, { clave: string; nombre: string; modelos: Modelo[] }>()
-    for (const producto of productos.filter((p) => p.tipoProducto === tipo)) {
-      const catalogo = tipos.find((t) => t.idTipoProducto === producto.idTipoProducto)
-      const modelos: (SubProductoAdmin | null)[] = producto.subproductos.length ? producto.subproductos : [null]
-      for (const subproducto of modelos) {
-        const estadoModelo = subproducto?.estadoCatalogo ?? (subproducto ? (subproducto.estado === 'A' ? 'Activo' : 'Suspendido') : producto.estadoCatalogo ?? (producto.estado === 'A' ? 'Activo' : 'Suspendido'))
-        if (estado !== 'todos' && estadoModelo !== estado) continue
-        const nombre = tipo === 'Cuenta'
-          ? catalogo?.nombre ?? (producto.tipoCuenta === 'Corriente' ? 'Cuenta corriente' : producto.tipoCuenta === 'Ahorro' ? 'Cuenta de ahorro' : 'Cuentas sin clasificar')
-          : tipo === 'Credito'
-            ? producto.nombreTipoCredito ?? 'Creditos sin clasificar'
-            : subproducto?.tipoTarjeta === 'Debito' ? 'Tarjeta de debito' : subproducto?.tipoTarjeta === 'Credito' ? 'Tarjeta de credito' : 'Tarjetas sin clasificar'
-        const clave = tipo === 'Cuenta' ? catalogo?.codigo ?? `Cuenta-${producto.tipoCuenta ?? 'sin-tipo'}` : `${tipo}-${nombre}`
-        let grupo = grupos.get(clave)
-        if (!grupo) {
-          grupo = { clave, nombre, modelos: [] }
-          grupos.set(clave, grupo)
-        }
-        grupo.modelos.push({ producto, subproducto })
-      }
-    }
-    if (grupos.size) familias.push({ tipo, nombre: GRUPO_TIPO[tipo], subproductos: [...grupos.values()] })
-  }
-  return familias
+export const ETIQUETA_CATALOGO: Record<CatalogoDelGrupo, string> = {
+  comisiones: 'Comisiones y recargos',
+  recargos: 'Recargos',
+  seguros: 'Seguros',
+  'tasas-interes': 'Tasas de interés',
+  'sistemas-amortizacion': 'Sistemas de amortización',
+  redes: 'Redes',
+  bines: 'BIN',
+  'segmentos-credito': 'Segmentos de crédito',
+}
+
+/** Tipos de tasa que se crean desde la pestaña de cada naturaleza */
+export const TASAS_POR_NATURALEZA: Record<TipoProductoAdmin, readonly TipoTasa[]> = {
+  Cuenta: ['AHORRO'],
+  Tarjeta: ['TARJETA_COMPRA', 'TARJETA_AVANCE', 'TARJETA_DIFERIDO', 'TARJETA_EXTERIOR', 'TARJETA_MORA'],
+  Credito: ['CREDITO'],
+  Inversion: ['INVERSION'],
 }
 
 export const porcentaje = (fraccion: number) =>

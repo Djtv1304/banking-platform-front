@@ -11,8 +11,18 @@ const TIPOS: Record<string, string> = {
   CERTIFICADO_APORTACION: 'Certificados de aportación',
   CREDITO: 'Crédito',
   TARJETA: 'Tarjetas',
+  DEPOSITO_PLAZO: 'Depósito a plazo',
 }
-const CREDITOS: Record<string, string> = { CONSUMO: 'Crédito de consumo', MICRO: 'Microcrédito' }
+/** Las clases de crédito son por segmento SEPS (Credito.TipoCredito.Segmento) */
+const CREDITOS: Record<string, string> = {
+  CONSUMO: 'Crédito de consumo',
+  MICROCREDITO: 'Microcrédito',
+  MICRO: 'Microcrédito',
+  INMOBILIARIO: 'Crédito inmobiliario',
+  VIVIENDA_IP: 'Vivienda de interés social y público',
+  PRODUCTIVO: 'Crédito productivo',
+  EDUCATIVO: 'Crédito educativo',
+}
 const SITUACIONES: Record<string, string> = { POR_VENCER: 'por vencer', NO_DEVENGA: 'que no devenga intereses', VENCIDA: 'vencida' }
 const CONDICIONES: Record<string, string> = { ORIGINAL: '', REFINANCIADA: 'refinanciada', REESTRUCTURADA: 'reestructurada' }
 
@@ -20,20 +30,68 @@ export interface Pestana {
   clave: string
   etiqueta: string
   idTipoProducto: number
-  idTipoCredito: number | null
+  codigoTipoProducto: string
+  /** Segmento SEPS del crédito (null fuera de crédito) */
+  segmento: string | null
 }
 
-/** Una pestaña por tipo de producto; el crédito, una por tipo de crédito (el CUC los separa) */
+/** Los 4 grupos de Productos y los tipos contables que agrupa cada uno */
+export const GRUPOS_CONTABLES = [
+  { clave: 'CTA', nombre: 'Cuentas', tipos: ['CUENTA_AHORRO', 'CUENTA_CORRIENTE', 'CERTIFICADO_APORTACION'] },
+  { clave: 'TAR', nombre: 'Tarjetas', tipos: ['TARJETA'] },
+  { clave: 'CRE', nombre: 'Créditos', tipos: ['CREDITO'] },
+  { clave: 'INV', nombre: 'Inversiones', tipos: ['DEPOSITO_PLAZO'] },
+] as const
+
+export type GrupoContable = (typeof GRUPOS_CONTABLES)[number]
+
+export interface ProductoContable {
+  idProducto: number
+  codigoProducto: string
+  nombreProducto: string
+  segmentoCredito?: string | null
+}
+
+/** Opción del selector: un producto con la vista (tipo y segmento) de sus cuentas, o los roles comunes de una vista */
+export interface OpcionProducto {
+  valor: string
+  etiqueta: string
+  pestana: Pestana
+  producto: ProductoContable | null
+}
+
+/** Opciones del selector de un grupo: por cada vista, sus productos y sus roles comunes */
+export function opcionesDelGrupo(
+  grupo: GrupoContable,
+  vistas: readonly Pestana[],
+  productosPorTipo: ReadonlyMap<number, readonly ProductoContable[]>,
+): { etiqueta: string; opciones: OpcionProducto[] }[] {
+  return vistas
+    .filter((v) => (grupo.tipos as readonly string[]).includes(v.codigoTipoProducto))
+    .map((v) => {
+      const productos = (productosPorTipo.get(v.idTipoProducto) ?? []).filter((p) => v.segmento === null || p.segmentoCredito === v.segmento)
+      return {
+        etiqueta: v.etiqueta,
+        opciones: [
+          ...productos.map((p) => ({ valor: `${v.clave}|${p.idProducto}`, etiqueta: `${p.codigoProducto} · ${p.nombreProducto}`, pestana: v, producto: p })),
+          { valor: `${v.clave}|`, etiqueta: `Roles comunes de ${v.etiqueta.toLowerCase()}`, pestana: v, producto: null },
+        ],
+      }
+    })
+}
+
+/** Una pestaña por tipo de producto; el crédito, una por segmento (el CUC los separa) */
 export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
   const vistas = new Map<string, Pestana>()
   for (const k of clases) {
-    const clave = `${k.idTipoProducto}-${k.idTipoCredito ?? ''}`
+    const clave = `${k.idTipoProducto}-${k.codigoTipoCredito ?? ''}`
     if (vistas.has(clave)) continue
     vistas.set(clave, {
       clave,
       etiqueta: k.codigoTipoCredito ? (CREDITOS[k.codigoTipoCredito] ?? etiquetaContable(k.codigoTipoCredito)) : (TIPOS[k.codigoTipoProducto] ?? etiquetaContable(k.codigoTipoProducto)),
       idTipoProducto: k.idTipoProducto,
-      idTipoCredito: k.idTipoCredito,
+      codigoTipoProducto: k.codigoTipoProducto,
+      segmento: k.codigoTipoCredito,
     })
   }
   return [...vistas.values()]
@@ -105,7 +163,7 @@ const MENSAJES: Record<string, string> = {
   ROL_NO_APLICA: 'El rol no corresponde a ese producto.',
   ROL_POR_PRODUCTO: 'Este rol se asigna a cada producto.',
   VIGENCIA_PASADA: 'La asignación no puede iniciar en el pasado.',
-  VIGENCIA_SOLAPADA: 'Ya hay una asignación que inicia en esa fecha o después.',
+  // VIGENCIA_SOLAPADA no se traduce: el backend nombra la asignación que ya existe (fecha, cuenta y solicitud)
   SOLICITUD_YA_PENDIENTE: 'Ya hay una solicitud en curso para este tipo de producto: espera a que la aprueben o la rechacen.',
   CAMBIO_REPETIDO: 'Cada rol y alcance va una sola vez en la solicitud.',
   CUENTA_OBLIGATORIA: 'El rol del tipo necesita una cuenta; solo una excepción se puede quitar.',

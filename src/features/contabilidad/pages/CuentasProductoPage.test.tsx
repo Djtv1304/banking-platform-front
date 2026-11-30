@@ -47,6 +47,7 @@ vi.mock('@/features/contabilidad/hooks/useCuentasProducto', () => ({
     ],
   }),
   useAsignacionesTipo: () => ({ isPending: false, isError: false, data: estado.datos }),
+  useAsignacionesTipos: (ids: number[]) => ids.map(() => ({ data: estado.datos })),
   useSolicitarAsignaciones: () => ({ isPending: false, mutate: vi.fn() }),
 }))
 vi.mock('@/shared/ui', () => ({
@@ -92,6 +93,10 @@ describe('CuentasProductoPage', () => {
     expect(salida).toContain('Sin cuenta')
     expect(salida).toContain('si la tasa es mayor que 0')
     expect(salida).toContain('Tienes acceso de solo consulta.')
+    // Cuatro grupos y un selector con los productos y los roles comunes del tipo
+    for (const grupo of ['Cuentas', 'Tarjetas', 'Créditos', 'Inversiones']) expect(salida).toContain(`>${grupo}</button>`)
+    expect(salida).toContain('<optgroup label="Cuenta de ahorro">')
+    expect(salida).toContain('Roles comunes de cuenta de ahorro')
     expect(salida).not.toContain('Cambiar')
   })
 

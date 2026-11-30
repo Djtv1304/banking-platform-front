@@ -10,7 +10,7 @@ import { EstadoCatalogo } from '@/features/clientes/components/EstadoCatalogo'
 import { fieldClassName, FormSection, StepActions } from '@/features/clientes/components/form-fields'
 import type { ActividadData, ActividadInput } from '@/features/clientes/schemas/registro-cliente.schema'
 
-const TODAS = 'Todas'
+const TODAS = ''
 
 const normalizar = (texto: string) =>
   texto
@@ -22,9 +22,11 @@ interface ActividadEconomicaStepProps {
   form: UseFormReturn<ActividadInput, unknown, ActividadData>
   onBack: () => void
   onSubmit: (actividad: ActividadData) => Promise<void>
+  /** Texto del botón: en el alta sigue la verificación de antecedentes */
+  submitLabel?: string
 }
 
-export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEconomicaStepProps) {
+export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = 'Registrar cliente' }: ActividadEconomicaStepProps) {
   const {
     control,
     register,
@@ -32,19 +34,26 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
     formState: { errors, isSubmitting },
   } = form
   const [busqueda, setBusqueda] = useState('')
-  const [area, setArea] = useState(TODAS)
+  const [areaElegida, setArea] = useState(TODAS)
 
   const consultaActividades = useActividadesEconomicas()
   const { data: actividades } = consultaActividades
-  const areas = [TODAS, ...new Set(actividades.map((actividad) => actividad.areaActividad))]
-  const filtradas = actividades.filter(
-    (actividad) =>
-      (area === TODAS || actividad.areaActividad === area) &&
-      normalizar(actividad.descripcion).includes(normalizar(busqueda.trim())),
-  )
+  // Dos niveles CIIU: primero el grupo (sección A-U) y luego sus actividades (divisiones).
+  // Las actividades anteriores sin código van agrupadas por su área.
+  const etiquetaSeccion = (actividad: (typeof actividades)[number]) =>
+    actividad.codigoSeccion && actividad.seccion ? `${actividad.codigoSeccion} · ${actividad.seccion}` : actividad.areaActividad
+  const areas = [...new Set(actividades.map(etiquetaSeccion))]
 
   const idSeleccionada = useWatch({ control, name: 'idActividadEconomica' })
   const seleccionada = actividades.find((actividad) => String(actividad.idActividadEconomica) === idSeleccionada)
+  // Al volver a este paso con una actividad ya elegida, se abre su grupo
+  const area = areaElegida || (seleccionada ? etiquetaSeccion(seleccionada) : TODAS)
+  const texto = normalizar(busqueda.trim())
+  const filtradas = area === TODAS ? [] : actividades.filter(
+    (actividad) =>
+      etiquetaSeccion(actividad) === area &&
+      (normalizar(actividad.descripcion).includes(texto) || (actividad.codigoCiiu ?? '').startsWith(texto)),
+  )
   const errorActividad = errors.idActividadEconomica?.message
 
   return (
@@ -54,35 +63,36 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
         description="Selecciona la actividad principal de la que el cliente obtiene sus ingresos."
       >
         <div className="flex flex-col gap-4">
+          <select
+            aria-label="Grupo de actividad económica (sección CIIU)"
+            value={area}
+            onChange={(event) => {
+              setArea(event.target.value)
+              setBusqueda('')
+            }}
+            className={cn(fieldClassName, 'cursor-pointer')}
+          >
+            <option value={TODAS} disabled>
+              Elige primero el grupo de la actividad
+            </option>
+            {areas.map((nombre) => (
+              <option key={nombre} value={nombre}>
+                {nombre}
+              </option>
+            ))}
+          </select>
+
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
             <Input
               type="search"
               value={busqueda}
               onChange={(event) => setBusqueda(event.target.value)}
-              placeholder="Busca por descripción, p. ej. «comercio» o «cacao»"
+              placeholder="Busca dentro del grupo por descripción o código, p. ej. «47»"
               aria-label="Buscar actividad económica"
+              disabled={area === TODAS}
               className={cn(fieldClassName, 'pl-12')}
             />
-          </div>
-
-          <div role="group" aria-label="Filtrar por área" className="flex flex-wrap gap-2">
-            {areas.map((nombre) => (
-              <button
-                key={nombre}
-                type="button"
-                aria-pressed={area === nombre}
-                onClick={() => setArea(nombre)}
-                className={cn(
-                  'h-9 cursor-pointer rounded-full border px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  area === nombre
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-field text-muted-foreground hover:border-primary/50 hover:text-foreground',
-                )}
-              >
-                {nombre}
-              </button>
-            ))}
           </div>
         </div>
 
@@ -101,7 +111,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
         >
           {!consultaActividades.isFetching && !consultaActividades.isError && actividades.length > 0 && filtradas.length === 0 && (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              No hay actividades que coincidan con la búsqueda.
+              {area === TODAS ? 'Elige un grupo para ver sus actividades.' : 'No hay actividades que coincidan con la búsqueda.'}
             </p>
           )}
 
@@ -124,8 +134,11 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
                 <BriefcaseBusiness className="size-[18px]" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="font-medium text-heading">{actividad.descripcion}</span>
-                <span className="text-sm text-muted-foreground">{actividad.areaActividad}</span>
+                <span className="font-medium text-heading">
+                  {actividad.codigoCiiu && <span className="mr-2 tabular-nums text-muted-foreground">{actividad.codigoCiiu}</span>}
+                  {actividad.descripcion}
+                </span>
+                <span className="text-sm text-muted-foreground">{etiquetaSeccion(actividad)}</span>
               </span>
               <CircleCheck className="size-5 shrink-0 text-link opacity-0 transition-opacity peer-checked:opacity-100" />
             </label>
@@ -184,7 +197,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit }: ActividadEcon
         </div>
       </FormSection>
 
-      <StepActions submitLabel="Registrar cliente" onBack={onBack} submitting={isSubmitting} />
+      <StepActions submitLabel={submitLabel} onBack={onBack} submitting={isSubmitting} />
     </form>
   )
 }

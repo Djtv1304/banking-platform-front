@@ -1,8 +1,16 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui'
-import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
-import { listarTiposAntecedente, NIVELES_LAFT, RESULTADOS_RIESGO, riesgoCreateSchema, type RiesgoCreate } from '@/features/clientes/api/riesgo'
+import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label } from '@/shared/ui'
+import { Field } from '@/features/clientes/components/form-fields'
+import { listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate, type TipoAntecedente } from '@/features/clientes/api/riesgo'
+
+/*
+ * E5-06 · El personal solo declara lo que encontró: si el cliente es PEP y TODOS sus
+ * antecedentes (lista de verificación). El nivel LAFT y el resultado los calcula el
+ * backend al enviar; el formulario no los muestra ni los anticipa, así no se pueden
+ * probar combinaciones. Enviada la evaluación, no se cambia: volver a evaluar exige
+ * una reevaluación que autoriza un supervisor o administrador.
+ */
 
 interface Props {
   nombre: string
@@ -10,34 +18,53 @@ interface Props {
   error: Error | null
   guardar: (entrada: RiesgoCreate) => Promise<void>
   cancelar: () => void
-  valoresIniciales?: Partial<RiesgoCreate>
+  /** Se usa una reevaluación autorizada (solo cambia los textos) */
+  reevaluacion?: boolean
+  /** Paso del registro: enviar registra al cliente con esta verificación (solo cambia los textos) */
+  alta?: boolean
 }
 
-export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, valoresIniciales }: Props) {
-  const [nivel, setNivel] = useState(valoresIniciales?.nivelRiesgoLAFT ?? '')
-  const [pep, setPep] = useState(valoresIniciales?.esPEP === undefined ? '' : valoresIniciales.esPEP ? 'si' : 'no')
-  const [antecedentes, setAntecedentes] = useState(valoresIniciales?.tieneAntecedentes === undefined ? '' : valoresIniciales.tieneAntecedentes ? 'si' : 'no')
-  const [tipo, setTipo] = useState(valoresIniciales?.idTipoAntecedente ? String(valoresIniciales.idTipoAntecedente) : '')
-  const [resultado, setResultado] = useState(valoresIniciales?.resultadoEvaluacion ?? '')
-  const [observaciones, setObservaciones] = useState(valoresIniciales?.observaciones ?? '')
+type Pep = '' | 'si' | 'no'
+
+/** Antecedentes por grupo del COIP, en el orden del catálogo; los anteriores sin grupo al final */
+function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[]][] {
+  const grupos = new Map<string, TipoAntecedente[]>()
+  for (const tipo of tipos) {
+    const grupo = tipo.grupoCoip ?? 'Otros antecedentes'
+    grupos.set(grupo, [...(grupos.get(grupo) ?? []), tipo])
+  }
+  return [...grupos.entries()]
+}
+
+export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false }: Props) {
+  const [pep, setPep] = useState<Pep>('')
+  const [marcados, setMarcados] = useState<number[]>([])
+  const [ninguno, setNinguno] = useState(false)
+  const [observaciones, setObservaciones] = useState('')
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [confirmacion, setConfirmacion] = useState<RiesgoCreate | null>(null)
-  const catalogo = useQuery({ queryKey: ['catalogos', 'tipos-antecedente'], queryFn: ({ signal }) => listarTiposAntecedente(signal), staleTime: Infinity, gcTime: Infinity, retry: false, enabled: antecedentes === 'si' })
-  const tipoElegido = catalogo.data?.find((fila) => String(fila.idTipoAntecedente) === tipo)
-  const bloqueado = ocupado || (antecedentes === 'si' && (catalogo.isPending || catalogo.isError || !catalogo.data?.length))
-  const clase = `${fieldClassName} w-full border outline-none focus-visible:ring-2 focus-visible:ring-ring dark:scheme-dark`
+  const catalogo = useQuery({
+    queryKey: ['catalogos', 'tipos-antecedente'],
+    queryFn: ({ signal }) => listarTiposAntecedente(signal),
+    staleTime: Infinity, gcTime: Infinity, retry: false,
+  })
+  const tipos = catalogo.data ?? []
+  const bloqueado = ocupado || catalogo.isPending || catalogo.isError
+  const nombreDe = (id: number) => tipos.find((tipo) => tipo.idTipoAntecedente === id)?.nombre ?? `Tipo #${id}`
 
-  const requiereAprobacion = pep === 'si' || nivel === 'Alto' || resultado === 'Rechazado'
-  const textoBoton = requiereAprobacion ? 'Enviar a aprobación' : 'Registrar evaluación'
+  function alternar(id: number, marcado: boolean) {
+    setNinguno(false)
+    setMarcados((actual) => (marcado ? [...actual, id] : actual.filter((otro) => otro !== id)))
+    setErrores((actual) => ({ ...actual, antecedentes: '' }))
+  }
 
-  function revisar(evento: React.FormEvent) {
+  function revisar(evento: FormEvent) {
     evento.preventDefault()
-    const entrada = riesgoCreateSchema.safeParse({ nivelRiesgoLAFT: nivel, esPEP: pep === 'si', resultadoEvaluacion: resultado, tieneAntecedentes: antecedentes === 'si', idTipoAntecedente: antecedentes === 'si' && tipo ? Number(tipo) : null, observaciones: observaciones.trim() || null })
     const campos: Record<string, string> = {}
     if (!pep) campos.esPEP = 'Indica si es una persona expuesta políticamente.'
-    if (!antecedentes) campos.tieneAntecedentes = 'Indica si tiene antecedentes.'
-    if (!entrada.success) for (const issue of entrada.error.issues) campos[String(issue.path[0])] = issue.message
-    if (antecedentes === 'si' && !tipoElegido) campos.idTipoAntecedente = 'Selecciona un tipo disponible en el catálogo.'
+    if (!ninguno && marcados.length === 0) campos.antecedentes = 'Marca cada antecedente encontrado o "Ninguno".'
+    const entrada = riesgoCreateSchema.safeParse({ esPEP: pep === 'si', antecedentes: ninguno ? [] : marcados, observaciones: observaciones.trim() || null })
+    if (!entrada.success) for (const issue of entrada.error.issues) campos[String(issue.path[0])] ??= issue.message
     setErrores(campos)
     if (!Object.keys(campos).length && entrada.success) setConfirmacion(entrada.data)
   }
@@ -47,70 +74,102 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
     try { await guardar(confirmacion) } catch { setConfirmacion(null) }
   }
 
+  const textoEnviar = alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
+
   return (
     <>
-      <form onSubmit={revisar} noValidate className="flex flex-col gap-5 rounded-xl border border-border bg-field/30 p-4 sm:p-5">
-        <p className="text-sm text-muted-foreground">Registra la evaluación realizada por el personal autorizado. Cada registro se conserva en el historial.</p>
-        <fieldset disabled={ocupado} className="grid min-w-0 gap-5 sm:grid-cols-2">
-          <Field id="riesgo-nivel" label="Nivel de riesgo LAFT" error={errores.nivelRiesgoLAFT}>
-            <select id="riesgo-nivel" value={nivel} onChange={(e) => setNivel(e.target.value)} className={clase} aria-invalid={!!errores.nivelRiesgoLAFT} aria-describedby={errores.nivelRiesgoLAFT ? 'riesgo-nivel-error' : undefined}><option value="">Seleccionar nivel</option>{NIVELES_LAFT.map((valor) => <option key={valor}>{valor}</option>)}</select>
-          </Field>
-          <Field id="riesgo-pep" label="Persona expuesta políticamente (PEP)" error={errores.esPEP}>
-            <select id="riesgo-pep" value={pep} onChange={(e) => setPep(e.target.value)} className={clase} aria-invalid={!!errores.esPEP} aria-describedby={errores.esPEP ? 'riesgo-pep-error' : undefined}><option value="">Seleccionar respuesta</option><option value="no">No</option><option value="si">Sí</option></select>
-          </Field>
-          <Field id="riesgo-antecedentes" label="Tiene antecedentes" error={errores.tieneAntecedentes}>
-            <select id="riesgo-antecedentes" value={antecedentes} onChange={(e) => { setAntecedentes(e.target.value); setTipo(''); setErrores((actual) => ({ ...actual, idTipoAntecedente: '' })) }} className={clase} aria-invalid={!!errores.tieneAntecedentes} aria-describedby={errores.tieneAntecedentes ? 'riesgo-antecedentes-error' : undefined}><option value="">Seleccionar respuesta</option><option value="no">No</option><option value="si">Sí</option></select>
-          </Field>
-          {antecedentes === 'si' && <Field id="riesgo-tipo" label="Tipo de antecedente" error={errores.idTipoAntecedente}>
-            <select id="riesgo-tipo" value={tipo} onChange={(e) => setTipo(e.target.value)} disabled={!catalogo.data?.length || catalogo.isError} className={clase} aria-invalid={!!errores.idTipoAntecedente} aria-describedby={errores.idTipoAntecedente ? 'riesgo-tipo-error' : undefined}><option value="">Seleccionar antecedente</option>{catalogo.data?.map((fila) => <option key={fila.idTipoAntecedente} value={fila.idTipoAntecedente}>{fila.nombre}</option>)}</select>
-            {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando tipos de antecedente…</p>}
-            {catalogo.isError && <div role="alert" className="text-sm text-destructive"><p>{catalogo.error.message}</p><Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>Reintentar catálogo</Button></div>}
-            {catalogo.isSuccess && !catalogo.data.length && <p role="status" className="text-sm text-muted-foreground">El catálogo está vacío. Solicita al equipo que revise los tipos disponibles.</p>}
-            {tipoElegido?.puedeImpedirVinculacion && <p className="text-sm text-muted-foreground">Este antecedente puede impedir la vinculación. Revisa el resultado conforme a la política de cumplimiento.</p>}
-          </Field>}
-          <Field id="riesgo-resultado" label="Resultado de la evaluación" error={errores.resultadoEvaluacion}>
-            <select id="riesgo-resultado" value={resultado} onChange={(e) => setResultado(e.target.value)} className={clase} aria-invalid={!!errores.resultadoEvaluacion} aria-describedby={errores.resultadoEvaluacion ? 'riesgo-resultado-error' : undefined}><option value="">Seleccionar resultado</option>{RESULTADOS_RIESGO.map((valor) => <option key={valor}>{valor}</option>)}</select>
-          </Field>
-          <Field id="riesgo-observaciones" label="Observaciones" optional error={errores.observaciones} className="sm:col-span-2">
-            <textarea id="riesgo-observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={250} rows={3} className="w-full rounded-xl border border-border bg-field p-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-invalid={!!errores.observaciones} aria-describedby="riesgo-observaciones-ayuda" />
-            <p id="riesgo-observaciones-ayuda" className="text-sm text-muted-foreground">{observaciones.length}/250 caracteres. Incluye el sustento de la evaluación.</p>
+      <form onSubmit={revisar} noValidate className="flex flex-col gap-5">
+        <p className="text-sm text-muted-foreground">
+          Declara lo que encontró la verificación del cliente. El sistema calcula el nivel de riesgo y si el cliente puede registrarse.
+        </p>
+        <fieldset disabled={ocupado} className="grid min-w-0 gap-5">
+          <fieldset aria-describedby={errores.esPEP ? 'riesgo-pep-error' : undefined} className="flex flex-col gap-2">
+            <legend className="text-sm font-medium text-heading">Persona expuesta políticamente (PEP)</legend>
+            <div role="radiogroup" className="flex flex-wrap gap-6">
+              {(['no', 'si'] as const).map((valor) => (
+                <label key={valor} className="flex items-center gap-2 text-sm">
+                  <input type="radio" name="riesgo-pep" value={valor} checked={pep === valor}
+                    onChange={() => { setPep(valor); setErrores((actual) => ({ ...actual, esPEP: '' })) }}
+                    className="size-4 accent-primary" aria-invalid={!!errores.esPEP} />
+                  {valor === 'si' ? 'Sí' : 'No'}
+                </label>
+              ))}
+            </div>
+            {errores.esPEP && <p id="riesgo-pep-error" role="alert" className="text-sm text-destructive">{errores.esPEP}</p>}
+          </fieldset>
+
+          <fieldset aria-describedby={errores.antecedentes ? 'riesgo-antecedentes-error' : 'riesgo-antecedentes-ayuda'} className="flex flex-col gap-3">
+            <legend className="text-sm font-medium text-heading">Antecedentes encontrados</legend>
+            <p id="riesgo-antecedentes-ayuda" className="text-sm text-muted-foreground">Marca todos los que correspondan.</p>
+            {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando el catálogo de antecedentes…</p>}
+            {catalogo.isError && (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+                <p>{catalogo.error.message}</p>
+                <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>Reintentar catálogo</Button>
+              </div>
+            )}
+            {catalogo.isSuccess && (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {/* Por grupo de delitos del COIP; la categoría no se muestra para no anticipar el resultado */}
+                {gruposAntecedentes(tipos).map(([grupo, delGrupo]) => [
+                  <li key={`grupo-${grupo}`} className="pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">{grupo}</li>,
+                  ...delGrupo.map((tipo) => {
+                    const idCampo = `riesgo-antecedente-${tipo.idTipoAntecedente}`
+                    return (
+                      <li key={tipo.idTipoAntecedente} className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5">
+                        <Checkbox id={idCampo} className="mt-0.5" checked={marcados.includes(tipo.idTipoAntecedente)}
+                          onCheckedChange={(valor) => alternar(tipo.idTipoAntecedente, valor === true)} />
+                        <Label htmlFor={idCampo} className="text-sm font-normal leading-snug">{tipo.nombre}</Label>
+                      </li>
+                    )
+                  }),
+                ])}
+                <li className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5 sm:col-span-2">
+                  <Checkbox id="riesgo-antecedente-ninguno" className="mt-0.5" checked={ninguno}
+                    onCheckedChange={(valor) => {
+                      setNinguno(valor === true)
+                      if (valor === true) setMarcados([])
+                      setErrores((actual) => ({ ...actual, antecedentes: '' }))
+                    }} />
+                  <Label htmlFor="riesgo-antecedente-ninguno" className="text-sm font-normal leading-snug">Ninguno: el cliente no registra antecedentes</Label>
+                </li>
+              </ul>
+            )}
+            {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{errores.antecedentes}</p>}
+          </fieldset>
+
+          <Field id="riesgo-observaciones" label="Observaciones" optional error={errores.observaciones}>
+            <textarea id="riesgo-observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={250} rows={3}
+              className="w-full rounded-xl border border-border bg-field p-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-invalid={!!errores.observaciones} aria-describedby="riesgo-observaciones-ayuda" />
+            <p id="riesgo-observaciones-ayuda" className="text-sm text-muted-foreground">{observaciones.length}/250 caracteres. Incluye la fuente de la verificación.</p>
           </Field>
         </fieldset>
-        {requiereAprobacion && (
-          <Aviso>
-            <p>
-              Esta evaluación requiere la aprobación de otra persona y no rige hasta entonces.
-              {resultado === 'Rechazado' && ' Si se aprueba, el cliente quedará bloqueado.'}
-            </p>
-          </Aviso>
-        )}
-        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{error.message}</p><p className="mt-2">Los datos se conservaron. Si hubo una interrupción, consulta el historial antes de reenviar.</p></div>}
+        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{error.message}</p></div>}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>
-            Cancelar
-          </Button>
-          <Button type="submit" size="form" disabled={bloqueado}>
-            {ocupado ? 'Guardando…' : textoBoton}
-          </Button>
+          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{alta ? 'Anterior' : 'Cancelar'}</Button>
+          <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? 'Enviando…' : 'Revisar y enviar'}</Button>
         </div>
       </form>
       <Dialog open={confirmacion !== null} onOpenChange={(abierto) => { if (!abierto && !ocupado) setConfirmacion(null) }}>
         <DialogContent showCloseButton={!ocupado}>
-          <DialogHeader><DialogTitle>Confirmar evaluación de riesgo</DialogTitle><DialogDescription>Se registrará para {nombre}. El resultado puede cambiar el estado del cliente.</DialogDescription></DialogHeader>
-          {confirmacion && <dl className="grid gap-2 text-sm"><dt className="font-semibold">Resultado</dt><dd>{confirmacion.resultadoEvaluacion}</dd><dt className="font-semibold">Riesgo LAFT</dt><dd>{confirmacion.nivelRiesgoLAFT}</dd><dt className="font-semibold">PEP y antecedentes</dt><dd>PEP {confirmacion.esPEP ? 'Sí' : 'No'} · Antecedentes {confirmacion.tieneAntecedentes ? 'Sí' : 'No'}</dd></dl>}
-          {requiereAprobacion && (
-            <p className="text-sm text-muted-foreground">
-              Esta evaluación requiere la aprobación de otra persona y no rige hasta entonces.
-              {resultado === 'Rechazado' && ' Si se aprueba, el cliente quedará bloqueado.'}
-            </p>
+          <DialogHeader>
+            <DialogTitle>Confirmar la evaluación</DialogTitle>
+            <DialogDescription>
+              {alta ? 'Se registrará al cliente con esta verificación; el resultado decide si queda activo. ' : `Para ${nombre}. `}
+              Una vez enviada no se puede modificar.
+            </DialogDescription>
+          </DialogHeader>
+          {confirmacion && (
+            <dl className="grid gap-2 text-sm">
+              <dt className="font-semibold">PEP</dt><dd>{confirmacion.esPEP ? 'Sí' : 'No'}</dd>
+              <dt className="font-semibold">Antecedentes</dt>
+              <dd>{confirmacion.antecedentes.length ? <ul className="list-disc pl-5">{confirmacion.antecedentes.map((id) => <li key={id}>{nombreDe(id)}</li>)}</ul> : 'Ninguno'}</dd>
+            </dl>
           )}
           <div className="flex flex-wrap justify-end gap-3">
-            <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={() => setConfirmacion(null)}>
-              Volver al formulario
-            </Button>
-            <Button type="button" size="form" disabled={ocupado} onClick={() => void confirmar()}>
-              {ocupado ? 'Guardando…' : textoBoton}
-            </Button>
+            <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={() => setConfirmacion(null)}>Volver al formulario</Button>
+            <Button type="button" size="form" disabled={ocupado} onClick={() => void confirmar()}>{ocupado ? 'Enviando…' : textoEnviar}</Button>
           </div>
         </DialogContent>
       </Dialog>

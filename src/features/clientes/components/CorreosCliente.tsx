@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Badge, Button, Input, Label } from '@/shared/ui'
 import {
@@ -10,8 +10,11 @@ import { AvisoOcultamiento, CampoEnmascarado, PanelRevelacion } from '@/features
 import { usePuedeVerSensible, useRevelacion } from '@/features/clientes/hooks/useRevelacion'
 
 interface Props {
-  cliente: { idCliente: number; email: string; emailVerificado: boolean; estado: string }
+  cliente: { idCliente: number; email: string | null; emailVerificado: boolean; estado: string }
   puedeGestionar: boolean
+  onBorrador?: (sucio: boolean) => void
+  onProcesando?: (procesando: boolean) => void
+  contactoTutor?: ReactNode
 }
 type Confirmacion = { tipo: 'principal' } | { tipo: 'verificar' | 'quitar'; correo: ClienteEmail }
 
@@ -20,7 +23,7 @@ const ESTADOS_SIN_ESCRITURA = ['Bloqueado', 'Eliminado']
 /** E5-05 · Los correos llegan enmascarados; los secundarios completos se piden juntos con MFA */
 const CAMPOS_SECUNDARIOS = ['correosSecundarios'] as const
 
-export function CorreosCliente({ cliente, puedeGestionar }: Props) {
+export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesando, contactoTutor }: Props) {
   const id = cliente.idCliente
   const cache = useQueryClient()
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null)
@@ -46,6 +49,9 @@ export function CorreosCliente({ cliente, puedeGestionar }: Props) {
   const pendiente = alta.isPending || baja.isPending || principal.isPending || secundario.isPending
   const sinEscritura = ESTADOS_SIN_ESCRITURA.includes(cliente.estado)
   const acciones = puedeGestionar && !sinEscritura
+  const hayBorrador = acciones && Boolean(email || etiqueta || confirmacion)
+  useEffect(() => onBorrador?.(hayBorrador), [hayBorrador, onBorrador])
+  useEffect(() => onProcesando?.(pendiente), [pendiente, onProcesando])
   const errorAccion = baja.error ?? principal.error ?? secundario.error
   const correos = consulta.data ?? []
 
@@ -89,7 +95,7 @@ export function CorreosCliente({ cliente, puedeGestionar }: Props) {
       {errorAccion && <ErrorClientes error={errorAccion} />}
 
       <div className="rounded-xl border border-border bg-field px-4 py-3">
-        <p className="text-sm text-muted-foreground">Correo principal</p>
+        <p className="mb-1 text-sm text-muted-foreground">{contactoTutor ? 'Correo de contacto' : 'Correo principal'}</p>
         {cliente.email ? <>
           <div className="flex flex-wrap items-center gap-2 font-medium text-heading">
             <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo principal" />
@@ -99,7 +105,7 @@ export function CorreosCliente({ cliente, puedeGestionar }: Props) {
             <Button type="button" size="sm" variant="outline" className="mt-2" disabled={pendiente} onClick={() => pedir({ tipo: 'principal' })}
               aria-label={`Marcar como verificado el correo principal ${cliente.email}`}>Marcar como verificado</Button>}
           {acciones && confirmacion?.tipo === 'principal' && panelConfirmacion(AVISO_VERIFICAR, 'Confirmar verificación')}
-        </> : <p className="text-sm text-muted-foreground">El cliente no tiene correo principal registrado.</p>}
+        </> : contactoTutor ?? <p className="text-sm text-muted-foreground">El cliente no tiene correo principal registrado.</p>}
       </div>
 
       <div className="flex flex-col gap-2">

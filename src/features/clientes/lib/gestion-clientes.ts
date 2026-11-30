@@ -30,6 +30,17 @@ export function estadosPermitidos(actual: string) {
   return transiciones[actual] ?? []
 }
 
+/** E5-07 · Texto del botón de cada cambio de estado; eliminar se marca como destructivo */
+export function accionEstado(actual: string, destino: EstadoDestino): { etiqueta: string; destructiva: boolean } {
+  switch (destino) {
+    case 'Activo': return { etiqueta: actual === 'Bloqueado' ? 'Desbloquear' : 'Reactivar', destructiva: false }
+    case 'Inactivo': return { etiqueta: 'Inactivar', destructiva: false }
+    case 'Suspendido': return { etiqueta: 'Suspender', destructiva: false }
+    case 'Bloqueado': return { etiqueta: 'Bloquear', destructiva: false }
+    case 'Eliminado': return { etiqueta: 'Eliminar cliente', destructiva: true }
+  }
+}
+
 /** E5-07 · Transiciones que requieren aprobación de otra persona (202) */
 export function requiereAprobacionEstado(actual: string, destino: string): boolean {
   if (destino === 'Bloqueado' || destino === 'Eliminado') return true

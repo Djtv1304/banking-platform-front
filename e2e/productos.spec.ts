@@ -103,4 +103,8 @@ test('listas de seleccion ocultan Borrador y filtran menores y adultos desde la 
   await page.getByRole('button', { name: 'Buscar', exact: true }).click()
   await expect(opciones).toContainText('Ahorro para adultos')
   await expect(opciones).not.toContainText('Ahorro para menores')
+  await page.getByLabel('Identificación del cliente').fill('1000000003')
+  await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+  await expect(page.getByText('No hay productos de cuenta disponibles para abrir.')).toBeVisible()
+  await expect(opciones).toHaveCount(0)
 })

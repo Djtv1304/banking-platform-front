@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 
 import type { EstadoDestino } from '@/features/clientes/api/gestion-clientes'
 import { ErrorClientes } from '@/features/clientes/components/consulta-clientes'
@@ -12,6 +12,7 @@ export interface EstadoClienteFormProps {
   guardar: (estado: EstadoDestino, motivo: string) => Promise<void>
   ocupado: boolean
   error: Error | null
+  onBorrador?: (sucio: boolean) => void
   valoresIniciales?: {
     destino?: EstadoDestino
     motivo?: string
@@ -25,11 +26,15 @@ export function EstadoClienteForm({
   guardar,
   ocupado,
   error,
+  onBorrador,
   valoresIniciales,
 }: EstadoClienteFormProps) {
   const [estado, setEstado] = useState<string>(valoresIniciales?.destino ?? '')
   const [motivo, setMotivo] = useState(valoresIniciales?.motivo ?? '')
   const [palabraConfirmacion, setPalabraConfirmacion] = useState(valoresIniciales?.palabraConfirmacion ?? '')
+  // El destino que llega preelegido por el botón (p. ej. "Eliminar cliente") no es un cambio sin guardar.
+  const hayBorrador = Boolean((estado && estado !== (valoresIniciales?.destino ?? '')) || motivo || palabraConfirmacion)
+  useEffect(() => onBorrador?.(hayBorrador), [hayBorrador, onBorrador])
 
   const destino = opciones.find((opcion) => opcion === estado)
   const requiereAprobacion = Boolean(destino && requiereAprobacionEstado(estadoActual, destino))
@@ -42,13 +47,14 @@ export function EstadoClienteForm({
     : requiereAprobacion
       ? 'Enviar a aprobación'
       : 'Confirmar cambio de estado'
+  const varianteBoton = esEliminado ? 'destructive' : 'default'
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!destino || !motivo.trim() || !confirmacionEliminarValida || ocupado) return
     try {
       await guardar(destino, motivo.trim())
-      setEstado('')
+      setEstado(valoresIniciales?.destino ?? '')
       setMotivo('')
       setPalabraConfirmacion('')
     } catch {
@@ -73,7 +79,7 @@ export function EstadoClienteForm({
                 setPalabraConfirmacion('')
               }}
             >
-              <option value="">Seleccionar</option>
+              <option value="" disabled hidden>Elige un estado</option>
               {opciones.map((opcion) => (
                 <option key={opcion} value={opcion}>
                   {opcion}
@@ -118,7 +124,7 @@ export function EstadoClienteForm({
               {motivo.length}/300 caracteres.
             </p>
           </Field>
-          <Button type="submit" className="justify-self-start" disabled={deshabilitado}>
+          <Button type="submit" variant={varianteBoton} className="justify-self-start" disabled={deshabilitado}>
             {textoBoton}
           </Button>
         </fieldset>

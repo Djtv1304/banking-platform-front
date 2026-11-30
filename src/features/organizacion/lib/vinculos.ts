@@ -6,6 +6,7 @@ import type { ProductoAdmin, TipoProductoAdmin, Vinculos } from '@/features/orga
 const TASAS_POR_TIPO: Record<TipoProductoAdmin, readonly TipoTasa[]> = {
   Credito: ['CREDITO'],
   Cuenta: ['AHORRO'],
+  Inversion: ['INVERSION'],
   Tarjeta: ['TARJETA_COMPRA', 'TARJETA_AVANCE', 'TARJETA_DIFERIDO', 'TARJETA_EXTERIOR', 'TARJETA_MORA'],
 }
 
@@ -16,6 +17,24 @@ export function tasasPermitidas(producto: ProductoAdmin, tasas: readonly TasaInt
       TASAS_POR_TIPO[producto.tipoProducto].includes(t.tipoTasa) &&
       (producto.tipoProducto !== 'Credito' || t.idTipoCredito === producto.idTipoCredito),
   )
+}
+
+/** Un catálogo sin grupo (anterior a los grupos) sirve a todos los productos */
+const delGrupo = (idGrupo: number | null | undefined, producto: ProductoAdmin) =>
+  idGrupo == null || idGrupo === producto.idGrupoProducto
+
+/** Comisiones y recargos del producto; en crédito, solo recargos (Res. 165-2015-F art. 12) */
+export function comisionesPermitidas<T extends { idGrupoProducto?: number | null; naturaleza: 'COMISION' | 'RECARGO' }>(
+  producto: ProductoAdmin,
+  comisiones: readonly T[],
+) {
+  return comisiones.filter(
+    (c) => delGrupo(c.idGrupoProducto, producto) && (producto.tipoProducto !== 'Credito' || c.naturaleza === 'RECARGO'),
+  )
+}
+
+export function segurosPermitidos<T extends { idGrupoProducto?: number | null }>(producto: ProductoAdmin, seguros: readonly T[]) {
+  return seguros.filter((s) => delGrupo(s.idGrupoProducto, producto))
 }
 
 export const VINCULOS_VACIOS: Vinculos = { tasasInteres: [], comisiones: [], seguros: [], sistemasAmortizacion: [] }

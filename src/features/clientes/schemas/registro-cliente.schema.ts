@@ -92,17 +92,18 @@ export const datosClienteSchema = z
     telefonoConvencional: z
       .string()
       .regex(/^(0[2-7]\d{7})?$/, 'Ingresa un teléfono válido: 0, código de provincia y 7 dígitos'),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .min(1, 'Ingresa el correo electrónico')
-      .max(150, 'El correo no puede superar 150 caracteres')
-      .pipe(z.email('Ingresa un correo válido')),
+    usaCorreoTutor: z.boolean().optional(),
+    email: z.string().trim().toLowerCase(),
   })
   .superRefine(
     (datos, ctx) => {
       const error = (path: keyof typeof datos, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+
+      if (!datos.usaCorreoTutor || datos.tipoCliente === 'JURIDICO') {
+        if (!datos.email) error('email', 'Ingresa el correo electrónico')
+        else if (datos.email.length > 150) error('email', 'El correo no puede superar 150 caracteres')
+        else if (!z.email().safeParse(datos.email).success) error('email', 'Ingresa un correo válido')
+      }
 
       if (datos.tipoCliente === 'JURIDICO') {
         if (!esRucValido(datos.identificacion)) error('identificacion', 'Ingresa un RUC válido de 13 dígitos')
@@ -147,7 +148,7 @@ export const datosClienteSchema = z
       codigoPaisNacionalidad: natural ? datos.codigoPaisNacionalidad : null,
       telefonoCelular: `${CELULAR_PREFIJO}${telefonoCelular}`,
       telefonoConvencional: vacioANull(telefonoConvencional),
-      email: datos.email,
+      email: datos.usaCorreoTutor ? null : datos.email,
     }
   })
 
@@ -171,6 +172,7 @@ export const DATOS_CLIENTE_VACIOS: DatosClienteInput = {
   telefonoCelular: '',
   telefonoConvencional: '',
   email: '',
+  usaCorreoTutor: false,
 }
 
 // ─── Paso 2: direcciones ─────────────────────────────────────────────────────
@@ -242,4 +244,7 @@ export const ACTIVIDAD_VACIA: ActividadInput = { idActividadEconomica: '', conse
 export interface RegistroClienteData {
   cliente: DatosClienteData & ActividadData
   direcciones: DireccionesData['direcciones']
+  tutor?: import('@/features/clientes/api/tutores').AltaTutor
+  /** E5-06: verificación de antecedentes del alta; la reincorporación no la envía */
+  riesgo?: import('@/features/clientes/api/riesgo').RiesgoCreate
 }

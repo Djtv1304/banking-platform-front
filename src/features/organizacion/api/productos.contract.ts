@@ -8,6 +8,8 @@ import { z } from 'zod'
 
 export const PRODUCTOS_ENDPOINTS = {
   lista: '/api/v1/productos',
+  grupos: '/api/v1/productos/grupos',
+  segmentos: '/api/v1/productos/segmentos-credito',
   tipos: '/api/v1/productos/tipos',
   producto: (idProducto: number) => `/api/v1/productos/${idProducto}`,
   subproductos: (idProducto: number) => `/api/v1/productos/${idProducto}/subproductos`,
@@ -21,7 +23,30 @@ export const PRODUCTOS_ENDPOINTS = {
 } as const
 
 /** Quién ve Productos; crear y editar dependen del permiso productos:editar */
-export const tipoProductoSchema = z.enum(['Cuenta', 'Credito', 'Tarjeta'])
+export const tipoProductoSchema = z.enum(['Cuenta', 'Credito', 'Tarjeta', 'Inversion'])
+export const tipoTarjetaSchema = z.enum(['Debito', 'Credito'])
+/** Cartera SEPS del tipo de crédito: fija sus cuentas contables */
+/** Código SEPS de 2 letras (CP, EP, PY, CO, EC, ES, VI, VS, IN, MI, AS, AA) */
+export const segmentoCreditoSchema = z.string()
+/** Segmento de crédito SEPS y la cartera contable en la que registra */
+export const segmentoCreditoInfoSchema = z.object({
+  codigo: z.string(),
+  nombre: z.string(),
+  grupo: z.string(),
+  segmentoContable: z.string(),
+  orden: z.number(),
+})
+
+/** Producto de primer nivel (Cuentas, Tarjetas, Créditos, Inversiones): una pestaña */
+export const grupoProductoSchema = z.object({
+  idGrupoProducto: z.number(),
+  codigo: z.string(),
+  nombre: z.string(),
+  naturaleza: tipoProductoSchema,
+  descripcion: z.string().nullish(),
+  orden: z.number(),
+  estado: z.enum(['A', 'I']),
+})
 export const estadoProductoSchema = z.enum(['A', 'I'])
 export const estadoCatalogoSchema = z.enum(['Borrador', 'Activo', 'Suspendido', 'Retirado'])
 export const tipoClientePermitidoSchema = z.enum(['Natural', 'Juridico', 'Ambos'])
@@ -36,14 +61,15 @@ export const subProductoAdminSchema = z.object({
   estado: estadoProductoSchema,
   estadoCatalogo: estadoCatalogoSchema.nullish(),
   fechaRegistro: z.string(),
-  /** Solo en subproductos de tarjeta: lo define el prefijo del código (TDB débito, TCR crédito) */
-  tipoTarjeta: z.enum(['Debito', 'Credito']).nullish(),
+  /** Solo en tarjetas: el tipo del producto (o, en datos anteriores, el prefijo TDB/TCR) */
+  tipoTarjeta: tipoTarjetaSchema.nullish(),
+  /** Solo en tarjetas: BIN con el que emite */
+  idBin: z.number().nullish(),
   /** Elegibilidad por edad; null = sin límite (menores: edadMaxima 17) */
   edadMinima: z.number().nullish(),
   edadMaxima: z.number().nullish(),
   tipoClientePermitido: tipoClientePermitidoSchema.optional(),
   requiereTutor: z.boolean().optional(),
-  idSubProductoRequerido: z.number().nullish(),
   maximoPorCliente: z.number().nullish(),
 })
 
@@ -60,6 +86,13 @@ export const productoAdminSchema = z.object({
   nombreTipoCredito: z.string().nullish(),
   idRed: z.number().nullish(),
   nombreRed: z.string().nullish(),
+  idGrupoProducto: z.number().nullish(),
+  codigoGrupo: z.string().nullish(),
+  nombreGrupo: z.string().nullish(),
+  tipoTarjeta: tipoTarjetaSchema.nullish(),
+  segmentoCredito: segmentoCreditoSchema.nullish(),
+  nombreSegmento: z.string().nullish(),
+  segmentoContable: z.string().nullish(),
   permiteOperacionesPresenciales: z.boolean(),
   estado: estadoProductoSchema,
   estadoCatalogo: estadoCatalogoSchema.nullish(),
@@ -70,19 +103,26 @@ export type TipoProductoAdmin = z.infer<typeof tipoProductoSchema>
 export type EstadoProducto = z.infer<typeof estadoProductoSchema>
 export type TipoCuenta = z.infer<typeof tipoCuentaSchema>
 export type ProductoAdmin = z.infer<typeof productoAdminSchema>
+export type GrupoProducto = z.infer<typeof grupoProductoSchema>
+export type TipoTarjeta = z.infer<typeof tipoTarjetaSchema>
+export type SegmentoCredito = z.infer<typeof segmentoCreditoSchema>
+export type SegmentoCreditoInfo = z.infer<typeof segmentoCreditoInfoSchema>
 export type SubProductoAdmin = z.infer<typeof subProductoAdminSchema>
 
-/** POST · Cuenta pide tipoCuenta (y monto); Credito pide idTipoCredito; Tarjeta pide idRed */
+/** POST · El grupo fija el tipo. Cuenta pide tipoCuenta (y monto); Credito, segmentoCredito (crea
+ * su tipo de crédito); Tarjeta, idRed y tipoTarjeta; Inversion, nada más */
 export interface ProductoCreate {
+  idGrupoProducto: number
   codigoProducto: string
   nombreProducto: string
   descripcion?: string
   idTipoProducto?: number
-  tipoProducto: TipoProductoAdmin
+  tipoProducto?: TipoProductoAdmin
   tipoCuenta?: TipoCuenta
   montoAperturaMinimo?: number
-  idTipoCredito?: number
+  segmentoCredito?: SegmentoCredito
   idRed?: number
+  tipoTarjeta?: TipoTarjeta
   permiteOperacionesPresenciales: boolean
 }
 
@@ -93,6 +133,8 @@ export interface ProductoUpdate {
   descripcion?: string | null
   montoAperturaMinimo?: number
   permiteOperacionesPresenciales?: boolean
+  /** Solo crédito y en Borrador */
+  segmentoCredito?: SegmentoCredito
   estadoCatalogo?: z.infer<typeof estadoCatalogoSchema>
   estado?: EstadoProducto
 }
@@ -100,23 +142,26 @@ export interface ProductoUpdate {
 export interface SubProductoCreate {
   codigoSubProducto: string
   nombreSubProducto: string
+  /** Solo tarjetas */
+  idBin?: number
   edadMinima?: number
   tipoClientePermitido?: z.infer<typeof tipoClientePermitidoSchema>
   requiereTutor?: boolean
-  idSubProductoRequerido?: number | null
   maximoPorCliente?: number | null
   edadMaxima?: number
 }
 
 export interface SubProductoUpdate {
+  /** Solo en Borrador */
+  codigoSubProducto?: string
   nombreSubProducto?: string
+  idBin?: number | null
   estadoCatalogo?: z.infer<typeof estadoCatalogoSchema>
   estado?: EstadoProducto
   /** null quita el límite */
   edadMinima?: number | null
   tipoClientePermitido?: z.infer<typeof tipoClientePermitidoSchema>
   requiereTutor?: boolean
-  idSubProductoRequerido?: number | null
   maximoPorCliente?: number | null
   edadMaxima?: number | null
 }
@@ -190,7 +235,6 @@ export const fichaSubProductoSchema = z.object({
     edadMaxima: z.number().nullish(),
     tipoClientePermitido: tipoClientePermitidoSchema.optional(),
     requiereTutor: z.boolean().optional(),
-    idSubProductoRequerido: z.number().nullish(),
     maximoPorCliente: z.number().nullish(),
     edadMinimaSubproducto: z.number().nullish(),
     edadMinimaRed: z.number().nullish(),
