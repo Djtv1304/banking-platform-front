@@ -1,7 +1,7 @@
 import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, Input, Label, Paginacion } from '@/shared/ui'
@@ -11,6 +11,7 @@ import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contra
 import { useAgenciasAdmin } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import { mensajeErrorAgencia } from '@/features/organizacion/lib/agencia-form'
 import { AgenciaFormDialog, type ModoAgencia } from '@/features/organizacion/components/AgenciaFormDialog'
+import { BovedasAgenciaDialog } from '@/features/organizacion/components/BovedasAgenciaDialog'
 import { CambiarEstadoAgenciaDialog, type CambioEstado } from '@/features/organizacion/components/CambiarEstadoAgenciaDialog'
 import { EstadoAgenciaBadge } from '@/features/organizacion/components/EstadoAgenciaBadge'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
@@ -40,6 +41,7 @@ export function AgenciasPage() {
     objetivo?.focus()
   }
   const [formulario, setFormulario] = useState<ModoAgencia | null>(null)
+  const [agenciaBovedas, setAgenciaBovedas] = useState<AgenciaDetalle | null>(null)
   const [cambio, setCambio] = useState<CambioEstado | null>(null)
   const [confirmacion, setConfirmacion] = useState<string | number | null>(null)
 
@@ -105,6 +107,10 @@ export function AgenciasPage() {
               puedeEstado={puedeEstado}
               onEditar={(agencia) => abrirFormulario({ tipo: 'editar', agencia })}
               onCambiarEstado={abrirCambio}
+              onBovedas={(agencia) => {
+                disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                setAgenciaBovedas(agencia)
+              }}
             />
             <Paginacion
               resumen={`${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, filtradas.length)} de ${filtradas.length} agencias`}
@@ -145,6 +151,7 @@ export function AgenciasPage() {
       </section>
 
       <AgenciaFormDialog modo={formulario} onCerrar={() => setFormulario(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
+      <BovedasAgenciaDialog agencia={agenciaBovedas} puedeEditar={puedeEditar} onCerrar={() => setAgenciaBovedas(null)} onRestaurarFoco={restaurarFoco} />
       <CambiarEstadoAgenciaDialog cambio={cambio} onCerrar={() => setCambio(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
     </div>
   )
@@ -157,9 +164,10 @@ interface TablaAgenciasProps {
   ciudades: readonly { idCiudad: number; nombre: string; provincia: string }[]
   onEditar: (agencia: AgenciaDetalle) => void
   onCambiarEstado: (cambio: CambioEstado) => void
+  onBovedas: (agencia: AgenciaDetalle) => void
 }
 
-function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado }: TablaAgenciasProps) {
+function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas }: TablaAgenciasProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-sm">
@@ -204,6 +212,10 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                 <td className="px-3 py-3">
                   {accion ? (
                     <div className="flex flex-wrap justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={`Configurar bóvedas de ${agencia.codigo}`}>
+                        <Landmark />
+                        Bóvedas
+                      </Button>
                       {puedeEditar && <Button variant="ghost" size="sm" onClick={() => onEditar(agencia)} aria-label={`Editar ${agencia.codigo}`}>
                         <Pencil />
                         Editar

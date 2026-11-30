@@ -104,6 +104,27 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
   await dialogo.getByLabel('Motivo').fill('Apertura')
   await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
+  await expect(dialogo.getByText('Bóveda Mayor activa de la agencia')).toBeVisible()
+  await expect(dialogo.getByText('Bóveda Pulmón activa de la agencia vinculada a la Mayor')).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+  await fila.getByRole('button', { name: 'Configurar bóvedas de SUC-NUEVA' }).click()
+  for (const configuracion of [
+    { tipo: 'Mayor', superior: 'GEN-MTZ · Agencia 001', codigo: 'MAY-NUEVA' },
+    { tipo: 'Menor', superior: 'MAY-NUEVA · Agencia 005', codigo: 'PUL-NUEVA' },
+  ]) {
+    await dialogo.getByLabel('Tipo de bóveda').selectOption(configuracion.tipo)
+    await dialogo.getByLabel('Bóveda superior').selectOption({ label: configuracion.superior })
+    await dialogo.getByLabel('Código').fill(configuracion.codigo)
+    await dialogo.getByLabel('Límite mínimo (USD)').fill('0')
+    await dialogo.getByLabel('Límite máximo (USD)').fill('5000')
+    await dialogo.getByRole('button', { name: 'Registrar bóveda' }).click()
+    await expect(dialogo.getByText(`Bóveda ${configuracion.codigo} registrada.`)).toBeVisible()
+  }
+  await expect(dialogo.getByText('Falta para activar la agencia')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
+  await dialogo.getByLabel('Motivo').fill('Apertura')
+  await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   expect(await (await page.request.get(catalogo)).json()).toContainEqual(expect.objectContaining({ codigo: 'SUC-NUEVA' }))
 })
