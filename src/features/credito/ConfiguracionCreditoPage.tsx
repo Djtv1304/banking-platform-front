@@ -57,6 +57,7 @@ function CampoFila({ campo, valor, cambiar }: {
     {campo.etiqueta}
     {campo.tipo === 'opcion'
       ? <select className={control} value={String(valor ?? '')} onChange={e => cambiar(e.target.value)}>
+          {campo.opcional && <option value="">Sin definir</option>}
           {campo.opciones?.map(o => <option key={o}>{o}</option>)}
         </select>
       : <Input
