@@ -36,7 +36,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/organizacion/entidad', label: 'Datos de la cooperativa', Icon: Building2, profiles: ROUTE_ACCESS.datosCooperativa, roles: ORGANIZACION_ROLES.entidad },
       { to: '/parametros', label: 'Parámetros', Icon: SlidersHorizontal, roles: PARAMETROS_ROLES },
       { to: '/organizacion/agencias', label: 'Agencias', Icon: Building2, profiles: ROUTE_ACCESS.agencias, roles: ORGANIZACION_ROLES.agencias },
-      { to: '/organizacion/directorios', label: 'Directorios de auditoría', Icon: UserSearch, roles: ROLES_MATRIZ_ORGANIZACION, permisoAlternativo: PERMISOS.organizacionExportar },
+      { to: '/organizacion/directorios', label: 'Directorios', Icon: UserSearch, roles: ROLES_MATRIZ_ORGANIZACION, permisoAlternativo: PERMISOS.organizacionExportar },
     ],
   },
   {
@@ -185,7 +185,7 @@ function rolPuedeVer(item: NavItem, roles: readonly string[], pestanas?: Pestana
  */
 export function getVisibleSections(profile: AccessProfile | null, roles: readonly string[], permisos?: readonly string[], pestanas?: PestanasPorRol, accesos?: MeResponse['accesosSecciones'], capacidades: { aprobaciones?: boolean; matriz?: boolean } = {}, autorizacion?: MeResponse['autorizacion']) {
   if (!profile) return []
-  return NAV_SECTIONS.map((section) => ({
+  const visibles = NAV_SECTIONS.map((section) => ({
     ...section,
     items: section.items.filter(
       (item) => {
@@ -201,7 +201,15 @@ export function getVisibleSections(profile: AccessProfile | null, roles: readonl
         )
       },
     ),
-  })).filter((section) => section.items.length > 0)
+  }))
+  const rutas = new Set(visibles.flatMap(seccion => seccion.items.map(item => item.to)))
+  return visibles.map(seccion => ({
+    ...seccion,
+    items: seccion.items.filter(item =>
+      (item.to !== '/organizacion/directorios' || !rutas.has('/organizacion/agencias')) &&
+      (item.to !== '/parametros' || !(rutas.has('/organizacion/agencias') || rutas.has('/organizacion/entidad'))),
+    ),
+  })).filter(seccion => seccion.items.length > 0)
 }
 
 export interface PestanaConfigurable {

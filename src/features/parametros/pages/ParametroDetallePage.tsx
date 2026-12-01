@@ -10,13 +10,13 @@ import { entradaSchema, type Parametro, type ValorParametro } from '@/features/p
 import { hoyEcuador, validarValor } from '@/features/parametros/lib/validacion'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
 import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasParametro'
-import { MODOS_ALCANCE, destinosAlcance, etiquetaAlcance, type AgenciaOpcion, type ModoAlcance } from '@/features/parametros/lib/alcance'
+import { agenciaConsultada, MODOS_ALCANCE, destinosAlcance, etiquetaAlcance, type AgenciaOpcion, type ModoAlcance } from '@/features/parametros/lib/alcance'
 
 export function ParametroDetallePage({ auditoria = false }: { auditoria?: boolean }) {
   const { clave = '' } = useParams()
   const [search] = useSearchParams()
   const usuario = useAuthStore(s => s.user)
-  const agencia = search.get('idAgencia') || usuario?.idAgencia || null
+  const agencia = agenciaConsultada(search, usuario?.idAgencia)
   const cliente = useQueryClient()
   const [formulario, setFormulario] = useState(false)
   const [cancelar, setCancelar] = useState<ValorParametro | null>(null)
@@ -31,7 +31,7 @@ export function ParametroDetallePage({ auditoria = false }: { auditoria?: boolea
   const p = parametro.data
   const puedeEditar = !auditoria && p.puedeEditar && p.estado === 'A'
   return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <Link to={auditoria ? '/organizacion/historial-parametros' : '/parametros'} className="text-sm text-primary underline">Volver a parametros</Link>
+    <Link to={`${auditoria ? '/organizacion/historial-parametros' : '/parametros'}?idAgencia=${encodeURIComponent(agencia ?? '')}`} className="text-sm text-primary underline">Volver a parametros</Link>
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">{p.modulo}</p><h1 className="text-3xl font-bold text-heading">{p.descripcion}</h1><p className="mt-2 text-muted-foreground">{p.clave}</p></div><Button variant="outline" disabled={parametro.isFetching} onClick={() => { setResultados(null); void parametro.refetch() }}>Actualizar</Button>{puedeEditar && <Button onClick={() => { setMensaje(null); setResultados(null); setFormulario(true) }}>Programar valor</Button>}</header>
     {mensaje && <Aviso>{mensaje}</Aviso>}
     {resultados && <ResumenResultados resultados={resultados} agencias={agencias} />}

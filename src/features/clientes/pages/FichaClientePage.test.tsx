@@ -21,6 +21,10 @@ vi.mock('@/features/clientes/components/GestionCliente', () => ({
 }))
 vi.mock('@/features/clientes/components/GestionRiesgo', () => ({ GestionRiesgo: () => <p>seccion-riesgo</p> }))
 vi.mock('@/features/clientes/components/GestionDirecciones', () => ({ GestionDirecciones: () => <p>seccion-direcciones</p> }))
+vi.mock('@/features/clientes/components/ArchivosCliente', () => ({
+  ArchivosCliente: ({ puedeVer, puedeSubir }: { puedeVer: boolean; puedeSubir: boolean }) =>
+    <p>{puedeVer && 'consulta-archivos'} {puedeSubir && 'subida-archivos'}</p>,
+}))
 vi.mock('@/features/clientes/components/FirmantesCliente', () => ({ FirmantesCliente: () => <p>historial-firmantes</p> }))
 vi.mock('@/features/clientes/components/HistorialCliente', () => ({ HistorialCliente: () => null }))
 vi.mock('@/features/clientes/components/IndicadorHabilitacion', () => ({ IndicadorHabilitacion: () => <p>habilitacion</p> }))
@@ -88,5 +92,15 @@ describe('E5-05 · ficha con datos enmascarados por sección', () => {
     expect(html).toContain('seccion-direcciones')
     expect(html).toContain('seccion-riesgo')
     expect(html).toMatch(/role="tab" aria-selected="true"[^>]*>Riesgo<\/button>/)
+  })
+
+  it('respeta los permisos independientes de consulta y carga de archivos', () => {
+    expect(render()).not.toContain('ficha-archivos')
+    h.funciones.push('clientes.archivos.consultar')
+    expect(render()).toContain('consulta-archivos')
+    expect(render()).not.toContain('subida-archivos')
+    h.funciones = ['clientes.consultar', 'clientes.archivos.gestionar']
+    expect(render()).toContain('subida-archivos')
+    expect(render()).not.toContain('consulta-archivos')
   })
 })

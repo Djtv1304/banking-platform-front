@@ -1,6 +1,7 @@
-import { usePuedeFuncion } from '@/features/auth'
+import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
-import { Pencil, Plus, Power } from 'lucide-react'
+import { Link } from 'react-router'
+import { Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, Input, Label, Paginacion } from '@/shared/ui'
@@ -10,13 +11,21 @@ import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contra
 import { useAgenciasAdmin } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import { mensajeErrorAgencia } from '@/features/organizacion/lib/agencia-form'
 import { AgenciaFormDialog, type ModoAgencia } from '@/features/organizacion/components/AgenciaFormDialog'
+import { BovedasAgenciaDialog } from '@/features/organizacion/components/BovedasAgenciaDialog'
 import { CambiarEstadoAgenciaDialog, type CambioEstado } from '@/features/organizacion/components/CambiarEstadoAgenciaDialog'
 import { EstadoAgenciaBadge } from '@/features/organizacion/components/EstadoAgenciaBadge'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
+import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
+import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { accionEstado, ETIQUETA_ESTADO } from '@/features/organizacion/lib/agencias'
 
 const TAMANO_PAGINA = 10
 export function AgenciasPage() {
+  const roles = useAuthStore(state => state.user?.roles) ?? []
+  const permisos = usePermisos()
+  const verDirectorios = hasAnyRole(roles, ROLES_MATRIZ_ORGANIZACION) ||
+    hasPermission(permisos, PERMISOS.organizacionExportar)
+
   const puedeCrear = usePuedeFuncion('agencias.crear', true)
   const puedeEditar = usePuedeFuncion('agencias.editar', true)
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', true)
@@ -32,6 +41,7 @@ export function AgenciasPage() {
     objetivo?.focus()
   }
   const [formulario, setFormulario] = useState<ModoAgencia | null>(null)
+  const [agenciaBovedas, setAgenciaBovedas] = useState<AgenciaDetalle | null>(null)
   const [cambio, setCambio] = useState<CambioEstado | null>(null)
   const [confirmacion, setConfirmacion] = useState<string | number | null>(null)
 
@@ -65,7 +75,7 @@ export function AgenciasPage() {
     if (agencias.data.length === 0) return <Aviso>Todavía no hay agencias registradas.</Aviso>
     const busqueda = filtro.trim().toUpperCase()
     const filtradas = agencias.data.filter((agencia) =>
-      (!estado || agencia.estado === estado) &&
+      (agencia.estado === 'A' || agencia.estado === 'I') && (!estado || agencia.estado === estado) &&
       (agencia.codigo.toUpperCase().includes(busqueda) || agencia.idAgencia.includes(busqueda)),
     )
     const totalPaginas = Math.max(1, Math.ceil(filtradas.length / TAMANO_PAGINA))
@@ -83,7 +93,7 @@ export function AgenciasPage() {
             <Label htmlFor="filtro-estado-agencia">Estado</Label>
             <select id="filtro-estado-agencia" className="block h-9 rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" value={estado} onChange={(event) => { setEstado(event.target.value); setPagina(1) }}>
               <option value="">Todos</option>
-              {Object.entries(ETIQUETA_ESTADO).map(([valor, etiqueta]) => <option key={valor} value={valor}>{etiqueta}</option>)}
+              {(['A', 'I'] as const).map(valor => <option key={valor} value={valor}>{ETIQUETA_ESTADO[valor]}</option>)}
             </select>
           </div>
           <ExportarCsvButton ruta="/api/v1/organizacion/agencias" parametros={{ ...(estado ? { estado } : {}), ...(busqueda ? { q: busqueda } : {}) }} archivo="agencias.csv" />
@@ -97,6 +107,10 @@ export function AgenciasPage() {
               puedeEstado={puedeEstado}
               onEditar={(agencia) => abrirFormulario({ tipo: 'editar', agencia })}
               onCambiarEstado={abrirCambio}
+              onBovedas={(agencia) => {
+                disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                setAgenciaBovedas(agencia)
+              }}
             />
             <Paginacion
               resumen={`${inicio + 1}–${Math.min(inicio + TAMANO_PAGINA, filtradas.length)} de ${filtradas.length} agencias`}
@@ -120,10 +134,14 @@ export function AgenciasPage() {
             Matriz y sucursales de la cooperativa. Crea agencias, corrige sus datos o cambia su estado.
           </p>
         </div>
-        {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
+        <div className="flex flex-wrap gap-2">
+          {hasAnyRole(roles, PARAMETROS_ROLES) && <Button asChild variant="outline"><Link to="/parametros">Parámetros</Link></Button>}
+          {verDirectorios && <Button asChild variant="outline"><Link to="/organizacion/directorios">Directorios</Link></Button>}
+          {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
           <Plus />
           Nueva agencia
-        </Button>}
+          </Button>}
+        </div>
       </header>
 
       {typeof confirmacion === 'number' ? <AvisoRequiereAprobacion idSolicitud={confirmacion} /> : confirmacion && <Aviso>{confirmacion}</Aviso>}
@@ -133,6 +151,7 @@ export function AgenciasPage() {
       </section>
 
       <AgenciaFormDialog modo={formulario} onCerrar={() => setFormulario(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
+      <BovedasAgenciaDialog agencia={agenciaBovedas} puedeEditar={puedeEditar} onCerrar={() => setAgenciaBovedas(null)} onRestaurarFoco={restaurarFoco} />
       <CambiarEstadoAgenciaDialog cambio={cambio} onCerrar={() => setCambio(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
     </div>
   )
@@ -145,9 +164,10 @@ interface TablaAgenciasProps {
   ciudades: readonly { idCiudad: number; nombre: string; provincia: string }[]
   onEditar: (agencia: AgenciaDetalle) => void
   onCambiarEstado: (cambio: CambioEstado) => void
+  onBovedas: (agencia: AgenciaDetalle) => void
 }
 
-function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado }: TablaAgenciasProps) {
+function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas }: TablaAgenciasProps) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] text-left text-sm">
@@ -190,9 +210,12 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                   <EstadoAgenciaBadge estado={agencia.estado} />
                 </td>
                 <td className="px-3 py-3">
-                  {/* Una agencia cerrada no tiene acciones: la API no la gestiona */}
                   {accion ? (
-                    <div className="flex justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={`Configurar bóvedas de ${agencia.codigo}`}>
+                        <Landmark />
+                        Bóvedas
+                      </Button>
                       {puedeEditar && <Button variant="ghost" size="sm" onClick={() => onEditar(agencia)} aria-label={`Editar ${agencia.codigo}`}>
                         <Pencil />
                         Editar
@@ -206,6 +229,12 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                         <Power />
                         {accion === 'desactivar' ? 'Desactivar' : 'Activar'}
                       </Button>}
+                      {puedeEstado && agencia.estado === 'I' && agencia.tipoAgencia === 'Sucursal' && (
+                        <Button variant="destructive" size="sm" onClick={() => onCambiarEstado({ agencia, accion: 'eliminar' })} aria-label={`Eliminar ${agencia.codigo}`}>
+                          <Trash2 />
+                          Eliminar
+                        </Button>
+                      )}
                     </div>
                   ) : (
                     <span className="block text-right text-xs text-muted-foreground">Sin acciones</span>

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { ApiError, apiClient } from '@/shared/api'
 import { solicitudSchema } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { CONTABILIDAD_ENDPOINTS, cuentaContableSchema } from '@/features/contabilidad/api/contabilidad.contract'
+import { filtrarCuentasImputablesOrdinarias } from '@/features/contabilidad/lib/cuenta-contable'
 
 const base = '/api/v1/contabilidad'
 const lado = z.enum(['DEBITO', 'CREDITO'])
@@ -66,8 +67,7 @@ export async function consultarCatalogosPlantillas(signal?: AbortSignal) {
 export async function consultarAuxiliares(signal?: AbortSignal) {
   const { data } = await apiClient.get(CONTABILIDAD_ENDPOINTS.cuentas, { signal })
   const cuentas = cuentaContableSchema.array().parse(data)
-  const superiores = new Set(cuentas.map(cuenta => cuenta.idCuentaSuperior))
-  return cuentas.filter(cuenta => cuenta.estado === 'Activo' && cuenta.esImputable && !superiores.has(cuenta.idCuentaContable))
+  return filtrarCuentasImputablesOrdinarias(cuentas)
 }
 
 export async function consultarSolicitudPlantilla(idPlantilla: number, signal?: AbortSignal) {

@@ -3,7 +3,7 @@ import type { Plugin } from 'vite'
 
 import { sanitizeReturnTo } from '../src/features/auth/lib/return-to.ts'
 
-import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate } from '../src/features/organizacion/api/agencias.contract.ts'
+import type { AgenciaCreate, AgenciaDetalle, AgenciaEstadoUpdate, AgenciaUpdate, AltaBovedaAgencia } from '../src/features/organizacion/api/agencias.contract.ts'
 import type { DetalleSolicitud } from '../src/features/aprobaciones/api/aprobaciones.contract.ts'
 
 const API = '/api/v1'
@@ -39,6 +39,20 @@ export function agenciasSimuladas(): Plugin {
     crearFicha('004', { codigo: 'SUC-SUR', tipoAgencia: 'Sucursal', idCiudad: 17 }),
   ]
   const solicitudes: DetalleSolicitud[] = []
+  const bovedas = [{
+    idBoveda: 1, idAgencia: '001', tipoBoveda: 'General' as AltaBovedaAgencia['tipoBoveda'],
+    codigoBoveda: 'GEN-MTZ', idBovedaSuperior: null as number | null, estado: 'A',
+  }]
+
+  function bloqueosBovedas(id: string) {
+    const mayores = bovedas.filter(b => b.idAgencia === id && b.tipoBoveda === 'Mayor' && b.estado === 'A')
+    const hayPulmon = bovedas.some(p => p.idAgencia === id && p.tipoBoveda === 'Menor' && p.estado === 'A'
+      && mayores.some(m => m.idBoveda === p.idBovedaSuperior))
+    return [
+      ...(mayores.length ? [] : ['Bóveda Mayor activa de la agencia']),
+      ...(hayPulmon ? [] : ['Bóveda Pulmón activa de la agencia vinculada a la Mayor']),
+    ]
+  }
 
   function vista(s: DetalleSolicitud, usuario: Usuario): DetalleSolicitud {
     const propia = s.solicitante.sujeto === USUARIOS[usuario].sujeto
@@ -102,13 +116,19 @@ export function agenciasSimuladas(): Plugin {
         })))
 
         try {
+          if (ruta === API + '/seguridad/directorio-agencias' && req.method === 'GET') {
+            if (!admin) return problema(403, 'SIN_PERMISO', 'No tienes acceso al directorio.')
+            const filtro = url.searchParams.get('q')?.toUpperCase() ?? ''
+            return responder(200, agencias.filter(agencia => agencia.codigo.includes(filtro) || agencia.idAgencia.includes(filtro)))
+          }
           if (ruta === AGENCIAS || ruta.startsWith(AGENCIAS + '/')) {
             if (!admin) return problema(403, 'SIN_PERMISO', 'No tienes permiso para administrar agencias.')
             const [, id, recurso] = ruta.slice(AGENCIAS.length).split('/')
             const agencia = agencias.find((item) => item.idAgencia === id)
 
             if (req.method === 'GET' && !id) return responder(200, agencias.filter((item) =>
-              !url.searchParams.has('estado') || item.estado === url.searchParams.get('estado')))
+              (item.estado === 'A' || item.estado === 'I') &&
+              (!url.searchParams.has('estado') || item.estado === url.searchParams.get('estado'))))
             if (req.method === 'POST' && !id) {
               const body = await leerJson<AgenciaCreate>(req)
               if (agencias.some((item) => item.codigo === body.codigo)) return problema(409, 'CODIGO_DUPLICADO', 'Ya existe ese código.')
@@ -118,6 +138,25 @@ export function agenciasSimuladas(): Plugin {
             }
             if (!agencia) return problema(404, 'AGENCIA_NO_ENCONTRADA', 'No existe la agencia.')
             if (req.method === 'GET' && !recurso) return responder(200, agencia)
+            if (req.method === 'GET' && recurso === 'bovedas') return responder(200, {
+              bovedas: bovedas.filter(b => b.idAgencia === id),
+              superioresMayor: bovedas.filter(b => b.tipoBoveda === 'General' && b.estado === 'A'),
+              bloqueosActivacion: bloqueosBovedas(id),
+            })
+            if (req.method === 'POST' && recurso === 'bovedas') {
+              const alta = await leerJson<AltaBovedaAgencia>(req)
+              const creada = { ...alta, idBoveda: bovedas.length + 1, idAgencia: id, idBovedaSuperior: alta.idBovedaSuperior ?? null, estado: 'A' }
+              bovedas.push(creada)
+              return responder(201, creada)
+            }
+            if (req.method === 'POST' && recurso === 'restauracion') {
+              const { motivo } = await leerJson<{ motivo: string }>(req)
+              if (!motivo?.trim()) return problema(400, 'DATOS_INVALIDOS', 'Indica el motivo.')
+              if (agencia.estado !== 'E') return problema(409, 'AGENCIA_NO_ELIMINADA', 'Solo se restaura una agencia eliminada.')
+              agencia.estado = 'I'
+              return responder(200, { idAgencia: id, estado: agencia.estado })
+            }
+            if (agencia.estado === 'E') return problema(409, 'AGENCIA_ELIMINADA', 'Restaura la agencia antes de cambiarla.')
             if (req.method === 'PATCH' && !recurso) {
               const body = await leerJson<AgenciaUpdate>(req)
               if (agencias.some((item) => item !== agencia && item.codigo === body.codigo)) return problema(409, 'CODIGO_DUPLICADO', 'Ya existe ese código.')
@@ -125,8 +164,14 @@ export function agenciasSimuladas(): Plugin {
               return responder(200, agencia)
             }
             if (req.method === 'PATCH' && recurso === 'estado') {
-              const body = await leerJson<{ estado: 'A' | 'I'; motivo: string }>(req)
+              const body = await leerJson<AgenciaEstadoUpdate>(req)
+              if (body.estado === 'E') {
+                if (body.confirmacion !== 'ELIMINAR' || !body.motivo?.trim()) return problema(400, 'DATOS_INVALIDOS', 'Indica el motivo y escribe ELIMINAR.')
+                if (agencia.estado !== 'I') return problema(409, 'AGENCIA_DEBE_ESTAR_INACTIVA', 'Solo se puede eliminar una agencia inactiva.')
+              }
               if (body.estado === 'A') {
+                const bloqueos = bloqueosBovedas(id)
+                if (bloqueos.length) return problema(409, 'AGENCIA_SIN_BOVEDAS', 'Configure las bóvedas requeridas antes de activar la agencia.', { bloqueos })
                 agencia.estado = 'A'
                 return responder(200, { idAgencia: id, estado: agencia.estado })
               }
@@ -144,7 +189,7 @@ export function agenciasSimuladas(): Plugin {
                 idObjetivo: id, idAgencia: id, estado: 'Pendiente', fechaSolicitud, solicitante: usuario,
                 resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
                 puedeAprobar: false, puedeRechazar: false, puedeCancelar: true,
-                antes: { ...agencia }, despues: { ...agencia, estado: 'I' },
+                antes: { ...agencia }, despues: { ...agencia, estado: body.estado },
                 eventos: [{ estadoAnterior: null, estadoNuevo: 'Pendiente', responsable: usuario, comentario: body.motivo, fechaEvento: fechaSolicitud }],
               })
               return responder(202, { idSolicitud, estado: 'Pendiente', requiereAprobacion: true })
@@ -174,7 +219,11 @@ export function agenciasSimuladas(): Plugin {
               const { comentario } = await leerJson<{ comentario: string }>(req)
               if (s.estado !== 'Pendiente') return problema(409, 'SOLICITUD_NO_PENDIENTE', 'La solicitud ya fue resuelta.')
               const agencia = agencias.find((item) => item.idAgencia === s.idObjetivo)
-              if (accion === 'aprobar' && agencia) agencia.estado = 'I'
+              const destino = s.despues?.estado
+              if (accion === 'aprobar' && agencia && (destino === 'I' || destino === 'E')) {
+                if (agencia.estado !== s.antes?.estado) return problema(409, 'SOLICITUD_DESACTUALIZADA', 'La agencia cambió de estado.')
+                agencia.estado = destino
+              }
               s.estado = accion === 'aprobar' ? 'Ejecutada' : accion === 'rechazar' ? 'Rechazada' : 'Cancelada'
               s.resolutor = usuario
               s.comentario = comentario

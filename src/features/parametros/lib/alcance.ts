@@ -42,3 +42,8 @@ export function etiquetaAlcance(idAgencia: string | null, agencias: AgenciaOpcio
   if (!a) return `Agencia ${idAgencia}`
   return `Agencia ${a.codigo} (${a.idAgencia})${a.esMatriz ? ' · Matriz' : ''}`
 }
+
+
+export function agenciaConsultada(busqueda: URLSearchParams, agenciaOperativa?: string | null) {
+  return (busqueda.get('idAgencia') ?? agenciaOperativa) || null
+}
