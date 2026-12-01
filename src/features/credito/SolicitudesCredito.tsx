@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useProductos } from '@/features/catalogos'
+import { ConfirmacionCredito, PlanesCredito } from '@/features/credito/DecisionCredito'
 import { GestionGarantes, OpcionesGarantes } from '@/features/credito/Garantes'
 import { useGarantes } from '@/features/credito/garantes.api'
 import { buscarCuentas } from '@/features/cuenta/api/cuentas.api'
@@ -149,6 +150,10 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
           {s.numeroSolicitud} <Badge variant="secondary">{s.estado}</Badge>
         </Button>)}
         {seleccionada && <>
+          {seleccionada.estado === 'REVISION_MANUAL' &&
+            <ConfirmacionCredito key={seleccionada.idSolicitud} id={seleccionada.idSolicitud}
+              alConfirmar={() => { void cache.invalidateQueries({ queryKey: clave }) }} />}
+          {seleccionada.estado === 'APROBADA' && <PlanesCredito id={seleccionada.idSolicitud} />}
           {['REGISTRADA', 'REVISION_MANUAL', 'APROBADA'].includes(seleccionada.estado) &&
             <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
               e.preventDefault()

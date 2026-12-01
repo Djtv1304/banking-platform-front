@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
+import { useAuthStore } from '@/features/auth'
+import { DecisionCredito } from '@/features/credito/DecisionCredito'
 import { apiClient } from '@/shared/api'
 import { Button } from '@/shared/ui'
 
@@ -36,6 +38,7 @@ const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'US
 const importe = (valor: Importe | null) => valor === null ? 'Sin dato' : moneda.format(valor)
 
 export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
+  const autorizado = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
   const [pagina, cambiarPagina] = useState(1)
   const [seleccion, seleccionar] = useState<number>()
   const solicitudes = useQuery({
@@ -82,7 +85,10 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
         <div className="grid gap-4 rounded-md border p-4">
           {expediente.isPending && <p role="status">Cargando expediente...</p>}
           {expediente.isError && <p role="alert">El expediente no está disponible.</p>}
-          {expediente.data && <DatosExpediente datos={expediente.data} />}
+          {expediente.data && <>
+            <DatosExpediente datos={expediente.data} />
+            {autorizado && <DecisionCredito key={seleccion} id={seleccion} />}
+          </>}
         </div>
       )}
     </section>
