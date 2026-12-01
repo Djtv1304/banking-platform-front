@@ -11,6 +11,8 @@ const tutorSchema = z.object({
   respaldoAlta: z.string().nullable(),
   tipoRespaldoFin: z.string().nullable(),
   respaldoFin: z.string().nullable(),
+  idArchivoSoporteAlta: z.number().int().positive().nullish(),
+  idArchivoSoporteFin: z.number().int().positive().nullish(),
   creadoPor: z.number().nullable(),
   fechaCreacion: z.string(),
   finalizadoPor: z.number().nullable(),
@@ -28,6 +30,7 @@ export type AltaTutor = {
   tipoRespaldo: string
   referenciaRespaldo: string
   revisionCorreoTutor?: string
+  idArchivoSoporteAlta?: number
 }
 
 const ruta = (id: number) => `${CLIENTES_ENDPOINTS.detalle(id)}/relaciones/tutor`
@@ -37,11 +40,11 @@ export async function consultarTutor(id: number, signal?: AbortSignal) {
   return historialSchema.parse(data)
 }
 
-export async function guardarTutor(id: number, datos: AltaTutor, anterior: number | null) {
+export async function guardarTutor(id: number, datos: AltaTutor, anterior: number | null, idArchivoSoporteFin?: number) {
   if (anterior === null) {
     await apiClient.post(ruta(id), datos)
   } else {
-    await apiClient.post(`${ruta(id)}/relevo`, { ...datos, idRelacionAnterior: anterior })
+    await apiClient.post(`${ruta(id)}/relevo`, { ...datos, idRelacionAnterior: anterior, ...(idArchivoSoporteFin ? { idArchivoSoporteFin } : {}) })
   }
 }
 
