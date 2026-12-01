@@ -7,6 +7,7 @@ import { ArrowLeft, CircleAlert, LoaderCircle, Pencil, UserRoundX } from 'lucide
 
 import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
+import { ArchivosCliente } from '@/features/clientes/components/ArchivosCliente'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
 import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor'
@@ -123,15 +124,18 @@ function ClienteNoEncontrado() {
 function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes: boolean }) {
   const ubicacion = useLocation()
   const navegar = useNavigate()
-  const gestion = usePuedeFuncion('clientes.direcciones.gestionar', puedeGestionarDirecciones(usePermisos()))
+  const permisos = usePermisos()
+  const gestion = usePuedeFuncion('clientes.direcciones.gestionar', puedeGestionarDirecciones(permisos))
   const verDirecciones = usePuedeFuncion('clientes.direcciones.consultar', gestion)
   const roles = useAuthStore((estado) => estado.user?.roles)
+  const verRiesgo = usePuedeFuncion('clientes.riesgo.consultar', accesoRiesgo(roles ?? [], permisos).historial)
+  const verArchivos = usePuedeFuncion('clientes.archivos.consultar', permisos.includes('clientesArchivosConsultar'))
+  const subirArchivos = usePuedeFuncion('clientes.archivos.gestionar', permisos.includes('clientesArchivosGestionar'))
+  const mostrarArchivos = cliente.estado !== 'Eliminado' && (verArchivos || subirArchivos)
   const editarDocumentos = usePuedeFuncion('clientes.editar', gestion)
   const verDocumentos = usePuedeFuncion(
     'clientes.consultar', (roles ?? []).some((rol) => ['ASESOR', 'CAJERO', 'SUPERVISOR', 'ADMIN'].includes(rol.toUpperCase())),
   )
-
-  const verRiesgo = usePuedeFuncion('clientes.riesgo.consultar', accesoRiesgo(roles ?? [], usePermisos()).historial)
   // Mismos roles que GET /clientes/{id}/habilitacion: el cajero no la consulta (ficha reducida).
   const verHabilitacion = (roles ?? []).some((rol) => ROLES_HABILITACION.includes(rol.trim().toUpperCase()))
   const verBuro = (roles ?? []).some((rol) => ROLES_BURO.includes(rol.trim().toUpperCase()))
@@ -160,6 +164,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     ...(verBuro ? [{ id: 'ficha-buro', titulo: 'Buró de crédito' }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: 'Relacionados' }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: 'Direcciones' }] : []),
+    ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: 'Archivos' }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: 'Riesgo' }] : []),
     ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: 'Situación financiera' }] : []),
     ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: 'Productos' }] : []),
@@ -270,6 +275,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       {verSituacion && (
         <Seccion id="ficha-situacion-financiera" titulo="Situación financiera" conservar={false}>
           <SituacionFinanciera key={id} id={id} editable={editarSituacion} />
+        </Seccion>
+      )}
+
+      {mostrarArchivos && (
+        <Seccion id="ficha-archivos" titulo="Archivos">
+          <ArchivosCliente key={`${id}-${verArchivos}-${subirArchivos}`} idCliente={id}
+            puedeVer={verArchivos} puedeSubir={subirArchivos} />
         </Seccion>
       )}
 
