@@ -17,7 +17,7 @@ type Expediente = {
   monto: Importe
   plazoMeses: number
   cuotaReferencial: Importe
-  capacidadEvaluada: Importe
+  capacidadEvaluada: Importe | null
   nivelRequerido: number
   ingresoMensual: Importe | null
   gastoMensual: Importe | null
