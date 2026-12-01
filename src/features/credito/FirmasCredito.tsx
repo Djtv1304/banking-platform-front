@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
@@ -15,6 +15,13 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
     queryFn: async ({ signal }) => (await apiClient.get<Firma[]>(url, { signal })).data,
     gcTime: 0,
   })
+  const requisitos = useQuery({
+    queryKey: ['creditos', 'requisitos-desembolso', id],
+    queryFn: async ({ signal }) => (await apiClient.get<{ codigo: string; estado: string }[]>(
+      '/api/v1/creditos/solicitudes/' + id + '/requisitos-desembolso', { signal },
+    )).data,
+    gcTime: 0,
+  })
   const registrar = useMutation({
     mutationFn: async (formulario: FormData) => {
       const tipo = formulario.get('tipo') === 'CONTRATO' ? 'CONTRATO' : 'PAGARE'
@@ -29,7 +36,12 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
         await apiClient.post(destino + '/pdf', archivo, { headers: { 'Content-Type': 'application/pdf' } })
       }
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: clave }),
+    onSuccess: async () => {
+      await Promise.all([
+        cache.invalidateQueries({ queryKey: clave }),
+        cache.invalidateQueries({ queryKey: ['creditos', 'requisitos-desembolso', id] }),
+      ])
+    },
   })
   return <section className="grid gap-2">
     <h4 className="font-semibold">Documentos firmados</h4>
@@ -55,5 +67,10 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
     </form>
     {registrar.isError && <p role="alert">{registrar.error.message}</p>}
     {registrar.isSuccess && <p role="status">Firma registrada.</p>}
+    <h4 className="font-semibold">Requisitos de desembolso</h4>
+    {requisitos.isError && <p role="alert">No se pudieron verificar los requisitos.</p>}
+    <ul className="list-disc pl-5">{requisitos.data?.map(requisito =>
+      <li key={requisito.codigo}>{requisito.codigo.replaceAll('_', ' ')} ? {requisito.estado.replaceAll('_', ' ')}</li>,
+    )}</ul>
   </section>
 }
