@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useProductos } from '@/features/catalogos'
+import { GestionGarantes, OpcionesGarantes } from '@/features/credito/Garantes'
+import { useGarantes } from '@/features/credito/garantes.api'
 import { buscarCuentas } from '@/features/cuenta/api/cuentas.api'
 import { apiClient } from '@/shared/api'
 import { Badge, Button, Input } from '@/shared/ui'
@@ -34,6 +36,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
   const cache = useQueryClient()
   const clave = ['creditos', 'solicitudes', idCliente] as const
   const catalogo = useProductos('Credito', undefined, idCliente)
+  const garantes = useGarantes()
   const subproductos = catalogo.data.flatMap(p => p.subproductos.map(s => ({ ...s, idTipoCredito: p.idTipoCredito })))
   const cuentas = useQuery({
     queryKey: ['creditos', 'cuentas-destino', idCliente],
@@ -74,6 +77,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
       const { data } = await apiClient.post<Solicitud>(base, {
         ...condiciones, idCliente,
         idCuentaDestino: Number(formulario.get('cuenta')),
+        idGarante: Number(formulario.get('garante')) || null,
         proposito: formulario.get('proposito'),
         consienteConsultaBuro: formulario.has('consentimiento'),
         declaraLicitudFondos: formulario.has('licitud'),
@@ -87,6 +91,9 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
       apiClient.post(`${base}/${seleccion}/desistimiento`, { motivo }),
     onSuccess: () => cache.invalidateQueries({ queryKey: clave }),
   })
+  const vincular = useMutation({
+    mutationFn: (idGarante: number) => apiClient.post(`${base}/${seleccion}/garantes`, { idGarante }),
+  })
   const seleccionada = solicitudes.data?.find(s => s.idSolicitud === seleccion)
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -96,6 +103,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
 
   return (
     <div className="grid gap-6">
+      <GestionGarantes idCliente={idCliente} />
       <form className="grid gap-3" onSubmit={enviar} onChange={() => { setPlan(undefined); operacion.reset() }}>
         <label>Subproducto <select className="w-full rounded-md border p-2" name="subproducto" required>
           <option value="">Selecciona un subproducto</option>
@@ -113,6 +121,10 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
           )}
         </select></label>
         <label>Propósito <Input name="proposito" maxLength={150} required /></label>
+        <label>Garante, si corresponde <select name="garante" className="w-full rounded-md border p-2">
+          <OpcionesGarantes garantes={garantes.data ?? []} />
+        </select></label>
+        {garantes.error && <p role="alert">{garantes.error.message}</p>}
         <label><input type="checkbox" name="consentimiento" required /> Confirmo el consentimiento para consultar el buró</label>
         <label><input type="checkbox" name="licitud" required /> El titular declara la licitud de los fondos</label>
         <div className="flex flex-wrap gap-2">
@@ -137,6 +149,18 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
           {s.numeroSolicitud} <Badge variant="secondary">{s.estado}</Badge>
         </Button>)}
         {seleccionada && <>
+          {['REGISTRADA', 'REVISION_MANUAL', 'APROBADA'].includes(seleccionada.estado) &&
+            <form className="flex flex-wrap items-end gap-2" onSubmit={e => {
+              e.preventDefault()
+              vincular.mutate(Number(new FormData(e.currentTarget).get('garante')))
+            }}>
+              <label>Vincular garante <select name="garante" required className="block rounded-md border p-2">
+                <OpcionesGarantes garantes={garantes.data ?? []} />
+              </select></label>
+              <Button type="submit" disabled={vincular.isPending}>Vincular</Button>
+              {vincular.error && <p role="alert">{vincular.error.message}</p>}
+              {vincular.isSuccess && <p role="status">Garante vinculado.</p>}
+            </form>}
           <h4 className="font-semibold">Historial de {seleccionada.numeroSolicitud}</h4>
           {historial.error && <p role="alert">{historial.error.message}</p>}
           <ul className="list-inside list-disc">{historial.data?.map((c, i) => <li key={`${c.fechaHora}-${i}`}>
