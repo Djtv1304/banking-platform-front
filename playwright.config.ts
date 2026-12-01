@@ -17,7 +17,7 @@ const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? '**/situacion-financiera.spec.ts' : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testMatch: archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
   testIgnore: archivosSimulados || cuentasSimuladas || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts', '**/clientes-archivos.spec.ts'],
   fullyParallel: false,
   workers: 1,
