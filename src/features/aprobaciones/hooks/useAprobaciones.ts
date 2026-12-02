@@ -43,6 +43,7 @@ export function useResolverAprobacion(id: number, operacion?: string) {
     if (resultado?.estado === 'Ejecutada' || (error && accion === 'aprobar')) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['organizacion', 'agencias'] }),
+        client.invalidateQueries({ queryKey: ['organizacion', 'directorios'] }),
         client.invalidateQueries({ queryKey: ['catalogos', 'agencias'] }),
       ])
     }

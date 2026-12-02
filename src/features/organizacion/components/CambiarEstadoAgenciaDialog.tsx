@@ -19,14 +19,14 @@ import { CampoAgencia, inputClassName } from '@/features/organizacion/components
 import { useCambiarEstadoAgencia } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import {
   mensajeErrorAgencia,
-  motivoFormSchema,
+  cambioEstadoAgenciaFormSchema,
   type MotivoFormData,
   type MotivoFormInput,
 } from '@/features/organizacion/lib/agencia-form'
 import { a11yCampo, type AccionEstado } from '@/features/organizacion/lib/agencias'
 
 export interface CambioEstado {
-  agencia: AgenciaDetalle
+  agencia: Pick<AgenciaDetalle, 'idAgencia' | 'codigo'>
   accion: AccionEstado
 }
 
@@ -51,6 +51,18 @@ const TEXTOS: Record<AccionEstado, { titulo: string; descripcion: string; boton:
     descripcion: 'Vuelve a estar disponible para operar.',
     boton: 'Activar',
     hecho: 'Activamos',
+  },
+  eliminar: {
+    titulo: 'Eliminar agencia',
+    descripcion: 'Otra persona debe aprobar la solicitud. Podrás restaurar la agencia desde Directorios.',
+    boton: 'Solicitar eliminación',
+    hecho: 'Eliminamos',
+  },
+  restaurar: {
+    titulo: 'Restaurar agencia',
+    descripcion: 'La agencia volverá a estar inactiva. Podrás activarla desde Agencias.',
+    boton: 'Restaurar',
+    hecho: 'Restauramos',
   },
 }
 
@@ -90,16 +102,23 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<MotivoFormInput, unknown, MotivoFormData>({
-    resolver: zodResolver(motivoFormSchema),
-    defaultValues: { motivo: '' },
+  } = useForm<MotivoFormInput & { confirmacion: string }, unknown, MotivoFormData & { confirmacion: string }>({
+    resolver: zodResolver(cambioEstadoAgenciaFormSchema(accion)),
+    defaultValues: { motivo: '', confirmacion: '' },
   })
 
-  const guardar = ({ motivo }: MotivoFormData) =>
+  const guardar = ({ motivo }: MotivoFormData) => {
+    const cuerpos = {
+      desactivar: { estado: 'I', motivo },
+      activar: { estado: 'A', motivo },
+      eliminar: { estado: 'E', motivo, confirmacion: 'ELIMINAR' },
+      restaurar: { restaurar: true, motivo },
+    } as const
     actualizar.mutate(
-      { idAgencia: agencia.idAgencia, body: { estado: accion === 'desactivar' ? 'I' : 'A', motivo } },
+      { idAgencia: agencia.idAgencia, body: cuerpos[accion] },
       { onSuccess: (resultado) => onGuardado('idSolicitud' in resultado ? resultado.idSolicitud : `${textos.hecho} la agencia ${agencia.codigo}.`) },
     )
+  }
 
   const errorApi = actualizar.isError ? toApiError(actualizar.error) : null
   const ayuda = 'Queda registrado en la auditoría.'
@@ -118,11 +137,25 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
         />
       </CampoAgencia>
 
+      {accion === 'eliminar' && (
+        <CampoAgencia id="agencia-confirmar-eliminacion" label="Escribe ELIMINAR para confirmar" error={errors.confirmacion?.message}>
+          <Input
+            id="agencia-confirmar-eliminacion"
+            autoComplete="off"
+            spellCheck={false}
+            readOnly={actualizar.isPending}
+            className={inputClassName}
+            {...a11yCampo('agencia-confirmar-eliminacion', errors.confirmacion?.message)}
+            {...register('confirmacion')}
+          />
+        </CampoAgencia>
+      )}
+
       {errorApi && (
         <Aviso tono="error">
           {errorApi.bloqueos.length > 0 ? (
             <>
-              <p>La desactivación está bloqueada por estos recursos u operaciones:</p>
+              <p>Estos recursos u operaciones bloquean el cambio de estado.</p>
               <ul className="list-disc pl-5">
                 {errorApi.bloqueos.map((bloqueo) => <li key={bloqueo}>{bloqueo}</li>)}
               </ul>
@@ -138,7 +171,7 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
         <Button
           type="submit"
           size="lg"
-          variant={accion === 'desactivar' ? 'destructive' : 'default'}
+          variant={accion === 'desactivar' || accion === 'eliminar' ? 'destructive' : 'default'}
           disabled={actualizar.isPending}
           className="rounded-lg px-4 font-semibold"
         >

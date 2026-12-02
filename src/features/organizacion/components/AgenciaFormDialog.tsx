@@ -12,6 +12,7 @@ import { useActualizarAgencia, useAgenciaDetalle, useAgenciasAdmin, useCrearAgen
 import {
   campoDelError,
   esquemaTipoAgencia,
+  MAX_LONGITUD_CODIGO_AGENCIA,
   soloPermitirSucursal,
   mensajeErrorAgencia,
   payloadCrear,
@@ -23,7 +24,7 @@ import {
 } from '@/features/organizacion/lib/agencia-form'
 import { a11yCampo } from '@/features/organizacion/lib/agencias'
 
-const AYUDA_CODIGO = 'Hasta 10 letras, números o guiones.'
+const AYUDA_CODIGO = `Hasta ${MAX_LONGITUD_CODIGO_AGENCIA} letras, números o guiones.`
 
 export type ModoAgencia = { tipo: 'crear' } | { tipo: 'editar'; agencia: AgenciaDetalle }
 
@@ -178,7 +179,7 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
           <Input
             id="agencia-codigo"
             autoComplete="off"
-            maxLength={10}
+            maxLength={MAX_LONGITUD_CODIGO_AGENCIA}
             className={`${inputClassName} uppercase`}
             {...a11yCampo('agencia-codigo', errors.codigo?.message, AYUDA_CODIGO)}
             {...register('codigo')}

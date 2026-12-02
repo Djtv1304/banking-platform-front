@@ -34,7 +34,7 @@ export function AsientosPage() {
   const [page, setPage] = useState(1)
   const [seleccionado, setSeleccionado] = useState<number | null>(null)
   const roles = useAuthStore(s => s.user?.roles)
-  const puedeRegistrar = usePuedeFuncion('contabilidad.asientos.crear', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.asientosManuales))
+  const puedeRegistrar = usePuedeFuncion('contabilidad.asientos.registrar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.asientosManuales))
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const bloquearAgencia = !contexto.data?.alcanceGlobal && !contexto.data?.accesoTodasAgencias
   const agenciaFija = bloquearAgencia ? contexto.data?.idAgencia ?? '' : undefined
