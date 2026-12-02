@@ -29,7 +29,7 @@ import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/fe
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
+import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
 import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
@@ -156,9 +156,12 @@ export const router = createBrowserRouter([
                 ],
               },
               {
-                // E4-02: libro mayor (CON08Mayor), también el SUPERVISOR
+                // E4-02: libro mayor (CON08Mayor) y balance (CON09Balance), también el SUPERVISOR
                 element: <RequireRoles allowed={CONTABILIDAD_ROLES.libros} />,
-                children: [{ path: '/contabilidad/mayor', element: <LibroMayorPage /> }],
+                children: [
+                  { path: '/contabilidad/mayor', element: <LibroMayorPage /> },
+                  { path: '/contabilidad/balance-comprobacion', element: <BalanceComprobacionPage /> },
+                ],
               },
               {
                 // CON-04 y demás consultas contables: CONTADOR, AUDITOR y ADMIN
