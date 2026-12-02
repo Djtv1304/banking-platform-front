@@ -6,6 +6,7 @@ import { Aviso, Button, Cargando, InsigniaEstado } from '@/shared/ui'
 import { useTiposMovimientoCaja } from '@/features/catalogos'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { CajaFisica, Jornada } from '@/features/caja/api/caja.contract'
+import { SolicitudesDotacion } from '@/features/caja/components/SolicitudesDotacion'
 import { ULTIMAS_OPERACIONES, useDotaciones, useUltimosMovimientos } from '@/features/caja/hooks/useCaja'
 import {
   ESTADO_JORNADA,
@@ -58,8 +59,8 @@ function Bloque({ id, titulo, children }: { id: string; titulo: string; children
 }
 
 /**
- * Inicio de ventanilla con la jornada abierta: estado, ventanilla, efectivo recibido y últimas
- * operaciones (CAJ-04, CAJ-08 y CAJ-12). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
+ * Inicio de ventanilla con la jornada abierta: estado, ventanilla, solicitudes de dotación, efectivo
+ * recibido y últimas operaciones (CAJ-04, E7-02, CAJ-08 y CAJ-12). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
  */
 export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFisica | null }) {
   const dotaciones = useDotaciones(jornada.idJornadaCaja)
@@ -87,13 +88,15 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
         {jornada.observacion && <p className="text-sm text-muted-foreground">Observación: {jornada.observacion}</p>}
       </Bloque>
 
+      <SolicitudesDotacion jornada={jornada} dotacionesRecibidas={dotaciones.isSuccess ? dotaciones.data.length : null} />
+
       <Bloque id="jornada-dotaciones" titulo="Efectivo recibido de la bóveda">
         {dotaciones.isPending ? (
           <Cargando texto="Cargando las dotaciones…" />
         ) : dotaciones.isError ? (
           <ErrorBloque error={dotaciones.error} que="consultar las dotaciones" cargando={dotaciones.isFetching} reintentar={() => void dotaciones.refetch()} />
         ) : dotaciones.data.length === 0 ? (
-          <Aviso>Todavía no recibes la dotación de la bóveda. Hasta entonces la ventanilla no tiene efectivo.</Aviso>
+          <Aviso>Todavía no recibes efectivo de la bóveda. Entra cuando el supervisor confirma tu solicitud de dotación.</Aviso>
         ) : (
           <>
             <p className="text-base">
