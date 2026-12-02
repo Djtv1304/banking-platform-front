@@ -11,8 +11,10 @@ const boveda = z.object({
   tipoBoveda: tipoBovedaAgencia,
   idAgencia: z.string(),
   idBovedaSuperior: z.number().int().nullable(),
-  estado: z.enum(['A', 'I']),
+  estado: z.enum(['A', 'I', 'E']),
 })
+export type BovedaAgencia = z.infer<typeof boveda>
+export type BajaBoveda = 'I' | 'E'
 const configuracion = z.object({
   bovedas: boveda.array(),
   superioresMayor: boveda.array(),
@@ -29,5 +31,10 @@ export async function consultarBovedasAgencia(idAgencia: string, signal?: AbortS
 
 export async function crearBovedaAgencia(idAgencia: string, alta: AltaBovedaAgencia) {
   const { data } = await apiClient.post<unknown>(ruta(idAgencia), alta)
+  return boveda.parse(data)
+}
+
+export async function cambiarEstadoBovedaAgencia(idAgencia: string, idBoveda: number, estado: BajaBoveda) {
+  const { data } = await apiClient.patch<unknown>(`${ruta(idAgencia)}/${idBoveda}/estado`, { estado })
   return boveda.parse(data)
 }
