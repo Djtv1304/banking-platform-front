@@ -33,6 +33,8 @@ export const CONTABILIDAD_ROLES = {
   asientosManuales: ['CONTADOR', 'ADMIN', 'SUPERVISOR'],
   /** E4-04 · solicitar el reverso de un asiento manual contabilizado */
   reversos: ['CONTADOR', 'ADMIN', 'SUPERVISOR'],
+  /** E4-02 · libro mayor y balance de comprobación (ROLES_LIBROS del backend) */
+  libros: ['CONTADOR', 'AUDITOR', 'ADMIN', 'SUPERVISOR'],
 } as const
 
 /**
