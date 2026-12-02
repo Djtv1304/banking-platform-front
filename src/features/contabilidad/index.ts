@@ -5,6 +5,7 @@ export { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad/ap
 export type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 export { PlanCuentasPage } from '@/features/contabilidad/pages/PlanCuentasPage'
 export { AsientosPage } from '@/features/contabilidad/pages/AsientosPage'
+export { LibroMayorPage } from '@/features/contabilidad/pages/LibroMayorPage'
 export { NuevoAsientoPage } from '@/features/contabilidad/pages/NuevoAsientoPage'
 export { FechaContablePage } from '@/features/contabilidad/pages/FechaContablePage'
 export { CuentasProductoPage } from '@/features/contabilidad/pages/CuentasProductoPage'
