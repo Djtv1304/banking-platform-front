@@ -6,14 +6,14 @@ import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { obtenerContextoAgencias } from '@/features/auth/api/auth.api'
 import { useAgencias } from '@/features/catalogos'
-import { MAYOR_PAGE_SIZE } from '@/features/contabilidad/api/libros.contract'
+import { MAYOR_PAGE_SIZE, MAYOR_RANGO_MAX_DIAS } from '@/features/contabilidad/api/libros.contract'
 import { DetalleAsientoDialog } from '@/features/contabilidad/components/DetalleAsientoDialog'
 import { FiltrosMayor, type ConsultaMayor } from '@/features/contabilidad/components/FiltrosMayor'
 import { ResultadoMayor } from '@/features/contabilidad/components/ResultadoMayor'
 import { useMayorCuenta } from '@/features/contabilidad/hooks/useLibros'
 import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import { etiquetaAgencia } from '@/features/contabilidad/lib/asientos'
-import { armarParametrosMayor, mensajeErrorLibros } from '@/features/contabilidad/lib/libros'
+import { armarParametrosMayor, mensajeErrorLibros, rangoDeUrl } from '@/features/contabilidad/lib/libros'
 import { mensajeErrorPlanCuentas } from '@/features/contabilidad/lib/mensajes'
 
 /** E4-02 · Libro mayor de una cuenta (CON08Mayor): CONTADOR, AUDITOR, ADMIN y SUPERVISOR */
@@ -47,6 +47,7 @@ export function LibroMayorPage() {
         plan={plan.data}
         consultando={mayor.isFetching}
         cuentaInicial={searchParams.get('cuenta') ?? undefined}
+        rangoInicial={rangoDeUrl(searchParams.get('desde'), searchParams.get('hasta'), MAYOR_RANGO_MAX_DIAS)}
         bloquearAgencia={bloquearAgencia}
         agenciaFija={agenciaFija}
         permitirTodas={!!contexto.data?.alcanceGlobal}

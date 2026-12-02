@@ -1,4 +1,4 @@
-import { SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -132,6 +132,13 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         to: '/contabilidad/mayor',
         label: 'Libro mayor',
         Icon: BookMarked,
+        profiles: ROUTE_ACCESS.cuentasContables,
+        roles: CONTABILIDAD_ROLES.libros,
+      },
+      {
+        to: '/contabilidad/balance-comprobacion',
+        label: 'Balance de comprobación',
+        Icon: Scale,
         profiles: ROUTE_ACCESS.cuentasContables,
         roles: CONTABILIDAD_ROLES.libros,
       },
