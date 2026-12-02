@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from 'vitest'
+
+// El barril de bóveda trae sus páginas, que leen el tema del navegador
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
+
+import { ApiError } from '@/shared/api'
+import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { solicitarDotacionSchema, solicitudDotacionSchema } from '@/features/caja/api/caja.contract'
+import { armarDesglose, totalDesglose } from '@/features/boveda'
+import {
+  claveParaEnvio,
+  dotacionFormSchema,
+  estadoSolicitud,
+  piezasInsuficientes,
+  tipoDotacionSiguiente,
+} from '@/features/caja/lib/dotacion'
+
+const FORM = { idBoveda: '4', autorizadoPor: '12', observacion: '', cantidades: { d2: '10', d1: '1.000', d5: '' } }
+
+describe('solicitud de dotación', () => {
+  it('arma el body que espera el backend: desglose ordenado, sin piezas vacías ni observación en blanco', () => {
+    const body = dotacionFormSchema('INICIAL').parse(FORM)
+    expect(body).toEqual({
+      idBoveda: 4,
+      autorizadoPor: 12,
+      tipoDotacion: 'INICIAL',
+      desglose: [
+        { idDenominacion: 1, cantidad: 1000 },
+        { idDenominacion: 2, cantidad: 10 },
+      ],
+    })
+    expect(solicitarDotacionSchema.safeParse(body).success).toBe(true)
+  })
+
+  it('pide bóveda, supervisor y al menos una pieza', () => {
+    const result = dotacionFormSchema('ADICIONAL').safeParse({ idBoveda: '', autorizadoPor: '', observacion: '', cantidades: {} })
+    expect(result.success).toBe(false)
+    const rutas = result.error?.issues.map((issue) => issue.path.join('.'))
+    expect(rutas).toEqual(expect.arrayContaining(['idBoveda', 'autorizadoPor', 'cantidades']))
+  })
+
+  it('rechaza cantidades que no son enteras o pasan el máximo del backend', () => {
+    const result = dotacionFormSchema('ADICIONAL').safeParse({ ...FORM, cantidades: { d1: '2,5', d2: '100001' } })
+    expect(result.error?.issues.map((issue) => issue.path.join('.'))).toEqual(['cantidades.d1', 'cantidades.d2'])
+  })
+
+  it('el body es estricto: un campo de más daría 400', () => {
+    const body = { idBoveda: 1, autorizadoPor: 2, tipoDotacion: 'INICIAL', desglose: [{ idDenominacion: 1, cantidad: 1 }] }
+    expect(solicitarDotacionSchema.safeParse(body).success).toBe(true)
+    expect(solicitarDotacionSchema.safeParse({ ...body, monto: 20 }).success).toBe(false)
+  })
+
+  it('suma en centavos y marca lo que la bóveda no tiene', () => {
+    const desglose = armarDesglose({ d1: '3', d9: '3' })
+    expect(totalDesglose(desglose, new Map([[1, 0.1], [9, 20]]))).toBe(60.3)
+    expect(piezasInsuficientes(desglose, { denominaciones: [{ idDenominacion: 1, cantidadActual: 5 }] })).toEqual([{ idDenominacion: 9, cantidad: 3 }])
+  })
+
+  it('la primera es inicial; con una inicial pendiente o dotaciones recibidas, adicional', () => {
+    expect(tipoDotacionSiguiente(0, [])).toBe('INICIAL')
+    expect(tipoDotacionSiguiente(0, [{ tipoDotacion: 'INICIAL', estado: 'RECHAZADA' }])).toBe('INICIAL')
+    expect(tipoDotacionSiguiente(0, [{ tipoDotacion: 'INICIAL', estado: 'PENDIENTE' }])).toBe('ADICIONAL')
+    expect(tipoDotacionSiguiente(1, [])).toBe('ADICIONAL')
+  })
+
+  it('reusa la clave de idempotencia solo si el body no cambió', () => {
+    const body = dotacionFormSchema('INICIAL').parse(FORM)
+    const primera = claveParaEnvio(null, body)
+    expect(claveParaEnvio(primera, body).clave).toBe(primera.clave)
+    expect(claveParaEnvio(primera, { ...body, autorizadoPor: 13 }).clave).not.toBe(primera.clave)
+  })
+
+  it('lee la solicitud del backend y un estado desconocido no tumba la lista', () => {
+    const solicitud = solicitudDotacionSchema.parse({
+      idSolicitud: 3,
+      idJornada: 7,
+      idBoveda: 4,
+      idAgencia: '001',
+      idFechaContable: 20261202,
+      solicitadoPor: 5,
+      autorizadoPor: 12,
+      fechaSolicitud: '2026-12-02T08:05:00-05:00',
+      tipoDotacion: 'INICIAL',
+      desglose: [{ idDenominacion: 1, cantidad: 10 }],
+      monto: 200,
+      observacion: null,
+      estado: 'RECHAZADA',
+      resueltoPor: 12,
+      fechaResolucion: '2026-12-02T08:10:00-05:00',
+      motivo: 'PRUEBA',
+      idDotacionCaja: null,
+    })
+    expect(estadoSolicitud(solicitud.estado).texto).toBe('Rechazada')
+    expect(estadoSolicitud('OTRO')).toEqual({ texto: 'OTRO', tono: 'neutro' })
+  })
+
+  it('sin respuesta clara dice que reenviar no duplica; los códigos dicen qué hacer', () => {
+    const texto = 'No pudimos confirmar si la solicitud se envió.'
+    expect(mensajeErrorCaja(new ApiError('Network Error', null, 'network'), 'solicitar dotaciones', texto)).toBe(texto)
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'BOVEDA_NO_ACTIVA'), 'solicitar dotaciones', texto)).toMatch(/no está activa/)
+    expect(mensajeErrorCaja(new ApiError('x', 403, 'AUTORIZADOR_NO_VALIDO'), 'solicitar dotaciones', texto)).toMatch(/elige otro/)
+  })
+})

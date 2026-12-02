@@ -9,6 +9,13 @@ import { z } from 'zod'
  * - CAJ-08 GET  /jornadas/{idJornada}/dotaciones             (CAJERO, SUPERVISOR, CONTADOR)
  * - CAJ-12 GET  /jornadas/{idJornada}/movimientos?page&pageSize&sort (ídem; sort `fechaHora,desc`)
  *
+ * Dotación en dos pasos (E7-02): el cajero la pide y un supervisor de su agencia la confirma con el
+ * efectivo en la mano. `POST /jornadas/{id}/dotaciones` ya responde 410.
+ * - GET  /jornadas/{idJornada}/autorizadores-dotacion       (CAJERO) supervisores que pueden confirmar
+ * - POST /jornadas/{idJornada}/solicitudes-dotacion → 202    (CAJERO, con cabecera Idempotency-Key)
+ * - GET  /jornadas/{idJornada}/solicitudes-dotacion          (CAJERO, SUPERVISOR) las 100 más recientes
+ * - GET  /api/v1/boveda/bovedas?idAgencia                    bóvedas de la agencia con sus piezas
+ *
  * El body se valida aparte porque el backend rechaza con 400 los campos que no conoce.
  * El dinero llega como number JSON y las fechas en hora de Ecuador (ISO con desfase).
  */
@@ -21,6 +28,9 @@ export const CAJA_ENDPOINTS = {
   jornadaActual: `${BASE}/jornadas/actual`,
   dotaciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/dotaciones`,
   movimientos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/movimientos`,
+  autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,
+  solicitudesDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-dotacion`,
+  bovedas: '/api/v1/boveda/bovedas',
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
@@ -86,9 +96,70 @@ export const abrirJornadaSchema = z.strictObject({
   observacion: z.string().trim().max(500, 'Máximo 500 caracteres.').optional(),
 })
 
+/* ── Dotación en dos pasos (E7-02) ───────────────────────────────────── */
+
+export const TIPOS_DOTACION = ['INICIAL', 'ADICIONAL'] as const
+export const ESTADOS_SOLICITUD_DOTACION = ['PENDIENTE', 'CADUCADA', 'CONFIRMADA', 'RECHAZADA'] as const
+/** Límites del backend: hasta 30 denominaciones, de 1 a 100.000 piezas cada una */
+export const DENOMINACIONES_MAXIMAS = 30
+export const PIEZAS_MAXIMAS = 100_000
+
+export const autorizadorDotacionSchema = z.object({
+  idUsuario: z.number(),
+  nombreCompleto: z.string(),
+})
+
+export const piezaDotacionSchema = z.object({
+  idDenominacion: z.number().int().positive(),
+  cantidad: z.number().int().min(1).max(PIEZAS_MAXIMAS),
+})
+
+/** `estado` se lee como texto: un estado nuevo no tumba la lista */
+export const solicitudDotacionSchema = z.object({
+  idSolicitud: z.number(),
+  idJornada: z.number(),
+  idBoveda: z.number(),
+  autorizadoPor: z.number(),
+  fechaSolicitud: z.string(),
+  tipoDotacion: z.string(),
+  desglose: z.array(z.object({ idDenominacion: z.number(), cantidad: z.number() })),
+  monto: z.number(),
+  observacion: z.string().nullable().optional(),
+  estado: z.string(),
+  resueltoPor: z.number().nullable().optional(),
+  fechaResolucion: z.string().nullable().optional(),
+  motivo: z.string().nullable().optional(),
+  idDotacionCaja: z.number().nullable().optional(),
+})
+
+/** Body estricto: el backend rechaza con 400 los campos que no conoce */
+export const solicitarDotacionSchema = z.strictObject({
+  idBoveda: z.number().int().positive(),
+  autorizadoPor: z.number().int().positive(),
+  tipoDotacion: z.enum(TIPOS_DOTACION),
+  desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS),
+  observacion: z.string().trim().min(1).max(500).optional(),
+})
+
+/** Lo que caja necesita de una bóveda (BOV-01): de cuál sale el efectivo y cuántas piezas tiene */
+export const bovedaDotacionSchema = z.object({
+  idBoveda: z.number(),
+  codigoBoveda: z.string(),
+  tipoBoveda: z.string(),
+  idAgencia: z.string().nullable(),
+  estado: z.string(),
+  denominaciones: z.array(z.object({ idDenominacion: z.number(), cantidadActual: z.number() })),
+})
+
 export type CajaFisica = z.infer<typeof cajaFisicaSchema>
 export type Jornada = z.infer<typeof jornadaSchema>
 export type Dotacion = z.infer<typeof dotacionSchema>
 export type MovimientoCaja = z.infer<typeof movimientoCajaSchema>
 export type PaginaMovimientosCaja = z.infer<typeof paginaMovimientosCajaSchema>
 export type AbrirJornada = z.infer<typeof abrirJornadaSchema>
+export type TipoDotacion = (typeof TIPOS_DOTACION)[number]
+export type AutorizadorDotacion = z.infer<typeof autorizadorDotacionSchema>
+export type SolicitudDotacion = z.infer<typeof solicitudDotacionSchema>
+export type SolicitarDotacion = z.infer<typeof solicitarDotacionSchema>
+export type PiezaDotacion = z.infer<typeof piezaDotacionSchema>
+export type BovedaDotacion = z.infer<typeof bovedaDotacionSchema>
