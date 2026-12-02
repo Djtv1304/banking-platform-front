@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
 import { HandCoins, RefreshCw } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -7,7 +6,7 @@ import { Aviso, Button, Cargando, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { Jornada, SolicitudDotacion } from '@/features/caja/api/caja.contract'
 import { SolicitarDotacionDialog } from '@/features/caja/components/SolicitarDotacionDialog'
-import { CAJA_KEY, useAutorizadoresDotacion, useSolicitudesDotacion } from '@/features/caja/hooks/useCaja'
+import { useAutorizadoresDotacion, useSolicitudesDotacion } from '@/features/caja/hooks/useCaja'
 import { estadoSolicitud, tipoDotacionSiguiente } from '@/features/caja/lib/dotacion'
 import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
@@ -16,7 +15,6 @@ import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/feat
  * rechazó. Al confirmarse, el efectivo aparece en «Efectivo recibido de la bóveda».
  */
 export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada: Jornada; dotacionesRecibidas: number | null }) {
-  const cache = useQueryClient()
   const solicitudes = useSolicitudesDotacion(jornada.idJornadaCaja)
   const lista = solicitudes.data ?? []
   // Los nombres de los supervisores salen de la misma lista que se usa al pedir
@@ -30,31 +28,19 @@ export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada:
   const puedePedir = dotacionesRecibidas !== null && solicitudes.isSuccess
   const tipo = tipoDotacionSiguiente(dotacionesRecibidas ?? 0, lista)
 
-  const actualizar = () => {
-    setEnviada(null)
-    void cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'solicitudes-dotacion', jornada.idJornadaCaja] })
-    void cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'dotaciones', jornada.idJornadaCaja] })
-  }
-
   return (
     <section aria-labelledby="jornada-solicitudes" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="jornada-solicitudes" className="text-lg font-semibold text-heading">
           Solicitudes de dotación
         </h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" disabled={actualizando} onClick={actualizar}>
-            <RefreshCw className={cn(actualizando && 'animate-spin')} />
-            Actualizar
-          </Button>
-          <Button size="sm" disabled={!puedePedir} onClick={() => setAbierto(true)}>
-            <HandCoins />
-            Solicitar dotación
-          </Button>
-        </div>
+        <Button size="sm" disabled={!puedePedir} onClick={() => setAbierto(true)}>
+          <HandCoins />
+          Solicitar dotación
+        </Button>
       </div>
 
-      {enviada && (
+      {enviada && lista.some((item) => item.idSolicitud === enviada.idSolicitud && item.estado === 'PENDIENTE') && (
         <Aviso>
           Solicitud enviada por {formatearMonto(enviada.monto)}. {nombre(enviada.autorizadoPor)} debe confirmarla cuando te entregue el efectivo.
         </Aviso>
