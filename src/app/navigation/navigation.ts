@@ -135,7 +135,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         label: 'Fecha contable',
         Icon: CalendarDays,
         profiles: ROUTE_ACCESS.cuentasContables,
-        roles: CONTABILIDAD_ROLES.consultar,
+        roles: CONTABILIDAD_ROLES.planCuentas,
       },
     ],
   },
