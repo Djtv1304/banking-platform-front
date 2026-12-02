@@ -5,12 +5,14 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { ApiError } from '@/shared/api'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
-import { solicitarDotacionSchema, solicitudDotacionSchema } from '@/features/caja/api/caja.contract'
+import { rechazarDotacionSchema, solicitarDotacionSchema, solicitudDotacionSchema } from '@/features/caja/api/caja.contract'
+import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
 import { armarDesglose, totalDesglose } from '@/features/boveda'
 import {
   claveParaEnvio,
   dotacionFormSchema,
   estadoSolicitud,
+  pendientesPorConfirmar,
   piezasInsuficientes,
   tipoDotacionSiguiente,
 } from '@/features/caja/lib/dotacion'
@@ -99,5 +101,30 @@ describe('solicitud de dotación', () => {
     expect(mensajeErrorCaja(new ApiError('Network Error', null, 'network'), 'solicitar dotaciones', texto)).toBe(texto)
     expect(mensajeErrorCaja(new ApiError('x', 409, 'BOVEDA_NO_ACTIVA'), 'solicitar dotaciones', texto)).toMatch(/no está activa/)
     expect(mensajeErrorCaja(new ApiError('x', 403, 'AUTORIZADOR_NO_VALIDO'), 'solicitar dotaciones', texto)).toMatch(/elige otro/)
+  })
+
+  it('el supervisor ve solo las pendientes de todas las ventanillas, la más antigua primero', () => {
+    const base = { tipoDotacion: 'ADICIONAL', desglose: [], monto: 1, idBoveda: 1, autorizadoPor: 1 }
+    const solicitud = (idSolicitud: number, fechaSolicitud: string, estado: string) =>
+      ({ ...base, idSolicitud, idJornada: idSolicitud, fechaSolicitud, estado }) as SolicitudDotacion
+    const ids = pendientesPorConfirmar([
+      [solicitud(1, '2026-12-02T09:00:00-05:00', 'PENDIENTE'), solicitud(2, '2026-12-02T08:00:00-05:00', 'CONFIRMADA')],
+      undefined,
+      [solicitud(3, '2026-12-02T08:30:00-05:00', 'PENDIENTE')],
+    ]).map((item) => item.idSolicitud)
+    expect(ids).toEqual([3, 1])
+  })
+
+  it('el rechazo exige un motivo y no acepta campos de más', () => {
+    expect(rechazarDotacionSchema.safeParse({ motivo: '   ' }).success).toBe(false)
+    expect(rechazarDotacionSchema.parse({ motivo: ' Falta firma ' })).toEqual({ motivo: 'Falta firma' })
+    expect(rechazarDotacionSchema.safeParse({ motivo: 'PRUEBA', extra: 1 }).success).toBe(false)
+  })
+
+  it('al confirmar, los códigos del backend dicen qué hacer', () => {
+    const texto = 'No pudimos saber si la operación quedó hecha.'
+    expect(mensajeErrorCaja(new ApiError('x', 403, 'AUTORIZADOR_NO_ASIGNADO'), 'confirmar dotaciones', texto)).toMatch(/eligió el cajero/)
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'LIMITE_EFECTIVO_CAJA_EXCEDIDO'), 'confirmar dotaciones', texto)).toMatch(/límite de efectivo/)
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'SOLICITUD_DOTACION_RESUELTA'), 'confirmar dotaciones', texto)).toMatch(/ya fue resuelta/)
   })
 })

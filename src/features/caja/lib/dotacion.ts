@@ -102,3 +102,11 @@ export const ESTADO_SOLICITUD: Record<string, { texto: string; tono: TonoInsigni
 }
 
 export const estadoSolicitud = (estado: string) => ESTADO_SOLICITUD[estado] ?? { texto: estado, tono: 'neutro' as TonoInsignia }
+
+/** Las solicitudes pendientes de todas las jornadas, la más antigua primero (se atiende por orden de llegada) */
+export function pendientesPorConfirmar(listas: readonly (readonly SolicitudDotacion[] | undefined)[]) {
+  return listas
+    .flatMap((lista) => lista ?? [])
+    .filter((item) => item.estado === 'PENDIENTE')
+    .sort((a, b) => a.fechaSolicitud.localeCompare(b.fechaSolicitud) || a.idSolicitud - b.idSolicitud)
+}

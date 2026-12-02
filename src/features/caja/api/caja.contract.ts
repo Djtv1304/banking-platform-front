@@ -15,6 +15,9 @@ import { z } from 'zod'
  * - POST /jornadas/{idJornada}/solicitudes-dotacion → 202    (CAJERO, con cabecera Idempotency-Key)
  * - GET  /jornadas/{idJornada}/solicitudes-dotacion          (CAJERO, SUPERVISOR) las 100 más recientes
  * - GET  /api/v1/boveda/bovedas?idAgencia                    bóvedas de la agencia con sus piezas
+ * - CAJ-02 GET /jornadas?estado=ABIERTA&pageSize              (SUPERVISOR) jornadas abiertas de su agencia
+ * - POST /solicitudes-dotacion/{idSolicitud}/confirmacion → 201 (200 si ya estaba) (SUPERVISOR asignado)
+ * - POST /solicitudes-dotacion/{idSolicitud}/rechazo { motivo }                  (SUPERVISOR asignado)
  *
  * El body se valida aparte porque el backend rechaza con 400 los campos que no conoce.
  * El dinero llega como number JSON y las fechas en hora de Ecuador (ISO con desfase).
@@ -31,6 +34,8 @@ export const CAJA_ENDPOINTS = {
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,
   solicitudesDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-dotacion`,
   bovedas: '/api/v1/boveda/bovedas',
+  confirmarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/confirmacion`,
+  rechazarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/rechazo`,
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
@@ -141,6 +146,17 @@ export const solicitarDotacionSchema = z.strictObject({
   observacion: z.string().trim().min(1).max(500).optional(),
 })
 
+export const paginaJornadasSchema = z.object({
+  items: z.array(jornadaSchema),
+  page: z.number(),
+  pageSize: z.number(),
+  total: z.number(),
+})
+
+export const rechazarDotacionSchema = z.strictObject({
+  motivo: z.string().trim().min(1).max(500),
+})
+
 /** Lo que caja necesita de una bóveda (BOV-01): de cuál sale el efectivo y cuántas piezas tiene */
 export const bovedaDotacionSchema = z.object({
   idBoveda: z.number(),
@@ -163,3 +179,4 @@ export type SolicitudDotacion = z.infer<typeof solicitudDotacionSchema>
 export type SolicitarDotacion = z.infer<typeof solicitarDotacionSchema>
 export type PiezaDotacion = z.infer<typeof piezaDotacionSchema>
 export type BovedaDotacion = z.infer<typeof bovedaDotacionSchema>
+export type PaginaJornadas = z.infer<typeof paginaJornadasSchema>

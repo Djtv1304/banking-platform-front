@@ -1,19 +1,22 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
 import {
   abrirJornada,
+  confirmarDotacion,
   listarAutorizadoresDotacion,
   listarBovedasAgencia,
   listarCajasFisicas,
   listarDotaciones,
+  listarJornadasAbiertas,
   listarSolicitudesDotacion,
   listarUltimosMovimientos,
   obtenerJornadaActual,
   operacionSinConfirmar,
+  rechazarDotacion,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import type { Jornada, SolicitarDotacion } from '@/features/caja/api/caja.contract'
 
 export const CAJA_KEY = ['caja'] as const
 
@@ -122,3 +125,36 @@ export function useSolicitarDotacion(idJornada: number) {
     },
   })
 }
+
+/** CAJ-02 · Jornadas abiertas de la agencia del supervisor */
+export const useJornadasAbiertas = () =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'jornadas-abiertas'],
+    queryFn: ({ signal }) => listarJornadasAbiertas(signal),
+  })
+
+/** Las solicitudes de cada jornada abierta: el backend no tiene una consulta por agencia */
+export const useSolicitudesPorJornada = (jornadas: readonly Jornada[]) =>
+  useQueries({
+    queries: jornadas.map((jornada) => ({
+      ...SIEMPRE_FRESCO,
+      queryKey: [...CAJA_KEY, 'solicitudes-dotacion', jornada.idJornadaCaja],
+      queryFn: ({ signal }: { signal: AbortSignal }) => listarSolicitudesDotacion(jornada.idJornadaCaja, signal),
+    })),
+  })
+
+/**
+ * Confirmar y rechazar no se reintentan solos. Al terminar, o si el resultado es incierto, se vuelven a
+ * pedir las solicitudes: son la fuente de verdad de cómo quedó cada una.
+ */
+function useResolverDotacion<V, R>(resolver: (variables: V) => Promise<R>) {
+  const cache = useQueryClient()
+  const refrescar = () => cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'solicitudes-dotacion'] })
+  return useMutation({ mutationFn: resolver, retry: false, onSettled: refrescar })
+}
+
+export const useConfirmarDotacion = () => useResolverDotacion((idSolicitud: number) => confirmarDotacion(idSolicitud))
+
+export const useRechazarDotacion = () =>
+  useResolverDotacion(({ idSolicitud, motivo }: { idSolicitud: number; motivo: string }) => rechazarDotacion(idSolicitud, motivo))
