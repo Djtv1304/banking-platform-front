@@ -6,20 +6,16 @@ import { LoaderCircle, Send, ShieldCheck, TriangleAlert } from 'lucide-react'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label, Textarea } from '@/shared/ui'
 import { useDenominaciones } from '@/features/catalogos'
+import { armarDesglose, claveDenominacion, CuadriculaDenominaciones, erroresPorDenominacion, totalDesglose } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { Jornada, SolicitarDotacion, SolicitudDotacion, TipoDotacion } from '@/features/caja/api/caja.contract'
-import { CuadriculaDenominaciones } from '@/features/caja/components/CuadriculaDenominaciones'
 import { useAutorizadoresDotacion, useBovedasAgencia, useSolicitarDotacion } from '@/features/caja/hooks/useCaja'
 import {
-  armarDesglose,
-  claveDenominacion,
   claveParaEnvio,
   DOTACION_VACIA,
   dotacionFormSchema,
-  erroresPorDenominacion,
   OBSERVACION_MAXIMA,
   piezasInsuficientes,
-  totalDesglose,
   type DotacionForm,
 } from '@/features/caja/lib/dotacion'
 import { etiquetaTipoDotacion, formatearMonto } from '@/features/caja/lib/formato'

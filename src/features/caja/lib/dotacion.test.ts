@@ -1,16 +1,18 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+// El barril de bóveda trae sus páginas, que leen el tema del navegador
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { ApiError } from '@/shared/api'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import { solicitarDotacionSchema, solicitudDotacionSchema } from '@/features/caja/api/caja.contract'
+import { armarDesglose, totalDesglose } from '@/features/boveda'
 import {
-  armarDesglose,
   claveParaEnvio,
   dotacionFormSchema,
   estadoSolicitud,
   piezasInsuficientes,
   tipoDotacionSiguiente,
-  totalDesglose,
 } from '@/features/caja/lib/dotacion'
 
 const FORM = { idBoveda: '4', autorizadoPor: '12', observacion: '', cantidades: { d2: '10', d1: '1.000', d5: '' } }

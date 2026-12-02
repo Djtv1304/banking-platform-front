@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { TonoInsignia } from '@/shared/ui'
+import { armarDesglose, formatearCantidad, leerCantidad, nuevaClaveIdempotencia, type Cantidades } from '@/features/boveda'
 
 import {
   DENOMINACIONES_MAXIMAS,
@@ -12,49 +13,7 @@ import {
   type TipoDotacion,
 } from '@/features/caja/api/caja.contract'
 
-/*
- * Formulario de la solicitud de dotación (E7-02). Las cantidades por denominación siguen la misma
- * lógica que las operaciones de bóveda; es una copia propia de caja para no depender de los archivos
- * internos de otro módulo.
- */
-
-const CANTIDAD = new Intl.NumberFormat('es-EC', { maximumFractionDigits: 0 })
-const MONTO = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-
-export const formatearCantidad = (valor: number) => CANTIDAD.format(valor)
-
-/** «$20», «$1» o «25¢» */
-export function etiquetaValor(valor: number) {
-  if (valor > 0 && valor < 1) return `${Math.round(valor * 100)}¢`
-  return Number.isInteger(valor) ? `$${CANTIDAD.format(valor)}` : MONTO.format(valor)
-}
-
-export const claveDenominacion = (idDenominacion: number) => `d${idDenominacion}`
-
-export type Cantidades = Record<string, string>
-
-/** «1.250» o «1250» → 1250; vacío → 0; cualquier otra cosa → null */
-export function leerCantidad(texto: string | undefined) {
-  const limpio = (texto ?? '').trim()
-  if (limpio === '') return 0
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+|\d{1,3}(?: \d{3})+)$/.test(limpio)) return null
-  const cantidad = Number(limpio.replace(/[. ]/g, ''))
-  return Number.isSafeInteger(cantidad) ? cantidad : null
-}
-
-/** Las piezas con cantidad, ordenadas por denominación: el desglose que espera el backend */
-export function armarDesglose(cantidades: Cantidades): PiezaDotacion[] {
-  return Object.entries(cantidades)
-    .map(([clave, texto]) => ({ idDenominacion: Number(clave.slice(1)), cantidad: leerCantidad(texto) ?? 0 }))
-    .filter((pieza) => Number.isInteger(pieza.idDenominacion) && pieza.idDenominacion > 0 && pieza.cantidad > 0)
-    .sort((a, b) => a.idDenominacion - b.idDenominacion)
-}
-
-/** Total en dólares, sumado en centavos para no arrastrar errores de coma flotante */
-export function totalDesglose(desglose: readonly PiezaDotacion[], valores: ReadonlyMap<number, number>) {
-  const centavos = desglose.reduce((suma, pieza) => suma + pieza.cantidad * Math.round((valores.get(pieza.idDenominacion) ?? 0) * 100), 0)
-  return centavos / 100
-}
+/* Formulario de la solicitud de dotación (E7-02): las piezas se leen y suman como en bóveda */
 
 /** Denominaciones que piden más piezas de las que hay hoy en la bóveda */
 export function piezasInsuficientes(desglose: readonly PiezaDotacion[], boveda: Pick<BovedaDotacion, 'denominaciones'>) {
@@ -126,11 +85,6 @@ export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
       }),
     )
 
-export function nuevaClaveIdempotencia() {
-  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID()
-  return Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-}
-
 /**
  * Misma clave para el mismo body (un reintento tras una respuesta perdida no duplica la solicitud) y
  * una nueva si cambió algo (es otra solicitud).
@@ -138,15 +92,6 @@ export function nuevaClaveIdempotencia() {
 export function claveParaEnvio(anterior: { firma: string; clave: string } | null, body: SolicitarDotacion) {
   const firma = JSON.stringify(body)
   return anterior && anterior.firma === firma ? anterior : { firma, clave: nuevaClaveIdempotencia() }
-}
-
-/** Errores por denominación del formulario (clave `d{id}`) */
-export function erroresPorDenominacion(errores: object = {}): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(errores).flatMap(([clave, error]) =>
-      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? [[clave, error.message]] : [],
-    ),
-  )
 }
 
 export const ESTADO_SOLICITUD: Record<string, { texto: string; tono: TonoInsignia }> = {
