@@ -27,7 +27,7 @@ export const ASIENTOS_ENDPOINTS = {
 } as const
 
 /*
- * E4-04 · Asientos manuales (contrato PROPUESTO por el front; el backend aún no lo tiene en develop).
+ * E4-04 · Asientos manuales: contrato del PR #554 de Banking-Platform (rutas sin lógica todavía; responden 501).
  *
  * - POST /contabilidad/asientos                 AsientoManual → 201 { idAsientoContable } en BORRADOR
  * - PUT  /contabilidad/asientos/{id}            AsientoManual → 200 (sólo BORRADOR; si no, 409 ASIENTO_NO_EDITABLE)
@@ -36,7 +36,7 @@ export const ASIENTOS_ENDPOINTS = {
  * - POST /contabilidad/asientos/{id}/reverso    { motivo } → 202 (sólo CONTABILIZADO y manual; si no, 409 ASIENTO_DE_OPERACION)
  *
  * La fecha la pone el servidor (fecha contable vigente) y el tipo de asiento también (el manual).
- * Funciones: contabilidad.asientos.crear y contabilidad.asientos.reversar (CON-ASIENTO-CREAR / CON-ASIENTO-REVERSO).
+ * Funciones: contabilidad.asientos.registrar (crear, editar, enviar y anular) y contabilidad.asientos.reversar; CONTADOR, ADMIN y SUPERVISOR.
  */
 
 /** Largo máximo del concepto (propuesto; el backend tiene la última palabra con 422) */

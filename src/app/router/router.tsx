@@ -19,7 +19,7 @@ import {
   ProgramacionSubProductoPage,
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
-import { TiposMovimientoCajaPage } from '@/features/caja'
+import { CAJA_ROLES, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -160,7 +160,7 @@ export const router = createBrowserRouter([
                   // CON-04: mismos roles que el plan de cuentas, solo consulta
                   { path: '/contabilidad/asientos', element: <AsientosPage /> },
                   {
-                    // E4-04: registrar asientos manuales (CONTADOR y ADMIN, o la función contabilidad.asientos.crear)
+                    // E4-04: registrar asientos manuales (CONTADOR, ADMIN y SUPERVISOR, o la función contabilidad.asientos.registrar)
                     element: <RequireRoles allowed={CONTABILIDAD_ROLES.asientosManuales} />,
                     children: [
                       { path: '/contabilidad/asientos/nuevo', element: <NuevoAsientoPage /> },
@@ -200,6 +200,11 @@ export const router = createBrowserRouter([
               { path: '/bovedas/:idBoveda', element: <DetalleBovedaPage /> },
               { path: '/bovedas/solicitudes/:idSolicitud', element: <DetalleSolicitudPage /> },
             ],
+          },
+          {
+            // E7-02 · CAJ-03 y CAJ-04: la jornada propia es solo del CAJERO
+            element: <RequireRoles allowed={CAJA_ROLES.ventanilla} />,
+            children: [{ path: '/caja', element: <VentanillaPage /> }],
           },
           {
             // Estática: React Router la prefiere a /cuentas/:idCuenta aunque se declare después
