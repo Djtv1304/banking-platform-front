@@ -9,7 +9,7 @@ export const mensajeResultado = (pendiente: boolean, hecho: string) =>
   pendiente ? 'Solicitud enviada a aprobación: el cambio se verá en el plan cuando la aprueben.' : hecho
 
 const MENSAJES: Record<string, string> = {
-  CODIGO_NO_CORRESPONDE_AL_PADRE: 'El código debe empezar por el de la cuenta superior y tener 8 dígitos.',
+  CODIGO_NO_CORRESPONDE_AL_PADRE: 'El código debe empezar por el de la cuenta superior y añadir un sufijo de dos dígitos (01 a 99).',
   CODIGO_DUPLICADO: 'Ya existe una cuenta con ese código.',
   CUENTA_SUPERIOR_CON_MOVIMIENTOS: 'La cuenta superior ya tiene movimientos o saldo: no se le pueden crear subcuentas.',
   CUENTA_SUPERIOR_NO_ENCONTRADA: 'La cuenta superior ya no existe. Recarga el plan de cuentas.',

@@ -41,7 +41,7 @@ describe('mensajeErrorPlanCuentas', () => {
 
   it('explica las reglas del alta de subcuentas por code', () => {
     const mensaje = (status: number, code: string) => mensajeErrorPlanCuentas(new ApiError('x', status, code), 'mantenimiento')
-    expect(mensaje(422, 'CODIGO_NO_CORRESPONDE_AL_PADRE')).toBe('El código debe empezar por el de la cuenta superior y tener 8 dígitos.')
+    expect(mensaje(422, 'CODIGO_NO_CORRESPONDE_AL_PADRE')).toContain('sufijo de dos dígitos')
     expect(mensaje(409, 'CUENTA_SUPERIOR_CON_MOVIMIENTOS')).toBe(
       'La cuenta superior ya tiene movimientos o saldo: no se le pueden crear subcuentas.',
     )

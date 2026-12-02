@@ -1,6 +1,8 @@
 import { useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
+import { listarArchivos } from '@/features/clientes/api/archivos'
+import { usePuedeFuncion, usePermisos } from '@/features/auth'
 import { Button, FechaInput, Input } from '@/shared/ui'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
@@ -36,9 +38,15 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
   const [fecha, setFecha] = useState('')
   const [tipo, setTipo] = useState('')
   const [referencia, setReferencia] = useState('')
+  const [archivoAlta, setArchivoAlta] = useState('')
+  const [archivoFin, setArchivoFin] = useState('')
+  const permisos = usePermisos()
+  const verArchivos = usePuedeFuncion('clientes.archivos.consultar', permisos.includes('clientesArchivosConsultar'))
+  const archivos = useQuery({ queryKey: ['clientes', id, 'archivos'], queryFn: ({ signal }) => listarArchivos(id, signal), enabled: verArchivos })
+  const respaldos = archivos.data?.archivos.filter(a => a.claseDocumento === 'RESPALDO_TUTOR' && a.estadoAnalisis === 'Limpio') ?? []
   const [confirmacion, setConfirmacion] = useState<AltaTutor | null>(null)
   const mutacion = useMutation({
-    mutationFn: (datos: AltaTutor) => guardarTutor(id, datos, vigente?.idRelacion ?? null),
+    mutationFn: (datos: AltaTutor) => guardarTutor(id, datos, vigente?.idRelacion ?? null, archivoFin ? Number(archivoFin) : undefined),
     onSuccess: guardado,
     retry: false,
   })
@@ -58,6 +66,7 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
             fechaEfectiva: fecha,
             tipoRespaldo: tipo.trim(),
             referenciaRespaldo: referencia.trim(),
+            ...(archivoAlta ? { idArchivoSoporteAlta: Number(archivoAlta) } : {}),
             ...(revisionCorreo ? { revisionCorreoTutor: revisionCorreo } : {}),
           })
         }
@@ -90,6 +99,18 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
                 <Input id="tutor-tipo-respaldo" className={fieldClassName} required value={tipo} maxLength={80}
                   onChange={e => setTipo(e.target.value)} placeholder="Ej. resolución judicial" />
               </Field>
+              {verArchivos && <Field id="tutor-archivo-alta" label="Archivo de respaldo de alta">
+                <select id="tutor-archivo-alta" className={fieldClassName} value={archivoAlta} onChange={e => setArchivoAlta(e.target.value)}>
+                  <option value="">Sin archivo vinculado</option>
+                  {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} (v{a.version})</option>)}
+                </select>
+              </Field>}
+              {verArchivos && vigente && <Field id="tutor-archivo-fin" label="Archivo de respaldo de relevo">
+                <select id="tutor-archivo-fin" className={fieldClassName} value={archivoFin} onChange={e => setArchivoFin(e.target.value)}>
+                  <option value="">Sin archivo vinculado</option>
+                  {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} (v{a.version})</option>)}
+                </select>
+              </Field>}
               <Field id="tutor-referencia" label="Referencia o descripción del documento">
                 <Input id="tutor-referencia" className={fieldClassName} required value={referencia} maxLength={250}
                   onChange={e => setReferencia(e.target.value)} placeholder="Número o descripción si no tiene número" />

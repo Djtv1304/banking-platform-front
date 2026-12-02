@@ -2,6 +2,9 @@ import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
 import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
+import type { AccionEstado } from '@/features/organizacion/lib/agencias'
+
+export const MAX_LONGITUD_CODIGO_AGENCIA = 20
 
 /*
  * Formulario de alta (ORG-01) y edición (ORG-02) de una agencia. Mismas reglas que `AgenciaCreate`
@@ -29,7 +32,7 @@ const camposAgencia = z.object({
     .trim()
     .toUpperCase()
     .min(1, 'Ingresa el código.')
-    .max(10, 'Usa 10 caracteres como máximo.')
+    .max(MAX_LONGITUD_CODIGO_AGENCIA, `Usa ${MAX_LONGITUD_CODIGO_AGENCIA} caracteres como máximo.`)
     .regex(/^[A-Z0-9-]+$/, 'Usa solo letras, números y guiones.'),
   tipoAgencia: z
     .string()
@@ -41,8 +44,8 @@ const camposAgencia = z.object({
     .refine((valor) => valor === '' || (/^\d+$/.test(valor) && Number(valor) >= 1 && Number(valor) <= 2_147_483_647), 'Elige una ciudad de la lista.')
     .transform((valor) => (valor ? Number(valor) : undefined)),
   telefono: opcional(
-    (valor) => valor.length >= 6 && valor.length <= 15 && /^[0-9+() -]+$/.test(valor),
-    'Usa de 6 a 15 caracteres: números, espacios, +, ( ) o -.',
+    (valor) => valor.length >= 6 && valor.length <= 15 && /^[+]?[0-9() -]+$/.test(valor) && valor.replace(/[^0-9]/g, '').length >= 6,
+    'Usa al menos 6 dígitos, hasta 15 caracteres en total y + solo al inicio.',
   ),
   direccion: opcional(
     (valor) => valor.length <= 250 && sinControl(valor),
@@ -142,6 +145,15 @@ export const motivoFormSchema = z.object({
 
 export type MotivoFormInput = z.input<typeof motivoFormSchema>
 export type MotivoFormData = z.output<typeof motivoFormSchema>
+
+export function cambioEstadoAgenciaFormSchema(accion: AccionEstado) {
+  return motivoFormSchema.extend({
+    confirmacion: z.string().refine(
+      (valor) => accion !== 'eliminar' || valor === 'ELIMINAR',
+      'Escribe ELIMINAR exactamente.',
+    ),
+  })
+}
 
 /*
  * Errores de ORG-01/ORG-02 por `code`. Los que no están aquí (MATRIZ_NO_DESACTIVABLE,

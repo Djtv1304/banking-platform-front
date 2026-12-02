@@ -15,6 +15,40 @@ async function solicitarBaja(page: Page, codigo: string) {
   return dialogo
 }
 
+test('Aprobaciones aplica el mismo filtro de estado al historial y su CSV', async ({ page }) => {
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { idUsuario: 'user_fixture_aprobaciones', nombre: 'Admin QA', email: 'admin@example.invalid', roles: ['ADMIN'], permisos: ['agencias:aprobar', 'org-exportar'], idOrganizacion: null, idAgencia: null } }))
+  const solicitante = { sujeto: 'user_solicitante_qa', nombre: 'Solicitante QA', idInterno: 21 }
+  const base = {
+    codigoTransaccion: 'OPE-BAJA', tipoObjetivo: 'Agencia', idAgencia: '001', solicitante,
+    fechaSolicitud: '2026-11-30T12:00:00Z', resolutor: null, fechaResolucion: null,
+    comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+  }
+  const historial = [
+    { ...base, idSolicitud: 79, idObjetivo: '001', estado: 'Rechazada' },
+    { ...base, idSolicitud: 80, idObjetivo: '002', estado: 'Ejecutada' },
+  ]
+  await page.route(/\/api\/v1\/aprobaciones(?:\?.*)?$/, route => {
+    const url = new URL(route.request().url())
+    const estado = url.searchParams.get('estado')
+    if (url.searchParams.get('formato') === 'csv') {
+      expect(url.searchParams.get('bandeja')).toBe('resueltas')
+      expect(estado).toBe('Rechazada')
+      return route.fulfill({ contentType: 'text/csv; charset=utf-8', body: 'idSolicitud,estado\n79,Rechazada\n' })
+    }
+    const items = url.searchParams.get('bandeja') === 'resueltas' ? historial.filter(fila => !estado || fila.estado === estado) : []
+    return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, pendientesParaMi: 2, diasResaltar: 12 } })
+  })
+  await ingresar(page, 'solicitante', '/aprobaciones')
+  await page.getByRole('button', { name: 'Resueltas' }).click()
+  await expect(page.getByRole('link', { name: '#80' })).toBeVisible()
+  await page.getByLabel('Estado del historial').selectOption('Rechazada')
+  await expect(page.getByRole('link', { name: '#79' })).toBeVisible()
+  await expect(page.getByRole('link', { name: '#80' })).toHaveCount(0)
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Exportar página CSV' }).click()
+  expect((await descarga).suggestedFilename()).toBe('aprobaciones.csv')
+})
+
 test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ page }) => {
   await ingresar(page)
   const nueva = page.getByRole('button', { name: 'Nueva agencia' })
@@ -70,6 +104,27 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
   await dialogo.getByLabel('Motivo').fill('Apertura')
   await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
+  await expect(dialogo.getByText('Bóveda Mayor activa de la agencia')).toBeVisible()
+  await expect(dialogo.getByText('Bóveda Pulmón activa de la agencia vinculada a la Mayor')).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+  await fila.getByRole('button', { name: 'Configurar bóvedas de SUC-NUEVA' }).click()
+  for (const configuracion of [
+    { tipo: 'Mayor', superior: 'GEN-MTZ · Agencia 001', codigo: 'MAY-NUEVA' },
+    { tipo: 'Menor', superior: 'MAY-NUEVA · Agencia 005', codigo: 'PUL-NUEVA' },
+  ]) {
+    await dialogo.getByLabel('Tipo de bóveda').selectOption(configuracion.tipo)
+    await dialogo.getByLabel('Bóveda superior').selectOption({ label: configuracion.superior })
+    await dialogo.getByLabel('Código').fill(configuracion.codigo)
+    await dialogo.getByLabel('Límite mínimo (USD)').fill('0')
+    await dialogo.getByLabel('Límite máximo (USD)').fill('5000')
+    await dialogo.getByRole('button', { name: 'Registrar bóveda' }).click()
+    await expect(dialogo.getByText(`Bóveda ${configuracion.codigo} registrada.`)).toBeVisible()
+  }
+  await expect(dialogo.getByText('Falta para activar la agencia')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
+  await dialogo.getByLabel('Motivo').fill('Apertura')
+  await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   expect(await (await page.request.get(catalogo)).json()).toContainEqual(expect.objectContaining({ codigo: 'SUC-NUEVA' }))
 })
@@ -115,6 +170,47 @@ test('bloqueos y baja pendiente hasta que otra sesión aprueba en E0-08', async 
   expect(await (await page.request.get(`${agencias}/003`)).json()).toMatchObject({ idAgencia: '003', estado: 'I' })
 })
 
+test('pide confirmación, conserva la agencia tras eliminarla y la restaura como inactiva', async ({ page, browser }) => {
+  await ingresar(page)
+  const fila = page.getByRole('row').filter({ hasText: 'SUC-SUR' })
+  await fila.getByRole('button', { name: 'Eliminar SUC-SUR' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Motivo').fill('Sucursal duplicada')
+  await dialogo.getByLabel('Escribe ELIMINAR para confirmar').fill('eliminar')
+  await dialogo.getByRole('button', { name: 'Solicitar eliminación' }).click()
+  await expect(dialogo.getByText('Escribe ELIMINAR exactamente.')).toBeVisible()
+  await dialogo.getByLabel('Escribe ELIMINAR para confirmar').fill('ELIMINAR')
+  await dialogo.getByRole('button', { name: 'Solicitar eliminación' }).click()
+  await expect(fila.getByText('Inactiva', { exact: true })).toBeVisible()
+  const id = (await page.getByRole('link', { name: 'Consultar solicitud' }).getAttribute('href'))?.split('/').at(-1)
+  expect(Number(id)).toBeGreaterThan(0)
+  const propia = await page.request.post(`/api/v1/aprobaciones/${id}/aprobar`, { data: {} })
+  expect(propia.status()).toBe(403)
+
+  const segunda = await browser.newContext()
+  try {
+    const aprobador = await segunda.newPage()
+    await ingresar(aprobador, 'aprobador', '/aprobaciones')
+    const aprobada = await aprobador.request.post(`/api/v1/aprobaciones/${id}/aprobar`, { data: {} })
+    expect(await aprobada.json()).toMatchObject({ estado: 'Ejecutada' })
+  } finally {
+    await segunda.close()
+  }
+
+  await page.reload()
+  await expect(fila).toHaveCount(0)
+  await page.getByRole('link', { name: 'Directorios' }).click()
+  await expect(fila).toContainText('Eliminado')
+  await fila.getByRole('button', { name: 'Restaurar SUC-SUR' }).click()
+  await dialogo.getByLabel('Motivo').fill('Se conserva la sucursal')
+  await dialogo.getByRole('button', { name: 'Restaurar', exact: true }).click()
+  await expect(page.getByText('Restauramos la agencia SUC-SUR.')).toBeVisible()
+  await expect(fila).toContainText('Inactivo')
+  await page.goto('/organizacion/agencias')
+  await expect(fila).toContainText('ID 004')
+  await expect(fila).toContainText('Inactiva')
+})
+
 test('carga, error recuperable, lista vacía y acceso denegado', async ({ page }) => {
   let peticiones = 0
   let liberar!: () => void
@@ -138,4 +234,41 @@ test('carga, error recuperable, lista vacía y acceso denegado', async ({ page }
   await expect(page.getByRole('alert')).toContainText('No tienes permiso para administrar agencias.')
   await expect(page.getByRole('button', { name: 'Nueva agencia' })).toHaveCount(0)
   expect((await page.request.get(agencias)).status()).toBe(403)
+})
+
+
+test('Parametros conserva Global y la agencia al abrir y volver del detalle', async ({ page }) => {
+  const agencia = { idAgencia: '001', codigo: 'MATRIZ', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { idUsuario: 'user_fixture_parametros', nombre: 'Admin QA', email: 'admin@example.invalid', roles: ['ADMIN'], permisos: [], idOrganizacion: null, idAgencia: '001' } }))
+  await page.route('**/api/v1/auth/agencias', route => route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, accesoTodasAgencias: true } }))
+  await page.route(/\/api\/v1\/parametros(?:\/VIGENCIA_QA)?(?:\?.*)?$/, route => {
+    const url = new URL(route.request().url())
+    const idAgencia = url.searchParams.get('idAgencia')
+    const valorActual = {
+      idParametroValor: idAgencia ? 2 : 1, idAgencia, valor: idAgencia ? '14' : '6',
+      vigenciaDesde: '2026-11-30', vigenciaHasta: null, estado: 'A',
+      creadoPor: null, responsable: 'QA', fechaCreacion: '2026-11-30T12:00:00Z',
+    }
+    const item = {
+      clave: 'VIGENCIA_QA', modulo: 'Creditos', descripcion: 'Vigencia QA', tipoDato: 'Entero',
+      unidad: 'meses', minimo: null, maximo: null, puedeEditar: false, valoresPermitidos: null,
+      esSensible: false, admiteAgencia: true, estado: 'A', valorActual, proximoValor: null,
+      valoresProgramados: [], historial: [], agenciaConsultada: idAgencia, fechaConsulta: '2026-11-30',
+    }
+    return route.fulfill({ json: url.pathname.endsWith('/VIGENCIA_QA') ? item : { items: [item], total: 1, page: 1, pageSize: 20, modulos: ['Creditos'] } })
+  })
+  await ingresar(page, 'solicitante', '/parametros')
+  const alcance = page.getByLabel('Alcance de consulta')
+  await expect(alcance).toHaveValue('001')
+  await alcance.selectOption('')
+  await page.getByRole('link', { name: 'Ver detalle' }).click()
+  await expect(page.getByText('6 meses', { exact: true }).first()).toBeVisible()
+  await expect(page).toHaveURL(/idAgencia=$/)
+  await page.getByRole('link', { name: 'Volver a parametros' }).click()
+  await expect(alcance).toHaveValue('')
+  await alcance.selectOption('001')
+  await page.getByRole('link', { name: 'Ver detalle' }).click()
+  await expect(page.getByText('14 meses', { exact: true }).first()).toBeVisible()
+  await page.getByRole('link', { name: 'Volver a parametros' }).click()
+  await expect(alcance).toHaveValue('001')
 })

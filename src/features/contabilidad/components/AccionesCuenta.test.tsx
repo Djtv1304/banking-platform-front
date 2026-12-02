@@ -42,11 +42,12 @@ describe('AccionesCuenta', () => {
     expect(salida).not.toContain('accion-subcuenta-motivo')
   })
 
-  it('una cuenta de 8 dígitos no recibe subcuentas y dice bajo cuál crearla; lo demás sigue disponible', () => {
-    const salida = html(nodo('21014001'))
+  it('el auxiliar de ocho admite subcuentas y el de diez muestra el límite', () => {
+    expect(deshabilitados(html(nodo('21014001')))).toBe(0)
+    const salida = html(nodo('2101400101'))
     expect(deshabilitados(salida)).toBe(1)
     expect(salida).toContain('aria-describedby="accion-subcuenta-motivo"')
-    expect(salida).toContain('créala bajo 210140.')
+    expect(salida).toContain('auxiliar de mayor longitud habilitado')
   })
 
   it('bajo una cuenta de 4 dígitos con subcuentas del regulador sigue bloqueado', () => {

@@ -49,6 +49,9 @@ export const CAMPOS: Record<Clase, Campo[]> = {
     MAXIMO_PLAZO,
     { clave: 'sistemasAmortizacion', etiqueta: 'Sistemas de amortización', tipo: 'sistemas' },
     { clave: 'diasGraciaMora', etiqueta: 'Días de gracia antes de la mora', tipo: 'entero', inicial: '0' },
+    { clave: 'garantePersonal', etiqueta: 'Requisito de garante personal', tipo: 'opcion', opciones: ['NO_EXIGIDO', 'SIEMPRE', 'CONDICIONAL'], opcional: true, inicial: '' },
+    { clave: 'garanteMontoDesde', etiqueta: 'Exigir garante desde este monto (USD)', tipo: 'decimal', opcional: true },
+    { clave: 'garanteCuotaCapacidadDesde', etiqueta: 'Exigir garante desde este porcentaje de cuota sobre capacidad', tipo: 'decimal', opcional: true },
   ],
   niveles: [
     { clave: 'montoDesde', etiqueta: 'Monto desde', tipo: 'decimal' },

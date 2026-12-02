@@ -1,8 +1,22 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
-import { cambiarRolUsuario, cambioSinConfirmar, mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+import { cambiarRolUsuario, cambioSinConfirmar, listarUsuarios, mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
 
 describe('E1-04 respuestas simuladas', () => {
+  it('envia los filtros personales y controles tipados solo en el cuerpo', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      status: 200, data: { items: [], page: 2, pageSize: 20, total: 0 },
+    })
+    try {
+      await listarUsuarios({ q: 'qa@example.invalid', nombre: 'Persona QA', page: '2', pageSize: '20', vinculado: 'false' })
+      expect(post).toHaveBeenCalledWith('/api/v1/usuarios/busqueda', {
+        q: 'qa@example.invalid', nombre: 'Persona QA', page: 2, pageSize: 20, vinculado: false,
+      }, { signal: undefined })
+    } finally {
+      post.mockRestore()
+    }
+  })
+
   it('valida el 202 como solicitud pendiente', async () => {
     const put = vi.spyOn(apiClient, 'put').mockResolvedValueOnce({
       status: 202, data: { idSolicitud: 123, estado: 'Pendiente', requiereAprobacion: true },

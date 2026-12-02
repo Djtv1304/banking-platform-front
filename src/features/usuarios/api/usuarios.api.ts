@@ -11,6 +11,7 @@ import {
   type EdicionUsuario,
   type RolUsuario,
 } from '@/features/usuarios/api/usuarios.contract'
+import { filtrosUsuariosEnCuerpo } from '@/features/usuarios/lib/filtros'
 
 const DETALLE_INVALIDO = 'No pudimos leer los datos del usuario. Inténtalo más tarde.'
 
@@ -56,7 +57,7 @@ export async function cambiarRolUsuario(idUsuario: number, roles: RolUsuario[]) 
 
 /** AUT-05 · `params` ya viene sin filtros vacíos (ver `armarParametros`) */
 export async function listarUsuarios(params: Record<string, string>, signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(USUARIOS_ENDPOINTS.listar, { params, signal })
+  const { data, status } = await apiClient.post<unknown>(USUARIOS_ENDPOINTS.listar, filtrosUsuariosEnCuerpo(params), { signal })
   const result = paginaUsuariosSchema.safeParse(data)
   // Un 200 no garantiza JSON: si /api no llega al backend el hosting puede responder index.html
   if (!result.success) {
