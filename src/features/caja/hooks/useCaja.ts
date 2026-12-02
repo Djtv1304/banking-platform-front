@@ -3,7 +3,10 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { ApiError } from '@/shared/api'
 import {
   abrirJornada,
+  cerrarJornada,
   confirmarDotacion,
+  devolverEfectivo,
+  generarCuadre,
   listarAutorizadoresDotacion,
   listarBovedasAgencia,
   listarCajasFisicas,
@@ -11,12 +14,14 @@ import {
   listarJornadasAbiertas,
   listarSolicitudesDotacion,
   listarUltimosMovimientos,
+  obtenerCuadre,
   obtenerJornadaActual,
   operacionSinConfirmar,
   rechazarDotacion,
+  registrarConteo,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { Jornada, SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import type { Conteo, Jornada, RegistrarDevolucion, SolicitarDotacion } from '@/features/caja/api/caja.contract'
 
 export const CAJA_KEY = ['caja'] as const
 
@@ -158,3 +163,33 @@ export const useConfirmarDotacion = () => useResolverDotacion((idSolicitud: numb
 
 export const useRechazarDotacion = () =>
   useResolverDotacion(({ idSolicitud, motivo }: { idSolicitud: number; motivo: string }) => rechazarDotacion(idSolicitud, motivo))
+
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+/** CAJ-14 · `data` es `null` mientras la jornada no tiene cuadre */
+export const useCuadre = (idJornada: number) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'cuadre', idJornada],
+    queryFn: ({ signal }) => obtenerCuadre(idJornada, signal),
+  })
+
+/**
+ * Las escrituras del cuadre no se reintentan solas. Al terminar, bien o mal, se vuelve a pedir todo lo de la
+ * ventanilla: el cuadre del back dice en qué paso quedó y el cierre cambia la jornada actual.
+ */
+function useEscrituraCuadre<V, R>(escribir: (variables: V) => Promise<R>) {
+  const cache = useQueryClient()
+  return useMutation({ mutationFn: escribir, retry: false, onSettled: () => cache.invalidateQueries({ queryKey: CAJA_KEY }) })
+}
+
+export const useGenerarCuadre = (idJornada: number) => useEscrituraCuadre(() => generarCuadre(idJornada))
+
+export const useRegistrarConteo = (idJornada: number) => useEscrituraCuadre((conteo: Conteo) => registrarConteo(idJornada, conteo))
+
+export const useDevolverEfectivo = (idJornada: number) =>
+  useEscrituraCuadre(({ devolucion, observaciones }: { devolucion: RegistrarDevolucion; observaciones?: string }) =>
+    devolverEfectivo(idJornada, devolucion, observaciones),
+  )
+
+export const useCerrarJornada = (idJornada: number) => useEscrituraCuadre(() => cerrarJornada(idJornada))

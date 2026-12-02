@@ -13,6 +13,7 @@ const PERMITIDOS: Record<string, string> = {
   'src/app/layouts/DashboardLayout.tsx': 'preferencia visual: menú lateral colapsado ("true"/"false")',
   'src/features/auth/lib/cierre-pendiente.ts': 'motivo del cierre y ruta sin query ni hash (ver cierre-pendiente.test.ts)',
   'src/features/aprobaciones/components/NotificacionesAprobaciones.tsx': 'ids de aprobación leídos ("<idSolicitud>:<estado>"), por id de usuario',
+  'src/features/caja/lib/cuadre.ts': 'borrador del conteo de la ventanilla: piezas por denominación ("d<id>": "<cantidad>"), por id de jornada, solo en la pestaña',
 }
 
 function archivosFuente(dir: string): string[] {
@@ -34,7 +35,7 @@ describe('almacenamiento del navegador (ASVS 14.3.3)', () => {
     const escrituras = usan.flatMap((f) =>
       readFileSync(f, 'utf8').split('\n').filter((l) => /\.setItem\(/.test(l)).map((l) => `${f}: ${l.trim()}`),
     )
-    expect(escrituras).toHaveLength(3)
+    expect(escrituras).toHaveLength(4)
     for (const linea of escrituras) {
       expect(linea).not.toMatch(/token|bearer|jwt|refresh|cedula|identificacion|email|correo|nombre|telefono|password/i)
     }

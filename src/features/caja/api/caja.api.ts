@@ -7,14 +7,21 @@ import {
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
+  conteoSchema,
+  cuadreSchema,
+  devolucionSchema,
   dotacionSchema,
+  generarCuadreSchema,
   jornadaSchema,
   paginaJornadasSchema,
   paginaMovimientosCajaSchema,
   rechazarDotacionSchema,
+  registrarDevolucionSchema,
   solicitarDotacionSchema,
   solicitudDotacionSchema,
   type AbrirJornada,
+  type Conteo,
+  type RegistrarDevolucion,
   type SolicitarDotacion,
 } from '@/features/caja/api/caja.contract'
 
@@ -133,6 +140,64 @@ export async function rechazarDotacion(idSolicitud: number, motivo: string) {
   return result.data
 }
 
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+/** Una escritura cuenta como hecha solo con un 2xx que se pudo leer; si no, el resultado es incierto */
+function confirmada<T extends z.ZodType>(schema: T, { data, status }: { data: unknown; status: number }, mensaje: string): z.infer<T> {
+  const result = schema.safeParse(data)
+  if (status >= 300 || !result.success) throw new ApiError(mensaje, status, SIN_CONFIRMAR)
+  return result.data
+}
+
+/** CAJ-14 · Cuadre de la jornada; `null` si todavía no se genera (404 CUADRE_NO_ENCONTRADO) */
+export async function obtenerCuadre(idJornada: number, signal?: AbortSignal) {
+  try {
+    const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cuadre(idJornada), { signal })
+    return validar(cuadreSchema, data, status)
+  } catch (error) {
+    const e = toApiError(error)
+    if (e.status === 404 && e.code === 'CUADRE_NO_ENCONTRADO') return null
+    throw error
+  }
+}
+
+/** CAJ-13 · Abre la hoja de cuadre con los totales de la jornada */
+export async function generarCuadre(idJornada: number) {
+  const body = generarCuadreSchema.parse({})
+  return confirmada(cuadreSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cuadre(idJornada), body), 'No pudimos confirmar el inicio del cuadre.')
+}
+
+/** CAJ-16 · Guarda el efectivo contado; el back recalcula los totales y la diferencia */
+export async function registrarConteo(idJornada: number, conteo: Conteo) {
+  const body = conteoSchema.parse(conteo)
+  return confirmada(cuadreSchema, await apiClient.put<unknown>(CAJA_ENDPOINTS.conteo(idJornada), body), 'No pudimos confirmar el conteo.')
+}
+
+/** El back admite una sola devolución por cuadre: este código dice que ya se hizo */
+export const DEVOLUCION_YA_REGISTRADA = 'DB_51113'
+
+/**
+ * CAJ-15 y CAJ-16 · Devuelve a la bóveda todo lo contado y registra lo que quedó en la ventanilla (0), con
+ * la observación que tenía el conteo. Si la devolución ya estaba hecha (una respuesta perdida), solo falta
+ * ese nuevo conteo. Sin él, autorizar y cerrar darían CUADRE_DESACTUALIZADO.
+ */
+export async function devolverEfectivo(idJornada: number, devolucion: RegistrarDevolucion, observaciones?: string) {
+  const body = registrarDevolucionSchema.parse(devolucion)
+  let resultado = null
+  try {
+    resultado = confirmada(devolucionSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.devoluciones(idJornada), body), 'No pudimos confirmar la devolución.')
+  } catch (error) {
+    if (toApiError(error).code !== DEVOLUCION_YA_REGISTRADA) throw error
+  }
+  await registrarConteo(idJornada, { saldoFinalFisico: 0, ...(observaciones ? { observaciones } : {}) })
+  return resultado
+}
+
+/** CAJ-18 · Cierra la jornada; el back exige conteo vigente y, si hay diferencia, su autorización */
+export async function cerrarJornada(idJornada: number) {
+  return confirmada(jornadaSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cierre(idJornada)), 'No pudimos confirmar el cierre de la jornada.')
+}
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
@@ -155,7 +220,7 @@ const MENSAJES_CODIGO: Record<string, string> = {
   CONTEXTO_AGENCIA_DESACTUALIZADO: 'Cambió tu agencia de trabajo. Recarga la pantalla y vuelve a intentarlo.',
   // Dotación en dos pasos (E7-02)
   JORNADA_NO_ABIERTA: 'Tu jornada ya no está abierta. Actualiza la pantalla.',
-  AUTORIZADOR_NO_VALIDO: 'Ese supervisor no puede confirmar tu dotación. Actualiza la lista y elige otro.',
+  AUTORIZADOR_NO_VALIDO: 'Ese supervisor ya no está habilitado. Actualiza la lista y elige otro.',
   BOVEDA_NO_ENCONTRADA: 'La bóveda elegida ya no existe. Actualiza la lista y elige otra.',
   BOVEDA_OTRA_AGENCIA: 'Esa bóveda es de otra agencia. Elige una de tu agencia.',
   BOVEDA_NO_ACTIVA: 'Esa bóveda no está activa. Elige otra o avisa a tu supervisor.',
@@ -168,6 +233,26 @@ const MENSAJES_CODIGO: Record<string, string> = {
   SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
   SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
   SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  // Cuadre y cierre (E7-09)
+  SOLICITUDES_PENDIENTES: 'Tienes operaciones esperando aprobación. Cuando se resuelvan, vuelve a intentarlo.',
+  CUADRE_YA_EXISTE: 'Tu jornada ya tiene un cuadre. Actualiza la pantalla.',
+  CUADRE_NO_ENCONTRADO: 'Tu jornada todavía no tiene cuadre. Actualiza la pantalla.',
+  CUADRE_NO_GENERADO: 'Tu jornada todavía no tiene cuadre. Actualiza la pantalla.',
+  CUADRE_PENDIENTE_DE_CONTEO: 'Primero registra el conteo del efectivo.',
+  DB_51111: 'Primero registra el conteo del efectivo.',
+  CUADRE_DESACTUALIZADO: 'Hubo operaciones después de tu conteo. Vuelve a contar el efectivo.',
+  CUADRE_YA_CERRADO: 'El cuadre ya fue autorizado y no admite cambios. Actualiza la pantalla.',
+  CUADRE_NO_AUTORIZADO: 'Tu cuadre tiene diferencia: un supervisor de tu agencia debe autorizarla antes del cierre.',
+  CUADRE_NO_CORRESPONDE: 'El cuadre no corresponde a tu jornada. Actualiza la pantalla.',
+  DB_51107: 'El cuadre no corresponde a tu jornada. Actualiza la pantalla.',
+  DOBLE_CUSTODIA_VIOLADA: 'El efectivo lo recibe otra persona: elige a un supervisor que no seas tú.',
+  DB_51106: 'El efectivo lo recibe otra persona: elige a un supervisor que no seas tú.',
+  DB_51108: 'La bóveda elegida no puede recibir efectivo. Elige otra.',
+  DB_51109: 'Esa bóveda no está activa. Elige otra o avisa a tu supervisor.',
+  DB_51110: 'Esa bóveda es de otra agencia. Elige una de tu agencia.',
+  JORNADA_CANCELADA: 'Tu jornada fue cancelada. Actualiza la pantalla.',
+  DB_51105: 'Tu jornada fue cancelada. Actualiza la pantalla.',
+  JORNADA_YA_CERRADA: 'Tu jornada ya está cerrada. Actualiza la pantalla.',
   LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
 }
 

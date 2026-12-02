@@ -19,6 +19,15 @@ import { z } from 'zod'
  * - POST /solicitudes-dotacion/{idSolicitud}/confirmacion → 201 (200 si ya estaba) (SUPERVISOR asignado)
  * - POST /solicitudes-dotacion/{idSolicitud}/rechazo { motivo }                  (SUPERVISOR asignado)
  *
+ * Cuadre y cierre (E7-09). El back solo admite este orden: conteo → una devolución de todo lo contado →
+ * nuevo conteo (lo que quedó, 0) → autorización si hay diferencia → cierre. Un movimiento después del
+ * conteo da 409 CUADRE_DESACTUALIZADO al autorizar o cerrar.
+ * - CAJ-14 GET  /jornadas/{idJornada}/cuadre                 (CAJERO, SUPERVISOR, CONTADOR; 404 CUADRE_NO_ENCONTRADO)
+ * - CAJ-13 POST /jornadas/{idJornada}/cuadre { observaciones? } → 201 (CAJERO)
+ * - CAJ-16 PUT  /jornadas/{idJornada}/cuadre/conteo { saldoFinalFisico, observaciones? } (CAJERO)
+ * - CAJ-15 POST /jornadas/{idJornada}/devoluciones { idCuadreCaja, idBovedaDestino, autorizadoPor, desglose, observacion? } → 201
+ * - CAJ-18 POST /jornadas/{idJornada}/cierre                 (CAJERO)
+ *
  * El body se valida aparte porque el backend rechaza con 400 los campos que no conoce.
  * El dinero llega como number JSON y las fechas en hora de Ecuador (ISO con desfase).
  */
@@ -36,6 +45,10 @@ export const CAJA_ENDPOINTS = {
   bovedas: '/api/v1/boveda/bovedas',
   confirmarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/confirmacion`,
   rechazarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/rechazo`,
+  cuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre`,
+  conteo: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/conteo`,
+  devoluciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/devoluciones`,
+  cierre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cierre`,
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
@@ -167,6 +180,53 @@ export const bovedaDotacionSchema = z.object({
   denominaciones: z.array(z.object({ idDenominacion: z.number(), cantidadActual: z.number() })),
 })
 
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+const montoOpcional = z.number().nullable().optional()
+
+/** `estadoCuadre` (PENDIENTE | CUADRADO | SOBRANTE | FALTANTE) se lee como texto. Los totales son los del último conteo */
+export const cuadreSchema = z.object({
+  idCuadreCaja: z.number(),
+  idJornadaCaja: z.number().nullable().optional(),
+  fechaHoraCuadre: z.string().nullable().optional(),
+  saldoInicial: montoOpcional,
+  totalDotaciones: montoOpcional,
+  totalDepositos: montoOpcional,
+  totalRetiros: montoOpcional,
+  totalPagos: montoOpcional,
+  totalDevolucionesBoveda: montoOpcional,
+  saldoEsperado: montoOpcional,
+  saldoFinalFisico: montoOpcional,
+  diferenciaDinero: montoOpcional,
+  estadoCuadre: z.string(),
+  idAutorizadoPor: z.number().nullable().optional(),
+  observaciones: z.string().nullable().optional(),
+})
+
+const observacionesCuadre = z.string().trim().min(1).max(500).optional()
+
+export const generarCuadreSchema = z.strictObject({ observaciones: observacionesCuadre })
+
+export const conteoSchema = z.strictObject({
+  saldoFinalFisico: z.number().min(0),
+  observaciones: observacionesCuadre,
+})
+
+export const registrarDevolucionSchema = z.strictObject({
+  idCuadreCaja: z.number().int().positive(),
+  idBovedaDestino: z.number().int().positive(),
+  autorizadoPor: z.number().int().positive(),
+  desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS),
+  observacion: observacionesCuadre,
+})
+
+export const devolucionSchema = z.object({
+  idDevolucionCaja: z.number(),
+  monto: montoOpcional,
+  idMovimientoBoveda: z.number().nullable().optional(),
+  superaLimiteMaximo: z.boolean().nullable().optional(),
+})
+
 export type CajaFisica = z.infer<typeof cajaFisicaSchema>
 export type Jornada = z.infer<typeof jornadaSchema>
 export type Dotacion = z.infer<typeof dotacionSchema>
@@ -180,3 +240,7 @@ export type SolicitarDotacion = z.infer<typeof solicitarDotacionSchema>
 export type PiezaDotacion = z.infer<typeof piezaDotacionSchema>
 export type BovedaDotacion = z.infer<typeof bovedaDotacionSchema>
 export type PaginaJornadas = z.infer<typeof paginaJornadasSchema>
+export type Cuadre = z.infer<typeof cuadreSchema>
+export type Conteo = z.infer<typeof conteoSchema>
+export type RegistrarDevolucion = z.infer<typeof registrarDevolucionSchema>
+export type Devolucion = z.infer<typeof devolucionSchema>
