@@ -1,0 +1,121 @@
+import { useState, type FormEvent } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { apiClient } from '@/shared/api'
+import { Button, Input } from '@/shared/ui'
+
+const base = '/api/v1/creditos/solicitudes'
+
+type Resultado = {
+  estado: string
+  votos: number
+  requeridos: number
+  confirmacionPendiente: boolean
+  inicioVigencia: string | null
+}
+type VersionPlan = { versionPlan: number; fechaPlan: string; tamano: number }
+
+export function DecisionCredito({ id }: { id: number }) {
+  const cache = useQueryClient()
+  const [decision, elegir] = useState<'APROBAR' | 'RECHAZAR'>('APROBAR')
+  const resolver = useMutation({
+    mutationFn: async (datos: FormData) => {
+      const monto = String(datos.get('monto') ?? '').trim()
+      const plazo = String(datos.get('plazo') ?? '').trim()
+      return (await apiClient.post<Resultado>(base + '/' + id + '/resolucion', {
+        decision,
+        observacion: datos.get('observacion'),
+        ...(decision === 'APROBAR' && monto ? { monto } : {}),
+        ...(decision === 'APROBAR' && plazo ? { plazoMeses: Number(plazo) } : {}),
+      })).data
+    },
+    onSuccess: () => cache.invalidateQueries({ queryKey: ['creditos', 'revision'] }),
+  })
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    resolver.mutate(new FormData(evento.currentTarget))
+  }
+  return (
+    <section className="grid gap-3">
+      <h3 className="font-semibold">Decisión de crédito</h3>
+      {!resolver.data && <form className="grid gap-3" onSubmit={enviar}>
+        <label>Decisión
+          <select className="block rounded border p-2" value={decision}
+            onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>
+            <option value="APROBAR">Aprobar</option><option value="RECHAZAR">Rechazar</option>
+          </select>
+        </label>
+        <label>Observación <Input name="observacion" maxLength={300} required /></label>
+        {decision === 'APROBAR' && <>
+          <label>Monto reducido, si corresponde <Input name="monto" type="number" min="0.01" step="0.01" /></label>
+          <label>Plazo reducido en meses <Input name="plazo" type="number" min="1" max="600" /></label>
+        </>}
+        <Button type="submit" disabled={resolver.isPending}>Registrar decisión</Button>
+      </form>}
+      {resolver.isError && <p role="alert">{resolver.error.message}</p>}
+      {resolver.data && <p role="status">
+        {resolver.data.estado} · Votos {resolver.data.votos} de {resolver.data.requeridos}
+        {resolver.data.confirmacionPendiente && ' · Pendiente de aceptación del cliente'}
+        {resolver.data.inicioVigencia && ' · Vigente desde ' + resolver.data.inicioVigencia}
+      </p>}
+    </section>
+  )
+}
+
+export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirmar: () => void }) {
+  const cache = useQueryClient()
+  const seguimiento = useQuery({
+    queryKey: ['creditos', 'resolucion', id],
+    queryFn: async ({ signal }) => (await apiClient.get<{
+      confirmacionPendiente: boolean; montoPropuesto: string; plazoPropuesto: number
+      votos: { decision: string; fechaUtc: string; observacion: string }[]
+    }>(base + '/' + id + '/resolucion', { signal })).data,
+    gcTime: 0,
+  })
+  const confirmar = useMutation({
+    mutationFn: async (referenciaAceptacion: FormDataEntryValue | null) =>
+      (await apiClient.post<Resultado>(base + '/' + id + '/confirmacion-condiciones', { referenciaAceptacion })).data,
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: ['creditos', 'resolucion', id] })
+      alConfirmar()
+    },
+  })
+  if (seguimiento.isError) return <p role="alert">No se pudo consultar el resultado.</p>
+  return <section className="grid gap-2">
+    {seguimiento.data?.votos.map((voto, i) => <p key={voto.fechaUtc + '-' + i}>
+      {voto.decision} ? {voto.observacion}
+    </p>)}
+    {seguimiento.data?.confirmacionPendiente && <form className="grid gap-2" onSubmit={e => {
+    e.preventDefault()
+    confirmar.mutate(new FormData(e.currentTarget).get('referencia'))
+  }}>
+    <p>Propuesta: USD {seguimiento.data.montoPropuesto} ? {seguimiento.data.plazoPropuesto} meses</p>
+    <label>Referencia UUID de la aceptación del cliente
+      <Input name="referencia" required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
+    </label>
+    <label><input type="checkbox" required /> Confirmo que el cliente aceptó las condiciones de esta propuesta.</label>
+    <Button type="submit" disabled={confirmar.isPending || confirmar.isSuccess}>Registrar aceptación</Button>
+    {confirmar.isError && <p role="alert">{confirmar.error.message}</p>}
+    {confirmar.data && <p role="status">{confirmar.data.estado}</p>}
+  </form>}
+  </section>
+}
+
+export function PlanesCredito({ id }: { id: number }) {
+  const planes = useQuery({
+    queryKey: ['creditos', 'planes', id],
+    queryFn: async ({ signal }) => (await apiClient.get<VersionPlan[]>(base + '/' + id + '/planes', { signal })).data,
+    gcTime: 0,
+  })
+  return <section className="grid gap-2">
+    <h4 className="font-semibold">Plan de amortización</h4>
+    {planes.isError && <p role="alert">No se pudieron consultar las versiones del plan.</p>}
+    {planes.data?.length === 0 && <p>Sin versiones de plan disponibles.</p>}
+    <ul className="list-disc pl-5">{planes.data?.map(plan =>
+      <li key={plan.versionPlan}><a className="underline"
+        href={base + '/' + id + '/planes/' + plan.versionPlan}>
+        Descargar versión {plan.versionPlan}
+      </a> · {plan.fechaPlan}</li>,
+    )}</ul>
+  </section>
+}
