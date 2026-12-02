@@ -1,0 +1,87 @@
+import type { ComponentProps, ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { ApiError } from '@/shared/api'
+import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
+import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
+
+const estado = vi.hoisted(() => ({
+  roles: ['CONTADOR'] as string[] | undefined,
+  consulta: { isPending: false, isError: false, data: [] as Feriado[], error: null, refetch: () => undefined } as Record<string, unknown>,
+}))
+
+vi.mock('@/features/auth', () => ({
+  useAuthStore: (selector: (s: { user: { roles?: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
+}))
+
+vi.mock('@/features/contabilidad/hooks/useFeriados', () => ({
+  useFeriados: () => estado.consulta,
+  useEliminarFeriado: () => ({ mutate: vi.fn(), isPending: false }),
+}))
+
+vi.mock('@/features/contabilidad/components/FeriadoDialog', () => ({ FeriadoDialog: () => null }))
+
+vi.mock('@/shared/ui', () => ({
+  Aviso: ({ tono = 'info', children }: { tono?: string; children: ReactNode }) => <div data-tono={tono}>{children}</div>,
+  Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
+  Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
+  Cargando: ({ texto }: { texto: string }) => <p>{texto}</p>,
+  DialogoConfirmacion: () => null,
+}))
+
+const feriado = (cambios: Partial<Feriado> = {}): Feriado => ({
+  idFeriado: 1,
+  nombre: 'Navidad',
+  fechaDesde: '2026-12-25',
+  fechaHasta: '2026-12-25',
+  fechaOriginal: null,
+  esTrasladado: false,
+  motivoTraslado: null,
+  festivaNacional: true,
+  idCiudad: null,
+  ...cambios,
+})
+
+const html = () => renderToStaticMarkup(<FeriadosAnio anioInicial={2026} />)
+
+describe('FeriadosAnio', () => {
+  beforeEach(() => {
+    estado.roles = ['CONTADOR']
+    estado.consulta = { isPending: false, isError: false, data: [], error: null, refetch: () => undefined }
+  })
+
+  it('no aparece para un rol sin acceso a los feriados', () => {
+    estado.roles = ['AUDITOR']
+    expect(html()).toBe('')
+    estado.roles = undefined
+    expect(html()).toBe('')
+  })
+
+  it('lista los feriados del año con sus acciones', () => {
+    estado.roles = ['SUPERVISOR']
+    estado.consulta = {
+      ...estado.consulta,
+      data: [
+        feriado(),
+        feriado({ idFeriado: 2, nombre: 'Fundación de Quito', festivaNacional: false, idCiudad: 1, fechaDesde: '2026-12-07', fechaHasta: '2026-12-07' }),
+        feriado({ idFeriado: 3, nombre: 'Primer Grito', esTrasladado: true, fechaOriginal: '2026-08-10', motivoTraslado: 'Ley de feriados', fechaDesde: '2026-08-07', fechaHasta: '2026-08-07' }),
+      ],
+    }
+    const salida = html()
+    expect(salida).toContain('Feriados nacionales')
+    expect(salida).toContain('2026')
+    expect(salida).toContain('aria-label="Editar Navidad"')
+    expect(salida).toContain('aria-label="Eliminar Navidad"')
+    expect(salida).not.toContain('aria-label="Editar Fundación de Quito"')
+    expect(salida).toContain('Local')
+    expect(salida).toContain('trasladado del')
+    expect(salida).toContain('(Ley de feriados)')
+  })
+
+  it('avisa si el año no tiene feriados y si la consulta falla', () => {
+    expect(html()).toContain('No hay feriados registrados en 2026.')
+    estado.consulta = { ...estado.consulta, isError: true, error: new ApiError('x', 403, 'SIN_PERMISO') }
+    expect(html()).toContain('Tu rol no tiene acceso a los feriados.')
+  })
+})
