@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
+import { useAuthStore } from '@/features/auth'
+import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -102,6 +104,7 @@ export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirm
 }
 
 export function PlanesCredito({ id }: { id: number }) {
+  const puedeRegistrar = useAuthStore(s => s.user?.permisos.includes('cre-documento'))
   const planes = useQuery({
     queryKey: ['creditos', 'planes', id],
     queryFn: async ({ signal }) => (await apiClient.get<VersionPlan[]>(base + '/' + id + '/planes', { signal })).data,
@@ -117,5 +120,6 @@ export function PlanesCredito({ id }: { id: number }) {
         Descargar versión {plan.versionPlan}
       </a> · {plan.fechaPlan}</li>,
     )}</ul>
+    {puedeRegistrar && planes.data?.[0] && <FirmasCredito id={id} version={planes.data[0].versionPlan} />}
   </section>
 }
