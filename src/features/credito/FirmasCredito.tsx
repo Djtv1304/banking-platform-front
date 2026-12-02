@@ -8,6 +8,7 @@ type Firma = { tipo: string; versionPlan: number; soporte: 'PDF' | 'FISICO'; fec
 export function FirmasCredito({ id, version }: { id: number; version: number }) {
   const url = '/api/v1/creditos/solicitudes/' + id + '/firmas'
   const [fisico, setFisico] = useState(false)
+  const [tipoEvidencia, setTipoEvidencia] = useState("GARANTIA_CONSTITUIDA")
   const cache = useQueryClient()
   const clave = ['creditos', 'firmas', id] as const
   const firmas = useQuery({
@@ -43,6 +44,22 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
       ])
     },
   })
+  const evidencia = useMutation({
+    mutationFn: async (formulario: FormData) => {
+      await apiClient.post(
+        `/api/v1/creditos/solicitudes/${id}/planes/${version}/evidencias-desembolso/${tipoEvidencia}`,
+        {
+          referencia: formulario.get("referencia"),
+          ...(tipoEvidencia === "SEGURO_ACEPTADO"
+            ? { versionCondiciones: Number(formulario.get("versionCondiciones")) }
+            : {}),
+        },
+      )
+    },
+    onSuccess: async () => {
+      await cache.invalidateQueries({ queryKey: ["creditos", "requisitos-desembolso", id] })
+    },
+  })
   return <section className="grid gap-2">
     <h4 className="font-semibold">Documentos firmados</h4>
     {firmas.isError && <p role="alert">No se pudieron consultar las firmas.</p>}
@@ -68,6 +85,21 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
     {registrar.isError && <p role="alert">{registrar.error.message}</p>}
     {registrar.isSuccess && <p role="status">Firma registrada.</p>}
     <h4 className="font-semibold">Requisitos de desembolso</h4>
+    <form className="grid gap-2" onSubmit={event => {
+      event.preventDefault()
+      evidencia.mutate(new FormData(event.currentTarget))
+    }}>
+      <label>Tipo de evidencia <select value={tipoEvidencia} onChange={event => setTipoEvidencia(event.target.value)} className="block rounded border p-2">
+        <option value="GARANTIA_CONSTITUIDA">Garantía constituida</option>
+        <option value="SEGURO_ACEPTADO">Aceptación de seguro</option>
+      </select></label>
+      <label>UUID del respaldo <Input name="referencia" required /></label>
+      {tipoEvidencia === "SEGURO_ACEPTADO" &&
+        <label>Versión de las condiciones <Input name="versionCondiciones" type="number" min={1} max={2147483647} step={1} required /></label>}
+      <Button type="submit" disabled={evidencia.isPending}>Registrar evidencia</Button>
+    </form>
+    {evidencia.isError && <p role="alert">No se pudo registrar la evidencia.</p>}
+    {evidencia.isSuccess && <p role="status">Evidencia registrada. Pendiente de validación.</p>}
     {requisitos.isError && <p role="alert">No se pudieron verificar los requisitos.</p>}
     <ul className="list-disc pl-5">{requisitos.data?.map(requisito =>
       <li key={requisito.codigo}>{requisito.codigo.replaceAll('_', ' ')} ? {requisito.estado.replaceAll('_', ' ')}</li>,
