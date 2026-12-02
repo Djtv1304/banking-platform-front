@@ -4,8 +4,9 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, Landmark, WalletCards } from 'lucide-react'
 
-import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando } from '@/shared/ui'
+import { apiClient, toApiError } from '@/shared/api'
+import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+import { CLIENTES_ENDPOINTS } from '@/features/clientes/api/clientes.contract'
 import { useAuthStore } from '@/features/auth'
 import { obtenerFicha } from '@/features/organizacion/api/productos.api'
 import { useAgencias, useProductos, type Agencia, type Producto } from '@/features/catalogos'
@@ -19,7 +20,7 @@ import {
   useClientePorIdentificacion,
   type Cliente,
 } from '@/features/tarjetas'
-import type { CuentaAbierta as Cuenta } from '@/features/cuenta/api/apertura.contract'
+import type { CuentaAbierta as Cuenta, CuentaCreate } from '@/features/cuenta/api/apertura.contract'
 import { consultarHabilitacion } from '@/features/cuenta/api/apertura.api'
 import { ConfirmarAperturaDialog } from '@/features/cuenta/components/ConfirmarAperturaDialog'
 import { CuentaAbierta } from '@/features/cuenta/components/CuentaAbierta'
@@ -136,6 +137,25 @@ interface FormularioAperturaProps extends DatosAperturaProps {
 }
 
 function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar }: FormularioAperturaProps) {
+  const [firmante, setFirmante] = useState('')
+  const [referencia, setReferencia] = useState('')
+  const esEmpresa = cliente.tipoCliente === 'Juridico'
+  const representacion = useQuery({
+    queryKey: ['cuentas', 'representacion-apertura', cliente.idCliente],
+    enabled: esEmpresa,
+    queryFn: async ({ signal }) => {
+      const { data } = await apiClient.get<{
+        idVersion: number; fechaFin: string | null; minimoFirmantes: number;
+        nombres: Record<string, string>; obligatorios: number[];
+        representantes: { idCliente: number }[];
+      }[]>(`${CLIENTES_ENDPOINTS.detalle(cliente.idCliente)}/relaciones/representacion`, { signal })
+      return data.find(version => version.fechaFin === null) ?? null
+    },
+  })
+  const vigente = representacion.data
+  const bloqueada = esEmpresa && (!representacion.isSuccess || Boolean(
+    vigente && (vigente.minimoFirmantes !== 1 || !firmante || !referencia.trim()),
+  ))
   const subproductos = productos.flatMap((producto) => producto.subproductos.map((sub) => ({ ...sub, producto })))
   const buscarSubproducto = (id: string) => subproductos.find((sub) => String(sub.idSubProducto) === id)
 
@@ -161,20 +181,27 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
 
   const abrir = useAbrirCuenta()
   const [porConfirmar, setPorConfirmar] = useState<AperturaCuentaData | null>(null)
+  const [acreditacionConfirmada, setAcreditacionConfirmada] = useState<CuentaCreate['acreditacion']>()
   /** Adónde va el foco cuando el diálogo se cierra por un error del servidor */
   const focoTrasError = useRef<CampoApertura | 'aviso' | null>(null)
   const avisoError = useRef<HTMLParagraphElement>(null)
 
   const revisar = (valor: AperturaCuentaData) => {
-    if (!condiciones) return
+    if (!condiciones || bloqueada) return
     abrir.reset()
+    setAcreditacionConfirmada(vigente ? {
+      idVersion: vigente.idVersion, idFirmante: Number(firmante), referencia: referencia.trim(),
+    } : undefined)
     setPorConfirmar(valor)
   }
 
   const confirmar = () => {
     if (!porConfirmar) return
     focoTrasError.current = null
-    abrir.mutate(aCuentaCreate(porConfirmar, cliente.idCliente), {
+    abrir.mutate({
+      ...aCuentaCreate(porConfirmar, cliente.idCliente),
+      ...(acreditacionConfirmada ? { acreditacion: acreditacionConfirmada } : {}),
+    }, {
       onSuccess: onAbierta,
       onError: (error) => {
         const apiError = toApiError(error)
@@ -253,6 +280,22 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
 
       <FormSection numero={3} title="Apertura" description="La cuenta se abre en tu agencia activa y queda pendiente del primer depósito.">
         <p className="font-medium text-heading">{etiquetaAgencia(agencia)}</p>
+        {esEmpresa && representacion.isPending && <Cargando texto="Consultando la representación vigente." />}
+        {esEmpresa && representacion.isError && <Aviso tono="error">No pudimos consultar la representación. <Button type="button" onClick={() => void representacion.refetch()}>Reintentar</Button></Aviso>}
+        {vigente && vigente.minimoFirmantes > 1 && <Aviso>Esta apertura requiere firmas conjuntas. El flujo actual todavía no permite verificarlas.</Aviso>}
+        {vigente?.minimoFirmantes === 1 && <div className="grid gap-4">
+          <label className="grid gap-1">Firmante de esta apertura
+            <select value={firmante} onChange={e => setFirmante(e.target.value)} required className="rounded-md border bg-field p-2">
+              <option value="">Selecciona un representante</option>
+              {vigente.representantes.filter(p => !vigente.obligatorios.length || vigente.obligatorios.includes(p.idCliente)).map(p => (
+                <option key={p.idCliente} value={p.idCliente}>{vigente.nombres[p.idCliente] ?? `Ficha ${p.idCliente}`}</option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1">Referencia de la firma verificada para esta apertura
+            <Input value={referencia} onChange={e => setReferencia(e.target.value)} maxLength={250} required />
+          </label>
+        </div>}
       </FormSection>
 
       {errorGeneral && (
@@ -271,7 +314,7 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
         <Button type="button" variant="outline" onClick={onCancelar} className="h-[52px] rounded-xl px-6 text-base">
           Cancelar
         </Button>
-        <Button type="submit" disabled={!!elegido && !condiciones} className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90">
+        <Button type="submit" disabled={bloqueada || (!!elegido && !condiciones)} className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90">
           <WalletCards />
           Revisar y abrir cuenta
         </Button>
