@@ -46,6 +46,17 @@ export function validarRango(desde: string, hasta: string, maximoDias: number): 
   return errores
 }
 
+export interface AgenciaLibroProps {
+  bloquearAgencia?: boolean
+  agenciaFija?: string
+  permitirTodas?: boolean
+  agenciaInicial?: string
+}
+
+/** La agencia que se consulta: la fija si el alcance es parcial; si no, la elegida o la inicial */
+export const agenciaDeLibro = (elegida: string, { bloquearAgencia = false, agenciaFija, permitirTodas = true, agenciaInicial }: AgenciaLibroProps) =>
+  bloquearAgencia ? agenciaFija ?? '' : elegida || (!permitirTodas ? agenciaInicial ?? '' : '')
+
 const dosDigitos = (n: number) => String(n).padStart(2, '0')
 
 /** Del primer día del mes hasta hoy, en la fecha local */
@@ -90,4 +101,52 @@ export function armarParametrosMayor(consulta: { fechaDesde: string; fechaHasta:
   }
   if (consulta.idAgencia) params.idAgencia = consulta.idAgencia
   return params
+}
+
+export interface ConsultaBalance {
+  fechaDesde: string
+  fechaHasta: string
+  idAgencia: string
+  nivel: number
+}
+
+/** Parámetros de CON09Balance: sin agencia = todas las del alcance */
+export function armarParametrosBalance(consulta: ConsultaBalance) {
+  const params: Record<string, string> = { fechaDesde: consulta.fechaDesde, fechaHasta: consulta.fechaHasta, nivel: String(consulta.nivel) }
+  if (consulta.idAgencia) params.idAgencia = consulta.idAgencia
+  return params
+}
+
+const NOMBRES_NIVEL: Record<number, string> = { 1: 'Elemento', 2: 'Grupo', 4: 'Cuenta', 6: 'Subcuenta' }
+
+/** 4 → «Cuenta (4 dígitos)» */
+export const etiquetaNivel = (nivel: number) =>
+  `${NOMBRES_NIVEL[nivel] ?? 'Nivel'} (${nivel} ${nivel === 1 ? 'dígito' : 'dígitos'})`
+
+/** Sangría de la fila según el nivel: 1 → 0, 2 → 1, 4 → 2, 6 → 3 */
+export const sangriaNivel = (nivel: number) => (nivel <= 1 ? 0 : nivel <= 2 ? 1 : nivel <= 4 ? 2 : 3)
+
+/** Si el rango del balance cabe en el mayor, el enlace lo lleva; si no, sólo la cuenta */
+export function enlaceMayor(codigoCuenta: string, rango: { fechaDesde: string; fechaHasta: string }, maximoDias: number) {
+  const params = new URLSearchParams({ cuenta: codigoCuenta })
+  if (Object.keys(validarRango(rango.fechaDesde, rango.fechaHasta, maximoDias)).length === 0) {
+    params.set('desde', rango.fechaDesde)
+    params.set('hasta', rango.fechaHasta)
+  }
+  return `/contabilidad/mayor?${params.toString()}`
+}
+
+/** Rango que llega por la URL del mayor, sólo si es válido */
+export function rangoDeUrl(desde: string | null, hasta: string | null, maximoDias: number) {
+  if (!desde || !hasta) return undefined
+  return Object.keys(validarRango(desde, hasta, maximoDias)).length === 0 ? { fechaDesde: desde, fechaHasta: hasta } : undefined
+}
+
+/** Qué no cuadra: la diferencia de débitos y créditos, o la de la ecuación contable */
+export function descuadresBalance(t: { debitos: number; creditos: number; activo: number; pasivo: number; patrimonio: number; resultado: number }) {
+  const redondear = (n: number) => Math.round(n * 100) / 100
+  return {
+    sumas: redondear(t.debitos - t.creditos),
+    ecuacion: redondear(t.activo - (t.pasivo + t.patrimonio + t.resultado)),
+  }
 }

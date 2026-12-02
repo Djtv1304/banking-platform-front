@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
-import { getMayorCuenta } from '@/features/contabilidad/api/libros.api'
+import { getBalanceComprobacion, getMayorCuenta } from '@/features/contabilidad/api/libros.api'
 
 /** Un 4xx (rango inválido, sin permiso, cuenta inexistente) no se arregla reintentando */
 const reintentar = (fallos: number, error: Error) =>
@@ -13,6 +13,16 @@ export const useMayorCuenta = (consulta: { idCuentaContable: number; params: Rec
     queryKey: ['contabilidad', 'libros', 'mayor', consulta],
     queryFn: () => getMayorCuenta(consulta!.idCuentaContable, consulta!.params),
     enabled: consulta !== null,
+    retry: reintentar,
+    placeholderData: keepPreviousData,
+  })
+
+/** E4-02 · `params` null = todavía no se pidió */
+export const useBalanceComprobacion = (params: Record<string, string> | null) =>
+  useQuery({
+    queryKey: ['contabilidad', 'libros', 'balance', params],
+    queryFn: () => getBalanceComprobacion(params!),
+    enabled: params !== null,
     retry: reintentar,
     placeholderData: keepPreviousData,
   })
