@@ -1,0 +1,124 @@
+import { z } from 'zod'
+
+import type { ApiError } from '@/shared/api'
+import type { Feriado, FeriadoEntrada, FeriadoParche } from '@/features/contabilidad/api/feriados.contract'
+import { MENSAJE_NO_DISPONIBLE, esNoDisponible } from '@/features/contabilidad/lib/mensajes'
+
+/** Quién registra, cambia y borra feriados (el backend exige además la agencia Matriz) */
+export const ROLES_FERIADOS = ['CONTADOR', 'ADMIN', 'SUPERVISOR'] as const
+
+export const MAXIMO_DIAS_FERIADO = 15
+export const LARGO_MAXIMO_NOMBRE_FERIADO = 150
+export const LARGO_MAXIMO_MOTIVO_TRASLADO = 200
+
+const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/
+
+/** Días calendario entre dos fechas `YYYY-MM-DD`, contando las dos */
+export const diasDelRango = (desde: string, hasta: string) =>
+  Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000) + 1
+
+export const feriadoFormSchema = z
+  .object({
+    nombre: z
+      .string()
+      .trim()
+      .min(1, 'Escribe el nombre del feriado.')
+      .max(LARGO_MAXIMO_NOMBRE_FERIADO, `Máximo ${LARGO_MAXIMO_NOMBRE_FERIADO} caracteres.`),
+    fechaDesde: z.string().regex(ES_FECHA, 'Elige el primer día de descanso.'),
+    fechaHasta: z.string().regex(ES_FECHA, 'Elige el último día de descanso.'),
+    trasladado: z.boolean(),
+    fechaOriginal: z.string(),
+    motivoTraslado: z.string().trim().max(LARGO_MAXIMO_MOTIVO_TRASLADO, `Máximo ${LARGO_MAXIMO_MOTIVO_TRASLADO} caracteres.`),
+  })
+  .superRefine((valores, ctx) => {
+    const { fechaDesde, fechaHasta } = valores
+    if (ES_FECHA.test(fechaDesde) && ES_FECHA.test(fechaHasta)) {
+      if (fechaHasta < fechaDesde) {
+        ctx.addIssue({ code: 'custom', path: ['fechaHasta'], message: 'El último día no puede ser anterior al primero.' })
+      } else if (diasDelRango(fechaDesde, fechaHasta) > MAXIMO_DIAS_FERIADO) {
+        ctx.addIssue({ code: 'custom', path: ['fechaHasta'], message: `Un feriado dura como máximo ${MAXIMO_DIAS_FERIADO} días.` })
+      }
+    }
+    if (!valores.trasladado) return
+    if (!ES_FECHA.test(valores.fechaOriginal)) {
+      ctx.addIssue({ code: 'custom', path: ['fechaOriginal'], message: 'Indica el día en que caía el feriado.' })
+    } else if (valores.fechaOriginal >= fechaDesde && valores.fechaOriginal <= fechaHasta) {
+      ctx.addIssue({ code: 'custom', path: ['fechaOriginal'], message: 'El día original no puede caer dentro del descanso trasladado.' })
+    }
+    if (!valores.motivoTraslado) {
+      ctx.addIssue({ code: 'custom', path: ['motivoTraslado'], message: 'Explica por qué se trasladó.' })
+    }
+  })
+
+export type FeriadoFormInput = z.input<typeof feriadoFormSchema>
+export type FeriadoFormData = z.output<typeof feriadoFormSchema>
+
+export const valoresIniciales = (feriado: Feriado | null): FeriadoFormInput => ({
+  nombre: feriado?.nombre ?? '',
+  fechaDesde: feriado?.fechaDesde ?? '',
+  fechaHasta: feriado?.fechaHasta ?? '',
+  trasladado: feriado?.esTrasladado ?? false,
+  fechaOriginal: feriado?.fechaOriginal ?? '',
+  motivoTraslado: feriado?.motivoTraslado ?? '',
+})
+
+export function aEntrada(datos: FeriadoFormData): FeriadoEntrada {
+  const { nombre, fechaDesde, fechaHasta } = datos
+  return datos.trasladado
+    ? { nombre, fechaDesde, fechaHasta, fechaOriginal: datos.fechaOriginal, motivoTraslado: datos.motivoTraslado }
+    : { nombre, fechaDesde, fechaHasta }
+}
+
+/** Solo lo que cambió respecto del feriado guardado; `null` si no cambió nada */
+export function aParche(feriado: Feriado, datos: FeriadoFormData): FeriadoParche | null {
+  const parche: FeriadoParche = {}
+  if (datos.nombre !== feriado.nombre) parche.nombre = datos.nombre
+  if (datos.fechaDesde !== feriado.fechaDesde) parche.fechaDesde = datos.fechaDesde
+  if (datos.fechaHasta !== feriado.fechaHasta) parche.fechaHasta = datos.fechaHasta
+  if (!datos.trasladado) {
+    if (feriado.esTrasladado || feriado.fechaOriginal !== null) {
+      parche.fechaOriginal = null
+      parche.motivoTraslado = null
+    }
+  } else if (datos.fechaOriginal !== feriado.fechaOriginal || datos.motivoTraslado !== feriado.motivoTraslado) {
+    parche.fechaOriginal = datos.fechaOriginal
+    parche.motivoTraslado = datos.motivoTraslado
+  }
+  return Object.keys(parche).length ? parche : null
+}
+
+/** Un feriado local llega en la lista, pero el backend todavía no deja cambiarlo */
+export const esEditable = (feriado: Feriado) => feriado.festivaNacional && feriado.idCiudad === null
+
+const MENSAJES: Record<string, string> = {
+  FERIADO_LOCAL_NO_SOPORTADO: 'Los feriados locales todavía no se pueden cambiar desde aquí.',
+  RANGO_INVALIDO: 'El último día no puede ser anterior al primero.',
+  RANGO_DEMASIADO_LARGO: `Un feriado dura como máximo ${MAXIMO_DIAS_FERIADO} días.`,
+  TRASLADO_INCOMPLETO: 'Un traslado necesita el día original y el motivo.',
+  TRASLADO_INVALIDO: 'El día original no puede caer dentro del descanso trasladado.',
+  CAMBIO_VACIO: 'No cambiaste nada.',
+  FERIADO_NO_ENCONTRADO: 'El feriado ya no existe. Recarga la lista.',
+  FERIADO_DUPLICADO: 'Se cruza con otro feriado nacional, o ya existe uno con ese nombre y ese primer día.',
+  FECHA_EN_CURSO: 'Solo se pueden cambiar días posteriores a la fecha contable vigente.',
+  DIA_CERRADO: 'Uno de los días ya está cerrado contablemente.',
+  PERIODO_CERRADO: 'El mes de una de las fechas ya está cerrado.',
+  FECHA_CON_MOVIMIENTOS: 'Una de las fechas ya tiene asientos u operaciones registradas.',
+  ACCESO_EXCLUSIVO_MATRIZ: 'Los feriados solo se cambian desde la agencia Matriz.',
+  USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
+}
+
+export function mensajeErrorFeriados(error: ApiError, operacion: 'consulta' | 'mantenimiento') {
+  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
+  if (MENSAJES[error.code]) return MENSAJES[error.code]
+  if (error.status === 403) {
+    return operacion === 'consulta' ? 'Tu rol no tiene acceso a los feriados.' : 'Tu rol no puede cambiar los feriados.'
+  }
+  return error.message
+}
+
+/** «1 ene 2027» o «24 – 25 dic 2026» */
+export function rangoFeriado(feriado: Pick<Feriado, 'fechaDesde' | 'fechaHasta'>, formatear: (iso: string) => string) {
+  return feriado.fechaDesde === feriado.fechaHasta
+    ? formatear(feriado.fechaDesde)
+    : `${formatear(feriado.fechaDesde)} – ${formatear(feriado.fechaHasta)}`
+}
