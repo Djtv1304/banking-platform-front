@@ -158,7 +158,7 @@ it('permite el filtro de agencias para acceso total', () => {
 })
 
 describe('registro de asientos manuales (E4-04)', () => {
-  it('sin la función contabilidad.asientos.crear no hay botón y la página es de solo consulta', () => {
+  it('sin la función contabilidad.asientos.registrar no hay botón y la página es de solo consulta', () => {
     estado.puedeRegistrar = false
     const pagina = html()
     expect(pagina).not.toContain('Nuevo asiento')

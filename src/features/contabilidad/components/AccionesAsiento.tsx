@@ -23,7 +23,7 @@ type Resultado = { tono: 'info' | 'error'; mensaje: string; detalle?: string[] }
 /** E4-04 · Acciones del detalle: editar, enviar a aprobación y anular un borrador; solicitar el reverso de un manual contabilizado */
 export function AccionesAsiento({ asiento }: { asiento: Asiento }) {
   const roles = useAuthStore((estado) => estado.user?.roles)
-  const puedeCrear = usePuedeFuncion('contabilidad.asientos.crear', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.asientosManuales))
+  const puedeCrear = usePuedeFuncion('contabilidad.asientos.registrar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.asientosManuales))
   const puedeReversar = usePuedeFuncion('contabilidad.asientos.reversar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.reversos))
   // El asiento sigue CONTABILIZADO hasta que aprueben el reverso: tras pedirlo no se ofrece otra vez, ni al reabrir el detalle
   const reversoSolicitado = useReversoSolicitado(asiento.idAsientoContable)

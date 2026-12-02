@@ -29,10 +29,10 @@ export const CONTABILIDAD_ROLES = {
   consultar: ['CONTADOR', 'AUDITOR', 'ADMIN'],
   /** Plan de cuentas y cuentas por producto: también el SUPERVISOR, que asigna cuentas */
   planCuentas: ['CONTADOR', 'AUDITOR', 'ADMIN', 'SUPERVISOR'],
-  /** E4-04 · registrar y enviar asientos manuales (si la autorización por funciones no está activa) */
-  asientosManuales: ['CONTADOR', 'ADMIN'],
+  /** E4-04 · registrar y enviar asientos manuales (si la autorización por funciones no está activa). ADMIN y SUPERVISOR por decisión de Hugo (30-nov) */
+  asientosManuales: ['CONTADOR', 'ADMIN', 'SUPERVISOR'],
   /** E4-04 · solicitar el reverso de un asiento manual contabilizado */
-  reversos: ['CONTADOR', 'ADMIN'],
+  reversos: ['CONTADOR', 'ADMIN', 'SUPERVISOR'],
 } as const
 
 /**
