@@ -18,7 +18,7 @@ const INT_MAX = 2_147_483_647
 
 /** Todos los filtros son opcionales y se combinan; vacío = sin filtro */
 export const filtrosCuentasSchema = z.object({
-  numeroCuenta: z.string().trim(),
+  numeroCuenta: z.string().trim().max(20),
   estado: z.union([z.literal(''), estadoCuentaSchema]),
   idAgencia: z.string(),
   identificacion: z

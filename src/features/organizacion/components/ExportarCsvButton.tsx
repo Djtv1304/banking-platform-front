@@ -7,12 +7,13 @@ import { Aviso, Button } from '@/shared/ui'
 
 interface ExportarCsvButtonProps {
   ruta: string
-  parametros: Record<string, string>
+  parametros: Record<string, string | number | boolean>
+  metodo?: 'GET' | 'POST'
   archivo: string
   etiqueta?: string
 }
 
-export function ExportarCsvButton({ ruta, parametros, archivo, etiqueta = 'Exportar CSV' }: ExportarCsvButtonProps) {
+export function ExportarCsvButton({ ruta, parametros, metodo = 'GET', archivo, etiqueta = 'Exportar CSV' }: ExportarCsvButtonProps) {
   const autorizado = useAuthStore((state) => state.user?.permisos.includes('org-exportar') ?? false)
   const [pendiente, setPendiente] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -22,7 +23,10 @@ export function ExportarCsvButton({ ruta, parametros, archivo, etiqueta = 'Expor
     setPendiente(true)
     setError(null)
     try {
-      const { data, headers } = await apiClient.get<unknown>(ruta, { params: { ...parametros, formato: 'csv' } })
+      const filtros = { ...parametros, formato: 'csv' }
+      const { data, headers } = metodo === 'POST'
+        ? await apiClient.post<unknown>(ruta, filtros)
+        : await apiClient.get<unknown>(ruta, { params: filtros })
       if (typeof data !== 'string' || !String(headers['content-type']).startsWith('text/csv')) {
         setError('El servidor no devolvió un archivo CSV.')
         return

@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { actualizarAgencia, cambiarEstadoAgencia, crearAgencia, listarAgencias, obtenerAgencia } from '@/features/organizacion/api/agencias.api'
+import { actualizarAgencia, cambiarEstadoAgencia, crearAgencia, listarAgencias, obtenerAgencia, restaurarAgencia } from '@/features/organizacion/api/agencias.api'
 import type { AgenciaEstadoUpdate, AgenciaUpdate } from '@/features/organizacion/api/agencias.contract'
 
 const CLAVE_ADMIN = ['organizacion', 'agencias'] as const
@@ -10,6 +10,7 @@ export function useAgenciasAdmin() {
   return useQuery({
     queryKey: [...CLAVE_ADMIN, 'lista'],
     queryFn: ({ signal }) => listarAgencias(signal),
+    refetchInterval: 30_000,
     staleTime: 0,
     retry: false,
   })
@@ -31,6 +32,7 @@ function useInvalidarAgencias() {
   return () => Promise.all([
     client.invalidateQueries({ queryKey: CLAVE_ADMIN }),
     client.invalidateQueries({ queryKey: CLAVE_CATALOGO }),
+    client.invalidateQueries({ queryKey: ['organizacion', 'directorios'] }),
   ])
 }
 
@@ -52,7 +54,8 @@ export function useCambiarEstadoAgencia() {
   const client = useQueryClient()
   const invalidar = useInvalidarAgencias()
   return useMutation({
-    mutationFn: ({ idAgencia, body }: { idAgencia: string; body: AgenciaEstadoUpdate }) => cambiarEstadoAgencia(idAgencia, body),
+    mutationFn: ({ idAgencia, body }: { idAgencia: string; body: AgenciaEstadoUpdate | { restaurar: true; motivo: string } }) =>
+      'restaurar' in body ? restaurarAgencia(idAgencia, body.motivo) : cambiarEstadoAgencia(idAgencia, body),
     retry: false,
     onSuccess: (resultado) => 'idSolicitud' in resultado
       ? client.invalidateQueries({ queryKey: ['aprobaciones'] })

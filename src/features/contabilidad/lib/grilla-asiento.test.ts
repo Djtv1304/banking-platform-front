@@ -102,6 +102,23 @@ describe('focoTrasQuitar', () => {
 })
 
 describe('cuentas', () => {
+  it('aplica D-17 al selector y a los códigos escritos', () => {
+    const plan = [
+      cuenta(1, '59'),
+      cuenta(2, '1101'),
+      cuenta(3, '110101', { idCuentaSuperior: 2 }),
+      cuenta(4, '11010101', { idCuentaSuperior: 3 }),
+      cuenta(5, '1101010101', { idCuentaSuperior: 4 }),
+      cuenta(6, '11010101010'),
+    ]
+    const indice = indiceDeCuentas(plan)
+    expect(cuentasElegibles(plan).map(c => c.codigoCuenta)).toEqual(['1101010101'])
+    expect(erroresDeLinea(linea('59', '10'), indice).cuenta).toBe(MENSAJES_GRILLA.cuentaReservada)
+    expect(erroresDeLinea(linea('11010101', '10'), indice).cuenta).toBe(MENSAJES_GRILLA.cuentaDeGrupo('11010101'))
+    expect(erroresDeLinea(linea('11010101010', '10'), indice).cuenta).toBe(MENSAJES_GRILLA.nivelNoImputable)
+    expect(erroresDeLinea(linea('1101010101', '10'), indice)).toEqual({})
+  })
+
   it('sólo son elegibles las auxiliares activas que no son sólo automáticas, ordenadas por código', () => {
     expect(cuentasElegibles([...PLAN].reverse()).map(c => c.codigoCuenta)).toEqual(['110105', '1604', '210135'])
   })

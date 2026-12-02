@@ -4,13 +4,14 @@ Rama local `feat/frontend-351-e010`, basada en `develop` en `37973d4`. El contra
 
 ## Alcance y compatibilidad
 
-El mantenimiento usa `/api/v1/organizacion/agencias`. El listado incluye todos los estados, con filtros locales por código, ID y estado y el componente compartido de paginación. La ficha usa React Hook Form, Zod y los diálogos existentes. El alta asigna el ID en el servidor e inicia en `I`. La edición envía los campos modificados y usa `null` para vaciar teléfono o dirección. El cambio de estado usa su ruta propia.
+El mantenimiento usa `/api/v1/organizacion/agencias`. El listado muestra agencias activas e inactivas, con filtros locales por código, ID y estado y el componente compartido de paginación. La ficha usa React Hook Form, Zod y los diálogos existentes. El alta asigna el ID en el servidor e inicia en `I`. La edición envía los campos modificados y usa `null` para vaciar teléfono o dirección. El cambio de estado usa su ruta propia.
 
 Se mantienen los controles de rol ADMIN y sección en Agencias. La bandeja decide el acceso a la resolución por identidad, permiso efectivo y alcance. El `202` usa el contrato y aviso de E0-08 y enlaza al detalle de la solicitud. La pantalla espera a que el servidor confirme un cambio efectivo antes de mostrar un estado nuevo.
 
 - **E1-02.** Se muestran los bloqueos que devuelve el backend. La integración local cubre jornadas, cajas físicas y bóvedas añadidas entre la solicitud y la aprobación.
 - **E1-04.** Los selectores de nuevas asignaciones conservan CAT-06. El editor de asignaciones existentes combina las opciones activas con sus propias asignaciones previas y el historial presenta los IDs que entrega su endpoint. La integración local confirma que una agencia desactivada deja de ser elegible y permanece consultable.
 - **E0-08.** El detalle conserva el comparador y la línea de tiempo. Al ejecutar una aprobación, una nueva consulta actualiza las vistas de agencias. Una solicitud pendiente solo actualiza la bandeja.
+- **Eliminación recuperable.** Desde Agencias se puede solicitar la eliminación de una sucursal inactiva con motivo y confirmación `ELIMINAR`. Una vez aprobada, aparece como eliminada en Directorios, donde un ADMIN puede restaurarla a Inactiva.
 
 ## Evidencia por criterio
 

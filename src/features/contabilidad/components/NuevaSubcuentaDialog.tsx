@@ -3,7 +3,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
 
-import { toApiError } from '@/shared/api'
+import { ApiError, toApiError } from '@/shared/api'
 import {
   Aviso,
   Button,
@@ -14,13 +14,14 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorApi,
   Input,
   Label,
 } from '@/shared/ui'
 import { CampoCuenta, inputCuentaClassName } from '@/features/contabilidad/components/CampoCuenta'
 import { useCrearCuenta } from '@/features/contabilidad/hooks/useMantenimientoCuentas'
 import type { NodoCuenta } from '@/features/contabilidad/lib/arbol'
-import { LARGO_CODIGO_SUBCUENTA, etiquetaNaturaleza } from '@/features/contabilidad/lib/cuenta-contable'
+import { LARGO_CODIGO_SUBCUENTA, bloqueosCuenta, etiquetaNaturaleza } from '@/features/contabilidad/lib/cuenta-contable'
 import {
   LARGO_MAXIMO_NOMBRE,
   siguienteCodigoLibre,
@@ -61,9 +62,10 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
   const codigosHijas = padre.hijos.map((hija) => hija.cuenta.codigoCuenta)
   const ultimoNivel = padre.hijos.length === 0
   const largoHija = codigoPadre.length + 2
+  const bloqueo = bloqueosCuenta(padre.cuenta, !ultimoNivel).nuevaSubcuenta
   const siguienteLibre = siguienteCodigoLibre(codigoPadre, codigosHijas, ultimoNivel)
   const crear = useCrearCuenta()
-  const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
+  const [errorGeneral, setErrorGeneral] = useState<ApiError | null>(null)
   const {
     register,
     control,
@@ -76,6 +78,7 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
   })
 
   const guardar = (datos: SubcuentaFormData) => {
+    if (bloqueo || !siguienteLibre) return
     setErrorGeneral(null)
     crear.mutate(
       { ...datos, idCuentaSuperior: padre.cuenta.idCuentaContable },
@@ -85,7 +88,10 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
           const apiError = toApiError(error)
           const campos = erroresDeCampo(apiError, ['codigoCuenta', 'nombreCuenta'])
           for (const [campo, mensaje] of campos) setError(campo, { message: mensaje }, { shouldFocus: true })
-          if (campos.size === 0) setErrorGeneral(mensajeErrorPlanCuentas(apiError, 'mantenimiento'))
+          if (campos.size === 0 || apiError.traceId) {
+            const mensaje = campos.size ? apiError.message : mensajeErrorPlanCuentas(apiError, 'mantenimiento')
+            setErrorGeneral(new ApiError(mensaje, apiError.status, apiError.code, apiError.fields, apiError.traceId))
+          }
         },
       },
     )
@@ -101,7 +107,8 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
         <Aviso>{`La cuenta ${codigoPadre} dejará de recibir movimientos: los recibirán sus subcuentas.`}</Aviso>
       )}
 
-      {siguienteLibre === null && (
+      {bloqueo && <Aviso tono="error">{bloqueo}</Aviso>}
+      {!bloqueo && siguienteLibre === null && (
         <Aviso tono="error">{`La cuenta ${codigoPadre} no admite más subcuentas: ya no quedan códigos libres bajo ella.`}</Aviso>
       )}
 
@@ -152,13 +159,13 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
         </div>
       </div>
 
-      {errorGeneral && <Aviso tono="error">{errorGeneral}</Aviso>}
+      {errorGeneral && <ErrorApi error={errorGeneral} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
           Cancelar
         </Button>
-        <Button type="submit" size="lg" disabled={crear.isPending || siguienteLibre === null} className="rounded-lg px-4 font-semibold">
+        <Button type="submit" size="lg" disabled={crear.isPending || Boolean(bloqueo) || siguienteLibre === null} className="rounded-lg px-4 font-semibold">
           {crear.isPending && <LoaderCircle className="animate-spin" />}
           Crear subcuenta
         </Button>

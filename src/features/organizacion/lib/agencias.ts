@@ -2,12 +2,11 @@ import type { EstadoAgencia } from '@/features/organizacion/api/agencias.contrac
 
 /* Reglas de pantalla de la administración de agencias, sin UI para probarlas aparte */
 
-export const ETIQUETA_ESTADO: Record<EstadoAgencia, string> = { A: 'Activa', I: 'Inactiva', C: 'Cerrada' }
+export const ETIQUETA_ESTADO: Record<EstadoAgencia, string> = { A: 'Activa', I: 'Inactiva', C: 'Cerrada', E: 'Eliminada' }
 
-export type AccionEstado = 'desactivar' | 'activar'
+export type AccionEstado = 'desactivar' | 'activar' | 'eliminar' | 'restaurar'
 
-/** Solo A ↔ I: una agencia cerrada (`C`) no tiene acciones porque la API no sale de ese estado */
-export function accionEstado(estado: EstadoAgencia): AccionEstado | null {
+export function accionEstado(estado: EstadoAgencia): 'desactivar' | 'activar' | null {
   if (estado === 'A') return 'desactivar'
   if (estado === 'I') return 'activar'
   return null

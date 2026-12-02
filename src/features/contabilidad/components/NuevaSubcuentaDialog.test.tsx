@@ -23,7 +23,7 @@ vi.mock('@/features/contabilidad/hooks/useMantenimientoCuentas', () => ({
   useCrearCuenta: () => ({ mutate: vi.fn(), isPending: false }),
 }))
 
-const nodo = (esImputable: boolean, hijos: string[] = []): NodoCuenta => {
+const nodo = (esImputable: boolean, hijos: string[] = [], codigoPadre = '210140'): NodoCuenta => {
   const cuenta = (codigoCuenta: string, imputable: boolean) => ({
     idCuentaContable: 1,
     codigoCuenta,
@@ -36,7 +36,7 @@ const nodo = (esImputable: boolean, hijos: string[] = []): NodoCuenta => {
     estado: 'Activo',
   })
   return {
-    cuenta: cuenta('210140', esImputable),
+    cuenta: cuenta(codigoPadre, esImputable),
     nivel: 3,
     idPadre: null,
     hijos: hijos.map((codigo) => ({ cuenta: cuenta(codigo, true), nivel: 4, idPadre: 1, hijos: [] })),
@@ -50,6 +50,12 @@ describe('NuevaSubcuentaDialog', () => {
     const salida = html(nodo(false, ['21014001']))
     expect(salida).toContain('maxLength="8"')
     expect(salida).toContain('Siguiente libre: 21014002.')
+  })
+
+  it('propone diez dígitos bajo un auxiliar de ocho', () => {
+    const salida = html(nodo(false, ['2101400101'], '21014001'))
+    expect(salida).toContain('maxLength="10"')
+    expect(salida).toContain('Siguiente libre: 2101400102.')
   })
 
   it('si la cuenta superior es imputable, avisa que dejará de recibir movimientos sin tono de error', () => {

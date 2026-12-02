@@ -30,7 +30,7 @@ const lineas = [
 ]
 const cuenta = { idCuentaContable: 42, codigoCuenta: '11010101', nombreCuenta: 'Caja auxiliar', estado: 'Activo', esImputable: true, idCuentaSuperior: 11, saldo: 0, naturaleza: 'DEUDORA' }
 
-async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean } = {}) {
+async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean; planCuentas?: boolean } = {}) {
   const idAgencia = opciones.enSucursal ? '002' : '001'
   const movimientos = opciones.primas
     ? ['PRIMA_FIJA', 'PRIMA_VARIABLE'].flatMap(base => lineas.map(linea => ({ ...linea, ComponenteImporte: base })))
@@ -50,9 +50,10 @@ async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boo
     const responder = (json: unknown, status = 200) => route.fulfill({ json, status })
     const permisos = opciones.editar === false ? [] : ['con-plantilla-editar']
     const funciones = ['contabilidad.plantillas.consultar', ...(opciones.editar === false ? [] : ['contabilidad.plantillas.editar'])]
+    if (opciones.planCuentas) funciones.push('contabilidad.cuentas.consultar', 'contabilidad.cuentas.editar')
     if (pathname.endsWith('/auth/me')) return responder({ idUsuario: 'user_plantillas', nombre: 'Contadora QA',
       email: 'qa@example.invalid', idOrganizacion: 'org_qa', roles: ['CONTADOR'], permisos, idAgencia,
-      autorizacion: { version: 'a'.repeat(64), activa: true, funciones, rutas: [ruta] } })
+      autorizacion: { version: 'a'.repeat(64), activa: true, funciones, rutas: opciones.planCuentas ? [ruta, '/contabilidad'] : [ruta] } })
     if (pathname.endsWith('/auth/agencias')) return responder({
       idAgencia, agenciaEsMatriz: !opciones.enSucursal, idAgenciaPrincipal: '001', agenciasAsignadas: [],
       agenciasPermitidas: [{ idAgencia: '001', codigo: 'MATRIZ', estado: 'A' },
@@ -161,6 +162,48 @@ async function verDetalle(page: Page) {
   await page.getByRole('button', { name: 'Ver Depósito de caja, versión 2' }).click()
   await expect(page.getByRole('heading', { name: 'Depósito de caja' })).toBeVisible()
 }
+
+test('crea un auxiliar de diez dígitos tras mostrar el Trace ID de un conflicto', async ({ page }) => {
+  await simular(page, { planCuentas: true })
+  const padre = { ...cuenta, idCuentaSuperior: null, esImputable: false }
+  const primera = { ...cuenta, idCuentaContable: 51, idCuentaSuperior: 42, codigoCuenta: '1101010101', estado: 'Inactivo' }
+  const cuentas = [padre, primera]
+  let intentos = 0
+  await page.route('**/api/v1/contabilidad/cuentas-contables', async route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: cuentas })
+    expect(route.request().method()).toBe('POST')
+    const codigoCuenta = ++intentos === 1 ? '1101010102' : '1101010103'
+    expect(route.request().postDataJSON()).toEqual({
+      codigoCuenta, nombreCuenta: 'Caja QA', idCuentaSuperior: 42, esImputable: true,
+    })
+    if (intentos === 1) {
+      return route.fulfill({
+        status: 409, contentType: 'application/problem+json',
+        json: { status: 409, title: 'Conflicto', codigo: 'CODIGO_DUPLICADO', detail: 'Código en uso.', traceId: 'req-aux-001' },
+      })
+    }
+    const creada = { ...primera, idCuentaContable: 52, codigoCuenta, nombreCuenta: 'Caja QA', estado: 'Activo' }
+    cuentas.push(creada)
+    return route.fulfill({ status: 201, json: creada })
+  })
+
+  await page.goto('/contabilidad')
+  await page.getByText('11010101', { exact: true }).click()
+  await page.getByRole('button', { name: 'Nueva subcuenta' }).click()
+  const dialogo = page.getByRole('dialog')
+  await expect(dialogo.getByLabel('Código')).toHaveValue('1101010102')
+  await dialogo.getByLabel('Nombre').fill('Caja QA')
+  await dialogo.getByRole('button', { name: 'Crear subcuenta' }).click()
+  await expect(dialogo.getByText('Ya existe una cuenta con ese código.')).toBeVisible()
+  await expect(dialogo.getByText('req-aux-001')).toBeVisible()
+  await expect(dialogo.getByRole('button', { name: 'Copiar' })).toBeVisible()
+  await dialogo.getByLabel('Código').fill('1101010103')
+  await dialogo.getByRole('button', { name: 'Crear subcuenta' }).click()
+  await expect(page.getByText('Creamos la subcuenta 1101010103.')).toBeVisible()
+  await page.getByRole('searchbox', { name: 'Buscar por código o nombre' }).fill('1101010103')
+  await page.getByText('1101010103', { exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Nueva subcuenta' })).toBeDisabled()
+})
 
 async function prepararVersion(page: Page) {
   await page.getByRole('button', { name: 'Preparar nueva versión' }).click()

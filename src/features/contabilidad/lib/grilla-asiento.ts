@@ -5,7 +5,7 @@
  * totalmente vacías no cuentan: no son error ni viajan al backend.
  */
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
-import { estaActiva } from '@/features/contabilidad/lib/cuenta-contable'
+import { esCodigoImputableOrdinario, estaActiva, filtrarCuentasImputablesOrdinarias } from '@/features/contabilidad/lib/cuenta-contable'
 import { centavosDeTexto, dolaresDeCentavos, formatearCentavos, formatearDolares } from '@/shared/lib/monto'
 
 export interface LineaBorrador {
@@ -67,8 +67,8 @@ export const idCelda = (idGrilla: string, clave: string, campo: CampoLinea | 'er
 
 /** Cuentas que pueden recibir un asiento manual: auxiliares, activas y no reservadas a lo automático */
 export const cuentasElegibles = (plan: readonly CuentaContable[]) =>
-  plan
-    .filter(c => c.esImputable && estaActiva(c) && !c.soloAutomatica)
+  filtrarCuentasImputablesOrdinarias(plan)
+    .filter(c => !c.soloAutomatica)
     .sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta))
 
 export const opcionCuenta = (cuenta: Pick<CuentaContable, 'codigoCuenta' | 'nombreCuenta'>) =>
@@ -93,6 +93,8 @@ export interface ErroresLinea {
 }
 
 export const MENSAJES_GRILLA = {
+  cuentaReservada: 'La cuenta 59 est? reservada para el cierre del ejercicio.',
+  nivelNoImputable: 'Elige una cuenta de 4, 6, 8 o 10 dígitos.',
   cuentaVacia: 'Elige la cuenta.',
   cuentaInexistente: (codigo: string) => `No hay una cuenta con el código ${codigo}.`,
   cuentaDeGrupo: (codigo: string) => `La ${codigo} es una cuenta de grupo: elige una cuenta auxiliar.`,
@@ -111,7 +113,11 @@ function errorCuenta(texto: string, indice: IndiceCuentas): string | undefined {
   if (!codigo) return MENSAJES_GRILLA.cuentaVacia
   const cuenta = indice.get(codigo)
   if (!cuenta) return MENSAJES_GRILLA.cuentaInexistente(codigo)
-  if (!cuenta.esImputable) return MENSAJES_GRILLA.cuentaDeGrupo(codigo)
+  if (codigo === '59') return MENSAJES_GRILLA.cuentaReservada
+  if (!cuenta.esImputable || [...indice.values()].some(hija => hija.idCuentaSuperior === cuenta.idCuentaContable)) {
+    return MENSAJES_GRILLA.cuentaDeGrupo(codigo)
+  }
+  if (!esCodigoImputableOrdinario(codigo)) return MENSAJES_GRILLA.nivelNoImputable
   if (!estaActiva(cuenta)) return MENSAJES_GRILLA.cuentaInactiva(codigo)
   if (cuenta.soloAutomatica) return MENSAJES_GRILLA.cuentaSoloAutomatica(codigo)
   return undefined

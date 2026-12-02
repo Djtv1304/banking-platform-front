@@ -14,13 +14,12 @@ import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
 import { CambiarEstadoCuenta } from '@/features/cuenta/components/CambiarEstadoCuenta'
 import { CambioSubproductoDialog } from '@/features/cuenta/components/CambioSubproductoDialog'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
-import { useCuenta, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
+import { useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
 import { formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
 import { MovimientosCuenta } from '@/features/cuenta/pages/MovimientosCuentaPage'
 import { RetencionesCuenta } from '@/features/cuenta/components/RetencionesCuenta'
-import { PestanaHistorial } from '@/features/auditoria'
 
 const cardClassName = 'flex flex-col gap-6 rounded-3xl border border-border bg-card p-6 sm:p-8'
 const tabClassName = 'rounded-lg border border-border px-4 py-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground'
@@ -66,7 +65,6 @@ export function DetalleCuentaPage() {
         </Link>
       </Button>
       {contenido}
-      {idCuenta != null && <PestanaHistorial tipo="Cuentas.Cuenta" id={idCuenta} />}
     </div>
   )
 }
@@ -169,7 +167,9 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
 }
 
 function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable: boolean }) {
-  const [cliente, setCliente] = useState('')
+  const [cedula, setCedula] = useState('')
+  const [documentoBuscado, setDocumentoBuscado] = useState<string>()
+  const cliente = useIdCliente(documentoBuscado)
   const [rol, setRol] = useState<RolAutorizado>('Firmante')
   const [porFinalizar, setPorFinalizar] = useState<number | null>(null)
   const cache = useQueryClient()
@@ -179,9 +179,10 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
     queryFn: () => consultarAutorizados(idCuenta),
   })
   const alta = useMutation({
-    mutationFn: () => agregarAutorizado(idCuenta, Number(cliente), rol),
+    mutationFn: (idCliente: number) => agregarAutorizado(idCuenta, idCliente, rol),
     onSuccess: async () => {
-      setCliente('')
+      setCedula('')
+      setDocumentoBuscado(undefined)
       await cache.invalidateQueries({ queryKey: clave })
     },
   })
@@ -214,10 +215,21 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
             ))}
           </ul> : <p>No hay autorizados registrados.</p>}
       {editable && autorizados.isSuccess && (
-        <form className="flex flex-wrap items-end gap-3" onSubmit={event => { event.preventDefault(); alta.mutate() }}>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={event => {
+          event.preventDefault()
+          if (cliente.data != null) alta.mutate(cliente.data)
+          else if (documentoBuscado === cedula) void cliente.refetch()
+          else setDocumentoBuscado(cedula)
+        }}>
           <label className="grid gap-1">
-            ID del cliente autorizado
-            <input className="rounded border border-border bg-field p-2" type="number" required min={1} max={2147483647} step={1} value={cliente} onChange={event => setCliente(event.target.value)} />
+            Cédula del autorizado
+            <input className="rounded border border-border bg-field p-2" inputMode="numeric" required
+              pattern="[0-9]{10}" maxLength={10} value={cedula} disabled={alta.isPending}
+              onChange={event => {
+                setCedula(event.target.value)
+                setDocumentoBuscado(undefined)
+                alta.reset()
+              }} />
           </label>
           <label className="grid gap-1">
             Rol del autorizado
@@ -227,7 +239,12 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
               <option value="RepresentanteLegal">Representante legal</option>
             </select>
           </label>
-          <Button type="submit" disabled={!cliente || alta.isPending}>Agregar autorizado</Button>
+          <Button type="submit" disabled={!/^\d{10}$/.test(cedula) || cliente.isFetching || alta.isPending}>
+            {cliente.data == null ? 'Buscar cliente' : 'Agregar autorizado'}
+          </Button>
+          {cliente.data === null && <Aviso>No se encontró un cliente con esa cédula.</Aviso>}
+          {cliente.isError && <ErrorApi error={cliente.error} />}
+          {cliente.data != null && <p role="status">Cliente encontrado. Confirma el rol para agregarlo.</p>}
         </form>
       )}
       {alta.isError && <ErrorApi error={alta.error} />}

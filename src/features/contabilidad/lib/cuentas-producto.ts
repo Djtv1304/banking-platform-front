@@ -1,7 +1,7 @@
 import { etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import type { AsignacionCuenta, ClaseCuenta } from '@/features/contabilidad/api/cuentas-producto.contract'
-import { estaActiva } from '@/features/contabilidad/lib/cuenta-contable'
+import { filtrarCuentasImputablesOrdinarias } from '@/features/contabilidad/lib/cuenta-contable'
 
 /* E3-05 · Etiquetas, pestañas y cuentas candidatas (sin UI, para probarlo aparte) */
 
@@ -142,9 +142,8 @@ export const excepciones = (asignaciones: readonly AsignacionCuenta[], clases: r
 
 /** Cuentas que el backend acepta para el rol: activas, imputables, sin hijas y bajo su cuenta base */
 export function cuentasCandidatas(plan: readonly CuentaContable[], cuentaBase: string) {
-  const conHijas = new Set(plan.map((c) => c.idCuentaSuperior).filter((id): id is number => id !== null))
-  return plan
-    .filter((c) => c.codigoCuenta.startsWith(cuentaBase) && c.esImputable && estaActiva(c) && !conHijas.has(c.idCuentaContable))
+  return filtrarCuentasImputablesOrdinarias(plan)
+    .filter((c) => c.codigoCuenta.startsWith(cuentaBase))
     .sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta))
 }
 
