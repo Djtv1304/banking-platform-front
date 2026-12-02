@@ -3,12 +3,17 @@ import type { z } from 'zod'
 import { ApiError, apiClient, toApiError } from '@/shared/api'
 import {
   abrirJornadaSchema,
+  autorizadorDotacionSchema,
+  bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
   dotacionSchema,
   jornadaSchema,
   paginaMovimientosCajaSchema,
+  solicitarDotacionSchema,
+  solicitudDotacionSchema,
   type AbrirJornada,
+  type SolicitarDotacion,
 } from '@/features/caja/api/caja.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -65,6 +70,38 @@ export async function abrirJornada(apertura: AbrirJornada) {
   return result.data
 }
 
+/** BOV-01 · Bóvedas de la agencia de la jornada, con las piezas que tienen hoy */
+export async function listarBovedasAgencia(idAgencia: string, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.bovedas, { params: { idAgencia }, signal })
+  return validar(bovedaDotacionSchema.array(), data, status)
+}
+
+/** Supervisores activos de la agencia que pueden confirmar la dotación (el backend excluye al cajero) */
+export async function listarAutorizadoresDotacion(idJornada: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.autorizadoresDotacion(idJornada), { signal })
+  return validar(autorizadorDotacionSchema.array(), data, status)
+}
+
+/** Solicitudes de dotación de la jornada, de la más reciente a la más antigua */
+export async function listarSolicitudesDotacion(idJornada: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.solicitudesDotacion(idJornada), { signal })
+  return validar(solicitudDotacionSchema.array(), data, status)
+}
+
+/**
+ * El cajero pide la dotación; el efectivo no se mueve hasta que el supervisor la confirma. Con la misma
+ * `clave` un reintento devuelve la misma solicitud en vez de crear otra.
+ */
+export async function solicitarDotacion(idJornada: number, solicitud: SolicitarDotacion, clave: string) {
+  const body = solicitarDotacionSchema.parse(solicitud)
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.solicitudesDotacion(idJornada), body, {
+    headers: { 'Idempotency-Key': clave },
+  })
+  const result = solicitudDotacionSchema.safeParse(data)
+  if (status >= 300 || !result.success) throw new ApiError('No pudimos confirmar el envío de la solicitud.', status, SIN_CONFIRMAR)
+  return result.data
+}
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
@@ -85,22 +122,33 @@ const MENSAJES_CODIGO: Record<string, string> = {
   AGENCIA_NO_ASIGNADA: 'No tienes una agencia asignada. Pide a tu supervisor que te asigne a una.',
   SIN_ACCESO_AGENCIA: 'No tienes acceso a la agencia de esa ventanilla. Pide a tu supervisor que revise tu asignación.',
   CONTEXTO_AGENCIA_DESACTUALIZADO: 'Cambió tu agencia de trabajo. Recarga la pantalla y vuelve a intentarlo.',
+  // Dotación en dos pasos (E7-02)
+  JORNADA_NO_ABIERTA: 'Tu jornada ya no está abierta. Actualiza la pantalla.',
+  AUTORIZADOR_NO_VALIDO: 'Ese supervisor no puede confirmar tu dotación. Actualiza la lista y elige otro.',
+  BOVEDA_NO_ENCONTRADA: 'La bóveda elegida ya no existe. Actualiza la lista y elige otra.',
+  BOVEDA_OTRA_AGENCIA: 'Esa bóveda es de otra agencia. Elige una de tu agencia.',
+  BOVEDA_NO_ACTIVA: 'Esa bóveda no está activa. Elige otra o avisa a tu supervisor.',
+  DENOMINACION_NO_DISPONIBLE: 'Alguna denominación ya no está disponible. Cierra, vuelve a abrir y revisa las piezas.',
+  MONTO_DOTACION_INVALIDO: 'El monto de la dotación no es válido. Revisa las piezas.',
+  IDEMPOTENCIA_CONFLICTO: 'Esta solicitud cambió mientras se enviaba. Revisa las piezas y vuelve a enviarla.',
 }
+
+const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta. Actualiza la pantalla y revisa antes de volver a intentarlo.'
 
 /**
  * Mensaje de un error de la ventanilla. `que` completa «Tu rol no tiene permiso para …»; `escritura`
- * avisa que, sin respuesta clara, no se sabe si la operación quedó hecha.
+ * avisa que, sin respuesta clara, no se sabe si la operación quedó hecha (con texto propio si es otra
+ * operación que abrir la jornada).
  */
-export function mensajeErrorCaja(error: unknown, que: string, escritura = false) {
+export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean | string = false) {
   const e = toApiError(error)
   const porCodigo = MENSAJES_CODIGO[e.code]
   if (porCodigo) return porCodigo
   if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
   if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
   if (operacionSinConfirmar(error)) {
-    return escritura
-      ? 'No pudimos confirmar si la jornada quedó abierta. Actualiza la pantalla y revisa antes de volver a intentarlo.'
-      : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.'
+    if (typeof escritura === 'string') return escritura
+    return escritura ? SIN_CONFIRMAR_JORNADA : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.'
   }
   if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
   // 409 u otros 4xx traen un detalle legible del backend

@@ -3,12 +3,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError } from '@/shared/api'
 import {
   abrirJornada,
+  listarAutorizadoresDotacion,
+  listarBovedasAgencia,
   listarCajasFisicas,
   listarDotaciones,
+  listarSolicitudesDotacion,
   listarUltimosMovimientos,
   obtenerJornadaActual,
   operacionSinConfirmar,
+  solicitarDotacion,
 } from '@/features/caja/api/caja.api'
+import type { SolicitarDotacion } from '@/features/caja/api/caja.contract'
 
 export const CAJA_KEY = ['caja'] as const
 
@@ -75,6 +80,45 @@ export function useAbrirJornada() {
       else if (e?.code === 'CAJA_EN_USO' || e?.code === 'CAJA_INACTIVA' || e?.code === 'CAJA_FISICA_NO_ENCONTRADA') {
         void cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'cajas-fisicas'] })
       }
+    },
+  })
+}
+
+/** Solicitudes de dotación de la jornada; se refrescan al volver a la pestaña por si el supervisor ya resolvió */
+export const useSolicitudesDotacion = (idJornada: number) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'solicitudes-dotacion', idJornada],
+    queryFn: ({ signal }) => listarSolicitudesDotacion(idJornada, signal),
+  })
+
+/** Solo se piden al abrir el formulario de la solicitud */
+export const useAutorizadoresDotacion = (idJornada: number, habilitado: boolean) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'autorizadores-dotacion', idJornada],
+    queryFn: ({ signal }) => listarAutorizadoresDotacion(idJornada, signal),
+    enabled: habilitado,
+  })
+
+export const useBovedasAgencia = (idAgencia: string, habilitado: boolean) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'bovedas', idAgencia],
+    queryFn: ({ signal }) => listarBovedasAgencia(idAgencia, signal),
+    enabled: habilitado,
+  })
+
+/** Sin reintento automático: el reintento lo hace el cajero con la misma clave de idempotencia */
+export function useSolicitarDotacion(idJornada: number) {
+  const cache = useQueryClient()
+  const refrescar = () => cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'solicitudes-dotacion', idJornada] })
+  return useMutation({
+    mutationFn: ({ solicitud, clave }: { solicitud: SolicitarDotacion; clave: string }) => solicitarDotacion(idJornada, solicitud, clave),
+    retry: false,
+    onSuccess: refrescar,
+    onError: (error) => {
+      if (operacionSinConfirmar(error)) void refrescar()
     },
   })
 }
