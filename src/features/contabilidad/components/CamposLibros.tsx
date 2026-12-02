@@ -1,0 +1,92 @@
+import type { ReactNode } from 'react'
+
+import { FechaInput, Label } from '@/shared/ui'
+import { useAgencias } from '@/features/catalogos'
+import { etiquetaAgencia } from '@/features/contabilidad/lib/asientos'
+import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import type { AgenciaLibroProps, ErroresRango } from '@/features/contabilidad/lib/libros'
+
+/* E4-02 · Piezas comunes de las consultas del mayor y del balance */
+
+export const campoLibroClassName =
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+
+export const selectLibroClassName =
+  'h-[52px] w-full rounded-xl border border-border bg-field px-4 text-base text-foreground outline-none transition-colors md:text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-field dark:scheme-dark'
+
+export function CampoLibro({ id, label, error, ayuda, children }: { id: string; label: string; error?: string; ayuda?: string; children: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-2.5">
+      <Label htmlFor={id} className="text-[15px] font-semibold text-heading">
+        {label}
+      </Label>
+      {children}
+      {error ? (
+        <p id={`${id}-error`} className="text-sm text-destructive">{error}</p>
+      ) : (
+        ayuda && <p className="text-sm text-muted-foreground">{ayuda}</p>
+      )}
+    </div>
+  )
+}
+
+export interface Rango {
+  fechaDesde: string
+  fechaHasta: string
+}
+
+/** Desde y Hasta, cada uno con su error debajo */
+export function RangoFechasLibro({ prefijo, rango, errores, onCambiar }: { prefijo: string; rango: Rango; errores: ErroresRango; onCambiar: (rango: Rango) => void }) {
+  const fecha = (campo: keyof Rango, label: string) => {
+    const id = `${campo === 'fechaDesde' ? 'desde' : 'hasta'}-${prefijo}`
+    return (
+      <div className="flex min-w-0 flex-col gap-2.5">
+        <FechaInput
+          id={id}
+          label={label}
+          value={rango[campo]}
+          onChange={valor => onCambiar({ ...rango, [campo]: valor })}
+          onBlur={() => {}}
+          inputClassName={campoLibroClassName}
+          invalid={!!errores[campo]}
+          errorId={errores[campo] ? `${id}-error` : undefined}
+        />
+        {errores[campo] && <p id={`${id}-error`} className="text-sm text-destructive">{errores[campo]}</p>}
+      </div>
+    )
+  }
+  return (
+    <>
+      {fecha('fechaDesde', 'Desde')}
+      {fecha('fechaHasta', 'Hasta')}
+    </>
+  )
+}
+
+export function SelectAgenciaLibro({ id, valor, onCambiar, bloquearAgencia = false, agenciaFija, permitirTodas = true }: AgenciaLibroProps & { id: string; valor: string; onCambiar: (idAgencia: string) => void }) {
+  const agencias = useAgencias()
+  return (
+    <CampoLibro id={id} label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
+      <select id={id} className={selectLibroClassName} disabled={bloquearAgencia} value={valor} onChange={evento => onCambiar(evento.target.value)}>
+        {!bloquearAgencia && permitirTodas && <option value="">Todas</option>}
+        {bloquearAgencia && agenciaFija && !agencias.data.some(a => a.idAgencia === agenciaFija) && <option value={agenciaFija}>{agenciaFija}</option>}
+        {agencias.data.filter(a => !bloquearAgencia || a.idAgencia === agenciaFija).map(a => (
+          <option key={a.idAgencia} value={a.idAgencia}>
+            {etiquetaAgencia(a)}
+          </option>
+        ))}
+      </select>
+    </CampoLibro>
+  )
+}
+
+export function CifraLibro({ titulo, valor, destacada = false }: { titulo: string; valor: number; destacada?: boolean }) {
+  return (
+    <div className="rounded-2xl border border-border bg-background/40 p-4">
+      <dt className="text-sm text-muted-foreground">{titulo}</dt>
+      <dd className={destacada ? 'mt-1 text-2xl font-bold text-heading tabular-nums' : 'mt-1 text-xl font-semibold text-heading tabular-nums'}>
+        {formatearSaldo(valor)}
+      </dd>
+    </div>
+  )
+}
