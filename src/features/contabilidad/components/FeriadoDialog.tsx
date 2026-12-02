@@ -27,7 +27,7 @@ import {
   MAXIMO_DIAS_FERIADO,
   aEntrada,
   aParche,
-  feriadoFormSchema,
+  feriadoFormSchemaDesde,
   mensajeErrorFeriados,
   valoresIniciales,
   type FeriadoFormData,
@@ -39,12 +39,13 @@ export type FeriadoEnEdicion = Feriado | null | undefined
 
 interface FeriadoDialogProps {
   feriado: FeriadoEnEdicion
+  fechaVigente: string
   onCerrar: () => void
   onHecho: (mensaje: string) => void
 }
 
 /** Registrar o cambiar un feriado nacional. El rango es el descanso efectivo */
-export function FeriadoDialog({ feriado, onCerrar, onHecho }: FeriadoDialogProps) {
+export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: FeriadoDialogProps) {
   return (
     <Dialog open={feriado !== undefined} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent className="gap-5 p-6 sm:max-w-lg">
@@ -57,14 +58,24 @@ export function FeriadoDialog({ feriado, onCerrar, onHecho }: FeriadoDialogProps
           </DialogDescription>
         </DialogHeader>
         {feriado !== undefined && (
-          <FormularioFeriado key={feriado?.idFeriado ?? 'nuevo'} feriado={feriado} onCancelar={onCerrar} onHecho={onHecho} />
+          <FormularioFeriado key={feriado?.idFeriado ?? 'nuevo'} feriado={feriado} fechaVigente={fechaVigente} onCancelar={onCerrar} onHecho={onHecho} />
         )}
       </DialogContent>
     </Dialog>
   )
 }
 
-function FormularioFeriado({ feriado, onCancelar, onHecho }: { feriado: Feriado | null; onCancelar: () => void; onHecho: (mensaje: string) => void }) {
+function FormularioFeriado({
+  feriado,
+  fechaVigente,
+  onCancelar,
+  onHecho,
+}: {
+  feriado: Feriado | null
+  fechaVigente: string
+  onCancelar: () => void
+  onHecho: (mensaje: string) => void
+}) {
   const crear = useCrearFeriado()
   const editar = useEditarFeriado()
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
@@ -75,7 +86,7 @@ function FormularioFeriado({ feriado, onCancelar, onHecho }: { feriado: Feriado 
     setValue,
     formState: { errors },
   } = useForm<FeriadoFormInput, unknown, FeriadoFormData>({
-    resolver: zodResolver(feriadoFormSchema),
+    resolver: zodResolver(feriadoFormSchemaDesde(fechaVigente)),
     defaultValues: valoresIniciales(feriado),
   })
   const trasladado = useWatch({ control, name: 'trasladado' })

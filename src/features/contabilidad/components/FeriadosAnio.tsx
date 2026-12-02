@@ -8,20 +8,20 @@ import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
 import { FeriadoDialog, type FeriadoEnEdicion } from '@/features/contabilidad/components/FeriadoDialog'
 import { useEliminarFeriado, useFeriados } from '@/features/contabilidad/hooks/useFeriados'
 import { formatearFechaCorta } from '@/features/contabilidad/lib/fecha-contable'
-import { ROLES_FERIADOS, esEditable, mensajeErrorFeriados, rangoFeriado } from '@/features/contabilidad/lib/feriados'
+import { ROLES_FERIADOS, esEditable, esModificable, mensajeErrorFeriados, rangoFeriado } from '@/features/contabilidad/lib/feriados'
 
 const puedeGestionar = (roles: readonly string[] | undefined) =>
   !!roles?.some((rol) => (ROLES_FERIADOS as readonly string[]).includes(rol))
 
 /** E4-05 · Feriados del año: los ve y los cambia CONTADOR, ADMIN o SUPERVISOR (desde la Matriz) */
-export function FeriadosAnio({ anioInicial }: { anioInicial: number }) {
+export function FeriadosAnio({ fechaVigente }: { fechaVigente: string }) {
   const roles = useAuthStore((state) => state.user?.roles)
   if (!puedeGestionar(roles)) return null
-  return <Feriados anioInicial={anioInicial} />
+  return <Feriados fechaVigente={fechaVigente} />
 }
 
-function Feriados({ anioInicial }: { anioInicial: number }) {
-  const [anio, setAnio] = useState(anioInicial)
+function Feriados({ fechaVigente }: { fechaVigente: string }) {
+  const [anio, setAnio] = useState(() => Number(fechaVigente.slice(0, 4)))
   const [enEdicion, setEnEdicion] = useState<FeriadoEnEdicion>(undefined)
   const [porEliminar, setPorEliminar] = useState<Feriado | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
@@ -76,7 +76,7 @@ function Feriados({ anioInicial }: { anioInicial: number }) {
               </p>
             </div>
             {!esEditable(feriado) && <Badge variant="outline">Local</Badge>}
-            {esEditable(feriado) && (
+            {esModificable(feriado, fechaVigente) && (
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setEnEdicion(feriado)} aria-label={`Editar ${feriado.nombre}`}>
                   <Pencil /> Editar
@@ -125,7 +125,7 @@ function Feriados({ anioInicial }: { anioInicial: number }) {
         {contenido}
       </div>
 
-      <FeriadoDialog feriado={enEdicion} onCerrar={() => setEnEdicion(undefined)} onHecho={terminar} />
+      <FeriadoDialog feriado={enEdicion} fechaVigente={fechaVigente} onCerrar={() => setEnEdicion(undefined)} onHecho={terminar} />
       <DialogoConfirmacion
         abierto={porEliminar !== null}
         onAbiertoChange={(abierto) => !abierto && setPorEliminar(null)}

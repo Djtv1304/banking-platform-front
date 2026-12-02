@@ -27,7 +27,7 @@ export function FechaContablePage() {
       <>
         <FechaVigente fecha={actual.data} />
         <ProximosDias desde={actual.data.fecha} />
-        <FeriadosAnio anioInicial={Number(actual.data.fecha.slice(0, 4))} />
+        <FeriadosAnio fechaVigente={actual.data.fecha} />
       </>
     )
   })()

@@ -13,6 +13,14 @@ export const LARGO_MAXIMO_MOTIVO_TRASLADO = 200
 
 const ES_FECHA = /^\d{4}-\d{2}-\d{2}$/
 
+/** Primer año que el backend deja consultar (`anio >= 1900`): lo anterior se guardaría y no se vería en ninguna lista */
+export const PRIMER_ANIO_FERIADOS = 1900
+const MENSAJE_ANIO = `Revisa el año: desde ${PRIMER_ANIO_FERIADOS}, con 4 dígitos.`
+const anioValido = (fecha: string) => !ES_FECHA.test(fecha) || Number(fecha.slice(0, 4)) >= PRIMER_ANIO_FERIADOS
+
+const fechaFeriado = (mensaje: string) =>
+  z.string().regex(ES_FECHA, mensaje).refine(anioValido, MENSAJE_ANIO)
+
 /** Días calendario entre dos fechas `YYYY-MM-DD`, contando las dos */
 export const diasDelRango = (desde: string, hasta: string) =>
   Math.round((Date.parse(`${hasta}T00:00:00Z`) - Date.parse(`${desde}T00:00:00Z`)) / 86_400_000) + 1
@@ -24,8 +32,8 @@ export const feriadoFormSchema = z
       .trim()
       .min(1, 'Escribe el nombre del feriado.')
       .max(LARGO_MAXIMO_NOMBRE_FERIADO, `Máximo ${LARGO_MAXIMO_NOMBRE_FERIADO} caracteres.`),
-    fechaDesde: z.string().regex(ES_FECHA, 'Elige el primer día de descanso.'),
-    fechaHasta: z.string().regex(ES_FECHA, 'Elige el último día de descanso.'),
+    fechaDesde: fechaFeriado('Elige el primer día de descanso.'),
+    fechaHasta: fechaFeriado('Elige el último día de descanso.'),
     trasladado: z.boolean(),
     fechaOriginal: z.string(),
     motivoTraslado: z.string().trim().max(LARGO_MAXIMO_MOTIVO_TRASLADO, `Máximo ${LARGO_MAXIMO_MOTIVO_TRASLADO} caracteres.`),
@@ -42,11 +50,24 @@ export const feriadoFormSchema = z
     if (!valores.trasladado) return
     if (!ES_FECHA.test(valores.fechaOriginal)) {
       ctx.addIssue({ code: 'custom', path: ['fechaOriginal'], message: 'Indica el día en que caía el feriado.' })
+    } else if (!anioValido(valores.fechaOriginal)) {
+      ctx.addIssue({ code: 'custom', path: ['fechaOriginal'], message: MENSAJE_ANIO })
     } else if (valores.fechaOriginal >= fechaDesde && valores.fechaOriginal <= fechaHasta) {
       ctx.addIssue({ code: 'custom', path: ['fechaOriginal'], message: 'El día original no puede caer dentro del descanso trasladado.' })
     }
     if (!valores.motivoTraslado) {
       ctx.addIssue({ code: 'custom', path: ['motivoTraslado'], message: 'Explica por qué se trasladó.' })
+    }
+  })
+
+/**
+ * El formulario real: además exige que el descanso empiece después de la fecha contable vigente.
+ * El backend solo lo controla en los días que ya tienen calendario; lo pasado sin calendario lo guardaría.
+ */
+export const feriadoFormSchemaDesde = (fechaVigente: string) =>
+  feriadoFormSchema.superRefine((valores, ctx) => {
+    if (ES_FECHA.test(valores.fechaDesde) && valores.fechaDesde <= fechaVigente) {
+      ctx.addIssue({ code: 'custom', path: ['fechaDesde'], message: 'Elige un día posterior a la fecha contable vigente.' })
     }
   })
 
@@ -89,6 +110,9 @@ export function aParche(feriado: Feriado, datos: FeriadoFormData): FeriadoParche
 
 /** Un feriado local llega en la lista, pero el backend todavía no deja cambiarlo */
 export const esEditable = (feriado: Feriado) => feriado.festivaNacional && feriado.idCiudad === null
+
+/** Se cambia o se borra solo si es nacional y aún no empieza: lo ya vivido no se toca */
+export const esModificable = (feriado: Feriado, fechaVigente: string) => esEditable(feriado) && feriado.fechaDesde > fechaVigente
 
 const MENSAJES: Record<string, string> = {
   FERIADO_LOCAL_NO_SOPORTADO: 'Los feriados locales todavía no se pueden cambiar desde aquí.',

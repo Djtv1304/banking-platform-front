@@ -43,7 +43,7 @@ const feriado = (cambios: Partial<Feriado> = {}): Feriado => ({
   ...cambios,
 })
 
-const html = () => renderToStaticMarkup(<FeriadosAnio anioInicial={2026} />)
+const html = () => renderToStaticMarkup(<FeriadosAnio fechaVigente="2026-12-02" />)
 
 describe('FeriadosAnio', () => {
   beforeEach(() => {
@@ -74,6 +74,9 @@ describe('FeriadosAnio', () => {
     expect(salida).toContain('aria-label="Editar Navidad"')
     expect(salida).toContain('aria-label="Eliminar Navidad"')
     expect(salida).not.toContain('aria-label="Editar Fundación de Quito"')
+    // Ya pasó: no se cambia ni se borra
+    expect(salida).not.toContain('aria-label="Editar Primer Grito"')
+    expect(salida).not.toContain('aria-label="Eliminar Primer Grito"')
     expect(salida).toContain('Local')
     expect(salida).toContain('trasladado del')
     expect(salida).toContain('(Ley de feriados)')

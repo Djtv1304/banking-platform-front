@@ -7,7 +7,9 @@ import {
   aParche,
   diasDelRango,
   esEditable,
+  esModificable,
   feriadoFormSchema,
+  feriadoFormSchemaDesde,
   mensajeErrorFeriados,
   rangoFeriado,
   valoresIniciales,
@@ -64,6 +66,23 @@ describe('feriadoFormSchema', () => {
     expect(errores(formulario({ fechaDesde: '2026-12-20', fechaHasta: '2027-01-03' }))).toEqual({})
   })
 
+  it('rechaza años anteriores a 1900, que el backend guarda pero no deja consultar', () => {
+    expect(errores(formulario({ fechaDesde: '0009-02-20', fechaHasta: '0009-02-20' }))).toEqual({
+      fechaDesde: 'Revisa el año: desde 1900, con 4 dígitos.',
+      fechaHasta: 'Revisa el año: desde 1900, con 4 dígitos.',
+    })
+    expect(errores(formulario({ trasladado: true, fechaOriginal: '0202-12-23', motivoTraslado: 'Ley' })).fechaOriginal).toMatch(/desde 1900/)
+  })
+
+  it('con la fecha vigente, el descanso tiene que empezar después de ella', () => {
+    const conVigente = (valores: ReturnType<typeof formulario>) => feriadoFormSchemaDesde('2026-12-02').safeParse(valores)
+    expect(conVigente(formulario({ fechaDesde: '2026-12-02', fechaHasta: '2026-12-02' })).error?.issues.map((i) => i.message)).toEqual([
+      'Elige un día posterior a la fecha contable vigente.',
+    ])
+    expect(conVigente(formulario({ fechaDesde: '2025-06-10', fechaHasta: '2025-06-10' })).success).toBe(false)
+    expect(conVigente(formulario()).success).toBe(true)
+  })
+
   it('un traslado necesita el día original fuera del descanso y el motivo', () => {
     expect(errores(formulario({ trasladado: true }))).toEqual({
       fechaOriginal: 'Indica el día en que caía el feriado.',
@@ -106,6 +125,8 @@ describe('utilidades', () => {
   it('solo los feriados nacionales se pueden cambiar', () => {
     expect(esEditable(feriado())).toBe(true)
     expect(esEditable(feriado({ festivaNacional: false, idCiudad: 3 }))).toBe(false)
+    expect(esModificable(feriado(), '2026-12-02')).toBe(true)
+    expect(esModificable(feriado(), feriado().fechaDesde)).toBe(false)
   })
 
   it('muestra un día o un rango', () => {
