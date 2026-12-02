@@ -1,10 +1,11 @@
-import { SlidersHorizontal, ClipboardCheck, Building2, BookOpenText, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { SlidersHorizontal, ClipboardCheck, Building2, BookOpenText, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { BOVEDA_ROLES } from '@/features/boveda'
+import { CAJA_ROLES } from '@/features/caja'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
@@ -90,8 +91,12 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: 'Caja',
-    // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
-    items: [{ to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar }],
+    items: [
+      // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
+      { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
+      // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
+      { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
+    ],
   },
   {
     title: 'Tesorería',

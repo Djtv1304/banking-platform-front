@@ -89,6 +89,8 @@ const MENSAJES: Record<string, string> = {
   ASIENTO_NO_ENCONTRADO: 'El asiento ya no existe.',
   ASIENTO_DE_OPERACION: MENSAJE_ASIENTO_DE_OPERACION,
   ASIENTO_YA_REVERSADO: 'Este asiento ya tiene un reverso.',
+  ASIENTO_NO_REVERSABLE: 'Sólo se puede reversar un asiento manual contabilizado que no sea a su vez un reverso.',
+  PERIODO_CONTABLE_NO_ABIERTO: 'El día o el mes contable no están abiertos: no se pueden registrar asientos ahora.',
   MOTIVO_INVALIDO: `Escribe un motivo de hasta ${MAXIMO_MOTIVO} caracteres.`,
   FECHA_CONTABLE_CERRADA: 'La fecha contable está cerrada: no se pueden registrar asientos hoy.',
   AUTOAPROBACION_NO_PERMITIDA: 'No puedes aprobar un asiento que registraste tú: debe aprobarlo otra persona.',

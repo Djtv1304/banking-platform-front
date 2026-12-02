@@ -11,6 +11,7 @@ import type { MeResponse } from '@/features/auth/api/auth.contract'
 import { accionesPermitidas } from '@/shared/lib'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
+vi.mock('@/features/aprobaciones', () => ({ PendientesInicio: () => null }))
 vi.mock('@/features/auth', async (original) => ({
   ...(await original<typeof import('@/features/auth')>()),
   useAuthStore: (selector: (s: ReturnType<typeof useAuthStore.getState>) => unknown) => selector(useAuthStore.getState()),
