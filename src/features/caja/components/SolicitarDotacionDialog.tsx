@@ -1,16 +1,18 @@
-import { useRef, type ReactNode } from 'react'
+import { useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Send, ShieldCheck, TriangleAlert } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label, Textarea } from '@/shared/ui'
+import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Textarea } from '@/shared/ui'
 import { useDenominaciones } from '@/features/catalogos'
 import { armarDesglose, claveDenominacion, CuadriculaDenominaciones, erroresPorDenominacion, totalDesglose } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { Campo, SelectorBoveda, SelectorSupervisor } from '@/features/caja/components/Campos'
 import type { Jornada, SolicitarDotacion, SolicitudDotacion, TipoDotacion } from '@/features/caja/api/caja.contract'
 import { useAutorizadoresDotacion, useBovedasAgencia, useSolicitarDotacion } from '@/features/caja/hooks/useCaja'
 import {
+  bovedasActivas,
   claveParaEnvio,
   DOTACION_VACIA,
   dotacionFormSchema,
@@ -20,26 +22,7 @@ import {
 } from '@/features/caja/lib/dotacion'
 import { etiquetaTipoDotacion, formatearMonto } from '@/features/caja/lib/formato'
 
-const selectClassName =
-  'h-[52px] w-full rounded-xl border border-border bg-field px-4 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60 aria-invalid:border-destructive dark:scheme-dark'
-
 const SIN_CONFIRMAR_SOLICITUD = 'No pudimos confirmar si la solicitud se envió. Vuelve a enviarla: si ya llegó, no se duplica.'
-
-function Campo({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-2.5">
-      <Label htmlFor={id} className="text-[15px] font-semibold text-heading">
-        {label}
-      </Label>
-      {children}
-      {error && (
-        <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  )
-}
 
 interface SolicitarDotacionDialogProps {
   jornada: Jornada
@@ -74,9 +57,7 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
 
   const pendiente = envio.isPending
-  const activas = (bovedas.data ?? []).filter((item) => item.estado.trim().toUpperCase() === 'A')
-  const boveda = activas.find((item) => String(item.idBoveda) === idBoveda) ?? null
-  const supervisores = autorizadores.data ?? []
+  const boveda = bovedasActivas(bovedas.data).find((item) => String(item.idBoveda) === idBoveda) ?? null
   const valores = new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor]))
   const desglose = armarDesglose(cantidades)
   const total = totalDesglose(desglose, valores)
@@ -110,8 +91,6 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
     }
   }
 
-  const opcionVacia = (cargando: boolean, hay: boolean, elegir: string, ninguno: string) => (cargando ? 'Cargando…' : hay ? elegir : ninguno)
-
   return (
     <Dialog open={open} onOpenChange={(abierto) => !abierto && cerrar()}>
       <DialogContent
@@ -137,47 +116,14 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
           >
             <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-6">
               <legend className="sr-only">Datos de la solicitud</legend>
-              <Campo id="dot-boveda" label="Bóveda que entrega" error={errors.idBoveda?.message ?? (bovedas.isError ? mensajeErrorCaja(bovedas.error, 'consultar las bóvedas') : undefined)}>
-                <select
-                  id="dot-boveda"
-                  className={selectClassName}
-                  disabled={activas.length === 0}
-                  aria-invalid={!!errors.idBoveda}
-                  aria-describedby={errors.idBoveda || bovedas.isError ? 'dot-boveda-error' : undefined}
-                  {...register('idBoveda')}
-                >
-                  <option value="">{opcionVacia(bovedas.isFetching, activas.length > 0, 'Elige la bóveda', 'Sin bóvedas activas en tu agencia')}</option>
-                  {activas.map((item) => (
-                    <option key={item.idBoveda} value={String(item.idBoveda)}>
-                      {item.codigoBoveda} · {item.tipoBoveda}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-
-              <Campo
+              <SelectorBoveda id="dot-boveda" label="Bóveda que entrega" error={errors.idBoveda?.message} registro={register('idBoveda')} consulta={bovedas} />
+              <SelectorSupervisor
                 id="dot-autorizador"
                 label="Supervisor que confirma"
-                error={errors.autorizadoPor?.message ?? (autorizadores.isError ? mensajeErrorCaja(autorizadores.error, 'consultar los supervisores') : undefined)}
-              >
-                <select
-                  id="dot-autorizador"
-                  className={selectClassName}
-                  disabled={supervisores.length === 0}
-                  aria-invalid={!!errors.autorizadoPor}
-                  aria-describedby={errors.autorizadoPor || autorizadores.isError ? 'dot-autorizador-error' : undefined}
-                  {...register('autorizadoPor')}
-                >
-                  <option value="">
-                    {opcionVacia(autorizadores.isFetching, supervisores.length > 0, 'Elige el supervisor', 'Sin supervisores activos en tu agencia')}
-                  </option>
-                  {supervisores.map((item) => (
-                    <option key={item.idUsuario} value={String(item.idUsuario)}>
-                      {item.nombreCompleto}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
+                error={errors.autorizadoPor?.message}
+                registro={register('autorizadoPor')}
+                consulta={autorizadores}
+              />
 
               <Campo id="dot-observacion" label="Observación (opcional)" error={errors.observacion?.message}>
                 <Textarea
