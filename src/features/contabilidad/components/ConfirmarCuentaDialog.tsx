@@ -35,7 +35,7 @@ function textos({ tipo, nodo }: Confirmacion) {
     return {
       titulo: `Eliminar la cuenta ${codigo}`,
       descripcion:
-        'Se borra del plan de cuentas. Solo procede si no tiene saldo, subcuentas ni movimientos, y si ninguna configuración contable la usa. Si ya tuvo movimientos, desactívala.',
+        'Se borra del plan de cuentas y no se puede deshacer. Es para una cuenta creada por error y nunca usada: sin saldo, subcuentas ni movimientos, y sin uso en la configuración contable. Si ya tiene historia, desactívala.',
       boton: 'Eliminar',
       hecho: `Eliminamos la cuenta ${codigo}.`,
     }
