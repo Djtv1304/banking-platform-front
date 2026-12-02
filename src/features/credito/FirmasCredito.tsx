@@ -8,7 +8,7 @@ type Firma = { tipo: string; versionPlan: number; soporte: 'PDF' | 'FISICO'; fec
 export function FirmasCredito({ id, version }: { id: number; version: number }) {
   const url = '/api/v1/creditos/solicitudes/' + id + '/firmas'
   const [fisico, setFisico] = useState(false)
-  const [tipoEvidencia, setTipoEvidencia] = useState("GARANTIA_CONSTITUIDA")
+  const [tipoEvidencia, setTipoEvidencia] = useState('GARANTIA_CONSTITUIDA')
   const cache = useQueryClient()
   const clave = ['creditos', 'firmas', id] as const
   const firmas = useQuery({
@@ -49,15 +49,15 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
       await apiClient.post(
         `/api/v1/creditos/solicitudes/${id}/planes/${version}/evidencias-desembolso/${tipoEvidencia}`,
         {
-          referencia: formulario.get("referencia"),
-          ...(tipoEvidencia === "SEGURO_ACEPTADO"
-            ? { versionCondiciones: Number(formulario.get("versionCondiciones")) }
+          referencia: formulario.get('referencia'),
+          ...(tipoEvidencia === 'SEGURO_ACEPTADO'
+            ? { versionCondiciones: Number(formulario.get('versionCondiciones')) }
             : {}),
         },
       )
     },
     onSuccess: async () => {
-      await cache.invalidateQueries({ queryKey: ["creditos", "requisitos-desembolso", id] })
+      await cache.invalidateQueries({ queryKey: ['creditos', 'requisitos-desembolso', id] })
     },
   })
   return <section className="grid gap-2">
@@ -94,7 +94,7 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
         <option value="SEGURO_ACEPTADO">Aceptación de seguro</option>
       </select></label>
       <label>UUID del respaldo <Input name="referencia" required /></label>
-      {tipoEvidencia === "SEGURO_ACEPTADO" &&
+      {tipoEvidencia === 'SEGURO_ACEPTADO' &&
         <label>Versión de las condiciones <Input name="versionCondiciones" type="number" min={1} max={2147483647} step={1} required /></label>}
       <Button type="submit" disabled={evidencia.isPending}>Registrar evidencia</Button>
     </form>
@@ -102,7 +102,7 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
     {evidencia.isSuccess && <p role="status">Evidencia registrada. Pendiente de validación.</p>}
     {requisitos.isError && <p role="alert">No se pudieron verificar los requisitos.</p>}
     <ul className="list-disc pl-5">{requisitos.data?.map(requisito =>
-      <li key={requisito.codigo}>{requisito.codigo.replaceAll('_', ' ')} ? {requisito.estado.replaceAll('_', ' ')}</li>,
+      <li key={requisito.codigo}>{requisito.codigo.replaceAll('_', ' ')} · {requisito.estado.replaceAll('_', ' ')}</li>,
     )}</ul>
   </section>
 }
