@@ -151,6 +151,8 @@ export const router = createBrowserRouter([
                   { path: '/contabilidad/importar-catalogo', element: <ImportarCatalogoPage /> },
                   // Asignar exige con-cuenta-editar
                   { path: '/contabilidad/cuentas-producto', element: <CuentasProductoPage /> },
+                  // E4-05: fecha contable y feriados; E4-06: cierre diario (el SUPERVISOR también los gestiona)
+                  { path: '/contabilidad/fecha-contable', element: <FechaContablePage /> },
                 ],
               },
               {
@@ -167,8 +169,6 @@ export const router = createBrowserRouter([
                       { path: '/contabilidad/asientos/:idAsiento/editar', element: <NuevoAsientoPage /> },
                     ],
                   },
-                  // E4-05: fecha contable vigente y calendario, solo consulta
-                  { path: '/contabilidad/fecha-contable', element: <FechaContablePage /> },
                 ],
               },
             ] }],
