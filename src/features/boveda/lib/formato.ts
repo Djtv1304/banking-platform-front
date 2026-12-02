@@ -36,7 +36,7 @@ const ETIQUETAS_TIPO_BOVEDA: Record<string, string> = {
 
 export const etiquetaTipoBoveda = (tipo: string) => ETIQUETAS_TIPO_BOVEDA[tipo] ?? tipo
 
-const ETIQUETAS_ESTADO: Record<string, string> = { A: 'Activa', I: 'Inactiva', C: 'Cerrada' }
+const ETIQUETAS_ESTADO: Record<string, string> = { A: 'Activa', I: 'Inactiva', C: 'Cerrada', E: 'Eliminada' }
 
 export const etiquetaEstadoBoveda = (estado: string) => ETIQUETAS_ESTADO[estado.trim().toUpperCase()] ?? estado
 
