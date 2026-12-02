@@ -26,6 +26,8 @@ interface Abiertos {
 export function PlanCuentasPage() {
   const puedeMantener = hasPermission(usePermisos(), PERMISOS.contabilidadEditar)
   const puedeEliminar = usePuedeFuncion('contabilidad.cuentas.eliminar', puedeMantener)
+  // Los roles del plan de cuentas son los mismos que los del libro mayor
+  const puedeVerMayor = usePuedeFuncion('contabilidad.libros.consultar', true)
   const permisosImportacion = usePermisosImportacion()
   const puedeImportar = permisosImportacion.preparar || permisosImportacion.consultar
 
@@ -159,6 +161,7 @@ export function PlanCuentasPage() {
             <DetalleCuenta
               nodo={nodo}
               padre={padre}
+              verMayor={puedeVerMayor}
               acciones={(puedeMantener || puedeEliminar) && <AccionesCuenta nodo={nodo} onAccion={abrirAccion} />}
             />
           ) : (

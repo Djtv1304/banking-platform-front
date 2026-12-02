@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
-import { Badge } from '@/shared/ui'
+import { Badge, Button } from '@/shared/ui'
 import type { NodoCuenta } from '@/features/contabilidad/lib/arbol'
 import {
   esNivelRegulador,
@@ -16,6 +17,8 @@ interface DetalleCuentaProps {
   padre: NodoCuenta | undefined
   /** Acciones de mantenimiento (funciones contabilidad.cuentas.*; por defecto, CONTADOR) */
   acciones?: ReactNode
+  /** E4-02 · enlace al libro mayor de la cuenta (función contabilidad.libros.consultar) */
+  verMayor?: boolean
 }
 
 function Dato({ label, children }: { label: string; children: ReactNode }) {
@@ -28,7 +31,7 @@ function Dato({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Datos de la cuenta seleccionada en el árbol */
-export function DetalleCuenta({ nodo, padre, acciones }: DetalleCuentaProps) {
+export function DetalleCuenta({ nodo, padre, acciones, verMayor = false }: DetalleCuentaProps) {
   const { cuenta } = nodo
   const activa = estaActiva(cuenta)
 
@@ -64,6 +67,12 @@ export function DetalleCuenta({ nodo, padre, acciones }: DetalleCuentaProps) {
           </Dato>
         </div>
       </dl>
+
+      {verMayor && (
+        <Button asChild variant="outline" className="w-fit">
+          <Link to={`/contabilidad/mayor?cuenta=${encodeURIComponent(cuenta.codigoCuenta)}`}>Ver libro mayor</Link>
+        </Button>
+      )}
 
       {acciones}
     </div>
