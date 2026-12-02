@@ -18,7 +18,12 @@ const MENSAJES: Record<string, string> = {
   CUENTA_EN_USO: 'La cuenta tiene movimientos o se usa en la configuración contable: no se puede eliminar. Desactívala si ya no debe usarse.',
   CUENTA_CONTABLE_NO_ENCONTRADA: 'La cuenta ya no existe. Recarga el plan de cuentas.',
   CUENTA_NO_ENCONTRADA: 'La cuenta ya no existe. Recarga el plan de cuentas.',
-  CUENTA_DEL_REGULADOR: 'Esta cuenta es del catálogo del regulador: su nombre solo cambia con una importación del catálogo.',
+  CUENTA_DEL_REGULADOR: 'Esta cuenta es del catálogo del regulador: solo cambia con una importación del catálogo.',
+  CUENTA_CON_SUBCUENTAS: 'La cuenta tiene subcuentas: elimínalas primero.',
+  CUENTA_PARAMETRIZADA:
+    'La cuenta se usa en la configuración contable (plantillas, cuentas por producto, seguros, impuestos o servicios): no se puede eliminar. Desactívala si ya no debe usarse.',
+  ACCESO_EXCLUSIVO_MATRIZ: 'El plan de cuentas solo se cambia desde la agencia Matriz.',
+  USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
 /** Códigos con los que el backend dice que la función existe pero aún no tiene lógica */
@@ -37,10 +42,10 @@ export const esNoDisponible = (error: ApiError) =>
 
 export function mensajeErrorPlanCuentas(error: ApiError, operacion: 'consulta' | 'mantenimiento') {
   if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (error.status === 403) {
+  if (error.status === 403 && !MENSAJES[error.code]) {
     return operacion === 'consulta'
       ? 'Tu rol no tiene acceso al plan de cuentas.'
-      : 'Solo un contador puede cambiar el plan de cuentas.'
+      : 'Tu rol no puede cambiar el plan de cuentas.'
   }
   return MENSAJES[error.code] ?? error.message
 }

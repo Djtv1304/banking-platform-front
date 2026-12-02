@@ -28,8 +28,16 @@ describe('mensajeErrorPlanCuentas', () => {
     expect(mensajeErrorPlanCuentas(new ApiError('x', 409, 'CUENTA_CON_SALDO'), 'mantenimiento')).toMatch(/saldo/)
     expect(mensajeErrorPlanCuentas(new ApiError('x', 403, 'PERMISO_DENEGADO'), 'consulta')).toMatch(/no tiene acceso/)
     expect(mensajeErrorPlanCuentas(new ApiError('x', 403, 'PERMISO_DENEGADO'), 'mantenimiento')).toBe(
-      'Solo un contador puede cambiar el plan de cuentas.',
+      'Tu rol no puede cambiar el plan de cuentas.',
     )
+  })
+
+  it('explica los bloqueos de la baja física (CON-03) y los 403 con code propio', () => {
+    const mensaje = (status: number, code: string) => mensajeErrorPlanCuentas(new ApiError('x', status, code), 'mantenimiento')
+    expect(mensaje(409, 'CUENTA_CON_SUBCUENTAS')).toBe('La cuenta tiene subcuentas: elimínalas primero.')
+    expect(mensaje(409, 'CUENTA_PARAMETRIZADA')).toMatch(/configuración contable.*Desactívala/)
+    expect(mensaje(403, 'ACCESO_EXCLUSIVO_MATRIZ')).toBe('El plan de cuentas solo se cambia desde la agencia Matriz.')
+    expect(mensaje(403, 'USUARIO_INTERNO_NO_VINCULADO')).toMatch(/no está habilitado/)
   })
 
   it('usa los códigos reales del backend para la cuenta inexistente y la del regulador', () => {
