@@ -9,7 +9,9 @@ import {
   cajaFisicaSchema,
   dotacionSchema,
   jornadaSchema,
+  paginaJornadasSchema,
   paginaMovimientosCajaSchema,
+  rechazarDotacionSchema,
   solicitarDotacionSchema,
   solicitudDotacionSchema,
   type AbrirJornada,
@@ -102,6 +104,35 @@ export async function solicitarDotacion(idJornada: number, solicitud: SolicitarD
   return result.data
 }
 
+/** Cuántas jornadas abiertas revisa el supervisor (una por ventanilla de la agencia) */
+export const JORNADAS_ABIERTAS_MAXIMAS = 100
+
+/** CAJ-02 · Jornadas abiertas de la agencia del supervisor (el backend aplica el alcance de agencia) */
+export async function listarJornadasAbiertas(signal?: AbortSignal) {
+  const params = { estado: 'ABIERTA', pageSize: String(JORNADAS_ABIERTAS_MAXIMAS) }
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.jornadas, { params, signal })
+  return validar(paginaJornadasSchema, data, status)
+}
+
+/**
+ * El supervisor confirma que entregó el efectivo: recién aquí sale de la bóveda y entra a la ventanilla.
+ * Repetirla no mueve el efectivo dos veces (el backend responde 200 con la misma dotación).
+ */
+export async function confirmarDotacion(idSolicitud: number) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.confirmarDotacion(idSolicitud))
+  const result = dotacionSchema.safeParse(data)
+  if (status >= 300 || !result.success) throw new ApiError('No pudimos confirmar la entrega.', status, SIN_CONFIRMAR)
+  return result.data
+}
+
+export async function rechazarDotacion(idSolicitud: number, motivo: string) {
+  const body = rechazarDotacionSchema.parse({ motivo })
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.rechazarDotacion(idSolicitud), body)
+  const result = solicitudDotacionSchema.safeParse(data)
+  if (status >= 300 || !result.success) throw new ApiError('No pudimos confirmar el rechazo.', status, SIN_CONFIRMAR)
+  return result.data
+}
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
@@ -131,6 +162,13 @@ const MENSAJES_CODIGO: Record<string, string> = {
   DENOMINACION_NO_DISPONIBLE: 'Alguna denominación ya no está disponible. Cierra, vuelve a abrir y revisa las piezas.',
   MONTO_DOTACION_INVALIDO: 'El monto de la dotación no es válido. Revisa las piezas.',
   IDEMPOTENCIA_CONFLICTO: 'Esta solicitud cambió mientras se enviaba. Revisa las piezas y vuelve a enviarla.',
+  AUTORIZADOR_NO_ASIGNADO: 'Esta solicitud la debe resolver el supervisor que eligió el cajero.',
+  DOBLE_CUSTODIA: 'No puedes resolver una solicitud de tu propia jornada: la confirma otro supervisor.',
+  SOLICITUD_DOTACION_NO_ENCONTRADA: 'No encontramos la solicitud. Actualiza la lista.',
+  SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
+  SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
+  SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
 }
 
 const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta. Actualiza la pantalla y revisa antes de volver a intentarlo.'
