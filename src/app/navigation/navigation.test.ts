@@ -54,8 +54,8 @@ it('consultar cuentas conserva los roles del backend y no aparece para contador'
 describe('contratos de consulta por rol', () => {
   it('auditor recibe los directorios y las consultas de E1-14 sin abrir administración de usuarios', () => {
     const operativas = ['Bóvedas', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Plantillas contables', 'Fecha contable']
-    expect(opciones('CONTADOR')).toEqual(['Inicio', ...operativas])
-    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Parámetros', 'Directorios', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora'])
+    expect(opciones('CONTADOR')).toEqual(['Inicio', ...operativas, 'Reportes'])
+    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Parámetros', 'Directorios', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora', 'Reportes'])
   })
 
   it.each(['CAJERO', 'SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'])('%s ve Bóvedas', (rol) => {
@@ -95,7 +95,7 @@ describe('contratos de consulta por rol', () => {
   })
 
   it('no presenta creditos en preparacion al aprobador sin un flujo implementado para su rol', () => {
-    expect(opciones('APROBADOR_CREDITO')).toEqual(['Inicio'])
+    expect(opciones('APROBADOR_CREDITO')).toEqual(['Inicio', 'Reportes'])
   })
 
   it('los permisos reales siguen determinando las entradas de escritura', () => {
@@ -124,13 +124,13 @@ describe('contratos de consulta por rol', () => {
 
 describe('matriz completa de consultas del menu por rol', () => {
   const rutas: Record<string, string[]> = {
-    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad'],
-    ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento'],
-    CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/caja', '/bovedas'],
-    SUPERVISOR: ['/', '/parametros', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/dotaciones', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad'],
-    APROBADOR_CREDITO: ['/', '/productos'],
-    CONTADOR: ['/', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable'],
-    AUDITOR: ['/', '/parametros', '/organizacion/directorios', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad'],
+    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/reportes'],
+    ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/reportes'],
+    CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/caja', '/bovedas', '/reportes'],
+    SUPERVISOR: ['/', '/parametros', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/dotaciones', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
+    APROBADOR_CREDITO: ['/', '/productos', '/reportes'],
+    CONTADOR: ['/', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/reportes'],
+    AUDITOR: ['/', '/parametros', '/organizacion/directorios', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
   }
   it.each(Object.entries(rutas))('%s respeta todos los contratos de consulta disponibles', (rol, esperadas) => {
     // Productos se consulta con prd-consultar, que en WorkOS tienen todos los roles menos CAJERO
