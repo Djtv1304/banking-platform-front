@@ -15,7 +15,7 @@ const entidad = {
   numeroResolucionSeps: 'DEMO-001',
   fechaConstitucion: '2000-01-15',
   representanteLegal: 'Representante Ficticio',
-  identificacionRepresentante: 'DEMO12345',
+  identificacionRepresentante: '1710034065',
   telefono: '022000000',
   email: 'institucion@example.test',
   sitioWeb: 'https://example.test',
@@ -200,17 +200,17 @@ describe('Entidad · formulario y cambios parciales', () => {
   it('normaliza la identificación del representante antes de validarla y construir el PATCH', () => {
     const formulario = {
       ...valoresEntidad(entidad),
-      identificacionRepresentante: ' ab12345 '
+      identificacionRepresentante: ' 1710034065001 '
     }
-    expect(entidadFormSchema.parse(formulario).identificacionRepresentante).toBe('AB12345')
+    expect(entidadFormSchema.parse(formulario).identificacionRepresentante).toBe('1710034065001')
     expect(cambiosEntidad(entidad, formulario)).toEqual({
-      identificacionRepresentante: 'AB12345'
+      identificacionRepresentante: '1710034065001'
     })
   })
   it('no cambia la capitalización del nombre del representante ni reenvía un identificador equivalente', () => {
     const formulario = {
       ...valoresEntidad(entidad),
-      identificacionRepresentante: 'demo12345',
+      identificacionRepresentante: '1710034065',
       representanteLegal: 'Ana de la Cruz'
     }
     expect(cambiosEntidad(entidad, formulario)).toEqual({
@@ -254,5 +254,14 @@ describe('Entidad · caché después de editar', () => {
     await pendiente
     expect(cache.getQueryData(ENTIDAD_KEY)).toEqual(actualizada)
     cache.clear()
+  })
+})
+
+describe('identificación ecuatoriana en la entidad', () => {
+  it.each(['1710034064', 'AB12345', '1790000000001'])('rechaza como representante %s', (valor) => {
+    expect(entidadPatchSchema.safeParse({ identificacionRepresentante: valor }).success).toBe(false)
+  })
+  it.each(['1710034065', '1710034065001'])('acepta cédula o RUC natural %s', (valor) => {
+    expect(entidadPatchSchema.safeParse({ identificacionRepresentante: valor }).success).toBe(true)
   })
 })

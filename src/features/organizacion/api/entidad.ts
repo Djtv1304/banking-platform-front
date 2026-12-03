@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { ApiError, apiClient, toApiError } from '@/shared/api'
-import { hasPermission, PERMISOS } from '@/shared/lib'
+import { esCedulaValida, hasPermission, PERMISOS } from '@/shared/lib'
+import { esRucValido } from '@/features/clientes/lib/identificacion'
 
 export const ENTIDAD_ENDPOINT = '/api/v1/organizacion/entidad'
 export const ENTIDAD_KEY = ['organizacion', 'entidad'] as const
@@ -33,7 +34,7 @@ export type Entidad = z.infer<typeof entidadSchema>
 
 // Subconjunto editable por esta pantalla: estado y auditoría son informativos.
 const camposEntidadSchema = z.object({
-  ruc: z.string().regex(/^[0-9]{10}001$/),
+  ruc: z.string().regex(/^[0-9]{10}001$/, 'El RUC debe tener 13 dígitos y terminar en 001.').refine(esRucValido, 'El RUC no es válido.'),
   razonSocial: z.string().trim().min(1).max(250),
   nombreComercial: z.string().max(150).nullable(),
   tipoOrganizacion: z.string().trim().min(1).max(60),
@@ -41,7 +42,9 @@ const camposEntidadSchema = z.object({
   numeroResolucionSeps: z.string().max(60).nullable(),
   fechaConstitucion: z.iso.date(),
   representanteLegal: z.string().trim().min(1).max(250),
-  identificacionRepresentante: z.string().regex(/^[0-9A-Z]{5,13}$/),
+  // Una persona: cédula, o su RUC (cédula + 001)
+  identificacionRepresentante: z.string().regex(/^[0-9]{10}(001)?$/, 'Ingresa la cédula (10 dígitos) o el RUC del representante.')
+    .refine(valor => esCedulaValida(valor.slice(0, 10)), 'La cédula del representante no es válida.'),
   telefono: z.string().max(15).nullable(),
   email: z.string().max(150).nullable(),
   sitioWeb: z.string().max(150).nullable()
