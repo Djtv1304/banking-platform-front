@@ -42,7 +42,12 @@ export const CAMPOS: Record<Clase, Campo[]> = {
     MAXIMO_PLAZO,
     { clave: 'tasaNominalAnual', etiqueta: 'Tasa nominal anual (0.16 equivale a 16 %)', tipo: 'decimal' },
   ],
-  seguros: [...RUBRO, { clave: 'obligatorio', etiqueta: 'Obligatorio', tipo: 'booleano', inicial: true }],
+  seguros: [
+    ...RUBRO,
+    { clave: 'montoDesde', etiqueta: 'Monto desde (inclusive)', tipo: 'decimal', opcional: true },
+    { clave: 'montoHasta', etiqueta: 'Monto hasta (inclusive)', tipo: 'decimal', opcional: true },
+    { clave: 'obligatorio', etiqueta: 'Obligatorio', tipo: 'booleano', inicial: true },
+  ],
   impuestos: RUBRO,
   condiciones: [
     MINIMO_PLAZO,
