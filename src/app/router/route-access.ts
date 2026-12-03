@@ -27,8 +27,8 @@ export const ROUTE_ACCESS = {
   creditos: ['staff'],
   // E2-02 / CON-03: CONTADOR, AUDITOR y ADMIN (el rol exacto se comprueba en el menú y en el router)
   cuentasContables: ['staff'],
-  // ORG-01/02: solo ADMIN
-  agencias: ['admin'],
+  // ORG-01/02: consulta ADMIN, SUPERVISOR y AUDITOR (el rol exacto se comprueba en el menú y el router)
+  agencias: ['admin', 'staff'],
   // CTA-01: ASESOR y ADMIN
   abrirCuenta: ['staff'],
 } as const satisfies Record<string, readonly AccessProfile[]>

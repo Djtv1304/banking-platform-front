@@ -229,13 +229,10 @@ export function getVisibleSections(profile: AccessProfile | null, roles: readonl
       },
     ),
   }))
-  const rutas = new Set(visibles.flatMap(seccion => seccion.items.map(item => item.to)))
+  // Parámetros y Directorios no van en el menú: se abren con sus botones en Agencias y Datos de la cooperativa
   return visibles.map(seccion => ({
     ...seccion,
-    items: seccion.items.filter(item =>
-      (item.to !== '/organizacion/directorios' || !rutas.has('/organizacion/agencias')) &&
-      (item.to !== '/parametros' || !(rutas.has('/organizacion/agencias') || rutas.has('/organizacion/entidad'))),
-    ),
+    items: seccion.items.filter(item => item.to !== '/organizacion/directorios' && item.to !== '/parametros'),
   })).filter(seccion => seccion.items.length > 0)
 }
 

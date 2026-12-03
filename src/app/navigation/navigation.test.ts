@@ -55,7 +55,7 @@ describe('contratos de consulta por rol', () => {
   it('auditor recibe los directorios y las consultas de E1-14 sin abrir administración de usuarios', () => {
     const operativas = ['Bóvedas', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Plantillas contables', 'Fecha contable']
     expect(opciones('CONTADOR')).toEqual(['Inicio', ...operativas, 'Reportes'])
-    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Parámetros', 'Directorios', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora', 'Reportes'])
+    expect(opciones('AUDITOR')).toEqual(['Inicio', 'Agencias', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora', 'Reportes'])
   })
 
   it.each(['CAJERO', 'SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'])('%s ve Bóvedas', (rol) => {
@@ -127,10 +127,10 @@ describe('matriz completa de consultas del menu por rol', () => {
     ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/reportes'],
     ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos', '/tarjetas', '/caja/tipos-movimiento', '/reportes'],
     CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/caja', '/bovedas', '/reportes'],
-    SUPERVISOR: ['/', '/parametros', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/dotaciones', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
+    SUPERVISOR: ['/', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/dotaciones', '/caja/tipos-movimiento', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
     APROBADOR_CREDITO: ['/', '/productos', '/reportes'],
     CONTADOR: ['/', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/reportes'],
-    AUDITOR: ['/', '/parametros', '/organizacion/directorios', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
+    AUDITOR: ['/', '/organizacion/agencias', '/productos', '/bovedas', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
   }
   it.each(Object.entries(rutas))('%s respeta todos los contratos de consulta disponibles', (rol, esperadas) => {
     // Productos se consulta con prd-consultar, que en WorkOS tienen todos los roles menos CAJERO

@@ -40,7 +40,8 @@ export const CREDITOS_ROLES = {
 
 export const ORGANIZACION_ROLES = {
   entidad: ['ASESOR', 'ADMIN'],
-  agencias: ['ADMIN'],
+  // Consultan SUPERVISOR y AUDITOR; crear, editar y cambiar estado siguen siendo de ADMIN
+  agencias: ['ADMIN', 'SUPERVISOR', 'AUDITOR'],
 } as const
 
 /** E8-01: consulta de la bitácora de auditoría. Exportar exige además org-exportar. */
