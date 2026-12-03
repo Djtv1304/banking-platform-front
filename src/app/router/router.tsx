@@ -31,6 +31,7 @@ import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuent
 import { AbrirCuentaPage } from '@/features/cuenta'
 import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
 import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
+import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
@@ -224,6 +225,8 @@ export const router = createBrowserRouter([
             element: <RequirePermiso permiso={PERMISOS.cuentasAbrir} />,
             children: [{ path: '/cuentas/abrir', element: <AbrirCuentaPage /> }],
           },
+          { path: '/reportes', element: <ReportesPage /> },
+          { path: '/reportes/:codigo', element: <ReportesPage /> },
         ],
       },
     ],
