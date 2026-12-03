@@ -23,14 +23,20 @@ export const clienteUpdateSchema = z.strictObject({
   fechaNacimiento: z.iso.date().optional(),
   tipoDocumento: z.enum(['C', 'R', 'P']).optional(),
   identificacion: z.string().trim().min(1).max(13).optional(),
+  idArchivoRespaldo: z.number().int().positive().optional(),
 })
   .refine((datos) => Object.keys(datos).length > 0, 'No hay cambios para guardar.')
   // El backend responde 422 CAMBIO_MIXTO: cada sección se guarda por separado.
   .refine((datos) => {
-    const campos = Object.keys(datos)
+    const campos = Object.keys(datos).filter((campo) => campo !== 'idArchivoRespaldo')
     const sensibles = campos.filter((campo) => (CAMPOS_SENSIBLES as readonly string[]).includes(campo))
     return sensibles.length === 0 || sensibles.length === campos.length
   }, 'Guarde por separado los datos que requieren aprobación.')
+  // El backend responde 422 RESPALDO_NO_APLICA si no hay campos sensibles en el payload.
+  .refine((datos) => {
+    if (datos.idArchivoRespaldo === undefined) return true
+    return Object.keys(datos).some((campo) => (CAMPOS_SENSIBLES as readonly string[]).includes(campo))
+  }, 'El documento de respaldo solo aplica a cambios que requieren aprobación.')
 export type ClienteUpdate = z.input<typeof clienteUpdateSchema>
 export const estadoUpdateSchema = z.strictObject({ estado: estadoDestinoSchema, motivo: z.string().trim().min(1).max(300) })
 
