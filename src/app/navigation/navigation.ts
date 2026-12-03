@@ -1,4 +1,4 @@
-import { Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -179,6 +179,13 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { to: '/auditoria', label: 'Bitácora de auditoría', Icon: ScrollText, roles: AUDITORIA_ROLES, end: true },
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
+    ],
+  },
+  {
+    // E8-03: visible para cualquier usuario autenticado; la API decide qué reportes aparecen
+    title: 'Reportes',
+    items: [
+      { to: '/reportes', label: 'Reportes', Icon: FileSpreadsheet },
     ],
   },
 ]

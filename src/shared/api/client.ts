@@ -1,4 +1,4 @@
-import axios from 'axios'
+import axios, { isAxiosError } from 'axios'
 
 import { toApiError, type ApiError } from '@/shared/api/errors'
 
@@ -44,6 +44,14 @@ apiClient.interceptors.request.use((config) => {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
+    if (isAxiosError(error) && error.response?.data instanceof Blob) {
+      try {
+        const texto = await error.response.data.text()
+        error.response.data = JSON.parse(texto) as unknown
+      } catch {
+        // Si el blob no es JSON válido, toApiError usará el fallback por status
+      }
+    }
     const apiError = toApiError(error)
     // No hay refresh en el cliente: el backend renueva la sesión sellada por su cuenta.
     // Si aun así responde 401, la sesión terminó; el motivo viene en `code`.
