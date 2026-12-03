@@ -9,6 +9,7 @@ import { ApiError } from '@/shared/api'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { ArchivosCliente } from '@/features/clientes/components/ArchivosCliente'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
+import { RepresentacionCliente } from '@/features/clientes/components/RepresentacionCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
 import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor'
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
@@ -203,8 +204,10 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
             <CampoEnmascarado idCliente={id} campo="identificacion" valor={cliente.identificacion} etiqueta="el documento" />
           </Dato>
           <Dato etiqueta="Tipo de cliente">{TIPO_CLIENTE_LABEL[cliente.tipoCliente]}</Dato>
-          {cliente.tipoCliente === 'Natural' && (
-            <Dato etiqueta="Fecha de nacimiento">{formatearFecha(cliente.fechaNacimiento)}</Dato>
+          {cliente.tipoCliente === 'Natural' ? (
+            <Dato etiqueta="Fecha de nacimiento">{cliente.fechaNacimiento ? formatearFecha(cliente.fechaNacimiento) : 'Sin fecha registrada'}</Dato>
+          ) : (
+            <Dato etiqueta="Fecha de constitución">{cliente.fechaConstitucion ? formatearFecha(cliente.fechaConstitucion) : 'Fecha de constitución por verificar'}</Dato>
           )}
           <Dato etiqueta="Fecha de registro">{formatearFecha(cliente.fechaRegistro)}</Dato>
           <Dato etiqueta="Agencia de registro">
@@ -270,6 +273,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)} sinCorreoPropio={cliente.email === null}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
         />}
+        {cliente.tipoCliente === 'Juridico' && <RepresentacionCliente id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />}
         <FirmantesCliente key={id} id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
         <VinculosPersonalesCliente key={`personales-${id}`} id={id} admiteConyuge={cliente.tipoCliente === 'Natural'}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'} />

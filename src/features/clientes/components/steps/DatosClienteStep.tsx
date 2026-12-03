@@ -62,7 +62,8 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
   const natural = tipoCliente === 'NATURAL'
   const tipos = useTiposIdentidad()
   const paises = usePaises()
-  const opciones = (tipos.data ?? []).filter((tipo) => tipo.activo && tipo.permitePrincipal && tipo.aplicaNatural)
+  const opciones = (tipos.data ?? []).filter((tipo) => tipo.activo && tipo.permitePrincipal &&
+    (natural ? tipo.aplicaNatural : tipo.aplicaJuridico && tipo.codigo === 'RUC'))
   const regla = opciones.find((tipo) => tipo.codigo === codigoCatalogo(tipoDocumento))
   const continuar = handleSubmit(onNext)
   const comprobar = async (e: FormEvent<HTMLFormElement>) => {
@@ -95,6 +96,25 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
   if (soloDocumento) return (
     <form onSubmit={(evento) => void comprobar(evento)} noValidate className="flex flex-col gap-6">
       <FormSection title="Documento de identidad">
+        <Field id="tipo-cliente-documento" label="Tipo de cliente">
+          <SelectField
+            id="tipo-cliente-documento"
+            value={tipoCliente}
+            placeholder="Selecciona el tipo de cliente"
+            options={TIPOS_CLIENTE.map(({ value, label }) => ({ value, label }))}
+            onChange={(valor) => {
+              const nuevo = valor === 'JURIDICO' ? 'JURIDICO' : 'NATURAL'
+              if (nuevo === tipoCliente) return
+              setValue('tipoCliente', nuevo, { shouldDirty: true })
+              setValue('tipoDocumento', nuevo === 'JURIDICO' ? 'RUC' : 'CEDULA')
+              setValue('identificacion', '')
+              setValue('codigoPaisEmision', '')
+              setValue('fechaVencimiento', '')
+              setValue('usaCorreoTutor', false)
+              clearErrors()
+            }}
+          />
+        </Field>
         <div className="grid gap-6 sm:grid-cols-2">
           {natural && <Controller control={control} name="tipoDocumento" render={({ field, fieldState }) => (
             <Field id="tipoDocumento" label="Tipo de documento" error={fieldState.error?.message}>
@@ -168,7 +188,6 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
   return (
     <form onSubmit={continuar} noValidate className="flex flex-col gap-10">
       <FormSection title="Tipo de cliente" description="Define el documento con el que se identificará al cliente.">
-        <p id="juridico-pendiente" className="text-sm text-muted-foreground">Persona jurídica: registro pendiente de acordar con backend los datos obligatorios de la empresa.</p>
         <div role="radiogroup" aria-label="Tipo de cliente" className="grid gap-3 sm:grid-cols-2">
           {TIPOS_CLIENTE.map(({ value, label, documento }) => {
             const Icono = ICONO_TIPO[value]
@@ -179,14 +198,12 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
                   'relative flex cursor-pointer items-center gap-4 rounded-2xl border border-border bg-field p-4 transition-colors',
                   'hover:border-primary/50 has-checked:border-primary has-checked:bg-primary/8',
                   'has-focus-visible:ring-3 has-focus-visible:ring-ring/50',
-                  value === 'JURIDICO' && 'cursor-not-allowed opacity-50',
                 )}
               >
                 <input
                   type="radio"
                   value={value}
-                  disabled={value === 'JURIDICO'}
-                  aria-describedby={value === 'JURIDICO' ? 'juridico-pendiente' : undefined}
+                  disabled={tipoCliente !== value}
                   className="sr-only"
                   {...register('tipoCliente', { onChange: () => clearErrors() })}
                 />
