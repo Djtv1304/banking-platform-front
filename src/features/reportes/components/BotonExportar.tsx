@@ -1,5 +1,6 @@
 import { Download } from 'lucide-react'
 
+import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
 import { Button } from '@/shared/ui'
 import type { FormatoExportacion } from '@/features/reportes/api/reportes.contract'
 import { formatosDisponibles } from '@/features/reportes/lib/filtros'
@@ -11,10 +12,11 @@ interface BotonExportarProps {
   onExportar: (formato: FormatoExportacion) => void
 }
 
-/** Botones de exportación limitados únicamente a los formatos ofrecidos por el reporte. */
+/** Formatos ofrecidos por el reporte; como los demás listados, exportar exige además org-exportar. */
 export function BotonExportar({ formatos, deshabilitado = false, exportando = false, onExportar }: BotonExportarProps) {
+  const puedeExportar = hasPermission(usePermisos(), PERMISOS.organizacionExportar)
   const disponibles = formatosDisponibles(formatos)
-  if (disponibles.length === 0) return null
+  if (!puedeExportar || disponibles.length === 0) return null
 
   return (
     <div className="flex flex-wrap items-center gap-2">
