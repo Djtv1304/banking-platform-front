@@ -1,5 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 
+import { listarArchivos, archivosClienteKey } from '@/features/clientes/api/archivos'
 import { buscarClientes, getCliente } from '@/features/clientes/api/clientes.api'
 import type { ParametrosBusqueda } from '@/features/clientes/api/clientes.contract'
 
@@ -27,4 +28,13 @@ export const useCliente = (idCliente: number | undefined) =>
     queryFn: ({ signal }) => getCliente(idCliente as number, signal),
     enabled: idCliente !== undefined,
     retry: false,
+  })
+
+export const useArchivosCliente = (idCliente: number, enabled = true) =>
+  useQuery({
+    queryKey: archivosClienteKey(idCliente),
+    queryFn: ({ signal }) => listarArchivos(idCliente, signal),
+    enabled,
+    retry: false,
+    gcTime: 0,
   })

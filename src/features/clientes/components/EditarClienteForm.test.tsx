@@ -8,6 +8,9 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/features/catalogos', () => ({
   useActividadesEconomicas: () => ({ data: [], isPending: false, isError: false }),
 }))
+vi.mock('@/features/clientes/hooks/useConsultaClientes', () => ({
+  useArchivosCliente: () => ({ data: undefined, isPending: false, isError: false }),
+}))
 
 const natural: Cliente = {
   idCliente: 1042, identificacion: '******4065', tipoDocumento: 'C', tipoCliente: 'Natural', nombres: 'María', apellidos: 'Pérez',
@@ -82,5 +85,11 @@ describe('E5-04 · edición por sección', () => {
 
   it('los nombres siguen precargados', () => {
     expect(render(natural)).toContain('value="María"')
+  })
+
+  it('sin cambios en nombres no muestra el selector de documento de respaldo', () => {
+    const html = render(natural)
+    expect(html).not.toContain('editar-idArchivoRespaldo')
+    expect(html).not.toContain('Documento de respaldo')
   })
 })
