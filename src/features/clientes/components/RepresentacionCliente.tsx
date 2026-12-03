@@ -1,10 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
 import { CLIENTES_ENDPOINTS } from '@/features/clientes/api/clientes.contract'
 import { formatearFecha } from '@/features/clientes/lib/consulta'
 import { ConsentimientoEmpresa, type AltaEmpresa } from '@/features/clientes/components/ConsentimientoEmpresa'
+import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 
 type Version = AltaEmpresa['representacion'] & {
   idVersion: number; fechaInicio: string; fechaFin: string | null; registradoPor: number; fechaRegistro: string;
@@ -13,6 +14,7 @@ type Version = AltaEmpresa['representacion'] & {
 
 export function RepresentacionCliente({ id, editable }: { id: number; editable: boolean }) {
   const [editar, setEditar] = useState(false)
+  const disparador = useRef<HTMLButtonElement>(null)
   const queryClient = useQueryClient()
   const queryKey = ['clientes', id, 'representacion'] as const
   const ruta = `${CLIENTES_ENDPOINTS.detalle(id)}/relaciones/representacion`
@@ -45,8 +47,9 @@ export function RepresentacionCliente({ id, editable }: { id: number; editable: 
         </li>)}</ul>
       </div>}
     </article>)}
-    {editable && vigente && !editar && <Button type="button" variant="outline" onClick={() => { cambiar.reset(); setEditar(true) }}>Cambiar representación</Button>}
-    {editar && vigente && <fieldset disabled={cambiar.isPending}>
+    {editable && vigente && <Button ref={disparador} type="button" variant="outline" onClick={() => { cambiar.reset(); setEditar(true) }}>Cambiar representación</Button>}
+    {editar && vigente && <DialogoFicha titulo="Cambiar representación" descripcion="Registra la nueva regla y sus representantes; la versión anterior se conserva en el historial." disparador={disparador} cerrar={() => setEditar(false)} ocupado={cambiar.isPending}>
+      <fieldset disabled={cambiar.isPending}>
       <ConsentimientoEmpresa cambio volver={() => setEditar(false)} guardar={async ({ representacion }) => {
         try {
           await cambiar.mutateAsync({ ...representacion, idVersionAnterior: vigente.idVersion })
@@ -54,6 +57,7 @@ export function RepresentacionCliente({ id, editable }: { id: number; editable: 
         } catch { return false }
       }} />
       {cambiar.isError && <p role="alert">{toApiError(cambiar.error).message}</p>}
-    </fieldset>}
+      </fieldset>
+    </DialogoFicha>}
   </section>
 }

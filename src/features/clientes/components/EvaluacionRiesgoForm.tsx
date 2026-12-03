@@ -110,6 +110,15 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             )}
             {catalogo.isSuccess && (
               <ul className="grid gap-2 sm:grid-cols-2">
+                <li className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5 sm:col-span-2">
+                  <Checkbox id="riesgo-antecedente-ninguno" className="mt-0.5" checked={ninguno}
+                    onCheckedChange={(valor) => {
+                      setNinguno(valor === true)
+                      if (valor === true) setMarcados([])
+                      setErrores((actual) => ({ ...actual, antecedentes: '' }))
+                    }} />
+                  <Label htmlFor="riesgo-antecedente-ninguno" className="text-sm font-normal leading-snug">Ninguno: el cliente no registra antecedentes</Label>
+                </li>
                 {/* Por grupo de delitos del COIP; la categoría no se muestra para no anticipar el resultado */}
                 {gruposAntecedentes(tipos).map(([grupo, delGrupo]) => [
                   <li key={`grupo-${grupo}`} className="pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">{grupo}</li>,
@@ -124,15 +133,6 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                     )
                   }),
                 ])}
-                <li className="flex items-start gap-3 rounded-xl border border-border bg-field px-3 py-2.5 sm:col-span-2">
-                  <Checkbox id="riesgo-antecedente-ninguno" className="mt-0.5" checked={ninguno}
-                    onCheckedChange={(valor) => {
-                      setNinguno(valor === true)
-                      if (valor === true) setMarcados([])
-                      setErrores((actual) => ({ ...actual, antecedentes: '' }))
-                    }} />
-                  <Label htmlFor="riesgo-antecedente-ninguno" className="text-sm font-normal leading-snug">Ninguno: el cliente no registra antecedentes</Label>
-                </li>
               </ul>
             )}
             {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{errores.antecedentes}</p>}

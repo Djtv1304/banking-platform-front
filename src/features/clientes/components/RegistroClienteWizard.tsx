@@ -492,7 +492,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">
         {resumen.map(({ label, valor }) => (
-          <div key={label} className={`flex flex-col gap-0.5 bg-field px-4 py-3 ${label === 'Correo' ? 'sm:col-span-2' : ''}`}>
+          <div key={label} className="flex flex-col gap-0.5 bg-field px-4 py-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="truncate font-medium text-heading">{valor}</dd>
           </div>

@@ -96,18 +96,25 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
   if (soloDocumento) return (
     <form onSubmit={(evento) => void comprobar(evento)} noValidate className="flex flex-col gap-6">
       <FormSection title="Documento de identidad">
-        <label>Tipo de cliente <select value={tipoCliente} onChange={e => {
-          const nuevo = e.target.value === 'JURIDICO' ? 'JURIDICO' : 'NATURAL'
-          setValue('tipoCliente', nuevo, { shouldDirty: true })
-          setValue('tipoDocumento', nuevo === 'JURIDICO' ? 'RUC' : 'CEDULA')
-          setValue('identificacion', '')
-          setValue('codigoPaisEmision', '')
-          setValue('fechaVencimiento', '')
-          setValue('usaCorreoTutor', false)
-          clearErrors()
-        }}>
-          {TIPOS_CLIENTE.map(tipo => <option key={tipo.value} value={tipo.value}>{tipo.label}</option>)}
-        </select></label>
+        <Field id="tipo-cliente-documento" label="Tipo de cliente">
+          <SelectField
+            id="tipo-cliente-documento"
+            value={tipoCliente}
+            placeholder="Selecciona el tipo de cliente"
+            options={TIPOS_CLIENTE.map(({ value, label }) => ({ value, label }))}
+            onChange={(valor) => {
+              const nuevo = valor === 'JURIDICO' ? 'JURIDICO' : 'NATURAL'
+              if (nuevo === tipoCliente) return
+              setValue('tipoCliente', nuevo, { shouldDirty: true })
+              setValue('tipoDocumento', nuevo === 'JURIDICO' ? 'RUC' : 'CEDULA')
+              setValue('identificacion', '')
+              setValue('codigoPaisEmision', '')
+              setValue('fechaVencimiento', '')
+              setValue('usaCorreoTutor', false)
+              clearErrors()
+            }}
+          />
+        </Field>
         <div className="grid gap-6 sm:grid-cols-2">
           {natural && <Controller control={control} name="tipoDocumento" render={({ field, fieldState }) => (
             <Field id="tipoDocumento" label="Tipo de documento" error={fieldState.error?.message}>
