@@ -28,6 +28,7 @@ const catalogoSchema = z.object({
 const listadoSchema = catalogoSchema.extend({ archivos: z.array(archivoSchema) })
 
 export type ArchivoCliente = z.infer<typeof archivoSchema>
+export const archivosClienteKey = (idCliente: number) => ['clientes', idCliente, 'archivos'] as const
 const ruta = (id: number) => `${CLIENTES_ENDPOINTS.detalle(id)}/archivos`
 
 export async function listarArchivos(id: number, signal?: AbortSignal) {

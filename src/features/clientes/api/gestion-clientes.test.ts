@@ -16,7 +16,7 @@ describe('contrato de edición parcial', () => {
     expect(clienteUpdateSchema.safeParse({ telefonoCelular: null }).success).toBe(false)
     expect(clienteUpdateSchema.safeParse({ email: null }).success).toBe(false)
   })
-  it.each(['tipoCliente', 'genero', 'estado', 'creadoPor', 'idArchivoRespaldo'])('rechaza el campo protegido %s', (campo) => {
+  it.each(['tipoCliente', 'genero', 'estado', 'creadoPor'])('rechaza el campo protegido %s', (campo) => {
     expect(clienteUpdateSchema.safeParse({ telefonoCelular: '0987654321', [campo]: 'alterado' }).success).toBe(false)
   })
   it('rechaza cambios vacíos, nombres en blanco y correo inválido', () => {
@@ -44,6 +44,20 @@ describe('contrato de edición parcial', () => {
     expect(clienteUpdateSchema.safeParse({ apellidos: 'Andrade', telefonoCelular: '0987654321' }).success).toBe(false)
     expect(clienteUpdateSchema.safeParse({ identificacion: '1710034065', tipoDocumento: 'C', fechaNacimiento: '1990-01-02' }).success).toBe(true)
     expect(clienteUpdateSchema.safeParse({ fechaNacimiento: '02/01/1990' }).success).toBe(false)
+  })
+  it('E5-04: idArchivoRespaldo se acepta con campos sensibles y se rechaza solo, con ordinarios o con valor inválido', () => {
+    expect(clienteUpdateSchema.parse({ apellidos: 'Andrade', idArchivoRespaldo: 12 })).toEqual({
+      apellidos: 'Andrade',
+      idArchivoRespaldo: 12,
+    })
+    for (const datos of [
+      { idArchivoRespaldo: 12 },
+      { telefonoCelular: '0987654321', idArchivoRespaldo: 12 },
+      { apellidos: 'Andrade', idArchivoRespaldo: 0 },
+      { apellidos: 'Andrade', idArchivoRespaldo: '12' },
+    ]) {
+      expect(clienteUpdateSchema.safeParse(datos).success).toBe(false)
+    }
   })
   it('E5-04: el conflicto por cambio pendiente llega tal cual para explicarlo', async () => {
     const error = new ApiError('El cliente ya tiene un cambio sensible pendiente de aprobación.', 409, 'CAMBIO_PENDIENTE')

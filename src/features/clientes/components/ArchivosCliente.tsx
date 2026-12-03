@@ -3,11 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Eye, Upload } from 'lucide-react'
 
 import {
-  consultarClasesArchivo, leerArchivo, listarArchivos, subirArchivo, type ArchivoCliente,
+  archivosClienteKey, consultarClasesArchivo, leerArchivo, subirArchivo, type ArchivoCliente,
 } from '@/features/clientes/api/archivos'
 import { ApiError } from '@/shared/api'
 import { habilitacionKey } from '@/features/clientes/api/habilitacion'
-import { clienteDetalleKey } from '@/features/clientes/hooks/useConsultaClientes'
+import { clienteDetalleKey, useArchivosCliente } from '@/features/clientes/hooks/useConsultaClientes'
 import {
   Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label,
 } from '@/shared/ui'
@@ -28,12 +28,9 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
   puedeVer: boolean
   puedeSubir: boolean
 }) {
-  const listadoKey = ['clientes', idCliente, 'archivos'] as const
+  const listadoKey = archivosClienteKey(idCliente)
   const queryClient = useQueryClient()
-  const listado = useQuery({
-    queryKey: listadoKey, queryFn: ({ signal }) => listarArchivos(idCliente, signal),
-    enabled: puedeVer, retry: false, gcTime: 0,
-  })
+  const listado = useArchivosCliente(idCliente, puedeVer)
   const clases = useQuery({
     queryKey: [...listadoKey, 'clases'], queryFn: ({ signal }) => consultarClasesArchivo(idCliente, signal),
     enabled: puedeSubir && !puedeVer, retry: false, gcTime: 0,
