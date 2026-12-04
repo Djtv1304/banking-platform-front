@@ -4,6 +4,8 @@ import { apiClient } from '@/shared/api'
 import { buscarHistorialAprobaciones } from '@/features/aprobaciones/api/aprobaciones.api'
 import { aFiltrosHistorial, esquemaFiltrosHistorial, puedeVerHistorialAprobaciones, resumenAntiguedad } from '@/features/aprobaciones/lib/historial'
 
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
+
 const vacio = { estado: '' as const, operacion: '', agencia: '', solicitante: '', aprobador: '', desde: '', hasta: '' }
 afterEach(() => vi.restoreAllMocks())
 
