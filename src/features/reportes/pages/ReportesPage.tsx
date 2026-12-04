@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router'
+import { useLocation, useParams } from 'react-router'
 
 import { ErrorApi, EstadoPantalla } from '@/shared/ui'
 import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
@@ -8,7 +8,7 @@ import type { FormatoExportacion, ValoresFiltros } from '@/features/reportes/api
 import { FiltrosReporte } from '@/features/reportes/components/FiltrosReporte'
 import { ListaReportes } from '@/features/reportes/components/ListaReportes'
 import { VistaPreviaReporte } from '@/features/reportes/components/VistaPreviaReporte'
-import { agruparReportesPorModulo } from '@/features/reportes/lib/filtros'
+import { agruparReportesPorModulo, leerFiltrosInicialesDeEstado } from '@/features/reportes/lib/filtros'
 
 const PAGE_SIZE = 25
 
@@ -21,6 +21,7 @@ interface ConsultaActiva {
 /** E8-03 · Motor de reportes: catálogo autorizado por módulo, filtros dinámicos, vista previa y exportación. */
 export function ReportesPage() {
   const { codigo } = useParams<{ codigo?: string }>()
+  const location = useLocation()
   const [consulta, setConsulta] = useState<ConsultaActiva | null>(null)
 
   const catalogo = useQuery({
@@ -34,6 +35,9 @@ export function ReportesPage() {
   const reporteActivo = codigo
     ? reportes.find((r) => r.codigo === codigo)
     : primerReporte
+  const filtrosIniciales = reporteActivo
+    ? leerFiltrosInicialesDeEstado(location.state, reporteActivo)
+    : undefined
 
   const consultaActiva =
     reporteActivo && consulta && consulta.codigo === reporteActivo.codigo ? consulta : null
@@ -122,6 +126,7 @@ export function ReportesPage() {
                 <FiltrosReporte
                   key={reporteActivo.codigo}
                   reporte={reporteActivo}
+                  valoresIniciales={filtrosIniciales}
                   consultando={vista.isFetching}
                   exportando={exportacion.isPending}
                   onConsultar={manejarConsultar}

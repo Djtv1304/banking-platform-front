@@ -17,6 +17,7 @@ import {
 
 interface FiltrosReporteProps {
   reporte: ReporteCatalogo
+  valoresIniciales?: Readonly<Record<string, string>>
   consultando: boolean
   exportando: boolean
   onConsultar: (filtros: ValoresFiltros) => void
@@ -85,13 +86,14 @@ function CampoFiltro({
 /** Formulario dinámico de filtros construido desde la definición del reporte. */
 export function FiltrosReporte({
   reporte,
+  valoresIniciales,
   consultando,
   exportando,
   onConsultar,
   onExportar,
 }: FiltrosReporteProps) {
   const [valores, setValores] = useState<Record<string, string>>(() =>
-    valoresInicialesFiltros(reporte.filtros),
+    valoresInicialesFiltros(reporte.filtros, valoresIniciales),
   )
   const [errores, setErrores] = useState<Record<string, string>>({})
 

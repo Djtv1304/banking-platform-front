@@ -5,7 +5,9 @@ import {
   agruparReportesPorModulo,
   construirFiltros,
   formatosDisponibles,
+  leerFiltrosInicialesDeEstado,
   validarFiltros,
+  valoresInicialesFiltros,
 } from '@/features/reportes/lib/filtros'
 
 const DEFINICION: FiltroCatalogo[] = [
@@ -98,5 +100,64 @@ describe('reportes/lib/filtros', () => {
     const grupos = agruparReportesPorModulo(reportes)
     expect(grupos.map((g) => g.modulo)).toEqual(['Clientes', 'Contabilidad'])
     expect(grupos[1].reportes.map((r) => r.codigo)).toEqual(['CON-01', 'CON-02'])
+  })
+
+  it('leerFiltrosInicialesDeEstado extrae filtros válidos solo para el reporte coincidente', () => {
+    const reporteCta01: Pick<ReporteCatalogo, 'codigo' | 'filtros'> = {
+      codigo: 'CTA-01',
+      filtros: [
+        { nombre: 'cuenta', etiqueta: 'Cuenta', tipo: 'entero', obligatorio: true, opciones: [] },
+        { nombre: 'desde', etiqueta: 'Desde', tipo: 'fecha', obligatorio: true, opciones: [] },
+        { nombre: 'hasta', etiqueta: 'Hasta', tipo: 'fecha', obligatorio: true, opciones: [] },
+      ],
+    }
+
+    const prellenados = leerFiltrosInicialesDeEstado(
+      { codigo: 'CTA-01', filtros: { cuenta: 42, desconocido: 'abc' } },
+      reporteCta01,
+    )
+    expect(prellenados).toEqual({ cuenta: '42' })
+    expect(valoresInicialesFiltros(reporteCta01.filtros, prellenados)).toEqual({
+      cuenta: '42',
+      desde: '',
+      hasta: '',
+    })
+
+    expect(
+      leerFiltrosInicialesDeEstado({ codigo: 'CTA-02', filtros: { cuenta: 42 } }, reporteCta01),
+    ).toBeUndefined()
+  })
+
+  it('leerFiltrosInicialesDeEstado descarta formas inválidas y valores incompatibles con el tipo', () => {
+    const reporte: Pick<ReporteCatalogo, 'codigo' | 'filtros'> = {
+      codigo: 'CTA-01',
+      filtros: DEFINICION.concat({
+        nombre: 'cuenta',
+        etiqueta: 'Cuenta',
+        tipo: 'entero',
+        obligatorio: true,
+        opciones: [],
+      }),
+    }
+
+    for (const estadoInvalido of [null, undefined, 'CTA-01', 123, [], {}, { codigo: 'CTA-01' }, { codigo: 'CTA-01', filtros: [] }]) {
+      expect(leerFiltrosInicialesDeEstado(estadoInvalido, reporte)).toBeUndefined()
+    }
+
+    const resultado = leerFiltrosInicialesDeEstado(
+      {
+        codigo: 'CTA-01',
+        filtros: {
+          cuenta: 15,
+          agencia: '12.5',
+          desde: '2026-02-30',
+          estado: 'Invalido',
+          referencia: { nested: true },
+          extra: 'ignorado',
+        },
+      },
+      reporte,
+    )
+    expect(resultado).toEqual({ cuenta: '15' })
   })
 })

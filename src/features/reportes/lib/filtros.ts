@@ -1,3 +1,5 @@
+import { z } from 'zod'
+
 import type {
   FiltroCatalogo,
   FormatoExportacion,
@@ -17,10 +19,63 @@ function esFechaValida(valor: string): boolean {
   return new Date(ms).toISOString().slice(0, 10) === valor
 }
 
-export function valoresInicialesFiltros(definicion: readonly FiltroCatalogo[]): Record<string, string> {
+const estadoFiltrosSchema = z.object({
+  codigo: z.string().min(1),
+  filtros: z.record(z.string(), z.unknown()),
+})
+
+function normalizarValorInicial(filtro: FiltroCatalogo, raw: unknown): string | null {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return null
+  if (typeof raw === 'number' && !Number.isFinite(raw)) return null
+
+  const valor = (typeof raw === 'number' ? String(raw) : raw).trim()
+  if (valor === '') return null
+
+  if (filtro.tipo === 'fecha') {
+    return esFechaValida(valor) ? valor : null
+  }
+  if (filtro.tipo === 'entero') {
+    return ENTERO.test(valor) && Number.isSafeInteger(Number(valor)) ? valor : null
+  }
+  if (filtro.tipo === 'texto') {
+    return valor.length <= MAX_TEXTO_FILTRO ? valor : null
+  }
+  if (filtro.tipo === 'opcion') {
+    return filtro.opciones.includes(valor) ? valor : null
+  }
+  return null
+}
+
+/**
+ * Extrae y valida filtros iniciales desde `location.state` para un reporte específico.
+ * Solo conserva claves declaradas en la definición del reporte y valores válidos para su tipo.
+ */
+export function leerFiltrosInicialesDeEstado(
+  state: unknown,
+  reporte: Pick<ReporteCatalogo, 'codigo' | 'filtros'>,
+): Record<string, string> | undefined {
+  const parsed = estadoFiltrosSchema.safeParse(state)
+  if (!parsed.success || parsed.data.codigo !== reporte.codigo) return undefined
+
+  const resultado: Record<string, string> = {}
+  for (const filtro of reporte.filtros) {
+    if (!Object.hasOwn(parsed.data.filtros, filtro.nombre)) continue
+    const normalizado = normalizarValorInicial(filtro, parsed.data.filtros[filtro.nombre])
+    if (normalizado !== null) {
+      resultado[filtro.nombre] = normalizado
+    }
+  }
+
+  return Object.keys(resultado).length > 0 ? resultado : undefined
+}
+
+export function valoresInicialesFiltros(
+  definicion: readonly FiltroCatalogo[],
+  prellenados?: Readonly<Record<string, string>>,
+): Record<string, string> {
   const iniciales: Record<string, string> = {}
   for (const filtro of definicion) {
-    iniciales[filtro.nombre] = ''
+    iniciales[filtro.nombre] = prellenados?.[filtro.nombre] ?? ''
   }
   return iniciales
 }
