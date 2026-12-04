@@ -1,5 +1,19 @@
 import { aceptadaSchema, apiClient, ApiError } from '@/shared/api'
-import { accesosSchema, bandejaSchema, detalleSchema, notificacionesSchema, resultadoSchema, type Accion, type BandejaNombre, type EstadoResuelto, type SolicitudEntrada } from '@/features/aprobaciones/api/aprobaciones.contract'
+import {
+  accesosSchema,
+  bandejaSchema,
+  detalleSchema,
+  historialBusquedaSchema,
+  indicadoresAprobacionSchema,
+  notificacionesSchema,
+  resultadoSchema,
+  type Accion,
+  type BandejaNombre,
+  type EstadoResuelto,
+  type FiltrosHistorialBusqueda,
+  type SolicitudEntrada,
+  type SolicitudIndicadoresAprobacion,
+} from '@/features/aprobaciones/api/aprobaciones.contract'
 
 const BASE = '/api/v1/aprobaciones'
 export async function obtenerAccesos() { return accesosSchema.parse((await apiClient.get(`${BASE}/accesos`)).data) }
@@ -23,4 +37,16 @@ export async function solicitarAprobacion(datos: SolicitudEntrada) {
   const respuesta = await apiClient.post(BASE, datos)
   if (respuesta.status !== 202) throw new ApiError('El servidor no confirmo una solicitud pendiente. Consulta el estado antes de repetir.', respuesta.status, 'RESPUESTA_APROBACION_INVALIDA')
   return aceptadaSchema.parse(respuesta.data)
+}
+
+/** POST /historial/busqueda — filtros siempre en el cuerpo (nunca en URL/query). */
+export async function buscarHistorialAprobaciones(filtros: FiltrosHistorialBusqueda) {
+  const { data } = await apiClient.post(`${BASE}/historial/busqueda`, filtros)
+  return historialBusquedaSchema.parse(data)
+}
+
+/** POST /indicadores — parámetros en el cuerpo. */
+export async function obtenerIndicadoresAprobaciones(datos: SolicitudIndicadoresAprobacion) {
+  const { data } = await apiClient.post(`${BASE}/indicadores`, datos)
+  return indicadoresAprobacionSchema.parse(data)
 }
