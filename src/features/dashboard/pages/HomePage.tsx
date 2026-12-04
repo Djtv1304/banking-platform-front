@@ -1,5 +1,6 @@
 import { useAuthStore } from '@/features/auth'
 import { BandejaRevisionCredito } from '@/features/credito/BandejaRevisionCredito'
+import { DesembolsoCredito } from '@/features/credito/DesembolsoCredito'
 import { StaffHome } from '@/features/dashboard/components/StaffHome'
 
 /**
@@ -12,6 +13,9 @@ export function HomePage() {
     return usuario.idAgencia
       ? <BandejaRevisionCredito key={usuario.idAgencia} agencia={usuario.idAgencia} />
       : <p>Selecciona una agencia operativa para revisar solicitudes de crédito.</p>
+  }
+  if (usuario?.idAgencia && usuario.roles.includes("SUPERVISOR") && usuario.permisos.includes("cre-desembolsar")) {
+    return <><StaffHome /><DesembolsoCredito key={usuario.idAgencia} /></>
   }
   return <StaffHome />
 }
