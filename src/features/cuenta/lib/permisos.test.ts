@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { puedeVerEstadoCuenta, ROLES_ESTADO_CUENTA } from '@/features/cuenta/lib/permisos'
+
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 describe('cuenta/lib/permisos · puedeVerEstadoCuenta', () => {
   it('permite la acción para los roles autorizados', () => {
