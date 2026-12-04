@@ -1,28 +1,30 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Calculator, LoaderCircle, Undo2, Vault } from 'lucide-react'
+import { Calculator, LoaderCircle, Send, Undo2 } from 'lucide-react'
 
 import { Aviso, Button, Textarea } from '@/shared/ui'
 import { useDenominaciones } from '@/features/catalogos'
 import { armarDesglose, claveDenominacion, CuadriculaDenominaciones, erroresPorDenominacion, totalDesglose, type Cantidades } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
-import type { Cuadre, Jornada, RegistrarDevolucion } from '@/features/caja/api/caja.contract'
+import type { Cuadre, Jornada, SolicitarDevolucion } from '@/features/caja/api/caja.contract'
 import { Campo, SelectorBoveda, SelectorSupervisor } from '@/features/caja/components/Campos'
-import { useAutorizadoresDotacion, useBovedasAgencia, useDevolverEfectivo, useRegistrarConteo } from '@/features/caja/hooks/useCaja'
+import { useAutorizadoresDotacion, useBovedasAgencia, useRegistrarConteo, useSolicitarDevolucion } from '@/features/caja/hooks/useCaja'
 import {
   conteoFormSchema,
   devolucionFormSchema,
   guardarConteo,
   leerConteoGuardado,
-  olvidarConteo,
   OBSERVACION_CUADRE_MAXIMA,
   type ConteoForm,
   type DevolucionForm,
 } from '@/features/caja/lib/cuadre'
+import { claveParaEnvio } from '@/features/caja/lib/dotacion'
 import { formatearMonto } from '@/features/caja/lib/formato'
 
 const SIN_CONFIRMAR = 'No pudimos confirmar si se guardó. Revisa la hoja de cuadre: ya se actualizó con lo que registró el sistema.'
+
+const SIN_CONFIRMAR_SOLICITUD = 'No pudimos confirmar si la solicitud se envió. Vuelve a enviarla: si ya llegó, no se duplica.'
 
 /** Cuadrícula de piezas con su total, común al conteo y a la devolución */
 function Piezas({
@@ -145,17 +147,21 @@ export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jor
 interface FormularioDevolucionProps {
   jornada: Jornada
   cuadre: Cuadre
-  devolucion: ReturnType<typeof useDevolverEfectivo>
-  onCorregirConteo: () => void
+  onEnviar: () => void
+  /** Sin él, el conteo ya no admite cambios */
+  onCorregirConteo?: () => void
+  onYaEntregado: () => void
 }
 
 /**
- * CAJ-15 · Todo lo contado vuelve a la bóveda en una sola devolución, entregada a un supervisor. Las piezas
- * empiezan con las del conteo guardado en la pestaña.
+ * El cajero pide devolver a la bóveda todo lo contado y elige al supervisor que lo recibe y lo confirma. Las
+ * piezas empiezan con las del conteo guardado en la pestaña.
  */
-export function FormularioDevolucion({ jornada, cuadre, devolucion, onCorregirConteo }: FormularioDevolucionProps) {
+export function FormularioDevolucion({ jornada, cuadre, onEnviar, onCorregirConteo, onYaEntregado }: FormularioDevolucionProps) {
   const idJornada = jornada.idJornadaCaja
   const contado = cuadre.saldoFinalFisico ?? 0
+  const envio = useSolicitarDevolucion(idJornada, cuadre.idCuadreCaja)
+  const ultimoEnvio = useRef<{ firma: string; clave: string } | null>(null)
   const catalogo = useDenominaciones()
   const bovedas = useBovedasAgencia(jornada.idAgencia, true)
   const autorizadores = useAutorizadoresDotacion(idJornada, true)
@@ -165,23 +171,22 @@ export function FormularioDevolucion({ jornada, cuadre, devolucion, onCorregirCo
     control,
     handleSubmit,
     formState: { errors },
-  } = useForm<DevolucionForm, unknown, RegistrarDevolucion>({
+  } = useForm<DevolucionForm, unknown, SolicitarDevolucion>({
     resolver: zodResolver(devolucionFormSchema(cuadre.idCuadreCaja, contado, valores)),
     defaultValues: { idBovedaDestino: '', autorizadoPor: '', observacion: '', cantidades: leerConteoGuardado(idJornada) },
   })
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
-  const pendiente = devolucion.isPending
+  const pendiente = envio.isPending
 
-  const devolver = (datos: RegistrarDevolucion) =>
-    devolucion.mutate(
-      { devolucion: datos, ...(cuadre.observaciones ? { observaciones: cuadre.observaciones } : {}) },
-      // Lo contado ya está en la bóveda: un nuevo conteo empieza en blanco
-      { onSuccess: () => olvidarConteo(idJornada) },
-    )
+  const enviar = (solicitud: SolicitarDevolucion) => {
+    onEnviar()
+    ultimoEnvio.current = claveParaEnvio(ultimoEnvio.current, solicitud)
+    envio.mutate({ solicitud, clave: ultimoEnvio.current.clave })
+  }
 
   return (
     <form
-      onSubmit={(event) => void handleSubmit(devolver)(event)}
+      onSubmit={(event) => void handleSubmit(enviar)(event)}
       noValidate
       aria-busy={pendiente}
       className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
@@ -207,15 +212,20 @@ export function FormularioDevolucion({ jornada, cuadre, devolucion, onCorregirCo
         <Campo id="dev-observacion" label="Observación (opcional)" error={errors.observacion?.message}>
           <Textarea id="dev-observacion" rows={2} maxLength={OBSERVACION_CUADRE_MAXIMA} aria-invalid={!!errors.observacion} {...register('observacion')} />
         </Campo>
-        {devolucion.isError && <Aviso tono="error">{mensajeErrorCaja(devolucion.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR)}</Aviso>}
+        {envio.isError && <Aviso tono="error">{mensajeErrorCaja(envio.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR_SOLICITUD)}</Aviso>}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" className="min-h-11 rounded-xl px-6 font-semibold">
-            {pendiente ? <LoaderCircle className="animate-spin" /> : <Vault />}
-            {pendiente ? 'Devolviendo…' : 'Devolver a la bóveda'}
+            {pendiente ? <LoaderCircle className="animate-spin" /> : <Send />}
+            {pendiente ? 'Enviando…' : 'Solicitar la devolución'}
           </Button>
-          <Button type="button" variant="outline" onClick={onCorregirConteo} className="min-h-11 rounded-xl px-6">
-            <Undo2 />
-            Corregir el conteo
+          {onCorregirConteo && (
+            <Button type="button" variant="outline" onClick={onCorregirConteo} className="min-h-11 rounded-xl px-6">
+              <Undo2 />
+              Corregir el conteo
+            </Button>
+          )}
+          <Button type="button" variant="ghost" onClick={onYaEntregado} className="min-h-11 rounded-xl px-6">
+            Ya la confirmó el supervisor
           </Button>
         </div>
       </fieldset>

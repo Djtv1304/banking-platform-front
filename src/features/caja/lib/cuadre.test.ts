@@ -8,9 +8,18 @@ vi.mock('@/shared/api', async (original) => ({
 }))
 
 import { apiClient, ApiError } from '@/shared/api'
-import { devolverEfectivo, mensajeErrorCaja, obtenerCuadre } from '@/features/caja/api/caja.api'
-import { conteoSchema, cuadreSchema, generarCuadreSchema, registrarDevolucionSchema, type Cuadre } from '@/features/caja/api/caja.contract'
-import { conteoFormSchema, devolucionFormSchema, estadoCuadre, pasoCuadre, renglonesHoja, textoDiferencia } from '@/features/caja/lib/cuadre'
+import { cancelarDevolucion, listarSolicitudesDevolucion, mensajeErrorCaja, obtenerCuadre, solicitarDevolucion } from '@/features/caja/api/caja.api'
+import { conteoSchema, cuadreSchema, generarCuadreSchema, solicitarDevolucionSchema, type Cuadre } from '@/features/caja/api/caja.contract'
+import {
+  conteoFormSchema,
+  devolucionFormSchema,
+  estadoCuadre,
+  estadoDevolucion,
+  olvidarDevolucion,
+  pasoCuadre,
+  renglonesHoja,
+  textoDiferencia,
+} from '@/features/caja/lib/cuadre'
 
 const CUADRE: Cuadre = {
   idCuadreCaja: 9,
@@ -32,15 +41,28 @@ const CUADRE: Cuadre = {
 
 const respuesta = (data: unknown, status = 200) => ({ data, status })
 
-beforeEach(() => vi.mocked(apiClient.put).mockReset())
+const SOLICITUD = { clave: 'abc', autorizadoPor: 12, monto: 745.25, datos: { idCuadreCaja: 9 } }
+
+beforeEach(() => {
+  const guardado = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (clave: string) => guardado.get(clave) ?? null,
+    setItem: (clave: string, valor: string) => guardado.set(clave, valor),
+    removeItem: (clave: string) => guardado.delete(clave),
+  })
+  vi.mocked(apiClient.post).mockReset()
+})
 
 describe('paso del cuadre', () => {
   it('sigue el orden que exige el back y se retoma desde lo que guarda', () => {
     expect(pasoCuadre(null)).toBe('iniciar')
     expect(pasoCuadre(CUADRE)).toBe('contar')
-    expect(pasoCuadre({ ...CUADRE, saldoFinalFisico: 745.25, diferenciaDinero: -5 })).toBe('devolver')
-    expect(pasoCuadre({ ...CUADRE, saldoFinalFisico: 0, diferenciaDinero: -5 })).toBe('autorizar')
-    expect(pasoCuadre({ ...CUADRE, saldoFinalFisico: 0, diferenciaDinero: -5, idAutorizadoPor: 12 })).toBe('cerrar')
+    const contado = { ...CUADRE, saldoFinalFisico: 745.25, diferenciaDinero: -5 }
+    expect(pasoCuadre(contado)).toBe('autorizar')
+    const autorizado = { ...contado, idAutorizadoPor: 12 }
+    expect(pasoCuadre(autorizado)).toBe('devolver')
+    expect(pasoCuadre(autorizado, { pendientes: [SOLICITUD], entregada: false })).toBe('devolver')
+    expect(pasoCuadre(autorizado, { pendientes: [], entregada: true })).toBe('cerrar')
     expect(pasoCuadre({ ...CUADRE, saldoFinalFisico: 0, diferenciaDinero: 0.001 })).toBe('cerrar')
   })
 
@@ -61,7 +83,7 @@ describe('contrato del cuadre', () => {
     expect(generarCuadreSchema.parse({})).toEqual({})
     expect(conteoSchema.safeParse({ saldoFinalFisico: -1 }).success).toBe(false)
     expect(conteoSchema.safeParse({ saldoFinalFisico: 0, extra: 1 }).success).toBe(false)
-    expect(registrarDevolucionSchema.safeParse({ idCuadreCaja: 9, idBovedaDestino: 1, autorizadoPor: 2, desglose: [] }).success).toBe(false)
+    expect(solicitarDevolucionSchema.safeParse({ idCuadreCaja: 9, idBovedaDestino: 1, autorizadoPor: 2, desglose: [] }).success).toBe(false)
   })
 
   it('sin cuadre todavía devuelve null; otros errores siguen', async () => {
@@ -105,27 +127,32 @@ describe('formularios del cuadre', () => {
 describe('devolución a la bóveda', () => {
   const DEVOLUCION = { idCuadreCaja: 9, idBovedaDestino: 4, autorizadoPor: 12, desglose: [{ idDenominacion: 1, cantidad: 7 }] }
 
-  it('después de devolver registra la ventanilla en cero con la observación del conteo', async () => {
-    vi.mocked(apiClient.post).mockResolvedValueOnce(respuesta({ idDevolucionCaja: 1, monto: 700, superaLimiteMaximo: false }, 201))
-    vi.mocked(apiClient.put).mockResolvedValueOnce(respuesta({ ...CUADRE, saldoFinalFisico: 0 }))
-    await expect(devolverEfectivo(3, DEVOLUCION, 'Billete roto')).resolves.toMatchObject({ idDevolucionCaja: 1 })
-    expect(apiClient.put).toHaveBeenCalledWith('/api/v1/caja/jornadas/3/cuadre/conteo', { saldoFinalFisico: 0, observaciones: 'Billete roto' })
+  it('se pide y se cancela con la misma clave; sin un 204 la cancelación es incierta', async () => {
+    vi.mocked(apiClient.post).mockResolvedValueOnce(respuesta({ ...SOLICITUD, solicitadoPor: 7, resultado: null, cancelada: false }, 201))
+    await expect(solicitarDevolucion(3, DEVOLUCION, 'abc')).resolves.toMatchObject({ clave: 'abc' })
+    const cabecera = { headers: { 'Idempotency-Key': 'abc' } }
+    expect(apiClient.post).toHaveBeenLastCalledWith('/api/v1/caja/jornadas/3/solicitudes-devolucion', DEVOLUCION, cabecera)
+
+    vi.mocked(apiClient.post).mockResolvedValueOnce(respuesta('', 204))
+    await cancelarDevolucion(3, 'abc')
+    expect(apiClient.post).toHaveBeenLastCalledWith('/api/v1/caja/jornadas/3/solicitudes-devolucion/cancelacion', undefined, cabecera)
+    vi.mocked(apiClient.post).mockResolvedValueOnce(respuesta('<html>', 200))
+    await expect(cancelarDevolucion(3, 'abc')).rejects.toMatchObject({ code: 'sin_confirmar' })
   })
 
-  it('si la devolución ya estaba hecha solo falta el nuevo conteo; con otro error no se toca el conteo', async () => {
-    vi.mocked(apiClient.post).mockRejectedValueOnce(new ApiError('Ya tiene devolución', 409, 'DB_51113'))
-    vi.mocked(apiClient.put).mockResolvedValueOnce(respuesta({ ...CUADRE, saldoFinalFisico: 0 }))
-    await expect(devolverEfectivo(3, DEVOLUCION)).resolves.toBeNull()
-    expect(apiClient.put).toHaveBeenCalledWith('/api/v1/caja/jornadas/3/cuadre/conteo', { saldoFinalFisico: 0 })
-
-    vi.mocked(apiClient.put).mockClear()
-    vi.mocked(apiClient.post).mockRejectedValueOnce(new ApiError('Bóveda inactiva', 409, 'DB_51109'))
-    await expect(devolverEfectivo(3, DEVOLUCION)).rejects.toThrow('Bóveda inactiva')
-    expect(apiClient.put).not.toHaveBeenCalled()
+  it('una enviada que deja de estar pendiente se da por confirmada, salvo que se cancele', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce(respuesta([SOLICITUD]))
+    const pendientes = await listarSolicitudesDevolucion(3)
+    expect(estadoDevolucion(9, []).entregada).toBe(false)
+    expect(estadoDevolucion(9, pendientes)).toEqual({ pendientes: [SOLICITUD], entregada: false })
+    expect(estadoDevolucion(9, []).entregada).toBe(true)
+    expect(estadoDevolucion(10, []).entregada).toBe(false)
+    olvidarDevolucion(9)
+    expect(estadoDevolucion(9, []).entregada).toBe(false)
   })
 
   it('explica los códigos del cuadre y del cierre', () => {
     expect(mensajeErrorCaja(new ApiError('x', 409, 'CUADRE_DESACTUALIZADO'), 'cerrar')).toMatch(/Vuelve a contar/)
-    expect(mensajeErrorCaja(new ApiError('x', 409, 'DB_51106'), 'devolver')).toMatch(/supervisor que no seas tú/)
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'CUSTODIO_NO_HABILITADO'), 'devolver')).toMatch(/elige otro/)
   })
 })

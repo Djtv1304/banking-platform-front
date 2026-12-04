@@ -1,17 +1,18 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { ApiError } from '@/shared/api'
+import { ApiError, toApiError } from '@/shared/api'
 import {
   abrirJornada,
+  cancelarDevolucion,
   cerrarJornada,
   confirmarDotacion,
-  devolverEfectivo,
   generarCuadre,
   listarAutorizadoresDotacion,
   listarBovedasAgencia,
   listarCajasFisicas,
   listarDotaciones,
   listarJornadasAbiertas,
+  listarSolicitudesDevolucion,
   listarSolicitudesDotacion,
   listarUltimosMovimientos,
   obtenerCuadre,
@@ -19,9 +20,11 @@ import {
   operacionSinConfirmar,
   rechazarDotacion,
   registrarConteo,
+  solicitarDevolucion,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { Conteo, Jornada, RegistrarDevolucion, SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import type { Conteo, Jornada, SolicitarDevolucion, SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import { estadoDevolucion, olvidarDevolucion, recordarDevolucion } from '@/features/caja/lib/cuadre'
 
 export const CAJA_KEY = ['caja'] as const
 
@@ -187,9 +190,33 @@ export const useGenerarCuadre = (idJornada: number) => useEscrituraCuadre(() => 
 
 export const useRegistrarConteo = (idJornada: number) => useEscrituraCuadre((conteo: Conteo) => registrarConteo(idJornada, conteo))
 
-export const useDevolverEfectivo = (idJornada: number) =>
-  useEscrituraCuadre(({ devolucion, observaciones }: { devolucion: RegistrarDevolucion; observaciones?: string }) =>
-    devolverEfectivo(idJornada, devolucion, observaciones),
-  )
+/** Cómo va la devolución del cuadre; se refresca al volver a la pestaña por si el supervisor ya la confirmó */
+export const useDevolucion = (idJornada: number, idCuadre: number | null) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'devolucion', idJornada, idCuadre],
+    queryFn: async ({ signal }) => estadoDevolucion(idCuadre as number, await listarSolicitudesDevolucion(idJornada, signal)),
+    enabled: idCuadre !== null,
+  })
 
-export const useCerrarJornada = (idJornada: number) => useEscrituraCuadre(() => cerrarJornada(idJornada))
+export const useSolicitarDevolucion = (idJornada: number, idCuadre: number) =>
+  useEscrituraCuadre(async ({ solicitud, clave }: { solicitud: SolicitarDevolucion; clave: string }) => {
+    await solicitarDevolucion(idJornada, solicitud, clave)
+    recordarDevolucion(idCuadre)
+  })
+
+export const useCancelarDevolucion = (idJornada: number, idCuadre: number) =>
+  useEscrituraCuadre(async (clave: string) => {
+    await cancelarDevolucion(idJornada, clave)
+    olvidarDevolucion(idCuadre)
+  })
+
+export const useCerrarJornada = (idJornada: number, idCuadre: number | null) =>
+  useEscrituraCuadre(async () => {
+    try {
+      return await cerrarJornada(idJornada)
+    } catch (error) {
+      if (idCuadre !== null && toApiError(error).code === 'EFECTIVO_NO_DEVUELTO') olvidarDevolucion(idCuadre)
+      throw error
+    }
+  })

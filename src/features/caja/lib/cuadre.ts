@@ -3,35 +3,40 @@ import { z } from 'zod'
 import type { TonoInsignia } from '@/shared/ui'
 import { armarDesglose, totalDesglose, type Cantidades } from '@/features/boveda'
 
-import type { Cuadre, RegistrarDevolucion } from '@/features/caja/api/caja.contract'
+import type { Cuadre, SolicitarDevolucion, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
 import { idElegido, validarPiezas } from '@/features/caja/lib/dotacion'
 import { formatearMonto } from '@/features/caja/lib/formato'
 
 /* Cuadre y cierre de la jornada (E7-09), sin UI para poder probarlo aparte */
 
-export const PASOS_CUADRE = ['iniciar', 'contar', 'devolver', 'autorizar', 'cerrar'] as const
+export const PASOS_CUADRE = ['iniciar', 'contar', 'autorizar', 'devolver', 'cerrar'] as const
 export type PasoCuadre = (typeof PASOS_CUADRE)[number]
 
 export const TITULO_PASO: Record<PasoCuadre, string> = {
   iniciar: 'Hoja de cuadre',
   contar: 'Conteo del efectivo',
-  devolver: 'Devolución a la bóveda',
   autorizar: 'Autorización de la diferencia',
+  devolver: 'Devolución a la bóveda',
   cerrar: 'Cierre de la jornada',
 }
 
 const cero = (valor: number | null | undefined) => Math.round((valor ?? 0) * 100) === 0
 
+/** Cómo va la devolución: las solicitudes que esperan al supervisor y si la de este cuadre ya se confirmó */
+export interface EstadoDevolucion {
+  pendientes: SolicitudDevolucion[]
+  entregada: boolean
+}
+
 /**
  * En qué paso está la jornada, según lo que guarda el back (así se retoma tras recargar o volver a iniciar
- * sesión). Mientras quede efectivo contado en la ventanilla falta devolverlo; con la ventanilla en 0 solo
- * falta la autorización, si hay diferencia, y el cierre.
+ * sesión). La diferencia se autoriza antes de devolver: sin eso el supervisor no puede confirmar la devolución.
  */
-export function pasoCuadre(cuadre: Cuadre | null): PasoCuadre {
+export function pasoCuadre(cuadre: Cuadre | null, devolucion?: EstadoDevolucion): PasoCuadre {
   if (cuadre === null) return 'iniciar'
   if (cuadre.saldoFinalFisico == null) return 'contar'
-  if (!cero(cuadre.saldoFinalFisico)) return 'devolver'
   if (!cero(cuadre.diferenciaDinero) && cuadre.idAutorizadoPor == null) return 'autorizar'
+  if (devolucion?.pendientes.length || (!cero(cuadre.saldoFinalFisico) && !devolucion?.entregada)) return 'devolver'
   return 'cerrar'
 }
 
@@ -93,6 +98,42 @@ export function olvidarConteo(idJornada: number) {
   }
 }
 
+/*
+ * El back no dice si una devolución se confirmó: solo deja de listarla. Como nada más el cajero la cancela,
+ * una enviada que ya no está pendiente se da por confirmada, y el cierre lo comprueba (EFECTIVO_NO_DEVUELTO).
+ */
+const claveDevolucion = (idCuadre: number) => `caja:devolucion:${idCuadre}`
+
+export function recordarDevolucion(idCuadre: number) {
+  try {
+    sessionStorage.setItem(claveDevolucion(idCuadre), 'enviada')
+  } catch {
+    // Sin almacenamiento, el cajero indica que ya la entregó
+  }
+}
+
+export function olvidarDevolucion(idCuadre: number) {
+  try {
+    sessionStorage.removeItem(claveDevolucion(idCuadre))
+  } catch {
+    // Nada que borrar
+  }
+}
+
+function devolucionEnviada(idCuadre: number) {
+  try {
+    return sessionStorage.getItem(claveDevolucion(idCuadre)) !== null
+  } catch {
+    return false
+  }
+}
+
+export function estadoDevolucion(idCuadre: number, pendientes: SolicitudDevolucion[]): EstadoDevolucion {
+  const pendiente = pendientes.some((solicitud) => solicitud.datos.idCuadreCaja === idCuadre)
+  if (pendiente) recordarDevolucion(idCuadre)
+  return { pendientes, entregada: !pendiente && devolucionEnviada(idCuadre) }
+}
+
 /* ── Formularios ─────────────────────────────────────────────────────── */
 
 export const OBSERVACION_CUADRE_MAXIMA = 500
@@ -142,7 +183,7 @@ export const devolucionFormSchema = (idCuadreCaja: number, contado: number, valo
       }
     })
     .transform(
-      (valor): RegistrarDevolucion => ({
+      (valor): SolicitarDevolucion => ({
         idCuadreCaja,
         idBovedaDestino: idElegido(valor.idBovedaDestino) as number,
         autorizadoPor: idElegido(valor.autorizadoPor) as number,

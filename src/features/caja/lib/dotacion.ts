@@ -96,7 +96,7 @@ export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
  * Misma clave para el mismo body (un reintento tras una respuesta perdida no duplica la solicitud) y
  * una nueva si cambió algo (es otra solicitud).
  */
-export function claveParaEnvio(anterior: { firma: string; clave: string } | null, body: SolicitarDotacion) {
+export function claveParaEnvio(anterior: { firma: string; clave: string } | null, body: object) {
   const firma = JSON.stringify(body)
   return anterior && anterior.firma === firma ? anterior : { firma, clave: nuevaClaveIdempotencia() }
 }

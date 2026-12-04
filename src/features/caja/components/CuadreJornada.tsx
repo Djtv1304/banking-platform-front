@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, ClipboardList, LoaderCircle, Lock, RefreshCw } from 'lucide-react'
+import { Check, ClipboardList, LoaderCircle, Lock, RefreshCw, Undo2 } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
@@ -7,9 +7,10 @@ import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { Cuadre, Jornada } from '@/features/caja/api/caja.contract'
 import { Bloque, Dato, ErrorBloque } from '@/features/caja/components/Bloques'
+import { DevolucionPendiente } from '@/features/caja/components/DevolucionPendiente'
 import { FormularioConteo, FormularioDevolucion } from '@/features/caja/components/FormulariosCuadre'
-import { useCerrarJornada, useCuadre, useDevolverEfectivo, useGenerarCuadre } from '@/features/caja/hooks/useCaja'
-import { estadoCuadre, olvidarConteo, PASOS_CUADRE, pasoCuadre, renglonesHoja, textoDiferencia, TITULO_PASO, type PasoCuadre } from '@/features/caja/lib/cuadre'
+import { useCerrarJornada, useCuadre, useDevolucion, useGenerarCuadre } from '@/features/caja/hooks/useCaja'
+import { estadoCuadre, olvidarConteo, olvidarDevolucion, PASOS_CUADRE, pasoCuadre, renglonesHoja, textoDiferencia, TITULO_PASO, type PasoCuadre } from '@/features/caja/lib/cuadre'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
 const monto = (valor: number | null | undefined) => (valor == null ? '—' : formatearMonto(valor))
@@ -72,16 +73,17 @@ function HojaCuadre({ cuadre }: { cuadre: Cuadre }) {
 }
 
 /**
- * E7-09 · Fin del día de la ventanilla, paso a paso: hoja de cuadre, conteo, devolución a la bóveda,
- * autorización de la diferencia y cierre. El paso sale del cuadre que guarda el back, así que se retoma
+ * E7-09 · Fin del día de la ventanilla, paso a paso: hoja de cuadre, conteo, autorización de la diferencia,
+ * devolución a la bóveda y cierre. El paso sale del cuadre que guarda el back, así que se retoma
  * donde quedó.
  */
 export function CuadreJornada({ jornada }: { jornada: Jornada }) {
   const idJornada = jornada.idJornadaCaja
   const cuadre = useCuadre(idJornada)
   const generar = useGenerarCuadre(idJornada)
-  const devolucion = useDevolverEfectivo(idJornada)
-  const cierre = useCerrarJornada(idJornada)
+  const idCuadre = cuadre.data?.idCuadreCaja ?? null
+  const devolucion = useDevolucion(idJornada, idCuadre)
+  const cierre = useCerrarJornada(idJornada, idCuadre)
   const [recontar, setRecontar] = useState(false)
   const [confirmarCierre, setConfirmarCierre] = useState(false)
 
@@ -101,14 +103,18 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
   }
 
   const hoja = cuadre.data
+  const pendiente = devolucion.data?.pendientes[0]
+  // Con la diferencia autorizada o el efectivo en la bóveda, el back ya no admite otro conteo
+  const admiteConteo = hoja?.idAutorizadoPor == null && !devolucion.data?.entregada && !pendiente
   // Hubo operaciones después del conteo: hay que volver a contar antes de cerrar
   const desactualizado = cierre.isError && toApiError(cierre.error).code === 'CUADRE_DESACTUALIZADO'
-  const paso = hoja && (recontar || desactualizado) ? 'contar' : pasoCuadre(hoja)
+  const paso = hoja && admiteConteo && (recontar || desactualizado) ? 'contar' : pasoCuadre(hoja, devolucion.data)
 
   const cerrar = async () => {
     try {
       await cierre.mutateAsync()
       olvidarConteo(idJornada)
+      if (idCuadre !== null) olvidarDevolucion(idCuadre)
     } finally {
       setConfirmarCierre(false)
     }
@@ -133,8 +139,6 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
         <>
           <HojaCuadre cuadre={hoja} />
 
-          {devolucion.data?.superaLimiteMaximo && <Aviso>La bóveda superó su límite máximo de efectivo con esta devolución. Avisa a tu supervisor.</Aviso>}
-
           {paso === 'contar' && (
             <FormularioConteo
               jornada={jornada}
@@ -150,34 +154,68 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
             />
           )}
 
-          {paso === 'devolver' && (
-            <FormularioDevolucion jornada={jornada} cuadre={hoja} devolucion={devolucion} onCorregirConteo={() => setRecontar(true)} />
+          {paso === 'autorizar' && (
+            <div className="flex flex-col gap-4">
+              <Aviso>
+                Tu cuadre tiene diferencia ({textoDiferencia(hoja.diferenciaDinero).toLowerCase()}). Un supervisor de tu agencia debe autorizarla
+                antes de que devuelvas el efectivo.
+              </Aviso>
+              <div className="flex flex-wrap gap-3">
+                <Button disabled={cuadre.isFetching} onClick={() => void cuadre.refetch()} className="min-h-11 rounded-xl px-6 font-semibold">
+                  <RefreshCw className={cn(cuadre.isFetching && 'animate-spin')} />
+                  Ver si ya la autorizó
+                </Button>
+                {admiteConteo && (
+                  <Button variant="outline" onClick={() => setRecontar(true)} className="min-h-11 rounded-xl px-6">
+                    <Undo2 />
+                    Corregir el conteo
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
 
-          {paso === 'autorizar' && (
-            <Aviso>
-              Tu cuadre tiene diferencia ({textoDiferencia(hoja.diferenciaDinero).toLowerCase()}). Un supervisor de tu agencia debe autorizarla
-              antes del cierre.
-              <Button variant="outline" size="sm" disabled={cuadre.isFetching} onClick={() => void cuadre.refetch()} className="w-fit">
-                <RefreshCw className={cn(cuadre.isFetching && 'animate-spin')} />
-                Ver si ya la autorizó
-              </Button>
-            </Aviso>
-          )}
+          {paso === 'devolver' &&
+            (devolucion.isPending ? (
+              <Cargando texto="Consultando la devolución…" />
+            ) : devolucion.isError ? (
+              <ErrorBloque error={devolucion.error} que="consultar la devolución" cargando={devolucion.isFetching} reintentar={() => void devolucion.refetch()} />
+            ) : pendiente ? (
+              <DevolucionPendiente
+                idJornada={idJornada}
+                idCuadre={hoja.idCuadreCaja}
+                solicitud={pendiente}
+                consultando={devolucion.isFetching}
+                onConsultar={() => void devolucion.refetch()}
+              />
+            ) : (
+              <FormularioDevolucion
+                jornada={jornada}
+                cuadre={hoja}
+                onEnviar={() => cierre.reset()}
+                onCorregirConteo={admiteConteo ? () => setRecontar(true) : undefined}
+                onYaEntregado={() => setConfirmarCierre(true)}
+              />
+            ))}
 
           {paso === 'cerrar' && (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
                 Tu ventanilla quedó en cero. Al cerrar la jornada ya no podrás registrar operaciones en ella hoy.
               </p>
-              {cierre.isError && !desactualizado && <Aviso tono="error">{mensajeErrorCaja(cierre.error, 'cerrar la jornada', true)}</Aviso>}
               <Button onClick={() => setConfirmarCierre(true)} disabled={cierre.isPending} className="min-h-11 w-fit rounded-xl px-6 font-semibold">
                 <Lock />
                 Cerrar la jornada
               </Button>
             </div>
           )}
-          {desactualizado && <Aviso tono="error">{mensajeErrorCaja(cierre.error, 'cerrar la jornada')}</Aviso>}
+          {cierre.isError && (
+            <Aviso tono="error">
+              {desactualizado && !admiteConteo
+                ? 'Hubo operaciones después de tu conteo y el cuadre ya no admite otro. Avisa a tu supervisor.'
+                : mensajeErrorCaja(cierre.error, 'cerrar la jornada', true)}
+            </Aviso>
+          )}
         </>
       )}
 
