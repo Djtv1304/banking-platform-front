@@ -70,13 +70,19 @@ export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirm
     queryKey: ['creditos', 'resolucion', id],
     queryFn: async ({ signal }) => (await apiClient.get<{
       confirmacionPendiente: boolean; montoPropuesto: string; plazoPropuesto: number
+      condicionesSeguro?: { huella: string; rubros: { id: number; nombre: string; tipoCalculo: string; valor: number }[] }
       votos: { decision: string; fechaUtc: string; observacion: string }[]
     }>(base + '/' + id + '/resolucion', { signal })).data,
     gcTime: 0,
   })
   const confirmar = useMutation({
-    mutationFn: async (referenciaAceptacion: FormDataEntryValue | null) =>
-      (await apiClient.post<Resultado>(base + '/' + id + '/confirmacion-condiciones', { referenciaAceptacion })).data,
+    mutationFn: async (formulario: FormData) =>
+      (await apiClient.post<Resultado>(base + '/' + id + '/confirmacion-condiciones', {
+        referenciaAceptacion: formulario.get('referencia'),
+        ...(seguimiento.data?.condicionesSeguro && formulario.has('aceptacionSeguro')
+          ? { consentimientoSeguro: seguimiento.data.condicionesSeguro.huella }
+          : {}),
+      })).data,
     onSuccess: async () => {
       await cache.invalidateQueries({ queryKey: ['creditos', 'resolucion', id] })
       alConfirmar()
@@ -89,13 +95,20 @@ export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirm
     </p>)}
     {seguimiento.data?.confirmacionPendiente && <form className="grid gap-2" onSubmit={e => {
     e.preventDefault()
-    confirmar.mutate(new FormData(e.currentTarget).get('referencia'))
+    confirmar.mutate(new FormData(e.currentTarget))
   }}>
     <p>Propuesta: USD {seguimiento.data.montoPropuesto} ? {seguimiento.data.plazoPropuesto} meses</p>
     <label>Referencia UUID de la aceptación del cliente
       <Input name="referencia" required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
     </label>
     <label><input type="checkbox" required /> Confirmo que el cliente aceptó las condiciones de esta propuesta.</label>
+    {seguimiento.data.condicionesSeguro && <fieldset key={seguimiento.data.condicionesSeguro.huella}>
+      <legend>Seguro de las condiciones definitivas</legend>
+      <ul>{seguimiento.data.condicionesSeguro.rubros.map(rubro => <li key={rubro.id}>
+        {rubro.nombre} · {rubro.tipoCalculo === 'Porcentaje' ? rubro.valor + ' %' : 'USD ' + rubro.valor}
+      </li>)}</ul>
+      <label><input type="checkbox" name="aceptacionSeguro" required /> El titular acepta el seguro de esta propuesta.</label>
+    </fieldset>}
     <Button type="submit" disabled={confirmar.isPending || confirmar.isSuccess}>Registrar aceptación</Button>
     {confirmar.isError && <p role="alert">{confirmar.error.message}</p>}
     {confirmar.data && <p role="status">{confirmar.data.estado}</p>}
