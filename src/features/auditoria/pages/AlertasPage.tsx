@@ -1,0 +1,527 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { CheckCircle2, Eye, Pencil } from 'lucide-react'
+
+import { useAuthStore } from '@/features/auth'
+import {
+  actualizarReglaAlerta,
+  listarAlertas,
+  listarReglasAlerta,
+  obtenerAlerta,
+  revisarAlerta,
+} from '@/features/auditoria/api/alertas.api'
+import {
+  AGRUPAR_POR_OPCIONES,
+  ESTADOS_ALERTA,
+  NOTA_REVISION,
+  actualizarReglaSchema,
+  type ActualizarReglaInput,
+  type AlertaSeguridad,
+  type EstadoAlerta,
+  type ReglaAlerta,
+} from '@/features/auditoria/api/alertas.contract'
+import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
+import {
+  formatearFechaGuayaquil,
+  puedeRevisarAlerta,
+  textoEstadoRegla,
+  tonoEstadoAlerta,
+} from '@/features/auditoria/lib/alertas'
+import {
+  AvisoRequiereAprobacion,
+  Badge,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogoConfirmacion,
+  ErrorApi,
+  Input,
+  InsigniaEstado,
+  Label,
+  Paginacion,
+} from '@/shared/ui'
+
+const PAGE_SIZE = 15
+const CLAVE_ALERTAS = ['auditoria', 'alertas'] as const
+const CLAVE_REGLAS = ['auditoria', 'reglas-alerta'] as const
+const SELECT =
+  'h-9 rounded-xl border border-border bg-field px-3 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+
+/** E8-09 · Alertas de seguridad: bandeja de alertas, detalle con eventos, revisión y reglas (solo ADMIN). */
+export function AlertasPage() {
+  const cliente = useQueryClient()
+  const roles = useAuthStore((state) => state.user?.roles) ?? []
+
+  const [filtroEstado, setFiltroEstado] = useState<'Todas' | EstadoAlerta>('Todas')
+  const [page, setPage] = useState(1)
+  const [alertaSeleccionada, setAlertaSeleccionada] = useState<number | null>(null)
+  const [alertaRevisar, setAlertaRevisar] = useState<AlertaSeguridad | null>(null)
+  const [reglaEditar, setReglaEditar] = useState<ReglaAlerta | null>(null)
+  const [solicitudAprobacion, setSolicitudAprobacion] = useState<number | null>(null)
+
+  const estadoParam = filtroEstado === 'Todas' ? undefined : filtroEstado
+
+  const alertas = useQuery({
+    queryKey: [...CLAVE_ALERTAS, estadoParam ?? 'todas', page],
+    queryFn: () => listarAlertas({ estado: estadoParam, page, pageSize: PAGE_SIZE }),
+    gcTime: 0,
+  })
+
+  const detalle = useQuery({
+    queryKey: [...CLAVE_ALERTAS, 'detalle', alertaSeleccionada],
+    queryFn: () => obtenerAlerta(alertaSeleccionada!),
+    enabled: alertaSeleccionada !== null,
+    gcTime: 0,
+  })
+
+  const reglas = useQuery({
+    queryKey: CLAVE_REGLAS,
+    queryFn: listarReglasAlerta,
+    gcTime: 0,
+  })
+
+  const revisar = useMutation({
+    mutationFn: ({ idAlerta, nota }: { idAlerta: number; nota: string }) => revisarAlerta(idAlerta, nota),
+    onSuccess: () => {
+      setAlertaRevisar(null)
+      void cliente.invalidateQueries({ queryKey: CLAVE_ALERTAS })
+    },
+    onError: () => {
+      setAlertaRevisar(null)
+    },
+  })
+
+  const actualizarRegla = useMutation({
+    mutationFn: ({ codigo, entrada }: { codigo: string; entrada: ActualizarReglaInput }) =>
+      actualizarReglaAlerta(codigo, entrada),
+    onSuccess: (respuesta) => {
+      setReglaEditar(null)
+      setSolicitudAprobacion(respuesta.idSolicitud)
+      void cliente.invalidateQueries({ queryKey: CLAVE_REGLAS })
+    },
+  })
+
+  const totalPaginas = alertas.data ? Math.max(1, Math.ceil(alertas.data.total / PAGE_SIZE)) : 1
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Alertas de seguridad</h1>
+          <p className="text-muted-foreground">
+            Monitoreo de alertas detectadas en la bitácora, detalle de eventos y configuración de reglas. Fechas en hora de Ecuador.
+          </p>
+        </div>
+        {alertas.data && (
+          <Badge variant={alertas.data.nuevas > 0 ? 'default' : 'secondary'} className="text-sm">
+            {alertas.data.nuevas} {alertas.data.nuevas === 1 ? 'alerta nueva' : 'alertas nuevas'}
+          </Badge>
+        )}
+      </div>
+
+      {revisar.isError && <ErrorApi error={revisar.error} />}
+      {solicitudAprobacion !== null && <AvisoRequiereAprobacion idSolicitud={solicitudAprobacion} />}
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold text-heading">Alertas detectadas</h2>
+          <div className="flex items-center gap-2">
+            <Label htmlFor="alertas-estado">Estado</Label>
+            <select
+              id="alertas-estado"
+              className={SELECT}
+              value={filtroEstado}
+              onChange={(e) => {
+                setFiltroEstado(e.target.value as 'Todas' | EstadoAlerta)
+                setPage(1)
+              }}
+            >
+              <option value="Todas">Todas</option>
+              {ESTADOS_ALERTA.map((estado) => (
+                <option key={estado} value={estado}>{estado}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {alertas.isPending && <p role="status">Cargando alertas…</p>}
+        {alertas.isError && <ErrorApi error={alertas.error} reintentar={() => void alertas.refetch()} />}
+        {alertas.data && (
+          <>
+            {alertas.data.items.length ? (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">Listado de alertas de seguridad</caption>
+                  <thead>
+                    <tr className="border-b border-border">
+                      {['ID', 'Regla', 'Grupo', 'Ventana', 'Eventos', 'Estado', 'Creada', 'Acciones'].map((titulo) => (
+                        <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alertas.data.items.map((alerta) => {
+                      const seleccionada = alertaSeleccionada === alerta.idAlerta
+                      return (
+                        <tr key={alerta.idAlerta} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
+                          <td className="p-2 tabular-nums">#{alerta.idAlerta}</td>
+                          <td className="p-2">
+                            <div className="font-medium text-heading">{alerta.nombreRegla ?? alerta.codigoRegla}</div>
+                            {alerta.nombreRegla && <div className="text-xs text-muted-foreground">{alerta.codigoRegla}</div>}
+                          </td>
+                          <td className="p-2 wrap-break-word">{alerta.valorGrupo || '—'}</td>
+                          <td className="p-2 whitespace-nowrap text-xs">
+                            <div>{formatearFechaGuayaquil(alerta.inicioVentanaUtc)}</div>
+                            <div className="text-muted-foreground">{formatearFechaGuayaquil(alerta.finVentanaUtc)}</div>
+                          </td>
+                          <td className="p-2 tabular-nums">{alerta.cantidadEventos}</td>
+                          <td className="p-2">
+                            <InsigniaEstado tono={tonoEstadoAlerta(alerta.estado)}>{alerta.estado}</InsigniaEstado>
+                          </td>
+                          <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(alerta.fechaCreacionUtc)}</td>
+                          <td className="p-2">
+                            <div className="flex flex-wrap gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={seleccionada ? 'secondary' : 'outline'}
+                                onClick={() => setAlertaSeleccionada(alerta.idAlerta)}
+                              >
+                                <Eye className="size-4" />
+                                Detalle
+                              </Button>
+                              {puedeRevisarAlerta(roles, alerta) && (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={revisar.isPending}
+                                  onClick={() => {
+                                    revisar.reset()
+                                    setAlertaRevisar(alerta)
+                                  }}
+                                >
+                                  <CheckCircle2 className="size-4" />
+                                  Revisar
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p role="status">No hay alertas para el filtro seleccionado.</p>
+            )}
+            <Paginacion
+              resumen={`Página ${page} de ${totalPaginas} · ${alertas.data.total} alertas`}
+              page={page}
+              totalPaginas={totalPaginas}
+              ocupado={alertas.isFetching}
+              onCambiar={setPage}
+            />
+          </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-xl font-semibold text-heading">
+          {alertaSeleccionada !== null ? `Detalle de la alerta #${alertaSeleccionada}` : 'Detalle de alerta'}
+        </h2>
+        {alertaSeleccionada === null && (
+          <p className="text-sm text-muted-foreground">Selecciona una alerta para consultar sus eventos asociados.</p>
+        )}
+        {alertaSeleccionada !== null && detalle.isPending && <p role="status">Cargando detalle de la alerta…</p>}
+        {alertaSeleccionada !== null && detalle.isError && (
+          <ErrorApi error={detalle.error} reintentar={() => void detalle.refetch()} />
+        )}
+        {alertaSeleccionada !== null && detalle.data && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <InsigniaEstado tono={tonoEstadoAlerta(detalle.data.estado)}>{detalle.data.estado}</InsigniaEstado>
+                <span className="font-medium text-heading">{detalle.data.nombreRegla ?? detalle.data.codigoRegla}</span>
+                <span className="text-muted-foreground">· Grupo: {detalle.data.valorGrupo || '—'}</span>
+                <span className="text-muted-foreground">· Eventos: {detalle.data.cantidadEventos}</span>
+              </div>
+              {puedeRevisarAlerta(roles, detalle.data) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={revisar.isPending}
+                  onClick={() => {
+                    revisar.reset()
+                    setAlertaRevisar(detalle.data)
+                  }}
+                >
+                  <CheckCircle2 className="size-4" />
+                  Marcar como revisada
+                </Button>
+              )}
+            </div>
+
+            <dl className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
+              <div>
+                <dt className="text-xs text-muted-foreground">Inicio de ventana</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.inicioVentanaUtc)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Fin de ventana</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.finVentanaUtc)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Fecha de creación</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.fechaCreacionUtc)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">Rango de eventos</dt>
+                <dd className="tabular-nums">#{detalle.data.primerEventoId} – #{detalle.data.ultimoEventoId}</dd>
+              </div>
+              {detalle.data.estado === 'Revisada' && (
+                <>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Revisada por</dt>
+                    <dd>{detalle.data.nombreRevisor ?? (detalle.data.revisadaPor != null ? `Usuario ID ${detalle.data.revisadaPor}` : '—')}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-muted-foreground">Fecha de revisión</dt>
+                    <dd>{formatearFechaGuayaquil(detalle.data.fechaRevisionUtc)}</dd>
+                  </div>
+                  <div className="sm:col-span-2">
+                    <dt className="text-xs text-muted-foreground">Nota de revisión</dt>
+                    <dd className="wrap-break-word">{detalle.data.notaRevision ?? '—'}</dd>
+                  </div>
+                </>
+              )}
+            </dl>
+
+            {detalle.data.eventos.length ? (
+              <TablaEventos
+                eventos={detalle.data.eventos}
+                titulo={`Eventos de la alerta #${detalle.data.idAlerta}`}
+                conAgencia
+              />
+            ) : (
+              <p role="status">No hay eventos asociados a esta alerta.</p>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
+        <h2 className="text-xl font-semibold text-heading">Reglas de alerta</h2>
+        {reglas.isPending && <p role="status">Cargando reglas…</p>}
+        {reglas.isError && <ErrorApi error={reglas.error} reintentar={() => void reglas.refetch()} />}
+        {reglas.data && (
+          reglas.data.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <caption className="sr-only">Reglas configuradas para alertas de seguridad</caption>
+                <thead>
+                  <tr className="border-b border-border">
+                    {['Regla', 'Evento', 'Umbral', 'Ventana', 'Agrupar por', 'Estado', 'Actualizada', 'Acciones'].map((titulo) => (
+                      <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {reglas.data.map((regla) => (
+                    <tr key={regla.codigo} className="border-b border-border align-top">
+                      <td className="p-2">
+                        <div className="font-medium text-heading">{regla.nombre}</div>
+                        <div className="text-xs text-muted-foreground">{regla.codigo} · {regla.descripcion}</div>
+                      </td>
+                      <td className="p-2">
+                        <div>{regla.codigoEvento}</div>
+                        {(regla.filtroResultado || regla.filtroTexto) && (
+                          <div className="text-xs text-muted-foreground">
+                            {[regla.filtroResultado, regla.filtroTexto].filter(Boolean).join(' · ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="p-2 tabular-nums">{regla.cantidadMinima}</td>
+                      <td className="p-2 tabular-nums">{regla.ventanaMinutos} min</td>
+                      <td className="p-2">{regla.agruparPor}</td>
+                      <td className="p-2">
+                        <InsigniaEstado tono={regla.estado === 'A' ? 'exito' : 'neutro'}>
+                          {textoEstadoRegla(regla.estado)}
+                        </InsigniaEstado>
+                      </td>
+                      <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(regla.fechaActualizacionUtc)}</td>
+                      <td className="p-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            actualizarRegla.reset()
+                            setReglaEditar(regla)
+                          }}
+                        >
+                          <Pencil className="size-4" />
+                          Editar
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p role="status">No hay reglas configuradas.</p>
+          )
+        )}
+      </section>
+
+      <DialogoConfirmacion
+        key={alertaRevisar?.idAlerta ?? 'cerrado'}
+        abierto={alertaRevisar !== null}
+        onAbiertoChange={(abierto) => {
+          if (!abierto && !revisar.isPending) setAlertaRevisar(null)
+        }}
+        titulo={`Revisar alerta #${alertaRevisar?.idAlerta ?? ''}`}
+        descripcion={`Registra la nota de revisión para ${alertaRevisar?.nombreRegla ?? alertaRevisar?.codigoRegla ?? 'esta alerta'}.`}
+        textoConfirmar={revisar.isPending ? 'Guardando…' : 'Marcar como revisada'}
+        motivo={NOTA_REVISION}
+        procesando={revisar.isPending}
+        onConfirmar={async (nota) => {
+          if (!alertaRevisar || !nota) return
+          try {
+            await revisar.mutateAsync({ idAlerta: alertaRevisar.idAlerta, nota })
+          } catch {
+            // ErrorApi muestra el error normalizado al cerrarse el diálogo.
+          }
+        }}
+      />
+
+      <DialogoEditarRegla
+        key={reglaEditar?.codigo ?? 'sin-regla'}
+        regla={reglaEditar}
+        procesando={actualizarRegla.isPending}
+        error={actualizarRegla.isError ? actualizarRegla.error : null}
+        onCerrar={() => {
+          if (!actualizarRegla.isPending) setReglaEditar(null)
+        }}
+        onGuardar={(entrada) => {
+          if (!reglaEditar) return
+          actualizarRegla.mutate({ codigo: reglaEditar.codigo, entrada })
+        }}
+      />
+    </div>
+  )
+}
+
+function DialogoEditarRegla({
+  regla,
+  procesando,
+  error,
+  onCerrar,
+  onGuardar,
+}: {
+  regla: ReglaAlerta | null
+  procesando: boolean
+  error: unknown
+  onCerrar: () => void
+  onGuardar: (entrada: ActualizarReglaInput) => void
+}) {
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<ActualizarReglaInput>({
+    resolver: zodResolver(actualizarReglaSchema),
+    defaultValues: regla
+      ? {
+          cantidadMinima: regla.cantidadMinima,
+          ventanaMinutos: regla.ventanaMinutos,
+          agruparPor: regla.agruparPor,
+          estado: regla.estado,
+        }
+      : { cantidadMinima: 1, ventanaMinutos: 1, agruparPor: 'Usuario', estado: 'A' },
+  })
+
+  return (
+    <Dialog open={regla !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
+      <DialogContent showCloseButton={!procesando} className="gap-5 p-6 sm:max-w-lg">
+        <form noValidate onSubmit={handleSubmit(onGuardar)} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-heading">
+              Editar regla {regla?.codigo ?? ''}
+            </DialogTitle>
+            <DialogDescription>
+              {regla?.nombre ?? 'El cambio requiere aprobación antes de aplicarse.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {error != null && <ErrorApi error={error} />}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="regla-cantidadMinima">Cantidad mínima (1–100000)</Label>
+              <Input
+                id="regla-cantidadMinima"
+                type="number"
+                min={1}
+                max={100000}
+                aria-invalid={!!errors.cantidadMinima}
+                {...register('cantidadMinima', { valueAsNumber: true })}
+              />
+              {errors.cantidadMinima && (
+                <p role="alert" className="text-xs text-destructive">{errors.cantidadMinima.message}</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="regla-ventanaMinutos">Ventana en minutos (1–43200)</Label>
+              <Input
+                id="regla-ventanaMinutos"
+                type="number"
+                min={1}
+                max={43200}
+                aria-invalid={!!errors.ventanaMinutos}
+                {...register('ventanaMinutos', { valueAsNumber: true })}
+              />
+              {errors.ventanaMinutos && (
+                <p role="alert" className="text-xs text-destructive">{errors.ventanaMinutos.message}</p>
+              )}
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="regla-agruparPor">Agrupar por</Label>
+              <select id="regla-agruparPor" className={SELECT} {...register('agruparPor')}>
+                {AGRUPAR_POR_OPCIONES.map((opcion) => (
+                  <option key={opcion} value={opcion}>{opcion}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="regla-estado">Estado</Label>
+              <select id="regla-estado" className={SELECT} {...register('estado')}>
+                <option value="A">Activa</option>
+                <option value="I">Inactiva</option>
+              </select>
+            </div>
+          </div>
+
+          <DialogFooter className="-mx-6 -mb-6 px-6">
+            <Button type="button" variant="outline" disabled={procesando} onClick={onCerrar}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={procesando} aria-busy={procesando}>
+              {procesando ? 'Enviando…' : 'Solicitar cambio'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
