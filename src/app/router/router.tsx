@@ -30,7 +30,7 @@ import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
 import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
-import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
+import { BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
@@ -67,6 +67,10 @@ export const router = createBrowserRouter([
               { path: '/auditoria/eventos/:idEvento', element: <DetalleEventoPage /> },
               { path: '/auditoria/integridad', element: <IntegridadPage /> },
             ] }],
+          },
+          {
+            element: <RequireRoles allowed={TAREAS_ROLES} />,
+            children: [{ path: '/sistema/tareas', element: <TareasPage /> }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.entidad} />,
