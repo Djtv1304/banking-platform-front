@@ -11,7 +11,8 @@ import {
   Sun,
 } from 'lucide-react'
 
-import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, hasAnyRole, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
 import { cn } from '@/shared/lib'
@@ -55,6 +56,15 @@ export function DashboardLayout() {
   const pestanas = usePestanas(Boolean(roles?.length) && !autorizacion?.activa).data
   const aprobaciones = useAccesosAprobaciones()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
+  const esAdminMatriz = hasAnyRole(roles ?? [], ALERTAS_ROLES) && Boolean(contexto.data?.agenciaEsMatriz)
+  const alertasNuevas = useQuery({
+    queryKey: ['auditoria', 'alertas', 'conteo'],
+    queryFn: () => listarAlertas({ estado: 'Nueva', page: 1, pageSize: 1 }),
+    enabled: esAdminMatriz,
+    gcTime: 0,
+    refetchInterval: 60_000,
+    retry: false,
+  })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
@@ -112,7 +122,13 @@ export function DashboardLayout() {
                 <NavLink
                   key={to}
                   to={to}
-                  aria-label={to === '/aprobaciones' ? `Aprobaciones: ${aprobaciones.data?.pendientesParaMi ?? 0} pendientes para mi` : undefined}
+                  aria-label={
+                    to === '/aprobaciones'
+                      ? `Aprobaciones: ${aprobaciones.data?.pendientesParaMi ?? 0} pendientes para mi`
+                      : to === '/auditoria/alertas' && alertasNuevas.data
+                        ? `Alertas de seguridad: ${alertasNuevas.data.nuevas} nuevas`
+                        : undefined
+                  }
                   end={end}
                   title={collapsed ? (enPreparacion ? `${label} (en preparación)` : label) : undefined}
                   className={({ isActive }) =>
@@ -130,6 +146,9 @@ export function DashboardLayout() {
                       <Icon className={cn('size-[18px] shrink-0', isActive && currentPage?.to === to && 'text-link')} />
                       {!collapsed && <span className="truncate">{label}</span>}
                       {!collapsed && to === '/aprobaciones' && <Badge variant="secondary" aria-hidden="true">{aprobaciones.data?.pendientesParaMi ?? 0}</Badge>}
+                      {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
+                        <Badge variant="secondary" aria-hidden="true">{alertasNuevas.data.nuevas}</Badge>
+                      )}
                       {!collapsed && enPreparacion && (
                         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
                           Pronto
