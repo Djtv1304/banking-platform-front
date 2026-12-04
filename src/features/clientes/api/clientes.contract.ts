@@ -87,7 +87,8 @@ export const clienteSchema = clienteResumenSchema.extend({
   estadoCivil: z.string().nullable(),
   idActividadEconomica: z.number().nullable(),
   /** `YYYY-MM-DD` */
-  fechaNacimiento: z.string(),
+  fechaNacimiento: z.string().nullable(),
+  fechaConstitucion: z.string().nullish(),
   fechaRegistro: z.string(),
   direcciones: z.array(direccionSchema),
   /** E5-04 · marca manual del personal; se borra al aprobarse un cambio de correo */

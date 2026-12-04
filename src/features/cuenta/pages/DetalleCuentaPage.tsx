@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import { ArrowLeft, Gauge, RefreshCw } from 'lucide-react'
+import { ArrowLeft, FileText, Gauge, RefreshCw } from 'lucide-react'
 import { Tabs } from 'radix-ui'
 
 import { toApiError } from '@/shared/api'
@@ -17,6 +17,7 @@ import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadg
 import { useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
+import { puedeVerEstadoCuenta } from '@/features/cuenta/lib/permisos'
 import { formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
 import { MovimientosCuenta } from '@/features/cuenta/pages/MovimientosCuentaPage'
 import { RetencionesCuenta } from '@/features/cuenta/components/RetencionesCuenta'
@@ -94,6 +95,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
     : asesor && cuenta.estado === 'INACTIVA' ? 'reactivar' : null
   const puedeRetener = mismaAgencia && usuario?.permisos.includes('cta-retencion')
   const puedeCambiar = usePuedeFuncion('cuentas.subproducto', !!usuario?.roles?.includes('ASESOR'))
+  const puedeEstadoCuenta = puedeVerEstadoCuenta(usuario?.roles)
 
   return (
     <>
@@ -115,6 +117,17 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
               <Link to={`/cuentas/${cuenta.idCuenta}/cupos`}>
                 <Gauge />
                 Cupos por canal
+              </Link>
+            </Button>
+          )}
+          {puedeEstadoCuenta && (
+            <Button asChild variant="outline" size="lg" className="rounded-lg px-3">
+              <Link
+                to="/reportes/CTA-01"
+                state={{ codigo: 'CTA-01', filtros: { cuenta: cuenta.idCuenta } }}
+              >
+                <FileText />
+                Estado de cuenta
               </Link>
             </Button>
           )}

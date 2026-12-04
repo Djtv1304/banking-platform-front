@@ -40,6 +40,28 @@ describe('C-01 · adaptación al contrato', () => {
 })
 
 describe('C-01 · confirmación de guardado', () => {
+  it('registra la empresa en Pendiente con constancias y sin evaluación en el alta', async () => {
+    const empresa = {
+      fechaConstitucion: '2020-01-01',
+      representacion: { fechaEfectiva: '2026-11-09', minimoFirmantes: 2, obligatorios: [4], representantes: [] },
+      consentimientoEmpresarial: { versionTexto: 'QA-v1', firmas: [] },
+    }
+    const cliente = {
+      ...registro.cliente, tipoCliente: 'JURIDICO' as const, identificacion: '1790000000001',
+      razonSocial: 'Empresa ficticia', fechaNacimiento: null, nombres: null,
+      apellidos: null, genero: null, estadoCivil: null,
+    }
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: {
+      ...respuesta, tipoCliente: 'Juridico', tipoDocumento: 'R', estado: 'Pendiente',
+      identificacion: cliente.identificacion, razonSocial: cliente.razonSocial, fechaNacimiento: null,
+      evaluacionRiesgo: { estado: 'NO_REGISTRADA', codigo: 'EVALUAR_DESDE_FICHA', resultado: null, idSolicitud: null },
+    } })
+    expect(await registrarCliente({ ...registro, cliente, empresa })).toMatchObject({
+      estado: 'Pendiente', evaluacionRiesgo: { codigo: 'EVALUAR_DESDE_FICHA' },
+    })
+    expect(post.mock.calls[0][1]).toMatchObject({ ...empresa, tipoCliente: 'Juridico', tipoDocumento: 'R' })
+    expect(post.mock.calls[0][1]).not.toHaveProperty('riesgo')
+  })
   it('registra pasaporte como P sin alterar el número ni la dirección extranjera', async () => {
     const conPasaporte = { ...alta, cliente: { ...registro.cliente, tipoDocumento: 'PASAPORTE', identificacion: 'AB1234567' } }
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: { ...respuesta, tipoDocumento: 'P', identificacion: 'AB1234567' } })

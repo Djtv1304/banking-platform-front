@@ -4,6 +4,7 @@ import { useActividadesEconomicas } from '@/features/catalogos'
 import type { Cliente, ClienteUpdate } from '@/features/clientes/api/gestion-clientes'
 import { ErrorClientes } from '@/features/clientes/components/consulta-clientes'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
+import { useArchivosCliente } from '@/features/clientes/hooks/useConsultaClientes'
 import { Button, Input } from '@/shared/ui'
 
 type Campo = keyof ClienteUpdate
@@ -20,6 +21,7 @@ const AYUDA_ENMASCARADO = 'Escribe el nuevo valor para cambiarlo'
 const estadosCiviles = ['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre'] as const
 /** Campos anulables: vacío se envía como null */
 const anulables: Campo[] = ['telefonoConvencional', 'nombreComercial']
+const CAMPOS_NOMBRE: Campo[] = ['nombres', 'apellidos', 'razonSocial']
 
 const contacto: CampoTexto[] = [
   { campo: 'telefonoCelular', label: 'Celular', type: 'tel', min: 7, max: 15, requerido: false },
@@ -50,6 +52,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
   onBorrador?: (sucio: boolean) => void
 }) {
   const [borrador, setBorrador] = useState<Partial<Record<Campo, string>>>({})
+  const [respaldo, setRespaldo] = useState('')
   const [enviada, setEnviada] = useState<Seccion | null>(null)
   const natural = cliente.tipoCliente === 'Natural'
   const actividades = useActividadesEconomicas()
@@ -77,6 +80,11 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
     camposSeccion[seccion].filter((campo) => borrador[campo] !== undefined && borrador[campo].trim() !== original(campo))
   const hayBorrador = cambiados('ordinarios').length > 0 || cambiados('sensibles').length > 0
   useEffect(() => onBorrador?.(hayBorrador), [hayBorrador, onBorrador])
+  const cambioNombre = cambiados('sensibles').some((campo) => CAMPOS_NOMBRE.includes(campo))
+  const archivos = useArchivosCliente(cliente.idCliente, cambioNombre)
+  const archivosLimpios = (archivos.data?.archivos ?? []).filter((a) => a.estadoAnalisis === 'Limpio' && !a.reemplazado)
+  const clasesArchivo = archivos.data?.clases ?? []
+  const nombreClase = (codigo: string) => clasesArchivo.find((c) => c.codigo === codigo)?.nombre ?? codigo
 
   function armar(seccion: Seccion): ClienteUpdate {
     const cambios: Record<string, unknown> = {}
@@ -86,6 +94,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
       else if (anulables.includes(campo)) cambios[campo] = texto || null
       else cambios[campo] = texto
     }
+    if (seccion === 'sensibles' && cambioNombre && respaldo) cambios.idArchivoRespaldo = Number(respaldo)
     return cambios as ClienteUpdate
   }
 
@@ -97,6 +106,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
       await guardar(armar(seccion))
       // Solo se limpia la sección guardada; la otra conserva lo que se escribió.
       setBorrador((previo) => Object.fromEntries(Object.entries(previo).filter(([campo]) => !camposSeccion[seccion].includes(campo as Campo))))
+      if (seccion === 'sensibles') setRespaldo('')
     } catch {
       // Conserva los valores escritos para corregir o reintentar.
     }
@@ -158,6 +168,27 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
         ocupado={ocupado} hayCambios={cambiados('sensibles').length > 0} error={enviada === 'sensibles' ? error : null}
         boton="Enviar a aprobación" onSubmit={(event) => void enviar('sensibles', event)}>
         {textos(textosSensibles)}
+        {cambioNombre && (
+          <Field id="editar-idArchivoRespaldo" label="Documento de respaldo" optional>
+            <select id="editar-idArchivoRespaldo" className={selector} value={respaldo}
+              disabled={archivos.isPending || archivosLimpios.length === 0}
+              onChange={(event) => setRespaldo(event.target.value)}>
+              <option value="">Sin documento de respaldo</option>
+              {archivosLimpios.map((archivo) => (
+                <option key={archivo.idArchivo} value={archivo.idArchivo}>
+                  {`${nombreClase(archivo.claseDocumento)} · ${archivo.nombreOriginal} · Versión ${archivo.version}`}
+                </option>
+              ))}
+            </select>
+            {archivos.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando archivos…</p>}
+            {archivos.isError && <ErrorClientes error={archivos.error} reintentar={() => void archivos.refetch()} />}
+            {!archivos.isPending && !archivos.isError && archivosLimpios.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                No hay archivos limpios vigentes. Puedes subir uno en la sección Archivos de la ficha.
+              </p>
+            )}
+          </Field>
+        )}
         <p className="text-sm text-muted-foreground sm:col-span-2">
           Para corregir la identificación utiliza la sección Documentos de la ficha.
         </p>

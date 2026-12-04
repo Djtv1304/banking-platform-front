@@ -242,6 +242,7 @@ export const ACTIVIDAD_VACIA: ActividadInput = { idActividadEconomica: '', conse
 // ─── Solicitud completa ──────────────────────────────────────────────────────
 
 export interface RegistroClienteData {
+  empresa?: import('@/features/clientes/components/ConsentimientoEmpresa').AltaEmpresa
   cliente: DatosClienteData & ActividadData
   direcciones: DireccionesData['direcciones']
   tutor?: import('@/features/clientes/api/tutores').AltaTutor

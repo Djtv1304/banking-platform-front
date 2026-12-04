@@ -53,7 +53,7 @@ const clienteRegistradoSchema = clienteSchema.extend({
 export type ClienteRegistrado = z.infer<typeof clienteRegistradoSchema>
 
 export function aClienteCreate(registro: RegistroClienteData) {
-  if (registro.cliente.tipoCliente !== 'NATURAL') throw new ApiError('El registro de empresas está pendiente de acordar con backend.', 400, 'JURIDICO_PENDIENTE')
+  if (registro.cliente.tipoCliente !== 'NATURAL') throw new ApiError('La reincorporación de empresas aún no está disponible en este formulario.', 400, 'REINCORPORACION_JURIDICA_NO_DISPONIBLE')
   if (registro.direcciones.length !== 1 || !registro.direcciones[0].esPrincipal) throw new ApiError('Registra una sola dirección principal. Las adicionales se gestionan después.', 400, 'DIRECCION_PRINCIPAL_REQUERIDA')
   const { cliente, direcciones: [direccion] } = registro
   return clienteCreateSchema.parse({
@@ -68,8 +68,22 @@ export function aClienteCreate(registro: RegistroClienteData) {
 
 /** CLI-02. No reintentar POST automáticamente: una respuesta perdida no prueba rollback. */
 export async function registrarCliente(registro: RegistroClienteData) {
-  const payload = aClienteCreate(registro)
-  if (!payload.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de registrar al cliente.', 400, 'RIESGO_REQUERIDO')
+  const empresa = registro.cliente.tipoCliente === 'JURIDICO'
+  if (empresa && (!registro.empresa || registro.direcciones.length !== 1 || !registro.direcciones[0].esPrincipal)) {
+    throw new ApiError('Completa la representación, el consentimiento y la dirección principal.', 400, 'EMPRESA_INCOMPLETA')
+  }
+  const payload = empresa ? {
+    ...registro.cliente,
+    ...registro.empresa,
+    tipoCliente: 'Juridico' as const,
+    tipoDocumento: 'R',
+    codigoPaisNacionalidad: undefined,
+    direccion: {
+      ...registro.direcciones[0],
+      tipoDireccion: TIPO_DIRECCION[registro.direcciones[0].tipoDireccion as keyof typeof TIPO_DIRECCION],
+    },
+  } : aClienteCreate(registro)
+  if (!empresa && !registro.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de registrar al cliente.', 400, 'RIESGO_REQUERIDO')
   const { data, status } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.registrar, payload)
   const respuesta = clienteRegistradoSchema.safeParse(data)
   const mascara = payload.identificacion.length <= 4

@@ -8,7 +8,7 @@ import { fechaDesdePartes } from '@/shared/lib/fecha-partes'
 const datos = {
   ruc: '1790000000001', razonSocial: 'Cooperativa Ficticia Enquo',
   fechaConstitucion: '2000-01-15', representanteLegal: 'Representante Ficticio',
-  identificacionRepresentante: 'DEMO12345',
+  identificacionRepresentante: '1710034065',
 }
 const persistida = {
   ...datos, idEntidad: 1, nombreComercial: null, tipoOrganizacion: 'Cooperativa de Ahorro y Credito',
@@ -39,10 +39,10 @@ describe('POST de entidad · contrato integrado en #335', () => {
   })
 
   it('serializa opcionales vacíos y segmento numérico sin incluir auditoría', () => {
-    const body = datosCrearEntidad({ ...valoresEntidadInicial(), ...datos, segmento: '2', identificacionRepresentante: 'demo12345' })
+    const body = datosCrearEntidad({ ...valoresEntidadInicial(), ...datos, segmento: '2', identificacionRepresentante: '1710034065' })
     expect(body.segmento).toBe(2)
     expect(body.email).toBeNull()
-    expect(body.identificacionRepresentante).toBe('DEMO12345')
+    expect(body.identificacionRepresentante).toBe('1710034065')
     expect(body).not.toHaveProperty('idEntidad')
     expect(body).not.toHaveProperty('estado')
   })

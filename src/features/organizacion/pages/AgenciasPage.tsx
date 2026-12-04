@@ -26,9 +26,10 @@ export function AgenciasPage() {
   const verDirectorios = hasAnyRole(roles, ROLES_MATRIZ_ORGANIZACION) ||
     hasPermission(permisos, PERMISOS.organizacionExportar)
 
-  const puedeCrear = usePuedeFuncion('agencias.crear', true)
-  const puedeEditar = usePuedeFuncion('agencias.editar', true)
-  const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', true)
+  const esAdmin = hasAnyRole(roles, ['ADMIN'])
+  const puedeCrear = usePuedeFuncion('agencias.crear', esAdmin)
+  const puedeEditar = usePuedeFuncion('agencias.editar', esAdmin)
+  const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', esAdmin)
   const agencias = useAgenciasAdmin()
   const ciudades = useCiudades('ECU')
   const [filtro, setFiltro] = useState('')
@@ -131,7 +132,7 @@ export function AgenciasPage() {
         <div>
           <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">Agencias</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Matriz y sucursales de la cooperativa. Crea agencias, corrige sus datos o cambia su estado.
+            Matriz y sucursales de la cooperativa.{esAdmin && ' Crea agencias, corrige sus datos o cambia su estado.'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

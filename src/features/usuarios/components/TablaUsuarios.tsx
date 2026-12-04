@@ -8,7 +8,7 @@ import { useAgencias } from '@/features/catalogos'
 import type { CampoOrden, UsuarioResumen } from '@/features/usuarios/api/usuarios.contract'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import type { Orden } from '@/features/usuarios/lib/filtros'
-import { etiquetaAgencia, formatearFecha } from '@/features/usuarios/lib/formato'
+import { formatearFecha } from '@/features/usuarios/lib/formato'
 
 const COLUMNAS: { label: string; campo?: CampoOrden }[] = [
   { label: 'ID', campo: 'idUsuario' },
@@ -34,7 +34,7 @@ export function TablaUsuarios({ usuarios, orden, ocupado, onOrdenar }: TablaUsua
   const { data: agencias } = useAgencias()
   const nombreAgencia = (idAgencia: string) => {
     const agencia = agencias.find((item) => item.idAgencia === idAgencia)
-    return agencia ? etiquetaAgencia(agencia) : idAgencia
+    return agencia ? `${idAgencia} – ${agencia.codigo}` : idAgencia
   }
 
   return (

@@ -20,6 +20,7 @@ import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/compo
 import { DireccionesStep } from '@/features/clientes/components/steps/DireccionesStep'
 import { ActividadEconomicaStep } from '@/features/clientes/components/steps/ActividadEconomicaStep'
 import { EvaluacionRiesgoForm } from '@/features/clientes/components/EvaluacionRiesgoForm'
+import { ConsentimientoEmpresa, type AltaEmpresa } from '@/features/clientes/components/ConsentimientoEmpresa'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
@@ -52,6 +53,7 @@ const PASOS = [
 ] as const satisfies readonly Paso[]
 // La reincorporación no evalúa antecedentes en el alta: la ficha existente conserva los suyos
 const PASOS_REINCORPORACION = PASOS.slice(0, 4)
+const PASOS_EMPRESA = [...PASOS_REINCORPORACION, { titulo: 'Representación', descripcion: 'Facultades, firmas y respaldo' }]
 const PASO_ANTECEDENTES = 4
 
 export interface RegistroClienteWizardProps {
@@ -191,7 +193,7 @@ export function RegistroClienteWizard({
   }
 
   /** true si el alta (o la solicitud de reincorporación) quedó registrada */
-  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate): Promise<boolean> => {
+  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate, empresa?: AltaEmpresa): Promise<boolean> => {
     if (guardado.isPending || reincorporacion.isPending) return false
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
     if (!(await datosForm.trigger())) { irA(1); return false }
@@ -202,6 +204,7 @@ export function RegistroClienteWizard({
       cliente: { ...datosClienteSchema.parse(datosForm.getValues()), ...actividad },
       direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
       ...(datosTutor ? { tutor: datosTutor } : {}),
+      ...(empresa ? { empresa } : {}),
       ...(riesgo && !modoReincorporacion ? { riesgo } : {}),
     }
     setUltimoPayload(solicitud)
@@ -296,7 +299,7 @@ export function RegistroClienteWizard({
   return (
     <div ref={inicioRef} className="flex scroll-mt-6 flex-col gap-8">
       <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-8" aria-busy={ocupado}>
-      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
+      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : tipoCliente === 'JURIDICO' ? PASOS_EMPRESA : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
 
       <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
         {paso === 0 && (
@@ -355,9 +358,18 @@ export function RegistroClienteWizard({
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
         {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
-          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : 'Continuar a antecedentes'}
+          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
           onSubmit={async (actividad) => { if (modoReincorporacion) await registrar(actividad); else irA(PASO_ANTECEDENTES) }} />}
-        {paso === PASO_ANTECEDENTES && !modoReincorporacion && (
+        {tipoCliente === 'JURIDICO' && !modoReincorporacion && (
+          <div hidden={paso !== PASO_ANTECEDENTES}>
+            <ConsentimientoEmpresa volver={() => irA(3)} guardar={async empresa => {
+              const actividad = actividadSchema.safeParse(actividadForm.getValues())
+              if (!actividad.success) { irA(3); return false }
+              return registrar(actividad.data, undefined, empresa)
+            }} />
+          </div>
+        )}
+        {paso === PASO_ANTECEDENTES && !modoReincorporacion && tipoCliente === 'NATURAL' && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <h2 className="text-xl font-semibold text-heading">Verificación de antecedentes</h2>
@@ -447,6 +459,7 @@ const MENSAJE_EVALUACION: Record<EvaluacionAlta['estado'], string> = {
 
 function mensajeEvaluacion(cliente: ClienteRegistrado) {
   const evaluacion = cliente.evaluacionRiesgo
+  if (evaluacion.codigo === 'EVALUAR_DESDE_FICHA') return ' La empresa queda pendiente. Completa la verificación de antecedentes desde su ficha.'
   if (evaluacion.estado !== 'REGISTRADA') return MENSAJE_EVALUACION[evaluacion.estado]
   if (evaluacion.resultado === 'Rechazado') return ' La verificación de antecedentes no permite habilitar al cliente.'
   if (cliente.estado === 'Activo') return ' La verificación de antecedentes lo habilitó: el cliente queda activo.'
@@ -479,7 +492,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">
         {resumen.map(({ label, valor }) => (
-          <div key={label} className={`flex flex-col gap-0.5 bg-field px-4 py-3 ${label === 'Correo' ? 'sm:col-span-2' : ''}`}>
+          <div key={label} className="flex flex-col gap-0.5 bg-field px-4 py-3">
             <dt className="text-xs text-muted-foreground">{label}</dt>
             <dd className="truncate font-medium text-heading">{valor}</dd>
           </div>

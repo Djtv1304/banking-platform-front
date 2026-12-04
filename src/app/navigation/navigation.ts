@@ -1,4 +1,4 @@
-import { Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -8,6 +8,8 @@ import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
+import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
+import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
@@ -179,6 +181,15 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { to: '/auditoria', label: 'Bitácora de auditoría', Icon: ScrollText, roles: AUDITORIA_ROLES, end: true },
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
+      { to: '/auditoria/alertas', label: 'Alertas de seguridad', Icon: ShieldAlert, roles: ALERTAS_ROLES },
+      { to: '/sistema/tareas', label: 'Monitor de tareas', Icon: Activity, roles: TAREAS_ROLES },
+    ],
+  },
+  {
+    // E8-03: visible para cualquier usuario autenticado; la API decide qué reportes aparecen
+    title: 'Reportes',
+    items: [
+      { to: '/reportes', label: 'Reportes', Icon: FileSpreadsheet },
     ],
   },
 ]
@@ -222,13 +233,10 @@ export function getVisibleSections(profile: AccessProfile | null, roles: readonl
       },
     ),
   }))
-  const rutas = new Set(visibles.flatMap(seccion => seccion.items.map(item => item.to)))
+  // Parámetros y Directorios no van en el menú: se abren con sus botones en Agencias y Datos de la cooperativa
   return visibles.map(seccion => ({
     ...seccion,
-    items: seccion.items.filter(item =>
-      (item.to !== '/organizacion/directorios' || !rutas.has('/organizacion/agencias')) &&
-      (item.to !== '/parametros' || !(rutas.has('/organizacion/agencias') || rutas.has('/organizacion/entidad'))),
-    ),
+    items: seccion.items.filter(item => item.to !== '/organizacion/directorios' && item.to !== '/parametros'),
   })).filter(seccion => seccion.items.length > 0)
 }
 
