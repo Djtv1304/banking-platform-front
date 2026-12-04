@@ -1,4 +1,4 @@
-﻿import { useMutation } from '@tanstack/react-query'
+import { useMutation } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -15,6 +15,13 @@ export function DesembolsoCredito() {
   const desembolso = useMutation({
     mutationFn: async (solicitud: string) => (
       await apiClient.post<Comprobante>(`/api/v1/creditos/solicitudes/${solicitud}/desembolso`)
+    ).data,
+  })
+  const reverso = useMutation({
+    mutationFn: async (solicitud: string) => (
+      await apiClient.post<{ idSolicitudAprobacion: number }>(
+        `/api/v1/creditos/solicitudes/${solicitud}/desembolso/reverso`,
+      )
     ).data,
   })
   const recibo = desembolso.data
@@ -47,6 +54,15 @@ export function DesembolsoCredito() {
         <dt>SOLCA retenido</dt><dd>USD {recibo.solca}</dd>
         <dt>Neto acreditado</dt><dd>USD {recibo.neto}</dd>
       </dl>
+      {desembolso.variables && <form className="grid gap-2" onSubmit={event => {
+        event.preventDefault()
+        if (desembolso.variables) reverso.mutate(desembolso.variables)
+      }}>
+        <label><input type="checkbox" required /> Confirmo que solicito el reverso de este desembolso.</label>
+        <Button type="submit" disabled={reverso.isPending || reverso.isSuccess}>Solicitar reverso</Button>
+      </form>}
+      {reverso.isError && <p role="alert">{reverso.error.message}</p>}
+      {reverso.data && <p role="status">Solicitud de aprobación {reverso.data.idSolicitudAprobacion}</p>}
     </div>}
   </section>
 }

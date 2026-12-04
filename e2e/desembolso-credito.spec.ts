@@ -1,4 +1,4 @@
-﻿import { expect, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 test('confirma el desembolso y muestra el comprobante devuelto por SIS', async ({ page }) => {
   let pagos = 0
@@ -22,6 +22,9 @@ test('confirma el desembolso y muestra el comprobante devuelto por SIS', async (
         principal: '2500.00', solca: '12.50', neto: '2487.50',
       } })
     }
+    if (ruta === '/api/v1/creditos/solicitudes/7/desembolso/reverso' && route.request().method() === 'POST') {
+      return route.fulfill({ status: 202, json: { idSolicitudAprobacion: 10 } })
+    }
     return route.fulfill({ status: 404 })
   })
   await page.goto('/')
@@ -34,4 +37,7 @@ test('confirma el desembolso y muestra el comprobante devuelto por SIS', async (
   await expect(comprobante).toContainText('USD 2487.50')
   await expect(comprobante).toContainText('USD 12.50')
   expect(pagos).toBe(1)
+  await page.getByLabel('Confirmo que solicito el reverso', { exact: false }).check()
+  await page.getByRole('button', { name: 'Solicitar reverso' }).click()
+  await expect(page.getByText('Solicitud de aprobación 10')).toBeVisible()
 })
