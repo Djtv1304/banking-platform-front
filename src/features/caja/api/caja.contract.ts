@@ -52,6 +52,8 @@ export const CAJA_ENDPOINTS = {
   cuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre`,
   conteo: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/conteo`,
   solicitudesDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion`,
+  devoluciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/devoluciones`,
+  autorizarCuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/autorizacion`,
   cancelarDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion/cancelacion`,
   cierre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cierre`,
 } as const
@@ -229,8 +231,25 @@ export const solicitudDevolucionSchema = z.object({
   clave: z.string(),
   autorizadoPor: z.number(),
   monto: montoOpcional,
-  datos: z.object({ idCuadreCaja: z.number().nullable().optional() }),
+  datos: z.object({
+    /** Sin cuadre es una devolución parcial */
+    idCuadreCaja: z.number().nullable().optional(),
+    idBovedaDestino: z.number(),
+    desglose: z.array(z.object({ idDenominacion: z.number(), cantidad: z.number() })),
+    observacion: z.string().nullable().optional(),
+  }),
 })
+
+/** El supervisor repite lo que pidió el cajero: el back lo compara con la solicitud */
+export const confirmarDevolucionSchema = solicitarDevolucionSchema.partial({ idCuadreCaja: true })
+
+export const devolucionSchema = z.object({
+  idDevolucionCaja: z.number(),
+  superaLimiteMaximo: z.boolean().nullable().optional(),
+})
+
+/** Sin `autorizadoPor` autoriza el supervisor de la sesión; con sobrante o faltante el back exige la observación */
+export const autorizarCuadreSchema = z.strictObject({ observaciones: z.string().trim().min(1).max(500) })
 
 export type CajaFisica = z.infer<typeof cajaFisicaSchema>
 export type Jornada = z.infer<typeof jornadaSchema>

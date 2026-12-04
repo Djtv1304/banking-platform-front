@@ -4,21 +4,13 @@ import { Check, RefreshCw, X } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
-import { useDenominaciones } from '@/features/catalogos'
-import { etiquetaValor, formatearCantidad } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
-import type { CajaFisica, SolicitudDotacion } from '@/features/caja/api/caja.contract'
-import {
-  CAJA_KEY,
-  useBovedasAgencia,
-  useCajasFisicas,
-  useConfirmarDotacion,
-  useJornadasAbiertas,
-  useRechazarDotacion,
-  useSolicitudesPorJornada,
-} from '@/features/caja/hooks/useCaja'
+import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
+import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
+import { CAJA_KEY, useConfirmarDotacion, useRechazarDotacion, useSolicitudesPorJornada } from '@/features/caja/hooks/useCaja'
+import { useVentanillasAbiertas } from '@/features/caja/hooks/useVentanillasAbiertas'
 import { pendientesPorConfirmar } from '@/features/caja/lib/dotacion'
-import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto, nombreVentanilla } from '@/features/caja/lib/formato'
+import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
 const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza la lista y revisa antes de volver a intentarlo.'
 
@@ -31,15 +23,8 @@ type Accion = { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
  */
 export function DotacionesPorConfirmarPage() {
   const cache = useQueryClient()
-  const jornadas = useJornadasAbiertas()
-  const listaJornadas = jornadas.data?.items ?? []
+  const { consulta: jornadas, jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
   const solicitudes = useSolicitudesPorJornada(listaJornadas)
-  const cajas = useCajasFisicas(true)
-  // El alcance es la agencia del supervisor: todas las jornadas abiertas son de la misma
-  const idAgencia = listaJornadas[0]?.idAgencia ?? ''
-  const bovedas = useBovedasAgencia(idAgencia, idAgencia !== '')
-  const nombreBoveda = (idBoveda: number) => bovedas.data?.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? `Bóveda ${idBoveda}`
-  const catalogo = useDenominaciones()
   const confirmar = useConfirmarDotacion()
   const rechazar = useRechazarDotacion()
   const actualizando = useIsFetching({ queryKey: CAJA_KEY }) > 0
@@ -49,16 +34,6 @@ export function DotacionesPorConfirmarPage() {
   const pendientes = pendientesPorConfirmar(solicitudes.map((consulta) => consulta.data))
   const fallidas = solicitudes.filter((consulta) => consulta.isError)
   const cargandoSolicitudes = solicitudes.some((consulta) => consulta.isPending)
-  const valores = new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor]))
-  const ventanilla = (idJornada: number) => {
-    const jornada = listaJornadas.find((item) => item.idJornadaCaja === idJornada)
-    if (!jornada) return `Jornada ${idJornada}`
-    const caja: Pick<CajaFisica, 'idCajaFisica' | 'codigoCaja'> = cajas.data?.find((item) => item.idCajaFisica === jornada.idCajaFisica) ?? {
-      idCajaFisica: jornada.idCajaFisica,
-      codigoCaja: null,
-    }
-    return nombreVentanilla(caja)
-  }
   const procesando = confirmar.isPending || rechazar.isPending
 
   const resolver = async (motivo?: string) => {
@@ -120,28 +95,7 @@ export function DotacionesPorConfirmarPage() {
                   </div>
                   <InsigniaEstado tono="advertencia">{`Dotación ${etiquetaTipoDotacion(solicitud.tipoDotacion).toLowerCase()}`}</InsigniaEstado>
                 </div>
-                <table className="w-full max-w-md text-left text-sm">
-                  <caption className="sr-only">Piezas solicitadas</caption>
-                  <thead className="text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="py-1.5 pr-4 font-medium">Denominación</th>
-                      <th scope="col" className="py-1.5 pr-4 text-right font-medium">Piezas</th>
-                      <th scope="col" className="py-1.5 text-right font-medium">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {solicitud.desglose.map((pieza) => {
-                      const valor = valores.get(pieza.idDenominacion)
-                      return (
-                        <tr key={pieza.idDenominacion} className="border-t border-border">
-                          <td className="py-1.5 pr-4">{valor !== undefined ? etiquetaValor(valor) : `Denominación ${pieza.idDenominacion}`}</td>
-                          <td className="py-1.5 pr-4 text-right tabular-nums">{formatearCantidad(pieza.cantidad)}</td>
-                          <td className="py-1.5 text-right tabular-nums">{valor !== undefined ? formatearMonto((Math.round(valor * 100) * pieza.cantidad) / 100) : '—'}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                <TablaPiezas titulo="Piezas solicitadas" desglose={solicitud.desglose} valores={valores} />
                 {solicitud.observacion && <p className="text-sm text-muted-foreground">Observación: {solicitud.observacion}</p>}
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>

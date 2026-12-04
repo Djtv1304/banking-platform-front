@@ -40,6 +40,21 @@ export function pasoCuadre(cuadre: Cuadre | null, devolucion?: EstadoDevolucion)
   return 'cerrar'
 }
 
+interface CierreJornada {
+  idJornada: number
+  cuadre: Cuadre | null
+  devoluciones: SolicitudDevolucion[]
+}
+
+/** Lo que espera al supervisor en todas las ventanillas: diferencias sin autorizar y devoluciones sin confirmar */
+export function cierresPorResolver(cierres: readonly (CierreJornada | undefined)[]) {
+  const cargados = cierres.filter((cierre) => cierre !== undefined)
+  return {
+    diferencias: cargados.flatMap(({ idJornada, cuadre }) => (cuadre && pasoCuadre(cuadre) === 'autorizar' ? [{ idJornada, cuadre }] : [])),
+    devoluciones: cargados.flatMap(({ idJornada, devoluciones }) => devoluciones.map((solicitud) => ({ idJornada, solicitud }))),
+  }
+}
+
 export const ESTADO_CUADRE: Record<string, { texto: string; tono: TonoInsignia }> = {
   PENDIENTE: { texto: 'Sin contar', tono: 'neutro' },
   CUADRADO: { texto: 'Cuadrado', tono: 'exito' },

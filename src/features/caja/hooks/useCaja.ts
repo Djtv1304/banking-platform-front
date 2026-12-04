@@ -3,8 +3,10 @@ import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/rea
 import { ApiError, toApiError } from '@/shared/api'
 import {
   abrirJornada,
+  autorizarCuadre,
   cancelarDevolucion,
   cerrarJornada,
+  confirmarDevolucion,
   confirmarDotacion,
   generarCuadre,
   listarAutorizadoresDotacion,
@@ -23,7 +25,7 @@ import {
   solicitarDevolucion,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { Conteo, Jornada, SolicitarDevolucion, SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import type { Conteo, Jornada, SolicitarDevolucion, SolicitarDotacion, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
 import { estadoDevolucion, olvidarDevolucion, recordarDevolucion } from '@/features/caja/lib/cuadre'
 
 export const CAJA_KEY = ['caja'] as const
@@ -220,3 +222,24 @@ export const useCerrarJornada = (idJornada: number, idCuadre: number | null) =>
       throw error
     }
   })
+
+/* ── El supervisor resuelve los cierres de su agencia ────────────────── */
+
+/** Cuadre y devoluciones pendientes de cada jornada abierta: el backend no tiene una consulta por agencia */
+export const useCierresPorJornada = (jornadas: readonly Jornada[]) =>
+  useQueries({
+    queries: jornadas.map(({ idJornadaCaja }) => ({
+      ...SIEMPRE_FRESCO,
+      queryKey: [...CAJA_KEY, 'cierre-supervisor', idJornadaCaja],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const [cuadre, devoluciones] = await Promise.all([obtenerCuadre(idJornadaCaja, signal), listarSolicitudesDevolucion(idJornadaCaja, signal)])
+        return { idJornada: idJornadaCaja, cuadre, devoluciones }
+      },
+    })),
+  })
+
+export const useConfirmarDevolucion = () =>
+  useEscrituraCuadre(({ idJornada, solicitud }: { idJornada: number; solicitud: SolicitudDevolucion }) => confirmarDevolucion(idJornada, solicitud))
+
+export const useAutorizarCuadre = () =>
+  useEscrituraCuadre(({ idJornada, observaciones }: { idJornada: number; observaciones: string }) => autorizarCuadre(idJornada, observaciones))
