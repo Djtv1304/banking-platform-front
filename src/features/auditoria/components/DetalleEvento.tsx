@@ -53,7 +53,7 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
           <Campo etiqueta="Origen">{evento.origen}</Campo>
           <Campo etiqueta="Tipo de objetivo">{evento.tipoObjetivo}</Campo>
           <Campo etiqueta="ID de objetivo">{evento.idObjetivo}</Campo>
-          <Campo etiqueta="Correlación">{evento.correlacion}</Campo>
+          <Campo etiqueta="ID de traza">{evento.correlacion}</Campo>
           <Campo etiqueta="Módulo">{evento.modulo}</Campo>
           <Campo etiqueta="Descripción">{evento.descripcion}</Campo>
         </dl>
@@ -109,8 +109,8 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
       <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
         <h3 className="text-lg font-semibold text-heading">Eventos de la misma petición</h3>
         {evento.relacionados.length
-          ? <TablaEventos eventos={evento.relacionados} titulo="Eventos con la misma correlación" />
-          : <p className="text-sm text-muted-foreground">No hay otros eventos con esta correlación.</p>}
+          ? <TablaEventos eventos={evento.relacionados} titulo="Eventos con el mismo ID de traza" />
+          : <p className="text-sm text-muted-foreground">No hay otros eventos con este ID de traza.</p>}
       </section>
     </div>
   )

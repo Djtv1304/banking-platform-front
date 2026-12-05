@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { ErrorApi, Paginacion } from '@/shared/ui'
-import { AUDITORIA_ROLES, hasAnyRole, useAuthStore } from '@/features/auth'
+import { hasAnyRole, useAuthStore } from '@/features/auth'
 import { obtenerEventosObjetivo } from '@/features/auditoria/api/auditoria.api'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
 
 const PAGE_SIZE = 10
+// Más restringido que la bitácora: dentro de una ficha solo lo ven administración y supervisión
+const ROLES_HISTORIAL: readonly string[] = ['ADMIN', 'SUPERVISOR']
 
 export interface PestanaHistorialProps {
   /** Tipo de objetivo de la bitácora, p. ej. `Clientes.Cliente` */
@@ -18,11 +20,11 @@ export interface PestanaHistorialProps {
 
 /**
  * E8-01 · Pestaña Historial reutilizable: los eventos de auditoría de un cliente, cuenta, usuario o producto.
- * No se muestra a quien no tiene los roles de lectura de la bitácora; la API vuelve a validarlo.
+ * Solo se muestra a ADMIN y SUPERVISOR; la API vuelve a validarlo.
  */
 export function PestanaHistorial({ tipo, id, titulo = 'Historial de auditoría' }: PestanaHistorialProps) {
   const roles = useAuthStore((state) => state.user?.roles)
-  if (!roles || !hasAnyRole(roles, AUDITORIA_ROLES)) return null
+  if (!roles || !hasAnyRole(roles, ROLES_HISTORIAL)) return null
   return <ContenidoHistorial tipo={tipo} id={id} titulo={titulo} />
 }
 
