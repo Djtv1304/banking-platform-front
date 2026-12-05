@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 export interface Paso {
   titulo: string
@@ -17,10 +18,12 @@ interface RegistroStepperProps {
 }
 
 export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: RegistroStepperProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const terminado = actual >= pasos.length
 
   return (
-    <nav aria-label="Progreso del registro" className="flex flex-col gap-3">
+    <nav aria-label={t('Progreso del registro')} className="flex flex-col gap-3">
       <ol className="flex items-start">
         {pasos.map((paso, indice) => {
           const completo = indice < actual
@@ -29,7 +32,7 @@ export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: Registro
           const ultimo = indice === pasos.length - 1
 
           return (
-            <li key={paso.titulo} className={cn('flex items-start', !ultimo && 'flex-1')}>
+            <li key={localize(paso.titulo)} className={cn('flex items-start', !ultimo && 'flex-1')}>
               <button
                 type="button"
                 disabled={!navegable}
@@ -46,7 +49,7 @@ export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: Registro
                   )}
                 >
                   {completo ? <Check className="size-5" strokeWidth={2.5} /> : indice + 1}
-                  <span className="sr-only">{completo ? ' (completado)' : enCurso ? ' (en curso)' : ' (pendiente)'}</span>
+                  <span className="sr-only">{' ' + t(completo ? '(completado)' : enCurso ? '(en curso)' : '(pendiente)')}</span>
                 </span>
                 <span className={cn('hidden flex-col pt-0.5 md:flex', !enCurso && 'max-lg:hidden')}>
                   <span
@@ -55,9 +58,9 @@ export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: Registro
                       enCurso || completo ? 'text-heading' : 'text-muted-foreground',
                     )}
                   >
-                    {paso.titulo}
+                    {localize(paso.titulo)}
                   </span>
-                  <span className="text-xs whitespace-nowrap text-muted-foreground">{paso.descripcion}</span>
+                  <span className="text-xs whitespace-nowrap text-muted-foreground">{localize(paso.descripcion)}</span>
                 </span>
               </button>
 
@@ -77,8 +80,8 @@ export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: Registro
       {/* En pantallas pequeñas solo se ven los números: el título del paso actual va aquí */}
       {!terminado && (
         <p className="text-sm text-muted-foreground md:hidden">
-          Paso {actual + 1} de {pasos.length} ·{' '}
-          <span className="font-semibold text-heading">{pasos[actual].titulo}</span>
+          {t('Paso {actual} de {total}', { actual: actual + 1, total: pasos.length })} ·{' '}
+          <span className="font-semibold text-heading">{localize(pasos[actual].titulo)}</span>
         </p>
       )}
     </nav>

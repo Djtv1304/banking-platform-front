@@ -3,6 +3,7 @@ import { ArrowRight, LoaderCircle } from 'lucide-react'
 
 import { Button } from '@/shared/ui'
 import { buildLoginUrl } from '@/features/auth/api/auth.api'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 interface SignInButtonProps {
   /** Ruta interna a la que volver después del login */
@@ -14,6 +15,7 @@ interface SignInButtonProps {
  * otro dominio, así que el navegador debe hacer una navegación completa.
  */
 export function SignInButton({ returnTo }: SignInButtonProps) {
+  const t = useTranslate()
   const [redirecting, setRedirecting] = useState(false)
 
   // Si el usuario vuelve con "Atrás" desde WorkOS, el navegador puede restaurar la página
@@ -35,11 +37,11 @@ export function SignInButton({ returnTo }: SignInButtonProps) {
         {redirecting ? (
           <>
             <LoaderCircle className="size-5 animate-spin" />
-            Redirigiendo…
+            {t('Redirigiendo…')}
           </>
         ) : (
           <>
-            Iniciar sesión
+            {t('Iniciar sesión')}
             <ArrowRight className="size-5" />
           </>
         )}

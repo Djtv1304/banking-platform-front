@@ -1,0 +1,30 @@
+import { navigation } from '@/shared/i18n/navigation-messages'
+import { interfaceMessages } from '@/shared/i18n/interface-messages'
+import { registrationMessages } from '@/shared/i18n/registration-messages'
+import type { Language } from '@/shared/i18n/language-store'
+
+export const english = {
+  ...navigation,
+  ...interfaceMessages,
+  ...registrationMessages,
+} as const
+
+export type Message = keyof typeof english
+export type MessageValues = Readonly<Record<string, string | number>>
+
+export function interpolate(message: string, values: MessageValues = {}) {
+  return message.replace(/\{([a-zA-Z][a-zA-Z0-9]*)\}/g, (token, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : token,
+  )
+}
+
+export function isMessage(source: string): source is Message {
+  return Object.hasOwn(english, source)
+}
+
+export function translate(language: Language, source: Message, values?: MessageValues) {
+  if (language === 'es') return interpolate(source, values)
+  const translation = isMessage(source) ? english[source] : undefined
+  if (!translation?.trim() && import.meta.env.DEV) console.warn('Missing English translation:', source)
+  return interpolate(translation?.trim() ? translation : source, values)
+}

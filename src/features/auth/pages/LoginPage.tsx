@@ -11,8 +11,11 @@ import { getLoginErrorMessage, getMotivoCierreMessage, type AvisoLogin } from '@
 import { sanitizeReturnTo } from '@/features/auth/lib/return-to'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { InstitucionDocumentTitle } from '@/shared/institucion'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { LanguageMenu } from '@/shared/ui/language-menu'
 
 export function LoginPage() {
+  const t = useTranslate()
   const [searchParams, setSearchParams] = useSearchParams()
   // Cierre por inactividad: vuelve del logout de WorkOS sin parámetros, con el aviso guardado
   const [pendiente] = useState(leerCierrePendiente)
@@ -50,16 +53,17 @@ export function LoginPage() {
       </aside>
 
       <main className="flex flex-1 flex-col rounded-[28px] bg-panel p-6">
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-1">
+          <LanguageMenu />
           <ThemeToggle />
         </div>
 
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="flex w-full max-w-md flex-col gap-4">
             <section className="rounded-3xl border border-border bg-card p-8 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-11">
-              <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Acceso al sistema</h1>
+              <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Acceso al sistema')}</h1>
               <p className="mt-3 text-base leading-relaxed text-muted-foreground">
-                Ingresa con tu usuario de funcionario para atender a los clientes de la cooperativa.
+                {t('Ingresa con tu usuario de funcionario para atender a los clientes de la cooperativa.')}
               </p>
 
               {error ? (
@@ -73,7 +77,7 @@ export function LoginPage() {
               </div>
 
               <p className="mt-6 flex items-start gap-2.5 text-sm leading-relaxed text-muted-foreground">
-                Te llevaremos a nuestra página segura de acceso. Al terminar, volverás automáticamente al sistema.
+                {t('Te llevaremos a nuestra página segura de acceso. Al terminar, volverás automáticamente al sistema.')}
               </p>
             </section>
 
@@ -86,6 +90,7 @@ export function LoginPage() {
 }
 
 function LoginNotice({ aviso, tono }: { aviso: AvisoLogin; tono: 'error' | 'info' }) {
+  const localize = useTranslateKnown()
   return (
     <div
       role={tono === 'error' ? 'alert' : 'status'}
@@ -95,8 +100,8 @@ function LoginNotice({ aviso, tono }: { aviso: AvisoLogin; tono: 'error' | 'info
           : 'mt-8 rounded-xl border border-info/50 bg-info/15 px-4 py-3 text-sm text-foreground'
       }
     >
-      <p>{aviso.mensaje}</p>
-      {aviso.nota && <p className="mt-2 text-xs opacity-80">{aviso.nota}</p>}
+      <p>{localize(aviso.mensaje)}</p>
+      {aviso.nota && <p className="mt-2 text-xs opacity-80">{localize(aviso.nota)}</p>}
     </div>
   )
 }

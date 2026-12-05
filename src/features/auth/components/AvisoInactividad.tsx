@@ -12,9 +12,12 @@ import {
 } from '@/shared/ui'
 import { seguirConectado, useInactividad } from '@/features/auth/inactividad'
 import { signOut } from '@/features/auth/session'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 /** Se monta al abrir el aviso (el contenido del diálogo se desmonta al cerrarlo) */
 function CuentaRegresiva({ venceEn }: { venceEn: number }) {
+  const t = useTranslate()
+  const [inicio, fin] = t('Por seguridad, la sesión se cierra tras 15 minutos sin actividad. Se cerrará en {tiempo}.').split('{tiempo}')
   const [ahora, setAhora] = useState(() => Date.now())
   useEffect(() => {
     const temporizador = setInterval(() => setAhora(Date.now()), 1_000)
@@ -22,14 +25,19 @@ function CuentaRegresiva({ venceEn }: { venceEn: number }) {
   }, [])
   const segundos = Math.ceil(Math.max(0, venceEn - ahora) / 1_000)
   return (
-    <strong className="font-semibold text-foreground tabular-nums">
-      {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, '0')}
-    </strong>
+    <>
+      {inicio}
+      <strong className="font-semibold text-foreground tabular-nums">
+        {Math.floor(segundos / 60)}:{String(segundos % 60).padStart(2, '0')}
+      </strong>
+      {fin}
+    </>
   )
 }
 
 /** Aviso al minuto 13 sin actividad: «Seguir conectado» renueva la sesión (POST /auth/refresh). */
 export function AvisoInactividad() {
+  const t = useTranslate()
   const venceEn = useInactividad((state) => state.venceEn)
   const renovando = useInactividad((state) => state.renovando)
   const fallo = useInactividad((state) => state.fallo)
@@ -43,13 +51,12 @@ export function AvisoInactividad() {
         onInteractOutside={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>Tu sesión está por cerrarse</DialogTitle>
+          <DialogTitle>{t('Tu sesión está por cerrarse')}</DialogTitle>
           <DialogDescription>
-            Por seguridad, la sesión se cierra tras 15 minutos sin actividad. Se cerrará en{' '}
-            {venceEn !== null && <CuentaRegresiva venceEn={venceEn} />}.
+            {venceEn !== null && <CuentaRegresiva venceEn={venceEn} />}
           </DialogDescription>
         </DialogHeader>
-        {fallo && <Aviso tono="error">No pudimos renovar la sesión. Revisa tu conexión e inténtalo nuevamente.</Aviso>}
+        {fallo && <Aviso tono="error">{t('No pudimos renovar la sesión. Revisa tu conexión e inténtalo nuevamente.')}</Aviso>}
         <DialogFooter>
           <Button
             variant="outline"
@@ -59,10 +66,10 @@ export function AvisoInactividad() {
               void signOut()
             }}
           >
-            {cerrando ? 'Cerrando sesión…' : 'Cerrar sesión'}
+            {cerrando ? t('Cerrando sesión…') : t('Cerrar sesión')}
           </Button>
           <Button autoFocus disabled={renovando || cerrando} onClick={() => void seguirConectado()}>
-            {renovando ? 'Renovando…' : 'Seguir conectado'}
+            {renovando ? t('Renovando…') : t('Seguir conectado')}
           </Button>
         </DialogFooter>
       </DialogContent>

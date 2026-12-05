@@ -1,0 +1,262 @@
+import { expect, test, type Page } from '@playwright/test'
+import { access } from 'node:fs/promises'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const dist = fileURLToPath(new URL('../dist/', import.meta.url))
+
+// Serve the production build to Chrome in-process. The scenario needs neither
+// shared services nor a Vite server listening on a TCP port.
+test.beforeEach(async ({ page }) => {
+  const index = path.join(dist, 'index.html')
+  await access(index).catch(() => { throw new Error('Run npm run build before the language scenario.') })
+  await page.route('https://enquo-idioma.test/**', async route => {
+    const pathname = new URL(route.request().url()).pathname
+    const asset = /^\/assets\/[a-zA-Z0-9._-]+$/.test(pathname)
+      ? path.join(dist, pathname.slice(1))
+      : index
+    await route.fulfill({ path: asset })
+  })
+})
+
+const heading = { es: 'Acceso al sistema', en: 'System sign-in' } as const
+const agencia = {
+  idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz',
+  provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true,
+}
+const cedula = {
+  codigo: 'CED', nombre: 'Cédula', algoritmo: 'EC_CEDULA', patronCaracteres: 'DIGITOS',
+  longitudMinima: 10, longitudMaxima: 10, aplicaNatural: true, aplicaJuridico: false,
+  digitoVerificadorBloquea: true, requierePais: false, requiereVencimiento: false,
+  permitePrincipal: true, accionAlVencer: 'Avisar', activo: true, version: 'QA',
+}
+const ruc = { ...cedula, codigo: 'RUC', nombre: 'RUC', algoritmo: 'EC_RUC',
+  longitudMinima: 13, longitudMaxima: 13, aplicaNatural: false, aplicaJuridico: true }
+
+async function mockApi(page: Page, authenticated = false) {
+  const writes: string[] = []
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname
+    if (request.method() !== 'GET' && /^\/api\/v1\/clientes(?:\/|$)/.test(path)) writes.push(path)
+    switch (path) {
+      case '/api/v1/auth/me':
+        return authenticated
+          ? route.fulfill({ json: {
+            idUsuario: 'qa-idioma', nombre: 'Operador QA', email: 'operador@example.invalid',
+            roles: ['ADMIN'], permisos: [], idOrganizacion: null, idAgencia: '001',
+          } })
+          : route.fulfill({ status: 401, json: { code: 'unauthorized' } })
+      case '/api/v1/auth/agencias':
+        return route.fulfill({ json: {
+          idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia],
+          agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false,
+          accesoTodasAgencias: false, agenciaEsMatriz: true,
+        } })
+      case '/api/v1/catalogos/agencias':
+        return route.fulfill({ json: [agencia] })
+      case '/api/v1/catalogos/tipos-documento':
+        return route.fulfill({ json: [cedula, ruc] })
+      case '/api/v1/catalogos/paises':
+        return route.fulfill({ json: [{ codigoPais: 'ECU', codigoNumerico: '218', nombrePais: 'Ecuador' }] })
+      case '/api/v1/catalogos/paises/ECU/ciudades':
+        return route.fulfill({ json: [{ idCiudad: 1, codigoPais: 'ECU', nombre: 'Quito', provincia: 'Pichincha' }] })
+      case '/api/v1/catalogos/actividades-economicas':
+        return route.fulfill({ json: [{ idActividadEconomica: 1, descripcion: 'Servicios QA', areaActividad: 'Comercio QA' }] })
+      case '/api/v1/catalogos/tipos-antecedente':
+        return route.fulfill({ json: [] })
+      case '/api/v1/clientes/registro/requisitos':
+        return route.fulfill({ json: { edadMayoria: 18, fechaActual: '2026-12-05' } })
+      case '/api/v1/clientes/validaciones/documento':
+        return route.fulfill({ json: { valida: true, existe: false, idCliente: null, tipoCoincidencia: null, estadoDocumento: null, mensaje: 'QA' } })
+      default:
+        return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+    }
+  })
+  return writes
+}
+
+async function expectLogin(page: Page, language: keyof typeof heading) {
+  await expect(page.locator('html')).toHaveAttribute('lang', language)
+  await expect(page.getByRole('heading', { name: heading[language] })).toBeVisible()
+  await expect(page).toHaveTitle(language === 'es' ? 'Sistema de gestión' : 'Management system')
+}
+
+for (const [locale, expected] of [['es-EC', 'es'], ['en-US', 'en'], ['fr-FR', 'es']] as const) {
+  test.describe('first visit with browser locale ' + locale, () => {
+    test.use({ locale })
+    test('starts in System mode', async ({ page }) => {
+      await mockApi(page)
+      await page.goto('/login')
+      await expectLogin(page, expected)
+      await page.getByRole('button', { name: expected === 'es' ? 'Idioma' : 'Language' }).click()
+      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Sistema' : 'System' })
+      await expect(selected).toHaveAttribute('aria-checked', 'true')
+      await expect(page.getByRole('menuitemradio')).toHaveCount(3)
+    })
+  })
+}
+
+test('first compatible preferred language wins and System follows languagechange', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'en-GB', 'es-EC'] })
+  })
+  await mockApi(page)
+  await page.goto('/login')
+  await expectLogin(page, 'en')
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'es-EC', 'en-GB'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
+  await expectLogin(page, 'es')
+})
+
+test('keyboard selection persists and returning to System follows the browser and keeps the theme', async ({ page }, testInfo) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  await mockApi(page)
+  await page.goto('/login?error=LOGIN_CANCELADO')
+  await expectLogin(page, 'es')
+  await expect(page.locator('html')).toHaveClass(/\bdark\b/)
+  const trigger = page.getByRole('button', { name: 'Idioma', exact: true })
+  await trigger.focus()
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('End')
+  await expect(page.getByRole('menuitemradio', { name: 'Inglés' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expectLogin(page, 'en')
+  await expect(page.getByRole('alert')).toContainText('You canceled sign-in.')
+  await expect(page.getByRole('button', { name: 'Language', exact: true })).toBeFocused()
+  await expect(page.getByText('$12,480.35', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('login-ingles.png') })
+
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await page.reload()
+  await expectLogin(page, 'en')
+  await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
+  await page.getByRole('button', { name: 'Language' }).click()
+  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await expectLogin(page, 'es')
+  await expect(page.getByText(/12\.480,35/)).toBeVisible()
+  await page.reload()
+  await expectLogin(page, 'es')
+  expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('es')
+  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Sistema' }).click()
+  await page.reload()
+  await expectLogin(page, 'es')
+  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'Sistema' })).toHaveAttribute('aria-checked', 'true')
+  expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('system')
+})
+
+test('switching language preserves a registration in progress and its validation', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/registrar-cliente')
+  await expect(page.getByRole('heading', { name: 'Registrar cliente', exact: true })).toBeVisible()
+  await expect(page.getByRole('combobox', { name: 'Tipo de documento' })).toHaveText('Cédula')
+  await page.getByLabel('Número de documento').fill('1710034065')
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Datos personales' })).toBeVisible()
+  await page.getByLabel('Nombres', { exact: true }).fill('Ana QA')
+  await page.locator('#fechaNacimiento').fill('15')
+  await page.locator('#fechaNacimiento-mes').selectOption('01')
+  await page.locator('#fechaNacimiento-anio').fill('2000')
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+  await expect(page.getByText('Ingresa los apellidos', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('registro-espanol.png') })
+
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  const menu = page.getByRole('menuitem', { name: /Idioma/ })
+  await menu.press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+
+  await expect(page).toHaveURL(/\/registrar-cliente$/)
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Register client' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
+  await expect(page.getByLabel('Given names', { exact: true })).toHaveValue('Ana QA')
+  await expect(page.locator('#fechaNacimiento')).toHaveValue('15')
+  await expect(page.locator('#fechaNacimiento-mes')).toHaveValue('01')
+  await expect(page.locator('#fechaNacimiento-mes option:checked')).toHaveText('01 · January')
+  await expect(page.locator('#fechaNacimiento-anio')).toHaveValue('2000')
+  await expect(page.getByText('Enter family names', { exact: true })).toBeVisible()
+  expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
+  await page.screenshot({ path: testInfo.outputPath('registro-ingles.png') })
+
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await expect(page.getByLabel('Nombres', { exact: true })).toHaveValue('Ana QA')
+  await expect(page.getByText('Ingresa los apellidos', { exact: true })).toBeVisible()
+
+  await page.getByLabel('Apellidos', { exact: true }).fill('Prueba')
+  await page.getByRole('combobox', { name: 'Género' }).click()
+  await page.getByRole('option', { name: 'Femenino' }).click()
+  await page.getByRole('combobox', { name: 'Estado civil' }).click()
+  await page.getByRole('option', { name: 'Soltero/a' }).click()
+  await page.getByLabel('Teléfono celular (Ecuador)').fill('991234567')
+  await page.getByLabel('Correo electrónico').fill('ana@example.invalid')
+  await page.getByRole('button', { name: 'Continuar', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Direcciones del cliente' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Provincia' }).click()
+  await page.getByRole('option', { name: 'Pichincha' }).click()
+  await page.getByRole('combobox', { name: 'Ciudad' }).click()
+  await page.getByRole('option', { name: 'Quito' }).click()
+  await page.getByLabel('Calle principal, número y secundaria').fill('Calle QA 123')
+  await page.getByLabel('Referencia de ubicación').fill('Frente al parque QA')
+
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await expect(page.getByRole('heading', { name: 'Client addresses' })).toBeVisible()
+  await expect(page.getByLabel('Main street, number and cross street')).toHaveValue('Calle QA 123')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await page.getByLabel('Economic activity group (ISIC section)').selectOption('Comercio QA')
+  await page.getByText('Servicios QA', { exact: true }).click()
+  await page.getByRole('checkbox', { name: /The client authorizes processing/ }).click()
+  await page.getByRole('button', { name: 'Continue to background' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Background check' })).toBeVisible()
+  await page.getByRole('radio', { name: 'No', exact: true }).check()
+  await page.getByRole('checkbox', { name: /None: the client has no background findings/ }).click()
+  await page.getByRole('button', { name: 'Review and submit' }).click()
+  const confirmation = page.getByRole('dialog', { name: 'Confirm assessment' })
+  await expect(confirmation).toHaveAttribute('lang', 'en')
+  await expect(confirmation.getByRole('button', { name: 'Close', exact: true })).toBeVisible()
+  await expect(confirmation.getByRole('button', { name: 'Register client' })).toBeVisible()
+  await confirmation.getByRole('button', { name: 'Back to form' }).click()
+  expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
+})
+
+test('the company form keeps its draft and the local validation changes language', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/registrar-cliente')
+  await page.getByRole('combobox', { name: 'Client type' }).click()
+  await page.getByRole('option', { name: 'Legal entity' }).click()
+  await page.getByLabel('Document number').fill('1234567890001')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+
+  await expect(page.getByRole('heading', { name: 'Company details' })).toBeVisible()
+  await page.getByLabel('Registered company name').fill('Cooperativa QA')
+  await page.getByRole('button', { name: 'Continue', exact: true }).click()
+  await expect(page.getByText('Enter the email address', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+
+  await expect(page.getByRole('heading', { name: 'Datos de la empresa' })).toBeVisible()
+  await expect(page.getByLabel('Razón social')).toHaveValue('Cooperativa QA')
+  await expect(page.getByText('Ingresa el correo electrónico', { exact: true })).toBeVisible()
+  expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
+})

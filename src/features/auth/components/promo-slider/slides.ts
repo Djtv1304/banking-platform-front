@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import type { Message } from '@/shared/i18n/catalog'
 
 import { BalanceIllustration } from '@/features/auth/components/promo-slider/illustrations/BalanceIllustration'
 import { SavingsGoalIllustration } from '@/features/auth/components/promo-slider/illustrations/SavingsGoalIllustration'
@@ -20,8 +21,8 @@ export interface SlideTheme {
 
 export interface Slide {
   id: string
-  title: string
-  bullets: string[]
+  title: Message
+  bullets: Message[]
   Illustration: ComponentType
   theme: SlideTheme
 }

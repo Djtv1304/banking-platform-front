@@ -6,6 +6,7 @@ import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad
 import { usePaises } from '@/features/catalogos/hooks/useCatalogos'
 import { Field, FormSection, SelectField, fieldClassName } from '@/features/clientes/components/form-fields'
 import type { AltaTutor } from '@/features/clientes/api/tutores'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 export type BorradorTutor = Omit<AltaTutor, 'idClienteRelacionado'> & {
   idClienteRelacionado: number | null
@@ -25,6 +26,8 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
   fechaActual: string
   invalidarCorreo?: () => void
 }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const consulta = datos.documentoConsulta ?? DOCUMENTO_VACIO
   const { tipo, numero, pais } = consulta
   const [aviso, setAviso] = useState('')
@@ -71,24 +74,24 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
   }
   return (
     <div className="flex flex-col gap-10">
-      <FormSection title="Tutor del menor" description="Busca una persona natural adulta y activa por su documento.">
+      <FormSection title={t('Tutor del menor')} description={t('Busca una persona natural adulta y activa por su documento.')}>
         <fieldset disabled={busqueda.isPending} className="grid min-w-0 gap-6 sm:grid-cols-2">
-          <Field id="tipo-documento-tutor" label="Tipo de documento del tutor">
+          <Field id="tipo-documento-tutor" label={t('Tipo de documento del tutor')}>
             <SelectField id="tipo-documento-tutor" value={tipo} onChange={tipo => cambiarDocumento({ tipo })}
-              options={TIPOS_DOCUMENTO} placeholder="Selecciona el documento" disabled={busqueda.isPending} />
+              options={TIPOS_DOCUMENTO.map((option) => ({ ...option, label: localize(option.label) }))} placeholder={t('Selecciona el documento')} disabled={busqueda.isPending} />
           </Field>
-          <Field id="numero-documento-tutor" label="Número de documento del tutor">
+          <Field id="numero-documento-tutor" label={t('Número de documento del tutor')}>
             <Input id="numero-documento-tutor" className={fieldClassName} value={numero} maxLength={20}
               onChange={e => cambiarDocumento({ numero: e.target.value })} />
           </Field>
           {tipo === 'PAS' && (
-            <Field id="emisor-documento-tutor" label="País emisor del pasaporte del tutor">
+            <Field id="emisor-documento-tutor" label={t('País emisor del pasaporte del tutor')}>
               <SelectField id="emisor-documento-tutor" value={pais} onChange={pais => cambiarDocumento({ pais })}
                 options={paises.data.map(p => ({ value: p.codigoPais, label: p.nombrePais }))}
-                placeholder="Selecciona el país emisor" disabled={busqueda.isPending} />
+                placeholder={t('Selecciona el país emisor')} disabled={busqueda.isPending} />
               {paises.isError && (
                 <button type="button" className="self-start text-link underline" onClick={() => void paises.refetch()}>
-                  Reintentar países
+                  {t('Reintentar países')}
                 </button>
               )}
             </Field>
@@ -96,36 +99,38 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
           <div className="flex flex-col items-start gap-3 sm:col-span-2">
             <Button type="button" variant="outline" className="h-[52px] w-full rounded-xl px-6 text-base sm:w-auto"
               onClick={() => void localizar()} disabled={!numero.trim() || (tipo === 'PAS' && !pais)}>
-              {busqueda.isPending ? 'Buscando…' : 'Buscar tutor'}
+              {busqueda.isPending ? t('Buscando…') : t('Buscar tutor')}
             </Button>
             {datos.idClienteRelacionado !== null && (
-              <p role="status" className="text-sm text-muted-foreground">Tutor seleccionado · documento terminado en {datos.documento}</p>
+              <p role="status" className="text-sm text-muted-foreground">
+                {t('Tutor seleccionado · documento terminado en {documento}', { documento: datos.documento })}
+              </p>
             )}
-            {aviso && <p role="alert" className="text-sm text-destructive">{aviso}</p>}
+            {aviso && <p role="alert" className="text-sm text-destructive">{localize(aviso)}</p>}
           </div>
         </fieldset>
       </FormSection>
-      <FormSection title="Respaldo del tutor">
+      <FormSection title={t('Respaldo del tutor')}>
         <fieldset disabled={busqueda.isPending} className="grid min-w-0 gap-6 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <FechaInput id="fecha-tutor-alta" label="Fecha efectiva del respaldo" value={datos.fechaEfectiva}
+            <FechaInput id="fecha-tutor-alta" label={t('Fecha efectiva del respaldo')} value={datos.fechaEfectiva}
               onChange={fechaEfectiva => cambiar(actual => ({ ...actual, fechaEfectiva }))} onBlur={() => {}}
               inputClassName={fieldClassName} required
               accion={
                 <Button type="button" variant="outline" className="h-[52px] w-full rounded-xl px-6 text-base sm:w-auto"
                   onClick={() => cambiar(actual => ({ ...actual, fechaEfectiva: fechaActual }))}>
-                  Usar fecha de hoy
+                  {t('Usar fecha de hoy')}
                 </Button>
               } />
           </div>
-          <Field id="tipo-respaldo-tutor" label="Tipo de respaldo">
+          <Field id="tipo-respaldo-tutor" label={t('Tipo de respaldo')}>
             <Input id="tipo-respaldo-tutor" className={fieldClassName} value={datos.tipoRespaldo} maxLength={80}
               onChange={e => {
                 const tipoRespaldo = e.target.value
                 cambiar(actual => ({ ...actual, tipoRespaldo }))
               }} />
           </Field>
-          <Field id="referencia-respaldo-tutor" label="Referencia o descripción del respaldo">
+          <Field id="referencia-respaldo-tutor" label={t('Referencia o descripción del respaldo')}>
             <Input id="referencia-respaldo-tutor" className={fieldClassName} value={datos.referenciaRespaldo} maxLength={250}
               onChange={e => {
                 const referenciaRespaldo = e.target.value

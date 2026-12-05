@@ -7,6 +7,7 @@ import { actualizarAccesosPorActividad } from '@/features/auth/session'
 
 import { Aviso } from '@/shared/ui'
 import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 // Pantalla vacía mientras GET /api/v1/auth/me responde
 function SessionRestoring() {
@@ -18,6 +19,7 @@ function SessionRestoring() {
  * router) porque el login sale de la SPA hacia WorkOS y el backend debe devolver al usuario ahí.
  */
 export function RequireAuth() {
+  const t = useTranslate()
   const status = useAuthStatus()
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
   const { pathname, search } = useLocation()
@@ -30,7 +32,7 @@ export function RequireAuth() {
   }
   if (!autorizacion && !permiteSeccion(pathname, accesos)) {
     return pathname.replace(/\/$/, '').toLowerCase() === '/organizacion/agencias'
-      ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">No tienes permiso para administrar agencias.</Aviso></div>
+      ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">{t('No tienes permiso para administrar agencias.')}</Aviso></div>
       : <Navigate to="/" replace />
   }
   return <Outlet />
@@ -61,11 +63,12 @@ export function RequireProfile({ allowed }: { allowed: readonly AccessProfile[] 
 }
 
 export function RequireMatriz() {
+  const t = useTranslate()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   if (contexto.isPending) return <div aria-busy="true" />
   return contexto.data?.agenciaEsMatriz
     ? <Outlet />
-    : <Aviso tono="error">Selecciona la agencia matriz para acceder a esta sección.</Aviso>
+    : <Aviso tono="error">{t('Selecciona la agencia matriz para acceder a esta sección.')}</Aviso>
 }
 
 /** Dentro de RequireAuth: la URL directa respeta los mismos roles que el menú. */
