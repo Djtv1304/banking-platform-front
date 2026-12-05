@@ -1,4 +1,4 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -6,6 +6,7 @@ import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
+import { TRANSACCIONES_ROLES } from '@/features/transacciones'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
@@ -98,6 +99,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
       { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
       { to: '/caja/cierres', label: 'Cierres por confirmar', Icon: ClipboardCheck, roles: CAJA_ROLES.confirmarCierre },
+      { to: '/transacciones', label: 'Transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES },
       // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
       { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
     ],
