@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { REVELACION_INICIAL, revelacionReducer, type AccionRevelacion, type EstadoRevelacion } from '@/features/clientes/lib/revelacion'
 
-const datos = { identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null }
+const datos = { identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null, fechaNacimiento: null, direcciones: null }
 const aplicar = (...acciones: AccionRevelacion[]) => acciones.reduce<EstadoRevelacion>(revelacionReducer, REVELACION_INICIAL)
 
 describe('E5-05 · estados de la revelación', () => {

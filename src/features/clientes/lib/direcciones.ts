@@ -22,6 +22,13 @@ export const direccionFormSchema = z.object({
 
 export type DireccionForm = z.infer<typeof direccionFormSchema>
 
+/** E5-05 · Al editar, estos campos llegan enmascarados: vacío significa «sin cambio» */
+export const direccionEdicionSchema = direccionFormSchema.extend({
+  calleDireccion: z.string().trim().max(250, 'Máximo 250 caracteres'),
+  referenciaUbicacion: z.string().trim().max(250, 'Máximo 250 caracteres'),
+})
+const CAMPOS_ENMASCARADOS = ['sector', 'calleDireccion', 'referenciaUbicacion']
+
 export function valoresDireccion(direccion?: DireccionGestion): DireccionForm {
   return {
     tipoDireccion: direccion?.tipoDireccion ?? 'Domicilio', codigoPais: direccion?.codigoPais ?? 'ECU',
@@ -31,6 +38,11 @@ export function valoresDireccion(direccion?: DireccionGestion): DireccionForm {
   }
 }
 
+/** Formulario de edición: lo enmascarado empieza vacío para no reenviar la máscara */
+export function valoresEdicion(direccion: DireccionGestion): DireccionForm {
+  return { ...valoresDireccion(direccion), sector: '', calleDireccion: '', referenciaUbicacion: '' }
+}
+
 export function payloadDireccion(form: DireccionForm): DireccionNueva {
   return {
     ...form, idCiudad: Number(form.idCiudad), sector: form.sector || null, codigoPostal: form.codigoPostal || null,
@@ -38,7 +50,9 @@ export function payloadDireccion(form: DireccionForm): DireccionNueva {
 }
 
 export function cambiosDireccion(actual: DireccionGestion, nuevo: DireccionNueva): DireccionCambio {
-  return Object.fromEntries(Object.entries(nuevo).filter(([campo, valor]) => actual[campo as keyof DireccionGestion] !== valor))
+  return Object.fromEntries(Object.entries(nuevo).filter(([campo, valor]) => CAMPOS_ENMASCARADOS.includes(campo)
+    ? Boolean(valor)
+    : actual[campo as keyof DireccionGestion] !== valor))
 }
 
 export function accionesDireccion(direccion: DireccionGestion) {

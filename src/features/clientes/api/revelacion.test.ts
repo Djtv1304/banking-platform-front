@@ -28,7 +28,7 @@ describe('E5-05 · revelación auditada con MFA', () => {
   it('envía campos, desafío y código; los no pedidos quedan null', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta({ identificacion: '1710034065' }))
     await expect(revelarDatos(42, { campos: ['identificacion'], idDesafio: 'abc', codigo: '123456' })).resolves.toEqual({
-      identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null,
+      identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null, fechaNacimiento: null, direcciones: null,
     })
     expect(post).toHaveBeenCalledWith('/api/v1/clientes/42/revelacion', { campos: ['identificacion'], idDesafio: 'abc', codigo: '123456' })
   })

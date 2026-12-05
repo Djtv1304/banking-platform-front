@@ -205,7 +205,11 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           </Dato>
           <Dato etiqueta="Tipo de cliente">{TIPO_CLIENTE_LABEL[cliente.tipoCliente]}</Dato>
           {cliente.tipoCliente === 'Natural' ? (
-            <Dato etiqueta="Fecha de nacimiento">{cliente.fechaNacimiento ? formatearFecha(cliente.fechaNacimiento) : 'Sin fecha registrada'}</Dato>
+            <Dato etiqueta="Fecha de nacimiento">
+              {cliente.fechaNacimientoEnmascarada
+                ? <CampoEnmascarado idCliente={id} campo="fechaNacimiento" valor={cliente.fechaNacimientoEnmascarada} etiqueta="la fecha de nacimiento" formatear={formatearFecha} />
+                : 'Sin fecha registrada'}
+            </Dato>
           ) : (
             <Dato etiqueta="Fecha de constitución">{cliente.fechaConstitucion ? formatearFecha(cliente.fechaConstitucion) : 'Fecha de constitución por verificar'}</Dato>
           )}

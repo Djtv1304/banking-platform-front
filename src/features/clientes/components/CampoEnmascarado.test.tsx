@@ -42,7 +42,7 @@ describe('E5-05 · CampoEnmascarado', () => {
   })
 
   it('con el valor revelado lo muestra con Ocultar y avisa que se oculta solo', () => {
-    h.estado = { ...REVELACION_INICIAL, fase: 'visible', datos: { identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null } }
+    h.estado = { ...REVELACION_INICIAL, fase: 'visible', datos: { identificacion: '1710034065', email: null, telefonoCelular: null, telefonoConvencional: null, correosSecundarios: null, fechaNacimiento: null, direcciones: null } }
     const html = campo()
     expect(html).toContain('1710034065')
     expect(html).not.toContain('******4065')
