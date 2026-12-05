@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { direccionCambioSchema, direccionGestionSchema, direccionNuevaSchema } from '@/features/clientes/api/direcciones.contract'
-import { accionesDireccion, cambiosDireccion, direccionFormSchema, payloadDireccion, puedeGestionarDirecciones, valoresDireccion } from '@/features/clientes/lib/direcciones'
+import { accionesDireccion, cambiosDireccion, direccionFormSchema, payloadDireccion, puedeGestionarDirecciones, valoresDireccion, valoresEdicion } from '@/features/clientes/lib/direcciones'
 
 const direccion = {
   idDireccion: 1, tipoDireccion: 'Domicilio' as const, codigoPais: 'ECU', idCiudad: 1,
@@ -21,10 +21,15 @@ describe('C-07 contrato y decisiones de gestión', () => {
     expect(body).not.toHaveProperty('provincia')
     expect(direccionNuevaSchema.parse(body)).toEqual(body)
   })
-  it('envía solo cambios y permite vaciar un campo opcional', () => {
-    const original = { ...direccion, sector: 'Centro' }
-    expect(cambiosDireccion(original, payloadDireccion(valoresDireccion(direccion)))).toEqual({ sector: null })
-    expect(cambiosDireccion(direccion, payloadDireccion(valoresDireccion(direccion)))).toEqual({})
+  it('al editar, lo enmascarado empieza vacío y solo se envía lo que se escribe', () => {
+    const form = valoresEdicion({ ...direccion, sector: '***', calleDireccion: 'Cal***', referenciaUbicacion: '***' })
+    expect(form).toMatchObject({ sector: '', calleDireccion: '', referenciaUbicacion: '' })
+    expect(cambiosDireccion(direccion, payloadDireccion(form))).toEqual({})
+    // El código postal no se enmascara: se precarga y se puede vaciar
+    const conPostal = { ...direccion, codigoPostal: '170135' }
+    expect(valoresEdicion(conPostal).codigoPostal).toBe('170135')
+    expect(cambiosDireccion(conPostal, payloadDireccion({ ...valoresEdicion(conPostal), codigoPostal: '' }))).toEqual({ codigoPostal: null })
+    expect(cambiosDireccion(direccion, payloadDireccion({ ...form, calleDireccion: 'Calle nueva 9' }))).toEqual({ calleDireccion: 'Calle nueva 9' })
   })
   it('rechaza un PATCH vacío o campos protegidos', () => {
     expect(direccionCambioSchema.safeParse({}).success).toBe(false)

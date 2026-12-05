@@ -5,7 +5,7 @@ import type { CampoRevelable } from '@/features/clientes/api/revelacion'
 import { usePuedeVerSensible, useRevelacion, type ControlRevelacion } from '@/features/clientes/hooks/useRevelacion'
 import { codigoValido, OCULTAR_TRAS_MS } from '@/features/clientes/lib/revelacion'
 
-type CampoUnico = Exclude<CampoRevelable, 'correosSecundarios'>
+type CampoUnico = Exclude<CampoRevelable, 'correosSecundarios' | 'direcciones'>
 
 interface CampoEnmascaradoProps {
   idCliente: number
@@ -14,17 +14,20 @@ interface CampoEnmascaradoProps {
   valor: string
   /** Nombre del dato para los textos accesibles («documento», «correo»…) */
   etiqueta: string
+  /** Presentación del valor completo (p. ej. una fecha) */
+  formatear?: (valor: string) => string
 }
 
 /**
  * E5-05 · Muestra el dato enmascarado y, con `clientes.verSensible`, permite ver el valor completo
  * tras verificar un código MFA. El valor completo vive solo en el estado de este componente.
  */
-export function CampoEnmascarado({ idCliente, campo, valor, etiqueta }: CampoEnmascaradoProps) {
+export function CampoEnmascarado({ idCliente, campo, valor, etiqueta, formatear }: CampoEnmascaradoProps) {
   const puede = usePuedeVerSensible()
   const control = useRevelacion(idCliente, [campo])
   const { fase, datos } = control.estado
-  const completo = fase === 'visible' ? datos?.[campo] ?? 'Sin dato registrado' : null
+  const revelado = datos?.[campo]
+  const completo = fase !== 'visible' ? null : revelado ? formatear?.(revelado) ?? revelado : 'Sin dato registrado'
 
   return (
     <div className="flex flex-col gap-2">

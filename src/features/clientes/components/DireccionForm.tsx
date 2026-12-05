@@ -7,7 +7,7 @@ import { Button, Checkbox, Input, Label } from '@/shared/ui'
 import { EstadoCatalogo } from '@/features/clientes/components/EstadoCatalogo'
 import { Field, fieldClassName, SelectField } from '@/features/clientes/components/form-fields'
 import { a11y } from '@/features/clientes/lib/a11y'
-import { direccionFormSchema, payloadDireccion, valoresDireccion, type DireccionForm as Valores } from '@/features/clientes/lib/direcciones'
+import { direccionEdicionSchema, direccionFormSchema, payloadDireccion, valoresDireccion, valoresEdicion, type DireccionForm as Valores } from '@/features/clientes/lib/direcciones'
 import type { DireccionGestion, DireccionNueva } from '@/features/clientes/api/direcciones.contract'
 
 interface Props {
@@ -19,7 +19,7 @@ interface Props {
 }
 
 export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancelar }: Props) {
-  const form = useForm<Valores>({ resolver: zodResolver(direccionFormSchema), defaultValues: valoresDireccion(direccion) })
+  const form = useForm<Valores>({ resolver: zodResolver(direccion ? direccionEdicionSchema : direccionFormSchema), defaultValues: direccion ? valoresEdicion(direccion) : valoresDireccion() })
   const { register, control, setValue, setError, clearErrors, handleSubmit, formState: { errors } } = form
   const [codigoPais, idCiudad] = useWatch({ control, name: ['codigoPais', 'idCiudad'] })
   const paises = usePaises()
@@ -44,6 +44,7 @@ export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancel
   const catalogosDisponibles = paisValido && !paises.isError && !ciudades.isError && !ciudades.isFetching && !!ciudad
     && !tipos.isPending && !tipos.isError && opcionesTipo.length > 0
   const id = (campo: string) => `gestion-direccion-${campo}`
+  const mascara = (valor: string | null | undefined) => valor ? `${valor} · Escribe el nuevo valor para cambiarlo` : undefined
 
   const guardar = handleSubmit(async (valores) => {
     const conservaTipo = direccion?.tipoDireccion === valores.tipoDireccion
@@ -94,13 +95,13 @@ export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancel
           </Field>
         )} />
         <Field id={id('calle')} label="Calle y número" error={errors.calleDireccion?.message} className="sm:col-span-2">
-          <Input id={id('calle')} className={fieldClassName} maxLength={250} {...register('calleDireccion')} {...a11y(id('calle'), errors.calleDireccion?.message)} />
+          <Input id={id('calle')} className={fieldClassName} maxLength={250} placeholder={mascara(direccion?.calleDireccion)} {...register('calleDireccion')} {...a11y(id('calle'), errors.calleDireccion?.message)} />
         </Field>
         <Field id={id('referencia')} label="Referencia" error={errors.referenciaUbicacion?.message} className="sm:col-span-2">
-          <Input id={id('referencia')} className={fieldClassName} maxLength={250} {...register('referenciaUbicacion')} {...a11y(id('referencia'), errors.referenciaUbicacion?.message)} />
+          <Input id={id('referencia')} className={fieldClassName} maxLength={250} placeholder={mascara(direccion?.referenciaUbicacion)} {...register('referenciaUbicacion')} {...a11y(id('referencia'), errors.referenciaUbicacion?.message)} />
         </Field>
         <Field id={id('sector')} label="Sector" optional error={errors.sector?.message}>
-          <Input id={id('sector')} className={fieldClassName} maxLength={50} {...register('sector')} {...a11y(id('sector'), errors.sector?.message)} />
+          <Input id={id('sector')} className={fieldClassName} maxLength={50} placeholder={mascara(direccion?.sector)} {...register('sector')} {...a11y(id('sector'), errors.sector?.message)} />
         </Field>
         <Field id={id('postal')} label="Código postal" optional error={errors.codigoPostal?.message}>
           <Input id={id('postal')} className={fieldClassName} inputMode="numeric" maxLength={6} {...register('codigoPostal')} {...a11y(id('postal'), errors.codigoPostal?.message)} />

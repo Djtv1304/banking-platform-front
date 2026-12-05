@@ -15,7 +15,7 @@ interface CampoTexto { campo: Campo; label: string; type?: string; min?: number;
  * E5-05 · Llegan enmascarados (`******4065`): empiezan vacíos con la máscara de placeholder y solo se
  * envían si se escribe un valor nuevo (vacío = sin cambio).
  */
-const ENMASCARADOS: Campo[] = ['identificacion', 'email', 'telefonoCelular', 'telefonoConvencional']
+const ENMASCARADOS: Campo[] = ['identificacion', 'email', 'telefonoCelular', 'telefonoConvencional', 'fechaNacimiento']
 const AYUDA_ENMASCARADO = 'Escribe el nuevo valor para cambiarlo'
 
 const estadosCiviles = ['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre'] as const
@@ -35,7 +35,7 @@ const identidadJuridico: CampoTexto[] = [
   { campo: 'razonSocial', label: 'Razón social', max: 250, requerido: true },
 ]
 const identidadComun: CampoTexto[] = [
-  { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: true },
+  { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: false },
   { campo: 'email', label: 'Correo electrónico principal', type: 'email', min: 5, max: 150, requerido: false },
 ]
 const selector = `${fieldClassName} w-full border text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark`
@@ -119,6 +119,10 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
         placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo) : undefined}
         pattern={campo.requerido && !campo.type ? '.*\\S.*' : undefined}
         onChange={(event) => cambiar(campo.campo, event.target.value)} />
+      {campo.campo === 'fechaNacimiento' && cliente.fechaNacimientoEnmascarada && (
+        // Un campo de fecha no admite placeholder: la máscara va debajo.
+        <p className="text-sm text-muted-foreground">Registrada: {cliente.fechaNacimientoEnmascarada} · {AYUDA_ENMASCARADO}</p>
+      )}
     </Field>
   ))
 
