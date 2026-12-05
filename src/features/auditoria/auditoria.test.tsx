@@ -74,10 +74,11 @@ describe('E8-01 · listas de filtros', () => {
     })
     expect(consultaOpciones('2026-11-01', '2026-11-20', '', '15')).toEqual({ desde: '2026-11-01', hasta: '2026-11-20' })
   })
-  it('no consulta sin un rango válido y al cambiar el tipo descarta id y correlación', () => {
+  it('no consulta sin un rango válido y al cambiar el tipo descarta el id, no el ID de traza', () => {
     expect(consultaOpciones('', '2026-11-20', '', '')).toBeNull()
     expect(consultaOpciones('2026-11-20', '2026-11-01', '', '')).toBeNull()
-    expect(DEPENDIENTES.tipoObjetivo).toEqual(['idObjetivo', 'correlacion'])
+    expect(DEPENDIENTES.tipoObjetivo).toEqual(['idObjetivo'])
+    expect(Object.values(DEPENDIENTES).flat()).not.toContain('correlacion')
   })
 })
 
@@ -119,12 +120,12 @@ describe('E8-01 · detalle del evento', () => {
 })
 
 describe('E8-01 · pestaña Historial', () => {
-  it('no se muestra a un rol sin acceso a la bitácora', () => {
-    sesion(['CAJERO'])
+  it.each(['CAJERO', 'ASESOR', 'AUDITOR'])('no se muestra al rol %s', (rol) => {
+    sesion([rol])
     expect(pintar(<PestanaHistorial tipo="Clientes.Cliente" id={15} />)).toBe('')
   })
-  it('se muestra al auditor en cualquier ficha', () => {
-    sesion(['AUDITOR'])
+  it.each(['ADMIN', 'SUPERVISOR'])('se muestra a %s en cualquier ficha', (rol) => {
+    sesion([rol])
     const html = pintar(<PestanaHistorial tipo="Cuentas.Cuenta" id={1} />)
     expect(html).toContain('Historial de auditoría')
     expect(html).toContain('Cargando historial de auditoría')

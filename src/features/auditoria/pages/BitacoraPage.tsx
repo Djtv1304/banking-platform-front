@@ -16,16 +16,16 @@ const PAGE_SIZE = 25
 const ROLES_EXPORTACION: readonly string[] = ['ADMIN', 'AUDITOR']
 const MAX_FILAS_EXPORTACION = 1000
 
-type CampoLista = 'agencia' | 'tipoObjetivo' | 'idObjetivo' | 'canal' | 'correlacion'
-// `lista`: se elige entre lo que existe en el rango; el resto se escribe
-const CAMPOS: ({ nombre: CampoFiltro; etiqueta: string; tipo?: string; lista?: never } | { nombre: CampoLista; etiqueta: string; lista: true })[] = [
+type CampoLista = 'agencia' | 'tipoObjetivo' | 'idObjetivo' | 'canal'
+// `lista`: se elige entre lo que existe en el rango; `sugerencias`: además admite escribir; el resto se escribe
+const CAMPOS: ({ nombre: CampoFiltro; etiqueta: string; tipo?: string; sugerencias?: boolean; lista?: never } | { nombre: CampoLista; etiqueta: string; lista: true })[] = [
   { nombre: 'usuario', etiqueta: 'Usuario (ID interno)', tipo: 'number' },
   { nombre: 'agencia', etiqueta: 'Agencia', lista: true },
   { nombre: 'tipoObjetivo', etiqueta: 'Tipo de objetivo', lista: true },
   { nombre: 'idObjetivo', etiqueta: 'ID del objetivo', lista: true },
   { nombre: 'origen', etiqueta: 'Origen (IP)' },
   { nombre: 'canal', etiqueta: 'Canal', lista: true },
-  { nombre: 'correlacion', etiqueta: 'Correlación', lista: true },
+  { nombre: 'correlacion', etiqueta: 'ID de traza', sugerencias: true },
   { nombre: 'idSolicitud', etiqueta: 'Solicitud de aprobación', tipo: 'number' },
 ]
 const SELECT = 'h-9 rounded-xl border border-border bg-field px-3 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -71,7 +71,6 @@ export function BitacoraPage() {
     tipoObjetivo: opciones.data?.tiposObjetivo ?? [],
     idObjetivo: tipoObjetivo ? opciones.data?.idsObjetivo ?? [] : [],
     canal: opciones.data?.canales ?? [],
-    correlacion: opciones.data?.correlaciones ?? [],
   }
   const textoAgencia = (codigo: string) => {
     const nombre = agencias.data.find((a) => a.idAgencia === codigo)?.nombre
@@ -141,14 +140,24 @@ export function BitacoraPage() {
                   {listas[campo.nombre].map((valor) => <option key={valor} value={valor}>{campo.nombre === 'agencia' ? textoAgencia(valor) : valor}</option>)}
                 </select>
               ) : (
-                <Input id={`aud-${campo.nombre}`} type={campo.tipo} autoComplete="off" aria-invalid={!!errors[campo.nombre]} {...register(campo.nombre)} />
+                <Input
+                  id={`aud-${campo.nombre}`}
+                  type={campo.tipo}
+                  autoComplete="off"
+                  aria-invalid={!!errors[campo.nombre]}
+                  {...(campo.sugerencias ? { list: 'aud-trazas', placeholder: 'Elige o pega el código' } : {})}
+                  {...register(campo.nombre)}
+                />
               )}
               {errors[campo.nombre] && <p role="alert" className="text-xs text-destructive">{errors[campo.nombre]?.message}</p>}
             </div>
           ))}
         </div>
+        <datalist id="aud-trazas">
+          {(opciones.data?.correlaciones ?? []).map((valor) => <option key={valor} value={valor} />)}
+        </datalist>
         <p className="text-xs text-muted-foreground">
-          Las listas muestran lo registrado entre las fechas elegidas{opciones.data ? `; ID del objetivo y correlación, hasta los ${opciones.data.limite} más recientes` : ''}.
+          Las listas muestran lo registrado entre las fechas elegidas{opciones.data ? `; ID del objetivo y de traza, hasta los ${opciones.data.limite} más recientes` : ''}. En ID de traza también puedes pegar el código de soporte de un error.
         </p>
         {opciones.isError && <ErrorApi error={opciones.error} reintentar={() => void opciones.refetch()} />}
         <div className="flex flex-wrap items-center gap-3">

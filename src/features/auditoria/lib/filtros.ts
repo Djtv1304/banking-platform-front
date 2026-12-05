@@ -25,12 +25,12 @@ export type Filtros = Omit<FiltrosBusqueda, 'page' | 'pageSize'>
 
 export type CampoFiltro = keyof FormularioFiltros
 
-/** Filtros que dependen de otro: al cambiarlo, su selección deja de ser válida. */
+/** Listas que dependen de otro filtro: al cambiarlo, su selección deja de ser válida. El ID de traza no:
+ *  puede ser un código de soporte pegado por el usuario. */
 export const DEPENDIENTES: Partial<Record<CampoFiltro, readonly CampoFiltro[]>> = {
-  desde: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal', 'correlacion'],
-  hasta: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal', 'correlacion'],
-  tipoObjetivo: ['idObjetivo', 'correlacion'],
-  idObjetivo: ['correlacion'],
+  desde: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal'],
+  hasta: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal'],
+  tipoObjetivo: ['idObjetivo'],
 }
 
 /** Consulta de las listas; null mientras el rango no sea válido. */
