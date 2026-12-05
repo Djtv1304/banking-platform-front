@@ -3,4 +3,5 @@
 export { TiposMovimientoCajaPage } from '@/features/caja/pages/TiposMovimientoCajaPage'
 export { VentanillaPage } from '@/features/caja/pages/VentanillaPage'
 export { DotacionesPorConfirmarPage } from '@/features/caja/pages/DotacionesPorConfirmarPage'
+export { CierresPorConfirmarPage } from '@/features/caja/pages/CierresPorConfirmarPage'
 export { CAJA_ROLES } from '@/features/caja/lib/acceso'

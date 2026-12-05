@@ -4,11 +4,14 @@ import { ApiError, apiClient, toApiError } from '@/shared/api'
 import {
   abrirJornadaSchema,
   autorizadorDotacionSchema,
+  autorizarCuadreSchema,
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
+  confirmarDevolucionSchema,
   conteoSchema,
   cuadreSchema,
+  devolucionSchema,
   dotacionSchema,
   generarCuadreSchema,
   jornadaSchema,
@@ -23,6 +26,7 @@ import {
   type Conteo,
   type SolicitarDevolucion,
   type SolicitarDotacion,
+  type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -191,6 +195,28 @@ export async function cancelarDevolucion(idJornada: number, clave: string) {
   if (status !== 204) throw new ApiError('No pudimos confirmar la cancelación.', status, SIN_CONFIRMAR)
 }
 
+/**
+ * CAJ-15 · El supervisor elegido confirma que recibió el efectivo: recién aquí entra a la bóveda. Va con la
+ * clave de la solicitud, así que repetirla no lo mueve dos veces.
+ */
+export async function confirmarDevolucion(idJornada: number, { clave, autorizadoPor, datos }: SolicitudDevolucion) {
+  const body = confirmarDevolucionSchema.parse({
+    idBovedaDestino: datos.idBovedaDestino,
+    autorizadoPor,
+    desglose: datos.desglose,
+    ...(datos.idCuadreCaja != null ? { idCuadreCaja: datos.idCuadreCaja } : {}),
+    ...(datos.observacion ? { observacion: datos.observacion } : {}),
+  })
+  const respuesta = await apiClient.post<unknown>(CAJA_ENDPOINTS.devoluciones(idJornada), body, { headers: { 'Idempotency-Key': clave } })
+  return confirmada(devolucionSchema, respuesta, 'No pudimos confirmar la devolución.')
+}
+
+/** CAJ-17 · El supervisor acepta la diferencia del conteo; desde ahí el cajero ya no puede volver a contar */
+export async function autorizarCuadre(idJornada: number, observaciones: string) {
+  const body = autorizarCuadreSchema.parse({ observaciones })
+  return confirmada(cuadreSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.autorizarCuadre(idJornada), body), 'No pudimos confirmar la autorización.')
+}
+
 /** CAJ-18 · Cierra la jornada; el back exige conteo vigente, la diferencia autorizada y lo contado en la bóveda */
 export async function cerrarJornada(idJornada: number) {
   return confirmada(jornadaSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cierre(idJornada)), 'No pudimos confirmar el cierre de la jornada.')
@@ -275,3 +301,24 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
 }
+
+/** Los mismos códigos cuando los lee el supervisor que resuelve el cierre de un cajero */
+const MENSAJES_SUPERVISOR: Record<string, string> = {
+  JORNADA_NO_ABIERTA: 'La jornada ya no está abierta. Actualiza la lista.',
+  JORNADA_NO_ENCONTRADA: 'No encontramos la jornada en tu agencia. Actualiza la lista.',
+  CUADRE_NO_ENCONTRADO: 'La ventanilla todavía no tiene cuadre. Actualiza la lista.',
+  CUADRE_NO_GENERADO: 'La ventanilla todavía no tiene cuadre. Actualiza la lista.',
+  CUADRE_NO_CORRESPONDE: 'El cuadre no corresponde a esa jornada. Actualiza la lista.',
+  CUADRE_PENDIENTE_DE_CONTEO: 'El cajero todavía no registra el conteo.',
+  CUADRE_DESACTUALIZADO: 'Hubo operaciones después del conteo. Pide al cajero que vuelva a contar.',
+  CUADRE_YA_AUTORIZADO: 'La diferencia ya fue autorizada. Actualiza la lista.',
+  CUADRE_NO_AUTORIZADO: 'Primero hay que autorizar la diferencia del conteo.',
+  DOBLE_CUSTODIA_VIOLADA: 'No puedes resolver el cierre de tu propia jornada: lo hace otro supervisor.',
+  CUSTODIO_NO_HABILITADO: 'Esta devolución la confirma el supervisor que eligió el cajero.',
+  SOLICITUD_DEVOLUCION_REQUERIDA: 'La solicitud ya no existe. Pide al cajero que la vuelva a enviar.',
+  SOLICITUD_DEVOLUCION_NO_COINCIDE: 'La solicitud cambió. Pide al cajero que la cancele y la vuelva a enviar.',
+  SOLICITUD_DEVOLUCION_CANCELADA: 'El cajero canceló la solicitud. Actualiza la lista.',
+}
+
+export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
+  MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)
