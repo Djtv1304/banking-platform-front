@@ -33,6 +33,13 @@ describe('E8-08 · contrato API de Monitor de tareas', () => {
     vi.restoreAllMocks()
   })
 
+  it('admite tareas lanzadas a mano: ejecutadaPor es el id de identidad (texto)', () => {
+    const pagina = paginaEjecucionesSchema.parse({
+      items: [{ ...EJECUCION_BASE, ejecutadaPor: 'user_01HZX', motivo: 'Reintento' }], total: 1, page: 1, pageSize: 15,
+    })
+    expect(pagina.items[0].ejecutadaPor).toBe('user_01HZX')
+  })
+
   it('valida la lista de tareas con última ejecución o sin ejecuciones previas', () => {
     const parsed = tareasSchema.parse([
       {

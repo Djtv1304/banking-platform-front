@@ -22,6 +22,8 @@ interface Props {
   reevaluacion?: boolean
   /** Paso del registro: enviar registra al cliente con esta verificación (solo cambia los textos) */
   alta?: boolean
+  /** La verificación viaja en la solicitud de reincorporación (solo cambia los textos) */
+  reincorporacion?: boolean
 }
 
 type Pep = '' | 'si' | 'no'
@@ -36,7 +38,7 @@ function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[
   return [...grupos.entries()]
 }
 
-export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false }: Props) {
+export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false, reincorporacion = false }: Props) {
   const [pep, setPep] = useState<Pep>('')
   const [marcados, setMarcados] = useState<number[]>([])
   const [ninguno, setNinguno] = useState(false)
@@ -74,7 +76,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
     try { await guardar(confirmacion) } catch { setConfirmacion(null) }
   }
 
-  const textoEnviar = alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
+  const textoEnviar = reincorporacion ? 'Solicitar reincorporación' : alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
 
   return (
     <>
@@ -156,7 +158,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
           <DialogHeader>
             <DialogTitle>Confirmar la evaluación</DialogTitle>
             <DialogDescription>
-              {alta ? 'Se registrará al cliente con esta verificación; el resultado decide si queda activo. ' : `Para ${nombre}. `}
+              {reincorporacion ? 'La reincorporación y esta verificación se aprueban en una sola solicitud. ' : alta ? 'Se registrará al cliente con esta verificación; el resultado decide si queda activo. ' : `Para ${nombre}. `}
               Una vez enviada no se puede modificar.
             </DialogDescription>
           </DialogHeader>

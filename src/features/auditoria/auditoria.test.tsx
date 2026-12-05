@@ -5,12 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
 import { descargarCsv } from '@/shared/lib'
-import { buscarEventos, exportarEventos, listarVerificaciones, obtenerEvento, verificarIntegridad } from '@/features/auditoria/api/auditoria.api'
+import { buscarEventos, exportarEventos, listarVerificaciones, obtenerOpcionesFiltros, obtenerEvento, verificarIntegridad } from '@/features/auditoria/api/auditoria.api'
 import { detalleEventoSchema, type DetalleEvento as Detalle, type EventoItem } from '@/features/auditoria/api/auditoria.contract'
 import { DetalleEvento } from '@/features/auditoria/components/DetalleEvento'
 import { PestanaHistorial } from '@/features/auditoria/components/PestanaHistorial'
 import { IntegridadPage } from '@/features/auditoria/pages/IntegridadPage'
-import { aFiltros, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
+import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
 import { fechaEcuador, textoFechaLocal, textoResultado } from '@/features/auditoria/lib/presentacion'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
@@ -61,6 +61,23 @@ describe('E8-01 · búsqueda', () => {
   it('la fecha por defecto es la del calendario de Ecuador y se muestra con su zona', () => {
     expect(fechaEcuador(0, new Date('2026-11-27T03:00:00Z'))).toBe('2026-11-26')
     expect(textoFechaLocal('2026-11-20T13:00:00-05:00')).toBe('2026-11-20 13:00:00 (hora de Ecuador)')
+  })
+})
+
+describe('E8-01 · listas de filtros', () => {
+  it('pide los valores del rango en el cuerpo y el id solo junto al tipo', async () => {
+    const data = { agencias: ['001'], tiposObjetivo: ['Clientes.Cliente'], canales: ['API'], idsObjetivo: ['15'], correlaciones: ['abc'], limite: 200 }
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data })
+    await expect(obtenerOpcionesFiltros(consultaOpciones('2026-11-01', '2026-11-20', 'Clientes.Cliente', '15')!)).resolves.toEqual(data)
+    expect(post).toHaveBeenCalledWith('/api/v1/auditoria/eventos/opciones', {
+      desde: '2026-11-01', hasta: '2026-11-20', tipoObjetivo: 'Clientes.Cliente', idObjetivo: '15',
+    })
+    expect(consultaOpciones('2026-11-01', '2026-11-20', '', '15')).toEqual({ desde: '2026-11-01', hasta: '2026-11-20' })
+  })
+  it('no consulta sin un rango válido y al cambiar el tipo descarta id y correlación', () => {
+    expect(consultaOpciones('', '2026-11-20', '', '')).toBeNull()
+    expect(consultaOpciones('2026-11-20', '2026-11-01', '', '')).toBeNull()
+    expect(DEPENDIENTES.tipoObjetivo).toEqual(['idObjetivo', 'correlacion'])
   })
 })
 
