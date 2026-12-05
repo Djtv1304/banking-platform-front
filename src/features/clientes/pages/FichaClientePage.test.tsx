@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { FichaClientePage } from '@/features/clientes/pages/FichaClientePage'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 
 const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[] }))
 
@@ -42,12 +43,14 @@ vi.mock('@/features/clientes/hooks/useConsultaClientes', () => ({
   useCliente: () => ({ data: cliente, isPending: false, isError: false, error: null }),
 }))
 
-const render = (hash = '') => renderToStaticMarkup(
+const render = (hash = '', idioma: 'es' | 'en' = 'es') => renderToStaticMarkup(
+  <TranslationScope.Provider value={idioma}>
   <QueryClientProvider client={new QueryClient()}>
   <MemoryRouter initialEntries={[`/clientes-busqueda/42${hash}`]}>
     <Routes><Route path="/clientes-busqueda/:idCliente" element={<FichaClientePage />} /></Routes>
   </MemoryRouter>
-  </QueryClientProvider>,
+  </QueryClientProvider>
+  </TranslationScope.Provider>,
 )
 
 beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR'] })
@@ -103,4 +106,14 @@ describe('E5-05 · ficha con datos enmascarados por sección', () => {
     expect(render()).toContain('subida-archivos')
     expect(render()).not.toContain('consulta-archivos')
   })
+})
+
+it('traduce la ficha sin cambiar la pestaña por hash ni revelar datos', () => {
+  const html = render('', 'en')
+  expect(html).toContain('>Identity</button>')
+  expect(html).toContain('>Client type</dt>')
+  expect(html).toContain('******4065')
+  expect(html).not.toContain('1992-05-14')
+  const riesgo = render('#riesgo-titulo', 'en')
+  expect(riesgo).toContain('lang="es"')
 })

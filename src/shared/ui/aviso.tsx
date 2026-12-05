@@ -4,7 +4,11 @@ import { CircleAlert, Info, LoaderCircle } from 'lucide-react'
 import { cn } from '@/shared/lib'
 
 /** Estados vacío y de error de una consulta */
-export function Aviso({ tono = 'info', children }: { tono?: 'info' | 'error'; children: ReactNode }) {
+export function Aviso({ tono = 'info', children, className }: {
+  tono?: 'info' | 'error'
+  children: ReactNode
+  className?: string
+}) {
   const Icono = tono === 'error' ? CircleAlert : Info
   return (
     <div
@@ -14,6 +18,7 @@ export function Aviso({ tono = 'info', children }: { tono?: 'info' | 'error'; ch
         tono === 'error'
           ? 'border-destructive/40 bg-destructive/10 text-destructive'
           : 'border-border bg-field text-muted-foreground',
+        className,
       )}
     >
       <Icono className="mt-0.5 size-4 shrink-0" />

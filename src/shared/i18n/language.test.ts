@@ -1,11 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { english, translate, type Message } from '@/shared/i18n/catalog'
+import { english, messageCatalogs, translate, type Message } from '@/shared/i18n/catalog'
 import { formatCurrency, monthName } from '@/shared/i18n/formats'
 import { resolveLanguage } from '@/shared/i18n/language-store'
-import { interfaceMessages } from '@/shared/i18n/interface-messages'
-import { navigation } from '@/shared/i18n/navigation-messages'
-import { registrationMessages } from '@/shared/i18n/registration-messages'
 
 describe('language preference', () => {
   it.each([
@@ -31,8 +28,7 @@ describe('catalog integrity', () => {
     .sort()
 
   it('has no collisions between namespaces or empty translations, and preserves template parameters', () => {
-    const catalogs = [navigation, interfaceMessages, registrationMessages]
-    expect(Object.keys(english).length).toBe(catalogs.flatMap(Object.keys).length)
+    expect(Object.keys(english).length).toBe(messageCatalogs.flatMap(Object.keys).length)
     for (const [source, translation] of Object.entries(english)) {
       expect(source.trim()).not.toBe('')
       expect(translation.trim(), source).not.toBe('')

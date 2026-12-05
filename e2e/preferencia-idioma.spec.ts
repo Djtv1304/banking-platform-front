@@ -33,7 +33,16 @@ const cedula = {
 const ruc = { ...cedula, codigo: 'RUC', nombre: 'RUC', algoritmo: 'EC_RUC',
   longitudMinima: 13, longitudMaxima: 13, aplicaNatural: false, aplicaJuridico: true }
 
-async function mockApi(page: Page, authenticated = false) {
+const fichaQA = {
+  idCliente: 42, identificacion: '******4065', tipoDocumento: 'C', tipoCliente: 'Natural',
+  nombres: 'Ana QA', apellidos: 'Prueba', razonSocial: null, estado: 'Activo',
+  email: 'a***@example.invalid', telefonoCelular: '******4567', telefonoConvencional: null,
+  nombreComercial: null, estadoCivil: 'Soltero', idActividadEconomica: null,
+  fechaNacimiento: null, fechaNacimientoEnmascarada: '2000', fechaRegistro: '2026-11-06T10:00:00Z',
+  direcciones: [], emailVerificado: false, idAgenciaRegistro: '001',
+}
+
+async function mockApi(page: Page, authenticated: boolean | (() => boolean) = false, roles = ['ADMIN']) {
   const writes: string[] = []
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
@@ -41,10 +50,10 @@ async function mockApi(page: Page, authenticated = false) {
     if (request.method() !== 'GET' && /^\/api\/v1\/clientes(?:\/|$)/.test(path)) writes.push(path)
     switch (path) {
       case '/api/v1/auth/me':
-        return authenticated
+        return (typeof authenticated === 'function' ? authenticated() : authenticated)
           ? route.fulfill({ json: {
             idUsuario: 'qa-idioma', nombre: 'Operador QA', email: 'operador@example.invalid',
-            roles: ['ADMIN'], permisos: [], idOrganizacion: null, idAgencia: '001',
+            roles, permisos: [], idOrganizacion: null, idAgencia: '001',
           } })
           : route.fulfill({ status: 401, json: { code: 'unauthorized' } })
       case '/api/v1/auth/agencias':
@@ -69,6 +78,10 @@ async function mockApi(page: Page, authenticated = false) {
         return route.fulfill({ json: { edadMayoria: 18, fechaActual: '2026-12-05' } })
       case '/api/v1/clientes/validaciones/documento':
         return route.fulfill({ json: { valida: true, existe: false, idCliente: null, tipoCoincidencia: null, estadoDocumento: null, mensaje: 'QA' } })
+      case '/api/v1/clientes/busqueda':
+        return route.fulfill({ json: { items: [fichaQA], page: 1, pageSize: 10, total: 1 } })
+      case '/api/v1/clientes/42':
+        return route.fulfill({ json: fichaQA })
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
@@ -260,3 +273,86 @@ test('the company form keeps its draft and the local validation changes language
   await expect(page.getByText('Ingresa el correo electrónico', { exact: true })).toBeVisible()
   expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
 })
+
+test('search filters and the selected profile tab survive a language change', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  await mockApi(page, true)
+  await page.goto('/clientes-busqueda')
+  await expect(page.getByRole('heading', { name: 'Consultar clientes' })).toBeVisible()
+  const nombre = page.locator('#clientes-nombre')
+  await nombre.fill('Ana')
+  const form = page.getByRole('search')
+  await form.getByRole('button', { name: 'Buscar', exact: true }).click()
+  const ficha = page.locator('main a[href="/clientes-busqueda/42"]')
+  await expect(ficha).toBeVisible()
+
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await expect(page.getByRole('heading', { name: 'Find clients' })).toBeVisible()
+  await expect(nombre).toHaveValue('Ana')
+  await expect(ficha).toBeVisible()
+  await ficha.click()
+
+  await page.getByRole('tab', { name: 'Contact', exact: true }).click()
+  await expect(page).toHaveURL(/#ficha-contacto$/)
+  await expect(page.getByRole('tabpanel', { name: 'Contact', exact: true })).toBeVisible()
+  await expect(page.getByText(fichaQA.email, { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('ficha-ingles.png') })
+
+  await page.getByRole('button', { name: 'User menu' }).click()
+  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await expect(page).toHaveURL(/#ficha-contacto$/)
+  await expect(page.getByRole('tab', { name: 'Contacto', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(page.getByText(fichaQA.email, { exact: true })).toBeVisible()
+})
+
+test('a server failure in the profile gives a localized next step and support reference', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('enquocoop-language', 'en')
+  })
+  await mockApi(page, true)
+  await page.route('**/api/v1/clientes/42', route => route.fulfill({
+    status: 503,
+    json: { code: 'QA_UNKNOWN', detail: 'Servicio de pruebas no disponible.', traceId: 'qa-ref-123' },
+  }))
+  await page.goto('/clientes-busqueda/42')
+  await expect(page.getByRole('main').getByRole('button', { name: 'Retry' })).toBeVisible()
+  await expect(page.getByRole('main').getByText('qa-ref-123', { exact: true })).toBeVisible()
+})
+
+for (const preference of ['system', 'en'] as const) {
+  test('the simulated sign-in returns to the profile with ' + preference + ' preference', async ({ page }) => {
+    await page.addInitScript((value) => {
+      Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+      localStorage.setItem('enquocoop-language', value)
+    }, preference)
+    let authenticated = false
+    await mockApi(page, () => authenticated, ['CAJERO'])
+    await page.route('**/api/v1/auth/login?*', route => {
+      const target = new URL(route.request().url()).searchParams.get('return_to')
+      expect(target).toBe('/clientes-busqueda/42')
+      return route.fulfill({ status: 302, headers: { location: 'https://enquo-auth.test/sign-in' } })
+    })
+    await page.route('https://enquo-auth.test/sign-in', route => route.fulfill({
+      contentType: 'text/html',
+      body: '<html lang="es"><a href="https://enquo-idioma.test/api/v1/auth/callback?code=qa">Continuar</a></html>',
+    }))
+    await page.route('**/api/v1/auth/callback?*', route => {
+      authenticated = true
+      return route.fulfill({ status: 302, headers: { location: 'https://enquo-idioma.test/clientes-busqueda/42' } })
+    })
+    await page.goto('/clientes-busqueda/42')
+    await expectLogin(page, preference === 'en' ? 'en' : 'es')
+    await page.locator('a[href^="/api/v1/auth/login"]').click()
+    await expect(page).toHaveURL('https://enquo-auth.test/sign-in')
+    await page.getByRole('link', { name: 'Continuar' }).click()
+    await expect(page).toHaveURL(/\/clientes-busqueda\/42$/)
+    await expect(page.locator('html')).toHaveAttribute('lang', preference === 'en' ? 'en' : 'es')
+    await expect(page.getByRole('main').getByText(fichaQA.identificacion, { exact: true })).toBeVisible()
+    await expect(page.getByRole('tab', { name: /Relacionados|Related people/ })).toHaveCount(0)
+  })
+}

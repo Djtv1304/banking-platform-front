@@ -1,12 +1,20 @@
 import { navigation } from '@/shared/i18n/navigation-messages'
 import { interfaceMessages } from '@/shared/i18n/interface-messages'
 import { registrationMessages } from '@/shared/i18n/registration-messages'
+import { clientSearchMessages } from '@/shared/i18n/client-search-messages'
+import { clientProfileMessages } from '@/shared/i18n/client-profile-messages'
+import { clientContactMessages } from '@/shared/i18n/client-contact-messages'
+import { clientErrorMessages } from '@/shared/i18n/client-error-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
+export const messageCatalogs = [
+  navigation, interfaceMessages, registrationMessages,
+  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages,
+] as const
+
 export const english = {
-  ...navigation,
-  ...interfaceMessages,
-  ...registrationMessages,
+  ...navigation, ...interfaceMessages, ...registrationMessages,
+  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages,
 } as const
 
 export type Message = keyof typeof english

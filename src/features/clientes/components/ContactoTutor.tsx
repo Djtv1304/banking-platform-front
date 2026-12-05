@@ -25,7 +25,7 @@ export function OrigenCorreo({ delegado, cambiar }: {
             checked={delegado === valor} onChange={() => cambiar(valor)} />
           <span className="flex min-h-12 items-center gap-3 rounded-xl border border-border bg-field px-3 py-2 text-sm font-medium text-heading transition-colors hover:border-primary peer-checked:border-primary peer-checked:bg-primary/10 peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
             <Icono aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-            {titulo}
+            {t(titulo as "Correo propio" | "Usar correo del tutor")}
             {delegado === valor && <span aria-hidden="true" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />}
           </span>
         </label>
