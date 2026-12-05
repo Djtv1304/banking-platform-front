@@ -18,7 +18,8 @@ export const ejecucionTareaSchema = z.object({
   procesados: z.number().int(),
   modificados: z.number().int(),
   codigoError: z.string().nullable(),
-  ejecutadaPor: z.number().int().nullable(),
+  /** Id del proveedor de identidad de quien la lanzó a mano; null = programada */
+  ejecutadaPor: z.string().nullable(),
   motivo: z.string().nullable(),
   duracionMs: z.number().int().nullable(),
 })

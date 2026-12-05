@@ -23,6 +23,22 @@ export const esquemaFiltros = z.object({
 export type FormularioFiltros = z.infer<typeof esquemaFiltros>
 export type Filtros = Omit<FiltrosBusqueda, 'page' | 'pageSize'>
 
+export type CampoFiltro = keyof FormularioFiltros
+
+/** Filtros que dependen de otro: al cambiarlo, su selección deja de ser válida. */
+export const DEPENDIENTES: Partial<Record<CampoFiltro, readonly CampoFiltro[]>> = {
+  desde: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal', 'correlacion'],
+  hasta: ['agencia', 'tipoObjetivo', 'idObjetivo', 'canal', 'correlacion'],
+  tipoObjetivo: ['idObjetivo', 'correlacion'],
+  idObjetivo: ['correlacion'],
+}
+
+/** Consulta de las listas; null mientras el rango no sea válido. */
+export function consultaOpciones(desde: string, hasta: string, tipoObjetivo: string, idObjetivo: string) {
+  if (!desde || !hasta || hasta < desde) return null
+  return { desde, hasta, ...(tipoObjetivo ? { tipoObjetivo } : {}), ...(tipoObjetivo && idObjetivo ? { idObjetivo } : {}) }
+}
+
 /** Solo viajan los filtros con valor, siempre en el cuerpo (ASVS 14.2.1). */
 export function aFiltros(form: FormularioFiltros): Filtros {
   const filtros: Filtros = { desde: form.desde, hasta: form.hasta }

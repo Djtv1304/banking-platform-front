@@ -9,6 +9,25 @@ export const tipoEventoSchema = z.object({
 export type TipoEvento = z.infer<typeof tipoEventoSchema>
 export const tiposEventoSchema = z.array(tipoEventoSchema)
 
+// --- Valores para las listas de filtros (POST /eventos/opciones) ---
+export const opcionesFiltrosSchema = z.object({
+  agencias: z.array(z.string()),
+  tiposObjetivo: z.array(z.string()),
+  canales: z.array(z.string()),
+  /** Solo llega con tipoObjetivo */
+  idsObjetivo: z.array(z.string()),
+  correlaciones: z.array(z.string()),
+  /** Máximo de ids y correlaciones que devuelve el backend (los más recientes) */
+  limite: z.number().int().positive(),
+})
+export type OpcionesFiltros = z.infer<typeof opcionesFiltrosSchema>
+export interface ConsultaOpciones {
+  desde: string
+  hasta: string
+  tipoObjetivo?: string
+  idObjetivo?: string
+}
+
 // --- Evento en listado ---
 export const eventoItemSchema = z.object({
   id: z.number().int(),

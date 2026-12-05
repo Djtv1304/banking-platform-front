@@ -51,9 +51,7 @@ const PASOS = [
   { titulo: 'Actividad económica', descripcion: 'Actividad y consentimiento' },
   { titulo: 'Antecedentes', descripcion: 'LAFT, PEP y antecedentes' },
 ] as const satisfies readonly Paso[]
-// La reincorporación no evalúa antecedentes en el alta: la ficha existente conserva los suyos
-const PASOS_REINCORPORACION = PASOS.slice(0, 4)
-const PASOS_EMPRESA = [...PASOS_REINCORPORACION, { titulo: 'Representación', descripcion: 'Facultades, firmas y respaldo' }]
+const PASOS_EMPRESA = [...PASOS.slice(0, 4), { titulo: 'Representación', descripcion: 'Facultades, firmas y respaldo' }]
 const PASO_ANTECEDENTES = 4
 
 export interface RegistroClienteWizardProps {
@@ -205,7 +203,7 @@ export function RegistroClienteWizard({
       direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
       ...(datosTutor ? { tutor: datosTutor } : {}),
       ...(empresa ? { empresa } : {}),
-      ...(riesgo && !modoReincorporacion ? { riesgo } : {}),
+      ...(riesgo ? { riesgo } : {}),
     }
     setUltimoPayload(solicitud)
     setErrorExterno(null)
@@ -235,12 +233,17 @@ export function RegistroClienteWizard({
 
   const solicitarReincorporacion = async () => {
     if (reincorporacion.isPending) return
-    const payload = ultimoPayload ?? {
-      cliente: { ...datosClienteSchema.parse(datosForm.getValues()), ...actividadSchema.parse(actividadForm.getValues()) },
-      direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
+    // Sin la verificación de antecedentes aún no hay solicitud: se completa en su paso
+    if (!ultimoPayload?.riesgo && tipoCliente !== 'JURIDICO') {
+      setErrorExterno(null)
+      guardado.reset()
+      setModoReincorporacion(true)
+      irA(PASO_ANTECEDENTES)
+      return
     }
+    if (!ultimoPayload) return
     try {
-      const solicitud = await reincorporacion.mutateAsync(payload)
+      const solicitud = await reincorporacion.mutateAsync(ultimoPayload)
       setIdSolicitudReincorporacion(solicitud.idSolicitud)
     } catch {
       // El error de la reincorporación se muestra en pantalla.
@@ -299,7 +302,7 @@ export function RegistroClienteWizard({
   return (
     <div ref={inicioRef} className="flex scroll-mt-6 flex-col gap-8">
       <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-8" aria-busy={ocupado}>
-      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : tipoCliente === 'JURIDICO' ? PASOS_EMPRESA : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
+      <RegistroStepper pasos={tipoCliente === 'JURIDICO' ? PASOS_EMPRESA : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
 
       <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
         {paso === 0 && (
@@ -358,8 +361,8 @@ export function RegistroClienteWizard({
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
         {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
-          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
-          onSubmit={async (actividad) => { if (modoReincorporacion) await registrar(actividad); else irA(PASO_ANTECEDENTES) }} />}
+          submitLabel={tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
+          onSubmit={async () => irA(PASO_ANTECEDENTES)} />}
         {tipoCliente === 'JURIDICO' && !modoReincorporacion && (
           <div hidden={paso !== PASO_ANTECEDENTES}>
             <ConsentimientoEmpresa volver={() => irA(3)} guardar={async empresa => {
@@ -369,16 +372,17 @@ export function RegistroClienteWizard({
             }} />
           </div>
         )}
-        {paso === PASO_ANTECEDENTES && !modoReincorporacion && tipoCliente === 'NATURAL' && (
+        {paso === PASO_ANTECEDENTES && tipoCliente === 'NATURAL' && !(modoReincorporacion && idSolicitudReincorporacion !== null) && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
               <h2 className="text-xl font-semibold text-heading">Verificación de antecedentes</h2>
               <p className="text-sm text-muted-foreground">
                 LAFT evalúa el riesgo de lavado de activos y financiamiento del terrorismo; PEP identifica a personas expuestas políticamente.
-                El resultado decide si el cliente queda activo.
+                {modoReincorporacion ? 'Se envía junto con la reincorporación: una sola aprobación resuelve ambas.' : 'El resultado decide si el cliente queda activo.'}
               </p>
             </div>
-            <EvaluacionRiesgoForm alta nombre={nombreBorrador} ocupado={enviando} error={null}
+            <EvaluacionRiesgoForm alta reincorporacion={modoReincorporacion} nombre={nombreBorrador} ocupado={enviando}
+              error={modoReincorporacion && reincorporacion.error ? new Error(errorRegistro(reincorporacion.error)) : null}
               guardar={registrarConAntecedentes} cancelar={() => irA(3)} />
           </div>
         )}
@@ -388,6 +392,7 @@ export function RegistroClienteWizard({
         {idSolicitudReincorporacion !== null && (
           <div className="mt-6">
             <AvisoRequiereAprobacion idSolicitud={idSolicitudReincorporacion} />
+            {modoReincorporacion && <Button type="button" variant="outline" className="mt-4" onClick={nuevoRegistro}>Registrar otro cliente</Button>}
           </div>
         )}
 
