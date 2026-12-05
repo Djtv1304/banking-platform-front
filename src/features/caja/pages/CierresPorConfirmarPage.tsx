@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { Check, RefreshCw } from 'lucide-react'
+import { Check } from 'lucide-react'
 
-import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCierre } from '@/features/caja/api/caja.api'
 import type { Cuadre, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
 import { Dato, ErrorBloque } from '@/features/caja/components/Bloques'
+import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
-import { CAJA_KEY, useAutorizarCuadre, useCierresPorJornada, useConfirmarDevolucion } from '@/features/caja/hooks/useCaja'
+import { useAutorizarCuadre, useCierresPorJornada, useConfirmarDevolucion } from '@/features/caja/hooks/useCaja'
 import { useVentanillasAbiertas } from '@/features/caja/hooks/useVentanillasAbiertas'
 import { cierresPorResolver, estadoCuadre, textoDiferencia } from '@/features/caja/lib/cuadre'
 import { formatearMonto } from '@/features/caja/lib/formato'
@@ -24,14 +23,12 @@ const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el
  * confirme que recibió el efectivo. El backend solo lista las devoluciones asignadas a quien consulta.
  */
 export function CierresPorConfirmarPage() {
-  const cache = useQueryClient()
   const { consulta, jornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
   const cierres = useCierresPorJornada(jornadas)
   const autorizar = useAutorizarCuadre()
   const recibir = useConfirmarDevolucion()
-  const actualizando = useIsFetching({ queryKey: CAJA_KEY }) > 0
   const [accion, setAccion] = useState<Accion | null>(null)
-  const [resultado, setResultado] = useState<{ tono: 'info' | 'error'; texto: string } | null>(null)
+  const [resultado, setResultado] = useState<ResultadoBandeja | null>(null)
 
   const { diferencias, devoluciones } = cierresPorResolver(cierres.map((cierre) => cierre.data))
   const fallidos = cierres.filter((cierre) => cierre.isError)
@@ -118,22 +115,7 @@ export function CierresPorConfirmarPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">Cierres por confirmar</h1>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={actualizando}
-          onClick={() => {
-            setResultado(null)
-            void cache.invalidateQueries({ queryKey: CAJA_KEY })
-          }}
-        >
-          <RefreshCw className={cn(actualizando && 'animate-spin')} />
-          Actualizar
-        </Button>
-      </header>
-      {resultado && <Aviso tono={resultado.tono}>{resultado.texto}</Aviso>}
+      <EncabezadoBandeja titulo="Cierres por confirmar" resultado={resultado} onActualizar={() => setResultado(null)} />
       {contenido}
 
       <DialogoConfirmacion
