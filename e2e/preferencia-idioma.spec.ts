@@ -114,19 +114,37 @@ async function expectLogin(page: Page, language: keyof typeof heading) {
 for (const [locale, expected] of [['es-EC', 'es'], ['en-US', 'en'], ['fr-FR', 'es']] as const) {
   test.describe('first visit with browser locale ' + locale, () => {
     test.use({ locale })
-    test('starts in System mode', async ({ page }) => {
+    test('uses the browser language by default', async ({ page }) => {
       await mockApi(page)
       await page.goto('/login')
       await expectLogin(page, expected)
-      await page.getByRole('button', { name: expected === 'es' ? 'Idioma' : 'Language' }).click()
-      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Sistema' : 'System' })
+      const name = expected === 'es' ? 'Idioma' : 'Language'
+      const trigger = page.getByRole('button', { name, exact: true })
+      await expect(trigger).toHaveText(name)
+      await trigger.click()
+      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Español' : 'English' })
       await expect(selected).toHaveAttribute('aria-checked', 'true')
-      await expect(page.getByRole('menuitemradio')).toHaveCount(3)
+      await expect(page.getByRole('menuitemradio')).toHaveCount(2)
+      await expect(page.getByRole('menuitemradio').first().getByText('es', { exact: true })).toBeVisible()
+      await expect(page.getByRole('menuitemradio').last().getByText('en', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBeNull()
     })
   })
 }
 
-test('first compatible preferred language wins and System follows languagechange', async ({ page }) => {
+test('legacy system preference follows the browser', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('enquocoop-language', 'system')
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
+  })
+  await mockApi(page)
+  await page.goto('/login')
+  await expectLogin(page, 'en')
+  await page.getByRole('button', { name: 'Language', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('automatic language follows the first supported browser preference', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'en-GB', 'es-EC'] })
   })
@@ -140,7 +158,7 @@ test('first compatible preferred language wins and System follows languagechange
   await expectLogin(page, 'es')
 })
 
-test('keyboard selection persists and returning to System follows the browser and keeps the theme', async ({ page }, testInfo) => {
+test('keyboard selection persists through browser language changes and keeps the theme', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
@@ -150,6 +168,13 @@ test('keyboard selection persists and returning to System follows the browser an
   await expectLogin(page, 'es')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   const trigger = page.getByRole('button', { name: 'Idioma', exact: true })
+  const theme = page.getByRole('button', { name: 'Cambiar a modo claro' })
+  await expect(trigger).toBeVisible()
+  expect((await trigger.boundingBox())?.height).toBe((await theme.boundingBox())?.height)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect(trigger).toBeInViewport({ ratio: 1 })
+  await expect(theme).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 1280, height: 720 })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('End')
@@ -172,13 +197,13 @@ test('keyboard selection persists and returning to System follows the browser an
   await page.reload()
   await expectLogin(page, 'es')
   expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('es')
-  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: 'Sistema' }).click()
-  await page.reload()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
   await expectLogin(page, 'es')
   await page.getByRole('button', { name: 'Idioma', exact: true }).click()
-  await expect(page.getByRole('menuitemradio', { name: 'Sistema' })).toHaveAttribute('aria-checked', 'true')
-  expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('system')
+  await expect(page.getByRole('menuitemradio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('switching language preserves a registration in progress and its validation', async ({ page }, testInfo) => {
