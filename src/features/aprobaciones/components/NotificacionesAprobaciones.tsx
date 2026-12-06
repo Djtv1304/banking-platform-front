@@ -8,6 +8,8 @@ import { useAccesosAprobaciones, useClaveAprobaciones } from '@/features/aprobac
 import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/shared/ui'
 import { DropdownMenuTrigger } from '@/shared/ui/dropdown-menu'
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
 
 function clave(s: Solicitud) { return `${s.idSolicitud}:${s.estado}` }
 function leerLeidas(usuario: string): string[] {
@@ -19,6 +21,9 @@ export function NotificacionesAprobaciones() {
   return <AvisosDeUsuario key={usuario} usuario={usuario} />
 }
 function AvisosDeUsuario({ usuario }: { usuario: string }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const language = useLanguage()
   const accesos = useAccesosAprobaciones(), key = useClaveAprobaciones()
   // Sin actividad reciente no se consulta: cada consulta renovaría la sesión (DSO-001)
   const activo = useActividadReciente()
@@ -30,9 +35,9 @@ function AvisosDeUsuario({ usuario }: { usuario: string }) {
     setLeidas(siguientes)
     try { localStorage.setItem(`aprobaciones-leidas:${usuario}`, JSON.stringify(siguientes)) } catch { /* La lectura sigue disponible sin almacenamiento local. */ }
   }
-  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={nuevas ? `Notificaciones: ${nuevas} sin leer` : 'Notificaciones'} title="Notificaciones" className="relative size-9 rounded-lg text-muted-foreground"><Bell className="size-[18px]" />{nuevas > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{nuevas > 99 ? '99+' : nuevas}</span>}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-2"><DropdownMenuLabel>Solicitudes y resoluciones</DropdownMenuLabel><DropdownMenuSeparator />
-    {consulta.isError || accesos.isError ? <p role="alert" className="p-3 text-sm">No se pudieron consultar las notificaciones.</p> : consulta.isPending && accesos.data?.puedeVer ? <p className="p-3 text-sm">Consultando notificaciones...</p> : !items.length ? <p className="p-3 text-sm text-muted-foreground">No tienes notificaciones de aprobaciones.</p> : <div className="max-h-80 overflow-y-auto">{items.map(s => <DropdownMenuItem key={clave(s)} asChild className="items-start whitespace-normal py-3"><Link to={`/aprobaciones/${s.idSolicitud}`} onClick={() => marcar([s])}><span className="flex flex-col gap-1"><span className={leidas.includes(clave(s)) ? 'text-muted-foreground' : 'font-semibold'}>{s.estado === 'Pendiente' ? `Solicitud #${s.idSolicitud} pendiente de tu revision` : `Tu solicitud #${s.idSolicitud} ${ESTADOS[s.estado] ?? 'cambio de estado'}`}</span><span className="text-xs text-muted-foreground">{s.tipoObjetivo === 'SubProducto' ? 'Modelo comercial' : s.tipoObjetivo} {s.idObjetivo} · {new Date(s.fechaResolucion ?? s.fechaSolicitud).toLocaleString('es-EC')}</span></span></Link></DropdownMenuItem>)}</div>}
-    {items.length > 0 && <><DropdownMenuSeparator /><Button variant="ghost" className="w-full text-sm" onClick={() => marcar(items)}>Marcar como leidas</Button></>}<DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/aprobaciones">Ver todas las solicitudes</Link></DropdownMenuItem>
-    {(consulta.data?.total ?? 0) > items.length && <p className="px-2 py-1 text-xs text-muted-foreground">Se muestran las 50 notificaciones mas recientes.</p>}
+  return <DropdownMenu><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={nuevas ? t('Notificaciones: {v1} sin leer', { v1: nuevas }) : t('Notificaciones')} title={t('Notificaciones')} className="relative size-9 rounded-lg text-muted-foreground"><Bell className="size-[18px]" />{nuevas > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">{nuevas > 99 ? '99+' : nuevas}</span>}</Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="w-[min(24rem,calc(100vw-2rem))] p-2"><DropdownMenuLabel>{t('Solicitudes y resoluciones')}</DropdownMenuLabel><DropdownMenuSeparator />
+    {consulta.isError || accesos.isError ? <p role="alert" className="p-3 text-sm">{t('No se pudieron consultar las notificaciones.')}</p> : consulta.isPending && accesos.data?.puedeVer ? <p className="p-3 text-sm">{t('Consultando notificaciones...')}</p> : !items.length ? <p className="p-3 text-sm text-muted-foreground">{t('No tienes notificaciones de aprobaciones.')}</p> : <div className="max-h-80 overflow-y-auto">{items.map(s => <DropdownMenuItem key={clave(s)} asChild className="items-start whitespace-normal py-3"><Link to={`/aprobaciones/${s.idSolicitud}`} onClick={() => marcar([s])}><span className="flex flex-col gap-1"><span className={leidas.includes(clave(s)) ? 'text-muted-foreground' : 'font-semibold'}>{s.estado === 'Pendiente' ? t('Solicitud #{v1} pendiente de tu revision', { v1: s.idSolicitud }) : t('Tu solicitud #{v1} {v2}', { v1: s.idSolicitud, v2: localize(ESTADOS[s.estado] ?? 'cambio de estado') })}</span><span className="text-xs text-muted-foreground">{s.tipoObjetivo === 'SubProducto' ? t('Modelo comercial') : s.tipoObjetivo} {s.idObjetivo} · {new Date(s.fechaResolucion ?? s.fechaSolicitud).toLocaleString(LOCALES[language])}</span></span></Link></DropdownMenuItem>)}</div>}
+    {items.length > 0 && <><DropdownMenuSeparator /><Button variant="ghost" className="w-full text-sm" onClick={() => marcar(items)}>{t('Marcar como leidas')}</Button></>}<DropdownMenuSeparator /><DropdownMenuItem asChild><Link to="/aprobaciones">{t('Ver todas las solicitudes')}</Link></DropdownMenuItem>
+    {(consulta.data?.total ?? 0) > items.length && <p className="px-2 py-1 text-xs text-muted-foreground">{t('Se muestran las 50 notificaciones mas recientes.')}</p>}
   </DropdownMenuContent></DropdownMenu>
 }

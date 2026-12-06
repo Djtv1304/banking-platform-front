@@ -4,6 +4,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/shared/ui/button"
 import { XIcon } from "lucide-react"
+import { useLanguage, useTranslate } from "@/shared/i18n/use-translate"
 
 function Dialog({
   ...props
@@ -53,11 +54,14 @@ function DialogContent({
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
         data-slot="dialog-content"
+        lang={language}
         className={cn(
           "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
@@ -74,7 +78,7 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Cerrar</span>
+              <span className="sr-only">{t('Cerrar')}</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -101,6 +105,7 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const t = useTranslate()
   return (
     <div
       data-slot="dialog-footer"
@@ -113,7 +118,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Cerrar</Button>
+          <Button variant="outline">{t('Cerrar')}</Button>
         </DialogPrimitive.Close>
       )}
     </div>

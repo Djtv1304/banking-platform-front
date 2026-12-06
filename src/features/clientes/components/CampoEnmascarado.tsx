@@ -1,3 +1,4 @@
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { ShieldCheck } from 'lucide-react'
 
 import { Button, Input, Label } from '@/shared/ui'
@@ -23,24 +24,26 @@ interface CampoEnmascaradoProps {
  * tras verificar un código MFA. El valor completo vive solo en el estado de este componente.
  */
 export function CampoEnmascarado({ idCliente, campo, valor, etiqueta, formatear }: CampoEnmascaradoProps) {
+  const t = useTranslateKnown()
+  const etiquetaVisible = t(etiqueta)
   const puede = usePuedeVerSensible()
   const control = useRevelacion(idCliente, [campo])
   const { fase, datos } = control.estado
   const revelado = datos?.[campo]
-  const completo = fase !== 'visible' ? null : revelado ? formatear?.(revelado) ?? revelado : 'Sin dato registrado'
+  const completo = fase !== 'visible' ? null : revelado ? formatear?.(revelado) ?? revelado : t('Sin dato registrado')
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="break-all tabular-nums">{completo ?? valor}</span>
         {puede && fase === 'cerrado' && (
-          <Button type="button" size="sm" variant="outline" onClick={control.abrir} aria-label={`Mostrar valor completo de ${etiqueta}`}>
-            Mostrar valor completo
+          <Button type="button" size="sm" variant="outline" onClick={control.abrir} aria-label={t('Mostrar valor completo de {etiqueta}').replace('{etiqueta}', etiquetaVisible)}>
+            {t("Mostrar valor completo")}
           </Button>
         )}
         {fase === 'visible' && (
-          <Button type="button" size="sm" variant="outline" onClick={control.ocultar} aria-label={`Ocultar ${etiqueta}`}>
-            Ocultar
+          <Button type="button" size="sm" variant="outline" onClick={control.ocultar} aria-label={t('Ocultar {etiqueta}').replace('{etiqueta}', etiquetaVisible)}>
+            {t("Ocultar")}
           </Button>
         )}
       </div>
@@ -51,39 +54,42 @@ export function CampoEnmascarado({ idCliente, campo, valor, etiqueta, formatear 
 }
 
 export function AvisoOcultamiento() {
-  return <p className="text-xs font-normal text-muted-foreground">Se ocultará automáticamente en {OCULTAR_TRAS_MS / 1000} segundos.</p>
+  const t = useTranslateKnown()
+  return <p className="text-xs font-normal text-muted-foreground">{t('Se ocultará automáticamente en {segundos} segundos.').replace('{segundos}', String(OCULTAR_TRAS_MS / 1000))}</p>
 }
 
 /** Panel en línea (sin portal) para pedir el código de la app de autenticación */
 export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlRevelacion }) {
+  const t = useTranslateKnown()
+  const etiquetaVisible = t(etiqueta)
   const { fase, idDesafio, codigo, error } = control.estado
   if (fase === 'cerrado' || fase === 'visible') return null
   const verificando = fase === 'verificando'
 
   return (
-    <div role="group" aria-label={`Verificación para ver ${etiqueta}`}
+    <div role="group" aria-label={t('Verificación para ver {etiqueta}').replace('{etiqueta}', etiquetaVisible)}
       className="flex flex-col gap-3 rounded-xl border border-border bg-muted p-4 text-sm font-normal">
       <p className="flex items-start gap-2 text-foreground">
         <ShieldCheck aria-hidden className="mt-0.5 size-4 shrink-0" />
-        Para ver {etiqueta} completo escribe el código de 6 dígitos de tu app de autenticación. La consulta queda registrada a tu nombre.
+        {t('Para ver {etiqueta} completo escribe el código de 6 dígitos de tu app de autenticación. La consulta queda registrada a tu nombre.').replace('{etiqueta}', etiquetaVisible)}
       </p>
-      {fase === 'pidiendo' && <p role="status" className="text-muted-foreground">Preparando la verificación…</p>}
-      {error && <p role="alert" className="text-destructive">{error}</p>}
+      {fase === 'pidiendo' && <p role="status" className="text-muted-foreground">{t("Preparando la verificación…")}</p>}
+      {error && <p role="alert" className="text-destructive">{t(error)}</p>}
       {(fase === 'codigo' || verificando) && idDesafio && (
         <form className="flex flex-col gap-2" noValidate onSubmit={(event) => { event.preventDefault(); control.enviar() }}>
-          <Label htmlFor={id}>Código de verificación</Label>
+          <Label htmlFor={id}>{t("Código de verificación")}</Label>
           <Input id={id} inputMode="numeric" autoComplete="one-time-code" pattern="\d{6}" maxLength={6} className="max-w-40 tabular-nums"
             value={codigo} disabled={verificando} onChange={(event) => control.escribirCodigo(event.target.value)} />
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" size="sm" disabled={verificando || !codigoValido(codigo)}>{verificando ? 'Verificando…' : 'Ver valor completo'}</Button>
-            <Button type="button" size="sm" variant="outline" onClick={control.ocultar}>Cancelar</Button>
+            <Button type="submit" size="sm" disabled={verificando || !codigoValido(codigo)}>{verificando ? t('Verificando…') : t('Ver valor completo')}</Button>
+            <Button type="button" size="sm" variant="outline" onClick={control.ocultar}>{t("Cancelar")}</Button>
           </div>
         </form>
       )}
       {fase === 'codigo' && !idDesafio && (
         <div className="flex flex-wrap gap-2">
-          <Button type="button" size="sm" onClick={control.abrir}>Pedir un código nuevo</Button>
-          <Button type="button" size="sm" variant="outline" onClick={control.ocultar}>Cancelar</Button>
+          <Button type="button" size="sm" onClick={control.abrir}>{t("Pedir un código nuevo")}</Button>
+          <Button type="button" size="sm" variant="outline" onClick={control.ocultar}>{t("Cancelar")}</Button>
         </div>
       )}
     </div>

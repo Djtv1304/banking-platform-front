@@ -19,6 +19,7 @@ import {
   type DireccionesData,
   type DireccionesInput,
 } from '@/features/clientes/schemas/registro-cliente.schema'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 const MAX_DIRECCIONES = 1
 
@@ -31,6 +32,8 @@ interface DireccionesStepProps {
 }
 
 export function DireccionesStep({ form, onBack, onNext }: DireccionesStepProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const {
     control,
     handleSubmit,
@@ -54,8 +57,8 @@ export function DireccionesStep({ form, onBack, onNext }: DireccionesStepProps) 
   return (
     <form onSubmit={handleSubmit(onNext)} noValidate className="flex flex-col gap-10">
       <FormSection
-        title="Direcciones del cliente"
-        description="Registra la dirección principal. Las direcciones adicionales se gestionan desde la ficha del cliente después del alta."
+        title={t('Direcciones del cliente')}
+        description={t('Registra la dirección principal. Las direcciones adicionales se gestionan desde la ficha del cliente después del alta.')}
       >
         <ul className="flex flex-col gap-5">
           {fields.map((field, indice) => (
@@ -73,7 +76,7 @@ export function DireccionesStep({ form, onBack, onNext }: DireccionesStepProps) 
 
         {errorLista && (
           <p role="alert" className="text-sm text-destructive">
-            {errorLista}
+            {localize(errorLista)}
           </p>
         )}
 
@@ -84,12 +87,12 @@ export function DireccionesStep({ form, onBack, onNext }: DireccionesStepProps) 
             className="flex h-14 cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm font-semibold text-link transition-colors outline-none hover:border-primary/60 hover:bg-primary/5 focus-visible:ring-3 focus-visible:ring-ring/50"
           >
             <Plus className="size-4" />
-            Agregar otra dirección
+            {t('Agregar otra dirección')}
           </button>
         )}
       </FormSection>
 
-      <StepActions submitLabel="Continuar" onBack={onBack} />
+      <StepActions submitLabel={t('Continuar')} onBack={onBack} />
     </form>
   )
 }
@@ -103,6 +106,7 @@ interface DireccionCardProps {
 }
 
 function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal }: DireccionCardProps) {
+  const t = useTranslate()
   const {
     control,
     register,
@@ -138,11 +142,11 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           <span className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
             <MapPin className="size-5" />
           </span>
-          <h3 className="font-semibold text-heading">Dirección {indice + 1}</h3>
+          <h3 className="font-semibold text-heading">{t('Dirección') + ' '}{indice + 1}</h3>
           {esPrincipal && (
             <Badge className="h-6 gap-1 px-2.5">
               <Star className="fill-current" />
-              Principal
+              {t('Principal')}
             </Badge>
           )}
         </div>
@@ -151,7 +155,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           {!esPrincipal && (
             <Button type="button" variant="ghost" size="sm" onClick={onMarcarPrincipal} className="text-link">
               <Star />
-              Marcar como principal
+              {t('Marcar como principal')}
             </Button>
           )}
           {puedeQuitar && (
@@ -160,7 +164,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
               variant="ghost"
               size="icon-sm"
               onClick={onQuitar}
-              aria-label={`Quitar dirección ${indice + 1}`}
+              aria-label={t('Quitar dirección {v1}', { v1: indice + 1 })}
               className="text-muted-foreground hover:text-destructive"
             >
               <Trash2 />
@@ -174,14 +178,14 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           control={control}
           name={`${ruta}.tipoDireccion`}
           render={({ field, fieldState }) => (
-            <Field id={id('tipo')} label="Tipo de dirección" error={fieldState.error?.message}>
+            <Field id={id('tipo')} label={t('Tipo de dirección')} error={fieldState.error?.message}>
               <SelectField
                 id={id('tipo')}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
-                options={TIPOS_DIRECCION}
-                placeholder="Selecciona el tipo"
+                options={TIPOS_DIRECCION.map((option) => ({ ...option, label: t(option.label) }))}
+                placeholder={t('Selecciona el tipo')}
                 error={fieldState.error?.message}
               />
             </Field>
@@ -192,7 +196,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           control={control}
           name={`${ruta}.codigoPais`}
           render={({ field, fieldState }) => (
-            <Field id={id('pais')} label="País" error={fieldState.error?.message}>
+            <Field id={id('pais')} label={t('País')} error={fieldState.error?.message}>
               <SelectField
                 id={id('pais')}
                 value={paisDisponible ? field.value : ''}
@@ -203,7 +207,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
                 }}
                 onBlur={field.onBlur}
                 options={paises.map((pais) => ({ value: pais.codigoPais, label: pais.nombrePais }))}
-                placeholder={consultaPaises.isPending ? 'Cargando países…' : 'Selecciona el país'}
+                placeholder={t(consultaPaises.isPending ? 'Cargando países…' : 'Selecciona el país')}
                 disabled={!paises.length}
                 descriptionId={id('estado-paises')}
                 error={fieldState.error?.message}
@@ -217,7 +221,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           control={control}
           name={`${ruta}.provincia`}
           render={({ field, fieldState }) => (
-            <Field id={id('provincia')} label="Provincia" error={fieldState.error?.message}>
+            <Field id={id('provincia')} label={t('Provincia')} error={fieldState.error?.message}>
               <SelectField
                 id={id('provincia')}
                 value={field.value}
@@ -227,7 +231,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
                 }}
                 onBlur={field.onBlur}
                 options={provincias.map((nombre) => ({ value: nombre, label: nombre }))}
-                placeholder={paisDisponible ? 'Selecciona la provincia' : 'Primero elige el país'}
+                placeholder={t(paisDisponible ? 'Selecciona la provincia' : 'Primero elige el país')}
                 disabled={!provincias.length}
                 descriptionId={paisDisponible ? id('estado-ciudades') : undefined}
                 error={fieldState.error?.message}
@@ -243,14 +247,14 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           control={control}
           name={`${ruta}.idCiudad`}
           render={({ field, fieldState }) => (
-            <Field id={id('ciudad')} label="Ciudad" error={fieldState.error?.message}>
+            <Field id={id('ciudad')} label={t('Ciudad')} error={fieldState.error?.message}>
               <SelectField
                 id={id('ciudad')}
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
                 options={ciudadesDeProvincia.map((ciudad) => ({ value: String(ciudad.idCiudad), label: ciudad.nombre }))}
-                placeholder={provincia ? 'Selecciona la ciudad' : 'Primero elige la provincia'}
+                placeholder={t(provincia ? 'Selecciona la ciudad' : 'Primero elige la provincia')}
                 disabled={!ciudadesDeProvincia.length}
                 descriptionId={paisDisponible ? id('estado-ciudades') : undefined}
                 error={fieldState.error?.message}
@@ -261,7 +265,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
 
         <Field
           id={id('calle')}
-          label="Calle principal, número y secundaria"
+          label={t('Calle principal, número y secundaria')}
           error={error?.calleDireccion?.message}
           className="sm:col-span-2"
         >
@@ -277,20 +281,20 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
 
         <Field
           id={id('referencia')}
-          label="Referencia de ubicación"
+          label={t('Referencia de ubicación')}
           error={error?.referenciaUbicacion?.message}
           className="sm:col-span-2"
         >
           <Input
             id={id('referencia')}
-            placeholder="Frente al parque, edificio blanco de 3 pisos"
+            placeholder={t('Frente al parque, edificio blanco de 3 pisos')}
             className={fieldClassName}
             {...a11y(id('referencia'), error?.referenciaUbicacion?.message)}
             {...register(`${ruta}.referenciaUbicacion`)}
           />
         </Field>
 
-        <Field id={id('sector')} label="Sector o barrio" optional error={error?.sector?.message}>
+        <Field id={id('sector')} label={t('Sector o barrio')} optional error={error?.sector?.message}>
           <Input
             id={id('sector')}
             placeholder="La Mariscal"
@@ -300,7 +304,7 @@ function DireccionCard({ form, indice, puedeQuitar, onQuitar, onMarcarPrincipal 
           />
         </Field>
 
-        <Field id={id('postal')} label="Código postal" optional error={error?.codigoPostal?.message}>
+        <Field id={id('postal')} label={t('Código postal')} optional error={error?.codigoPostal?.message}>
           <Input
             id={id('postal')}
             inputMode="numeric"

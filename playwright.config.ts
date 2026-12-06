@@ -6,6 +6,7 @@ const backendRoot = process.env.BANKING_BACKEND_ROOT ?? fileURLToPath(new URL('.
 const python = process.env.BANKING_BACKEND_PYTHON ?? path.join(backendRoot, process.platform === 'win32' ? '.venv/Scripts/python.exe' : '.venv/bin/python')
 
 const simulado = process.env.E010_SIMULADO === '1'
+const idiomaSimulado = process.env.E2E_IDIOMA_SIMULADO === '1'
 const usuariosSimulados = process.env.E104_SIMULADO === '1'
 const situacionSimulada = process.env.E902_SIMULADO === '1'
 const cuentasSimuladas = process.env.E602_SIMULADO === '1'
@@ -14,12 +15,12 @@ const empresasSimuladas = process.env.E539_SIMULADO === '1'
 const soloFrontend = empresasSimuladas || archivosSimulados || usuariosSimulados || situacionSimulada || cuentasSimuladas
 const reglasSimuladas = process.env.E403_SIMULADO === '1'
 const tarjetasSimuladas = process.env.E610_SIMULADO === '1'
-const baseURL = tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : empresasSimuladas || archivosSimulados || usuariosSimulados || cuentasSimuladas ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
+const baseURL = idiomaSimulado ? 'https://enquo-idioma.test' : tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : empresasSimuladas || archivosSimulados || usuariosSimulados || cuentasSimuladas ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
-  testIgnore: empresasSimuladas || archivosSimulados || cuentasSimuladas || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts', '**/clientes-archivos.spec.ts', '**/clientes-empresa.spec.ts'],
+  testMatch: idiomaSimulado ? '**/preferencia-idioma.spec.ts' : empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testIgnore: idiomaSimulado || empresasSimuladas || archivosSimulados || cuentasSimuladas || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts', '**/clientes-archivos.spec.ts', '**/clientes-empresa.spec.ts', '**/preferencia-idioma.spec.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,
@@ -28,7 +29,7 @@ export default defineConfig({
     baseURL, channel: 'chrome', headless: true, trace: 'retain-on-failure',
     launchOptions: process.env.E104_VISUAL === '1' ? { slowMo: 1_000 } : undefined,
   },
-  webServer: tarjetasSimuladas ? {
+  webServer: idiomaSimulado ? undefined : tarjetasSimuladas ? {
     command: 'npm run dev -- --host 127.0.0.1 --port 5181 --strictPort',
     url: baseURL,
     reuseExistingServer: false,

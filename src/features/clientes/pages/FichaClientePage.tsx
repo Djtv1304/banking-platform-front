@@ -1,11 +1,14 @@
+import { TranslationScope } from '@/shared/i18n/translation-scope'
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { SituacionFinanciera } from '@/features/credito/SituacionFinanciera'
 import { DocumentosCliente } from '@/features/clientes/components/DocumentosCliente'
 import { useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Tabs } from 'radix-ui'
-import { ArrowLeft, CircleAlert, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
+import { ArrowLeft, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
 
 import { ApiError } from '@/shared/api'
+import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { ArchivosCliente } from '@/features/clientes/components/ArchivosCliente'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
@@ -51,6 +54,7 @@ const ROLES_HABILITACION = ['ASESOR', 'SUPERVISOR', 'AUDITOR', 'ADMIN']
 const ROLES_BURO = ['ASESOR', 'ADMIN']
 
 export function FichaClientePage() {
+  const t = useTranslateKnown()
   const { idCliente } = useParams()
   const id = parsearIdCliente(idCliente)
   const roles = useAuthStore((estado) => estado.user?.roles)
@@ -73,7 +77,7 @@ export function FichaClientePage() {
       <Button asChild variant="outline" className="h-10 rounded-xl px-4">
         <Link to={acceso.consulta ? '/clientes-busqueda' : '/'}>
           <ArrowLeft />
-          {acceso.consulta ? 'Volver a la búsqueda' : 'Volver al inicio'}
+          {t(acceso.consulta ? 'Volver a la búsqueda' : 'Volver al inicio')}
         </Link>
       </Button>
 
@@ -81,24 +85,13 @@ export function FichaClientePage() {
         {noExiste ? (
           <ClienteNoEncontrado />
         ) : !acceso.consulta ? (
-          (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">Historial del cliente #{id}</h1>{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={`cliente #${id}`} />}</div> : <p role="alert">No tienes permiso para consultar este cliente.</p>
+          (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">{t('Historial del cliente #{id}').replace('{id}', String(id))}</h1><TranslationScope.Provider value="es"><div lang="es">{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={`cliente #${id}`} />}</div></TranslationScope.Provider></div> : <p role="alert">{t("No tienes permiso para consultar este cliente.")}</p>
         ) : consulta.isError ? (
-          <div
-            role="alert"
-            className="flex flex-col items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-sm sm:flex-row sm:items-center"
-          >
-            <p className="flex flex-1 items-center gap-2 text-destructive">
-              <CircleAlert className="size-4 shrink-0" />
-              {consulta.error.message}
-            </p>
-            <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>
-              Reintentar
-            </Button>
-          </div>
+          <ErrorCliente error={consulta.error} reintentar={() => void consulta.refetch()} />
         ) : consulta.isPending ? (
           <p role="status" className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
             <LoaderCircle className="size-5 animate-spin" />
-            Cargando la ficha del cliente…
+            {t("Cargando la ficha del cliente…")}
           </p>
         ) : (
           <Ficha key={consulta.data.idCliente} cliente={consulta.data} editarFirmantes={acceso.edicion} />
@@ -109,21 +102,24 @@ export function FichaClientePage() {
 }
 
 function ClienteNoEncontrado() {
+  const t = useTranslateKnown()
   return (
     <div
       role="alert"
       className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-12 text-center"
     >
       <UserRoundX className="size-8 text-muted-foreground" />
-      <p className="font-semibold text-heading">No existe un cliente con ese ID</p>
+      <p className="font-semibold text-heading">{t("No existe un cliente con ese ID")}</p>
+      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}</p>
       <Link to="/clientes-busqueda" className="text-sm font-semibold text-link underline-offset-4 hover:underline">
-        Buscar otro cliente
+        {t('Buscar otro cliente')}
       </Link>
     </div>
   )
 }
 
 function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes: boolean }) {
+  const t = useTranslateKnown()
   const ubicacion = useLocation()
   const navegar = useNavigate()
   const permisos = usePermisos()
@@ -160,17 +156,17 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     </Button>
   )
   const secciones = [
-    { id: 'ficha-identidad', titulo: 'Identidad' },
-    ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: 'Documentos' }] : []),
-    { id: 'ficha-contacto', titulo: 'Contacto' },
-    ...(verBuro ? [{ id: 'ficha-buro', titulo: 'Buró de crédito' }] : []),
-    ...(verBuro ? [{ id: 'ficha-solicitudes', titulo: 'Solicitudes de crédito' }] : []),
-    ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: 'Relacionados' }] : []),
-    ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: 'Direcciones' }] : []),
-    ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: 'Archivos' }] : []),
-    ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: 'Riesgo' }] : []),
-    ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: 'Situación financiera' }] : []),
-    ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: 'Productos' }] : []),
+    { id: 'ficha-identidad', titulo: t('Identidad') },
+    ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: t('Documentos') }] : []),
+    { id: 'ficha-contacto', titulo: t('Contacto') },
+    ...(verBuro ? [{ id: 'ficha-buro', titulo: t('Buró de crédito') }] : []),
+    ...(verBuro ? [{ id: 'ficha-solicitudes', titulo: t('Solicitudes de crédito') }] : []),
+    ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
+    ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
+    ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: t('Archivos') }] : []),
+    ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: t('Riesgo') }] : []),
+    ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: t('Situación financiera') }] : []),
+    ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: t('Productos') }] : []),
   ]
   const pedida = ubicacion.hash.slice(1)
   const seleccionada = secciones.some(({ id }) => id === pedida) ? pedida : 'ficha-identidad'
@@ -180,7 +176,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       <GestionCliente key={id} cliente={cliente} ref={acciones}>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1 className="text-3xl leading-tight font-bold tracking-tight break-words text-heading sm:text-[40px]">{nombreVisible(cliente)}</h1>
-          <Badge variant={varianteEstado(cliente.estado)}>{cliente.estado}</Badge>
+          <Badge variant={varianteEstado(cliente.estado)}>{t(cliente.estado)}</Badge>
         </div>
       </GestionCliente>
 
@@ -189,7 +185,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           { pathname: ubicacion.pathname, search: ubicacion.search, hash: `#${valor}` },
           { replace: true, preventScrollReset: true },
         )}>
-      <Tabs.List aria-label="Secciones de la ficha" className="flex gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-muted/35 px-3 pt-2">
+      <Tabs.List aria-label={t('Secciones de la ficha')} className="flex gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-muted/35 px-3 pt-2">
         {secciones.map((seccion) => (
           <Tabs.Trigger key={seccion.id} value={seccion.id}
             className="min-h-11 shrink-0 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-heading focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:bg-card data-[state=active]:text-heading">
@@ -198,73 +194,73 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         ))}
       </Tabs.List>
 
-      <Seccion id="ficha-identidad" titulo="Identidad" conservar={false}>
+      <Seccion id="ficha-identidad" titulo={t("Identidad")} conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
-          <Dato etiqueta={`Documento (${TIPO_DOCUMENTO_LABEL[cliente.tipoDocumento] ?? cliente.tipoDocumento})`}>
-            <CampoEnmascarado idCliente={id} campo="identificacion" valor={cliente.identificacion} etiqueta="el documento" />
+          <Dato etiqueta={t('Documento ({tipo})').replace('{tipo}', t(TIPO_DOCUMENTO_LABEL[cliente.tipoDocumento] ?? cliente.tipoDocumento))}>
+            <CampoEnmascarado idCliente={id} campo="identificacion" valor={cliente.identificacion} etiqueta={t("el documento")} />
           </Dato>
-          <Dato etiqueta="Tipo de cliente">{TIPO_CLIENTE_LABEL[cliente.tipoCliente]}</Dato>
+          <Dato etiqueta={t("Tipo de cliente")}>{t(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</Dato>
           {cliente.tipoCliente === 'Natural' ? (
-            <Dato etiqueta="Fecha de nacimiento">
+            <Dato etiqueta={t("Fecha de nacimiento")}>
               {cliente.fechaNacimientoEnmascarada
-                ? <CampoEnmascarado idCliente={id} campo="fechaNacimiento" valor={cliente.fechaNacimientoEnmascarada} etiqueta="la fecha de nacimiento" formatear={formatearFecha} />
-                : 'Sin fecha registrada'}
+                ? <CampoEnmascarado idCliente={id} campo="fechaNacimiento" valor={cliente.fechaNacimientoEnmascarada} etiqueta={t("la fecha de nacimiento")} formatear={formatearFecha} />
+                : t('Sin fecha registrada')}
             </Dato>
           ) : (
-            <Dato etiqueta="Fecha de constitución">{cliente.fechaConstitucion ? formatearFecha(cliente.fechaConstitucion) : 'Fecha de constitución por verificar'}</Dato>
+            <Dato etiqueta={t("Fecha de constitución")}>{cliente.fechaConstitucion ? formatearFecha(cliente.fechaConstitucion) : t('Fecha de constitución por verificar')}</Dato>
           )}
-          <Dato etiqueta="Fecha de registro">{formatearFecha(cliente.fechaRegistro)}</Dato>
-          <Dato etiqueta="Agencia de registro">
-            {cliente.idAgenciaRegistro ? `${cliente.idAgenciaRegistro}${agencia ? ` · ${agencia.nombre}` : ''}` : 'Sin agencia registrada'}
+          <Dato etiqueta={t("Fecha de registro")}>{formatearFecha(cliente.fechaRegistro)}</Dato>
+          <Dato etiqueta={t("Agencia de registro")}>
+            {cliente.idAgenciaRegistro ? `${cliente.idAgenciaRegistro}${agencia ? ` · ${agencia.nombre}` : ''}` : t('Sin agencia registrada')}
           </Dato>
         </dl>
-        {botonEditar('Editar datos de identidad')}
+        {botonEditar(t('Editar datos de identidad'))}
       </Seccion>
 
       {verDocumentos && (
-        <Seccion id="ficha-documentos" titulo="Documentos">
+        <Seccion id="ficha-documentos" titulo={t("Documentos")}>
           <DocumentosCliente key={id} idCliente={id} editar={editarDocumentos && cliente.estado !== 'Eliminado'} />
         </Seccion>
       )}
 
-      <Seccion id="ficha-contacto" titulo="Contacto" conservar={false}>
+      <Seccion id="ficha-contacto" titulo={t("Contacto")} conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
           {!permitidos.correos && cliente.email && (
-            <Dato etiqueta="Correo electrónico">
-              <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta="el correo" />
+            <Dato etiqueta={t("Correo electrónico")}>
+              <CampoEnmascarado idCliente={id} campo="email" valor={cliente.email} etiqueta={t("el correo")} />
             </Dato>
           )}
-          <Dato etiqueta="Celular">
-            <CampoEnmascarado idCliente={id} campo="telefonoCelular" valor={cliente.telefonoCelular} etiqueta="el celular" />
+          <Dato etiqueta={t("Celular")}>
+            <CampoEnmascarado idCliente={id} campo="telefonoCelular" valor={cliente.telefonoCelular} etiqueta={t("el celular")} />
           </Dato>
           {cliente.telefonoConvencional && (
-            <Dato etiqueta="Teléfono convencional">
-              <CampoEnmascarado idCliente={id} campo="telefonoConvencional" valor={cliente.telefonoConvencional} etiqueta="el teléfono convencional" />
+            <Dato etiqueta={t("Teléfono convencional")}>
+              <CampoEnmascarado idCliente={id} campo="telefonoConvencional" valor={cliente.telefonoConvencional} etiqueta={t("el teléfono convencional")} />
             </Dato>
           )}
         </dl>
         {!permitidos.correos && contactoTutor && <div className="grid gap-1 rounded-xl border border-border bg-field px-4 py-3">
-          <p className="text-sm text-muted-foreground">Correo de contacto</p>
+          <p className="text-sm text-muted-foreground">{t("Correo de contacto")}</p>
           {contactoTutor}
         </div>}
-        {botonEditar('Editar teléfonos y correo principal')}
+        {botonEditar(t('Editar teléfonos y correo principal'))}
         {permitidos.correos && <CorreosCliente key={id} cliente={cliente} puedeGestionar={permitidos.gestionarCorreos}
           contactoTutor={contactoTutor} />}
       </Seccion>
 
       {verBuro && (
-        <Seccion id="ficha-buro" titulo="Buró de crédito" conservar={false}>
+        <Seccion id="ficha-buro" titulo={t("Buró de crédito")} conservar={false}>
           {seleccionada === 'ficha-buro' && <BuroCredito idCliente={id} />}
         </Seccion>
       )}
       {verBuro && (
-        <Seccion id="ficha-solicitudes" titulo="Solicitudes de crédito" conservar={false}>
+        <Seccion id="ficha-solicitudes" titulo={t("Solicitudes de crédito")} conservar={false}>
           {seleccionada === 'ficha-solicitudes' && <SolicitudesCredito idCliente={id} />}
         </Seccion>
       )}
 
       {verDirecciones && (
-        <Seccion id="ficha-direcciones" titulo="Direcciones">
+        <Seccion id="ficha-direcciones" titulo={t("Direcciones")}>
           <GestionDirecciones
             idCliente={id}
             soloLectura={!gestion || cliente.estado === 'Eliminado'}
@@ -272,7 +268,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         </Seccion>
       )}
 
-      {fichaCompleta && <Seccion id="ficha-relacionados" titulo="Relacionados">
+      {fichaCompleta && <Seccion id="ficha-relacionados" titulo={t("Relacionados")}>
         {cliente.tipoCliente === 'Natural' && <TutorCliente
           key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)} sinCorreoPropio={cliente.email === null}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
@@ -288,20 +284,20 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       </Seccion>}
 
       {verSituacion && (
-        <Seccion id="ficha-situacion-financiera" titulo="Situación financiera" conservar={false}>
+        <Seccion id="ficha-situacion-financiera" titulo={t("Situación financiera")} conservar={false}>
           <SituacionFinanciera key={id} id={id} editable={editarSituacion} />
         </Seccion>
       )}
 
       {mostrarArchivos && (
-        <Seccion id="ficha-archivos" titulo="Archivos">
+        <Seccion id="ficha-archivos" titulo={t("Archivos")}>
           <ArchivosCliente key={`${id}-${verArchivos}-${subirArchivos}`} idCliente={id}
             puedeVer={verArchivos} puedeSubir={subirArchivos} />
         </Seccion>
       )}
 
       {verHabilitacion && (
-        <Seccion id="ficha-productos" titulo="Productos">
+        <Seccion id="ficha-productos" titulo={t("Productos")}>
           <IndicadorHabilitacion idCliente={id} />
         </Seccion>
       )}
@@ -313,11 +309,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones'].includes(id)
+
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}
       className="flex min-w-0 flex-col gap-5 p-5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=inactive]:hidden sm:p-6">
       {titulo && <h2 className="text-lg font-semibold text-heading">{titulo}</h2>}
-      {children}
+      {espanol ? <TranslationScope.Provider value="es"><div lang="es" className="flex flex-col gap-5">{children}</div></TranslationScope.Provider> : children}
     </Tabs.Content>
   )
 }

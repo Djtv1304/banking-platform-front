@@ -1,6 +1,7 @@
 import { Lock } from 'lucide-react'
 
 import { IllustrationCard } from '@/features/auth/components/promo-slider/illustrations/IllustrationCard'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 const CODE = ['4', '8', '2', '9', '1', '6']
 const SECONDS_LEFT = 24
@@ -9,6 +10,7 @@ const RING_RADIUS = 15
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS
 
 export function SecurityCodeIllustration() {
+  const t = useTranslate()
   return (
     <div className="relative pb-5">
       <IllustrationCard className="pb-7">
@@ -17,8 +19,8 @@ export function SecurityCodeIllustration() {
             <Lock className="size-4 text-brand-amber" />
           </span>
           <span className="flex-1">
-            <span className="block text-sm font-semibold">Código de seguridad</span>
-            <span className="block text-xs text-brand-slate">Autenticador</span>
+            <span className="block text-sm font-semibold">{t('Código de seguridad')}</span>
+            <span className="block text-xs text-brand-slate">{t('Autenticador')}</span>
           </span>
           <span className="relative flex size-9 items-center justify-center">
             <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90">
@@ -51,12 +53,12 @@ export function SecurityCodeIllustration() {
         </div>
 
         <p className="mt-4 text-xs leading-relaxed text-brand-slate">
-          Úsalo para confirmar tu ingreso. Cambia cada 60 segundos.
+          {t('Úsalo para confirmar tu ingreso. Cambia cada 60 segundos.')}
         </p>
       </IllustrationCard>
 
       <span className="absolute bottom-0 left-[6%] rounded-full bg-brand-navy px-4 py-2 text-xs font-medium text-white shadow-lg shadow-black/25">
-        Ingreso solicitado · Chrome en Windows
+        {t('Ingreso solicitado · Chrome en Windows')}
       </span>
     </div>
   )

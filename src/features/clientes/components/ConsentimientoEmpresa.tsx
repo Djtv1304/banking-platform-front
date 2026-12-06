@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { Button, FechaInput, Input } from '@/shared/ui'
 import { fieldClassName } from '@/features/clientes/components/form-fields'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 type Respaldo = { tipo: string; referencia: string }
 type Representante = {
@@ -24,6 +25,8 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false }: {
   volver: () => void;
   cambio?: boolean;
 }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const [persona, elegir] = useState<PersonaRelacionada | null>(null)
   const [filas, setFilas] = useState<Fila[]>([])
   const [error, setError] = useState('')
@@ -63,43 +66,43 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false }: {
   }
 
   return <form className="grid gap-5 [&_label:has(input:not([type=checkbox]))]:flex [&_label:has(input:not([type=checkbox]))]:flex-col [&_label:has(input:not([type=checkbox]))]:gap-2 [&_label]:text-[15px] [&_label]:font-semibold [&_label]:text-heading [&_input:not([type=checkbox])]:h-[52px] [&_input:not([type=checkbox])]:rounded-xl [&_input:not([type=checkbox])]:border-border [&_input:not([type=checkbox])]:bg-field [&_input:not([type=checkbox])]:px-4 [&_input:not([type=checkbox])]:text-base" onSubmit={e => void confirmar(e)}>
-    <h2 className="text-xl font-semibold">Representación y consentimiento</h2>
-    <p className="text-sm text-muted-foreground">Completa los campos obligatorios. En el alta, registra al menos el mínimo de firmas y todas las firmas obligatorias.</p>
-    {!cambio && <FechaInput id="empresa-constitucion" label="Fecha de constitución" value={constitucion} onChange={setConstitucion} onBlur={() => {}} required inputClassName={fieldClassName} />}
-    <FechaInput id="empresa-vigencia" label="Inicio de vigencia de la regla" value={vigencia} onChange={setVigencia} onBlur={() => {}} required inputClassName={fieldClassName} />
-    <label>Mínimo de firmantes <Input name="minimo" type="number" min={1} max={filas.length || 1} defaultValue={1} required /></label>
-    {!cambio && <label>Versión del consentimiento <Input name="version" maxLength={80} required /></label>}
-    <SelectorPersona titular={0} elegir={elegir} etiqueta="Representante" />
+    <h2 className="text-xl font-semibold">{t('Representación y consentimiento')}</h2>
+    <p className="text-sm text-muted-foreground">{t('Completa los campos obligatorios. En el alta, registra al menos el mínimo de firmas y todas las firmas obligatorias.')}</p>
+    {!cambio && <FechaInput id="empresa-constitucion" label={t('Fecha de constitución')} value={constitucion} onChange={setConstitucion} onBlur={() => {}} required inputClassName={fieldClassName} />}
+    <FechaInput id="empresa-vigencia" label={t('Inicio de vigencia de la regla')} value={vigencia} onChange={setVigencia} onBlur={() => {}} required inputClassName={fieldClassName} />
+    <label>{t('Mínimo de firmantes') + ' '}<Input name="minimo" type="number" min={1} max={filas.length || 1} defaultValue={1} required /></label>
+    {!cambio && <label>{t('Versión del consentimiento') + ' '}<Input name="version" maxLength={80} required /></label>}
+    <SelectorPersona titular={0} elegir={elegir} etiqueta={t('Representante')} />
     <Button type="button" variant="outline" className="w-full sm:w-auto sm:justify-self-start" disabled={!persona || filas.some(f => f.persona.id === persona.id)}
       onClick={() => {
         if (persona) setFilas([...filas, { persona, obligatoria: false, fechaFirma: '', respaldoFirma: '',
           datos: { idCliente: persona.id, cargo: '', fechaNombramiento: '', respaldo: { tipo: 'Nombramiento', referencia: '' } },
         }])
-      }}>Agregar representante</Button>
+      }}>{t('Agregar representante')}</Button>
     {filas.map(fila => {
       const id = fila.persona.id
       const datos = fila.datos
       return <fieldset key={id} className="grid gap-3 rounded-xl border p-4">
         <legend>{fila.persona.nombre}</legend>
-        <label>Cargo <Input required maxLength={80} value={datos.cargo} onChange={e => actualizar(id, { datos: { ...datos, cargo: e.target.value } })} /></label>
-        <FechaInput id={`empresa-nombramiento-${id}`} label="Fecha de nombramiento" value={datos.fechaNombramiento} onChange={fecha => actualizar(id, { datos: { ...datos, fechaNombramiento: fecha } })} onBlur={() => {}} required inputClassName={fieldClassName} />
-        <label>Referencia del nombramiento <Input required maxLength={250} value={datos.respaldo.referencia} onChange={e => actualizar(id, { datos: { ...datos, respaldo: { ...datos.respaldo, referencia: e.target.value } } })} /></label>
-        <FechaInput id={`empresa-fin-${id}`} label="Fin del período (opcional)" value={datos.finPeriodo ?? ''} onChange={fecha => actualizar(id, { datos: { ...datos, finPeriodo: fecha || undefined } })} onBlur={() => {}} inputClassName={fieldClassName} />
-        <label>Referencia de continuidad (opcional) <Input maxLength={250} value={datos.respaldoContinuidad?.referencia ?? ''} onChange={e => actualizar(id, {
+        <label>{t('Cargo') + ' '}<Input required maxLength={80} value={datos.cargo} onChange={e => actualizar(id, { datos: { ...datos, cargo: e.target.value } })} /></label>
+        <FechaInput id={`empresa-nombramiento-${id}`} label={t('Fecha de nombramiento')} value={datos.fechaNombramiento} onChange={fecha => actualizar(id, { datos: { ...datos, fechaNombramiento: fecha } })} onBlur={() => {}} required inputClassName={fieldClassName} />
+        <label>{t('Referencia del nombramiento') + ' '}<Input required maxLength={250} value={datos.respaldo.referencia} onChange={e => actualizar(id, { datos: { ...datos, respaldo: { ...datos.respaldo, referencia: e.target.value } } })} /></label>
+        <FechaInput id={`empresa-fin-${id}`} label={t('Fin del período (opcional)')} value={datos.finPeriodo ?? ''} onChange={fecha => actualizar(id, { datos: { ...datos, finPeriodo: fecha || undefined } })} onBlur={() => {}} inputClassName={fieldClassName} />
+        <label>{t('Referencia de continuidad (opcional)') + ' '}<Input maxLength={250} value={datos.respaldoContinuidad?.referencia ?? ''} onChange={e => actualizar(id, {
           datos: { ...datos, respaldoContinuidad: e.target.value.trim() ? { tipo: 'Continuidad', referencia: e.target.value } : undefined },
         })} /></label>
-        <label className="flex items-center gap-2"><input type="checkbox" checked={fila.obligatoria} onChange={e => actualizar(id, { obligatoria: e.target.checked })} /> Firma obligatoria (opcional)</label>
+        <label className="flex items-center gap-2"><input type="checkbox" checked={fila.obligatoria} onChange={e => actualizar(id, { obligatoria: e.target.checked })} />{' ' + t('Firma obligatoria (opcional)')}</label>
         {!cambio && <>
-          <FechaInput id={`empresa-firma-${id}`} label="Fecha de firma" value={fila.fechaFirma} onChange={fecha => actualizar(id, { fechaFirma: fecha })} onBlur={() => {}} inputClassName={fieldClassName} />
-          <label>Referencia del consentimiento firmado <Input maxLength={250} value={fila.respaldoFirma} onChange={e => actualizar(id, { respaldoFirma: e.target.value })} /></label>
+          <FechaInput id={`empresa-firma-${id}`} label={t('Fecha de firma')} value={fila.fechaFirma} onChange={fecha => actualizar(id, { fechaFirma: fecha })} onBlur={() => {}} inputClassName={fieldClassName} />
+          <label>{t('Referencia del consentimiento firmado') + ' '}<Input maxLength={250} value={fila.respaldoFirma} onChange={e => actualizar(id, { respaldoFirma: e.target.value })} /></label>
         </>}
-        <Button type="button" variant="outline" className="w-full sm:w-auto sm:justify-self-start" onClick={() => setFilas(actual => actual.filter(f => f.persona.id !== id))}>Quitar representante</Button>
+        <Button type="button" variant="outline" className="w-full sm:w-auto sm:justify-self-start" onClick={() => setFilas(actual => actual.filter(f => f.persona.id !== id))}>{t('Quitar representante')}</Button>
       </fieldset>
     })}
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert">{localize(error)}</p>}
     <div className="flex flex-wrap gap-3">
-      <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={volver}>{cambio ? 'Cancelar' : 'Volver'}</Button>
-      <Button type="submit" className="w-full sm:w-auto">{cambio ? 'Confirmar cambio de representación' : 'Registrar empresa'}</Button>
+      <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={volver}>{t(cambio ? 'Cancelar' : 'Volver')}</Button>
+      <Button type="submit" className="w-full sm:w-auto">{cambio ? t('Confirmar cambio de representación') : t('Registrar empresa')}</Button>
     </div>
   </form>
 }

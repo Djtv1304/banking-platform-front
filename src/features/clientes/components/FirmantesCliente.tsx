@@ -7,13 +7,14 @@ import { formatearFecha, nombreVisible } from '@/features/clientes/lib/consulta'
 import { agregarFirmante, finalizarFirmante, listarFirmantes, type Firmante } from '@/features/clientes/api/firmantes'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 type Edicion = 'alta' | Firmante
 export type PersonaRelacionada = { id: number; nombre: string }
 
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 
-export function SelectorPersona({ titular, elegir, etiqueta = 'Persona firmante' }: {
+export function SelectorPersona({ titular, elegir, etiqueta }: {
   titular: number
   elegir: (persona: PersonaRelacionada | null) => void
   etiqueta?: string
@@ -25,24 +26,25 @@ export function SelectorPersona({ titular, elegir, etiqueta = 'Persona firmante'
     const timer = setTimeout(() => setNombre(texto.trim()), 300)
     return () => clearTimeout(timer)
   }, [texto])
+  const t = useTranslate()
   const consulta = useBuscarClientes(nombre.length >= 3 ? { nombre, tipoCliente: 'Natural', estado: 'Activo' } : null)
   const mostrar = nombre.length >= 3 && texto.trim() === nombre && !consulta.isPlaceholderData
   const personas = consulta.data?.items.filter(p => p.idCliente !== titular) ?? []
   return <div className="grid gap-4">
-    <Field id={campo} label="Buscar persona por nombre">
+    <Field id={campo} label={t('Buscar persona por nombre')}>
       <Input id={campo} className={fieldClassName} value={texto} maxLength={100}
-        onChange={e => { setTexto(e.target.value); elegir(null) }} placeholder="Al menos tres caracteres" />
+        onChange={e => { setTexto(e.target.value); elegir(null) }} placeholder={t('Al menos tres caracteres')} />
     </Field>
-    {mostrar && consulta.isPending && <p role="status">Buscando personas…</p>}
-    {mostrar && consulta.isError && <p role="alert">No se pudo buscar. <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>Reintentar</Button></p>}
-    {mostrar && consulta.isSuccess && (personas.length ? <Field id={`${campo}-resultado`} label={etiqueta}>
+    {mostrar && consulta.isPending && <p role="status">{t('Buscando personas…')}</p>}
+    {mostrar && consulta.isError && <p role="alert">{t('No se pudo buscar.')} <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p>}
+    {mostrar && consulta.isSuccess && (personas.length ? <Field id={`${campo}-resultado`} label={etiqueta ?? t('Persona firmante')}>
       <select id={`${campo}-resultado`} defaultValue="" key={nombre} className={`${fieldClassName} w-full border dark:scheme-dark`} onChange={e => {
         const persona = personas.find(p => p.idCliente === Number(e.target.value))
         elegir(persona ? { id: persona.idCliente, nombre: nombreVisible(persona) } : null)
       }}>
-        <option value="" disabled hidden>Selecciona una persona</option>
+        <option value="" disabled hidden>{t('Selecciona una persona')}</option>
         {personas.map(p => <option key={p.idCliente} value={p.idCliente}>{nombreVisible(p)} · {p.identificacion}</option>)}
-      </select></Field> : <p>Sin coincidencias.</p>)}
+      </select></Field> : <p>{t('Sin coincidencias.')}</p>)}
   </div>
 }
 

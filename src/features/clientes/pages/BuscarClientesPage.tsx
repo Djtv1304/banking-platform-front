@@ -1,8 +1,11 @@
 import { Link } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, CircleAlert, Download, Info, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Info, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { Badge, Button, Input } from '@/shared/ui'
 import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
@@ -39,6 +42,9 @@ const selectClassName = cn(
 type FiltroTexto = (typeof FILTROS_TEXTO)[number]
 
 export function BuscarClientesPage() {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const language = useLanguage()
   const { filtros, busqueda, cambiar, limpiar, buscar, irAPagina, iniciarComposicion, terminarComposicion } = useFiltrosClientes()
   const aplicada = armarBusqueda(busqueda.filtros, busqueda.page)
   const borrador = armarBusqueda(filtros, 1)
@@ -62,9 +68,9 @@ export function BuscarClientesPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Consultar clientes</h1>
+      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Consultar clientes")}</h1>
       <p className="mt-2 text-base text-muted-foreground">
-        Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.
+        {t("Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
       </p>
 
       <form
@@ -77,44 +83,44 @@ export function BuscarClientesPage() {
         }}
         noValidate
         role="search"
-        aria-label="Filtros de clientes"
+        aria-label={t("Filtros de clientes")}
         className="mt-8 grid gap-5 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-3"
       >
-        <Field id="clientes-identificacion" label="Documento exacto">
-          <Input id="clientes-identificacion" autoComplete="off" maxLength={13} placeholder="Cédula, RUC o pasaporte"
+        <Field id="clientes-identificacion" label={t("Documento exacto")}>
+          <Input id="clientes-identificacion" autoComplete="off" maxLength={13} placeholder={t("Cédula, RUC o pasaporte")}
             className={fieldClassName} {...texto('identificacion')} />
         </Field>
 
-        <Field id="clientes-nombre" label="Nombre o razón social">
+        <Field id="clientes-nombre" label={t("Nombre o razón social")}>
           <div className="relative">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
             <Input id="clientes-nombre" type="search" autoComplete="off" maxLength={NOMBRE_MAX}
-              placeholder="Al menos 3 letras del inicio de un nombre o apellido" className={cn(fieldClassName, 'pl-12')}
+              placeholder={t("Al menos 3 letras del inicio de un nombre o apellido")} className={cn(fieldClassName, 'pl-12')}
               aria-describedby="clientes-busqueda-ayuda" {...texto('nombre')} />
           </div>
         </Field>
 
-        <Field id="clientes-email" label="Correo exacto">
+        <Field id="clientes-email" label={t("Correo exacto")}>
           <Input id="clientes-email" type="email" autoComplete="off" maxLength={150} placeholder="correo@dominio.ec"
             className={fieldClassName} {...texto('email')} />
         </Field>
 
-        <Field id="clientes-estado" label="Estado">
+        <Field id="clientes-estado" label={t("Estado")}>
           <select id="clientes-estado" className={selectClassName} value={filtros.estado}
             onChange={(event) => cambiar('estado', ESTADOS_CLIENTE.find((estado) => estado === event.target.value) ?? '')}>
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {ESTADOS_CLIENTE.map((estado) => (
               <option key={estado} value={estado}>
-                {estado}
+                {localize(estado)}
               </option>
             ))}
           </select>
         </Field>
 
-        <Field id="clientes-agencia" label="Agencia de registro">
+        <Field id="clientes-agencia" label={t("Agencia de registro")}>
           <select id="clientes-agencia" className={selectClassName} value={filtros.idAgenciaRegistro}
             onChange={(event) => cambiar('idAgenciaRegistro', event.target.value)}>
-            <option value="">{agencias.isPending ? 'Cargando agencias…' : 'Todas'}</option>
+            <option value="">{agencias.isPending ? t('Cargando agencias…') : t('Todas')}</option>
             {agencias.data.map((agencia) => (
               <option key={agencia.idAgencia} value={agencia.idAgencia}>
                 {agencia.idAgencia} · {agencia.nombre}
@@ -123,36 +129,36 @@ export function BuscarClientesPage() {
           </select>
         </Field>
 
-        <Field id="clientes-tipo" label="Tipo de cliente">
+        <Field id="clientes-tipo" label={t("Tipo de cliente")}>
           <select id="clientes-tipo" className={selectClassName} value={filtros.tipoCliente}
             onChange={(event) => cambiar('tipoCliente', TIPOS_CLIENTE.find((tipo) => tipo === event.target.value) ?? '')}>
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {TIPOS_CLIENTE.map((tipo) => (
               <option key={tipo} value={tipo}>
-                {TIPO_CLIENTE_LABEL[tipo]}
+                {localize(TIPO_CLIENTE_LABEL[tipo])}
               </option>
             ))}
           </select>
         </Field>
 
-        <Field id="clientes-orden" label="Ordenar por">
+        <Field id="clientes-orden" label={t("Ordenar por")}>
           <select id="clientes-orden" className={selectClassName} value={filtros.sort}
             onChange={(event) => cambiar('sort', ORDENES.find((orden) => orden.value === event.target.value)?.value ?? ORDENES[0].value)}>
             {ORDENES.map((orden) => (
               <option key={orden.value} value={orden.value}>
-                {orden.label}
+                {localize(orden.label)}
               </option>
             ))}
           </select>
         </Field>
 
         <p id="clientes-busqueda-ayuda" className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-          Indica al menos un filtro (el tipo de cliente solo acota). La lista se actualiza al dejar de escribir o cambiar un filtro; Enter busca de inmediato.
+          {t("Indica al menos un filtro (el tipo de cliente solo acota). La lista se actualiza al dejar de escribir o cambiar un filtro; Enter busca de inmediato.")}
         </p>
         {borrador.aviso && (
           <p role="status" className="flex items-center gap-2 text-sm text-heading sm:col-span-2 lg:col-span-3">
             <Info aria-hidden className="size-4 shrink-0" />
-            {borrador.aviso}
+            {localize(borrador.aviso)}
           </p>
         )}
         <div className="flex flex-col-reverse gap-3 sm:col-span-2 sm:flex-row sm:justify-end lg:col-span-3">
@@ -162,62 +168,51 @@ export function BuscarClientesPage() {
               aria-describedby={faltaPermisoExportar ? 'clientes-exportar-ayuda' : undefined}
               onClick={() => { if (aplicada.params) exportacion.mutate(aplicada.params) }}>
               <Download aria-hidden />
-              {exportacion.isPending ? 'Preparando CSV…' : 'Exportar CSV'}
+              {exportacion.isPending ? t('Preparando CSV…') : t('Exportar CSV')}
             </Button>
           )}
           <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
             <RotateCcw />
-            Limpiar
+            {t("Limpiar")}
           </Button>
           <Button type="submit" disabled={borrador.aviso !== null} className="h-[52px] rounded-xl px-6 text-base">
             <Search aria-hidden />
-            Buscar
+            {t("Buscar")}
           </Button>
         </div>
         {puedeExportar && faltaPermisoExportar && (
           <p id="clientes-exportar-ayuda" className="text-sm text-muted-foreground sm:col-span-2 lg:col-span-3">
-            Para exportar, tu usuario necesita el permiso org-exportar en WorkOS. Pídeselo al administrador.
+            {t("Para exportar, tu usuario necesita el permiso org-exportar en WorkOS. Pídeselo al administrador.")}
           </p>
         )}
         {exportacion.isSuccess && (
-          <p role="status" className="text-sm text-link sm:col-span-2 lg:col-span-3">Se descargó clientes.csv con los datos enmascarados.</p>
+          <p role="status" className="text-sm text-link sm:col-span-2 lg:col-span-3">{t("Se descargó clientes.csv con los datos enmascarados.")}</p>
         )}
         {exportacion.isError && (
-          <p role="alert" className="text-sm text-destructive sm:col-span-2 lg:col-span-3">{exportacion.error.message}</p>
+          <div className="sm:col-span-2 lg:col-span-3"><p>{t('No se pudo exportar clientes.')}</p><ErrorCliente error={exportacion.error} /></div>
         )}
       </form>
 
-      <section aria-label="Resultados" className="mt-8" aria-busy={actualizando}>
+      <section aria-label={t("Resultados")} className="mt-8" aria-busy={actualizando}>
         <p role="status" aria-atomic="true" className="mb-3 text-sm text-muted-foreground">
           {actualizando
-            ? 'Actualizando resultados…'
+            ? t('Actualizando resultados…')
             : consulta.isSuccess && aplicada.params
-              ? `${consulta.data.total.toLocaleString('es-EC')} ${consulta.data.total === 1 ? 'cliente encontrado' : 'clientes encontrados'}`
+              ? t(consulta.data.total === 1 ? '{total} cliente encontrado' : '{total} clientes encontrados', { total: consulta.data.total.toLocaleString(LOCALES[language]) })
               : ''}
         </p>
         {!aplicada.params ? (
           <div role="status" className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-6 py-12 text-center">
             <Search aria-hidden className="size-8 text-muted-foreground" />
-            <p className="font-semibold text-heading">Escribe un filtro para buscar clientes</p>
-            <p className="text-sm text-muted-foreground">Por seguridad no se listan todos los clientes.</p>
+            <p className="font-semibold text-heading">{t("Escribe un filtro para buscar clientes")}</p>
+            <p className="text-sm text-muted-foreground">{t("Por seguridad no se listan todos los clientes.")}</p>
           </div>
         ) : consulta.isError ? (
-          <div
-            role="alert"
-            className="flex flex-col items-start gap-3 rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-sm sm:flex-row sm:items-center"
-          >
-            <p className="flex flex-1 items-center gap-2 text-destructive">
-              <CircleAlert className="size-4 shrink-0" />
-              {consulta.error.message}
-            </p>
-            <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>
-              Reintentar
-            </Button>
-          </div>
+          <div><p>{t('No se pudo buscar clientes.')}</p><ErrorCliente error={consulta.error} reintentar={() => void consulta.refetch()} /></div>
         ) : consulta.isPending ? (
           <p role="status" className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
             <LoaderCircle className="size-5 animate-spin" />
-            Buscando clientes…
+            {t('Buscando clientes…')}
           </p>
         ) : (
           <Resultados
@@ -239,6 +234,9 @@ interface ResultadosProps {
 }
 
 function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const language = useLanguage()
   const { items, page, pageSize, total } = pagina
   const paginas = totalPaginas(total, pageSize)
 
@@ -250,8 +248,8 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
           className="flex flex-col items-center gap-2 rounded-2xl border border-border bg-card px-6 py-12 text-center"
         >
           <SearchX className="size-8 text-muted-foreground" />
-          <p className="font-semibold text-heading">No se encontraron clientes con esos filtros</p>
-          <p className="text-sm text-muted-foreground">Revisa lo que escribiste o limpia los filtros.</p>
+          <p className="font-semibold text-heading">{t("No se encontraron clientes con esos filtros")}</p>
+          <p className="text-sm text-muted-foreground">{t("Revisa lo que escribiste o limpia los filtros.")}</p>
         </div>
       ) : (
         <div
@@ -262,23 +260,23 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
           )}
         >
           <table className="w-full min-w-[640px] text-left text-sm">
-            <caption className="sr-only">Clientes encontrados</caption>
+            <caption className="sr-only">{t("Clientes encontrados")}</caption>
             <thead className="border-b border-border text-muted-foreground">
               <tr>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  Cliente
+                  {t("Cliente")}
                 </th>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  Identificación
+                  {t("Identificación")}
                 </th>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  Tipo
+                  {t("Tipo")}
                 </th>
                 <th scope="col" className="px-5 py-3 font-medium">
-                  Estado
+                  {t("Estado")}
                 </th>
                 <th scope="col" className="w-12 px-5 py-3">
-                  <span className="sr-only">Abrir ficha</span>
+                  <span className="sr-only">{t("Abrir ficha")}</span>
                 </th>
               </tr>
             </thead>
@@ -295,9 +293,9 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
                     </Link>
                   </td>
                   <td className="px-5 py-4 text-muted-foreground tabular-nums">{cliente.identificacion}</td>
-                  <td className="px-5 py-4 text-muted-foreground">{TIPO_CLIENTE_LABEL[cliente.tipoCliente]}</td>
+                  <td className="px-5 py-4 text-muted-foreground">{localize(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</td>
                   <td className="px-5 py-4">
-                    <Badge variant={varianteEstado(cliente.estado)}>{cliente.estado}</Badge>
+                    <Badge variant={varianteEstado(cliente.estado)}>{localize(cliente.estado)}</Badge>
                   </td>
                   <td className="px-5 py-4 text-right">
                     <ChevronRight aria-hidden className="ml-auto size-4 text-muted-foreground" />
@@ -310,9 +308,9 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
       )}
 
       {total > 0 && (
-        <nav aria-label="Paginación" className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label={t("Paginación")} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <p aria-live="polite" className="text-sm text-muted-foreground">
-            Página {page} de {paginas} · {total.toLocaleString('es-EC')} {total === 1 ? 'resultado' : 'resultados'}
+            {t(total === 1 ? 'Página {page} de {paginas} · {total} resultado' : 'Página {page} de {paginas} · {total} resultados', { page, paginas, total: total.toLocaleString(LOCALES[language]) })}
           </p>
           <div className="flex gap-2">
             <Button
@@ -323,7 +321,7 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
               className="h-10 rounded-xl px-4"
             >
               <ChevronLeft />
-              Anterior
+              {t("Anterior")}
             </Button>
             <Button
               type="button"
@@ -332,7 +330,7 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
               onClick={() => onCambiarPagina(page + 1)}
               className="h-10 rounded-xl px-4"
             >
-              Siguiente
+              {t("Siguiente")}
               <ChevronRight />
             </Button>
           </div>

@@ -3,6 +3,8 @@ import { Inbox, LoaderCircle, LockKeyhole } from 'lucide-react'
 
 import { ErrorApi } from '@/shared/ui/error-api'
 import { cn } from '@/shared/lib'
+import { useTranslate } from '@/shared/i18n/use-translate'
+import type { Message } from '@/shared/i18n/catalog'
 
 export type EstadoDePantalla = 'cargando' | 'vacio' | 'error' | 'sin-permiso'
 
@@ -21,7 +23,7 @@ export interface EstadoPantallaProps {
   className?: string
 }
 
-const TEXTOS: Record<Exclude<EstadoDePantalla, 'error'>, { titulo: string; descripcion?: string }> = {
+const TEXTOS: Record<Exclude<EstadoDePantalla, 'error'>, { titulo: Message; descripcion?: Message }> = {
   cargando: { titulo: 'Cargando información…' },
   vacio: { titulo: 'No hay nada para mostrar', descripcion: 'Cuando haya información, aparecerá aquí.' },
   'sin-permiso': {
@@ -35,6 +37,7 @@ const TEXTOS: Record<Exclude<EstadoDePantalla, 'error'>, { titulo: string; descr
  * Cada uno lleva icono y texto, de modo que el significado no depende del color.
  */
 export function EstadoPantalla({ estado, titulo, descripcion, accion, error, reintentar, className }: EstadoPantallaProps) {
+  const t = useTranslate()
   if (estado === 'error') {
     return (
       <div className={cn('flex flex-col gap-3', className)}>
@@ -47,6 +50,7 @@ export function EstadoPantalla({ estado, titulo, descripcion, accion, error, rei
   }
 
   const textos = TEXTOS[estado]
+  const detalle = descripcion ?? (textos.descripcion && t(textos.descripcion))
   const Icono = estado === 'cargando' ? LoaderCircle : estado === 'vacio' ? Inbox : LockKeyhole
   const aviso = estado === 'cargando' ? ({ role: 'status', 'aria-live': 'polite', 'aria-busy': true } as const) : {}
 
@@ -58,8 +62,8 @@ export function EstadoPantalla({ estado, titulo, descripcion, accion, error, rei
       <span aria-hidden className="flex size-12 items-center justify-center rounded-full bg-primary/15 text-link">
         <Icono className={cn('size-6', estado === 'cargando' && 'animate-spin')} />
       </span>
-      <p className="mt-2 text-sm font-semibold text-heading">{titulo ?? textos.titulo}</p>
-      {(descripcion ?? textos.descripcion) && <p className="text-sm text-muted-foreground">{descripcion ?? textos.descripcion}</p>}
+      <p className="mt-2 text-sm font-semibold text-heading">{titulo ?? t(textos.titulo)}</p>
+      {detalle && <p className="text-sm text-muted-foreground">{detalle}</p>}
       {accion && <div className="mt-3">{accion}</div>}
     </div>
   )
