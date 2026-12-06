@@ -56,6 +56,10 @@ async function mockApi(page: Page, authenticated: boolean | (() => boolean) = fa
             roles, permisos: [], idOrganizacion: null, idAgencia: '001',
           } })
           : route.fulfill({ status: 401, json: { code: 'unauthorized' } })
+      case '/api/v1/aprobaciones/accesos':
+        return route.fulfill({ json: { puedeVer: true, puedeSolicitar: false, pendientesParaMi: 0, diasResaltar: 3 } })
+      case '/api/v1/aprobaciones':
+        return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 20, pendientesParaMi: 0, diasResaltar: 3 } })
       case '/api/v1/auth/agencias':
         return route.fulfill({ json: {
           idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia],
@@ -383,3 +387,25 @@ for (const preference of ['system', 'en'] as const) {
     await expect(page.getByRole('tab', { name: /Relacionados|Related people/ })).toHaveCount(0)
   })
 }
+
+test('home switches language in place and keeps it after reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hola, Operador' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pendientes por revisar' })).toBeVisible()
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await expect(page).toHaveURL('https://enquo-idioma.test/')
+  await expect(page.getByRole('heading', { name: 'Hello, Operador' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Quick actions' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pending review' })).toBeVisible()
+  await expect(page.getByText('You have no pending requests.')).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Hello, Operador' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Pending review' })).toBeVisible()
+  expect(writes).toEqual([])
+})
