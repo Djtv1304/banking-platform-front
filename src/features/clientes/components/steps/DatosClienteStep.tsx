@@ -374,7 +374,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
                     type="tel"
                     inputMode="numeric"
                     autoComplete="tel-national"
-                    placeholder="99 123 4567" maxLength={12}
+                    placeholder="99 123 4567"
                     name={field.name}
                     ref={field.ref}
                     onBlur={field.onBlur}
