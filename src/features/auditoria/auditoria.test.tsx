@@ -11,7 +11,7 @@ import { DetalleEvento } from '@/features/auditoria/components/DetalleEvento'
 import { PestanaHistorial } from '@/features/auditoria/components/PestanaHistorial'
 import { IntegridadPage } from '@/features/auditoria/pages/IntegridadPage'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
-import { fechaEcuador, textoFechaLocal, textoResultado } from '@/features/auditoria/lib/presentacion'
+import { fechaEcuador, nombreEvento, nombreModulo, textoFechaLocal, textoResultado } from '@/features/auditoria/lib/presentacion'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 // El barril de auth necesita el navegador; aquí solo interesan los roles de la sesión
@@ -26,7 +26,7 @@ vi.mock('@/shared/lib', async (original) => ({ ...await original<typeof import('
 const evento = (cambios: Partial<EventoItem> = {}): EventoItem => ({
   id: 100, idEvento: '3f2b0c1e-0000-4000-8000-000000000001', codigoEvento: 'CLI_EDICION', modulo: 'clientes', severidad: 'Sensible',
   fechaHoraUtc: '2026-11-20T18:00:00Z', fechaHoraLocal: '2026-11-20T13:00:00-05:00', usuario: 7, nombreUsuario: 'Ana Pérez',
-  agencia: '001', canal: 'WEB', origen: '10.0.0.1', resultado: 'Exitoso', tipoObjetivo: 'Clientes.Cliente', idObjetivo: '15',
+  agencia: '001', canal: 'WEB', origen: '10.0.0.1', resultado: 'Exitoso', tipoObjetivo: 'cliente', idObjetivo: '15',
   correlacion: 'corr-1', descripcion: 'cambio de apellido', formatoAnterior: false, ...cambios,
 })
 const detalle = (cambios: Partial<Detalle> = {}): Detalle => ({ ...evento(), cambios: null, aprobacion: null, relacionados: [], ...cambios })
@@ -66,18 +66,23 @@ describe('E8-01 · búsqueda', () => {
 
 describe('E8-01 · listas de filtros', () => {
   it('pide los valores del rango en el cuerpo y el id solo junto al tipo', async () => {
-    const data = { agencias: ['001'], tiposObjetivo: ['Clientes.Cliente'], canales: ['API'], idsObjetivo: ['15'], correlaciones: ['abc'], limite: 200 }
+    const data = { agencias: [{ codigo: '001', nombre: 'MATRIZ' }], modulos: ['clientes'], codigosEvento: ['CLI_ESTADO'], tiposObjetivo: [{ codigo: 'cliente', nombre: 'Cliente' }], canales: ['API'], idsObjetivo: ['15'], correlaciones: ['abc'], limite: 200 }
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data })
-    await expect(obtenerOpcionesFiltros(consultaOpciones('2026-11-01', '2026-11-20', 'Clientes.Cliente', '15')!)).resolves.toEqual(data)
+    await expect(obtenerOpcionesFiltros(consultaOpciones('2026-11-01', '2026-11-20', 'clientes', 'CLI_ESTADO', 'cliente', '15')!)).resolves.toEqual(data)
     expect(post).toHaveBeenCalledWith('/api/v1/auditoria/eventos/opciones', {
-      desde: '2026-11-01', hasta: '2026-11-20', tipoObjetivo: 'Clientes.Cliente', idObjetivo: '15',
+      desde: '2026-11-01', hasta: '2026-11-20', modulo: 'clientes', codigoEvento: 'CLI_ESTADO', tipoObjetivo: 'cliente', idObjetivo: '15',
     })
-    expect(consultaOpciones('2026-11-01', '2026-11-20', '', '15')).toEqual({ desde: '2026-11-01', hasta: '2026-11-20' })
+    expect(consultaOpciones('2026-11-01', '2026-11-20', '', '', '', '15')).toEqual({ desde: '2026-11-01', hasta: '2026-11-20' })
   })
   it('no consulta sin un rango válido y al cambiar el tipo descarta el id, no el ID de traza', () => {
-    expect(consultaOpciones('', '2026-11-20', '', '')).toBeNull()
-    expect(consultaOpciones('2026-11-20', '2026-11-01', '', '')).toBeNull()
-    expect(DEPENDIENTES.tipoObjetivo).toEqual(['idObjetivo'])
+    expect(consultaOpciones('', '2026-11-20', '', '', '', '')).toBeNull()
+    expect(consultaOpciones('2026-11-20', '2026-11-01', '', '', '', '')).toBeNull()
+    expect(DEPENDIENTES.tipoObjetivo).toEqual(['idObjetivo', 'canal'])
+    // la cadena: módulo → tipo de evento → tipo de objetivo → ID; la agencia no depende del rango
+    expect(DEPENDIENTES.modulo).toEqual(expect.arrayContaining(['codigoEvento', 'tipoObjetivo', 'idObjetivo']))
+    expect(DEPENDIENTES.codigoEvento).toEqual(expect.arrayContaining(['tipoObjetivo', 'idObjetivo']))
+    expect(DEPENDIENTES.desde).toContain('modulo')
+    expect(DEPENDIENTES.desde).not.toContain('agencia')
     expect(Object.values(DEPENDIENTES).flat()).not.toContain('correlacion')
   })
 })
@@ -99,7 +104,7 @@ describe('E8-01 · detalle del evento', () => {
   })
   it('un cambio sin tabla de historial se muestra completo, sin truncar', () => {
     const largo = 'A'.repeat(2000)
-    const html = pintar(<DetalleEvento evento={detalle({ tipoObjetivo: 'Organizacion.Agencia', cambios: { antes: { direccion: largo }, despues: { direccion: 'Av. Nueva' } } })} />)
+    const html = pintar(<DetalleEvento evento={detalle({ tipoObjetivo: 'Agencia', cambios: { antes: { direccion: largo }, despues: { direccion: 'Av. Nueva' } } })} />)
     expect(html).toContain(largo)
   })
   it('lista los eventos de la misma petición con enlace por su identificador de bitácora', () => {
@@ -165,5 +170,14 @@ describe('E8-02 · integridad de la bitácora', () => {
     expect(html).toContain('Integridad de la bitácora')
     expect(html).toContain('Verificar ahora')
     expect(html).toContain('Cargando verificaciones')
+  })
+})
+
+describe('nombres legibles de módulos y eventos', () => {
+  it('traduce siglas y deja el código como respaldo', () => {
+    expect(nombreModulo('boveda')).toBe('Bóveda')
+    expect(nombreModulo('nuevo')).toBe('Nuevo')
+    expect(nombreEvento('APR_SOLICITUD_CREADA')).toBe('Aprobación · solicitud creada')
+    expect(nombreEvento('ABRIR_JORNADA')).toBe('Abrir jornada')
   })
 })

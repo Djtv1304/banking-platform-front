@@ -10,9 +10,15 @@ export type TipoEvento = z.infer<typeof tipoEventoSchema>
 export const tiposEventoSchema = z.array(tipoEventoSchema)
 
 // --- Valores para las listas de filtros (POST /eventos/opciones) ---
+/** `codigo` es lo que se envía al filtrar; `nombre`, lo que se muestra. */
+const opcionCatalogoSchema = z.object({ codigo: z.string(), nombre: z.string() })
+export type OpcionCatalogo = z.infer<typeof opcionCatalogoSchema>
+/** Listas encadenadas: módulo → tipo de evento → tipo de objetivo → ID. Las agencias salen del catálogo según el alcance del usuario. */
 export const opcionesFiltrosSchema = z.object({
-  agencias: z.array(z.string()),
-  tiposObjetivo: z.array(z.string()),
+  agencias: z.array(opcionCatalogoSchema),
+  modulos: z.array(z.string()),
+  codigosEvento: z.array(z.string()),
+  tiposObjetivo: z.array(opcionCatalogoSchema),
   canales: z.array(z.string()),
   /** Solo llega con tipoObjetivo */
   idsObjetivo: z.array(z.string()),
@@ -24,6 +30,8 @@ export type OpcionesFiltros = z.infer<typeof opcionesFiltrosSchema>
 export interface ConsultaOpciones {
   desde: string
   hasta: string
+  modulo?: string
+  codigoEvento?: string
   tipoObjetivo?: string
   idObjetivo?: string
 }
