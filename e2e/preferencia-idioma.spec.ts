@@ -324,6 +324,27 @@ test('a server failure in the profile gives a localized next step and support re
   await expect(page.getByRole('main').getByText('qa-ref-123', { exact: true })).toBeVisible()
 })
 
+test('the editor dialog can change language without losing the client draft', async ({ page }, testInfo) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/clientes-busqueda/42')
+  await page.getByRole('button', { name: 'Editar datos de identidad' }).click()
+  const dialog = page.getByRole('dialog')
+  const nombre = dialog.locator('#editar-nombres')
+  await nombre.fill('Ana Borrador QA')
+  await dialog.getByRole('button', { name: 'Idioma', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+
+  await expect(dialog).toHaveAttribute('lang', 'en')
+  await expect(dialog.getByRole('heading', { name: 'Identity and primary email' })).toBeVisible()
+  await expect(nombre).toHaveValue('Ana Borrador QA')
+  await expect(page).toHaveURL(/\/clientes-busqueda\/42$/)
+  expect(writes).toHaveLength(0)
+  await page.screenshot({ path: testInfo.outputPath('edicion-ingles.png') })
+})
+
 for (const preference of ['system', 'en'] as const) {
   test('the simulated sign-in returns to the profile with ' + preference + ' preference', async ({ page }) => {
     await page.addInitScript((value) => {

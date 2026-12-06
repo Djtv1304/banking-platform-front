@@ -1,5 +1,5 @@
 import type { Message } from '@/shared/i18n/catalog'
-import { ErrorApi } from '@/shared/ui'
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useMensajeErrorCliente } from '@/features/clientes/hooks/useMensajeErrorCliente'
 
 export function ErrorCliente({

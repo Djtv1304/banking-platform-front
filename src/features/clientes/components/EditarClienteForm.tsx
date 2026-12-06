@@ -1,5 +1,5 @@
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useActividadesEconomicas } from '@/features/catalogos'
 
 import type { Cliente, ClienteUpdate } from '@/features/clientes/api/gestion-clientes'
@@ -164,7 +164,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
               </option>
             ))}
           </select>
-          {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando actividades…</p>}
+          {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando actividades…')}</p>}
           {actividades.isError && <ErrorCliente error={actividades.error} reintentar={() => void actividades.refetch()} />}
         </Field>
       </SeccionEdicion>
@@ -186,7 +186,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
                 </option>
               ))}
             </select>
-            {archivos.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando archivos…</p>}
+            {archivos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando archivos…')}</p>}
             {archivos.isError && <ErrorCliente error={archivos.error} reintentar={() => void archivos.refetch()} />}
             {!archivos.isPending && !archivos.isError && archivosLimpios.length === 0 && (
               <p className="text-sm text-muted-foreground">
@@ -223,7 +223,7 @@ function SeccionEdicion({ titulo, etiqueta, descripcion, ocupado, hayCambios, er
   children: ReactNode
 }) {
   const t = useTranslateKnown()
-  const id = `seccion-${titulo.toLowerCase().replace(/\W+/g, '-')}`
+  const id = useId()
   return (
     <form aria-labelledby={id} className="grid gap-4 rounded-2xl border border-border bg-card p-5" onSubmit={onSubmit}>
       <div className="flex flex-wrap items-center gap-2">

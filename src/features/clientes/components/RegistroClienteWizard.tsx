@@ -397,7 +397,7 @@ export function RegistroClienteWizard({
         {idSolicitudReincorporacion !== null && (
           <div className="mt-6">
             <AvisoRequiereAprobacion idSolicitud={idSolicitudReincorporacion} />
-            {modoReincorporacion && <Button type="button" variant="outline" className="mt-4" onClick={nuevoRegistro}>Registrar otro cliente</Button>}
+            {modoReincorporacion && <Button type="button" variant="outline" className="mt-4" onClick={nuevoRegistro}>{t('Registrar otro cliente')}</Button>}
           </div>
         )}
 

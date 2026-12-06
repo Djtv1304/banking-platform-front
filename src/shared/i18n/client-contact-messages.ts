@@ -1,4 +1,7 @@
 export const clientContactMessages = {
+  "Cargando actividades…": "Loading activities…",
+  "Cargando archivos…": "Loading files…",
+  "Cargando direcciones…": "Loading addresses…",
   "Correos": "Emails",
   "Correo principal": "Primary email",
   "Verificado por el personal": "Verified by staff",

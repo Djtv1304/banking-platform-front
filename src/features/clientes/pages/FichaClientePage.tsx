@@ -110,8 +110,9 @@ function ClienteNoEncontrado() {
     >
       <UserRoundX className="size-8 text-muted-foreground" />
       <p className="font-semibold text-heading">{t("No existe un cliente con ese ID")}</p>
+      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}</p>
       <Link to="/clientes-busqueda" className="text-sm font-semibold text-link underline-offset-4 hover:underline">
-        Buscar otro cliente
+        {t('Buscar otro cliente')}
       </Link>
     </div>
   )
@@ -172,12 +173,12 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
   return (
     <div className="flex flex-col gap-6">
-      <TranslationScope.Provider value="es"><div lang="es"><GestionCliente key={id} cliente={cliente} ref={acciones}>
+      <GestionCliente key={id} cliente={cliente} ref={acciones}>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1 className="text-3xl leading-tight font-bold tracking-tight break-words text-heading sm:text-[40px]">{nombreVisible(cliente)}</h1>
           <Badge variant={varianteEstado(cliente.estado)}>{t(cliente.estado)}</Badge>
         </div>
-      </GestionCliente></div></TranslationScope.Provider>
+      </GestionCliente>
 
       <Tabs.Root value={seleccionada} activationMode="manual" className="min-w-0 rounded-2xl border border-border bg-card"
         onValueChange={valor => void navegar(
