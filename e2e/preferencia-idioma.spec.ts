@@ -338,6 +338,7 @@ test('the editor dialog can change language without losing the client draft', as
   await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
 
   await expect(dialog).toHaveAttribute('lang', 'en')
+  await expect(dialog.getByRole('button', { name: 'Language', exact: true })).toBeFocused()
   await expect(dialog.getByRole('heading', { name: 'Identity and primary email' })).toBeVisible()
   await expect(nombre).toHaveValue('Ana Borrador QA')
   await expect(page).toHaveURL(/\/clientes-busqueda\/42$/)

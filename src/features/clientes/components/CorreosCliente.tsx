@@ -112,7 +112,7 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
 
       <div className="flex flex-col gap-2">
         <h4 className="text-sm font-semibold text-heading">{t("Correos secundarios")}</h4>
-        {consulta.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando correos…</p>}
+        {consulta.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando correos…')}</p>}
         {consulta.isError && <ErrorCliente error={consulta.error} reintentar={() => void consulta.refetch()} />}
         {consulta.isSuccess && correos.length === 0 && <p className="text-sm text-muted-foreground">{t("El cliente no tiene correos secundarios.")}</p>}
         {consulta.isSuccess && correos.length > 0 && puedeVerSensible && revelacion.estado.fase === 'cerrado' &&
