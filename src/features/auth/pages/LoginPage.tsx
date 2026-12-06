@@ -53,7 +53,7 @@ export function LoginPage() {
       </aside>
 
       <main className="flex flex-1 flex-col rounded-[28px] bg-panel p-6">
-        <div className="flex justify-end gap-1">
+        <div className="flex flex-wrap justify-end gap-2">
           <LanguageMenu />
           <ThemeToggle />
         </div>

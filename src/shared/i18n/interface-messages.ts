@@ -1,6 +1,5 @@
 export const interfaceMessages = {
   "Idioma": "Language",
-  "Sistema": "System",
   "Español": "Spanish",
   "Inglés": "English",
   "Sitio web de {v1}": "{v1} website",

@@ -47,7 +47,7 @@ async function mockApi(page: Page, authenticated: boolean | (() => boolean) = fa
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (request.method() !== 'GET' && /^\/api\/v1\/clientes(?:\/|$)/.test(path)) writes.push(path)
+    if (request.method() !== 'GET' && /^\/api\/v1\/(?:clientes|seguridad)(?:\/|$)/.test(path)) writes.push(path)
     switch (path) {
       case '/api/v1/auth/me':
         return (typeof authenticated === 'function' ? authenticated() : authenticated)
@@ -68,6 +68,18 @@ async function mockApi(page: Page, authenticated: boolean | (() => boolean) = fa
         } })
       case '/api/v1/catalogos/agencias':
         return route.fulfill({ json: [agencia] })
+      case '/api/v1/seguridad/accesos/configuracion':
+        return route.fulfill({ json: {
+          modelo: 'FUNCIONES_POR_ROL', version: 'a'.repeat(64), activa: true, roles: ['ADMIN', 'ASESOR'],
+          ajustes: [], funciones: [
+            { id: 'clientes.consultar', nombre: 'Consultar clientes', modulo: 'Clientes', rutas: [],
+              rolesIniciales: ['ADMIN', 'ASESOR'], delegable: true, motivoProteccion: null, dependencias: [] },
+            { id: 'clientes.editar', nombre: 'Editar cliente', modulo: 'Clientes', rutas: [],
+              rolesIniciales: ['ADMIN'], delegable: true, motivoProteccion: null, dependencias: ['clientes.consultar'] },
+            { id: 'usuarios.administrar', nombre: 'Administrar usuarios, roles y agencias', modulo: 'Seguridad', rutas: [],
+              rolesIniciales: ['ADMIN'], delegable: false, motivoProteccion: 'La asignación inicial de esta función está protegida.', dependencias: [] },
+          ],
+        } })
       case '/api/v1/catalogos/tipos-documento':
         return route.fulfill({ json: [cedula, ruc] })
       case '/api/v1/catalogos/paises':
@@ -102,19 +114,37 @@ async function expectLogin(page: Page, language: keyof typeof heading) {
 for (const [locale, expected] of [['es-EC', 'es'], ['en-US', 'en'], ['fr-FR', 'es']] as const) {
   test.describe('first visit with browser locale ' + locale, () => {
     test.use({ locale })
-    test('starts in System mode', async ({ page }) => {
+    test('uses the browser language by default', async ({ page }) => {
       await mockApi(page)
       await page.goto('/login')
       await expectLogin(page, expected)
-      await page.getByRole('button', { name: expected === 'es' ? 'Idioma' : 'Language' }).click()
-      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Sistema' : 'System' })
+      const name = expected === 'es' ? 'Idioma' : 'Language'
+      const trigger = page.getByRole('button', { name, exact: true })
+      await expect(trigger).toHaveText(name)
+      await trigger.click()
+      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Español' : 'English' })
       await expect(selected).toHaveAttribute('aria-checked', 'true')
-      await expect(page.getByRole('menuitemradio')).toHaveCount(3)
+      await expect(page.getByRole('menuitemradio')).toHaveCount(2)
+      await expect(page.getByRole('menuitemradio').first().getByText('es', { exact: true })).toBeVisible()
+      await expect(page.getByRole('menuitemradio').last().getByText('en', { exact: true })).toBeVisible()
+      expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBeNull()
     })
   })
 }
 
-test('first compatible preferred language wins and System follows languagechange', async ({ page }) => {
+test('legacy system preference follows the browser', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('enquocoop-language', 'system')
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
+  })
+  await mockApi(page)
+  await page.goto('/login')
+  await expectLogin(page, 'en')
+  await page.getByRole('button', { name: 'Language', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+})
+
+test('automatic language follows the first supported browser preference', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'en-GB', 'es-EC'] })
   })
@@ -128,7 +158,7 @@ test('first compatible preferred language wins and System follows languagechange
   await expectLogin(page, 'es')
 })
 
-test('keyboard selection persists and returning to System follows the browser and keeps the theme', async ({ page }, testInfo) => {
+test('keyboard selection persists through browser language changes and keeps the theme', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
@@ -138,6 +168,13 @@ test('keyboard selection persists and returning to System follows the browser an
   await expectLogin(page, 'es')
   await expect(page.locator('html')).toHaveClass(/\bdark\b/)
   const trigger = page.getByRole('button', { name: 'Idioma', exact: true })
+  const theme = page.getByRole('button', { name: 'Cambiar a modo claro' })
+  await expect(trigger).toBeVisible()
+  expect((await trigger.boundingBox())?.height).toBe((await theme.boundingBox())?.height)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await expect(trigger).toBeInViewport({ ratio: 1 })
+  await expect(theme).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 1280, height: 720 })
   await trigger.focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('End')
@@ -160,13 +197,13 @@ test('keyboard selection persists and returning to System follows the browser an
   await page.reload()
   await expectLogin(page, 'es')
   expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('es')
-  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: 'Sistema' }).click()
-  await page.reload()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
+    window.dispatchEvent(new Event('languagechange'))
+  })
   await expectLogin(page, 'es')
   await page.getByRole('button', { name: 'Idioma', exact: true }).click()
-  await expect(page.getByRole('menuitemradio', { name: 'Sistema' })).toHaveAttribute('aria-checked', 'true')
-  expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBe('system')
+  await expect(page.getByRole('menuitemradio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('switching language preserves a registration in progress and its validation', async ({ page }, testInfo) => {
@@ -200,6 +237,8 @@ test('switching language preserves a registration in progress and its validation
   await expect(page).toHaveURL(/\/registrar-cliente$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Register client' })).toBeVisible()
+  await expect(page.getByText('Document', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Identity check', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
   await expect(page.getByLabel('Given names', { exact: true })).toHaveValue('Ana QA')
   await expect(page.locator('#fechaNacimiento')).toHaveValue('15')
@@ -407,5 +446,39 @@ test('home switches language in place and keeps it after reload', async ({ page 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Hello, Operador' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pending review' })).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('access editor translates in place while preserving role, permissions and draft', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/seguridad/pestanas')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Accesos por función' })).toBeVisible()
+  await main.getByRole('button', { name: /^Administrador/ }).click()
+  await expect(main.getByRole('checkbox', { name: 'Editar cliente: Administrador' })).toBeChecked()
+  await main.getByRole('checkbox', { name: 'Editar cliente: Administrador' }).uncheck()
+  await main.getByLabel('Motivo del cambio').fill('Borrador de prueba')
+
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+
+  await expect(page).toHaveURL(/\/seguridad\/pestanas$/)
+  await expect(main.getByRole('heading', { name: 'Access by function' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Administrator' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Clients' })).toBeVisible()
+  await expect(main.getByRole('checkbox', { name: 'Find clients: Administrator' })).toBeChecked()
+  await expect(main.getByRole('checkbox', { name: 'Edit client: Administrator' })).not.toBeChecked()
+  await expect(main.getByRole('checkbox', { name: 'Manage users, roles and branches: Administrator' })).toBeDisabled()
+  await expect(main.getByText('The default assignment for this function is protected.')).toBeVisible()
+  await expect(main.getByLabel('Reason for the change')).toHaveValue('Borrador de prueba')
+  await main.getByLabel('Search by function or module').fill('Edit client')
+  await expect(main.getByRole('checkbox', { name: 'Find clients: Administrator' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Review and save' }).click()
+  await expect(page.getByRole('dialog', { name: 'Confirm access changes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to draft' }).click()
   expect(writes).toEqual([])
 })

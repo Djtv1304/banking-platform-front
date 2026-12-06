@@ -6,8 +6,8 @@ export type LanguagePreference = 'system' | Language
 export const LANGUAGE_STORAGE_KEY = 'enquocoop-language'
 export const LOCALES = { es: 'es-EC', en: 'en-US' } as const
 
-function isPreference(value: unknown): value is LanguagePreference {
-  return value === 'system' || value === 'es' || value === 'en'
+function isLanguage(value: unknown): value is Language {
+  return value === 'es' || value === 'en'
 }
 
 export function resolveLanguage(preference: LanguagePreference, languages: readonly string[]): Language {
@@ -29,7 +29,7 @@ function browserLanguages() {
 function savedPreference(): LanguagePreference {
   try {
     const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    return isPreference(saved) ? saved : 'system'
+    return isLanguage(saved) ? saved : 'system'
   } catch {
     return 'system'
   }
@@ -38,7 +38,7 @@ function savedPreference(): LanguagePreference {
 interface LanguageState {
   preference: LanguagePreference
   language: Language
-  setPreference: (preference: LanguagePreference) => void
+  setPreference: (language: Language) => void
 }
 
 const preference = savedPreference()
@@ -47,13 +47,12 @@ export const useLanguageStore = create<LanguageState>()((set) => ({
   preference,
   language: resolveLanguage(preference, browserLanguages()),
   setPreference: (next) => {
-    if (!isPreference(next)) return
     try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, next)
     } catch {
       // The current tab can still change language if browser storage is unavailable.
     }
-    set({ preference: next, language: resolveLanguage(next, browserLanguages()) })
+    set({ preference: next, language: next })
   },
 }))
 

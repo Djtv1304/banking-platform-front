@@ -21,6 +21,7 @@ const buttonVariants = cva(
       },
       size: {
         form: "h-11 w-full rounded-xl px-6 sm:w-52",
+        preference: "h-11 gap-2.5 rounded-full border-border bg-card px-5 text-[15px] font-medium text-foreground shadow-none hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted",
         default:
           "h-8 gap-1.5 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2",
         xs: "h-6 gap-1 rounded-[min(var(--radius-md),10px)] px-2 text-xs in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3",

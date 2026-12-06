@@ -1,6 +1,5 @@
 import { Moon, Sun } from "lucide-react"
 
-import { cn } from "@/shared/lib"
 import { useThemeStore } from "@/shared/theme"
 import { Button } from "@/shared/ui/button"
 import { useTranslate } from '@/shared/i18n/use-translate'
@@ -15,12 +14,10 @@ function ThemeToggle({ className }: { className?: string }) {
     <Button
       type="button"
       variant="outline"
+      size="preference"
       onClick={toggleTheme}
       aria-label={t(isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro')}
-      className={cn(
-        "h-11 gap-2.5 rounded-full border-border bg-card px-5 text-[15px] font-medium text-foreground shadow-none hover:bg-muted dark:border-border dark:bg-card dark:hover:bg-muted",
-        className
-      )}
+      className={className}
     >
       {isDark ? (
         <Moon className="size-[18px] text-info" />
