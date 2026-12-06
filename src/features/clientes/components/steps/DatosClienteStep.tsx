@@ -386,7 +386,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
                   />
                 </div>
                 <p id="telefonoCelular-ayuda" className="text-sm text-muted-foreground">
-                  Obligatorio. Usa un celular ecuatoriano, por ejemplo 099 123 4567. La nacionalidad no cambia el prefijo +593.
+                  Obligatorio. Escribe solo los 9 dígitos, sin el 0 inicial, por ejemplo 99 123 4567: el prefijo +593 ya está incluido. La nacionalidad no lo cambia.
                 </p>
               </Field>
             )}
