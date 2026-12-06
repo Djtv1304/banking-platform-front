@@ -29,3 +29,24 @@ export function fechaEcuador(dias = 0, ahora = new Date()): string {
 export function textoResultado(v: Pick<Verificacion, 'resultado' | 'primeraRota'>): string {
   return v.resultado === 'Integra' ? 'Íntegra' : `Rota desde la secuencia ${v.primeraRota ?? '—'}`
 }
+
+const MODULOS: Record<string, string> = {
+  aprobaciones: 'Aprobaciones', auditoria: 'Auditoría', boveda: 'Bóveda', caja: 'Caja', canales: 'Canales', catalogos: 'Catálogos',
+  clientes: 'Clientes', contabilidad: 'Contabilidad', creditos: 'Créditos', cuentas: 'Cuentas', general: 'General', organizacion: 'Organización',
+  parametros: 'Parámetros', productos: 'Productos', reportes: 'Reportes', seguridad: 'Seguridad', sistema: 'Sistema', tarjetas: 'Tarjetas', transacciones: 'Transacciones',
+}
+const SIGLAS: Record<string, string> = { APR: 'Aprobación', AUD: 'Auditoría', CLI: 'Cliente', CTA: 'Cuenta', TAR: 'Tarjeta', CAJ: 'Caja', PRD: 'Producto', CRE: 'Crédito', CON: 'Contabilidad' }
+
+/** Módulo con su nombre en español; si no está en la lista, el código con la primera letra en mayúscula. */
+export function nombreModulo(modulo: string): string {
+  return MODULOS[modulo] ?? modulo.charAt(0).toUpperCase() + modulo.slice(1)
+}
+
+/** APR_SOLICITUD_CREADA → «Aprobación · solicitud creada». El código original se conserva aparte. */
+export function nombreEvento(codigo: string): string {
+  const [primera, ...resto] = codigo.split('_')
+  const sigla = SIGLAS[primera]
+  const palabras = (sigla ? resto : [primera, ...resto]).join(' ').toLowerCase()
+  if (!sigla) return palabras.charAt(0).toUpperCase() + palabras.slice(1)
+  return palabras ? `${sigla} · ${palabras}` : sigla
+}
