@@ -6,11 +6,11 @@ import { Download } from 'lucide-react'
 
 import { Button, ErrorApi, Input, Label, Paginacion } from '@/shared/ui'
 import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
-import { useAgencias } from '@/features/catalogos'
-import { buscarEventos, exportarEventos, obtenerOpcionesFiltros, obtenerTiposEvento } from '@/features/auditoria/api/auditoria.api'
+import { buscarEventos, exportarEventos, obtenerOpcionesFiltros } from '@/features/auditoria/api/auditoria.api'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
+import type { OpcionCatalogo } from '@/features/auditoria/api/auditoria.contract'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type CampoFiltro, type Filtros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
-import { fechaEcuador } from '@/features/auditoria/lib/presentacion'
+import { fechaEcuador, nombreEvento, nombreModulo } from '@/features/auditoria/lib/presentacion'
 
 const PAGE_SIZE = 25
 const ROLES_EXPORTACION: readonly string[] = ['ADMIN', 'AUDITOR']
@@ -45,7 +45,6 @@ export function BitacoraPage() {
       tipoObjetivo: '', idObjetivo: '', origen: '', canal: '', correlacion: '', idSolicitud: '',
     },
   })
-  const tipos = useQuery({ queryKey: ['auditoria', 'tipos-evento'], queryFn: obtenerTiposEvento, staleTime: 5 * 60_000 })
   const busqueda = useQuery({
     queryKey: ['auditoria', 'busqueda', filtros, page],
     queryFn: () => buscarEventos({ ...filtros!, page, pageSize: PAGE_SIZE }),
@@ -55,8 +54,8 @@ export function BitacoraPage() {
   })
   const exportacion = useMutation({ mutationFn: (formato: 'csv' | 'pdf') => exportarEventos({ ...filtros!, formato }) })
 
-  const [desde, hasta, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'tipoObjetivo', 'idObjetivo'] })
-  const consulta = consultaOpciones(desde, hasta, tipoObjetivo, idObjetivo)
+  const [desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo'] })
+  const consulta = consultaOpciones(desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo)
   const opciones = useQuery({
     queryKey: ['auditoria', 'opciones', consulta],
     queryFn: () => obtenerOpcionesFiltros(consulta!),
@@ -65,24 +64,20 @@ export function BitacoraPage() {
     staleTime: 60_000,
     retry: false,
   })
-  const agencias = useAgencias()
-  const listas: Record<CampoLista, string[]> = {
-    agencia: opciones.data?.agencias ?? [],
+  const simples = (valores: string[] | undefined) => (valores ?? []).map((v) => ({ codigo: v, nombre: v }))
+  const listas: Record<CampoLista, OpcionCatalogo[]> = {
+    // Las agencias vienen del catálogo según el alcance: el administrador ve todas, el supervisor las suyas
+    agencia: (opciones.data?.agencias ?? []).map((a) => ({ codigo: a.codigo, nombre: a.nombre === a.codigo ? a.codigo : `${a.codigo} · ${a.nombre}` })),
     tipoObjetivo: opciones.data?.tiposObjetivo ?? [],
-    idObjetivo: tipoObjetivo ? opciones.data?.idsObjetivo ?? [] : [],
-    canal: opciones.data?.canales ?? [],
-  }
-  const textoAgencia = (codigo: string) => {
-    const nombre = agencias.data.find((a) => a.idAgencia === codigo)?.nombre
-    return nombre ? `${codigo} · ${nombre}` : codigo
+    idObjetivo: tipoObjetivo ? simples(opciones.data?.idsObjetivo) : [],
+    canal: simples(opciones.data?.canales),
   }
   const registrarCampo = (nombre: CampoFiltro) => register(nombre, {
     onChange: () => DEPENDIENTES[nombre]?.forEach((dependiente) => setValue(dependiente, '')),
   })
 
-  const modulo = useWatch({ control, name: 'modulo' })
-  const modulos = [...new Set((tipos.data ?? []).map((t) => t.modulo))].sort((x, y) => x.localeCompare(y, 'es'))
-  const codigos = (tipos.data ?? []).filter((t) => !modulo || t.modulo === modulo).map((t) => t.codigo).sort((x, y) => x.localeCompare(y, 'es'))
+  const modulos = [...(opciones.data?.modulos ?? [])].sort((x, y) => nombreModulo(x).localeCompare(nombreModulo(y), 'es'))
+  const codigos = [...(opciones.data?.codigosEvento ?? [])].sort((x, y) => nombreEvento(x).localeCompare(nombreEvento(y), 'es'))
   const totalPaginas = busqueda.data ? Math.max(1, Math.ceil(busqueda.data.total / PAGE_SIZE)) : 1
 
   const buscar = handleSubmit((form) => {
@@ -111,14 +106,14 @@ export function BitacoraPage() {
             <Label htmlFor="aud-modulo">Módulo</Label>
             <select id="aud-modulo" className={SELECT} {...register('modulo')}>
               <option value="">Todos</option>
-              {modulos.map((m) => <option key={m} value={m}>{m}</option>)}
+              {modulos.map((m) => <option key={m} value={m}>{nombreModulo(m)}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="aud-codigoEvento">Tipo de evento</Label>
             <select id="aud-codigoEvento" className={SELECT} {...register('codigoEvento')}>
               <option value="">Todos</option>
-              {codigos.map((c) => <option key={c} value={c}>{c}</option>)}
+              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)} ({c})</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -137,7 +132,7 @@ export function BitacoraPage() {
                   <option value="">
                     {campo.nombre === 'idObjetivo' && !tipoObjetivo ? 'Elige primero el tipo' : opciones.isFetching && !opciones.data ? 'Cargando…' : 'Todos'}
                   </option>
-                  {listas[campo.nombre].map((valor) => <option key={valor} value={valor}>{campo.nombre === 'agencia' ? textoAgencia(valor) : valor}</option>)}
+                  {listas[campo.nombre].map((o) => <option key={o.codigo} value={o.codigo}>{o.nombre}</option>)}
                 </select>
               ) : (
                 <Input
@@ -157,7 +152,7 @@ export function BitacoraPage() {
           {(opciones.data?.correlaciones ?? []).map((valor) => <option key={valor} value={valor} />)}
         </datalist>
         <p className="text-xs text-muted-foreground">
-          Las listas muestran lo registrado entre las fechas elegidas{opciones.data ? `; ID del objetivo y de traza, hasta los ${opciones.data.limite} más recientes` : ''}. En ID de traza también puedes pegar el código de soporte de un error.
+          Módulo, tipo de evento, tipo de objetivo y los demás se encadenan: cada lista muestra lo registrado entre las fechas elegidas según lo que ya elegiste arriba. Las agencias son las que tu rol puede consultar{opciones.data ? `; ID del objetivo y de traza, hasta los ${opciones.data.limite} más recientes` : ''}. En ID de traza también puedes pegar el código de soporte de un error.
         </p>
         {opciones.isError && <ErrorApi error={opciones.error} reintentar={() => void opciones.refetch()} />}
         <div className="flex flex-wrap items-center gap-3">

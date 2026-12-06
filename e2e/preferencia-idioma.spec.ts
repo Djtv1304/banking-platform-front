@@ -178,6 +178,9 @@ test('switching language preserves a registration in progress and its validation
 
   await expect(page.getByRole('heading', { name: 'Datos personales' })).toBeVisible()
   await page.getByLabel('Nombres', { exact: true }).fill('Ana QA')
+  await expect(page.locator('#telefonoCelular-ayuda')).toContainText('Escribe solo los 9 dígitos, sin el 0 inicial')
+  await page.locator('#telefonoCelular').fill('+593 99 123 4567')
+  await expect(page.locator('#telefonoCelular')).toHaveValue('99 123 4567')
   await page.locator('#fechaNacimiento').fill('15')
   await page.locator('#fechaNacimiento-mes').selectOption('01')
   await page.locator('#fechaNacimiento-anio').fill('2000')
@@ -200,6 +203,8 @@ test('switching language preserves a registration in progress and its validation
   await expect(page.locator('#fechaNacimiento-mes option:checked')).toHaveText('01 · January')
   await expect(page.locator('#fechaNacimiento-anio')).toHaveValue('2000')
   await expect(page.getByText('Enter family names', { exact: true })).toBeVisible()
+  await expect(page.locator('#telefonoCelular-ayuda')).toContainText('Enter only the 9 digits without the leading 0')
+  await expect(page.locator('#telefonoCelular')).toHaveValue('99 123 4567')
   expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
   await page.screenshot({ path: testInfo.outputPath('registro-ingles.png') })
 
