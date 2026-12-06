@@ -71,7 +71,7 @@ export function DashboardLayout() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
-  const translatedPage = pathname === '/' || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?)\/?$/i.test(pathname)
+  const translatedPage = pathname === '/' || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/pestanas)\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))

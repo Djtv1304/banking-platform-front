@@ -47,7 +47,7 @@ async function mockApi(page: Page, authenticated: boolean | (() => boolean) = fa
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname
-    if (request.method() !== 'GET' && /^\/api\/v1\/clientes(?:\/|$)/.test(path)) writes.push(path)
+    if (request.method() !== 'GET' && /^\/api\/v1\/(?:clientes|seguridad)(?:\/|$)/.test(path)) writes.push(path)
     switch (path) {
       case '/api/v1/auth/me':
         return (typeof authenticated === 'function' ? authenticated() : authenticated)
@@ -68,6 +68,18 @@ async function mockApi(page: Page, authenticated: boolean | (() => boolean) = fa
         } })
       case '/api/v1/catalogos/agencias':
         return route.fulfill({ json: [agencia] })
+      case '/api/v1/seguridad/accesos/configuracion':
+        return route.fulfill({ json: {
+          modelo: 'FUNCIONES_POR_ROL', version: 'a'.repeat(64), activa: true, roles: ['ADMIN', 'ASESOR'],
+          ajustes: [], funciones: [
+            { id: 'clientes.consultar', nombre: 'Consultar clientes', modulo: 'Clientes', rutas: [],
+              rolesIniciales: ['ADMIN', 'ASESOR'], delegable: true, motivoProteccion: null, dependencias: [] },
+            { id: 'clientes.editar', nombre: 'Editar cliente', modulo: 'Clientes', rutas: [],
+              rolesIniciales: ['ADMIN'], delegable: true, motivoProteccion: null, dependencias: ['clientes.consultar'] },
+            { id: 'usuarios.administrar', nombre: 'Administrar usuarios, roles y agencias', modulo: 'Seguridad', rutas: [],
+              rolesIniciales: ['ADMIN'], delegable: false, motivoProteccion: 'La asignación inicial de esta función está protegida.', dependencias: [] },
+          ],
+        } })
       case '/api/v1/catalogos/tipos-documento':
         return route.fulfill({ json: [cedula, ruc] })
       case '/api/v1/catalogos/paises':
@@ -200,6 +212,8 @@ test('switching language preserves a registration in progress and its validation
   await expect(page).toHaveURL(/\/registrar-cliente$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Register client' })).toBeVisible()
+  await expect(page.getByText('Document', { exact: true }).first()).toBeVisible()
+  await expect(page.getByText('Identity check', { exact: true }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Personal details' })).toBeVisible()
   await expect(page.getByLabel('Given names', { exact: true })).toHaveValue('Ana QA')
   await expect(page.locator('#fechaNacimiento')).toHaveValue('15')
@@ -407,5 +421,39 @@ test('home switches language in place and keeps it after reload', async ({ page 
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Hello, Operador' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pending review' })).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('access editor translates in place while preserving role, permissions and draft', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
+  })
+  const writes = await mockApi(page, true)
+  await page.goto('/seguridad/pestanas')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Accesos por función' })).toBeVisible()
+  await main.getByRole('button', { name: /^Administrador/ }).click()
+  await expect(main.getByRole('checkbox', { name: 'Editar cliente: Administrador' })).toBeChecked()
+  await main.getByRole('checkbox', { name: 'Editar cliente: Administrador' }).uncheck()
+  await main.getByLabel('Motivo del cambio').fill('Borrador de prueba')
+
+  await page.getByRole('button', { name: 'Menú de usuario' }).click()
+  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+
+  await expect(page).toHaveURL(/\/seguridad\/pestanas$/)
+  await expect(main.getByRole('heading', { name: 'Access by function' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Administrator' })).toBeVisible()
+  await expect(main.getByRole('heading', { name: 'Clients' })).toBeVisible()
+  await expect(main.getByRole('checkbox', { name: 'Find clients: Administrator' })).toBeChecked()
+  await expect(main.getByRole('checkbox', { name: 'Edit client: Administrator' })).not.toBeChecked()
+  await expect(main.getByRole('checkbox', { name: 'Manage users, roles and branches: Administrator' })).toBeDisabled()
+  await expect(main.getByText('The default assignment for this function is protected.')).toBeVisible()
+  await expect(main.getByLabel('Reason for the change')).toHaveValue('Borrador de prueba')
+  await main.getByLabel('Search by function or module').fill('Edit client')
+  await expect(main.getByRole('checkbox', { name: 'Find clients: Administrator' })).toHaveCount(0)
+  await main.getByRole('button', { name: 'Review and save' }).click()
+  await expect(page.getByRole('dialog', { name: 'Confirm access changes' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to draft' }).click()
   expect(writes).toEqual([])
 })

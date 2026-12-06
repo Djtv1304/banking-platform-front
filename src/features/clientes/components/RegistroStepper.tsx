@@ -32,7 +32,7 @@ export function RegistroStepper({ pasos, actual, alcanzado, onSelect }: Registro
           const ultimo = indice === pasos.length - 1
 
           return (
-            <li key={localize(paso.titulo)} className={cn('flex items-start', !ultimo && 'flex-1')}>
+            <li key={paso.titulo} className={cn('flex items-start', !ultimo && 'flex-1')}>
               <button
                 type="button"
                 disabled={!navegable}

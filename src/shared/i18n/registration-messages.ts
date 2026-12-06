@@ -2,6 +2,7 @@ export const registrationMessages = {
   "No tienes acceso a Registrar cliente. Consulta al administrador.": "You don't have permission to register clients. Contact your administrator.",
   "Completa los tres pasos para registrar una persona natural con su dirección principal. Los campos sin la marca «opcional» son obligatorios.": "Complete the three steps to register an individual and their primary address. Fields without the optional label are required.",
   "Comprobación de identidad": "Identity check",
+  "Documento": "Document",
   "Datos del cliente": "Client details",
   "Identificación y contacto": "Identification and contact",
   "Principal y adicionales": "Primary and additional",
