@@ -1,20 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { simularSesionCredito } from './sesion-credito'
 
 test('confirma el desembolso y muestra el comprobante devuelto por SIS', async ({ page }) => {
   let pagos = 0
   const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true }
   await page.route('**/api/v1/**', async route => {
     const ruta = new URL(route.request().url()).pathname
-    if (ruta === '/api/v1/auth/me') return route.fulfill({ json: {
-      idUsuario: 'user_supervisor_qa', nombre: 'Supervisor QA', email: 'supervisor@example.invalid',
-      roles: ['SUPERVISOR'], permisos: ['cre-desembolsar'], idAgencia: '001', idOrganizacion: null,
-    } })
-    if (ruta === '/api/v1/auth/refresh') return route.fulfill({ status: 204 })
-    if (ruta === '/api/v1/auth/agencias') return route.fulfill({ json: {
-      idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia],
-      agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false,
-    } })
-    if (ruta === '/api/v1/catalogos/agencias') return route.fulfill({ json: [agencia] })
     if (ruta === '/api/v1/creditos/solicitudes/7/desembolso' && route.request().method() === 'POST') {
       pagos += 1
       return route.fulfill({ json: {
@@ -27,6 +18,10 @@ test('confirma el desembolso y muestra el comprobante devuelto por SIS', async (
     }
     return route.fulfill({ status: 404 })
   })
+  await simularSesionCredito(page, {
+    idUsuario: 'user_supervisor_qa', nombre: 'Supervisor QA', email: 'supervisor@example.invalid',
+    roles: ['SUPERVISOR'], permisos: ['cre-desembolsar'],
+  }, agencia)
   await page.goto('/')
   await page.getByLabel('Identificador de la solicitud').fill('7')
   await page.getByRole('button', { name: 'Desembolsar', exact: true }).click()
