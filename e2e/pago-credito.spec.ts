@@ -1,0 +1,53 @@
+import { expect, test } from '@playwright/test'
+import { simularSesionCredito } from './sesion-credito'
+
+test('previsualiza el reparto y reintenta el débito con la misma clave', async ({ page }) => {
+  const claves: string[] = []
+  const aplicacion = {
+    idCuota: 3, numeroCuota: 1, mora: '3.00', interes: '20.00',
+    seguros: '1.00', impuestos: '0.00', capital: '26.00', total: '50.00',
+  }
+  const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true }
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/creditos/7/pagos/previsualizacion') {
+      expect(route.request().method()).toBe('GET')
+      expect(url.searchParams.get('idCuentaOrigen')).toBe('9')
+      expect(url.searchParams.get('monto')).toBe('50.00')
+      return route.fulfill({ json: {
+        fechaContable: '2026-12-07', totalExigible: '124.00', aplicaciones: [aplicacion],
+      } })
+    }
+    if (url.pathname === '/api/v1/creditos/7/pagos' && route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toEqual({ idCuentaOrigen: 9, monto: '50.00' })
+      claves.push(route.request().headers()['idempotency-key'])
+      if (claves.length === 1) return route.abort()
+      return route.fulfill({ json: {
+        idCredito: 7, idTransaccion: 11, numeroComprobante: 'PAG-QA-1',
+        estado: 'Completada', monto: '50.00', repetida: true, aplicaciones: [aplicacion],
+        creditoCancelado: false,
+      } })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, {
+    idUsuario: 'user_cajero_qa', nombre: 'Cajero QA', email: 'cajero@example.invalid',
+    roles: ['CAJERO'], permisos: ['cre-pago'],
+  }, agencia)
+
+  await page.goto('/creditos/cobros')
+  await page.getByLabel('Identificador de crédito').fill('7')
+  await page.getByLabel('Cuenta de débito del titular').fill('9')
+  await page.getByLabel('Monto USD').fill('50.00')
+  await page.getByRole('button', { name: 'Previsualizar pago' }).click()
+  await expect(page.getByText('USD 124.00', { exact: false })).toBeVisible()
+  expect(claves).toHaveLength(0)
+  const confirmar = page.getByRole('button', { name: 'Confirmar débito' })
+  await confirmar.click()
+  await expect(page.getByRole('alert')).toBeVisible()
+  await confirmar.click()
+  await expect(page.getByText('PAG-QA-1')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Descargar certificado de cancelación' })).toHaveCount(0)
+  expect(claves).toEqual([claves[0], claves[0]])
+  expect(claves[0]).toMatch(/^[a-f0-9]{24}$/)
+})
