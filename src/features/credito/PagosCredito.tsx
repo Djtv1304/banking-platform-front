@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
-import { TablaCredito } from './TablaCredito'
+import { TablaCredito } from '@/features/credito/TablaCredito'
 
 type Aplicacion = {
   idCuota: number

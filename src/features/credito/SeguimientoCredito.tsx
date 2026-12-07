@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
-import { TablaCredito } from './TablaCredito'
+import { TablaCredito } from '@/features/credito/TablaCredito'
 
 type Cuota = {
   idCuota: number; numero: number; vencimiento: string; capital: string; capitalAbonado: string
