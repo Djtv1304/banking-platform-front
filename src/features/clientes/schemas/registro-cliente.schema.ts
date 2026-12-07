@@ -88,7 +88,7 @@ export const datosClienteSchema = z
     razonSocial: texto(250, 'La razón social no puede superar 250 caracteres'),
     nombreComercial: texto(250, 'El nombre comercial no puede superar 250 caracteres'),
     // Contacto
-    telefonoCelular: z.string().regex(/^9\d{8}$/, 'Ingresa un celular ecuatoriano válido, por ejemplo 099 123 4567'),
+    telefonoCelular: z.string().regex(/^9\d{8}$/, 'Ingresa 9 dígitos que empiecen con 9, sin el 0 inicial, por ejemplo 99 123 4567'),
     telefonoConvencional: z
       .string()
       .regex(/^(0[2-7]\d{7})?$/, 'Ingresa un teléfono válido: 0, código de provincia y 7 dígitos'),

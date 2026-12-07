@@ -19,6 +19,19 @@ import { z } from 'zod'
  * - POST /solicitudes-dotacion/{idSolicitud}/confirmacion → 201 (200 si ya estaba) (SUPERVISOR asignado)
  * - POST /solicitudes-dotacion/{idSolicitud}/rechazo { motivo }                  (SUPERVISOR asignado)
  *
+ * Cuadre y cierre (E7-09). El back solo admite este orden: conteo → autorización si hay diferencia →
+ * devolución de todo lo contado → cierre. Un movimiento después del conteo da 409 CUADRE_DESACTUALIZADO al
+ * autorizar, devolver o cerrar. La devolución va en dos pasos: el cajero la pide y el supervisor que eligió
+ * la confirma desde su sesión (CAJ-15 `POST /devoluciones`, solo SUPERVISOR).
+ * - CAJ-14 GET  /jornadas/{idJornada}/cuadre                 (CAJERO, SUPERVISOR, CONTADOR; 404 CUADRE_NO_ENCONTRADO)
+ * - CAJ-13 POST /jornadas/{idJornada}/cuadre { observaciones? } → 201 (CAJERO)
+ * - CAJ-16 PUT  /jornadas/{idJornada}/cuadre/conteo { saldoFinalFisico, observaciones? } (CAJERO)
+ * - POST /jornadas/{idJornada}/solicitudes-devolucion { idCuadreCaja, idBovedaDestino, autorizadoPor, desglose, observacion? } → 201
+ *   (CAJERO, con cabecera Idempotency-Key, que queda como `clave` de la solicitud)
+ * - GET  /jornadas/{idJornada}/solicitudes-devolucion       (CAJERO, SUPERVISOR) solo las pendientes
+ * - POST /jornadas/{idJornada}/solicitudes-devolucion/cancelacion → 204 (CAJERO, con la misma Idempotency-Key)
+ * - CAJ-18 POST /jornadas/{idJornada}/cierre                 (CAJERO)
+ *
  * El body se valida aparte porque el backend rechaza con 400 los campos que no conoce.
  * El dinero llega como number JSON y las fechas en hora de Ecuador (ISO con desfase).
  */
@@ -31,11 +44,22 @@ export const CAJA_ENDPOINTS = {
   jornadaActual: `${BASE}/jornadas/actual`,
   dotaciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/dotaciones`,
   movimientos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/movimientos`,
+  prevalidacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/operaciones/prevalidacion`,
+  depositos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/depositos`,
+  seriesDeposito: (idTransaccion: number) => `${BASE}/depositos/${idTransaccion}/series`,
+  solicitudMonetaria: (idSolicitud: number) => `${BASE}/solicitudes/${idSolicitud}`,
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,
   solicitudesDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-dotacion`,
   bovedas: '/api/v1/boveda/bovedas',
   confirmarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/confirmacion`,
   rechazarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/rechazo`,
+  cuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre`,
+  conteo: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/conteo`,
+  solicitudesDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion`,
+  devoluciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/devoluciones`,
+  autorizarCuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/autorizacion`,
+  cancelarDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion/cancelacion`,
+  cierre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cierre`,
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
@@ -167,6 +191,70 @@ export const bovedaDotacionSchema = z.object({
   denominaciones: z.array(z.object({ idDenominacion: z.number(), cantidadActual: z.number() })),
 })
 
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+const montoOpcional = z.number().nullable().optional()
+
+/** `estadoCuadre` (PENDIENTE | CUADRADO | SOBRANTE | FALTANTE) se lee como texto. Los totales son los del último conteo */
+export const cuadreSchema = z.object({
+  idCuadreCaja: z.number(),
+  idJornadaCaja: z.number().nullable().optional(),
+  fechaHoraCuadre: z.string().nullable().optional(),
+  saldoInicial: montoOpcional,
+  totalDotaciones: montoOpcional,
+  totalDepositos: montoOpcional,
+  totalRetiros: montoOpcional,
+  totalPagos: montoOpcional,
+  totalDevolucionesBoveda: montoOpcional,
+  saldoEsperado: montoOpcional,
+  saldoFinalFisico: montoOpcional,
+  diferenciaDinero: montoOpcional,
+  estadoCuadre: z.string(),
+  idAutorizadoPor: z.number().nullable().optional(),
+  observaciones: z.string().nullable().optional(),
+})
+
+const observacionesCuadre = z.string().trim().min(1).max(500).optional()
+
+export const generarCuadreSchema = z.strictObject({ observaciones: observacionesCuadre })
+
+export const conteoSchema = z.strictObject({
+  saldoFinalFisico: z.number().min(0),
+  observaciones: observacionesCuadre,
+})
+
+export const solicitarDevolucionSchema = z.strictObject({
+  idCuadreCaja: z.number().int().positive(),
+  idBovedaDestino: z.number().int().positive(),
+  autorizadoPor: z.number().int().positive(),
+  desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS),
+  observacion: observacionesCuadre,
+})
+
+export const solicitudDevolucionSchema = z.object({
+  clave: z.string(),
+  autorizadoPor: z.number(),
+  monto: montoOpcional,
+  datos: z.object({
+    /** Sin cuadre es una devolución parcial */
+    idCuadreCaja: z.number().nullable().optional(),
+    idBovedaDestino: z.number(),
+    desglose: z.array(z.object({ idDenominacion: z.number(), cantidad: z.number() })),
+    observacion: z.string().nullable().optional(),
+  }),
+})
+
+/** El supervisor repite lo que pidió el cajero: el back lo compara con la solicitud */
+export const confirmarDevolucionSchema = solicitarDevolucionSchema.partial({ idCuadreCaja: true })
+
+export const devolucionSchema = z.object({
+  idDevolucionCaja: z.number(),
+  superaLimiteMaximo: z.boolean().nullable().optional(),
+})
+
+/** Sin `autorizadoPor` autoriza el supervisor de la sesión; con sobrante o faltante el back exige la observación */
+export const autorizarCuadreSchema = z.strictObject({ observaciones: z.string().trim().min(1).max(500) })
+
 export type CajaFisica = z.infer<typeof cajaFisicaSchema>
 export type Jornada = z.infer<typeof jornadaSchema>
 export type Dotacion = z.infer<typeof dotacionSchema>
@@ -180,3 +268,7 @@ export type SolicitarDotacion = z.infer<typeof solicitarDotacionSchema>
 export type PiezaDotacion = z.infer<typeof piezaDotacionSchema>
 export type BovedaDotacion = z.infer<typeof bovedaDotacionSchema>
 export type PaginaJornadas = z.infer<typeof paginaJornadasSchema>
+export type Cuadre = z.infer<typeof cuadreSchema>
+export type Conteo = z.infer<typeof conteoSchema>
+export type SolicitarDevolucion = z.infer<typeof solicitarDevolucionSchema>
+export type SolicitudDevolucion = z.infer<typeof solicitudDevolucionSchema>

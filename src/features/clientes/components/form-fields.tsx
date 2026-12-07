@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { cn } from '@/shared/lib'
 import { a11y } from '@/features/clientes/lib/a11y'
 import { Button, Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 /* Piezas comunes de los pasos del registro (mismo estilo que el formulario original) */
 
@@ -23,16 +24,18 @@ interface FieldProps {
 }
 
 export function Field({ id, label, error, optional, className, children }: FieldProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   return (
     <div className={cn('flex flex-col gap-2.5', className)}>
       <Label htmlFor={id} className="text-[15px] font-semibold text-heading">
         {label}
-        {optional && <span className="font-normal text-muted-foreground">(opcional)</span>}
+        {optional && <span className="font-normal text-muted-foreground">{t('(opcional)')}</span>}
       </Label>
       {children}
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
+          {localize(error)}
         </p>
       )}
     </div>
@@ -91,12 +94,14 @@ interface StepActionsProps {
 }
 
 export function StepActions({ submitLabel, onBack, submitting }: StepActionsProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   return (
     <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
       {onBack ? (
         <Button type="button" variant="outline" onClick={onBack} className="h-[52px] rounded-xl px-6 text-base">
           <ArrowLeft />
-          Atrás
+          {t('Atrás')}
         </Button>
       ) : (
         <span aria-hidden />
@@ -106,7 +111,7 @@ export function StepActions({ submitLabel, onBack, submitting }: StepActionsProp
         disabled={submitting}
         className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90"
       >
-        {submitLabel}
+        {localize(submitLabel)}
         <ArrowRight />
       </Button>
     </div>

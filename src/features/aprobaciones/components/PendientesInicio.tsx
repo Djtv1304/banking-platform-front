@@ -7,11 +7,12 @@ import { obtenerBandeja } from '@/features/aprobaciones/api/aprobaciones.api'
 import { useAccesosAprobaciones, useClaveAprobaciones } from '@/features/aprobaciones/hooks/useAprobaciones'
 import { responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Badge } from '@/shared/ui'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
 /** Cuántas solicitudes se listan en el Inicio; el resto se ve en /aprobaciones */
 export const MAXIMO_PENDIENTES_INICIO = 5
 
-const fecha = (iso: string) => new Date(iso).toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'medium', timeStyle: 'short' })
+const fecha = (iso: string, language: 'es' | 'en') => new Date(iso).toLocaleString(language === 'en' ? 'en-US' : 'es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'medium', timeStyle: 'short' })
 
 /**
  * Inicio · solicitudes pendientes reales de la bandeja de aprobaciones.
@@ -19,6 +20,8 @@ const fecha = (iso: string) => new Date(iso).toLocaleString('es-EC', { timeZone:
  * sólo se refresca con actividad reciente para no renovar la sesión sola (DSO-001).
  */
 export function PendientesInicio() {
+  const t = useTranslate()
+  const language = useLanguage()
   const accesos = useAccesosAprobaciones()
   const clave = useClaveAprobaciones()
   const activo = useActividadReciente()
@@ -41,19 +44,19 @@ export function PendientesInicio() {
     <section aria-labelledby="pendientes-inicio" className="rounded-2xl border border-border bg-card p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 id="pendientes-inicio" className="font-semibold text-heading">
-          Pendientes por revisar
+          {t('Pendientes por revisar')}
           {bandeja.data && <span className="ml-2 text-sm font-normal text-muted-foreground">({total})</span>}
         </h2>
         <Link to="/aprobaciones" className="text-sm font-medium text-link hover:underline">
-          Ver todas
+          {t('Ver todas')}
         </Link>
       </div>
       {bandeja.isError ? (
-        <p role="alert" className="mt-4 text-sm text-muted-foreground">No se pudieron consultar las solicitudes pendientes.</p>
+        <p role="alert" className="mt-4 text-sm text-muted-foreground">{t('No se pudieron consultar las solicitudes pendientes.')}</p>
       ) : bandeja.isPending ? (
-        <p className="mt-4 text-sm text-muted-foreground">Consultando solicitudes pendientes…</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t('Consultando solicitudes pendientes…')}</p>
       ) : items.length === 0 ? (
-        <p className="mt-4 text-sm text-muted-foreground">No tienes solicitudes pendientes.</p>
+        <p className="mt-4 text-sm text-muted-foreground">{t('No tienes solicitudes pendientes.')}</p>
       ) : (
         <ul className="mt-4 flex flex-col">
           {items.map((s) => (
@@ -67,13 +70,13 @@ export function PendientesInicio() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">
-                    Solicitud #{s.idSolicitud} · {s.tipoObjetivo} {s.idObjetivo}
+                    {t('Solicitud #{id}', { id: s.idSolicitud })} · {s.tipoObjetivo} {s.idObjetivo}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {responsable(s.solicitante)} · <time dateTime={s.fechaSolicitud}>{fecha(s.fechaSolicitud)}</time>
+                    {responsable(s.solicitante)} · <time dateTime={s.fechaSolicitud}>{fecha(s.fechaSolicitud, language)}</time>
                   </span>
                 </span>
-                {s.puedeAprobar && <Badge className="h-6 bg-info/25 px-2.5 text-foreground">Te toca</Badge>}
+                {s.puedeAprobar && <Badge className="h-6 bg-info/25 px-2.5 text-foreground">{t('Te toca')}</Badge>}
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
               </Link>
             </li>

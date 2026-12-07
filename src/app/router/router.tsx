@@ -19,18 +19,19 @@ import {
   ProgramacionSubProductoPage,
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
-import { CAJA_ROLES, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
+import { ATM_ROLES, CajerosPage } from '@/features/atm'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
 import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
-import { BitacoraPage, DetalleEventoPage, IntegridadPage } from '@/features/auditoria'
+import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
@@ -69,6 +70,14 @@ export const router = createBrowserRouter([
               { path: '/auditoria/eventos/:idEvento', element: <DetalleEventoPage /> },
               { path: '/auditoria/integridad', element: <IntegridadPage /> },
             ] }],
+          },
+          {
+            element: <RequireRoles allowed={ALERTAS_ROLES} />,
+            children: [{ element: <RequireMatriz />, children: [{ path: '/auditoria/alertas', element: <AlertasPage /> }] }],
+          },
+          {
+            element: <RequireRoles allowed={TAREAS_ROLES} />,
+            children: [{ path: '/sistema/tareas', element: <TareasPage /> }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.entidad} />,
@@ -212,6 +221,11 @@ export const router = createBrowserRouter([
             children: [{ path: '/caja/tipos-movimiento', element: <TiposMovimientoCajaPage /> }],
           },
           {
+            // ATM10 a ATM17: cada pestaña se muestra según el rol exacto
+            element: <RequireRoles allowed={ATM_ROLES.acceso} />,
+            children: [{ path: '/cajeros', element: <CajerosPage /> }],
+          },
+          {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto
             element: <RequireRoles allowed={BOVEDA_ROLES.acceso} />,
             children: [
@@ -223,12 +237,20 @@ export const router = createBrowserRouter([
           {
             // E7-02 · CAJ-03 y CAJ-04: la jornada propia es solo del CAJERO
             element: <RequireRoles allowed={CAJA_ROLES.ventanilla} />,
-            children: [{ path: '/caja', element: <VentanillaPage /> }],
+            children: [
+              { path: '/caja', element: <VentanillaPage /> },
+              { path: '/caja/depositos', element: <DepositoPage /> },
+            ],
           },
           {
             // E7-02 · El supervisor confirma o rechaza las dotaciones que piden los cajeros
             element: <RequireRoles allowed={CAJA_ROLES.confirmarDotacion} />,
             children: [{ path: '/caja/dotaciones', element: <DotacionesPorConfirmarPage /> }],
+          },
+          {
+            // E7-09 · El supervisor autoriza diferencias y confirma el efectivo que devuelven los cajeros
+            element: <RequireRoles allowed={CAJA_ROLES.confirmarCierre} />,
+            children: [{ path: '/caja/cierres', element: <CierresPorConfirmarPage /> }],
           },
           {
             // Estática: React Router la prefiere a /cuentas/:idCuenta aunque se declare después

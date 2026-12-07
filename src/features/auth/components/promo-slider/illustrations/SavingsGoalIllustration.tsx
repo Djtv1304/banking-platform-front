@@ -2,6 +2,8 @@ import { TrendingUp } from 'lucide-react'
 
 import { Badge } from '@/shared/ui'
 import { IllustrationCard } from '@/features/auth/components/promo-slider/illustrations/IllustrationCard'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { formatCurrency } from '@/shared/i18n/formats'
 
 const STATS = [
   { label: 'Meta mensual', value: '25' },
@@ -9,17 +11,19 @@ const STATS = [
 ]
 
 export function SavingsGoalIllustration() {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <div className="relative pb-12">
       <IllustrationCard>
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[13px] text-brand-slate">Avance del mes</p>
+          <p className="text-[13px] text-brand-slate">{t('Avance del mes')}</p>
           <Badge className="h-6 bg-brand-sky/30 px-2.5 text-brand-ink">64 %</Badge>
         </div>
-        <p className="mt-2 text-lg font-semibold">Aperturas del mes</p>
+        <p className="mt-2 text-lg font-semibold">{t('Aperturas del mes')}</p>
         <p className="mt-3 flex items-baseline gap-1.5">
           <span className="text-[28px] leading-tight font-bold tracking-tight">16</span>
-          <span className="text-[13px] text-brand-slate">de 25</span>
+          <span className="text-[13px] text-brand-slate">{t('de 25')}</span>
         </p>
         <div className="mt-3 h-2 overflow-hidden rounded-full bg-brand-mist">
           <div className="h-full w-[64%] rounded-full bg-brand-amber" />
@@ -39,8 +43,8 @@ export function SavingsGoalIllustration() {
           <TrendingUp className="size-4 text-brand-sky" />
         </span>
         <span>
-          <span className="block text-sm font-semibold">Simulador de crédito</span>
-          <span className="block text-xs text-white/70">$2.000 · 12 cuotas</span>
+          <span className="block text-sm font-semibold">{t('Simulador de crédito')}</span>
+          <span className="block text-xs text-white/70">{t('{monto} · 12 cuotas', { monto: formatCurrency(language, 2000, 'USD', 0) })}</span>
         </span>
       </div>
     </div>

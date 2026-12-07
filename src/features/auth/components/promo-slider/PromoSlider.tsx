@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib'
 import { PromoSlide } from '@/features/auth/components/promo-slider/PromoSlide'
 import { SLIDES } from '@/features/auth/components/promo-slider/slides'
 import { useInstitucion } from '@/shared/institucion'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 /*
  * El avance automático lo marca la animación de la barra activa (7 s, `animate-slide-progress` en index.css):
@@ -11,6 +12,7 @@ import { useInstitucion } from '@/shared/institucion'
  * `prefers-reduced-motion` no hay animación ni avance automático.
  */
 export function PromoSlider() {
+  const t = useTranslate()
   const { nombre, sitioWeb } = useInstitucion()
   const [activeIndex, setActiveIndex] = useState(0)
   const activeSlide = SLIDES[activeIndex]
@@ -20,8 +22,8 @@ export function PromoSlider() {
 
   return (
     <section
-      aria-roledescription="carrusel"
-      aria-label="Novedades del sistema"
+      aria-roledescription={t('carrusel')}
+      aria-label={t('Novedades del sistema')}
       className={cn(
         'group/slider flex flex-1 flex-col overflow-hidden rounded-[28px] bg-dots p-9 transition-colors duration-500',
         theme.panel
@@ -30,7 +32,7 @@ export function PromoSlider() {
       <header className="flex items-center justify-between gap-4">
         <span className={cn('min-w-0 break-words text-[26px] font-bold tracking-tight transition-colors duration-500', theme.text)}>
           {sitioWeb ? (
-            <a href={sitioWeb} target="_blank" rel="noopener noreferrer" title={`Sitio web de ${nombre}`}>{nombre}</a>
+            <a href={sitioWeb} target="_blank" rel="noopener noreferrer" title={t('Sitio web de {v1}', { v1: nombre })}>{nombre}</a>
           ) : nombre}
         </span>
         <span
@@ -39,7 +41,7 @@ export function PromoSlider() {
             theme.tagline
           )}
         >
-          Sistema de gestión
+          {t('Sistema de gestión')}
         </span>
       </header>
 
@@ -54,7 +56,7 @@ export function PromoSlider() {
               key={slide.id}
               type="button"
               onClick={() => setActiveIndex(index)}
-              aria-label={`Ver «${slide.title}»`}
+              aria-label={t('Ver «{v1}»', { v1: t(slide.title) })}
               aria-current={isActive ? 'true' : undefined}
               className="-my-2 rounded-full py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >

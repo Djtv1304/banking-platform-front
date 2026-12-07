@@ -1,24 +1,16 @@
 import { useState } from 'react'
-import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { Check, RefreshCw, X } from 'lucide-react'
+import { Check, X } from 'lucide-react'
 
-import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
-import { useDenominaciones } from '@/features/catalogos'
-import { etiquetaValor, formatearCantidad } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
-import type { CajaFisica, SolicitudDotacion } from '@/features/caja/api/caja.contract'
-import {
-  CAJA_KEY,
-  useBovedasAgencia,
-  useCajasFisicas,
-  useConfirmarDotacion,
-  useJornadasAbiertas,
-  useRechazarDotacion,
-  useSolicitudesPorJornada,
-} from '@/features/caja/hooks/useCaja'
+import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
+import { ErrorBloque } from '@/features/caja/components/Bloques'
+import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
+import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
+import { useConfirmarDotacion, useRechazarDotacion, useSolicitudesPorJornada } from '@/features/caja/hooks/useCaja'
+import { useVentanillasAbiertas } from '@/features/caja/hooks/useVentanillasAbiertas'
 import { pendientesPorConfirmar } from '@/features/caja/lib/dotacion'
-import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto, nombreVentanilla } from '@/features/caja/lib/formato'
+import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
 const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza la lista y revisa antes de volver a intentarlo.'
 
@@ -30,35 +22,16 @@ type Accion = { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
  * backend lo valida (la sesión no trae el id interno del usuario para filtrarlas aquí).
  */
 export function DotacionesPorConfirmarPage() {
-  const cache = useQueryClient()
-  const jornadas = useJornadasAbiertas()
-  const listaJornadas = jornadas.data?.items ?? []
+  const { consulta: jornadas, jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
   const solicitudes = useSolicitudesPorJornada(listaJornadas)
-  const cajas = useCajasFisicas(true)
-  // El alcance es la agencia del supervisor: todas las jornadas abiertas son de la misma
-  const idAgencia = listaJornadas[0]?.idAgencia ?? ''
-  const bovedas = useBovedasAgencia(idAgencia, idAgencia !== '')
-  const nombreBoveda = (idBoveda: number) => bovedas.data?.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? `Bóveda ${idBoveda}`
-  const catalogo = useDenominaciones()
   const confirmar = useConfirmarDotacion()
   const rechazar = useRechazarDotacion()
-  const actualizando = useIsFetching({ queryKey: CAJA_KEY }) > 0
   const [accion, setAccion] = useState<Accion | null>(null)
-  const [resultado, setResultado] = useState<{ tono: 'info' | 'error'; texto: string } | null>(null)
+  const [resultado, setResultado] = useState<ResultadoBandeja | null>(null)
 
   const pendientes = pendientesPorConfirmar(solicitudes.map((consulta) => consulta.data))
   const fallidas = solicitudes.filter((consulta) => consulta.isError)
   const cargandoSolicitudes = solicitudes.some((consulta) => consulta.isPending)
-  const valores = new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor]))
-  const ventanilla = (idJornada: number) => {
-    const jornada = listaJornadas.find((item) => item.idJornadaCaja === idJornada)
-    if (!jornada) return `Jornada ${idJornada}`
-    const caja: Pick<CajaFisica, 'idCajaFisica' | 'codigoCaja'> = cajas.data?.find((item) => item.idCajaFisica === jornada.idCajaFisica) ?? {
-      idCajaFisica: jornada.idCajaFisica,
-      codigoCaja: null,
-    }
-    return nombreVentanilla(caja)
-  }
   const procesando = confirmar.isPending || rechazar.isPending
 
   const resolver = async (motivo?: string) => {
@@ -83,15 +56,7 @@ export function DotacionesPorConfirmarPage() {
   const contenido = (() => {
     if (jornadas.isPending) return <Cargando texto="Buscando las jornadas abiertas…" />
     if (jornadas.isError) {
-      return (
-        <Aviso tono="error">
-          {mensajeErrorCaja(jornadas.error, 'consultar las jornadas de caja')}
-          <Button variant="outline" size="sm" disabled={jornadas.isFetching} onClick={() => void jornadas.refetch()} className="w-fit">
-            <RefreshCw className={cn(jornadas.isFetching && 'animate-spin')} />
-            Reintentar
-          </Button>
-        </Aviso>
-      )
+      return <ErrorBloque error={jornadas.error} que="consultar las jornadas de caja" cargando={jornadas.isFetching} reintentar={() => void jornadas.refetch()} />
     }
     if (listaJornadas.length === 0) return <Aviso>No hay jornadas de caja abiertas en tu agencia.</Aviso>
     if (cargandoSolicitudes) return <Cargando texto="Cargando las solicitudes…" />
@@ -120,28 +85,7 @@ export function DotacionesPorConfirmarPage() {
                   </div>
                   <InsigniaEstado tono="advertencia">{`Dotación ${etiquetaTipoDotacion(solicitud.tipoDotacion).toLowerCase()}`}</InsigniaEstado>
                 </div>
-                <table className="w-full max-w-md text-left text-sm">
-                  <caption className="sr-only">Piezas solicitadas</caption>
-                  <thead className="text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="py-1.5 pr-4 font-medium">Denominación</th>
-                      <th scope="col" className="py-1.5 pr-4 text-right font-medium">Piezas</th>
-                      <th scope="col" className="py-1.5 text-right font-medium">Subtotal</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {solicitud.desglose.map((pieza) => {
-                      const valor = valores.get(pieza.idDenominacion)
-                      return (
-                        <tr key={pieza.idDenominacion} className="border-t border-border">
-                          <td className="py-1.5 pr-4">{valor !== undefined ? etiquetaValor(valor) : `Denominación ${pieza.idDenominacion}`}</td>
-                          <td className="py-1.5 pr-4 text-right tabular-nums">{formatearCantidad(pieza.cantidad)}</td>
-                          <td className="py-1.5 text-right tabular-nums">{valor !== undefined ? formatearMonto((Math.round(valor * 100) * pieza.cantidad) / 100) : '—'}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
+                <TablaPiezas titulo="Piezas solicitadas" desglose={solicitud.desglose} valores={valores} />
                 {solicitud.observacion && <p className="text-sm text-muted-foreground">Observación: {solicitud.observacion}</p>}
                 <div className="flex flex-wrap gap-2">
                   <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
@@ -163,27 +107,12 @@ export function DotacionesPorConfirmarPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">Dotaciones por confirmar</h1>
-          <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-            Efectivo que piden los cajeros de tu agencia. Confírmalo cuando lo entregues en la ventanilla.
-          </p>
-        </div>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={actualizando}
-          onClick={() => {
-            setResultado(null)
-            void cache.invalidateQueries({ queryKey: CAJA_KEY })
-          }}
-        >
-          <RefreshCw className={cn(actualizando && 'animate-spin')} />
-          Actualizar
-        </Button>
-      </header>
-      {resultado && <Aviso tono={resultado.tono}>{resultado.texto}</Aviso>}
+      <EncabezadoBandeja
+        titulo="Dotaciones por confirmar"
+        descripcion="Efectivo que piden los cajeros de tu agencia. Confírmalo cuando lo entregues en la ventanilla."
+        resultado={resultado}
+        onActualizar={() => setResultado(null)}
+      />
       {contenido}
 
       <DialogoConfirmacion

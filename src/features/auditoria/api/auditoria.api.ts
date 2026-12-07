@@ -2,10 +2,12 @@ import { ApiError, apiClient } from '@/shared/api'
 import { descargarCsv } from '@/shared/lib'
 import {
   detalleEventoSchema,
+  opcionesFiltrosSchema,
   paginaEventosSchema,
   paginaVerificacionesSchema,
   tiposEventoSchema,
   verificacionSchema,
+  type ConsultaOpciones,
   type FiltrosBusqueda,
   type FiltrosExportacion,
 } from '@/features/auditoria/api/auditoria.contract'
@@ -30,6 +32,12 @@ export async function obtenerEvento(idEvento: number) {
 export async function obtenerTiposEvento() {
   const { data } = await apiClient.get(`${BASE}/tipos-evento`)
   return tiposEventoSchema.parse(data)
+}
+
+/** POST /eventos/opciones — valores presentes en el rango, para las listas de filtros */
+export async function obtenerOpcionesFiltros(consulta: ConsultaOpciones) {
+  const { data } = await apiClient.post(`${BASE}/eventos/opciones`, consulta)
+  return opcionesFiltrosSchema.parse(data)
 }
 
 /** GET /objetivos/{tipo}/{id}/eventos — historial de un objetivo concreto */

@@ -2,6 +2,8 @@ import { ArrowDownLeft, ArrowUpRight } from 'lucide-react'
 
 import { Badge } from '@/shared/ui'
 import { IllustrationCard } from '@/features/auth/components/promo-slider/illustrations/IllustrationCard'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { formatCurrency } from '@/shared/i18n/formats'
 
 const BAR_HEIGHTS = ['35%', '55%', '30%', '65%', '45%', '75%', '58%', '72%', '100%']
 
@@ -11,14 +13,16 @@ const MOVEMENTS = [
 ]
 
 export function BalanceIllustration() {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <IllustrationCard>
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] text-brand-slate">Saldo disponible</p>
-          <p className="mt-1 text-[28px] leading-tight font-bold tracking-tight">$12.480,35</p>
+          <p className="text-[13px] text-brand-slate">{t('Saldo disponible')}</p>
+          <p className="mt-1 text-[28px] leading-tight font-bold tracking-tight">{formatCurrency(language, 12480.35, 'USD')}</p>
         </div>
-        <Badge className="h-6 bg-brand-sky/30 px-2.5 text-brand-ink">Ahorros</Badge>
+        <Badge className="h-6 bg-brand-sky/30 px-2.5 text-brand-ink">{t('Ahorros')}</Badge>
       </div>
 
       <div className="mt-6 flex h-[68px] items-end gap-1.5">

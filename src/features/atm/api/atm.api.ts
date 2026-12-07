@@ -1,0 +1,75 @@
+import type { z } from 'zod'
+
+import { ApiError, apiClient, toApiError } from '@/shared/api'
+import {
+  ATM_ENDPOINTS,
+  cuadreSchema,
+  gavetaSchema,
+  paginaCuadresSchema,
+  paginaTerminalesSchema,
+  solicitudEfectivoSchema,
+  terminalSchema,
+  type AbrirCuadre,
+  type Arqueo,
+} from '@/features/atm/api/atm.contract'
+
+const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
+
+function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
+  const result = schema.safeParse(data)
+  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
+  return result.data
+}
+
+export function mensajeErrorAtm(error: unknown, que: string) {
+  const e = toApiError(error)
+  if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
+  if (e.status === 404) return 'No encontramos el registro. Puede que ya no exista.'
+  if (e.status === 429) return 'Hiciste demasiadas consultas seguidas. Espera un momento y vuelve a intentarlo.'
+  return e.message
+}
+
+export async function listarTerminales(params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.terminales, { params, signal })
+  return validar(paginaTerminalesSchema, data, status)
+}
+
+export async function cambiarEstadoTerminal(id: number, estado: string, motivo?: string) {
+  const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.estado(id), { estado, ...(motivo ? { motivo } : {}) })
+  return validar(terminalSchema, data, status)
+}
+
+export async function listarGavetas(id: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.gavetas(id), { signal })
+  return validar(gavetaSchema.array(), data, status)
+}
+
+export async function listarSolicitudesEfectivo(params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.solicitudes, { params, signal })
+  return validar(solicitudEfectivoSchema.array(), data, status)
+}
+
+export async function confirmarSolicitudEfectivo(id: number) {
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.confirmar(id), {})
+  return validar(solicitudEfectivoSchema, data, status)
+}
+
+export async function rechazarSolicitudEfectivo(id: number, motivo: string) {
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.rechazar(id), { motivo })
+  return validar(solicitudEfectivoSchema, data, status)
+}
+
+export async function listarCuadres(params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.cuadres, { params, signal })
+  return validar(paginaCuadresSchema, data, status)
+}
+
+export async function abrirCuadre(idATM: number, cuerpo: AbrirCuadre) {
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.abrirCuadre(idATM), cuerpo)
+  return validar(cuadreSchema, data, status)
+}
+
+export async function registrarArqueo(idCuadre: number, cuerpo: Arqueo) {
+  const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.arqueo(idCuadre), cuerpo)
+  return validar(cuadreSchema, data, status)
+}

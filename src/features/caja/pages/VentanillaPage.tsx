@@ -1,5 +1,6 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { Banknote, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
@@ -44,10 +45,13 @@ export function VentanillaPage() {
           </p>
         </div>
         {jornada.data && (
-          <Button variant="outline" size="sm" disabled={actualizando} onClick={() => void cache.invalidateQueries({ queryKey: CAJA_KEY })}>
-            <RefreshCw className={cn(actualizando && 'animate-spin')} />
-            Actualizar
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="outline" disabled={actualizando} onClick={() => void cache.invalidateQueries({ queryKey: CAJA_KEY })}>
+              <RefreshCw className={cn(actualizando && 'animate-spin')} />
+              Actualizar
+            </Button>
+            <Button asChild><Link to="/caja/depositos"><Banknote aria-hidden /> Registrar depósito</Link></Button>
+          </div>
         )}
       </header>
       {contenido}

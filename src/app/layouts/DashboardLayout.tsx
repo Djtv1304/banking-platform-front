@@ -11,7 +11,8 @@ import {
   Sun,
 } from 'lucide-react'
 
-import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, hasAnyRole, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
 import { cn } from '@/shared/lib'
@@ -28,6 +29,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
+import { LanguageSubmenu } from '@/shared/ui/language-menu'
 
 const SIDEBAR_STORAGE_KEY = 'enquocoop-sidebar-collapsed'
 
@@ -44,6 +48,8 @@ function useSidebarCollapsed() {
 
 // Layout exclusivo para usuarios autenticados (lo protege RequireAuth en el router)
 export function DashboardLayout() {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const { nombre, sitioWeb } = useInstitucion()
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const { pathname } = useLocation()
@@ -55,7 +61,17 @@ export function DashboardLayout() {
   const pestanas = usePestanas(Boolean(roles?.length) && !autorizacion?.activa).data
   const aprobaciones = useAccesosAprobaciones()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
+  const esAdminMatriz = hasAnyRole(roles ?? [], ALERTAS_ROLES) && Boolean(contexto.data?.agenciaEsMatriz)
+  const alertasNuevas = useQuery({
+    queryKey: ['auditoria', 'alertas', 'conteo'],
+    queryFn: () => listarAlertas({ estado: 'Nueva', page: 1, pageSize: 1 }),
+    enabled: esAdminMatriz,
+    gcTime: 0,
+    refetchInterval: 60_000,
+    retry: false,
+  })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
+  const translatedPage = pathname === '/' || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/pestanas)\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -82,7 +98,7 @@ export function DashboardLayout() {
               </span>
               <span className="truncate text-[17px] font-bold tracking-tight text-heading" title={nombre}>
                 {sitioWeb ? (
-                  <a href={sitioWeb} target="_blank" rel="noopener noreferrer" title={`Sitio web de ${nombre}`}>{nombre}</a>
+                  <a href={sitioWeb} target="_blank" rel="noopener noreferrer" title={t('Sitio web de {v1}', { v1: nombre })}>{nombre}</a>
                 ) : nombre}
               </span>
             </span>
@@ -91,30 +107,36 @@ export function DashboardLayout() {
             variant="ghost"
             size="icon"
             onClick={toggleCollapsed}
-            aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
-            title={collapsed ? 'Expandir menú' : 'Contraer menú'}
+            aria-label={t(collapsed ? 'Expandir menú' : 'Contraer menú')}
+            title={t(collapsed ? 'Expandir menú' : 'Contraer menú')}
             className="size-8 shrink-0 rounded-lg text-muted-foreground hover:text-foreground"
           >
             <PanelLeft className="size-[18px]" />
           </Button>
         </div>
 
-        <nav aria-label="Secciones" className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+        <nav aria-label={t('Secciones')} className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
           {sections.map((section, index) => (
             <div key={section.title ?? index} className="flex flex-col gap-0.5">
               {section.title &&
                 (collapsed ? (
                   <hr className="mx-2 my-3 border-sidebar-border" />
                 ) : (
-                  <p className="mt-5 mb-1 px-2.5 text-xs font-medium text-muted-foreground">{section.title}</p>
+                  <p className="mt-5 mb-1 px-2.5 text-xs font-medium text-muted-foreground">{localize(section.title)}</p>
                 ))}
               {section.items.map(({ to, label, Icon, end, enPreparacion }) => (
                 <NavLink
                   key={to}
                   to={to}
-                  aria-label={to === '/aprobaciones' ? `Aprobaciones: ${aprobaciones.data?.pendientesParaMi ?? 0} pendientes para mi` : undefined}
+                  aria-label={
+                    to === '/aprobaciones'
+                      ? t('Aprobaciones: {v1} pendientes para mi', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
+                      : to === '/auditoria/alertas' && alertasNuevas.data
+                        ? t('Alertas de seguridad: {v1} nuevas', { v1: alertasNuevas.data.nuevas })
+                        : undefined
+                  }
                   end={end}
-                  title={collapsed ? (enPreparacion ? `${label} (en preparación)` : label) : undefined}
+                  title={collapsed ? (enPreparacion ? t('{v1} (en preparación)', { v1: localize(label) }) : localize(label)) : undefined}
                   className={({ isActive }) =>
                     cn(
                       'flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
@@ -128,11 +150,14 @@ export function DashboardLayout() {
                   {({ isActive }) => (
                     <>
                       <Icon className={cn('size-[18px] shrink-0', isActive && currentPage?.to === to && 'text-link')} />
-                      {!collapsed && <span className="truncate">{label}</span>}
+                      {!collapsed && <span className="truncate">{localize(label)}</span>}
                       {!collapsed && to === '/aprobaciones' && <Badge variant="secondary" aria-hidden="true">{aprobaciones.data?.pendientesParaMi ?? 0}</Badge>}
+                      {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
+                        <Badge variant="secondary" aria-hidden="true">{alertasNuevas.data.nuevas}</Badge>
+                      )}
                       {!collapsed && enPreparacion && (
                         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
-                          Pronto
+                          {t('Pronto')}
                         </span>
                       )}
                     </>
@@ -150,11 +175,11 @@ export function DashboardLayout() {
             <p className="flex min-w-0 items-center gap-2 text-sm">
               {currentPage.sectionTitle && (
                 <>
-                  <span className="hidden font-semibold text-heading sm:inline">{currentPage.sectionTitle}</span>
+                  <span className="hidden font-semibold text-heading sm:inline">{localize(currentPage.sectionTitle)}</span>
                   <span className="hidden text-muted-foreground sm:inline">/</span>
                 </>
               )}
-              <span className="truncate text-muted-foreground">{currentPage.label}</span>
+              <span className="truncate text-muted-foreground">{localize(currentPage.label)}</span>
             </p>
           )}
 
@@ -163,8 +188,8 @@ export function DashboardLayout() {
             <Button
               variant="ghost"
               size="icon"
-              aria-label="Ayuda"
-              title="Ayuda"
+              aria-label={t('Ayuda')}
+              title={t('Ayuda')}
               className="size-9 rounded-lg text-muted-foreground"
             >
               <CircleHelp className="size-[18px]" />
@@ -177,8 +202,10 @@ export function DashboardLayout() {
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
-        <main className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          <Outlet />
+        <main lang={translatedPage ? undefined : 'es'} className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+          <TranslationScope.Provider value={translatedPage ? null : 'es'}>
+            <Outlet />
+          </TranslationScope.Provider>
         </main>
       </div>
       <AvisoInactividad />
@@ -188,17 +215,19 @@ export function DashboardLayout() {
 
 /** Agencia del usuario: «Agencia <nombre>» (o el id mientras el catálogo no responda) o «Sin agencia asignada» */
 function useAgenciaLabel() {
+  const t = useTranslate()
   const idAgencia = useAuthStore((state) => state.user?.idAgencia ?? null)
   const { data: agencias } = useAgencias()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
-  if (contexto.data?.alcanceGlobal || (contexto.data?.accesoTodasAgencias && contexto.data.agenciasPermitidas.length > 1)) return 'Acceso a todas las agencias'
-  if (!idAgencia) return 'Sin agencia asignada'
+  if (contexto.data?.alcanceGlobal || (contexto.data?.accesoTodasAgencias && contexto.data.agenciasPermitidas.length > 1)) return t('Acceso a todas las agencias')
+  if (!idAgencia) return t('Sin agencia asignada')
   const agencia = agencias?.find((item) => item.idAgencia === idAgencia)
-  return `Agencia ${agencia?.nombre ?? idAgencia}`
+  return t('Agencia {v1}', { v1: agencia?.nombre ?? idAgencia })
 }
 
 /** Usuario, rol, agencia e institución en el encabezado (desde `md`; en móvil se ven en el menú de usuario) */
 function HeaderUser() {
+  const localize = useTranslateKnown()
   const { nombre } = useInstitucion()
   const user = useAuthStore((state) => state.user)
   const agencia = useAgenciaLabel()
@@ -208,13 +237,15 @@ function HeaderUser() {
     <div className="ml-2 hidden max-w-72 min-w-0 flex-col items-end md:flex">
       <span className="max-w-full truncate text-sm font-semibold text-heading">{user.nombre || user.email}</span>
       <span className="max-w-full truncate text-xs text-muted-foreground">
-        {formatRoles(user.roles)} · {agencia} · {nombre}
+        {formatRoles(user.roles).split(', ').map(localize).join(', ')} · {agencia} · {nombre}
       </span>
     </div>
   )
 }
 
 function UserMenu() {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const { nombre } = useInstitucion()
   const user = useAuthStore((state) => state.user)
   const agencia = useAgenciaLabel()
@@ -227,7 +258,7 @@ function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label="Menú de usuario"
+        aria-label={t('Menú de usuario')}
         className="ml-2 flex size-9 items-center justify-center rounded-full bg-brand-amber text-sm font-semibold text-brand-ink outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {displayName.slice(0, 1).toUpperCase() || '?'}
@@ -243,12 +274,12 @@ function UserMenu() {
             <span className="mt-1.5 flex flex-wrap gap-1">
               {user.roles.map((role) => (
                 <Badge key={role} className="h-5 bg-info/30 px-2 text-xs text-foreground">
-                  {formatRol(role)}
+                  {localize(formatRol(role))}
                 </Badge>
               ))}
             </span>
           ) : (
-            <span className="mt-1.5 text-xs text-muted-foreground">Sin rol asignado</span>
+            <span className="mt-1.5 text-xs text-muted-foreground">{t('Sin rol asignado')}</span>
           )}
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
@@ -260,9 +291,10 @@ function UserMenu() {
           className="h-9 gap-2.5 rounded-lg px-2.5"
         >
           {isDark ? <Moon className="size-4" /> : <Sun className="size-4" />}
-          Tema
-          <span className="ml-auto text-xs text-muted-foreground">{isDark ? 'Oscuro' : 'Claro'}</span>
+          {t('Tema')}
+          <span className="ml-auto text-xs text-muted-foreground">{isDark ? t('Oscuro') : t('Claro')}</span>
         </DropdownMenuItem>
+        <LanguageSubmenu />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"
@@ -274,7 +306,7 @@ function UserMenu() {
           className="h-9 gap-2.5 rounded-lg px-2.5"
         >
           <LogOut className="size-4" />
-          {signingOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
+          {signingOut ? t('Cerrando sesión…') : t('Cerrar sesión')}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

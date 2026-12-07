@@ -1,13 +1,16 @@
-import { Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
+import { ATM_ROLES } from '@/features/atm'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
+import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
+import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
@@ -97,6 +100,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
       { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
       { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
+      { to: '/caja/cierres', label: 'Cierres por confirmar', Icon: ClipboardCheck, roles: CAJA_ROLES.confirmarCierre },
       // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
       { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
     ],
@@ -104,7 +108,10 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Tesorería',
     // SUPERVISOR, CONTADOR, AUDITOR y ADMIN; la página muestra a cada rol solo lo que puede consultar
-    items: [{ to: '/bovedas', label: 'Bóvedas', Icon: Vault, roles: BOVEDA_ROLES.acceso }],
+    items: [
+      { to: '/bovedas', label: 'Bóvedas', Icon: Vault, roles: BOVEDA_ROLES.acceso },
+      { to: '/cajeros', label: 'Cajeros automáticos', Icon: Landmark, roles: ATM_ROLES.acceso },
+    ],
   },
   {
     title: 'Cuentas contables',
@@ -181,6 +188,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { to: '/auditoria', label: 'Bitácora de auditoría', Icon: ScrollText, roles: AUDITORIA_ROLES, end: true },
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
+      { to: '/auditoria/alertas', label: 'Alertas de seguridad', Icon: ShieldAlert, roles: ALERTAS_ROLES },
+      { to: '/sistema/tareas', label: 'Monitor de tareas', Icon: Activity, roles: TAREAS_ROLES },
     ],
   },
   {

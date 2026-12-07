@@ -1,10 +1,15 @@
 import { useEffect } from 'react'
 import { useInstitucion } from '@/shared/institucion/useInstitucion'
+import { NOMBRE_PENDIENTE } from '@/shared/institucion/institucion.api'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 export function InstitucionDocumentTitle() {
-  const { nombre } = useInstitucion()
+  const t = useTranslate()
+  const { data, nombre } = useInstitucion()
+  const sistema = t(NOMBRE_PENDIENTE)
+  const titulo = data?.nombre ? `${nombre} · ${sistema}` : sistema
   useEffect(() => {
-    document.title = nombre === 'Sistema de gestión' ? nombre : `${nombre} · Sistema de gestión`
-  }, [nombre])
+    document.title = titulo
+  }, [titulo])
   return null
 }

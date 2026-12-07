@@ -1,22 +1,32 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { ApiError } from '@/shared/api'
+import { ApiError, toApiError } from '@/shared/api'
 import {
   abrirJornada,
+  autorizarCuadre,
+  cancelarDevolucion,
+  cerrarJornada,
+  confirmarDevolucion,
   confirmarDotacion,
+  generarCuadre,
   listarAutorizadoresDotacion,
   listarBovedasAgencia,
   listarCajasFisicas,
   listarDotaciones,
   listarJornadasAbiertas,
+  listarSolicitudesDevolucion,
   listarSolicitudesDotacion,
   listarUltimosMovimientos,
+  obtenerCuadre,
   obtenerJornadaActual,
   operacionSinConfirmar,
   rechazarDotacion,
+  registrarConteo,
+  solicitarDevolucion,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { Jornada, SolicitarDotacion } from '@/features/caja/api/caja.contract'
+import type { Conteo, Jornada, SolicitarDevolucion, SolicitarDotacion, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
+import { estadoDevolucion, olvidarDevolucion, recordarDevolucion } from '@/features/caja/lib/cuadre'
 
 export const CAJA_KEY = ['caja'] as const
 
@@ -158,3 +168,78 @@ export const useConfirmarDotacion = () => useResolverDotacion((idSolicitud: numb
 
 export const useRechazarDotacion = () =>
   useResolverDotacion(({ idSolicitud, motivo }: { idSolicitud: number; motivo: string }) => rechazarDotacion(idSolicitud, motivo))
+
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+/** CAJ-14 · `data` es `null` mientras la jornada no tiene cuadre */
+export const useCuadre = (idJornada: number) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'cuadre', idJornada],
+    queryFn: ({ signal }) => obtenerCuadre(idJornada, signal),
+  })
+
+/**
+ * Las escrituras del cuadre no se reintentan solas. Al terminar, bien o mal, se vuelve a pedir todo lo de la
+ * ventanilla: el cuadre del back dice en qué paso quedó y el cierre cambia la jornada actual.
+ */
+function useEscrituraCuadre<V, R>(escribir: (variables: V) => Promise<R>) {
+  const cache = useQueryClient()
+  return useMutation({ mutationFn: escribir, retry: false, onSettled: () => cache.invalidateQueries({ queryKey: CAJA_KEY }) })
+}
+
+export const useGenerarCuadre = (idJornada: number) => useEscrituraCuadre(() => generarCuadre(idJornada))
+
+export const useRegistrarConteo = (idJornada: number) => useEscrituraCuadre((conteo: Conteo) => registrarConteo(idJornada, conteo))
+
+/** Cómo va la devolución del cuadre; se refresca al volver a la pestaña por si el supervisor ya la confirmó */
+export const useDevolucion = (idJornada: number, idCuadre: number | null) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'devolucion', idJornada, idCuadre],
+    queryFn: async ({ signal }) => estadoDevolucion(idCuadre as number, await listarSolicitudesDevolucion(idJornada, signal)),
+    enabled: idCuadre !== null,
+  })
+
+export const useSolicitarDevolucion = (idJornada: number, idCuadre: number) =>
+  useEscrituraCuadre(async ({ solicitud, clave }: { solicitud: SolicitarDevolucion; clave: string }) => {
+    await solicitarDevolucion(idJornada, solicitud, clave)
+    recordarDevolucion(idCuadre)
+  })
+
+export const useCancelarDevolucion = (idJornada: number, idCuadre: number) =>
+  useEscrituraCuadre(async (clave: string) => {
+    await cancelarDevolucion(idJornada, clave)
+    olvidarDevolucion(idCuadre)
+  })
+
+export const useCerrarJornada = (idJornada: number, idCuadre: number | null) =>
+  useEscrituraCuadre(async () => {
+    try {
+      return await cerrarJornada(idJornada)
+    } catch (error) {
+      if (idCuadre !== null && toApiError(error).code === 'EFECTIVO_NO_DEVUELTO') olvidarDevolucion(idCuadre)
+      throw error
+    }
+  })
+
+/* ── El supervisor resuelve los cierres de su agencia ────────────────── */
+
+/** Cuadre y devoluciones pendientes de cada jornada abierta: el backend no tiene una consulta por agencia */
+export const useCierresPorJornada = (jornadas: readonly Jornada[]) =>
+  useQueries({
+    queries: jornadas.map(({ idJornadaCaja }) => ({
+      ...SIEMPRE_FRESCO,
+      queryKey: [...CAJA_KEY, 'cierre-supervisor', idJornadaCaja],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const [cuadre, devoluciones] = await Promise.all([obtenerCuadre(idJornadaCaja, signal), listarSolicitudesDevolucion(idJornadaCaja, signal)])
+        return { idJornada: idJornadaCaja, cuadre, devoluciones }
+      },
+    })),
+  })
+
+export const useConfirmarDevolucion = () =>
+  useEscrituraCuadre(({ idJornada, solicitud }: { idJornada: number; solicitud: SolicitudDevolucion }) => confirmarDevolucion(idJornada, solicitud))
+
+export const useAutorizarCuadre = () =>
+  useEscrituraCuadre(({ idJornada, observaciones }: { idJornada: number; observaciones: string }) => autorizarCuadre(idJornada, observaciones))

@@ -2,6 +2,8 @@ import type { ReactNode, Ref } from 'react'
 import { cn } from '@/shared/lib'
 import { completarDia, fechaDesdePartes, partesDeFecha, type PartesFecha } from '@/shared/lib/fecha-partes'
 import { Input } from '@/shared/ui/input'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { monthName } from '@/shared/i18n/formats'
 
 const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
@@ -22,6 +24,8 @@ interface Props {
 
 /** Fecha histórica conocida: día, mes y año explícitos, sin depender del locale del navegador. */
 export function FechaInput({ id, label, value, onChange, onBlur, inputRef, invalid, errorId, required, inputClassName, autoComplete, accion }: Props) {
+  const t = useTranslate()
+  const language = useLanguage()
   const partes = partesDeFecha(value)
   const hintId = `${id}-formato`
   const descripcion = [hintId, errorId].filter(Boolean).join(' ')
@@ -34,7 +38,7 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
       <div className={accion ? 'flex flex-wrap items-end gap-3' : 'contents'}>
         <div className={cn('flex max-w-lg flex-wrap gap-2', accion && 'w-full sm:flex-1 sm:basis-80')}>
           <div className="flex min-w-16 flex-1 flex-col gap-1.5">
-            <label htmlFor={id} className="text-sm text-muted-foreground">Día</label>
+            <label htmlFor={id} className="text-sm text-muted-foreground">{t('Día')}</label>
             <Input
               id={id} ref={inputRef} name={`${id}-dia`} type="text" inputMode="numeric"
               autoComplete={autoComplete ? 'bday-day' : undefined}
@@ -45,7 +49,7 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
             />
           </div>
           <div className="flex min-w-32 flex-[2] flex-col gap-1.5">
-            <label htmlFor={`${id}-mes`} className="text-sm text-muted-foreground">Mes</label>
+            <label htmlFor={`${id}-mes`} className="text-sm text-muted-foreground">{t('Mes')}</label>
             <select
               id={`${id}-mes`} name={`${id}-mes`} value={partes.mes}
               autoComplete={autoComplete ? 'bday-month' : undefined}
@@ -53,19 +57,19 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
               aria-invalid={invalid} aria-required={required} aria-describedby={descripcion}
               onChange={event => cambiar('mes', event.target.value)} onBlur={onBlur}
             >
-              <option value="">Mes</option>
+              <option value="">{t('Mes')}</option>
               {meses.map((mes, index) => {
                 const numero = String(index + 1).padStart(2, '0')
-                return <option key={numero} value={numero}>{numero} · {mes}</option>
+                return <option key={numero} value={numero}>{numero} · {language === 'es' ? mes : monthName(language, index)}</option>
               })}
             </select>
           </div>
           <div className="flex min-w-24 flex-[1.5] flex-col gap-1.5">
-            <label htmlFor={`${id}-anio`} className="text-sm text-muted-foreground">Año</label>
+            <label htmlFor={`${id}-anio`} className="text-sm text-muted-foreground">{t('Año')}</label>
             <Input
               id={`${id}-anio`} name={`${id}-anio`} type="text" inputMode="numeric"
               autoComplete={autoComplete ? 'bday-year' : undefined}
-              maxLength={4} placeholder="AAAA" value={partes.anio} className={campoClase}
+              maxLength={4} placeholder={t('AAAA')} value={partes.anio} className={campoClase}
               aria-invalid={invalid} aria-required={required} aria-describedby={descripcion}
               onChange={event => cambiar('anio', event.target.value)} onBlur={onBlur}
             />
@@ -73,7 +77,7 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
         </div>
         {accion}
       </div>
-      <p id={hintId} className="mt-2 text-xs text-muted-foreground">Día/mes/año. Escribe el año con 4 dígitos, por ejemplo: 15/01/2000.</p>
+      <p id={hintId} className="mt-2 text-xs text-muted-foreground">{t('Día/mes/año. Escribe el año con 4 dígitos, por ejemplo: 15/01/2000.')}</p>
     </fieldset>
   )
 }

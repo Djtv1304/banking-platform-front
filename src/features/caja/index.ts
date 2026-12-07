@@ -2,5 +2,7 @@
 // Sirve para exportar únicamente los componentes, hooks o tipos que otros módulos necesitan usar, ocultando los archivos internos.
 export { TiposMovimientoCajaPage } from '@/features/caja/pages/TiposMovimientoCajaPage'
 export { VentanillaPage } from '@/features/caja/pages/VentanillaPage'
+export { DepositoPage } from '@/features/caja/pages/DepositoPage'
 export { DotacionesPorConfirmarPage } from '@/features/caja/pages/DotacionesPorConfirmarPage'
+export { CierresPorConfirmarPage } from '@/features/caja/pages/CierresPorConfirmarPage'
 export { CAJA_ROLES } from '@/features/caja/lib/acceso'

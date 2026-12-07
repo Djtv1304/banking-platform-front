@@ -1,7 +1,7 @@
 import { toApiError } from '@/shared/api'
 
 export const MENSAJE_CLIENTE_ELIMINADO =
-  'Esta persona fue cliente y está eliminada. Puedes solicitar su reincorporación con los datos que ingresaste; la aprobará un supervisor o administrador y el cliente quedará pendiente hasta una nueva evaluación de riesgo.'
+  'Esta persona fue cliente y está eliminada. Puedes solicitar su reincorporación con los datos y la verificación de antecedentes que ingresaste; un supervisor o administrador aprueba ambas en una sola solicitud.'
 
 export const BOTON_SOLICITAR_REINCORPORACION = 'Solicitar reincorporación'
 

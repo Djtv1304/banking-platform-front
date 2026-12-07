@@ -38,6 +38,7 @@ import {
   type DireccionesInput,
   type RegistroClienteData,
 } from '@/features/clientes/schemas/registro-cliente.schema'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 const TUTOR_VACIO: BorradorTutor = {
   idClienteRelacionado: null, documento: '', fechaEfectiva: '', tipoRespaldo: '', referenciaRespaldo: '',
@@ -51,9 +52,7 @@ const PASOS = [
   { titulo: 'Actividad económica', descripcion: 'Actividad y consentimiento' },
   { titulo: 'Antecedentes', descripcion: 'LAFT, PEP y antecedentes' },
 ] as const satisfies readonly Paso[]
-// La reincorporación no evalúa antecedentes en el alta: la ficha existente conserva los suyos
-const PASOS_REINCORPORACION = PASOS.slice(0, 4)
-const PASOS_EMPRESA = [...PASOS_REINCORPORACION, { titulo: 'Representación', descripcion: 'Facultades, firmas y respaldo' }]
+const PASOS_EMPRESA = [...PASOS.slice(0, 4), { titulo: 'Representación', descripcion: 'Facultades, firmas y respaldo' }]
 const PASO_ANTECEDENTES = 4
 
 export interface RegistroClienteWizardProps {
@@ -71,6 +70,8 @@ export function RegistroClienteWizard({
   initialIdSolicitud = null,
   initialPayload = null,
 }: RegistroClienteWizardProps = {}) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const [paso, setPaso] = useState(0)
   const [alcanzado, setAlcanzado] = useState(0)
   const [registro, setRegistro] = useState<ClienteRegistrado | null>(null)
@@ -139,7 +140,7 @@ export function RegistroClienteWizard({
   const esMenor = requierePolitica && politica && edad !== null && edad < politica.edadMayoria
   const usaCorreoTutor = useWatch({ control: datosForm.control, name: 'usaCorreoTutor' }) === true
   const [nombres, apellidos] = useWatch({ control: datosForm.control, name: ['nombres', 'apellidos'] })
-  const nombreBorrador = [nombres, apellidos].filter(Boolean).join(' ') || 'el cliente'
+  const nombreBorrador = [nombres, apellidos].filter(Boolean).join(' ') || t('el cliente')
   const puedeDelegar = Boolean(esMenor) && !modoReincorporacion
   const datosTutor = esMenor && tutor.idClienteRelacionado !== null && tutor.fechaEfectiva
     && tutor.fechaEfectiva >= fechaNacimiento && tutor.fechaEfectiva <= politica.fechaActual
@@ -205,7 +206,7 @@ export function RegistroClienteWizard({
       direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
       ...(datosTutor ? { tutor: datosTutor } : {}),
       ...(empresa ? { empresa } : {}),
-      ...(riesgo && !modoReincorporacion ? { riesgo } : {}),
+      ...(riesgo ? { riesgo } : {}),
     }
     setUltimoPayload(solicitud)
     setErrorExterno(null)
@@ -235,12 +236,17 @@ export function RegistroClienteWizard({
 
   const solicitarReincorporacion = async () => {
     if (reincorporacion.isPending) return
-    const payload = ultimoPayload ?? {
-      cliente: { ...datosClienteSchema.parse(datosForm.getValues()), ...actividadSchema.parse(actividadForm.getValues()) },
-      direcciones: direccionesSchema.parse(direccionesForm.getValues()).direcciones,
+    // Sin la verificación de antecedentes aún no hay solicitud: se completa en su paso
+    if (!ultimoPayload?.riesgo && tipoCliente !== 'JURIDICO') {
+      setErrorExterno(null)
+      guardado.reset()
+      setModoReincorporacion(true)
+      irA(PASO_ANTECEDENTES)
+      return
     }
+    if (!ultimoPayload) return
     try {
-      const solicitud = await reincorporacion.mutateAsync(payload)
+      const solicitud = await reincorporacion.mutateAsync(ultimoPayload)
       setIdSolicitudReincorporacion(solicitud.idSolicitud)
     } catch {
       // El error de la reincorporación se muestra en pantalla.
@@ -299,26 +305,26 @@ export function RegistroClienteWizard({
   return (
     <div ref={inicioRef} className="flex scroll-mt-6 flex-col gap-8">
       <fieldset disabled={ocupado} className="flex min-w-0 flex-col gap-8" aria-busy={ocupado}>
-      <RegistroStepper pasos={modoReincorporacion ? PASOS_REINCORPORACION : tipoCliente === 'JURIDICO' ? PASOS_EMPRESA : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
+      <RegistroStepper pasos={tipoCliente === 'JURIDICO' ? PASOS_EMPRESA : PASOS} actual={paso} alcanzado={paso === 0 ? 0 : alcanzado} onSelect={(indice) => { if (paso !== 0 || indice === 0) irA(indice) }} />
 
       <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
         {paso === 0 && (
           <>
             <DatosClienteStep form={datosForm} soloDocumento verificar={verificarDocumento} onNext={() => irA(2)} />
-            {consultaDocumento.isPending && <p role="status">Comprobando documento…</p>}
-            {consultaDocumento.isError && <Aviso tono="error">{toApiError(consultaDocumento.error).message}</Aviso>}
+            {consultaDocumento.isPending && <p role="status">{t('Comprobando documento…')}</p>}
+            {consultaDocumento.isError && <Aviso tono="error">{localize(toApiError(consultaDocumento.error).message)}</Aviso>}
             {coincidencia && (
               <Aviso tono="info">
                 <p>{coincidencia.tipoCoincidencia === 'EQUIVALENCIA'
-                  ? 'Encontramos una ficha por la equivalencia entre cédula y RUC.'
+                  ? t('Encontramos una ficha por la equivalencia entre cédula y RUC.')
                   : coincidencia.mensaje}</p>
                 {coincidencia.reincorporable && coincidencia.tipoCoincidencia === 'EXACTA' && (
                   <Button type="button" variant="outline" onClick={() => {
                     setModoReincorporacion(true)
                     irA(1)
-                  }}>Preparar reincorporación</Button>
+                  }}>{t('Preparar reincorporación')}</Button>
                 )}
-                {coincidencia.idCliente && <Link className="text-link underline" to={'/clientes-busqueda/' + coincidencia.idCliente}>Abrir ficha existente</Link>}
+                {coincidencia.idCliente && <Link className="text-link underline" to={'/clientes-busqueda/' + coincidencia.idCliente}>{t('Abrir ficha existente')}</Link>}
               </Aviso>
             )}
           </>
@@ -326,10 +332,10 @@ export function RegistroClienteWizard({
          {paso === 1 && (
           <>
             {avisosDocumento.length > 0 && <Aviso tono="info">{avisosDocumento.join(' ')}</Aviso>}
-            {requierePolitica && requisitos.isPending && <p role="status">Consultando requisitos del registro…</p>}
+            {requierePolitica && requisitos.isPending && <p role="status">{t('Consultando requisitos del registro…')}</p>}
             {requierePolitica && requisitos.isError && <Aviso tono="error">
-              No se pudo consultar la mayoría de edad.
-              <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>Reintentar</Button>
+              {t('No se pudo consultar la mayoría de edad.')}
+              <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>{t('Reintentar')}</Button>
             </Aviso>}
             <DatosClienteStep form={datosForm} onNext={() => { if (validarTutor()) irA(2) }}
               usaCorreoTutor={puedeDelegar && usaCorreoTutor}
@@ -341,7 +347,7 @@ export function RegistroClienteWizard({
                 {!puedeDelegar && usaCorreoTutor && <Button type="button" variant="outline" onClick={() => {
                   datosForm.setValue('usaCorreoTutor', false, { shouldDirty: true, shouldValidate: true })
                   setRevisionCorreo(undefined)
-                }}>Usar correo propio</Button>}
+                }}>{t('Usar correo propio')}</Button>}
                 {puedeDelegar && usaCorreoTutor && <ConfirmacionCorreoTutor
                   tutor={tutor.idClienteRelacionado} revision={revisionCorreo} cambiar={setRevisionCorreo} />}
               </div>}
@@ -353,13 +359,13 @@ export function RegistroClienteWizard({
                 }} />
               </>}
             />
-            {errorTutor && <p role="alert" className="text-destructive">{errorTutor}</p>}
+            {errorTutor && <p role="alert" className="text-destructive">{localize(errorTutor)}</p>}
           </>
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}
         {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
-          submitLabel={modoReincorporacion ? 'Solicitar reincorporación' : tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
-          onSubmit={async (actividad) => { if (modoReincorporacion) await registrar(actividad); else irA(PASO_ANTECEDENTES) }} />}
+          submitLabel={tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
+          onSubmit={async () => irA(PASO_ANTECEDENTES)} />}
         {tipoCliente === 'JURIDICO' && !modoReincorporacion && (
           <div hidden={paso !== PASO_ANTECEDENTES}>
             <ConsentimientoEmpresa volver={() => irA(3)} guardar={async empresa => {
@@ -369,45 +375,49 @@ export function RegistroClienteWizard({
             }} />
           </div>
         )}
-        {paso === PASO_ANTECEDENTES && !modoReincorporacion && tipoCliente === 'NATURAL' && (
+        {paso === PASO_ANTECEDENTES && tipoCliente === 'NATURAL' && !(modoReincorporacion && idSolicitudReincorporacion !== null) && (
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1">
-              <h2 className="text-xl font-semibold text-heading">Verificación de antecedentes</h2>
+              <h2 className="text-xl font-semibold text-heading">{t('Verificación de antecedentes')}</h2>
               <p className="text-sm text-muted-foreground">
-                LAFT evalúa el riesgo de lavado de activos y financiamiento del terrorismo; PEP identifica a personas expuestas políticamente.
-                El resultado decide si el cliente queda activo.
+                {t('LAFT evalúa el riesgo de lavado de activos y financiamiento del terrorismo; PEP identifica a personas expuestas políticamente.')}{' '}
+                {t(modoReincorporacion
+                  ? 'Se envía junto con la reincorporación: una sola aprobación resuelve ambas.'
+                  : 'El resultado decide si el cliente queda activo.')}
               </p>
             </div>
-            <EvaluacionRiesgoForm alta nombre={nombreBorrador} ocupado={enviando} error={null}
+            <EvaluacionRiesgoForm alta reincorporacion={modoReincorporacion} nombre={nombreBorrador} ocupado={enviando}
+              error={modoReincorporacion && reincorporacion.error ? new Error(errorRegistro(reincorporacion.error)) : null}
               guardar={registrarConAntecedentes} cancelar={() => irA(3)} />
           </div>
         )}
-        {guardado.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Guardando cliente…</p>}
-        {reincorporacion.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">Solicitando reincorporación…</p>}
+        {guardado.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">{t('Guardando cliente…')}</p>}
+        {reincorporacion.isPending && <p role="status" className="mt-4 text-sm text-muted-foreground">{t('Solicitando reincorporación…')}</p>}
 
         {idSolicitudReincorporacion !== null && (
           <div className="mt-6">
             <AvisoRequiereAprobacion idSolicitud={idSolicitudReincorporacion} />
+            {modoReincorporacion && <Button type="button" variant="outline" className="mt-4" onClick={nuevoRegistro}>{t('Registrar otro cliente')}</Button>}
           </div>
         )}
 
         {esClienteEliminado && idSolicitudReincorporacion === null && (
           <div className="mt-6">
             <Aviso tono="info">
-              <p>{MENSAJE_CLIENTE_ELIMINADO}</p>
+              <p>{t(MENSAJE_CLIENTE_ELIMINADO)}</p>
               <div>
                 <Button
                   type="button"
                   onClick={solicitarReincorporacion}
                   disabled={ocupado}
                 >
-                  Solicitar reincorporación
+                  {t('Solicitar reincorporación')}
                 </Button>
               </div>
             </Aviso>
             {reincorporacion.isError && (
               <div className="mt-4">
-                <Aviso tono="error">{errorRegistro(reincorporacion.error)}</Aviso>
+                <Aviso tono="error">{localize(errorRegistro(reincorporacion.error))}</Aviso>
               </div>
             )}
           </div>
@@ -416,9 +426,9 @@ export function RegistroClienteWizard({
         {Boolean(errorActivo) && !esClienteEliminado && !registro && (
           <div className="mt-6">
             <Aviso tono="error">
-              {errorRegistro(errorActivo)}
+              {localize(errorRegistro(errorActivo))}
               <Link to="/clientes-busqueda" className="font-semibold underline">
-                Consultar clientes
+                {t('Consultar clientes')}
               </Link>
             </Aviso>
           </div>
@@ -431,17 +441,17 @@ export function RegistroClienteWizard({
         <Dialog open onOpenChange={abierto => { if (!abierto) salida.reset() }}>
           <DialogContent className="sm:max-w-lg">
             <DialogHeader>
-              <DialogTitle>{enviando ? 'Guardado en curso' : 'Tienes datos sin guardar'}</DialogTitle>
+              <DialogTitle>{enviando ? t('Guardado en curso') : t('Tienes datos sin guardar')}</DialogTitle>
               <DialogDescription>
                 {enviando
-                  ? 'Espera a que termine el envío antes de salir del registro.'
-                  : 'Si sales del registro, se perderán los datos ingresados.'}
+                  ? t('Espera a que termine el envío antes de salir del registro.')
+                  : t('Si sales del registro, se perderán los datos ingresados.')}
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => salida.reset()}>Seguir editando</Button>
+              <Button type="button" variant="outline" onClick={() => salida.reset()}>{t('Seguir editando')}</Button>
               {!enviando && (
-                <Button type="button" variant="destructive" onClick={() => salida.proceed()}>Salir sin guardar</Button>
+                <Button type="button" variant="destructive" onClick={() => salida.proceed()}>{t('Salir sin guardar')}</Button>
               )}
             </DialogFooter>
           </DialogContent>
@@ -467,14 +477,17 @@ function mensajeEvaluacion(cliente: ClienteRegistrado) {
 }
 
 function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteRegistrado; onNuevo: () => void }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const { direcciones } = cliente
   const nombre = cliente.razonSocial ?? `${cliente.nombres} ${cliente.apellidos ?? ''}`
+  const [confirmacion, cierre] = t('El backend confirmó el registro de {cliente}.').split('{cliente}')
 
   const resumen = [
     { label: cliente.tipoDocumento === 'P' ? 'Pasaporte' : cliente.tipoDocumento === 'C' ? 'Cédula' : cliente.tipoDocumento, valor: cliente.identificacion },
-    { label: 'Tipo de cliente', valor: cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica' },
-    { label: 'Estado', valor: cliente.estado },
-    { label: 'Correo', valor: cliente.email ?? 'Correo del tutor' },
+    { label: 'Tipo de cliente', etiqueta: true, valor: cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica' },
+    { label: 'Estado', etiqueta: true, valor: cliente.estado },
+    { label: 'Correo', valor: cliente.email ?? t('Correo del tutor') },
   ]
 
   return (
@@ -483,31 +496,31 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
         <CircleCheck className="size-8" />
       </span>
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold text-heading">Cliente registrado</h2>
+        <h2 className="text-2xl font-bold text-heading">{t('Cliente registrado')}</h2>
         <p className="max-w-md text-muted-foreground">
-          El backend confirmó el registro de <span className="font-semibold text-heading">{nombre}</span>.
-          {mensajeEvaluacion(cliente)}
+          {confirmacion}<span className="font-semibold text-heading">{nombre}</span>{cierre}{' '}
+          {localize(mensajeEvaluacion(cliente).trim())}
         </p>
       </div>
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">
-        {resumen.map(({ label, valor }) => (
+        {resumen.map(({ label, valor, etiqueta }) => (
           <div key={label} className="flex flex-col gap-0.5 bg-field px-4 py-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="truncate font-medium text-heading">{valor}</dd>
+            <dt className="text-xs text-muted-foreground">{localize(label)}</dt>
+            <dd className="truncate font-medium text-heading">{etiqueta ? localize(valor) : valor}</dd>
           </div>
         ))}
         <div className="flex flex-col gap-2 bg-field px-4 py-3 sm:col-span-2">
-          <dt className="text-xs text-muted-foreground">Direcciones</dt>
+          <dt className="text-xs text-muted-foreground">{t('Direcciones')}</dt>
           <dd className="flex flex-col gap-2 text-heading">
-            <span className="font-medium">{direcciones.length} {direcciones.length === 1 ? 'dirección' : 'direcciones'}</span>
+            <span className="font-medium">{direcciones.length} {direcciones.length === 1 ? t('dirección') : t('direcciones')}</span>
             <ul className="flex flex-col gap-2 text-sm">
               {direcciones.map((direccion) => (
                 <li key={direccion.idDireccion} className="wrap-break-word">
                   <span className="font-medium">
-                    {direccion.tipoDireccion}
+                    {localize(direccion.tipoDireccion)}
                   </span>
-                  {direccion.esPrincipal && <span className="font-medium"> (principal)</span>}
+                  {direccion.esPrincipal && <span className="font-medium">{' ' + t('(principal)')}</span>}
                   {' · '}{direccion.calleDireccion}
                   {direccion.sector && <span className="text-muted-foreground"> · {direccion.sector}</span>}
                 </li>
@@ -517,10 +530,10 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
         </div>
       </dl>
 
-      <Button asChild className="h-[52px] rounded-xl px-8 text-base"><Link to={`/clientes-busqueda/${cliente.idCliente}`}>Ver cliente registrado</Link></Button>
+      <Button asChild className="h-[52px] rounded-xl px-8 text-base"><Link to={`/clientes-busqueda/${cliente.idCliente}`}>{t('Ver cliente registrado')}</Link></Button>
       <Button variant="outline" onClick={onNuevo} className="h-[52px] rounded-xl px-8 text-base font-semibold">
         <UserPlus />
-        Registrar otro cliente
+        {t('Registrar otro cliente')}
       </Button>
     </div>
   )

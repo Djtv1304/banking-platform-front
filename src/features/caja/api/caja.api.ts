@@ -1,30 +1,76 @@
 import type { z } from 'zod'
 
-import { ApiError, apiClient, toApiError } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
+import {
+  comprobanteDepositoSchema,
+  prevalidacionDepositoSchema,
+  solicitudMonetariaSchema,
+  type DatosDeposito,
+  type Deposito,
+  type SeriesDeposito,
+} from '@/features/caja/api/deposito.contract'
 import {
   abrirJornadaSchema,
   autorizadorDotacionSchema,
+  autorizarCuadreSchema,
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
+  confirmarDevolucionSchema,
+  conteoSchema,
+  cuadreSchema,
+  devolucionSchema,
   dotacionSchema,
+  generarCuadreSchema,
   jornadaSchema,
   paginaJornadasSchema,
   paginaMovimientosCajaSchema,
   rechazarDotacionSchema,
+  solicitarDevolucionSchema,
   solicitarDotacionSchema,
+  solicitudDevolucionSchema,
   solicitudDotacionSchema,
   type AbrirJornada,
+  type Conteo,
+  type SolicitarDevolucion,
   type SolicitarDotacion,
+  type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
 
-function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
+function validar<T extends z.ZodType>(schema: T, data: unknown, status: number, codigo = 'respuesta_invalida'): z.infer<T> {
   const result = schema.safeParse(data)
-  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
+  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, codigo)
   return result.data
+}
+
+export async function prevalidarDeposito(idJornada: number, deposito: DatosDeposito) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), {
+    ...deposito,
+    tipo: 'Deposito',
+  })
+  return validar(prevalidacionDepositoSchema, data, status)
+}
+
+export async function registrarDeposito(idJornada: number, deposito: Deposito) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.depositos(idJornada), deposito)
+  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 200 || status === 201) {
+    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteDepositoSchema, data, status, SIN_CONFIRMAR) }
+  }
+  throw new ApiError('No pudimos confirmar el depósito.', status, SIN_CONFIRMAR)
+}
+
+export async function consultarSolicitudMonetaria(idSolicitud: number) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.solicitudMonetaria(idSolicitud))
+  return validar(solicitudMonetariaSchema, data, status)
+}
+
+export async function registrarSeriesDeposito(idTransaccion: number, series: SeriesDeposito) {
+  const { status } = await apiClient.post(CAJA_ENDPOINTS.seriesDeposito(idTransaccion), series)
+  if (status !== 204) throw new ApiError('No pudimos confirmar el registro de las series.', status, SIN_CONFIRMAR)
 }
 
 /** CAJ-01 · Ventanillas activas de la agencia del cajero (el backend aplica el alcance de agencia) */
@@ -133,6 +179,84 @@ export async function rechazarDotacion(idSolicitud: number, motivo: string) {
   return result.data
 }
 
+/* ── Cuadre y cierre (E7-09) ─────────────────────────────────────────── */
+
+/** Una escritura cuenta como hecha solo con un 2xx que se pudo leer; si no, el resultado es incierto */
+function confirmada<T extends z.ZodType>(schema: T, { data, status }: { data: unknown; status: number }, mensaje: string): z.infer<T> {
+  const result = schema.safeParse(data)
+  if (status >= 300 || !result.success) throw new ApiError(mensaje, status, SIN_CONFIRMAR)
+  return result.data
+}
+
+/** CAJ-14 · Cuadre de la jornada; `null` si todavía no se genera (404 CUADRE_NO_ENCONTRADO) */
+export async function obtenerCuadre(idJornada: number, signal?: AbortSignal) {
+  try {
+    const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cuadre(idJornada), { signal })
+    return validar(cuadreSchema, data, status)
+  } catch (error) {
+    const e = toApiError(error)
+    if (e.status === 404 && e.code === 'CUADRE_NO_ENCONTRADO') return null
+    throw error
+  }
+}
+
+/** CAJ-13 · Abre la hoja de cuadre con los totales de la jornada */
+export async function generarCuadre(idJornada: number) {
+  const body = generarCuadreSchema.parse({})
+  return confirmada(cuadreSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cuadre(idJornada), body), 'No pudimos confirmar el inicio del cuadre.')
+}
+
+/** CAJ-16 · Guarda el efectivo contado; el back recalcula los totales y la diferencia */
+export async function registrarConteo(idJornada: number, conteo: Conteo) {
+  const body = conteoSchema.parse(conteo)
+  return confirmada(cuadreSchema, await apiClient.put<unknown>(CAJA_ENDPOINTS.conteo(idJornada), body), 'No pudimos confirmar el conteo.')
+}
+
+/** Devoluciones que esperan al supervisor. El back deja de listarlas cuando se confirman o se cancelan */
+export async function listarSolicitudesDevolucion(idJornada: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.solicitudesDevolucion(idJornada), { signal })
+  return validar(solicitudDevolucionSchema.array(), data, status)
+}
+
+/** El cajero pide devolver lo contado; el efectivo no se mueve hasta que el supervisor confirma que lo recibió */
+export async function solicitarDevolucion(idJornada: number, solicitud: SolicitarDevolucion, clave: string) {
+  const body = solicitarDevolucionSchema.parse(solicitud)
+  const respuesta = await apiClient.post<unknown>(CAJA_ENDPOINTS.solicitudesDevolucion(idJornada), body, { headers: { 'Idempotency-Key': clave } })
+  return confirmada(solicitudDevolucionSchema, respuesta, 'No pudimos confirmar el envío de la solicitud.')
+}
+
+export async function cancelarDevolucion(idJornada: number, clave: string) {
+  const { status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.cancelarDevolucion(idJornada), undefined, { headers: { 'Idempotency-Key': clave } })
+  if (status !== 204) throw new ApiError('No pudimos confirmar la cancelación.', status, SIN_CONFIRMAR)
+}
+
+/**
+ * CAJ-15 · El supervisor elegido confirma que recibió el efectivo: recién aquí entra a la bóveda. Va con la
+ * clave de la solicitud, así que repetirla no lo mueve dos veces.
+ */
+export async function confirmarDevolucion(idJornada: number, { clave, autorizadoPor, datos }: SolicitudDevolucion) {
+  const body = confirmarDevolucionSchema.parse({
+    idBovedaDestino: datos.idBovedaDestino,
+    autorizadoPor,
+    desglose: datos.desglose,
+    ...(datos.idCuadreCaja != null ? { idCuadreCaja: datos.idCuadreCaja } : {}),
+    ...(datos.observacion ? { observacion: datos.observacion } : {}),
+  })
+  const respuesta = await apiClient.post<unknown>(CAJA_ENDPOINTS.devoluciones(idJornada), body, { headers: { 'Idempotency-Key': clave } })
+  return confirmada(devolucionSchema, respuesta, 'No pudimos confirmar la devolución.')
+}
+
+/** CAJ-17 · El supervisor acepta la diferencia del conteo; desde ahí el cajero ya no puede volver a contar */
+export async function autorizarCuadre(idJornada: number, observaciones: string) {
+  const body = autorizarCuadreSchema.parse({ observaciones })
+  return confirmada(cuadreSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.autorizarCuadre(idJornada), body), 'No pudimos confirmar la autorización.')
+}
+
+/** CAJ-18 · Cierra la jornada; el back exige conteo vigente, la diferencia autorizada y lo contado en la bóveda */
+export async function cerrarJornada(idJornada: number) {
+  return confirmada(jornadaSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cierre(idJornada)), 'No pudimos confirmar el cierre de la jornada.')
+}
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
@@ -155,7 +279,7 @@ const MENSAJES_CODIGO: Record<string, string> = {
   CONTEXTO_AGENCIA_DESACTUALIZADO: 'Cambió tu agencia de trabajo. Recarga la pantalla y vuelve a intentarlo.',
   // Dotación en dos pasos (E7-02)
   JORNADA_NO_ABIERTA: 'Tu jornada ya no está abierta. Actualiza la pantalla.',
-  AUTORIZADOR_NO_VALIDO: 'Ese supervisor no puede confirmar tu dotación. Actualiza la lista y elige otro.',
+  AUTORIZADOR_NO_VALIDO: 'Ese supervisor ya no está habilitado. Actualiza la lista y elige otro.',
   BOVEDA_NO_ENCONTRADA: 'La bóveda elegida ya no existe. Actualiza la lista y elige otra.',
   BOVEDA_OTRA_AGENCIA: 'Esa bóveda es de otra agencia. Elige una de tu agencia.',
   BOVEDA_NO_ACTIVA: 'Esa bóveda no está activa. Elige otra o avisa a tu supervisor.',
@@ -168,6 +292,26 @@ const MENSAJES_CODIGO: Record<string, string> = {
   SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
   SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
   SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  // Cuadre y cierre (E7-09)
+  SOLICITUDES_PENDIENTES: 'Tienes operaciones esperando aprobación. Cuando se resuelvan, vuelve a intentarlo.',
+  CUADRE_YA_EXISTE: 'Tu jornada ya tiene un cuadre. Actualiza la pantalla.',
+  CUADRE_NO_ENCONTRADO: 'Tu jornada todavía no tiene cuadre. Actualiza la pantalla.',
+  CUADRE_NO_GENERADO: 'Tu jornada todavía no tiene cuadre. Actualiza la pantalla.',
+  CUADRE_PENDIENTE_DE_CONTEO: 'Primero registra el conteo del efectivo.',
+  CUADRE_DESACTUALIZADO: 'Hubo operaciones después de tu conteo. Vuelve a contar el efectivo.',
+  CUADRE_YA_CERRADO: 'El cuadre ya fue autorizado y no admite cambios. Actualiza la pantalla.',
+  CUADRE_NO_AUTORIZADO: 'Tu cuadre tiene diferencia: un supervisor de tu agencia debe autorizarla antes del cierre.',
+  CUADRE_NO_CORRESPONDE: 'El cuadre no corresponde a tu jornada. Actualiza la pantalla.',
+  DOBLE_CUSTODIA_VIOLADA: 'El efectivo lo recibe otra persona: elige a un supervisor que no seas tú.',
+  CUSTODIO_NO_HABILITADO: 'Ese supervisor no puede recibir el efectivo. Actualiza la lista y elige otro.',
+  CLAVE_IDEMPOTENCIA_REUTILIZADA: 'Esta solicitud cambió mientras se enviaba. Actualiza la pantalla y vuelve a intentarlo.',
+  SOLICITUD_DEVOLUCION_NO_ENCONTRADA: 'No encontramos la solicitud. Actualiza la pantalla.',
+  DEVOLUCION_YA_CONFIRMADA: 'El supervisor ya confirmó que recibió el efectivo.',
+  DEVOLUCIONES_PENDIENTES: 'Un supervisor todavía debe confirmar que recibió tu efectivo.',
+  EFECTIVO_NO_DEVUELTO: 'Todavía no consta que la bóveda recibió el efectivo que contaste.',
+  CUADRE_YA_DEVUELTO: 'El efectivo que contaste ya está en la bóveda y el conteo no admite cambios.',
+  JORNADA_CANCELADA: 'Tu jornada fue cancelada. Actualiza la pantalla.',
+  JORNADA_YA_CERRADA: 'Tu jornada ya está cerrada. Actualiza la pantalla.',
   LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
 }
 
@@ -192,3 +336,24 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
 }
+
+/** Los mismos códigos cuando los lee el supervisor que resuelve el cierre de un cajero */
+const MENSAJES_SUPERVISOR: Record<string, string> = {
+  JORNADA_NO_ABIERTA: 'La jornada ya no está abierta. Actualiza la lista.',
+  JORNADA_NO_ENCONTRADA: 'No encontramos la jornada en tu agencia. Actualiza la lista.',
+  CUADRE_NO_ENCONTRADO: 'La ventanilla todavía no tiene cuadre. Actualiza la lista.',
+  CUADRE_NO_GENERADO: 'La ventanilla todavía no tiene cuadre. Actualiza la lista.',
+  CUADRE_NO_CORRESPONDE: 'El cuadre no corresponde a esa jornada. Actualiza la lista.',
+  CUADRE_PENDIENTE_DE_CONTEO: 'El cajero todavía no registra el conteo.',
+  CUADRE_DESACTUALIZADO: 'Hubo operaciones después del conteo. Pide al cajero que vuelva a contar.',
+  CUADRE_YA_AUTORIZADO: 'La diferencia ya fue autorizada. Actualiza la lista.',
+  CUADRE_NO_AUTORIZADO: 'Primero hay que autorizar la diferencia del conteo.',
+  DOBLE_CUSTODIA_VIOLADA: 'No puedes resolver el cierre de tu propia jornada: lo hace otro supervisor.',
+  CUSTODIO_NO_HABILITADO: 'Esta devolución la confirma el supervisor que eligió el cajero.',
+  SOLICITUD_DEVOLUCION_REQUERIDA: 'La solicitud ya no existe. Pide al cajero que la vuelva a enviar.',
+  SOLICITUD_DEVOLUCION_NO_COINCIDE: 'La solicitud cambió. Pide al cajero que la cancele y la vuelva a enviar.',
+  SOLICITUD_DEVOLUCION_CANCELADA: 'El cajero canceló la solicitud. Actualiza la lista.',
+}
+
+export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
+  MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)

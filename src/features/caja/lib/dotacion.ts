@@ -42,7 +42,30 @@ export interface DotacionForm {
 
 export const DOTACION_VACIA: DotacionForm = { idBoveda: '', autorizadoPor: '', observacion: '', cantidades: {} }
 
-const idElegido = (valor: string) => (/^\d+$/.test(valor) && Number(valor) > 0 ? Number(valor) : null)
+/** Id de una opción de un `<select>`; `null` si no se eligió */
+export const idElegido = (valor: string) => (/^\d+$/.test(valor) && Number(valor) > 0 ? Number(valor) : null)
+
+/**
+ * Piezas de un formulario de efectivo de la ventanilla: enteros, hasta PIEZAS_MAXIMAS por denominación y
+ * hasta DENOMINACIONES_MAXIMAS denominaciones. Con `vacio`, además exige al menos una pieza.
+ */
+export function validarPiezas(cantidades: Cantidades, ctx: z.RefinementCtx, vacio?: string) {
+  let invalida = false
+  for (const [clave, texto] of Object.entries(cantidades)) {
+    const cantidad = leerCantidad(texto)
+    if (cantidad === null) {
+      invalida = true
+      ctx.addIssue({ code: 'custom', path: ['cantidades', clave], message: 'Solo números enteros.' })
+    } else if (cantidad > PIEZAS_MAXIMAS) {
+      invalida = true
+      ctx.addIssue({ code: 'custom', path: ['cantidades', clave], message: `Máximo ${formatearCantidad(PIEZAS_MAXIMAS)} piezas.` })
+    }
+  }
+  if (invalida) return
+  const piezas = armarDesglose(cantidades).length
+  if (vacio && piezas === 0) ctx.addIssue({ code: 'custom', path: ['cantidades'], message: vacio })
+  if (piezas > DENOMINACIONES_MAXIMAS) ctx.addIssue({ code: 'custom', path: ['cantidades'], message: `Máximo ${DENOMINACIONES_MAXIMAS} denominaciones.` })
+}
 
 export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
   z
@@ -57,23 +80,7 @@ export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
       if (idElegido(valor.autorizadoPor) === null) {
         ctx.addIssue({ code: 'custom', path: ['autorizadoPor'], message: 'Elige el supervisor que confirmará la entrega.' })
       }
-      let invalida = false
-      for (const [clave, texto] of Object.entries(valor.cantidades)) {
-        const cantidad = leerCantidad(texto)
-        if (cantidad === null) {
-          invalida = true
-          ctx.addIssue({ code: 'custom', path: ['cantidades', clave], message: 'Solo números enteros.' })
-        } else if (cantidad > PIEZAS_MAXIMAS) {
-          invalida = true
-          ctx.addIssue({ code: 'custom', path: ['cantidades', clave], message: `Máximo ${formatearCantidad(PIEZAS_MAXIMAS)} piezas.` })
-        }
-      }
-      if (invalida) return
-      const piezas = armarDesglose(valor.cantidades).length
-      if (piezas === 0) ctx.addIssue({ code: 'custom', path: ['cantidades'], message: 'Ingresa cuántas piezas de cada denominación necesitas.' })
-      if (piezas > DENOMINACIONES_MAXIMAS) {
-        ctx.addIssue({ code: 'custom', path: ['cantidades'], message: `Máximo ${DENOMINACIONES_MAXIMAS} denominaciones por solicitud.` })
-      }
+      validarPiezas(valor.cantidades, ctx, 'Ingresa cuántas piezas de cada denominación necesitas.')
     })
     .transform(
       (valor): SolicitarDotacion => ({
@@ -89,7 +96,7 @@ export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
  * Misma clave para el mismo body (un reintento tras una respuesta perdida no duplica la solicitud) y
  * una nueva si cambió algo (es otra solicitud).
  */
-export function claveParaEnvio(anterior: { firma: string; clave: string } | null, body: SolicitarDotacion) {
+export function claveParaEnvio(anterior: { firma: string; clave: string } | null, body: object) {
   const firma = JSON.stringify(body)
   return anterior && anterior.firma === firma ? anterior : { firma, clave: nuevaClaveIdempotencia() }
 }
@@ -110,3 +117,7 @@ export function pendientesPorConfirmar(listas: readonly (readonly SolicitudDotac
     .filter((item) => item.estado === 'PENDIENTE')
     .sort((a, b) => a.fechaSolicitud.localeCompare(b.fechaSolicitud) || a.idSolicitud - b.idSolicitud)
 }
+
+/** Solo las bóvedas activas (estado «A») pueden entregar o recibir efectivo */
+export const bovedasActivas = (bovedas: readonly BovedaDotacion[] | undefined) =>
+  (bovedas ?? []).filter((item) => item.estado.trim().toUpperCase() === 'A')

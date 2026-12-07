@@ -25,13 +25,13 @@ describe('selección de documento para persona natural', () => {
 })
 
 describe('validación del celular del cliente', () => {
-  it.each(['', '99123', normalizarCelular('099123456789')])('rechaza el valor inválido %j sin convertirlo en otro teléfono', (telefonoCelular) => {
+  it.each(['', '99123', '0991234567', normalizarCelular('0991234567')])('rechaza el valor inválido %j sin convertirlo en otro teléfono', (telefonoCelular) => {
     const resultado = datosClienteSchema.safeParse({ ...cliente, telefonoCelular })
     expect(resultado.success).toBe(false)
     if (!resultado.success) expect(resultado.error.issues.map((error) => error.path[0])).toContain('telefonoCelular')
   })
 
-  it.each(['0991234567', '+593 99 123 4567', '991234567'])('acepta %s y conserva el mismo teléfono internacional', (valor) => {
+  it.each(['+593 99 123 4567', '991234567'])('acepta %s y conserva el mismo teléfono internacional', (valor) => {
     const datos = datosClienteSchema.parse({ ...cliente, telefonoCelular: normalizarCelular(valor) })
     expect(datos.telefonoCelular).toBe('+593991234567')
   })

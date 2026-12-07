@@ -1,11 +1,8 @@
-import type { ReactNode } from 'react'
-import { RefreshCw } from 'lucide-react'
-
-import { cn } from '@/shared/lib'
-import { Aviso, Button, Cargando, InsigniaEstado } from '@/shared/ui'
+import { Aviso, Cargando, InsigniaEstado } from '@/shared/ui'
 import { useTiposMovimientoCaja } from '@/features/catalogos'
-import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { CajaFisica, Jornada } from '@/features/caja/api/caja.contract'
+import { Bloque, Dato, ErrorBloque } from '@/features/caja/components/Bloques'
+import { CuadreJornada } from '@/features/caja/components/CuadreJornada'
 import { SolicitudesDotacion } from '@/features/caja/components/SolicitudesDotacion'
 import { ULTIMAS_OPERACIONES, useDotaciones, useUltimosMovimientos } from '@/features/caja/hooks/useCaja'
 import {
@@ -19,48 +16,9 @@ import {
   totalDotado,
 } from '@/features/caja/lib/formato'
 
-interface ErrorConReintento {
-  error: unknown
-  que: string
-  cargando: boolean
-  reintentar: () => void
-}
-
-function ErrorBloque({ error, que, cargando, reintentar }: ErrorConReintento) {
-  return (
-    <Aviso tono="error">
-      {mensajeErrorCaja(error, que)}
-      <Button variant="outline" size="sm" disabled={cargando} onClick={reintentar} className="w-fit">
-        <RefreshCw className={cn(cargando && 'animate-spin')} />
-        Reintentar
-      </Button>
-    </Aviso>
-  )
-}
-
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1">
-      <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-      <dd className="text-base font-semibold text-heading">{children}</dd>
-    </div>
-  )
-}
-
-function Bloque({ id, titulo, children }: { id: string; titulo: string; children: ReactNode }) {
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
-      <h2 id={id} className="text-lg font-semibold text-heading">
-        {titulo}
-      </h2>
-      {children}
-    </section>
-  )
-}
-
 /**
  * Inicio de ventanilla con la jornada abierta: estado, ventanilla, solicitudes de dotación, efectivo
- * recibido y últimas operaciones (CAJ-04, E7-02, CAJ-08 y CAJ-12). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
+ * recibido, cuadre y cierre, y últimas operaciones (CAJ-04, E7-02, E7-09, CAJ-08 y CAJ-12). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
  */
 export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFisica | null }) {
   const dotaciones = useDotaciones(jornada.idJornadaCaja)
@@ -87,6 +45,8 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
         )}
         {jornada.observacion && <p className="text-sm text-muted-foreground">Observación: {jornada.observacion}</p>}
       </Bloque>
+
+      <CuadreJornada jornada={jornada} />
 
       <SolicitudesDotacion jornada={jornada} dotacionesRecibidas={dotaciones.isSuccess ? dotaciones.data.length : null} />
 
