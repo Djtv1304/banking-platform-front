@@ -34,6 +34,7 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
       return route.fulfill({ json: {
         idCredito: 7, idTransaccion: 11, numeroComprobante: 'PAG-QA-1',
         estado: 'Completada', monto: '50.00', repetida: true, aplicaciones: [aplicacion],
+        creditoCancelado: false,
       } })
     }
     return route.fulfill({ status: 404 })
@@ -51,6 +52,7 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   await expect(page.getByRole('alert')).toBeVisible()
   await confirmar.click()
   await expect(page.getByText('PAG-QA-1')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Descargar certificado de cancelación' })).toHaveCount(0)
   expect(claves).toEqual([claves[0], claves[0]])
   expect(claves[0]).toMatch(/^[a-f0-9]{24}$/)
 })

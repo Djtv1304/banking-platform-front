@@ -22,6 +22,7 @@ type Pago = {
   monto: string
   repetida: boolean
   aplicaciones: Aplicacion[]
+  creditoCancelado: boolean
 }
 
 type EntradaPago = { credito: string; cuenta: string; monto: string }
@@ -67,11 +68,25 @@ export function PagosCredito() {
     },
     onSuccess: () => vista.reset(),
   })
+  const certificado = useMutation({
+    mutationFn: async (idCredito: string) => {
+      const { data } = await apiClient.get<Blob>(
+        `/api/v1/creditos/${idCredito}/certificado-cancelacion`,
+        { responseType: 'blob' },
+      )
+      const url = URL.createObjectURL(data)
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = `certificado-cancelacion-${idCredito}.pdf`
+      enlace.click()
+      setTimeout(() => URL.revokeObjectURL(url), 0)
+    },
+  })
 
   return <section aria-labelledby="pago-cuota-title" className="grid max-w-3xl gap-4">
     <h2 id="pago-cuota-title" className="text-xl font-semibold">Cobrar cuota de crédito</h2>
     <p>El cobro se debita de la cuenta del titular. Los pagos se aplican a las cuotas exigibles más antiguas.</p>
-    <form className="grid gap-3" onChange={() => { vista.reset(); pago.reset() }} onSubmit={event => {
+    <form className="grid gap-3" onChange={() => { vista.reset(); pago.reset(); certificado.reset() }} onSubmit={event => {
       event.preventDefault()
       const datos = new FormData(event.currentTarget)
       const credito = String(datos.get('credito') ?? '')
@@ -110,6 +125,14 @@ export function PagosCredito() {
         <dt>Estado</dt><dd>{pago.data.estado}{pago.data.repetida ? ' (respuesta idempotente)' : ''}</dd>
       </dl>
       <DistribucionPago aplicaciones={pago.data.aplicaciones} />
+      {pago.data.creditoCancelado && pago.variables && <Button
+        type="button"
+        disabled={certificado.isPending}
+        onClick={() => pago.variables && certificado.mutate(pago.variables.credito)}
+      >
+        Descargar certificado de cancelación
+      </Button>}
+      {certificado.isError && <p role="alert">No se pudo descargar el certificado.</p>}
     </div>}
   </section>
 }
