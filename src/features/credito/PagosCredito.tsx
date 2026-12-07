@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
+import { TablaCredito } from './TablaCredito'
 
 type Aplicacion = {
   idCuota: number
@@ -77,13 +78,11 @@ export function PagosCredito() {
         <dt>Monto</dt><dd>USD {pago.data.monto}</dd>
         <dt>Estado</dt><dd>{pago.data.estado}{pago.data.repetida ? ' (respuesta idempotente)' : ''}</dd>
       </dl>
-      <table>
-        <caption className="text-left font-medium">Distribución del pago</caption>
-        <thead><tr><th scope="col">Cuota</th><th scope="col">Capital</th><th scope="col">Interés</th><th scope="col">Seguro</th><th scope="col">Impuestos</th><th scope="col">Mora</th><th scope="col">Total</th></tr></thead>
-        <tbody>{pago.data.aplicaciones.map(fila => <tr key={fila.idCuota}>
-          <th scope="row">{fila.numeroCuota}</th><td>{fila.capital}</td><td>{fila.interes}</td><td>{fila.seguros}</td><td>{fila.impuestos}</td><td>{fila.mora}</td><td>{fila.total}</td>
-        </tr>)}</tbody>
-      </table>
+      <TablaCredito caption="Distribución del pago" columns={['Cuota', 'Capital', 'Interés', 'Seguro', 'Impuestos', 'Mora', 'Total']} rows={pago.data.aplicaciones.map(fila => ({
+        id: fila.idCuota,
+        header: fila.numeroCuota,
+        cells: [fila.capital, fila.interes, fila.seguros, fila.impuestos, fila.mora, fila.total],
+      }))} />
     </div>}
   </section>
 }
