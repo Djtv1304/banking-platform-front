@@ -12,14 +12,15 @@ const situacionSimulada = process.env.E902_SIMULADO === '1'
 const cuentasSimuladas = process.env.E602_SIMULADO === '1'
 const archivosSimulados = process.env.E508_SIMULADO === '1'
 const empresasSimuladas = process.env.E539_SIMULADO === '1'
-const soloFrontend = empresasSimuladas || archivosSimulados || usuariosSimulados || situacionSimulada || cuentasSimuladas
+const depositosSimulados = process.env.E703_SIMULADO === '1'
+const soloFrontend = empresasSimuladas || archivosSimulados || usuariosSimulados || situacionSimulada || cuentasSimuladas || depositosSimulados
 const reglasSimuladas = process.env.E403_SIMULADO === '1'
 const tarjetasSimuladas = process.env.E610_SIMULADO === '1'
-const baseURL = idiomaSimulado ? 'https://enquo-idioma.test' : tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : empresasSimuladas || archivosSimulados || usuariosSimulados || cuentasSimuladas ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
+const baseURL = idiomaSimulado ? 'https://enquo-idioma.test' : tarjetasSimuladas ? 'http://127.0.0.1:5181' : reglasSimuladas ? 'http://127.0.0.1:5177' : situacionSimulada ? 'http://127.0.0.1:5182' : soloFrontend ? 'http://127.0.0.1:5176' : simulado ? 'http://127.0.0.1:5175' : 'http://127.0.0.1:5174'
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: idiomaSimulado ? '**/preferencia-idioma.spec.ts' : empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testMatch: idiomaSimulado ? '**/preferencia-idioma.spec.ts' : depositosSimulados ? '**/depositos.spec.ts' : empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
   testIgnore: idiomaSimulado || empresasSimuladas || archivosSimulados || cuentasSimuladas || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts', '**/clientes-archivos.spec.ts', '**/clientes-empresa.spec.ts', '**/preferencia-idioma.spec.ts'],
   fullyParallel: false,
   workers: 1,

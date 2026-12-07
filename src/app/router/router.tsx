@@ -19,7 +19,7 @@ import {
   ProgramacionSubProductoPage,
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
-import { CAJA_ROLES, CierresPorConfirmarPage, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -227,7 +227,10 @@ export const router = createBrowserRouter([
           {
             // E7-02 · CAJ-03 y CAJ-04: la jornada propia es solo del CAJERO
             element: <RequireRoles allowed={CAJA_ROLES.ventanilla} />,
-            children: [{ path: '/caja', element: <VentanillaPage /> }],
+            children: [
+              { path: '/caja', element: <VentanillaPage /> },
+              { path: '/caja/depositos', element: <DepositoPage /> },
+            ],
           },
           {
             // E7-02 · El supervisor confirma o rechaza las dotaciones que piden los cajeros
