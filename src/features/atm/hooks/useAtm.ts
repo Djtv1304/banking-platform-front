@@ -1,0 +1,44 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+
+import { ApiError } from '@/shared/api'
+import {
+  abrirCuadre,
+  cambiarEstadoTerminal,
+  confirmarSolicitudEfectivo,
+  listarCuadres,
+  listarGavetas,
+  listarSolicitudesEfectivo,
+  listarTerminales,
+  rechazarSolicitudEfectivo,
+  registrarArqueo,
+} from '@/features/atm/api/atm.api'
+import type { AbrirCuadre, Arqueo } from '@/features/atm/api/atm.contract'
+
+export const ATM_KEY = ['atm'] as const
+
+const reintentar = (fallos: number, error: Error) =>
+  fallos < 1 && !(error instanceof ApiError && error.status !== null && error.status < 500)
+const FRESCO = { staleTime: 0, retry: reintentar } as const
+
+export const useTerminales = (params: Record<string, string>, habilitado: boolean) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'terminales', params], queryFn: ({ signal }) => listarTerminales(params, signal), enabled: habilitado, placeholderData: keepPreviousData })
+
+export const useGavetas = (id: number | null) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'gavetas', id], queryFn: ({ signal }) => listarGavetas(id as number, signal), enabled: id !== null })
+
+export const useSolicitudesEfectivo = (params: Record<string, string>, habilitado: boolean) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'solicitudes', params], queryFn: ({ signal }) => listarSolicitudesEfectivo(params, signal), enabled: habilitado })
+
+export const useCuadres = (params: Record<string, string>, habilitado: boolean) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'cuadres', params], queryFn: ({ signal }) => listarCuadres(params, signal), enabled: habilitado, placeholderData: keepPreviousData })
+
+function useMutacion<A, R>(fn: (args: A) => Promise<R>) {
+  const cliente = useQueryClient()
+  return useMutation({ mutationFn: fn, onSuccess: () => cliente.invalidateQueries({ queryKey: ATM_KEY }) })
+}
+
+export const useCambiarEstado = () => useMutacion(({ id, estado, motivo }: { id: number; estado: string; motivo?: string }) => cambiarEstadoTerminal(id, estado, motivo))
+export const useConfirmarSolicitud = () => useMutacion((id: number) => confirmarSolicitudEfectivo(id))
+export const useRechazarSolicitud = () => useMutacion(({ id, motivo }: { id: number; motivo: string }) => rechazarSolicitudEfectivo(id, motivo))
+export const useAbrirCuadre = () => useMutacion(({ idATM, cuerpo }: { idATM: number; cuerpo: AbrirCuadre }) => abrirCuadre(idATM, cuerpo))
+export const useRegistrarArqueo = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: Arqueo }) => registrarArqueo(id, cuerpo))
