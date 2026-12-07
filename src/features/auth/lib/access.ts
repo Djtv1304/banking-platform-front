@@ -36,6 +36,7 @@ export const TARJETAS_ROLES = {
 /** El frontend de creditos sigue en preparacion; el backend disponible simula. */
 export const CREDITOS_ROLES = {
   consultar: ['ASESOR', 'ADMIN'],
+  pagarCuota: ['CAJERO'],
 } as const
 
 export const ORGANIZACION_ROLES = {

@@ -36,6 +36,7 @@ import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
+import { PagosCredito } from '@/features/credito/PagosCredito'
 import { Aviso } from '@/shared/ui'
 
 export const router = createBrowserRouter([
@@ -121,6 +122,13 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.consultar} />,
             children: [{ path: '/creditos', element: <ConfiguracionCreditoPage /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.pagarCuota} />,
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosCobrar} />,
+              children: [{ path: '/creditos/cobros', element: <PagosCredito /> }],
+            }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
