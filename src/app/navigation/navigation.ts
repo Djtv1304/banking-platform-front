@@ -76,6 +76,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         roles: CREDITOS_ROLES.consultar,
         enPreparacion: true,
       },
+      { to: '/creditos/cobros', label: 'Cobrar cuota', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.pagarCuota },
+      { to: '/creditos/seguimiento', label: 'Seguimiento de créditos', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.seguimiento },
     ],
   },
   {
