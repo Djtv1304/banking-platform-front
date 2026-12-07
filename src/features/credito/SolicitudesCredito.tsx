@@ -21,6 +21,10 @@ type Simulacion = {
   totalIntereses: number
   totalSeguros: number
   totalImpuestos: number
+  condicionesSeguro?: {
+    huella: string
+    rubros: { id: number; nombre: string; tipoCalculo: string; valor: number }[]
+  }
   plan: { numero: number; vencimiento: string; capital: number; interes: number; valor: number }[]
 }
 
@@ -82,6 +86,9 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
         proposito: formulario.get('proposito'),
         consienteConsultaBuro: formulario.has('consentimiento'),
         declaraLicitudFondos: formulario.has('licitud'),
+        ...(plan?.condicionesSeguro && formulario.has('consentimientoSeguro')
+          ? { consentimientoSeguro: plan.condicionesSeguro.huella }
+          : {}),
       })
       setSeleccion(data.idSolicitud)
       await cache.invalidateQueries({ queryKey: clave })
@@ -105,7 +112,14 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
   return (
     <div className="grid gap-6">
       <GestionGarantes idCliente={idCliente} />
-      <form className="grid gap-3" onSubmit={enviar} onChange={() => { setPlan(undefined); operacion.reset() }}>
+      <form className="grid gap-3" onSubmit={enviar} onChange={evento => {
+        const campo = evento.target
+        if ((campo instanceof HTMLInputElement || campo instanceof HTMLSelectElement)
+          && ["subproducto", "monto", "plazo", "sistema"].includes(campo.name)) {
+          setPlan(undefined)
+          operacion.reset()
+        }
+      }}>
         <label>Subproducto <select className="w-full rounded-md border p-2" name="subproducto" required>
           <option value="">Selecciona un subproducto</option>
           {subproductos.map(s => <option key={s.idSubProducto} value={s.idSubProducto}>{s.nombreSubProducto}</option>)}
@@ -128,6 +142,13 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
         {garantes.error && <p role="alert">{garantes.error.message}</p>}
         <label><input type="checkbox" name="consentimiento" required /> Confirmo el consentimiento para consultar el buró</label>
         <label><input type="checkbox" name="licitud" required /> El titular declara la licitud de los fondos</label>
+        {plan?.condicionesSeguro && <fieldset key={plan.condicionesSeguro.huella} className="grid gap-2">
+          <legend>Condiciones del seguro de crédito</legend>
+          <ul>{plan.condicionesSeguro.rubros.map(seguro => <li key={seguro.id}>
+            {seguro.nombre} · {seguro.tipoCalculo === 'Porcentaje' ? `${seguro.valor} %` : dinero.format(seguro.valor)}
+          </li>)}</ul>
+          <label><input type="checkbox" name="consentimientoSeguro" required /> El titular acepta estas condiciones del seguro.</label>
+        </fieldset>}
         <div className="flex flex-wrap gap-2">
           <Button type="submit" value="simular" formNoValidate variant="outline" disabled={operacion.isPending}>Simular</Button>
           <Button type="submit" disabled={operacion.isPending}>Registrar y evaluar</Button>
