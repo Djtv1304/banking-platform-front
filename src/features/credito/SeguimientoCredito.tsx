@@ -25,6 +25,7 @@ type Seguimiento = {
   fechaCancelacion: string | null; cuotas: Cuota[]; pagos: Pago[]; historial: Evento[]
 }
 type Liquidacion = {
+  totalCancelacion?: string; interesOrdinarioNoVencido?: string
   idCredito: number; fechaCorte: string; capitalPendiente: string; principalVencido: string
   interesVencido: string; segurosVencidos: string; impuestosVencidos: string
   moraPendiente: string; totalExigibleVencido: string; incluyeInteresFuturo: boolean
@@ -80,7 +81,11 @@ export function SeguimientoCredito() {
         <h3 className="font-semibold">Exigible vencido al {consultas.data.liquidacion.fechaCorte}</h3>
         <p>USD {consultas.data.liquidacion.totalExigibleVencido}</p>
         <p>Capital pendiente: USD {consultas.data.liquidacion.capitalPendiente}; principal vencido: USD {consultas.data.liquidacion.principalVencido}; interés vencido: USD {consultas.data.liquidacion.interesVencido}; seguros: USD {consultas.data.liquidacion.segurosVencidos}; impuestos: USD {consultas.data.liquidacion.impuestosVencidos}; mora: USD {consultas.data.liquidacion.moraPendiente}.</p>
-        {!consultas.data.liquidacion.incluyeInteresFuturo && <p role="note">El total exigible vencido no incluye intereses futuros y no constituye una cotización de cancelación anticipada.</p>}
+        {consultas.data.liquidacion.totalCancelacion !== undefined && <>
+          <h3 className="font-semibold">Cancelación total al {consultas.data.liquidacion.fechaCorte}</h3>
+          <p>USD {consultas.data.liquidacion.totalCancelacion}</p>
+          <p>Interés ordinario devengado del período vigente: USD {consultas.data.liquidacion.interesOrdinarioNoVencido}</p>
+        </>}
       </div>
       <TablaCredito caption="Plan de cuotas y valores pagados" columns={['Cuota', 'Vence', 'Estado', 'Capital', 'Interés', 'Seguro', 'Impuestos']} rows={consultas.data.seguimiento.cuotas.map(c => ({
         id: c.idCuota,
