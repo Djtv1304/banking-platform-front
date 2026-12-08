@@ -10,7 +10,14 @@ type Cuota = {
   impuestos: string; impuestosPagados: string; estado: string
 }
 type Pago = { idTransaccion: number; fechaPago: string; monto: string; estado: string }
-type Evento = { tipo: string; fechaUtc: string }
+type Evento = {
+  tipo: string
+  fechaUtc: string
+  referencia?: string | null
+  usuarioId?: number | null
+  nivel?: number | null
+  motivo?: string | null
+}
 type Seguimiento = {
   idCredito: number; numeroCredito: string; idSolicitud: number; idCliente: number
   idAgencia: string; montoOriginal: string; capitalPendiente: string; tasaNominalAnual: string
@@ -105,7 +112,16 @@ export function SeguimientoCredito() {
             ],
           }))} />}
       </section>
-      <ul aria-label="Historial del crédito">{consultas.data.seguimiento.historial.map((e, i) => <li key={`${e.fechaUtc}-${i}`}>{e.fechaUtc}: {e.tipo}</li>)}</ul>
+      <ul aria-label="Historial del crédito">
+        {consultas.data.seguimiento.historial.map((evento, i) => (
+          <li key={evento.referencia ?? `${evento.fechaUtc}-${i}`}>
+            <p><time dateTime={evento.fechaUtc}>{evento.fechaUtc}</time> · {evento.tipo}</p>
+            {evento.usuarioId != null && <p>Operador {evento.usuarioId}</p>}
+            {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
+            {evento.motivo && <p>{evento.motivo}</p>}
+          </li>
+        ))}
+      </ul>
     </>}
   </section>
 }
