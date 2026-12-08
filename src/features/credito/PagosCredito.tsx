@@ -29,6 +29,17 @@ type Pago = {
 type EntradaPago = { credito: string; cuenta: string; monto: string }
 type VistaPago = { fechaContable: string; totalExigible: string; aplicaciones: Aplicacion[] }
 
+type CotizacionCancelacion = {
+  fechaCorte: string
+  totalCancelacion: string
+  capitalPendiente: string
+  interesVencido: string
+  interesOrdinarioNoVencido: string
+  moraPendiente: string
+  segurosVencidos: string
+  impuestosVencidos: string
+}
+
 const claveIdempotencia = () => crypto.randomUUID().replaceAll('-', '').slice(0, 24)
 
 function DistribucionPago({ aplicaciones }: { aplicaciones: Aplicacion[] }) {
@@ -48,6 +59,15 @@ export function PagosCredito() {
         { params: { idCuentaOrigen: entrada.cuenta, monto: entrada.monto } },
       )
       return { entrada, ...data }
+    },
+  })
+  const cancelacion = useMutation({
+    mutationFn: async ({ credito, cuenta }: Pick<EntradaPago, 'credito' | 'cuenta'>) => {
+      const { data } = await apiClient.get<CotizacionCancelacion>(
+        `/api/v1/creditos/${credito}/pagos/cancelacion/previsualizacion`,
+        { params: { idCuentaOrigen: cuenta } },
+      )
+      return data
     },
   })
   const pago = useMutation({
@@ -85,11 +105,21 @@ export function PagosCredito() {
   return <section aria-labelledby="pago-cuota-title" className="grid max-w-3xl gap-4">
     <h2 id="pago-cuota-title" className="text-xl font-semibold">Cobrar cuota de crédito</h2>
     <p>El cobro se debita de la cuenta del titular. Los pagos se aplican a las cuotas exigibles más antiguas.</p>
-    <form className="grid gap-3" onChange={() => { vista.reset(); pago.reset(); certificado.reset() }} onSubmit={event => {
+    <form className="grid gap-3" onChange={() => { vista.reset(); pago.reset(); certificado.reset(); cancelacion.reset() }} onSubmit={event => {
       event.preventDefault()
       const datos = new FormData(event.currentTarget)
       const credito = String(datos.get('credito') ?? '')
       const cuenta = String(datos.get('cuenta') ?? '')
+      const solicitada = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'cancelacion'
+      if (solicitada) {
+        if (/^[1-9][0-9]{0,18}$/.test(credito) && /^[1-9][0-9]{0,9}$/.test(cuenta)) {
+          pago.reset()
+          vista.reset()
+          cancelacion.mutate({ credito, cuenta })
+        }
+        return
+      }
+      cancelacion.reset()
       const monto = String(datos.get('monto') ?? '')
       if (/^[1-9][0-9]{0,18}$/.test(credito) && /^[1-9][0-9]{0,9}$/.test(cuenta) && /^\d{1,14}(\.\d{1,2})?$/.test(monto) && Number(monto) > 0) {
         pago.reset()
@@ -97,15 +127,31 @@ export function PagosCredito() {
       }
     }}>
       <label htmlFor="pago-credito-id">Identificador de crédito</label>
-      <Input id="pago-credito-id" name="credito" inputMode="numeric" pattern="[1-9][0-9]{0,18}" disabled={vista.isPending || pago.isPending} required />
+      <Input id="pago-credito-id" name="credito" inputMode="numeric" pattern="[1-9][0-9]{0,18}" disabled={vista.isPending || pago.isPending || cancelacion.isPending} required />
       <label htmlFor="pago-credito-cuenta">Cuenta de débito del titular</label>
-      <Input id="pago-credito-cuenta" name="cuenta" inputMode="numeric" pattern="[1-9][0-9]{0,9}" disabled={vista.isPending || pago.isPending} required />
+      <Input id="pago-credito-cuenta" name="cuenta" inputMode="numeric" pattern="[1-9][0-9]{0,9}" disabled={vista.isPending || pago.isPending || cancelacion.isPending} required />
       <label htmlFor="pago-credito-monto">Monto USD</label>
-      <Input id="pago-credito-monto" name="monto" inputMode="decimal" pattern="[0-9]{1,14}(\.[0-9]{1,2})?" disabled={vista.isPending || pago.isPending} required />
-      <Button type="submit" disabled={vista.isPending || pago.isPending}>
+      <Input id="pago-credito-monto" name="monto" inputMode="decimal" pattern="[0-9]{1,14}(\.[0-9]{1,2})?" disabled={vista.isPending || pago.isPending || cancelacion.isPending} required />
+      <Button type="submit" disabled={vista.isPending || pago.isPending || cancelacion.isPending}>
         {vista.isPending ? 'Consultando…' : 'Previsualizar pago'}
       </Button>
+      <Button type="submit" value="cancelacion" formNoValidate disabled={vista.isPending || pago.isPending || cancelacion.isPending}>
+        {cancelacion.isPending ? 'Calculando?' : 'Consultar cancelaci?n anticipada'}
+      </Button>
     </form>
+    {cancelacion.isError && <p role="alert">{cancelacion.error.message}</p>}
+    {cancelacion.data && <section aria-label="Cotizaci?n de cancelaci?n" className="grid gap-2 rounded-lg border p-4">
+      <h3 className="font-semibold">Cancelaci?n anticipada al {cancelacion.data.fechaCorte}</h3>
+      <dl className="grid grid-cols-2 gap-2">
+        <dt>Capital pendiente</dt><dd>USD {cancelacion.data.capitalPendiente}</dd>
+        <dt>Inter?s vencido</dt><dd>USD {cancelacion.data.interesVencido}</dd>
+        <dt>Inter?s ordinario devengado</dt><dd>USD {cancelacion.data.interesOrdinarioNoVencido}</dd>
+        <dt>Mora</dt><dd>USD {cancelacion.data.moraPendiente}</dd>
+        <dt>Seguros vencidos</dt><dd>USD {cancelacion.data.segurosVencidos}</dd>
+        <dt>Impuestos vencidos</dt><dd>USD {cancelacion.data.impuestosVencidos}</dd>
+        <dt>Total a cancelar</dt><dd>USD {cancelacion.data.totalCancelacion}</dd>
+      </dl>
+    </section>}
     {vista.isError && <p role="alert">{vista.error.message}</p>}
     {vista.data && <div className="grid gap-3 rounded-lg border p-4">
       <p>Total exigible al <time dateTime={vista.data.fechaContable}>{vista.data.fechaContable}</time> · USD {vista.data.totalExigible}</p>

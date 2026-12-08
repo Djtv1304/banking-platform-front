@@ -10,6 +10,16 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true }
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/creditos/7/pagos/cancelacion/previsualizacion') {
+      expect(route.request().method()).toBe('GET')
+      expect(url.searchParams.get('idCuentaOrigen')).toBe('9')
+      expect(url.searchParams.has('monto')).toBe(false)
+      return route.fulfill({ json: {
+        fechaCorte: '2026-12-07', totalCancelacion: '804.50', capitalPendiente: '800.00',
+        interesVencido: '2.00', interesOrdinarioNoVencido: '1.00', moraPendiente: '1.00',
+        segurosVencidos: '0.50', impuestosVencidos: '0.00',
+      } })
+    }
     if (url.pathname === '/api/v1/creditos/7/pagos/previsualizacion') {
       expect(route.request().method()).toBe('GET')
       expect(url.searchParams.get('idCuentaOrigen')).toBe('9')
@@ -38,6 +48,10 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   await page.goto('/creditos/cobros')
   await page.getByLabel('Identificador de crédito').fill('7')
   await page.getByLabel('Cuenta de débito del titular').fill('9')
+  await page.getByRole('button', { name: 'Consultar cancelaci?n anticipada' }).click()
+  const cotizacion = page.getByRole('region', { name: 'Cotizaci?n de cancelaci?n' })
+  await expect(cotizacion).toContainText('USD 804.50')
+  expect(claves).toHaveLength(0)
   await page.getByLabel('Monto USD').fill('50.00')
   await page.getByRole('button', { name: 'Previsualizar pago' }).click()
   await expect(page.getByText('USD 124.00', { exact: false })).toBeVisible()
