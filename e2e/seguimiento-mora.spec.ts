@@ -23,6 +23,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         idCredito: 7, fechaCorte: '2026-12-07', capitalPendiente: '80.00', principalVencido: '80.00',
         interesVencido: '2.00', segurosVencidos: '0.00', impuestosVencidos: '0.00',
         moraPendiente: '0.03', totalExigibleVencido: '82.03', incluyeInteresFuturo: false,
+        interesOrdinarioNoVencido: '0.82', totalCancelacion: '922.85',
       } })
     }
     if (url.pathname === '/api/v1/creditos/7/mora') {
@@ -51,6 +52,8 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(tabla).toContainText('USD 0.03')
   await expect(tabla).toContainText('PENDIENTE')
   expect(llamadas).toContain('/api/v1/creditos/7/mora')
+  await expect(page.getByRole('heading', { name: /Cancelación total al/ })).toBeVisible()
+  await expect(page.getByText('USD 922.85', { exact: true })).toBeVisible()
   const historial = page.getByRole('list', { name: 'Historial del crédito' })
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
