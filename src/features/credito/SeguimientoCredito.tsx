@@ -190,7 +190,7 @@ export function SeguimientoCredito() {
             {evento.usuarioId != null && <p>Operador {evento.usuarioId}</p>}
             {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
             {evento.motivo && <p>{evento.motivo}</p>}
-            {evento.referencia?.startsWith('decision:') && (
+            {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:')) && (
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
                   <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</li>
