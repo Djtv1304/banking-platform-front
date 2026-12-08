@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
+import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -117,7 +118,7 @@ export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirm
 }
 
 export function PlanesCredito({ id }: { id: number }) {
-  const puedeRegistrar = useAuthStore(s => s.user?.permisos.includes('cre-documento'))
+  const puedeRegistrar = useAuthStore(s => s.user?.roles.includes('ASESOR') && s.user.permisos.includes('cre-documento'))
   const planes = useQuery({
     queryKey: ['creditos', 'planes', id],
     queryFn: async ({ signal }) => (await apiClient.get<VersionPlan[]>(base + '/' + id + '/planes', { signal })).data,
@@ -131,7 +132,10 @@ export function PlanesCredito({ id }: { id: number }) {
       <li key={plan.versionPlan}><a className="underline"
         href={base + '/' + id + '/planes/' + plan.versionPlan}>
         Descargar versión {plan.versionPlan}
-      </a> · {plan.fechaPlan}</li>,
+      </a> · {plan.fechaPlan}
+        {puedeRegistrar && import.meta.env.VITE_E907_INSTRUMENTOS_DEMO === '1' &&
+          <InstrumentosDemo key={id + '-' + plan.versionPlan} raiz={base + '/' + id + '/planes/' + plan.versionPlan} />}
+      </li>,
     )}</ul>
     {puedeRegistrar && planes.data?.[0] && <FirmasCredito id={id} version={planes.data[0].versionPlan} />}
   </section>

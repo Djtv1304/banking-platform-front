@@ -38,6 +38,7 @@ import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
 import { PagosCredito } from '@/features/credito/PagosCredito'
 import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
+import { ValidacionEvidenciaCredito } from '@/features/credito/ValidacionEvidenciaCredito'
 import { Aviso } from '@/shared/ui'
 
 export const router = createBrowserRouter([
@@ -134,6 +135,13 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.seguimiento} />,
             children: [{ path: '/creditos/seguimiento', element: <SeguimientoCredito /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.validarEvidencia} />,
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosValidarEvidencia} />,
+              children: [{ path: '/creditos/evidencias', element: <ValidacionEvidenciaCredito /> }],
+            }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,

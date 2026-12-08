@@ -20,7 +20,7 @@ const baseURL = idiomaSimulado ? 'https://enquo-idioma.test' : tarjetasSimuladas
 
 export default defineConfig({
   testDir: './e2e',
-  testMatch: idiomaSimulado ? '**/preferencia-idioma.spec.ts' : depositosSimulados ? '**/depositos.spec.ts' : empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts', '**/desembolso-credito.spec.ts', '**/pago-credito.spec.ts', '**/seguimiento-mora.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
+  testMatch: idiomaSimulado ? '**/preferencia-idioma.spec.ts' : depositosSimulados ? '**/depositos.spec.ts' : empresasSimuladas ? '**/clientes-empresa.spec.ts' : archivosSimulados ? '**/clientes-archivos.spec.ts' : cuentasSimuladas ? '**/cuentas-check.spec.ts' : situacionSimulada ? ['**/situacion-financiera.spec.ts', '**/revision-credito.spec.ts', '**/desembolso-credito.spec.ts', '**/pago-credito.spec.ts', '**/seguimiento-mora.spec.ts', '**/evidencias-credito.spec.ts'] : tarjetasSimuladas ? '**/tarjeta-debito.spec.ts' : reglasSimuladas ? '**/plantillas-contables.spec.ts' : usuariosSimulados ? '**/usuarios.spec.ts' : simulado ? '**/agencias.spec.ts' : '**/*.spec.ts',
   testIgnore: idiomaSimulado || empresasSimuladas || archivosSimulados || cuentasSimuladas || depositosSimulados || usuariosSimulados || simulado ? [] : ['**/agencias.spec.ts', '**/usuarios.spec.ts', '**/cuentas-check.spec.ts', '**/clientes-archivos.spec.ts', '**/clientes-empresa.spec.ts', '**/preferencia-idioma.spec.ts'],
   fullyParallel: false,
   workers: 1,
@@ -41,6 +41,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 30000,
   } : soloFrontend ? {
+    env: situacionSimulada ? { VITE_E907_INSTRUMENTOS_DEMO: '1' } : {},
     command: situacionSimulada
       ? 'npm run dev -- --host 127.0.0.1 --port 5182 --strictPort'
       : 'npm run dev -- --host 127.0.0.1 --port 5176 --strictPort',
