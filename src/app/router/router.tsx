@@ -20,11 +20,12 @@ import {
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
 import { TRANSACCIONES_ROLES, TransaccionesPage } from '@/features/transacciones'
-import { CAJA_ROLES, CierresPorConfirmarPage, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
+import { ATM_ROLES, CajerosPage } from '@/features/atm'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
@@ -36,6 +37,9 @@ import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
+import { PagosCredito } from '@/features/credito/PagosCredito'
+import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
+import { ValidacionEvidenciaCredito } from '@/features/credito/ValidacionEvidenciaCredito'
 import { Aviso } from '@/shared/ui'
 
 export const router = createBrowserRouter([
@@ -121,6 +125,24 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.consultar} />,
             children: [{ path: '/creditos', element: <ConfiguracionCreditoPage /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.pagarCuota} />,
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosCobrar} />,
+              children: [{ path: '/creditos/cobros', element: <PagosCredito /> }],
+            }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.seguimiento} />,
+            children: [{ path: '/creditos/seguimiento', element: <SeguimientoCredito /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.validarEvidencia} />,
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosValidarEvidencia} />,
+              children: [{ path: '/creditos/evidencias', element: <ValidacionEvidenciaCredito /> }],
+            }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
@@ -211,6 +233,11 @@ export const router = createBrowserRouter([
             children: [{ path: '/caja/tipos-movimiento', element: <TiposMovimientoCajaPage /> }],
           },
           {
+            // ATM10 a ATM17: cada pestaña se muestra según el rol exacto
+            element: <RequireRoles allowed={ATM_ROLES.acceso} />,
+            children: [{ path: '/cajeros', element: <CajerosPage /> }],
+          },
+          {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto
             element: <RequireRoles allowed={BOVEDA_ROLES.acceso} />,
             children: [
@@ -222,7 +249,10 @@ export const router = createBrowserRouter([
           {
             // E7-02 · CAJ-03 y CAJ-04: la jornada propia es solo del CAJERO
             element: <RequireRoles allowed={CAJA_ROLES.ventanilla} />,
-            children: [{ path: '/caja', element: <VentanillaPage /> }],
+            children: [
+              { path: '/caja', element: <VentanillaPage /> },
+              { path: '/caja/depositos', element: <DepositoPage /> },
+            ],
           },
           {
             // E7-02 · El supervisor confirma o rechaza las dotaciones que piden los cajeros

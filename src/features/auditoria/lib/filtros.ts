@@ -13,7 +13,7 @@ export const esquemaFiltros = z.object({
   modulo: texto,
   codigoEvento: texto,
   resultado: z.enum(['', 'Exitoso', 'Fallido']),
-  tipoObjetivo: opcional(/^[A-Za-z0-9_.]{1,100}$/, 'Usa el nombre técnico, p. ej. Clientes.Cliente.'),
+  tipoObjetivo: opcional(/^[a-z_]{1,40}$/, 'Elige un tipo de la lista.'),
   idObjetivo: texto,
   origen: texto,
   canal: texto,
@@ -22,6 +22,32 @@ export const esquemaFiltros = z.object({
 }).refine((d) => !d.desde || !d.hasta || d.hasta >= d.desde, { message: 'La fecha de fin no puede ser anterior a la de inicio.', path: ['hasta'] })
 export type FormularioFiltros = z.infer<typeof esquemaFiltros>
 export type Filtros = Omit<FiltrosBusqueda, 'page' | 'pageSize'>
+
+export type CampoFiltro = keyof FormularioFiltros
+
+/** Listas encadenadas: al cambiar un filtro, los que dependen de él dejan de ser válidos.
+ *  La agencia sale del catálogo y no depende del rango. El ID de traza tampoco: puede ser
+ *  un código de soporte pegado por el usuario. */
+const DEL_RANGO = ['modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo', 'canal'] as const
+export const DEPENDIENTES: Partial<Record<CampoFiltro, readonly CampoFiltro[]>> = {
+  desde: DEL_RANGO,
+  hasta: DEL_RANGO,
+  modulo: ['codigoEvento', 'tipoObjetivo', 'idObjetivo', 'canal'],
+  codigoEvento: ['tipoObjetivo', 'idObjetivo', 'canal'],
+  tipoObjetivo: ['idObjetivo', 'canal'],
+}
+
+/** Consulta de las listas; null mientras el rango no sea válido. */
+export function consultaOpciones(desde: string, hasta: string, modulo: string, codigoEvento: string, tipoObjetivo: string, idObjetivo: string) {
+  if (!desde || !hasta || hasta < desde) return null
+  return {
+    desde, hasta,
+    ...(modulo ? { modulo } : {}),
+    ...(codigoEvento ? { codigoEvento } : {}),
+    ...(tipoObjetivo ? { tipoObjetivo } : {}),
+    ...(tipoObjetivo && idObjetivo ? { idObjetivo } : {}),
+  }
+}
 
 /** Solo viajan los filtros con valor, siempre en el cuerpo (ASVS 14.2.1). */
 export function aFiltros(form: FormularioFiltros): Filtros {

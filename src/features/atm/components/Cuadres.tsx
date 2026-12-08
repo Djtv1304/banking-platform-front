@@ -1,0 +1,101 @@
+import { useState, type FormEvent } from 'react'
+
+import { Aviso, Button, Cargando } from '@/shared/ui'
+import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
+import { OBSERVACIONES_MAX, type Cuadre } from '@/features/atm/api/atm.contract'
+import { useAbrirCuadre, useCuadres, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
+import { formatearMonto } from '@/features/atm/lib/acceso'
+
+const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
+
+function AbrirCuadre({ habilitado }: { habilitado: boolean }) {
+  const terminales = useTerminales({ pageSize: '100' }, habilitado)
+  const abrir = useAbrirCuadre()
+  const [idATM, setIdATM] = useState('')
+  const [fecha, setFecha] = useState('')
+  const [saldo, setSaldo] = useState('')
+  const valido = idATM !== '' && fecha !== '' && saldo !== '' && Number(saldo) >= 0
+  const enviar = (e: FormEvent) => {
+    e.preventDefault()
+    if (valido) abrir.mutate({ idATM: Number(idATM), cuerpo: { fechaContable: fecha, saldoInicial: Number(saldo) } })
+  }
+  return (
+    <form onSubmit={enviar} className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
+      <label className="flex flex-col gap-1 text-sm">Cajero
+        <select value={idATM} onChange={(e) => setIdATM(e.target.value)} className={campo}>
+          <option value="">Elige un cajero</option>
+          {terminales.data?.items.map((t) => <option key={t.idATM} value={t.idATM}>{t.codigoATM}</option>)}
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">Fecha contable
+        <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={campo} />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">Saldo inicial
+        <input inputMode="decimal" type="number" min="0" step="0.01" value={saldo} onChange={(e) => setSaldo(e.target.value)} className={campo} />
+      </label>
+      <Button type="submit" disabled={!valido || abrir.isPending}>{abrir.isPending ? 'Abriendo…' : 'Abrir cuadre'}</Button>
+      {abrir.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(abrir.error, 'abrir el cuadre')}</Aviso>}
+    </form>
+  )
+}
+
+function Fila({ cuadre, puedeOperar }: { cuadre: Cuadre; puedeOperar: boolean }) {
+  const arqueo = useRegistrarArqueo()
+  const [fisico, setFisico] = useState('')
+  const [obs, setObs] = useState('')
+  const pendiente = cuadre.estadoCuadre === 'PENDIENTE_ARQUEO'
+  return (
+    <li className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold text-heading">Cajero {cuadre.idATM} · {cuadre.fechaContable ?? '—'}</p>
+        <span className="text-sm text-muted-foreground">{cuadre.estadoCuadre.replace('_', ' ')}</span>
+      </div>
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
+        <div><dt className="text-muted-foreground">Inicial</dt><dd className="tabular-nums">{formatearMonto(cuadre.saldoInicial)}</dd></div>
+        <div><dt className="text-muted-foreground">Abastecido</dt><dd className="tabular-nums">{formatearMonto(cuadre.totalDepositos)}</dd></div>
+        <div><dt className="text-muted-foreground">Retirado</dt><dd className="tabular-nums">{formatearMonto(cuadre.totalRetiros)}</dd></div>
+        <div><dt className="text-muted-foreground">Teórico</dt><dd className="tabular-nums">{formatearMonto(cuadre.saldoFinalTeorico)}</dd></div>
+        <div><dt className="text-muted-foreground">Diferencia</dt><dd className="tabular-nums">{formatearMonto(cuadre.diferencia)}</dd></div>
+      </dl>
+      {pendiente && puedeOperar && (
+        <form
+          className="mt-3 flex flex-wrap items-end gap-3"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (fisico !== '') arqueo.mutate({ id: cuadre.idCuadreATM, cuerpo: { saldoFinalFisico: Number(fisico), ...(obs.trim() ? { observaciones: obs.trim() } : {}) } })
+          }}
+        >
+          <label className="flex flex-col gap-1 text-sm">Conteo físico
+            <input type="number" min="0" step="0.01" value={fisico} onChange={(e) => setFisico(e.target.value)} className={campo} />
+          </label>
+          <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">Observaciones (obligatorias si hay diferencia)
+            <input value={obs} maxLength={OBSERVACIONES_MAX} onChange={(e) => setObs(e.target.value)} className={campo} />
+          </label>
+          <Button type="submit" disabled={fisico === '' || arqueo.isPending}>{arqueo.isPending ? 'Registrando…' : 'Cerrar arqueo'}</Button>
+          <p className="w-full text-xs text-muted-foreground">El arqueo lo registra una persona distinta de quien abrió el cuadre.</p>
+          {arqueo.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(arqueo.error, 'registrar el arqueo')}</Aviso>}
+        </form>
+      )}
+    </li>
+  )
+}
+
+export function Cuadres({ puedeOperar }: { puedeOperar: boolean }) {
+  const cuadres = useCuadres({ pageSize: '50' }, true)
+  return (
+    <div className="flex flex-col gap-4">
+      {puedeOperar && <AbrirCuadre habilitado />}
+      {cuadres.isPending ? (
+        <Cargando texto="Cargando los cuadres…" />
+      ) : cuadres.isError && !cuadres.data ? (
+        <Aviso tono="error">{mensajeErrorAtm(cuadres.error, 'consultar los cuadres')}</Aviso>
+      ) : cuadres.data.items.length === 0 ? (
+        <Aviso>Todavía no hay cuadres de cajeros.</Aviso>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {cuadres.data.items.map((c) => <Fila key={c.idCuadreATM} cuadre={c} puedeOperar={puedeOperar} />)}
+        </ul>
+      )}
+    </div>
+  )
+}

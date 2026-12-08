@@ -1,6 +1,8 @@
 import { CircleHelp, ExternalLink } from 'lucide-react'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 export function HelpCenterCard() {
+  const t = useTranslate()
   return (
     // Al tener la URL real del Centro de ayuda: añadir target="_blank" rel="noreferrer"
     <a
@@ -9,9 +11,9 @@ export function HelpCenterCard() {
     >
       <CircleHelp className="size-5 shrink-0 text-muted-foreground" />
       <span className="flex-1">
-        ¿Tienes alguna duda?{' '}
+        {t('¿Tienes alguna duda?')}{' '}
         <span className="font-semibold text-link group-hover:underline">
-          Visita nuestro Centro de ayuda
+          {t('Visita nuestro Centro de ayuda')}
         </span>
       </span>
       <ExternalLink className="size-[18px] shrink-0 text-muted-foreground" />

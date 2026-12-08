@@ -56,6 +56,13 @@ vi.mock('@/shared/ui', async (importOriginal) => {
   }
 })
 
+vi.mock('@/shared/ui/button', () => ({
+  Button: (props: ComponentProps<'button'>) => {
+    h.botones.set(String(props.children), props.onClick as never)
+    return <button type={props.type}>{props.children}</button>
+  },
+}))
+
 vi.mock('@/features/clientes/api/correos', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/clientes/api/correos')>()
   return {
@@ -158,7 +165,7 @@ describe('E5-04 CorreosCliente', () => {
     mutacion('agregar').error = new ApiError('El correo ya está registrado para este cliente.', 409, 'EMAIL_DUPLICADO')
     const html = render()
     expect(html).toContain('role="alert"')
-    expect(html).toContain('El correo ya está registrado para este cliente.')
+    expect(html).toContain('Ese correo ya está registrado para este cliente. Revisa sus correos antes de agregar otro.')
   })
 
   it('quita un secundario solo después de confirmar', async () => {

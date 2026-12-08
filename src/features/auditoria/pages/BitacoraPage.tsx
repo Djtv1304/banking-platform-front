@@ -1,28 +1,31 @@
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Download } from 'lucide-react'
 
 import { Button, ErrorApi, Input, Label, Paginacion } from '@/shared/ui'
 import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
-import { buscarEventos, exportarEventos, obtenerTiposEvento } from '@/features/auditoria/api/auditoria.api'
+import { buscarEventos, exportarEventos, obtenerOpcionesFiltros } from '@/features/auditoria/api/auditoria.api'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
-import { aFiltros, esquemaFiltros, type Filtros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
-import { fechaEcuador } from '@/features/auditoria/lib/presentacion'
+import type { OpcionCatalogo } from '@/features/auditoria/api/auditoria.contract'
+import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type CampoFiltro, type Filtros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
+import { fechaEcuador, nombreEvento, nombreModulo } from '@/features/auditoria/lib/presentacion'
 
 const PAGE_SIZE = 25
 const ROLES_EXPORTACION: readonly string[] = ['ADMIN', 'AUDITOR']
 const MAX_FILAS_EXPORTACION = 1000
 
-const CAMPOS: { nombre: keyof FormularioFiltros; etiqueta: string; tipo?: string }[] = [
+type CampoLista = 'agencia' | 'tipoObjetivo' | 'idObjetivo' | 'canal'
+// `lista`: se elige entre lo que existe en el rango; `sugerencias`: además admite escribir; el resto se escribe
+const CAMPOS: ({ nombre: CampoFiltro; etiqueta: string; tipo?: string; sugerencias?: boolean; lista?: never } | { nombre: CampoLista; etiqueta: string; lista: true })[] = [
   { nombre: 'usuario', etiqueta: 'Usuario (ID interno)', tipo: 'number' },
-  { nombre: 'agencia', etiqueta: 'Agencia' },
-  { nombre: 'tipoObjetivo', etiqueta: 'Tipo de objetivo' },
-  { nombre: 'idObjetivo', etiqueta: 'ID del objetivo' },
+  { nombre: 'agencia', etiqueta: 'Agencia', lista: true },
+  { nombre: 'tipoObjetivo', etiqueta: 'Tipo de objetivo', lista: true },
+  { nombre: 'idObjetivo', etiqueta: 'ID del objetivo', lista: true },
   { nombre: 'origen', etiqueta: 'Origen (IP)' },
-  { nombre: 'canal', etiqueta: 'Canal' },
-  { nombre: 'correlacion', etiqueta: 'Correlación' },
+  { nombre: 'canal', etiqueta: 'Canal', lista: true },
+  { nombre: 'correlacion', etiqueta: 'ID de traza', sugerencias: true },
   { nombre: 'idSolicitud', etiqueta: 'Solicitud de aprobación', tipo: 'number' },
 ]
 const SELECT = 'h-9 rounded-xl border border-border bg-field px-3 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -35,14 +38,13 @@ export function BitacoraPage() {
   const [filtros, setFiltros] = useState<Filtros | null>(null)
   const [page, setPage] = useState(1)
 
-  const { register, handleSubmit, control, formState: { errors } } = useForm<FormularioFiltros>({
+  const { register, handleSubmit, control, setValue, formState: { errors } } = useForm<FormularioFiltros>({
     resolver: zodResolver(esquemaFiltros),
     defaultValues: {
       desde: fechaEcuador(-6), hasta: fechaEcuador(), usuario: '', agencia: '', modulo: '', codigoEvento: '', resultado: '',
       tipoObjetivo: '', idObjetivo: '', origen: '', canal: '', correlacion: '', idSolicitud: '',
     },
   })
-  const tipos = useQuery({ queryKey: ['auditoria', 'tipos-evento'], queryFn: obtenerTiposEvento, staleTime: 5 * 60_000 })
   const busqueda = useQuery({
     queryKey: ['auditoria', 'busqueda', filtros, page],
     queryFn: () => buscarEventos({ ...filtros!, page, pageSize: PAGE_SIZE }),
@@ -52,9 +54,30 @@ export function BitacoraPage() {
   })
   const exportacion = useMutation({ mutationFn: (formato: 'csv' | 'pdf') => exportarEventos({ ...filtros!, formato }) })
 
-  const modulo = useWatch({ control, name: 'modulo' })
-  const modulos = [...new Set((tipos.data ?? []).map((t) => t.modulo))].sort((x, y) => x.localeCompare(y, 'es'))
-  const codigos = (tipos.data ?? []).filter((t) => !modulo || t.modulo === modulo).map((t) => t.codigo).sort((x, y) => x.localeCompare(y, 'es'))
+  const [desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo'] })
+  const consulta = consultaOpciones(desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo)
+  const opciones = useQuery({
+    queryKey: ['auditoria', 'opciones', consulta],
+    queryFn: () => obtenerOpcionesFiltros(consulta!),
+    enabled: consulta !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    retry: false,
+  })
+  const simples = (valores: string[] | undefined) => (valores ?? []).map((v) => ({ codigo: v, nombre: v }))
+  const listas: Record<CampoLista, OpcionCatalogo[]> = {
+    // Las agencias vienen del catálogo según el alcance: el administrador ve todas, el supervisor las suyas
+    agencia: (opciones.data?.agencias ?? []).map((a) => ({ codigo: a.codigo, nombre: a.nombre === a.codigo ? a.codigo : `${a.codigo} · ${a.nombre}` })),
+    tipoObjetivo: opciones.data?.tiposObjetivo ?? [],
+    idObjetivo: tipoObjetivo ? simples(opciones.data?.idsObjetivo) : [],
+    canal: simples(opciones.data?.canales),
+  }
+  const registrarCampo = (nombre: CampoFiltro) => register(nombre, {
+    onChange: () => DEPENDIENTES[nombre]?.forEach((dependiente) => setValue(dependiente, '')),
+  })
+
+  const modulos = [...(opciones.data?.modulos ?? [])].sort((x, y) => nombreModulo(x).localeCompare(nombreModulo(y), 'es'))
+  const codigos = [...(opciones.data?.codigosEvento ?? [])].sort((x, y) => nombreEvento(x).localeCompare(nombreEvento(y), 'es'))
   const totalPaginas = busqueda.data ? Math.max(1, Math.ceil(busqueda.data.total / PAGE_SIZE)) : 1
 
   const buscar = handleSubmit((form) => {
@@ -75,7 +98,7 @@ export function BitacoraPage() {
           {(['desde', 'hasta'] as const).map((nombre) => (
             <div key={nombre} className="flex flex-col gap-1.5">
               <Label htmlFor={`aud-${nombre}`}>{nombre === 'desde' ? 'Desde' : 'Hasta'} (obligatorio)</Label>
-              <Input id={`aud-${nombre}`} type="date" aria-invalid={!!errors[nombre]} {...register(nombre)} />
+              <Input id={`aud-${nombre}`} type="date" aria-invalid={!!errors[nombre]} {...registrarCampo(nombre)} />
               {errors[nombre] && <p role="alert" className="text-xs text-destructive">{errors[nombre].message}</p>}
             </div>
           ))}
@@ -83,14 +106,14 @@ export function BitacoraPage() {
             <Label htmlFor="aud-modulo">Módulo</Label>
             <select id="aud-modulo" className={SELECT} {...register('modulo')}>
               <option value="">Todos</option>
-              {modulos.map((m) => <option key={m} value={m}>{m}</option>)}
+              {modulos.map((m) => <option key={m} value={m}>{nombreModulo(m)}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="aud-codigoEvento">Tipo de evento</Label>
             <select id="aud-codigoEvento" className={SELECT} {...register('codigoEvento')}>
               <option value="">Todos</option>
-              {codigos.map((c) => <option key={c} value={c}>{c}</option>)}
+              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)} ({c})</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -101,14 +124,37 @@ export function BitacoraPage() {
               <option value="Fallido">Fallido</option>
             </select>
           </div>
-          {CAMPOS.map(({ nombre, etiqueta, tipo }) => (
-            <div key={nombre} className="flex flex-col gap-1.5">
-              <Label htmlFor={`aud-${nombre}`}>{etiqueta}</Label>
-              <Input id={`aud-${nombre}`} type={tipo} autoComplete="off" aria-invalid={!!errors[nombre]} {...register(nombre)} />
-              {errors[nombre] && <p role="alert" className="text-xs text-destructive">{errors[nombre].message}</p>}
+          {CAMPOS.map((campo) => (
+            <div key={campo.nombre} className="flex min-w-0 flex-col gap-1.5">
+              <Label htmlFor={`aud-${campo.nombre}`}>{campo.etiqueta}</Label>
+              {campo.lista ? (
+                <select id={`aud-${campo.nombre}`} className={SELECT} disabled={campo.nombre === 'idObjetivo' && !tipoObjetivo} {...registrarCampo(campo.nombre)}>
+                  <option value="">
+                    {campo.nombre === 'idObjetivo' && !tipoObjetivo ? 'Elige primero el tipo' : opciones.isFetching && !opciones.data ? 'Cargando…' : 'Todos'}
+                  </option>
+                  {listas[campo.nombre].map((o) => <option key={o.codigo} value={o.codigo}>{o.nombre}</option>)}
+                </select>
+              ) : (
+                <Input
+                  id={`aud-${campo.nombre}`}
+                  type={campo.tipo}
+                  autoComplete="off"
+                  aria-invalid={!!errors[campo.nombre]}
+                  {...(campo.sugerencias ? { list: 'aud-trazas', placeholder: 'Elige o pega el código' } : {})}
+                  {...register(campo.nombre)}
+                />
+              )}
+              {errors[campo.nombre] && <p role="alert" className="text-xs text-destructive">{errors[campo.nombre]?.message}</p>}
             </div>
           ))}
         </div>
+        <datalist id="aud-trazas">
+          {(opciones.data?.correlaciones ?? []).map((valor) => <option key={valor} value={valor} />)}
+        </datalist>
+        <p className="text-xs text-muted-foreground">
+          Módulo, tipo de evento, tipo de objetivo y los demás se encadenan: cada lista muestra lo registrado entre las fechas elegidas según lo que ya elegiste arriba. Las agencias son las que tu rol puede consultar{opciones.data ? `; ID del objetivo y de traza, hasta los ${opciones.data.limite} más recientes` : ''}. En ID de traza también puedes pegar el código de soporte de un error.
+        </p>
+        {opciones.isError && <ErrorApi error={opciones.error} reintentar={() => void opciones.refetch()} />}
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={busqueda.isFetching}>Buscar</Button>
           {puedeExportar && (

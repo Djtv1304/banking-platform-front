@@ -96,9 +96,9 @@ export async function registrarCliente(registro: RegistroClienteData) {
 }
 
 export async function reincorporarCliente(datos: RegistroClienteData | ClienteCreatePayload) {
-  // La reincorporación no lleva la verificación: el backend la rechaza (extra=forbid)
-  const completo = 'cliente' in datos ? aClienteCreate({ ...datos, riesgo: undefined }) : clienteCreateSchema.parse(datos)
-  const payload = Object.fromEntries(Object.entries(completo).filter(([campo]) => campo !== 'riesgo'))
+  // La verificación de antecedentes viaja en la solicitud: se aprueba junto con la reincorporación
+  const payload = 'cliente' in datos ? aClienteCreate(datos) : clienteCreateSchema.parse(datos)
+  if (!payload.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de solicitar la reincorporación.', 400, 'RIESGO_REQUERIDO')
   const { data, status } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.reincorporar, payload)
   if (status !== 202) {
     throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')

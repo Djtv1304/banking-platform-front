@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { Field } from '@/features/clientes/components/form-fields'
 import { listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate, type TipoAntecedente } from '@/features/clientes/api/riesgo'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 /*
  * E5-06 · El personal solo declara lo que encontró: si el cliente es PEP y TODOS sus
@@ -22,6 +23,8 @@ interface Props {
   reevaluacion?: boolean
   /** Paso del registro: enviar registra al cliente con esta verificación (solo cambia los textos) */
   alta?: boolean
+  /** La verificación viaja en la solicitud de reincorporación (solo cambia los textos) */
+  reincorporacion?: boolean
 }
 
 type Pep = '' | 'si' | 'no'
@@ -36,7 +39,9 @@ function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[
   return [...grupos.entries()]
 }
 
-export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false }: Props) {
+export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false, reincorporacion = false }: Props) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const [pep, setPep] = useState<Pep>('')
   const [marcados, setMarcados] = useState<number[]>([])
   const [ninguno, setNinguno] = useState(false)
@@ -74,38 +79,38 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
     try { await guardar(confirmacion) } catch { setConfirmacion(null) }
   }
 
-  const textoEnviar = alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
+  const textoEnviar = reincorporacion ? 'Solicitar reincorporación' : alta ? 'Registrar cliente' : reevaluacion ? 'Enviar reevaluación' : 'Enviar evaluación'
 
   return (
     <>
       <form onSubmit={revisar} noValidate className="flex flex-col gap-5">
         <p className="text-sm text-muted-foreground">
-          Declara lo que encontró la verificación del cliente. El sistema calcula el nivel de riesgo y si el cliente puede registrarse.
+          {t('Declara lo que encontró la verificación del cliente. El sistema calcula el nivel de riesgo y si el cliente puede registrarse.')}
         </p>
         <fieldset disabled={ocupado} className="grid min-w-0 gap-5">
           <fieldset aria-describedby={errores.esPEP ? 'riesgo-pep-error' : undefined} className="flex flex-col gap-2">
-            <legend className="text-sm font-medium text-heading">Persona expuesta políticamente (PEP)</legend>
+            <legend className="text-sm font-medium text-heading">{t('Persona expuesta políticamente (PEP)')}</legend>
             <div role="radiogroup" className="flex flex-wrap gap-6">
               {(['no', 'si'] as const).map((valor) => (
                 <label key={valor} className="flex items-center gap-2 text-sm">
                   <input type="radio" name="riesgo-pep" value={valor} checked={pep === valor}
                     onChange={() => { setPep(valor); setErrores((actual) => ({ ...actual, esPEP: '' })) }}
                     className="size-4 accent-primary" aria-invalid={!!errores.esPEP} />
-                  {valor === 'si' ? 'Sí' : 'No'}
+                  {valor === 'si' ? t('Sí') : t('No')}
                 </label>
               ))}
             </div>
-            {errores.esPEP && <p id="riesgo-pep-error" role="alert" className="text-sm text-destructive">{errores.esPEP}</p>}
+            {errores.esPEP && <p id="riesgo-pep-error" role="alert" className="text-sm text-destructive">{localize(errores.esPEP)}</p>}
           </fieldset>
 
           <fieldset aria-describedby={errores.antecedentes ? 'riesgo-antecedentes-error' : 'riesgo-antecedentes-ayuda'} className="flex flex-col gap-3">
-            <legend className="text-sm font-medium text-heading">Antecedentes encontrados</legend>
-            <p id="riesgo-antecedentes-ayuda" className="text-sm text-muted-foreground">Marca todos los que correspondan.</p>
-            {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando el catálogo de antecedentes…</p>}
+            <legend className="text-sm font-medium text-heading">{t('Antecedentes encontrados')}</legend>
+            <p id="riesgo-antecedentes-ayuda" className="text-sm text-muted-foreground">{t('Marca todos los que correspondan.')}</p>
+            {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando el catálogo de antecedentes…')}</p>}
             {catalogo.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
                 <p>{catalogo.error.message}</p>
-                <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>Reintentar catálogo</Button>
+                <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>{t('Reintentar catálogo')}</Button>
               </div>
             )}
             {catalogo.isSuccess && (
@@ -117,7 +122,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                       if (valor === true) setMarcados([])
                       setErrores((actual) => ({ ...actual, antecedentes: '' }))
                     }} />
-                  <Label htmlFor="riesgo-antecedente-ninguno" className="text-sm font-normal leading-snug">Ninguno: el cliente no registra antecedentes</Label>
+                  <Label htmlFor="riesgo-antecedente-ninguno" className="text-sm font-normal leading-snug">{t('Ninguno: el cliente no registra antecedentes')}</Label>
                 </li>
                 {/* Por grupo de delitos del COIP; la categoría no se muestra para no anticipar el resultado */}
                 {gruposAntecedentes(tipos).map(([grupo, delGrupo]) => [
@@ -135,41 +140,46 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                 ])}
               </ul>
             )}
-            {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{errores.antecedentes}</p>}
+            {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{localize(errores.antecedentes)}</p>}
           </fieldset>
 
-          <Field id="riesgo-observaciones" label="Observaciones" optional error={errores.observaciones}>
+          <Field id="riesgo-observaciones" label={t('Observaciones')} optional error={errores.observaciones}>
             <textarea id="riesgo-observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={250} rows={3}
               className="w-full rounded-xl border border-border bg-field p-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-invalid={!!errores.observaciones} aria-describedby="riesgo-observaciones-ayuda" />
-            <p id="riesgo-observaciones-ayuda" className="text-sm text-muted-foreground">{observaciones.length}/250 caracteres. Incluye la fuente de la verificación.</p>
+            <p id="riesgo-observaciones-ayuda" className="text-sm text-muted-foreground">
+              {t('{cantidad}/250 caracteres. Incluye la fuente de la verificación.', { cantidad: observaciones.length })}
+            </p>
           </Field>
         </fieldset>
         {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{error.message}</p></div>}
         <div className="flex flex-wrap justify-end gap-3">
-          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{alta ? 'Anterior' : 'Cancelar'}</Button>
-          <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? 'Enviando…' : 'Revisar y enviar'}</Button>
+          <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{t(alta ? 'Anterior' : 'Cancelar')}</Button>
+          <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? t('Enviando…') : t('Revisar y enviar')}</Button>
         </div>
       </form>
       <Dialog open={confirmacion !== null} onOpenChange={(abierto) => { if (!abierto && !ocupado) setConfirmacion(null) }}>
         <DialogContent showCloseButton={!ocupado}>
           <DialogHeader>
-            <DialogTitle>Confirmar la evaluación</DialogTitle>
+            <DialogTitle>{t('Confirmar la evaluación')}</DialogTitle>
             <DialogDescription>
-              {alta ? 'Se registrará al cliente con esta verificación; el resultado decide si queda activo. ' : `Para ${nombre}. `}
-              Una vez enviada no se puede modificar.
+              {reincorporacion
+                ? t('La reincorporación y esta verificación se aprueban en una sola solicitud.')
+                : alta ? t('Se registrará al cliente con esta verificación; el resultado decide si queda activo.') : t('Para {nombre}.', { nombre })}
+              {' '}
+              {t('Una vez enviada no se puede modificar.')}
             </DialogDescription>
           </DialogHeader>
           {confirmacion && (
             <dl className="grid gap-2 text-sm">
-              <dt className="font-semibold">PEP</dt><dd>{confirmacion.esPEP ? 'Sí' : 'No'}</dd>
-              <dt className="font-semibold">Antecedentes</dt>
-              <dd>{confirmacion.antecedentes.length ? <ul className="list-disc pl-5">{confirmacion.antecedentes.map((id) => <li key={id}>{nombreDe(id)}</li>)}</ul> : 'Ninguno'}</dd>
+              <dt className="font-semibold">PEP</dt><dd>{confirmacion.esPEP ? t('Sí') : t('No')}</dd>
+              <dt className="font-semibold">{t('Antecedentes')}</dt>
+              <dd>{confirmacion.antecedentes.length ? <ul className="list-disc pl-5">{confirmacion.antecedentes.map((id) => <li key={id}>{nombreDe(id)}</li>)}</ul> : t('Ninguno')}</dd>
             </dl>
           )}
           <div className="flex flex-wrap justify-end gap-3">
-            <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={() => setConfirmacion(null)}>Volver al formulario</Button>
-            <Button type="button" size="form" disabled={ocupado} onClick={() => void confirmar()}>{ocupado ? 'Enviando…' : textoEnviar}</Button>
+            <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={() => setConfirmacion(null)}>{t('Volver al formulario')}</Button>
+            <Button type="button" size="form" disabled={ocupado} onClick={() => void confirmar()}>{t(ocupado ? 'Enviando…' : textoEnviar)}</Button>
           </div>
         </DialogContent>
       </Dialog>

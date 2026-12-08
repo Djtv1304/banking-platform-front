@@ -219,7 +219,7 @@ export function TareasPage() {
                           )}
                         </td>
                         <td className="p-2 tabular-nums">{ej.procesados} / {ej.modificados}</td>
-                        <td className="p-2">{ej.ejecutadaPor == null ? 'Programada' : `Usuario ID ${ej.ejecutadaPor}`}</td>
+                        <td className="p-2">{ej.ejecutadaPor == null ? 'Programada' : <>Manual<div className="text-xs break-all text-muted-foreground">{ej.ejecutadaPor}</div></>}</td>
                         <td className="p-2">{ej.motivo ?? '—'}</td>
                       </tr>
                     ))}

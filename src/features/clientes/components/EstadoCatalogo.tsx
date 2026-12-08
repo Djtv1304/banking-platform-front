@@ -1,4 +1,5 @@
 import { Button } from '@/shared/ui'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 interface EstadoCatalogoProps {
   id: string
@@ -12,22 +13,25 @@ interface EstadoCatalogoProps {
 }
 
 export function EstadoCatalogo({ id, nombre, consulta }: EstadoCatalogoProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const catalogo = localize(nombre)
   if (consulta.isFetching && !consulta.data.length) {
-    return <p id={id} role="status" className="text-sm text-muted-foreground">Cargando {nombre}…</p>
+    return <p id={id} role="status" className="text-sm text-muted-foreground">{t('Cargando {catalogo}…', { catalogo })}</p>
   }
   if (consulta.isError) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p id={id} role="alert" className="text-sm text-destructive">No pudimos cargar {nombre}.</p>
-        <Button type="button" variant="outline" size="sm" aria-label={`Reintentar ${nombre}`}
+        <p id={id} role="alert" className="text-sm text-destructive">{t('No pudimos cargar {catalogo}.', { catalogo })}</p>
+        <Button type="button" variant="outline" size="sm" aria-label={t('Reintentar {catalogo}', { catalogo })}
           onClick={() => void consulta.refetch()}>
-          Reintentar
+          {t('Reintentar')}
         </Button>
       </div>
     )
   }
   if (!consulta.data.length) {
-    return <p id={id} role="status" className="text-sm text-muted-foreground">No hay {nombre} disponibles.</p>
+    return <p id={id} role="status" className="text-sm text-muted-foreground">{t('No hay {catalogo} disponibles.', { catalogo })}</p>
   }
-  return <span id={id} className="sr-only">Catálogo de {nombre} cargado.</span>
+  return <span id={id} className="sr-only">{t('Catálogo de {catalogo} cargado.', { catalogo })}</span>
 }

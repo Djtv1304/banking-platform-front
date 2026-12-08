@@ -1,0 +1,120 @@
+import { z } from 'zod'
+
+/*
+ * Contrato del canal ATM de administración (`/api/v1/atm`), en camelCase.
+ *
+ * - ATM10 GET   /terminales?idAgencia&estado&page&pageSize&sort
+ * - ATM12 PATCH /terminales/{idATM}/estado        { estado, motivo? }
+ * - ATM13 GET   /terminales/{idATM}/gavetas
+ * - ATM14 GET   /solicitudes-efectivo?idATM&estado
+ *         POST  /solicitudes-efectivo/{idSolicitud}/confirmacion   (otra persona: doble custodia)
+ *         POST  /solicitudes-efectivo/{idSolicitud}/rechazo        { motivo }
+ * - ATM15 POST  /terminales/{idATM}/cuadres       { fechaContable, saldoInicial }
+ * - ATM16 PATCH /cuadres/{idCuadreATM}/arqueo     { saldoFinalFisico, conteoMaquina?, observaciones? }
+ * - ATM17 GET   /cuadres?idATM&desde&hasta&estado&page&pageSize&sort
+ *
+ * El dinero llega como number JSON. Las respuestas se validan en ejecución.
+ */
+
+const BASE = '/api/v1/atm'
+
+export const ATM_ENDPOINTS = {
+  terminales: `${BASE}/terminales`,
+  estado: (id: number) => `${BASE}/terminales/${id}/estado`,
+  gavetas: (id: number) => `${BASE}/terminales/${id}/gavetas`,
+  solicitudes: `${BASE}/solicitudes-efectivo`,
+  confirmar: (id: number) => `${BASE}/solicitudes-efectivo/${id}/confirmacion`,
+  rechazar: (id: number) => `${BASE}/solicitudes-efectivo/${id}/rechazo`,
+  abrirCuadre: (id: number) => `${BASE}/terminales/${id}/cuadres`,
+  arqueo: (id: number) => `${BASE}/cuadres/${id}/arqueo`,
+  cuadres: `${BASE}/cuadres`,
+} as const
+
+export const ESTADOS_TERMINAL = ['A', 'I', 'M'] as const
+export const ETIQUETA_ESTADO_TERMINAL: Record<(typeof ESTADOS_TERMINAL)[number], string> = {
+  A: 'Activo',
+  I: 'Fuera de servicio',
+  M: 'En mantenimiento',
+}
+
+export const terminalSchema = z.object({
+  idATM: z.number().int(),
+  codigoATM: z.string(),
+  tipoTerminal: z.string(),
+  idCanal: z.number().int(),
+  idAgencia: z.string().nullable().optional(),
+  ubicacion: z.string().nullable().optional(),
+  estado: z.enum(ESTADOS_TERMINAL),
+  fechaInstalacion: z.string().nullable().optional(),
+})
+export type Terminal = z.infer<typeof terminalSchema>
+
+export const paginaTerminalesSchema = z.object({
+  items: z.array(terminalSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})
+
+export const gavetaSchema = z.object({
+  idGaveta: z.number().int(),
+  numeroGaveta: z.number().int(),
+  valor: z.number().nullable().optional(),
+  capacidad: z.number().int(),
+  cantidadActual: z.number().int(),
+  monto: z.number().nullable().optional(),
+  estado: z.enum(['A', 'I']),
+})
+export type Gaveta = z.infer<typeof gavetaSchema>
+
+export const ESTADOS_SOLICITUD = ['Pendiente', 'Confirmada', 'Rechazada'] as const
+export const solicitudEfectivoSchema = z.object({
+  idSolicitud: z.number().int(),
+  idATM: z.number().int(),
+  idBoveda: z.number().int(),
+  tipo: z.enum(['Abastecimiento', 'Descarga']),
+  estado: z.enum(ESTADOS_SOLICITUD),
+  monto: z.number(),
+  gavetas: z.array(z.object({ numeroGaveta: z.number().int(), cantidad: z.number().int() })),
+  observaciones: z.string().nullable().optional(),
+  solicitadoPor: z.number().int(),
+  fechaSolicitud: z.string(),
+  motivoRechazo: z.string().nullable().optional(),
+})
+export type SolicitudEfectivo = z.infer<typeof solicitudEfectivoSchema>
+
+export const ESTADOS_CUADRE = ['PENDIENTE_ARQUEO', 'CUADRADO', 'CON_DIFERENCIA', 'EN_REVISION', 'CERRADO', 'ANULADO'] as const
+export const cuadreSchema = z.object({
+  idCuadreATM: z.number().int(),
+  idATM: z.number().int(),
+  fechaContable: z.string().nullable().optional(),
+  saldoInicial: z.number(),
+  totalDepositos: z.number(),
+  totalRetiros: z.number(),
+  saldoFinalTeorico: z.number(),
+  saldoFinalFisico: z.number().nullable().optional(),
+  diferencia: z.number().nullable().optional(),
+  estadoCuadre: z.enum(ESTADOS_CUADRE),
+  observaciones: z.string().nullable().optional(),
+  idUsuarioResponsable: z.number().int(),
+})
+export type Cuadre = z.infer<typeof cuadreSchema>
+
+export const paginaCuadresSchema = z.object({
+  items: z.array(cuadreSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})
+
+export const OBSERVACIONES_MAX = 500
+export const MOTIVO_MAX = 200
+
+export interface AbrirCuadre {
+  fechaContable: string
+  saldoInicial: number
+}
+export interface Arqueo {
+  saldoFinalFisico: number
+  observaciones?: string
+}

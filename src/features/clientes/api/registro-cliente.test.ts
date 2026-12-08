@@ -9,7 +9,7 @@ const registro = {
   cliente: { ...datosClienteSchema.parse(entrada), ...actividadSchema.parse({ idActividadEconomica: '1', consentimientoDatos: true }) },
   direcciones: direccionesSchema.parse({ direcciones: [direccion] }).direcciones,
 }
-// E5-06: el alta lleva la verificación de antecedentes; la reincorporación no
+// E5-06: el alta y la reincorporación llevan la verificación de antecedentes
 const riesgo = { esPEP: false, antecedentes: [], observaciones: null }
 const alta = { ...registro, riesgo }
 const evaluacionRiesgo = { estado: 'REGISTRADA', resultado: 'Aprobado', idSolicitud: null, codigo: null }
@@ -120,20 +120,20 @@ describe('C-01 / E5-05 · reincorporar cliente eliminado', () => {
 
   it('envía el mismo cuerpo que el alta a /api/v1/clientes/reincorporaciones', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: respuesta202 })
-    const resultado = await reincorporarCliente(registro)
+    const resultado = await reincorporarCliente(alta)
     expect(resultado).toEqual(respuesta202)
-    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes/reincorporaciones', aClienteCreate(registro))
+    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes/reincorporaciones', aClienteCreate(alta))
+    expect(post.mock.calls[0][1]).toHaveProperty('riesgo')
   })
 
-  it('no envía la verificación de antecedentes del alta', async () => {
-    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: respuesta202 })
-    await reincorporarCliente(alta)
-    expect(post).toHaveBeenCalledExactlyOnceWith('/api/v1/clientes/reincorporaciones', aClienteCreate(registro))
-    expect(post.mock.calls[0][1]).not.toHaveProperty('riesgo')
+  it('no solicita la reincorporación sin la verificación de antecedentes', async () => {
+    const post = vi.spyOn(apiClient, 'post')
+    await expect(reincorporarCliente(registro)).rejects.toMatchObject({ code: 'RIESGO_REQUERIDO' })
+    expect(post).not.toHaveBeenCalled()
   })
 
   it('acepta directamente el payload validado del alta', async () => {
-    const payload = aClienteCreate(registro)
+    const payload = aClienteCreate(alta)
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: respuesta202 })
     const resultado = await reincorporarCliente(payload)
     expect(resultado).toEqual(respuesta202)
@@ -150,7 +150,7 @@ describe('C-01 / E5-05 · reincorporar cliente eliminado', () => {
     [202, {}],
   ])('rechaza respuesta 202 inválida o status distinto con error respuesta_invalida (%s, %j)', async (status, data) => {
     vi.spyOn(apiClient, 'post').mockResolvedValue({ status, data })
-    await expect(reincorporarCliente(registro)).rejects.toMatchObject({
+    await expect(reincorporarCliente(alta)).rejects.toMatchObject({
       code: 'respuesta_invalida',
       status,
     })

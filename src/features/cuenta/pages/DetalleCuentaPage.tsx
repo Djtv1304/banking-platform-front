@@ -12,13 +12,14 @@ import { agregarAutorizado, anularApertura, consultarAutorizados, consultarEvent
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
 import { CambiarEstadoCuenta } from '@/features/cuenta/components/CambiarEstadoCuenta'
+import { CertificadosCuenta } from '@/features/cuenta/components/CertificadosCuenta'
 import { CambioSubproductoDialog } from '@/features/cuenta/components/CambioSubproductoDialog'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
 import { useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
 import { puedeVerEstadoCuenta } from '@/features/cuenta/lib/permisos'
-import { formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
+import { etiquetaTipoCuenta, formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
 import { MovimientosCuenta } from '@/features/cuenta/pages/MovimientosCuentaPage'
 import { RetencionesCuenta } from '@/features/cuenta/components/RetencionesCuenta'
 
@@ -89,6 +90,11 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const supervisor = usuario?.roles.includes('SUPERVISOR') ?? false
   const asesor = usuario?.roles.includes('ASESOR') ?? false
   const cumplimiento = usuario?.roles.includes('CUMPLIMIENTO') ?? false
+  const admin = usuario?.roles.includes('ADMIN') ?? false
+  const certificados = cuenta.tipoCuenta === 'CERTIFICADO_APORTACION'
+  const puedeConsultarCertificados = usePuedeFuncion('cuentas.cierre.consultar', asesor || supervisor || admin || cumplimiento)
+  const puedeLiquidarCertificados = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)
+  const verCertificados = certificados && mismaAgencia && puedeConsultarCertificados
   const puedeCambiarEstado = usePuedeFuncion('cuentas.cambiarEstado', supervisor || asesor || cumplimiento)
   const accionEstado = (supervisor || cumplimiento) && cuenta.estado === 'ACTIVA' ? 'bloquear'
     : supervisor && cuenta.estado === 'BLOQUEADA' ? 'desbloquear'
@@ -144,7 +150,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
           </h2>
           <dl className="grid gap-5 sm:grid-cols-2">
             <Dato label="Número de cuenta">{cuenta.numeroCuenta}</Dato>
-            <Dato label="Tipo">{cuenta.tipoCuenta}</Dato>
+            <Dato label="Tipo">{etiquetaTipoCuenta(cuenta.tipoCuenta)}</Dato>
             <Dato label="Producto">{nombres.producto(cuenta.idProducto)}</Dato>
             <Dato label="Agencia">{nombres.agencia(cuenta.idAgencia)}</Dato>
             <Dato label="Estado">
@@ -157,13 +163,19 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
 
         <ResumenSaldos idCuenta={cuenta.idCuenta} cerrada={cuenta.estado === 'CERRADA'} />
       </div>
-      <Tabs.Root key={cuenta.idCuenta} defaultValue="movimientos" className="flex flex-col gap-4">
+      <Tabs.Root key={cuenta.idCuenta} defaultValue={verCertificados ? 'certificados' : 'movimientos'} className="flex flex-col gap-4">
         <Tabs.List aria-label="Detalle de cuenta" className="flex flex-wrap gap-2">
+          {verCertificados && <Tabs.Trigger value="certificados" className={tabClassName}>Certificados</Tabs.Trigger>}
           <Tabs.Trigger value="movimientos" className={tabClassName}>Movimientos</Tabs.Trigger>
           {mismaAgencia && <Tabs.Trigger value="autorizados" className={tabClassName}>Autorizados</Tabs.Trigger>}
           {mismaAgencia && <Tabs.Trigger value="historial" className={tabClassName}>Historial</Tabs.Trigger>}
           {puedeRetener && <Tabs.Trigger value="retenciones" className={tabClassName}>Retenciones</Tabs.Trigger>}
         </Tabs.List>
+        {verCertificados && (
+          <Tabs.Content value="certificados">
+            <CertificadosCuenta cuenta={cuenta} puedeSolicitar={puedeLiquidarCertificados} />
+          </Tabs.Content>
+        )}
         <Tabs.Content value="movimientos"><MovimientosCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
         {puedeRetener && <Tabs.Content value="retenciones"><RetencionesCuenta idCuenta={cuenta.idCuenta} activa={cuenta.estado === 'ACTIVA'} /></Tabs.Content>}
         {mismaAgencia && (

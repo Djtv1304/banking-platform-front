@@ -88,6 +88,8 @@ export const clienteSchema = clienteResumenSchema.extend({
   idActividadEconomica: z.number().nullable(),
   /** `YYYY-MM-DD` */
   fechaNacimiento: z.string().nullable(),
+  /** E5-05 · solo el año; la fecha completa llega por la revelación */
+  fechaNacimientoEnmascarada: z.string().nullish(),
   fechaConstitucion: z.string().nullish(),
   fechaRegistro: z.string(),
   direcciones: z.array(direccionSchema),

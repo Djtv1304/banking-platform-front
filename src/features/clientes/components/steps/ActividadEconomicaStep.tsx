@@ -9,6 +9,7 @@ import { a11y } from '@/features/clientes/lib/a11y'
 import { EstadoCatalogo } from '@/features/clientes/components/EstadoCatalogo'
 import { fieldClassName, FormSection, StepActions } from '@/features/clientes/components/form-fields'
 import type { ActividadData, ActividadInput } from '@/features/clientes/schemas/registro-cliente.schema'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
 const TODAS = ''
 
@@ -27,6 +28,8 @@ interface ActividadEconomicaStepProps {
 }
 
 export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = 'Registrar cliente' }: ActividadEconomicaStepProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const {
     control,
     register,
@@ -59,12 +62,12 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-10">
       <FormSection
-        title="Actividad económica"
-        description="Selecciona la actividad principal de la que el cliente obtiene sus ingresos."
+        title={t('Actividad económica')}
+        description={t('Selecciona la actividad principal de la que el cliente obtiene sus ingresos.')}
       >
         <div className="flex flex-col gap-4">
           <select
-            aria-label="Grupo de actividad económica (sección CIIU)"
+            aria-label={t('Grupo de actividad económica (sección CIIU)')}
             value={area}
             onChange={(event) => {
               setArea(event.target.value)
@@ -73,7 +76,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
             className={cn(fieldClassName, 'cursor-pointer')}
           >
             <option value={TODAS} disabled>
-              Elige primero el grupo de la actividad
+              {t('Elige primero el grupo de la actividad')}
             </option>
             {areas.map((nombre) => (
               <option key={nombre} value={nombre}>
@@ -88,8 +91,8 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
               type="search"
               value={busqueda}
               onChange={(event) => setBusqueda(event.target.value)}
-              placeholder="Busca dentro del grupo por descripción o código, p. ej. «47»"
-              aria-label="Buscar actividad económica"
+              placeholder={t('Busca dentro del grupo por descripción o código, p. ej. «47»')}
+              aria-label={t('Buscar actividad económica')}
               disabled={area === TODAS}
               className={cn(fieldClassName, 'pl-12')}
             />
@@ -100,7 +103,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
 
         <div
           role="radiogroup"
-          aria-label="Actividad económica"
+          aria-label={t('Actividad económica')}
           aria-invalid={!!errorActividad}
           aria-describedby={errorActividad ? 'actividad-estado-catalogo idActividadEconomica-error' : 'actividad-estado-catalogo'}
           aria-busy={consultaActividades.isFetching && !actividades.length}
@@ -111,7 +114,7 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
         >
           {!consultaActividades.isFetching && !consultaActividades.isError && actividades.length > 0 && filtradas.length === 0 && (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {area === TODAS ? 'Elige un grupo para ver sus actividades.' : 'No hay actividades que coincidan con la búsqueda.'}
+              {area === TODAS ? t('Elige un grupo para ver sus actividades.') : t('No hay actividades que coincidan con la búsqueda.')}
             </p>
           )}
 
@@ -147,18 +150,18 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
 
         {errorActividad ? (
           <p id="idActividadEconomica-error" className="-mt-2 text-sm text-destructive">
-            {errorActividad}
+            {localize(errorActividad)}
           </p>
         ) : (
           seleccionada && (
             <p role="status" className="-mt-2 text-sm text-muted-foreground">
-              Seleccionada: <span className="font-semibold text-heading">{seleccionada.descripcion}</span>
+              {t('Seleccionada:') + ' '}<span className="font-semibold text-heading">{seleccionada.descripcion}</span>
             </p>
           )
         )}
       </FormSection>
 
-      <FormSection title="Consentimiento">
+      <FormSection title={t('Consentimiento')}>
         <div className="flex flex-col gap-2.5">
           <Controller
             control={control}
@@ -183,15 +186,14 @@ export function ActividadEconomicaStep({ form, onBack, onSubmit, submitLabel = '
                   htmlFor="consentimientoDatos"
                   className="block text-sm leading-relaxed font-normal text-muted-foreground"
                 >
-                  El cliente autoriza el tratamiento de sus datos personales conforme a la Ley Orgánica de Protección
-                  de Datos Personales.
+                  {t('El cliente autoriza el tratamiento de sus datos personales conforme a la Ley Orgánica de Protección de Datos Personales.')}
                 </Label>
               </div>
             )}
           />
           {errors.consentimientoDatos && (
             <p id="consentimientoDatos-error" className="text-sm text-destructive">
-              {errors.consentimientoDatos.message}
+              {localize(errors.consentimientoDatos.message ?? '')}
             </p>
           )}
         </div>

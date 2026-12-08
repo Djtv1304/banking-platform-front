@@ -39,7 +39,9 @@ export function useEditorFunciones(esAdmin: boolean) {
       setBase(consulta.data); setBorrador(fusion.borrador); setConflictos(fusion.conflictos)
       setMensaje(fusion.conflictos.length
         ? 'Se conservó tu borrador. Revisa los cambios que coinciden con otra modificación.'
-        : `Configuración actualizada sin perder tu borrador.${fusion.coincidencias ? ' Algunos cambios ya estaban guardados.' : ''}`)
+        : fusion.coincidencias
+          ? 'Configuración actualizada sin perder tu borrador. Algunos cambios ya estaban guardados.'
+          : 'Configuración actualizada sin perder tu borrador.')
     }
   }
 

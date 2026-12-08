@@ -1,6 +1,14 @@
 import type { z } from 'zod'
 
-import { ApiError, apiClient, toApiError } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
+import {
+  comprobanteDepositoSchema,
+  prevalidacionDepositoSchema,
+  solicitudMonetariaSchema,
+  type DatosDeposito,
+  type Deposito,
+  type SeriesDeposito,
+} from '@/features/caja/api/deposito.contract'
 import {
   abrirJornadaSchema,
   autorizadorDotacionSchema,
@@ -32,10 +40,37 @@ import {
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
 
-function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
+function validar<T extends z.ZodType>(schema: T, data: unknown, status: number, codigo = 'respuesta_invalida'): z.infer<T> {
   const result = schema.safeParse(data)
-  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
+  if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, codigo)
   return result.data
+}
+
+export async function prevalidarDeposito(idJornada: number, deposito: DatosDeposito) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), {
+    ...deposito,
+    tipo: 'Deposito',
+  })
+  return validar(prevalidacionDepositoSchema, data, status)
+}
+
+export async function registrarDeposito(idJornada: number, deposito: Deposito) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.depositos(idJornada), deposito)
+  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 200 || status === 201) {
+    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteDepositoSchema, data, status, SIN_CONFIRMAR) }
+  }
+  throw new ApiError('No pudimos confirmar el depósito.', status, SIN_CONFIRMAR)
+}
+
+export async function consultarSolicitudMonetaria(idSolicitud: number) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.solicitudMonetaria(idSolicitud))
+  return validar(solicitudMonetariaSchema, data, status)
+}
+
+export async function registrarSeriesDeposito(idTransaccion: number, series: SeriesDeposito) {
+  const { status } = await apiClient.post(CAJA_ENDPOINTS.seriesDeposito(idTransaccion), series)
+  if (status !== 204) throw new ApiError('No pudimos confirmar el registro de las series.', status, SIN_CONFIRMAR)
 }
 
 /** CAJ-01 · Ventanillas activas de la agencia del cajero (el backend aplica el alcance de agencia) */

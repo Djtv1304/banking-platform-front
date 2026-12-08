@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { CELULAR_PREFIJO, formatearCelular, normalizarCelular } from '@/features/clientes/lib/celular'
 
 describe('normalizarCelular', () => {
-  it('quita el 0 inicial del formato local', () => {
-    expect(normalizarCelular('0991234567')).toBe('991234567')
+  it('no quita el 0: el prefijo +593 ya reemplaza el 0 local, así que sobra y se rechaza', () => {
+    expect(normalizarCelular('0991234567')).toBe('099123456')
   })
 
   it('quita el prefijo internacional y todo lo que no es dígito', () => {
@@ -12,9 +12,9 @@ describe('normalizarCelular', () => {
     expect(normalizarCelular('(593) 99-123-4567')).toBe('991234567')
   })
 
-  it('conserva los dígitos adicionales para que el formulario pueda rechazarlos', () => {
-    expect(normalizarCelular('099123456789')).toBe('99123456789')
-    expect(normalizarCelular('+593 99 123 456789')).toBe('99123456789')
+  it('no admite más de 9 dígitos', () => {
+    expect(normalizarCelular('99123456789')).toBe('991234567')
+    expect(normalizarCelular('+593 99 123 456789')).toBe('991234567')
   })
 
   it('devuelve vacío si no hay dígitos', () => {
@@ -23,9 +23,6 @@ describe('normalizarCelular', () => {
 })
 
 describe('formatearCelular', () => {
-  it('no oculta los dígitos que exceden la longitud válida', () => {
-    expect(formatearCelular('99123456789')).toBe('99 123 456789')
-  })
   it('agrupa los 9 dígitos como 99 123 4567', () => {
     expect(formatearCelular('991234567')).toBe('99 123 4567')
   })

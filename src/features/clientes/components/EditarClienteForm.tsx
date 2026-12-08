@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { useActividadesEconomicas } from '@/features/catalogos'
 
 import type { Cliente, ClienteUpdate } from '@/features/clientes/api/gestion-clientes'
-import { ErrorClientes } from '@/features/clientes/components/consulta-clientes'
+import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { useArchivosCliente } from '@/features/clientes/hooks/useConsultaClientes'
 import { Button, Input } from '@/shared/ui'
@@ -15,7 +16,7 @@ interface CampoTexto { campo: Campo; label: string; type?: string; min?: number;
  * E5-05 · Llegan enmascarados (`******4065`): empiezan vacíos con la máscara de placeholder y solo se
  * envían si se escribe un valor nuevo (vacío = sin cambio).
  */
-const ENMASCARADOS: Campo[] = ['identificacion', 'email', 'telefonoCelular', 'telefonoConvencional']
+const ENMASCARADOS: Campo[] = ['identificacion', 'email', 'telefonoCelular', 'telefonoConvencional', 'fechaNacimiento']
 const AYUDA_ENMASCARADO = 'Escribe el nuevo valor para cambiarlo'
 
 const estadosCiviles = ['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre'] as const
@@ -35,7 +36,7 @@ const identidadJuridico: CampoTexto[] = [
   { campo: 'razonSocial', label: 'Razón social', max: 250, requerido: true },
 ]
 const identidadComun: CampoTexto[] = [
-  { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: true },
+  { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: false },
   { campo: 'email', label: 'Correo electrónico principal', type: 'email', min: 5, max: 150, requerido: false },
 ]
 const selector = `${fieldClassName} w-full border text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark`
@@ -51,6 +52,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
   error: Error | null
   onBorrador?: (sucio: boolean) => void
 }) {
+  const t = useTranslateKnown()
   const [borrador, setBorrador] = useState<Partial<Record<Campo, string>>>({})
   const [respaldo, setRespaldo] = useState('')
   const [enviada, setEnviada] = useState<Seccion | null>(null)
@@ -113,96 +115,100 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
   }
 
   const textos = (lista: CampoTexto[]) => lista.map((campo) => (
-    <Field key={campo.campo} id={`editar-${campo.campo}`} label={campo.label} optional={!campo.requerido && !ENMASCARADOS.includes(campo.campo)}>
+    <Field key={campo.campo} id={`editar-${campo.campo}`} label={t(campo.label)} optional={!campo.requerido && !ENMASCARADOS.includes(campo.campo)}>
       <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'}
         minLength={campo.min} maxLength={campo.max} required={campo.requerido} value={valor(campo.campo)}
-        placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo) : undefined}
+        placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo, t) : undefined}
         pattern={campo.requerido && !campo.type ? '.*\\S.*' : undefined}
         onChange={(event) => cambiar(campo.campo, event.target.value)} />
+      {campo.campo === 'fechaNacimiento' && cliente.fechaNacimientoEnmascarada && (
+        // Un campo de fecha no admite placeholder: la máscara va debajo.
+        <p className="text-sm text-muted-foreground">{t('Registrada')}: {cliente.fechaNacimientoEnmascarada} · {t(AYUDA_ENMASCARADO)}</p>
+      )}
     </Field>
   ))
 
   return (
     <div className="grid gap-4">
-      <SeccionEdicion titulo="Datos de contacto y generales" descripcion="Se guardan al instante."
+      <SeccionEdicion titulo={t("Datos de contacto y generales")} descripcion={t("Se guardan al instante.")}
         ocupado={ocupado} hayCambios={cambiados('ordinarios').length > 0} error={enviada === 'ordinarios' ? error : null}
-        boton="Guardar cambios" onSubmit={(event) => void enviar('ordinarios', event)}>
+        boton={t("Guardar cambios")} onSubmit={(event) => void enviar('ordinarios', event)}>
         {textos(textosOrdinarios)}
         {natural && (
-          <Field id="editar-estado-civil" label="Estado civil">
+          <Field id="editar-estado-civil" label={t("Estado civil")}>
             <select id="editar-estado-civil" className={selector} required value={valor('estadoCivil')}
               onChange={(event) => cambiar('estadoCivil', event.target.value)}>
-              <option value="">Seleccionar</option>
-              {estadosCiviles.map((estado) => <option key={estado} value={estado}>{estado === 'Union Libre' ? 'Unión libre' : estado}</option>)}
+              <option value="">{t("Seleccionar")}</option>
+              {estadosCiviles.map((estado) => <option key={estado} value={estado}>{estado === 'Union Libre' ? t("Unión libre") : t(estado)}</option>)}
             </select>
           </Field>
         )}
-        <Field id="editar-grupo-actividad" label="Grupo de actividad económica" optional>
+        <Field id="editar-grupo-actividad" label={t("Grupo de actividad económica")} optional>
           <select id="editar-grupo-actividad" className={selector} disabled={!actividades.data.length} value={grupo}
             onChange={(event) => {
               setGrupo(event.target.value)
               cambiar('idActividadEconomica', '')
             }}>
-            <option value="">Sin actividad</option>
+            <option value="">{t("Sin actividad")}</option>
             {grupos.map((nombre) => <option key={nombre} value={nombre}>{nombre}</option>)}
           </select>
         </Field>
-        <Field id="editar-actividad" label="Actividad económica" optional>
+        <Field id="editar-actividad" label={t("Actividad económica")} optional>
           <select id="editar-actividad" className={selector} disabled={!grupo} value={valorActividad}
             onChange={(event) => cambiar('idActividadEconomica', event.target.value)}>
-            <option value="">{grupo ? 'Elige la actividad' : 'Elige primero el grupo'}</option>
-            {valorActividad && !actividadEnLista && <option value={valorActividad}>Actividad registrada (ID {valorActividad})</option>}
+            <option value="">{grupo ? t("Elige la actividad") : t("Elige primero el grupo")}</option>
+            {valorActividad && !actividadEnLista && <option value={valorActividad}>{t('Actividad registrada')} (ID {valorActividad})</option>}
             {delGrupo.map((actividad) => (
               <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>
                 {actividad.codigoCiiu ? `${actividad.codigoCiiu} · ${actividad.descripcion}` : actividad.descripcion}
               </option>
             ))}
           </select>
-          {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando actividades…</p>}
-          {actividades.isError && <ErrorClientes error={actividades.error} reintentar={() => void actividades.refetch()} />}
+          {actividades.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando actividades…')}</p>}
+          {actividades.isError && <ErrorCliente error={actividades.error} reintentar={() => void actividades.refetch()} />}
         </Field>
       </SeccionEdicion>
 
-      <SeccionEdicion titulo="Identidad y correo principal" etiqueta="Requiere aprobación"
-        descripcion="Otra persona debe aprobar estos cambios; mientras tanto el cliente conserva sus datos actuales. Un cambio de nombre puede exigir un documento de respaldo."
+      <SeccionEdicion titulo={t("Identidad y correo principal")} etiqueta={t("Requiere aprobación")}
+        descripcion={t("Otra persona debe aprobar estos cambios; mientras tanto el cliente conserva sus datos actuales. Un cambio de nombre puede exigir un documento de respaldo.")}
         ocupado={ocupado} hayCambios={cambiados('sensibles').length > 0} error={enviada === 'sensibles' ? error : null}
-        boton="Enviar a aprobación" onSubmit={(event) => void enviar('sensibles', event)}>
+        boton={t("Enviar a aprobación")} onSubmit={(event) => void enviar('sensibles', event)}>
         {textos(textosSensibles)}
         {cambioNombre && (
-          <Field id="editar-idArchivoRespaldo" label="Documento de respaldo" optional>
+          <Field id="editar-idArchivoRespaldo" label={t("Documento de respaldo")} optional>
             <select id="editar-idArchivoRespaldo" className={selector} value={respaldo}
               disabled={archivos.isPending || archivosLimpios.length === 0}
               onChange={(event) => setRespaldo(event.target.value)}>
-              <option value="">Sin documento de respaldo</option>
+              <option value="">{t("Sin documento de respaldo")}</option>
               {archivosLimpios.map((archivo) => (
                 <option key={archivo.idArchivo} value={archivo.idArchivo}>
-                  {`${nombreClase(archivo.claseDocumento)} · ${archivo.nombreOriginal} · Versión ${archivo.version}`}
+                  {`${nombreClase(archivo.claseDocumento)} · ${archivo.nombreOriginal} · ${t('Versión')} ${archivo.version}`}
                 </option>
               ))}
             </select>
-            {archivos.isPending && <p role="status" className="text-sm text-muted-foreground">Cargando archivos…</p>}
-            {archivos.isError && <ErrorClientes error={archivos.error} reintentar={() => void archivos.refetch()} />}
+            {archivos.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando archivos…')}</p>}
+            {archivos.isError && <ErrorCliente error={archivos.error} reintentar={() => void archivos.refetch()} />}
             {!archivos.isPending && !archivos.isError && archivosLimpios.length === 0 && (
               <p className="text-sm text-muted-foreground">
-                No hay archivos limpios vigentes. Puedes subir uno en la sección Archivos de la ficha.
+                {t('No hay archivos limpios vigentes. Puedes subir uno en la sección Archivos de la ficha.')}
               </p>
             )}
           </Field>
         )}
         <p className="text-sm text-muted-foreground sm:col-span-2">
-          Para corregir la identificación utiliza la sección Documentos de la ficha.
+          {t('Para corregir la identificación utiliza la sección Documentos de la ficha.')}
         </p>
         <p className="text-sm text-muted-foreground sm:col-span-2">
-          {cliente.emailVerificado ? 'El correo principal está verificado por el personal; si cambia, la marca se borra al aprobarse.' : 'El correo principal no está verificado.'}
+          {cliente.emailVerificado ? t("El correo principal está verificado por el personal; si cambia, la marca se borra al aprobarse.") : t("El correo principal no está verificado.")}
         </p>
       </SeccionEdicion>
     </div>
   )
 }
 
-function placeholderEnmascarado(actual: unknown, campo: Campo) {
-  if (campo === 'telefonoCelular') return typeof actual === 'string' && actual ? actual : 'Nuevo número'
-  return typeof actual === 'string' && actual ? `${actual} · ${AYUDA_ENMASCARADO}` : AYUDA_ENMASCARADO
+function placeholderEnmascarado(actual: unknown, campo: Campo, t: (message: string) => string) {
+  if (campo === 'telefonoCelular') return typeof actual === 'string' && actual ? actual : t("Nuevo número")
+  return typeof actual === 'string' && actual ? `${actual} · ${t(AYUDA_ENMASCARADO)}` : t(AYUDA_ENMASCARADO)
 }
 
 function SeccionEdicion({ titulo, etiqueta, descripcion, ocupado, hayCambios, error, boton, onSubmit, children }: {
@@ -216,7 +222,8 @@ function SeccionEdicion({ titulo, etiqueta, descripcion, ocupado, hayCambios, er
   onSubmit: (event: FormEvent<HTMLFormElement>) => void
   children: ReactNode
 }) {
-  const id = `seccion-${titulo.toLowerCase().replace(/\W+/g, '-')}`
+  const t = useTranslateKnown()
+  const id = useId()
   return (
     <form aria-labelledby={id} className="grid gap-4 rounded-2xl border border-border bg-card p-5" onSubmit={onSubmit}>
       <div className="flex flex-wrap items-center gap-2">
@@ -225,9 +232,9 @@ function SeccionEdicion({ titulo, etiqueta, descripcion, ocupado, hayCambios, er
       </div>
       <p className="text-sm text-muted-foreground">{descripcion}</p>
       <fieldset disabled={ocupado} className="grid gap-4 sm:grid-cols-2">{children}</fieldset>
-      {error && <ErrorClientes error={error} />}
+      {error && <ErrorCliente error={error} />}
       <Button type="submit" className="justify-self-start" disabled={ocupado || !hayCambios}>
-        {ocupado ? 'Guardando…' : boton}
+        {ocupado ? t('Guardando…') : boton}
       </Button>
     </form>
   )
