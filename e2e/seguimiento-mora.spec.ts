@@ -15,6 +15,9 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         cuotas: [], pagos: [], historial: [
           { tipo: 'APROBAR', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'decision:19',
             usuarioId: 42, nivel: 2, motivo: 'Evaluación aprobada' },
+          { tipo: 'CAMBIO_ESTADO_SOLICITUD', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'estado-solicitud:42',
+            usuarioId: 42, estadoAnterior: 'REVISION_MANUAL', estadoNuevo: 'APROBADA',
+            auditoria: [{ idEvento: 'bb46f40d-d0a7-4fd9-bb61-a9364bd109de', traceId: 'traza-estado-qa' }] },
         ],
       } })
     }
@@ -80,6 +83,8 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
   await expect(historial).toContainText('Evaluación aprobada')
+  await expect(historial).toContainText('REVISION_MANUAL ? APROBADA')
+  await expect(historial).toContainText('Trace ID traza-estado-qa')
   const operaciones = page.getByRole('region', { name: 'Operaciones y auditor?a' })
   await expect(operaciones).toContainText('9007199254740993')
   await expect(operaciones).toContainText('Sin evidencia vinculada')
