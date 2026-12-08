@@ -8,7 +8,7 @@ vi.mock('@/shared/api', async (original) => ({
 }))
 
 import { apiClient, ApiError } from '@/shared/api'
-import { autorizarCuadre, cancelarDevolucion, confirmarDevolucion, listarSolicitudesDevolucion, mensajeErrorCaja, mensajeErrorCierre, obtenerCuadre, solicitarDevolucion } from '@/features/caja/api/caja.api'
+import { autorizarCuadre, cancelarDevolucion, confirmarDevolucion, listarSolicitudesDevolucion, mensajeErrorCaja, mensajeErrorCierre, obtenerCuadre, registrarConteo, solicitarDevolucion } from '@/features/caja/api/caja.api'
 import { conteoSchema, cuadreSchema, generarCuadreSchema, solicitarDevolucionSchema, type Cuadre } from '@/features/caja/api/caja.contract'
 import {
   cierresPorResolver,
@@ -190,5 +190,45 @@ describe('el supervisor resuelve el cierre', () => {
   it('le habla al supervisor y no al cajero', () => {
     expect(mensajeErrorCierre(new ApiError('x', 409, 'CUADRE_DESACTUALIZADO'), 'autorizar diferencias')).toContain('Pide al cajero')
     expect(mensajeErrorCierre(new ApiError('x', 403, 'OTRO'), 'autorizar diferencias')).toBe('Tu rol no tiene permiso para autorizar diferencias.')
+  })
+})
+
+describe('conteo por denominación (E7-08)', () => {
+  const PIEZAS = [{ idDenominacion: 1, cantidad: 3 }]
+  const CONTADO = { ...CUADRE, saldoFinalFisico: 60, diferenciaDinero: -690.25, estadoCuadre: 'FALTANTE' }
+
+  beforeEach(() => vi.mocked(apiClient.put).mockReset())
+
+  it('sin inventario por jornada registra el conteo sin borrador', async () => {
+    vi.mocked(apiClient.put).mockResolvedValueOnce(respuesta(CONTADO))
+    await expect(registrarConteo(3, { saldoFinalFisico: 60 }, PIEZAS)).resolves.toMatchObject({ saldoFinalFisico: 60 })
+    expect(apiClient.put).toHaveBeenCalledTimes(1)
+  })
+
+  it('si el back pide el desglose, guarda el borrador y vuelve a registrar el conteo', async () => {
+    vi.mocked(apiClient.put)
+      .mockRejectedValueOnce(new ApiError('x', 422, 'DESGLOSE_REQUERIDO'))
+      .mockResolvedValueOnce(respuesta({ desglose: PIEZAS }))
+      .mockResolvedValueOnce(respuesta(CONTADO))
+    await expect(registrarConteo(3, { saldoFinalFisico: 60 }, PIEZAS)).resolves.toMatchObject({ saldoFinalFisico: 60 })
+    expect(vi.mocked(apiClient.put).mock.calls.map(([url]) => url)).toEqual([
+      '/api/v1/caja/jornadas/3/cuadre/conteo',
+      '/api/v1/caja/jornadas/3/cuadre/conteo/borrador',
+      '/api/v1/caja/jornadas/3/cuadre/conteo',
+    ])
+    expect(apiClient.put).toHaveBeenNthCalledWith(2, '/api/v1/caja/jornadas/3/cuadre/conteo/borrador', { desglose: PIEZAS })
+  })
+
+  it('un conteo en cero o un error distinto no se reintenta', async () => {
+    vi.mocked(apiClient.put).mockRejectedValueOnce(new ApiError('x', 422, 'DESGLOSE_REQUERIDO'))
+    await expect(registrarConteo(3, { saldoFinalFisico: 0 }, [])).rejects.toMatchObject({ code: 'DESGLOSE_REQUERIDO' })
+    vi.mocked(apiClient.put).mockRejectedValueOnce(new ApiError('x', 409, 'CUADRE_DESACTUALIZADO'))
+    await expect(registrarConteo(3, { saldoFinalFisico: 60 }, PIEZAS)).rejects.toMatchObject({ code: 'CUADRE_DESACTUALIZADO' })
+    expect(apiClient.put).toHaveBeenCalledTimes(2)
+  })
+
+  it('explica los rechazos del inventario', () => {
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'DEVOLUCION_NO_COINCIDE_CON_CONTEO'), 'devolver')).toMatch(/exactamente/)
+    expect(mensajeErrorCaja(new ApiError('x', 409, 'PIEZAS_INSUFICIENTES'), 'devolver')).toMatch(/no tiene esos billetes/)
   })
 })
