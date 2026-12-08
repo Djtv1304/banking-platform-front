@@ -12,7 +12,10 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         montoOriginal: '100.00', capitalPendiente: '80.00', tasaNominalAnual: '0.12',
         estado: 'Vigente', estadoCartera: 'PorVencer', condicion: 'NUEVA',
         fechaDesembolso: '2026-11-01', fechaCancelacion: null,
-        cuotas: [], pagos: [], historial: [],
+        cuotas: [], pagos: [], historial: [
+          { tipo: 'APROBAR', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'decision:19',
+            usuarioId: 42, nivel: 2, motivo: 'Evaluación aprobada' },
+        ],
       } })
     }
     if (url.pathname === '/api/v1/creditos/7/liquidacion') {
@@ -48,4 +51,8 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(tabla).toContainText('USD 0.03')
   await expect(tabla).toContainText('PENDIENTE')
   expect(llamadas).toContain('/api/v1/creditos/7/mora')
+  const historial = page.getByRole('list', { name: 'Historial del crédito' })
+  await expect(historial).toContainText('Operador 42')
+  await expect(historial).toContainText('Nivel 2')
+  await expect(historial).toContainText('Evaluación aprobada')
 })
