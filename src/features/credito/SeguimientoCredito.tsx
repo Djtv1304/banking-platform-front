@@ -39,6 +39,8 @@ type Evento = {
   usuarioId?: number | null
   nivel?: number | null
   motivo?: string | null
+  estadoAnterior?: string | null
+  estadoNuevo?: string | null
 }
 type Seguimiento = {
   idCredito: number; numeroCredito: string; idSolicitud: number; idCliente: number
@@ -190,7 +192,8 @@ export function SeguimientoCredito() {
             {evento.usuarioId != null && <p>Operador {evento.usuarioId}</p>}
             {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
             {evento.motivo && <p>{evento.motivo}</p>}
-            {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:')) && (
+            {evento.estadoNuevo && <p>{evento.estadoAnterior} ? {evento.estadoNuevo}</p>}
+            {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:') || evento.referencia?.startsWith('estado-solicitud:')) && (
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
                   <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</li>
