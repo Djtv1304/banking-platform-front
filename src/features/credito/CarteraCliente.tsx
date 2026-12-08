@@ -1,0 +1,35 @@
+import { useQuery } from '@tanstack/react-query'
+import { apiClient } from '@/shared/api'
+import { TablaCredito } from '@/features/credito/TablaCredito'
+
+type CreditoCliente = {
+  idCredito: number
+  numeroCredito: string
+  estado: string
+  capitalPendiente: string
+  titular: boolean
+  garante: boolean
+}
+
+export function CarteraCliente({ idCliente }: Readonly<{ idCliente: number }>) {
+  const cartera = useQuery({
+    queryKey: ['creditos', 'cartera-cliente', idCliente],
+    queryFn: async () => (await apiClient.get<CreditoCliente[]>(`/api/v1/creditos/clientes/${idCliente}/cartera`)).data,
+  })
+  if (cartera.isPending) return <p role="status">Cargando créditos…</p>
+  if (cartera.isError) return <p role="alert">No se pudieron consultar los créditos.</p>
+  if (cartera.data.length === 0) return <p>El cliente no tiene créditos ni garantías otorgadas en esta agencia.</p>
+  return <TablaCredito
+    caption="Créditos y garantías otorgadas"
+    columns={['Crédito', 'Participación', 'Estado', 'Capital pendiente']}
+    rows={cartera.data.map(credito => ({
+      id: credito.idCredito,
+      header: credito.numeroCredito,
+      cells: [
+        [credito.titular ? 'Titular' : null, credito.garante ? 'Garante' : null].filter(Boolean).join(' / '),
+        credito.estado,
+        `USD ${credito.capitalPendiente}`,
+      ],
+    }))}
+  />
+}
