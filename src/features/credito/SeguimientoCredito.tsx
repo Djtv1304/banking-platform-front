@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
+import { ExpedienteCredito } from '@/features/credito/ExpedienteCredito'
 
 type Cuota = {
   idCuota: number; numero: number; vencimiento: string; capital: string; capitalAbonado: string
@@ -68,6 +69,7 @@ export function SeguimientoCredito() {
     </form>
     {consultas.isError && <p role="alert">{consultas.error.message}</p>}
     {consultas.data && <>
+      <ExpedienteCredito key={consultado} id={consultado} />
       <div className="rounded-lg border p-4">
         <h3 className="font-semibold">Crédito {consultas.data.seguimiento.numeroCredito}</h3>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">

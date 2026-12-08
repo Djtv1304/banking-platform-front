@@ -34,6 +34,14 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         fechaFinMora: '2026-12-07', fechaLiquidacion: null,
       }] })
     }
+    if (url.pathname === '/api/v1/creditos/7/expediente') {
+      return route.fulfill({ json: {
+        planes: [{ version: 2, fecha: '2026-12-06', vigente: true }, { version: 1, fecha: '2026-11-01', vigente: false }],
+        garantes: [{ idGarante: 18, nombre: 'Garante QA', estado: 'Activo' }],
+        retencion: { monto: '20.00', estado: 'Activa', fechaInicio: '2026-11-01', fechaFin: null },
+        firmas: [{ tipo: 'PAGARE', version: 2, soporte: 'PDF' }],
+      } })
+    }
     return route.fulfill({ status: 404 })
   })
   await simularSesionCredito(page, {
@@ -58,4 +66,9 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
   await expect(historial).toContainText('Evaluación aprobada')
+  const expediente = page.getByRole('region', { name: 'Expediente del crédito' })
+  await expect(expediente.getByRole('button', { name: 'Descargar versión 1' })).toBeVisible()
+  await expect(expediente).toContainText('Garante QA')
+  await expect(expediente).toContainText('Retención de USD 20.00')
+  await expect(expediente).toContainText('PAGARE · Versión 2 · PDF')
 })
