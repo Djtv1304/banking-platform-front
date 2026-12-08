@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+import { simularSesionCredito } from './sesion-credito'
+
+test('muestra periodos de mora por cuota con su estado y trazabilidad temporal', async ({ page }) => {
+  const llamadas: string[] = []
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    llamadas.push(url.pathname)
+    if (url.pathname === '/api/v1/creditos/7/seguimiento') {
+      return route.fulfill({ json: {
+        idCredito: 7, numeroCredito: 'CR-QA-7', idSolicitud: 4, idCliente: 9, idAgencia: '002',
+        montoOriginal: '100.00', capitalPendiente: '80.00', tasaNominalAnual: '0.12',
+        estado: 'Vigente', estadoCartera: 'PorVencer', condicion: 'NUEVA',
+        fechaDesembolso: '2026-11-01', fechaCancelacion: null,
+        cuotas: [], pagos: [], historial: [],
+      } })
+    }
+    if (url.pathname === '/api/v1/creditos/7/liquidacion') {
+      return route.fulfill({ json: {
+        idCredito: 7, fechaCorte: '2026-12-07', capitalPendiente: '80.00', principalVencido: '80.00',
+        interesVencido: '2.00', segurosVencidos: '0.00', impuestosVencidos: '0.00',
+        moraPendiente: '0.03', totalExigibleVencido: '82.03', incluyeInteresFuturo: false,
+      } })
+    }
+    if (url.pathname === '/api/v1/creditos/7/mora') {
+      return route.fulfill({ json: [{
+        idMora: 17, numeroCuota: 2, fechaCalculo: '2026-12-07',
+        capitalVencido: '80.00', tasaMoraAnual: '0.144', diasMora: 1,
+        recargoMora: '0.03', estado: 'PENDIENTE', fechaInicioMora: '2026-12-07',
+        fechaFinMora: '2026-12-07', fechaLiquidacion: null,
+      }] })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, {
+    idUsuario: 'user_contador_qa', nombre: 'Contador QA', email: 'contador@example.invalid',
+    roles: ['CONTADOR'], permisos: ['cre-consultar'],
+  }, { idAgencia: '002', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true })
+
+  await page.goto('/creditos/seguimiento')
+  await page.getByLabel('Identificador de crédito').fill('7')
+  await page.getByRole('button', { name: 'Consultar' }).click()
+
+  const tabla = page.getByRole('table', { name: 'Historial de mora calculada' })
+  await expect(tabla).toBeVisible()
+  await expect(tabla).toContainText('2026-12-07')
+  await expect(tabla).toContainText('USD 80.00')
+  await expect(tabla).toContainText('USD 0.03')
+  await expect(tabla).toContainText('PENDIENTE')
+  expect(llamadas).toContain('/api/v1/creditos/7/mora')
+})
