@@ -78,6 +78,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       },
       { to: '/creditos/cobros', label: 'Cobrar cuota', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.pagarCuota, permiso: PERMISOS.creditosCobrar },
       { to: '/creditos/seguimiento', label: 'Seguimiento de créditos', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.seguimiento },
+      { to: '/creditos/evidencias', label: 'Validar evidencia de crédito', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.validarEvidencia, permiso: PERMISOS.creditosValidarEvidencia },
     ],
   },
   {
