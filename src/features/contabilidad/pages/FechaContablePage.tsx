@@ -1,5 +1,6 @@
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
+import { AprobacionEstados } from '@/features/contabilidad/components/AprobacionEstados'
 import { ConsultarFecha } from '@/features/contabilidad/components/ConsultarFecha'
 import { FechaVigente } from '@/features/contabilidad/components/FechaVigente'
 import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
@@ -44,6 +45,7 @@ export function FechaContablePage() {
       {contenido}
       <ConsultarFecha />
       <CierreDiario />
+      {actual.data && <AprobacionEstados fechaContable={actual.data.fecha} />}
     </div>
   )
 }

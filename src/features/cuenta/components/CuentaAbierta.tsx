@@ -7,7 +7,7 @@ import { Aviso, Button } from '@/shared/ui'
 import { descargarFormularioApertura } from '@/features/cuenta/api/apertura.api'
 import type { CuentaAbierta as Cuenta } from '@/features/cuenta/api/apertura.contract'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
-import { formatearMonto } from '@/features/cuenta/lib/formato'
+import { etiquetaTipoCuenta, formatearMonto } from '@/features/cuenta/lib/formato'
 
 interface CuentaAbiertaProps {
   cuenta: Cuenta
@@ -26,7 +26,7 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
 
   const resumen = [
     { label: 'Número de cuenta', valor: cuenta.numeroCuenta },
-    { label: 'Tipo', valor: cuenta.tipoCuenta },
+    { label: 'Tipo', valor: etiquetaTipoCuenta(cuenta.tipoCuenta) },
     { label: 'Saldo', valor: formatearMonto(cuenta.saldo) },
     { label: 'Cliente', valor: nombreCliente },
   ]

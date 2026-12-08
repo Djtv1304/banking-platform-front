@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { tipoCuentaSchema } from '@/features/organizacion/api/productos.contract'
 
 /*
  * Contrato de la consulta de saldo y cuenta (A-02) en camelCase.
@@ -43,7 +44,7 @@ export const cuentaSchema = z.object({
   idCliente: z.number(),
   idProducto: z.number(),
   idAgencia: z.string(),
-  tipoCuenta: z.enum(['Ahorro', 'Corriente']),
+  tipoCuenta: tipoCuentaSchema,
   estado: estadoCuentaSchema,
   nombreTitular: z.string().nullish(),
   motivoEstado: z.string().nullish(),
