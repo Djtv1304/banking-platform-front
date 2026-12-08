@@ -22,6 +22,11 @@ type Liquidacion = {
   interesVencido: string; segurosVencidos: string; impuestosVencidos: string
   moraPendiente: string; totalExigibleVencido: string; incluyeInteresFuturo: boolean
 }
+type PeriodoMora = {
+  idMora: number; numeroCuota: number; fechaCalculo: string; capitalVencido: string
+  tasaMoraAnual: string; diasMora: number; recargoMora: string; estado: string
+  fechaInicioMora: string | null; fechaFinMora: string | null; fechaLiquidacion: string | null
+}
 
 export function SeguimientoCredito() {
   const [credito, setCredito] = useState('')
@@ -32,11 +37,12 @@ export function SeguimientoCredito() {
     enabled: /^[1-9][0-9]{0,18}$/.test(consultado) && /^\d{4}-\d{2}-\d{2}$/.test(corte),
     queryFn: async () => {
       const id = encodeURIComponent(consultado)
-      const [seguimiento, liquidacion] = await Promise.all([
+      const [seguimiento, liquidacion, mora] = await Promise.all([
         apiClient.get<Seguimiento>(`/api/v1/creditos/${id}/seguimiento`),
         apiClient.get<Liquidacion>(`/api/v1/creditos/${id}/liquidacion`, { params: { fechaCorte: corte } }),
+        apiClient.get<PeriodoMora[]>(`/api/v1/creditos/${id}/mora`),
       ])
-      return { seguimiento: seguimiento.data, liquidacion: liquidacion.data }
+      return { seguimiento: seguimiento.data, liquidacion: liquidacion.data, mora: mora.data }
     },
   })
 
@@ -79,6 +85,26 @@ export function SeguimientoCredito() {
         header: p.idTransaccion,
         cells: [p.fechaPago, p.monto, p.estado],
       }))} />
+      <section aria-labelledby="mora-credito-title" className="grid gap-2 rounded-lg border p-4">
+        <h3 id="mora-credito-title" className="font-semibold">Mora por cuota y período</h3>
+        {consultas.data.mora.length === 0
+          ? <p>No hay períodos de mora registrados para este crédito.</p>
+          : <TablaCredito caption="Historial de mora calculada" columns={['Cuota', 'Período', 'Capital vencido', 'Tasa anual', 'Días', 'Mora calculada', 'Estado', 'Liquidación']} rows={consultas.data.mora.map(m => ({
+            id: m.idMora,
+            header: m.numeroCuota,
+            cells: [
+              m.fechaInicioMora && m.fechaFinMora
+                ? `${m.fechaInicioMora} - ${m.fechaFinMora} (${m.fechaCalculo})`
+                : m.fechaCalculo,
+              `USD ${m.capitalVencido}`,
+              new Intl.NumberFormat('es-EC', { style: 'percent', maximumFractionDigits: 6 }).format(Number(m.tasaMoraAnual)),
+              m.diasMora,
+              `USD ${m.recargoMora}`,
+              m.estado,
+              m.fechaLiquidacion ?? 'Pendiente',
+            ],
+          }))} />}
+      </section>
       <ul aria-label="Historial del crédito">{consultas.data.seguimiento.historial.map((e, i) => <li key={`${e.fechaUtc}-${i}`}>{e.fechaUtc}: {e.tipo}</li>)}</ul>
     </>}
   </section>
