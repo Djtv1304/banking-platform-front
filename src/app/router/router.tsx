@@ -126,7 +126,10 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.pagarCuota} />,
-            children: [{ path: '/creditos/cobros', element: <PagosCredito /> }],
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosCobrar} />,
+              children: [{ path: '/creditos/cobros', element: <PagosCredito /> }],
+            }],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.seguimiento} />,

@@ -134,9 +134,15 @@ describe('matriz completa de consultas del menu por rol', () => {
   }
   it.each(Object.entries(rutas))('%s respeta todos los contratos de consulta disponibles', (rol, esperadas) => {
     // Productos se consulta con prd-consultar, que en WorkOS tienen todos los roles menos CAJERO
-    const acciones = rol === 'CAJERO' ? [] : [PERMISOS.productosConsultar]
+    const acciones = rol === 'CAJERO' ? [PERMISOS.creditosCobrar] : [PERMISOS.productosConsultar]
     const actuales = getVisibleSections(getAccessProfile([rol]), [rol], acciones).flatMap((s) => s.items.map((i) => i.to))
     expect(actuales).toEqual(esperadas)
+  })
+
+  it('oculta el cobro a cajeros sin el permiso efectivo', () => {
+    const roles = ['CAJERO']
+    const rutasVisibles = getVisibleSections(getAccessProfile(roles), roles, []).flatMap(s => s.items.map(i => i.to))
+    expect(rutasVisibles).not.toContain('/creditos/cobros')
   })
 })
 
