@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
 import type { Transaccion } from '@/features/transacciones/api/transacciones.contract'
+import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
 import { useTransaccion } from '@/features/transacciones/hooks/useTransacciones'
-import { etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, tonoEstado } from '@/features/transacciones/lib/transacciones'
+import { admiteReverso, etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, tonoEstado } from '@/features/transacciones/lib/transacciones'
 
 interface DetalleTransaccionDialogProps {
   idTransaccion: number | null
@@ -11,6 +12,8 @@ interface DetalleTransaccionDialogProps {
   nombreCanal: (idCanal: number) => string
   /** Solo quien consulta cuentas tiene a dónde ir con el enlace */
   verCuenta: (idCuenta: number) => ReactNode
+  /** TRX-03 es solo del SUPERVISOR */
+  puedeReversar: boolean
   onAbrir: (idTransaccion: number) => void
   onCerrar: () => void
 }
@@ -25,8 +28,20 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 }
 
 /** TRX-02 · Lo que el backend sabe de una transacción, con enlace a su cuenta y a la transacción relacionada */
-export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
+export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, puedeReversar, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
   const detalle = useTransaccion(idTransaccion)
+  // Tras reversar se abre el espejo y el aviso se queda hasta cerrar el diálogo
+  const [reversada, setReversada] = useState<number | null>(null)
+
+  const alReversar = (original: number, espejo: Transaccion | null) => {
+    setReversada(original)
+    if (espejo) onAbrir(espejo.idTransaccion)
+  }
+
+  const cerrar = () => {
+    setReversada(null)
+    onCerrar()
+  }
 
   const contenido = (trx: Transaccion) => (
     <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -55,8 +70,10 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
     </dl>
   )
 
+  const trx = detalle.data
+
   return (
-    <Dialog open={idTransaccion !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
+    <Dialog open={idTransaccion !== null} onOpenChange={(abierto) => !abierto && cerrar()}>
       <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">Transacción {idTransaccion}</DialogTitle>
@@ -64,7 +81,11 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         </DialogHeader>
         {detalle.isPending && <Cargando texto="Cargando la transacción…" />}
         {detalle.isError && <Aviso tono="error">{mensajeError(detalle.error)}</Aviso>}
-        {detalle.data && contenido(detalle.data)}
+        {reversada !== null && <Aviso tono="info">Transacción {reversada} reversada.</Aviso>}
+        {trx && contenido(trx)}
+        {trx && puedeReversar && admiteReverso(trx) && (
+          <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)} />
+        )}
       </DialogContent>
     </Dialog>
   )

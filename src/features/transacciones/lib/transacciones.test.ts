@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '@/shared/api'
 import { paginaTransaccionesSchema } from '@/features/transacciones/api/transacciones.contract'
 import {
+  admiteReverso,
   alternarOrden,
   armarParametros,
   diaLocal,
@@ -121,5 +122,21 @@ describe('mensajes de error', () => {
     expect(mensajeError(new ApiError('x', 404, 'TRANSACCION_NO_ENCONTRADA'))).toContain('No encontramos')
     expect(mensajeError(new ApiError('x', 403, 'OTRO'))).toBe('Tu rol no tiene permiso para consultar transacciones.')
     expect(mensajeError(new ApiError('Falló el servidor', 500, 'ERROR'))).toBe('Falló el servidor')
+  })
+
+  it('traduce los rechazos del reverso (TRX-03)', () => {
+    expect(mensajeError(new ApiError('x', 409, 'TRANSACCION_YA_REVERSADA'))).toBe('Esta transacción ya fue reversada.')
+    expect(mensajeError(new ApiError('x', 409, 'AUTORREVERSO_NO_PERMITIDO'))).toContain('registraste tú')
+    expect(mensajeError(new ApiError('x', 409, 'JORNADA_CERRADA'))).toContain('ya se cerró')
+    expect(mensajeError(new ApiError('x', 403, 'OTRO'), 'reversar')).toBe('Tu rol no tiene permiso para reversar transacciones.')
+  })
+})
+
+describe('qué se puede reversar', () => {
+  it('solo una operación normal y completada', () => {
+    expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Normal' })).toBe(true)
+    expect(admiteReverso({ estado: 'Reversada', tipoOperacion: 'Normal' })).toBe(false)
+    expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Reverso' })).toBe(false)
+    expect(admiteReverso({ estado: 'Rechazada', tipoOperacion: 'Normal' })).toBe(false)
   })
 })

@@ -158,11 +158,23 @@ const MENSAJES: Record<string, string> = {
   RANGO_FECHAS_INVALIDO: 'La fecha «Desde» debe ser anterior o igual a «Hasta».',
   SIN_ACCESO_AGENCIA: 'Solo puedes consultar las transacciones de tu agencia.',
   TRANSACCION_NO_ENCONTRADA: 'No encontramos esa transacción en tu agencia.',
+  TRANSACCION_YA_REVERSADA: 'Esta transacción ya fue reversada.',
+  TRANSACCION_NO_REVERSABLE: 'Esta transacción no se puede reversar.',
+  REVERSO_NO_SOPORTADO: 'Este tipo de operación no admite reverso.',
+  AUTORREVERSO_NO_PERMITIDO: 'No puedes reversar una operación que registraste tú.',
+  JORNADA_CERRADA: 'La jornada de caja de esta operación ya se cerró. Ya no se puede reversar.',
+  JORNADA_EN_CUADRE: 'La jornada de caja de esta operación ya está en cuadre. Ya no se puede reversar.',
+  USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para reversar transacciones.',
+  FUNCION_NO_DISPONIBLE: 'El reverso todavía no está habilitado.',
 }
 
-export function mensajeError(error: unknown) {
+export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 'consultar') {
   const apiError = toApiError(error)
   if (MENSAJES[apiError.code]) return MENSAJES[apiError.code]
-  if (apiError.status === 403) return 'Tu rol no tiene permiso para consultar transacciones.'
+  if (apiError.status === 403) return `Tu rol no tiene permiso para ${accion} transacciones.`
   return apiError.message
 }
+
+/** Solo una operación normal y completada admite reverso; el backend decide lo demás (jornada, autor, tipo) */
+export const admiteReverso = (trx: { estado?: string | null; tipoOperacion?: string | null }) =>
+  trx.estado === 'Completada' && trx.tipoOperacion === 'Normal'

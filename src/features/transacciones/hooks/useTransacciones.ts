@@ -1,7 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
-import { listarTransacciones, obtenerTransaccion } from '@/features/transacciones/api/transacciones.api'
+import type { ReversoBody } from '@/features/transacciones/api/transacciones.contract'
+import { listarTransacciones, obtenerTransaccion, reversarTransaccion } from '@/features/transacciones/api/transacciones.api'
 
 export const TRANSACCIONES_KEY = ['transacciones'] as const
 
@@ -25,3 +26,12 @@ export const useTransaccion = (idTransaccion: number | null) =>
     enabled: idTransaccion !== null,
     retry: reintentar,
   })
+
+/** La original pasa a Reversada y aparece el espejo: se refrescan la lista y los detalles */
+export function useReversarTransaccion(idTransaccion: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: ReversoBody) => reversarTransaccion(idTransaccion, body),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: TRANSACCIONES_KEY }),
+  })
+}

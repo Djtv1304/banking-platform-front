@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { Button, InsigniaEstado, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 import { CUENTAS_ROLES, hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { useAgencias, useCanales } from '@/features/catalogos'
-import type { CampoOrden } from '@/features/transacciones/api/transacciones.contract'
+import { REVERSO_ROLES, type CampoOrden } from '@/features/transacciones/api/transacciones.contract'
 import { DetalleTransaccionDialog } from '@/features/transacciones/components/DetalleTransaccionDialog'
 import { FiltrosTransacciones, type Opcion } from '@/features/transacciones/components/FiltrosTransacciones'
 import { useTransacciones } from '@/features/transacciones/hooks/useTransacciones'
@@ -24,7 +24,7 @@ import {
   type FilaTransaccion,
 } from '@/features/transacciones/lib/transacciones'
 
-/** E7-12 · Búsqueda de transacciones (TRX-01) y su detalle (TRX-02): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
+/** E7-12 · Búsqueda de transacciones (TRX-01), su detalle (TRX-02) y el reverso del supervisor (E7-08, TRX-03): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
 export function TransaccionesPage() {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [orden, setOrden] = useState(ORDEN_INICIAL)
@@ -33,6 +33,7 @@ export function TransaccionesPage() {
 
   const roles = useAuthStore((s) => s.user?.roles)
   const puedeVerCuentas = hasAnyRole(roles ?? [], CUENTAS_ROLES.consultar)
+  const puedeReversar = hasAnyRole(roles ?? [], REVERSO_ROLES)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const global = contexto.data?.alcanceGlobal ?? false
   const agencias = useAgencias()
@@ -144,6 +145,7 @@ export function TransaccionesPage() {
         nombreAgencia={nombreAgencia}
         nombreCanal={nombreCanal}
         verCuenta={verCuenta}
+        puedeReversar={puedeReversar}
         onAbrir={setSeleccionada}
         onCerrar={() => setSeleccionada(null)}
       />

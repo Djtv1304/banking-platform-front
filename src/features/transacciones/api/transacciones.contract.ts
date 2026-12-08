@@ -8,6 +8,9 @@ import { z } from 'zod'
  *   demás roles, la agencia elegida en la sesión. Un parámetro que no está en la lista → 400.
  * - TRX-02 GET /transacciones/{idTransaccion} → la transacción; fuera del alcance → 404.
  * Roles de los dos: SUPERVISOR, AUDITOR, CONTADOR y ADMIN. El dinero llega como number JSON.
+ * - TRX-03 POST /transacciones/{idTransaccion}/reverso { motivo } → 201 con la transacción espejo. Solo SUPERVISOR,
+ *   distinto de quien la registró (409 AUTORREVERSO_NO_PERMITIDO) y con la jornada de la operación abierta y sin cuadre
+ *   (409 JORNADA_CERRADA o JORNADA_EN_CUADRE). Ya reversada → 409 TRANSACCION_YA_REVERSADA.
  * Los rechazos sin cuenta (la cuenta pedida no existía) vienen en la misma lista con `idRechazoSinCuenta`.
  */
 
@@ -16,9 +19,16 @@ const BASE = '/api/v1'
 export const TRANSACCIONES_ENDPOINTS = {
   lista: `${BASE}/transacciones`,
   detalle: (idTransaccion: number) => `${BASE}/transacciones/${idTransaccion}`,
+  reverso: (idTransaccion: number) => `${BASE}/transacciones/${idTransaccion}/reverso`,
 } as const
 
 export const TRANSACCIONES_ROLES = ['SUPERVISOR', 'AUDITOR', 'CONTADOR', 'ADMIN'] as const
+export const REVERSO_ROLES = ['SUPERVISOR'] as const
+
+/** `motivo` es Texto500 en el backend: se recorta y debe quedar entre 1 y 500 caracteres */
+export const MOTIVO_REVERSO_MAX = 500
+export const reversoSchema = z.object({ motivo: z.string().trim().min(1).max(MOTIVO_REVERSO_MAX) })
+export type ReversoBody = z.infer<typeof reversoSchema>
 
 /** Valores de `Transacciones.TipoTransaccion` que hoy registra el backend */
 export const TIPOS_TRANSACCION = [
