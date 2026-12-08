@@ -1,0 +1,154 @@
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+
+import { Button, InsigniaEstado, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { CUENTAS_ROLES, hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
+import { useAgencias, useCanales } from '@/features/catalogos'
+import { REVERSO_ROLES, type CampoOrden } from '@/features/transacciones/api/transacciones.contract'
+import { DetalleTransaccionDialog } from '@/features/transacciones/components/DetalleTransaccionDialog'
+import { FiltrosTransacciones, type Opcion } from '@/features/transacciones/components/FiltrosTransacciones'
+import { useTransacciones } from '@/features/transacciones/hooks/useTransacciones'
+import {
+  alternarOrden,
+  armarParametros,
+  etiquetaTipo,
+  filaTransaccion,
+  filtrosIniciales,
+  formatearDinero,
+  formatearFechaHora,
+  ORDEN_INICIAL,
+  resumenPaginacion,
+  tonoEstado,
+  totalPaginas,
+  type FilaTransaccion,
+} from '@/features/transacciones/lib/transacciones'
+
+/** E7-12 · Búsqueda de transacciones (TRX-01), su detalle (TRX-02) y el reverso del supervisor (E7-08, TRX-03): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
+export function TransaccionesPage() {
+  const [filtros, setFiltros] = useState(filtrosIniciales)
+  const [orden, setOrden] = useState(ORDEN_INICIAL)
+  const [page, setPage] = useState(1)
+  const [seleccionada, setSeleccionada] = useState<number | null>(null)
+
+  const roles = useAuthStore((s) => s.user?.roles)
+  const puedeVerCuentas = hasAnyRole(roles ?? [], CUENTAS_ROLES.consultar)
+  const puedeReversar = hasAnyRole(roles ?? [], REVERSO_ROLES)
+  const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
+  const global = contexto.data?.alcanceGlobal ?? false
+  const agencias = useAgencias()
+  const canales = useCanales()
+
+  const nombresAgencia = useMemo(() => new Map(agencias.data.map((a) => [a.idAgencia, `${a.idAgencia} · ${a.nombre}`])), [agencias.data])
+  const opcionesCanal = useMemo<Opcion[]>(() => canales.data.map((c) => ({ valor: String(c.idCanal), texto: c.nombreCanal })), [canales.data])
+  const nombreAgencia = (idAgencia: string) => nombresAgencia.get(idAgencia) ?? idAgencia
+  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? `Canal ${idCanal}`
+
+  // Sin alcance global la agencia es la de la sesión: no se envía y el backend la toma del contexto
+  const consulta = useTransacciones(armarParametros(global ? filtros : { ...filtros, idAgencia: '' }, page, orden))
+  const filas = (consulta.data?.items ?? []).map(filaTransaccion)
+
+  const verCuenta = (idCuenta: number) =>
+    puedeVerCuentas ? (
+      <Link to={`/cuentas/${idCuenta}`} className="font-medium text-primary underline-offset-4 hover:underline">
+        Ver cuenta
+      </Link>
+    ) : (
+      `ID ${idCuenta}`
+    )
+
+  const columnas: ColumnaTabla<FilaTransaccion>[] = [
+    { id: 'fechaHoraSistema', titulo: 'Fecha y hora', ordenable: true, celda: (f) => formatearFechaHora(f.fechaHora), csv: (f) => f.fechaHora },
+    {
+      id: 'comprobante',
+      titulo: 'Comprobante',
+      celda: (f) =>
+        f.idTransaccion === null ? (
+          f.comprobante
+        ) : (
+          <Button variant="link" className="h-auto p-0" onClick={() => setSeleccionada(f.idTransaccion)}>
+            {f.comprobante === '—' ? `Transacción ${f.idTransaccion}` : f.comprobante}
+          </Button>
+        ),
+      csv: (f) => f.comprobante,
+    },
+    { id: 'tipo', titulo: 'Tipo', celda: (f) => etiquetaTipo(f.tipo), csv: (f) => f.tipo },
+    {
+      id: 'cuenta',
+      titulo: 'Cuenta',
+      celda: (f) => {
+        if (f.idCuenta !== null) return verCuenta(f.idCuenta)
+        return f.cuentaSolicitada === null ? '—' : `${f.cuentaSolicitada} (no existe)`
+      },
+      csv: (f) => f.idCuenta ?? f.cuentaSolicitada,
+    },
+    { id: 'agencia', titulo: 'Agencia', celda: (f) => nombreAgencia(f.idAgencia), csv: (f) => f.idAgencia },
+    { id: 'canal', titulo: 'Canal', celda: (f) => (f.idCanal === null ? '—' : nombreCanal(f.idCanal)), csv: (f) => f.idCanal },
+    { id: 'monto', titulo: 'Monto', ordenable: true, derecha: true, celda: (f) => formatearDinero(f.monto), csv: (f) => f.monto },
+    { id: 'estado', titulo: 'Estado', celda: (f) => <InsigniaEstado tono={tonoEstado(f.estado)}>{f.estado || '—'}</InsigniaEstado>, csv: (f) => f.estado },
+  ]
+
+  const aplicar = (nuevos: typeof filtros) => {
+    setFiltros(nuevos)
+    setPage(1)
+  }
+
+  const agenciaSesion = contexto.data?.idAgencia
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
+      <header>
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Transacciones</h1>
+        {!global && agenciaSesion && <p className="mt-2 text-base text-muted-foreground">Agencia {nombreAgencia(agenciaSesion)}</p>}
+      </header>
+
+      <section aria-label="Filtros" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+        <FiltrosTransacciones
+          agencias={global ? agencias.data.map((a) => ({ valor: a.idAgencia, texto: nombreAgencia(a.idAgencia) })) : null}
+          canales={opcionesCanal}
+          consultando={consulta.isFetching}
+          onAplicar={aplicar}
+        />
+      </section>
+
+      <section aria-label="Resultados" className="rounded-3xl border border-border bg-card p-4 sm:p-6">
+        <TablaPaginada
+          etiqueta="Transacciones"
+          columnas={columnas}
+          filas={filas}
+          claveFila={(f) => f.clave}
+          orden={orden}
+          onOrdenar={(campo) => {
+            setOrden((actual) => alternarOrden(actual, campo as CampoOrden))
+            setPage(1)
+          }}
+          paginacion={{
+            resumen: resumenPaginacion(page, consulta.data?.total ?? 0),
+            page,
+            totalPaginas: totalPaginas(consulta.data?.total ?? 0),
+            ocupado: consulta.isFetching,
+            onCambiar: setPage,
+          }}
+          exportar={{ nombreArchivo: `transacciones-${filtros.desde}-${filtros.hasta}` }}
+          estado={{
+            cargando: consulta.isPending,
+            error: consulta.error,
+            reintentar: () => void consulta.refetch(),
+            vacio: { titulo: 'No hay transacciones con esos filtros', descripcion: 'Prueba con otras fechas, tipo, estado o canal.' },
+          }}
+          anchoMinimo="min-w-[960px]"
+        />
+      </section>
+
+      <DetalleTransaccionDialog
+        idTransaccion={seleccionada}
+        nombreAgencia={nombreAgencia}
+        nombreCanal={nombreCanal}
+        verCuenta={verCuenta}
+        puedeReversar={puedeReversar}
+        onAbrir={setSeleccionada}
+        onCerrar={() => setSeleccionada(null)}
+      />
+    </div>
+  )
+}
