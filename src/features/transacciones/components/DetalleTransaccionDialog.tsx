@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
 import type { Transaccion } from '@/features/transacciones/api/transacciones.contract'
+import type { ResultadoReverso } from '@/features/transacciones/api/transacciones.api'
 import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
 import { useTransaccion } from '@/features/transacciones/hooks/useTransacciones'
 import { admiteReverso, etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, tonoEstado } from '@/features/transacciones/lib/transacciones'
@@ -30,18 +31,24 @@ function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode })
 /** TRX-02 · Lo que el backend sabe de una transacción, con enlace a su cuenta y a la transacción relacionada */
 export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, puedeReversar, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
   const detalle = useTransaccion(idTransaccion)
-  // Tras reversar se abre el espejo y el aviso se queda hasta cerrar el diálogo
-  const [reversada, setReversada] = useState<number | null>(null)
+  // Tras reversar se abre el espejo; el aviso se queda hasta cerrar el diálogo
+  const [aviso, setAviso] = useState<{ idTransaccion: number; texto: string } | null>(null)
 
-  const alReversar = (original: number, espejo: Transaccion | null) => {
-    setReversada(original)
-    if (espejo) onAbrir(espejo.idTransaccion)
+  const alReversar = (original: number, resultado: ResultadoReverso) => {
+    if (resultado.tipo === 'solicitado') {
+      setAviso({ idTransaccion: original, texto: `Reverso solicitado (solicitud ${resultado.idSolicitud}). Otra persona debe aprobarlo.` })
+      return
+    }
+    setAviso({ idTransaccion: original, texto: `Transacción ${original} reversada.` })
+    if (resultado.espejo) onAbrir(resultado.espejo.idTransaccion)
   }
 
   const cerrar = () => {
-    setReversada(null)
+    setAviso(null)
     onCerrar()
   }
+
+  const solicitada = aviso !== null && aviso.idTransaccion === idTransaccion
 
   const contenido = (trx: Transaccion) => (
     <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
@@ -81,9 +88,9 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         </DialogHeader>
         {detalle.isPending && <Cargando texto="Cargando la transacción…" />}
         {detalle.isError && <Aviso tono="error">{mensajeError(detalle.error)}</Aviso>}
-        {reversada !== null && <Aviso tono="info">Transacción {reversada} reversada.</Aviso>}
+        {aviso && <Aviso tono="info">{aviso.texto}</Aviso>}
         {trx && contenido(trx)}
-        {trx && puedeReversar && admiteReverso(trx) && (
+        {trx && puedeReversar && !solicitada && admiteReverso(trx) && (
           <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)} />
         )}
       </DialogContent>

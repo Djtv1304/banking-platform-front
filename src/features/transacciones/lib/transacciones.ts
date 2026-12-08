@@ -166,6 +166,13 @@ const MENSAJES: Record<string, string> = {
   JORNADA_EN_CUADRE: 'La jornada de caja de esta operación ya está en cuadre. Ya no se puede reversar.',
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para reversar transacciones.',
   FUNCION_NO_DISPONIBLE: 'El reverso todavía no está habilitado.',
+  YA_REVERSADA: 'Esta transacción ya fue reversada.',
+  SOLICITUD_YA_PENDIENTE: 'Esta transacción ya tiene un reverso pendiente de aprobación.',
+  SALDO_INSUFICIENTE_REVERSO: 'La cuenta ya no tiene saldo suficiente para reversar esta operación.',
+  JORNADA_REQUERIDA: 'Necesitas una jornada de caja abierta, con dotación y sin cuadre, para reversar esta operación.',
+  DESGLOSE_REVERSO_INVALIDO: 'Una operación en efectivo se reversa desde la ventanilla, indicando los billetes y monedas.',
+  JORNADA_SIN_INVENTARIO: 'Tu jornada de caja no lleva el control de billetes y monedas que exige este reverso.',
+  INVENTARIO_DENOMINACIONES_PENDIENTE: 'El reverso todavía no está habilitado.',
 }
 
 export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 'consultar') {

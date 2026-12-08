@@ -1,17 +1,17 @@
 import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button, Label, Textarea } from '@/shared/ui'
-import { MOTIVO_REVERSO_MAX, reversoSchema, type Transaccion } from '@/features/transacciones/api/transacciones.contract'
+import { MOTIVO_REVERSO_MAX, reversoSchema } from '@/features/transacciones/api/transacciones.contract'
+import type { ResultadoReverso } from '@/features/transacciones/api/transacciones.api'
 import { useReversarTransaccion } from '@/features/transacciones/hooks/useTransacciones'
 import { mensajeError } from '@/features/transacciones/lib/transacciones'
 
 interface ReversoTransaccionProps {
   idTransaccion: number
-  /** Recibe el espejo, o null si el reverso quedó registrado pero su respuesta no se pudo leer */
-  onReversada: (espejo: Transaccion | null) => void
+  onReversada: (resultado: ResultadoReverso) => void
 }
 
-/** TRX-03 · El supervisor reversa una operación con un motivo, que queda en la auditoría */
+/** TRX-03 · El supervisor reversa una operación (o lo solicita, con E7-08) con un motivo que queda en la auditoría */
 export function ReversoTransaccion({ idTransaccion, onReversada }: ReversoTransaccionProps) {
   const [abierto, setAbierto] = useState(false)
   const [motivo, setMotivo] = useState('')

@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 
 import { ApiError, apiClient } from '@/shared/api'
-import { paginaTransaccionesSchema, TRANSACCIONES_ENDPOINTS, transaccionSchema, type ReversoBody } from '@/features/transacciones/api/transacciones.contract'
+import { paginaTransaccionesSchema, reversoSolicitadoSchema, TRANSACCIONES_ENDPOINTS, transaccionSchema, type ReversoBody, type Transaccion } from '@/features/transacciones/api/transacciones.contract'
 
 async function leer<T extends z.ZodType>(url: string, schema: T, params?: Record<string, string>, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(url, { params, signal })
@@ -18,12 +18,16 @@ export const listarTransacciones = (params: Record<string, string>, signal?: Abo
 export const obtenerTransaccion = (idTransaccion: number, signal?: AbortSignal) =>
   leer(TRANSACCIONES_ENDPOINTS.detalle(idTransaccion), transaccionSchema, undefined, signal)
 
+export type ResultadoReverso = { tipo: 'aplicado'; espejo: Transaccion | null } | { tipo: 'solicitado'; idSolicitud: number }
+
 /**
- * TRX-03 · Devuelve la transacción espejo. Si el reverso quedó registrado pero la respuesta no se puede leer,
- * devuelve null: el reverso no se repite y la lista se vuelve a consultar.
+ * TRX-03 · Hoy develop lo aplica y devuelve el espejo (201); con E7-08 queda como solicitud pendiente (202).
+ * Si el reverso quedó registrado pero la respuesta no se puede leer, el espejo es null: no se repite y la lista se refresca.
  */
-export async function reversarTransaccion(idTransaccion: number, body: ReversoBody) {
+export async function reversarTransaccion(idTransaccion: number, body: ReversoBody): Promise<ResultadoReverso> {
   const { data } = await apiClient.post<unknown>(TRANSACCIONES_ENDPOINTS.reverso(idTransaccion), body)
-  const leido = transaccionSchema.safeParse(data)
-  return leido.success ? leido.data : null
+  const solicitud = reversoSolicitadoSchema.safeParse(data)
+  if (solicitud.success) return { tipo: 'solicitado', idSolicitud: solicitud.data.idSolicitud }
+  const espejo = transaccionSchema.safeParse(data)
+  return { tipo: 'aplicado', espejo: espejo.success ? espejo.data : null }
 }
