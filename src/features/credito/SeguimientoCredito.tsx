@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { Tabs } from 'radix-ui'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
@@ -66,10 +68,19 @@ type PeriodoMora = {
   fechaInicioMora: string | null; fechaFinMora: string | null; fechaLiquidacion: string | null
 }
 
+const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
+const fechaEcuador = () => new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'America/Guayaquil', year: 'numeric', month: '2-digit', day: '2-digit',
+}).format(new Date())
+
 export function SeguimientoCredito() {
-  const [credito, setCredito] = useState('')
-  const [consultado, setConsultado] = useState('')
-  const [corte, setCorte] = useState(new Date().toISOString().slice(0, 10))
+  const [params, cambiarParams] = useSearchParams()
+  const ubicacion = useLocation()
+  const pedida = params.get('credito') ?? ''
+  const consultado = /^[1-9][0-9]{0,18}$/.test(pedida) ? pedida : ''
+  const [entrada, setEntrada] = useState({ origen: consultado, valor: consultado })
+  const credito = entrada.origen === consultado ? entrada.valor : consultado
+  const [corte, setCorte] = useState(fechaEcuador)
   const consultas = useQuery({
     queryKey: ['creditos', 'seguimiento', consultado],
     enabled: /^[1-9][0-9]{0,18}$/.test(consultado),
@@ -100,40 +111,77 @@ export function SeguimientoCredito() {
     )).data,
   })
 
+  const seguimiento = consultas.data?.seguimiento
+  const hoy = fechaEcuador()
+  const proxima = seguimiento?.cuotas.filter(c =>
+    c.vencimiento >= hoy && !['PAGADA', 'CANCELADA'].includes(c.estado),
+  ).sort((a, b) => a.vencimiento.localeCompare(b.vencimiento) || a.numero - b.numero)[0]
+
   return <section aria-labelledby="seguimiento-title" className="grid gap-4">
     <h2 id="seguimiento-title" className="text-xl font-semibold">Seguimiento y liquidación a una fecha</h2>
     <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={event => {
       event.preventDefault()
-      if (/^[1-9][0-9]{0,18}$/.test(credito)) setConsultado(credito)
+      if (/^[1-9][0-9]{0,18}$/.test(credito)) cambiarParams({ credito }, { state: ubicacion.state })
     }}>
       <label htmlFor="seguimiento-credito-id">Identificador de crédito</label>
-      <Input id="seguimiento-credito-id" value={credito} inputMode="numeric" onChange={event => setCredito(event.target.value)} required />
+      <Input id="seguimiento-credito-id" value={credito} inputMode="numeric" onChange={event => setEntrada({ origen: consultado, valor: event.target.value })} required />
       <label htmlFor="seguimiento-fecha-corte">Fecha de corte</label>
       <Input id="seguimiento-fecha-corte" type="date" value={corte} onChange={event => setCorte(event.target.value)} required />
       <Button type="submit">Consultar</Button>
     </form>
+    {consultas.isFetching && <p role="status">Consultando crédito…</p>}
+    {consultas.data && ubicacion.state?.cliente === consultas.data.seguimiento.idCliente && (
+      <Link className="w-fit text-link underline" to={`/clientes-busqueda/${consultas.data.seguimiento.idCliente}#ficha-cartera`}>
+        Volver a los créditos del cliente
+      </Link>
+    )}
     {consultas.isError && <p role="alert">{consultas.error.message}</p>}
-    {consultas.data && <>
-      <ExpedienteCredito key={consultado} id={consultado} />
+    {consultas.data && <Tabs.Root key={consultado} defaultValue="resumen" activationMode="manual">
+      <Tabs.List aria-label="Detalle del crédito" className="flex flex-wrap gap-2 border-b border-border pb-2">
+        {[
+          ['resumen', 'Resumen'], ['planes', 'Plan de amortización'], ['pagos', 'Cuotas y pagos'],
+          ['mora', 'Mora'], ['garantias', 'Garantías'], ['documentos', 'Documentos'],
+          ['historial', 'Historial'], ['liquidacion', 'Liquidación'],
+          ...(consultas.data.seguimiento.calificacionCorte ? [['clasificacion', 'Clasificación y provisiones']] : []),
+        ].map(([id, nombre]) => <Tabs.Trigger key={id} value={id}
+          className="rounded-md px-3 py-2 text-sm font-medium text-heading hover:bg-muted data-[state=active]:bg-muted data-[state=active]:font-bold data-[state=active]:underline focus-visible:outline-2">
+          {nombre}
+        </Tabs.Trigger>)}
+      </Tabs.List>
+      <Tabs.Content value="resumen" className="mt-4 grid gap-3 focus-visible:outline-2">
       <div className="rounded-lg border p-4">
         <h3 className="font-semibold">Crédito {consultas.data.seguimiento.numeroCredito}</h3>
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <dt>Estado</dt><dd>{consultas.data.seguimiento.estado}</dd>
-          <dt>Capital pendiente actual</dt><dd>USD {consultas.data.seguimiento.capitalPendiente}</dd>
-          {consultas.data.seguimiento.calificacionCorte && <>
-            <dt>Calificaci?n al ?ltimo corte</dt>
-            <dd>{consultas.data.seguimiento.calificacionCorte.categoria}</dd>
-            <dt>Provisi?n contabilizada</dt>
-            <dd>USD {consultas.data.seguimiento.calificacionCorte.provision}</dd>
+          <dt>Monto original</dt><dd>{moneda.format(Number(consultas.data.seguimiento.montoOriginal))}</dd>
+          <dt>Capital pendiente actual</dt><dd>{moneda.format(Number(consultas.data.seguimiento.capitalPendiente))}</dd>
+          {proxima && <>
+            <dt>Próxima cuota</dt><dd>Cuota {proxima.numero} · {proxima.vencimiento}</dd>
           </>}
           {consultas.data.seguimiento.debitoAutomatico !== undefined && <>
-            <dt>D?bito autom?tico</dt>
-            <dd>{consultas.data.seguimiento.debitoAutomatico ? 'Autorizado' : 'Sin autorizaci?n'}</dd>
+            <dt>Débito automático</dt>
+            <dd>{consultas.data.seguimiento.debitoAutomatico ? 'Autorizado' : 'Sin autorización'}</dd>
           </>}
           <dt>Condición</dt><dd>{consultas.data.seguimiento.condicion}</dd>
           <dt>Desembolso</dt><dd>{consultas.data.seguimiento.fechaDesembolso}</dd>
         </dl>
       </div>
+      {liquidacion.data && <div className="grid gap-3 rounded-lg border p-4 sm:grid-cols-2">
+        <p>Para ponerse al día <strong className="block">USD {liquidacion.data.totalExigibleVencido}</strong></p>
+        {liquidacion.data.totalCancelacion && <p>Para cancelar totalmente <strong className="block">USD {liquidacion.data.totalCancelacion}</strong></p>}
+      </div>}
+      </Tabs.Content>
+      <Tabs.Content value="clasificacion" className="mt-4 focus-visible:outline-2">
+        {consultas.data.seguimiento.calificacionCorte && <dl className="grid gap-2 rounded-lg border p-4 sm:grid-cols-3">
+          <div><dt>Categoría</dt><dd>{consultas.data.seguimiento.calificacionCorte.categoria}</dd></div>
+          <div><dt>Provisión contabilizada</dt><dd>USD {consultas.data.seguimiento.calificacionCorte.provision}</dd></div>
+          <div><dt>Fecha de corte</dt><dd>{String(consultas.data.seguimiento.calificacionCorte.mes).padStart(2, '0')}/{consultas.data.seguimiento.calificacionCorte.anio}</dd></div>
+        </dl>}
+      </Tabs.Content>
+      {(['planes', 'garantias', 'documentos'] as const).map(seccion => <Tabs.Content key={seccion} value={seccion} className="mt-4 focus-visible:outline-2">
+        <ExpedienteCredito id={consultado} seccion={seccion} />
+      </Tabs.Content>)}
+      <Tabs.Content value="liquidacion" className="mt-4 focus-visible:outline-2">
       {liquidacion.isError && <p role="alert">{liquidacion.error.message}</p>}
       {liquidacion.data && <div className="rounded-lg border p-4">
         <h3 className="font-semibold">Exigible vencido al {liquidacion.data.fechaCorte}</h3>
@@ -145,6 +193,8 @@ export function SeguimientoCredito() {
           <p>Interés ordinario devengado del período vigente: USD {liquidacion.data.interesOrdinarioNoVencido}</p>
         </>}
       </div>}
+      </Tabs.Content>
+      <Tabs.Content value="pagos" className="mt-4 grid gap-4 focus-visible:outline-2">
       <TablaCredito caption="Plan de cuotas y valores pagados" columns={['Cuota', 'Vence', 'Estado', 'Importe de cuota', 'Abonado', 'Pendiente', 'Capital', 'Interés', 'Seguro', 'Impuestos']} rows={consultas.data.seguimiento.cuotas.map(c => ({
         id: c.idCuota,
         header: c.numero,
@@ -159,6 +209,8 @@ export function SeguimientoCredito() {
         header: p.idTransaccion,
         cells: [p.fechaPago, p.monto, p.estado],
       }))} />
+      </Tabs.Content>
+      <Tabs.Content value="mora" className="mt-4 focus-visible:outline-2">
       <section aria-labelledby="mora-credito-title" className="grid gap-2 rounded-lg border p-4">
         <h3 id="mora-credito-title" className="font-semibold">Mora por cuota y período</h3>
         {consultas.data.mora.length === 0
@@ -179,6 +231,8 @@ export function SeguimientoCredito() {
             ],
           }))} />}
       </section>
+      </Tabs.Content>
+      <Tabs.Content value="historial" className="mt-4 grid gap-4 focus-visible:outline-2">
       <section aria-labelledby="operaciones-credito-title" className="grid gap-2 rounded-lg border p-4">
         <h3 id="operaciones-credito-title" className="font-semibold">Operaciones y auditoría</h3>
         {operaciones.isPending && <p role="status">Cargando operaciones...</p>}
@@ -220,7 +274,7 @@ export function SeguimientoCredito() {
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
                   <li key={evidencia.idEvento}>
-                    <p>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</p>
+                    <p>Evento {evidencia.idEvento}{evidencia.traceId && ` · Trace ID ${evidencia.traceId}`}</p>
                     {evidencia.idAgencia && <p>Agencia {evidencia.idAgencia}</p>}
                     {evidencia.nivel != null && evidencia.nivel !== evento.nivel && <p>Nivel {evidencia.nivel}</p>}
                     {evidencia.principal != null && <p>Monto USD {evidencia.principal}</p>}
@@ -231,6 +285,7 @@ export function SeguimientoCredito() {
           </li>
         ))}
       </ul>
-    </>}
+      </Tabs.Content>
+    </Tabs.Root>}
   </section>
 }

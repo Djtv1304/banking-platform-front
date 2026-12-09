@@ -7,6 +7,8 @@ import { GestionGarantes, OpcionesGarantes } from '@/features/credito/Garantes'
 import { useGarantes } from '@/features/credito/garantes.api'
 import { buscarCuentas } from '@/features/cuenta/api/cuentas.api'
 import { apiClient } from '@/shared/api'
+import { CamposSimulacion, ResultadosSimulacion } from '@/features/credito/SimuladorCredito'
+import { simularCredito, type CondicionesSimulacion, type Simulacion } from '@/features/credito/simulacion'
 import { Badge, Button, Input } from '@/shared/ui'
 
 type Solicitud = {
@@ -16,17 +18,6 @@ type Solicitud = {
   cuotaReferencial: string
 }
 
-type Simulacion = {
-  cuotaReferencial: number
-  totalIntereses: number
-  totalSeguros: number
-  totalImpuestos: number
-  condicionesSeguro?: {
-    huella: string
-    rubros: { id: number; nombre: string; tipoCalculo: string; valor: number }[]
-  }
-  plan: { numero: number; vencimiento: string; capital: number; interes: number; valor: number }[]
-}
 
 type Cambio = {
   fechaHora: string
@@ -37,7 +28,7 @@ type Cambio = {
 const base = '/api/v1/creditos/solicitudes'
 const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 
-export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
+export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idCliente: number; condicionesIniciales?: CondicionesSimulacion }) {
   const cache = useQueryClient()
   const clave = ['creditos', 'solicitudes', idCliente] as const
   const catalogo = useProductos('Credito', undefined, idCliente)
@@ -73,10 +64,11 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
       }
       if (simular) {
         if (!producto?.idTipoCredito) throw new Error('Selecciona un subproducto de crédito.')
-        const { data } = await apiClient.post<Simulacion>('/api/v1/creditos/simulaciones', {
-          ...condiciones, idTipoCredito: producto.idTipoCredito,
-        })
-        setPlan(data)
+        setPlan(await simularCredito({
+          idSubProducto, idTipoCredito: producto.idTipoCredito,
+          monto: String(condiciones.monto), plazoMeses: condiciones.plazoMeses,
+          sistemaAmortizacion: condiciones.sistemaAmortizacion === 'ALEMAN' ? 'ALEMAN' : 'FRANCES',
+        }))
         return
       }
       const { data } = await apiClient.post<Solicitud>(base, {
@@ -105,6 +97,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
   const seleccionada = solicitudes.data?.find(s => s.idSolicitud === seleccion)
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
+    if (operacion.isPending) return
     const accion = (evento.nativeEvent as SubmitEvent).submitter
     operacion.mutate({ formulario: new FormData(evento.currentTarget), simular: accion?.getAttribute('value') === 'simular' })
   }
@@ -120,15 +113,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
           operacion.reset()
         }
       }}>
-        <label>Subproducto <select className="w-full rounded-md border p-2" name="subproducto" required>
-          <option value="">Selecciona un subproducto</option>
-          {subproductos.map(s => <option key={s.idSubProducto} value={s.idSubProducto}>{s.nombreSubProducto}</option>)}
-        </select></label>
-        <label>Monto <Input name="monto" type="number" min="0.01" step="0.01" required /></label>
-        <label>Plazo en meses <Input name="plazo" type="number" min="1" max="600" required /></label>
-        <label>Sistema de amortización <select className="w-full rounded-md border p-2" name="sistema">
-          <option value="FRANCES">Francés</option><option value="ALEMAN">Alemán</option>
-        </select></label>
+        <CamposSimulacion subproductos={subproductos} inicial={condicionesIniciales} />
         <label>Cuenta destino <select className="w-full rounded-md border p-2" name="cuenta" required>
           <option value="">Selecciona una cuenta de ahorro</option>
           {cuentas.data?.items.filter(c => c.tipoCuenta === 'Ahorro' && c.estado === 'ACTIVA').map(c =>
@@ -155,14 +140,7 @@ export function SolicitudesCredito({ idCliente }: { idCliente: number }) {
         </div>
         {operacion.error && <p role="alert">{operacion.error.message}</p>}
       </form>
-      {plan && <div className="overflow-x-auto">
-        <p>Cuota {dinero.format(plan.cuotaReferencial)} · Intereses {dinero.format(plan.totalIntereses)} · Seguros {dinero.format(plan.totalSeguros)} · Impuestos {dinero.format(plan.totalImpuestos)}</p>
-        <table className="w-full text-left text-sm">
-          <caption>Plan de amortización simulado</caption>
-          <thead><tr><th>Cuota</th><th>Vencimiento</th><th>Capital</th><th>Interés</th><th>Total</th></tr></thead>
-          <tbody>{plan.plan.map(c => <tr key={c.numero}><td>{c.numero}</td><td>{c.vencimiento}</td><td>{dinero.format(c.capital)}</td><td>{dinero.format(c.interes)}</td><td>{dinero.format(c.valor)}</td></tr>)}</tbody>
-        </table>
-      </div>}
+      {plan && <ResultadosSimulacion plan={plan} />}
       <section className="grid gap-3">
         <h3 className="font-semibold">Solicitudes del cliente</h3>
         {solicitudes.error && <p role="alert">{solicitudes.error.message}</p>}

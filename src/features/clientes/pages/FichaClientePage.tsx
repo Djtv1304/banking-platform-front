@@ -27,6 +27,7 @@ import { HistorialCliente } from '@/features/clientes/components/HistorialClient
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
 import { BuroCredito } from '@/features/clientes/components/BuroCredito'
 import { SolicitudesCredito } from '@/features/credito/SolicitudesCredito'
+import { condicionesDesdeNavegacion } from '@/features/credito/simulacion'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
@@ -186,7 +187,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       <Tabs.Root value={seleccionada} activationMode="manual" className="min-w-0 rounded-2xl border border-border bg-card"
         onValueChange={valor => void navegar(
           { pathname: ubicacion.pathname, search: ubicacion.search, hash: `#${valor}` },
-          { replace: true, preventScrollReset: true },
+          { replace: true, preventScrollReset: true, state: ubicacion.state },
         )}>
       <Tabs.List aria-label={t('Secciones de la ficha')} className="flex gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-muted/35 px-3 pt-2">
         {secciones.map((seccion) => (
@@ -258,7 +259,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       )}
       {verBuro && (
         <Seccion id="ficha-solicitudes" titulo={t("Solicitudes de crédito")} conservar={false}>
-          {seleccionada === 'ficha-solicitudes' && <SolicitudesCredito idCliente={id} />}
+          {seleccionada === 'ficha-solicitudes' && <SolicitudesCredito idCliente={id} condicionesIniciales={condicionesDesdeNavegacion(ubicacion.state)} />}
         </Seccion>
       )}
 
