@@ -26,6 +26,9 @@ import { z } from 'zod'
  * - CAJ-14 GET  /jornadas/{idJornada}/cuadre                 (CAJERO, SUPERVISOR, CONTADOR; 404 CUADRE_NO_ENCONTRADO)
  * - CAJ-13 POST /jornadas/{idJornada}/cuadre { observaciones? } → 201 (CAJERO)
  * - CAJ-16 PUT  /jornadas/{idJornada}/cuadre/conteo { saldoFinalFisico, observaciones? } (CAJERO)
+ * - CAJ-16 PUT  /jornadas/{idJornada}/cuadre/conteo/borrador { desglose } (CAJERO). Solo se puede editar antes del
+ *   primer conteo (409 BORRADOR_CONTEO_NO_EDITABLE). Con el inventario por jornada de E7-08 (rama del back sin mergear),
+ *   un conteo distinto de cero sin borrador da 422 DESGLOSE_REQUERIDO.
  * - POST /jornadas/{idJornada}/solicitudes-devolucion { idCuadreCaja, idBovedaDestino, autorizadoPor, desglose, observacion? } → 201
  *   (CAJERO, con cabecera Idempotency-Key, que queda como `clave` de la solicitud)
  * - GET  /jornadas/{idJornada}/solicitudes-devolucion       (CAJERO, SUPERVISOR) solo las pendientes
@@ -55,6 +58,7 @@ export const CAJA_ENDPOINTS = {
   rechazarDotacion: (idSolicitud: number) => `${BASE}/solicitudes-dotacion/${idSolicitud}/rechazo`,
   cuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre`,
   conteo: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/conteo`,
+  borradorConteo: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/conteo/borrador`,
   solicitudesDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion`,
   devoluciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/devoluciones`,
   autorizarCuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/autorizacion`,
@@ -221,6 +225,10 @@ export const generarCuadreSchema = z.strictObject({ observaciones: observaciones
 export const conteoSchema = z.strictObject({
   saldoFinalFisico: z.number().min(0),
   observaciones: observacionesCuadre,
+})
+
+export const borradorConteoSchema = z.strictObject({
+  desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS),
 })
 
 export const solicitarDevolucionSchema = z.strictObject({

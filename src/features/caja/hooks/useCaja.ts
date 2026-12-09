@@ -25,7 +25,7 @@ import {
   solicitarDevolucion,
   solicitarDotacion,
 } from '@/features/caja/api/caja.api'
-import type { Conteo, Jornada, SolicitarDevolucion, SolicitarDotacion, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
+import type { Conteo, Jornada, PiezaDotacion, SolicitarDevolucion, SolicitarDotacion, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
 import { estadoDevolucion, olvidarDevolucion, recordarDevolucion } from '@/features/caja/lib/cuadre'
 
 export const CAJA_KEY = ['caja'] as const
@@ -190,7 +190,8 @@ function useEscrituraCuadre<V, R>(escribir: (variables: V) => Promise<R>) {
 
 export const useGenerarCuadre = (idJornada: number) => useEscrituraCuadre(() => generarCuadre(idJornada))
 
-export const useRegistrarConteo = (idJornada: number) => useEscrituraCuadre((conteo: Conteo) => registrarConteo(idJornada, conteo))
+export const useRegistrarConteo = (idJornada: number) =>
+  useEscrituraCuadre(({ conteo, desglose }: { conteo: Conteo; desglose: readonly PiezaDotacion[] }) => registrarConteo(idJornada, conteo, desglose))
 
 /** Cómo va la devolución del cuadre; se refresca al volver a la pestaña por si el supervisor ya la confirmó */
 export const useDevolucion = (idJornada: number, idCuadre: number | null) =>
