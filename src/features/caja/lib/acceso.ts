@@ -11,4 +11,6 @@ export const CAJA_ROLES = {
   confirmarDotacion: ['SUPERVISOR'],
   /** E7-09 · CAJ-15 y CAJ-17: autoriza la diferencia del conteo y confirma el efectivo devuelto */
   confirmarCierre: ['SUPERVISOR'],
+  /** E7-12 · Fin de día de la agencia (solo consulta) */
+  finDeDia: ['SUPERVISOR', 'CONTADOR', 'AUDITOR'],
 } as const satisfies Record<string, readonly string[]>

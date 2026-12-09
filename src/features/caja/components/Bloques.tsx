@@ -12,12 +12,14 @@ interface ErrorConReintento {
   que: string
   cargando: boolean
   reintentar: () => void
+  /** Sustituye el mensaje genérico de caja */
+  mensaje?: string
 }
 
-export function ErrorBloque({ error, que, cargando, reintentar }: ErrorConReintento) {
+export function ErrorBloque({ error, que, cargando, reintentar, mensaje }: ErrorConReintento) {
   return (
     <Aviso tono="error">
-      {mensajeErrorCaja(error, que)}
+      {mensaje ?? mensajeErrorCaja(error, que)}
       <Button variant="outline" size="sm" disabled={cargando} onClick={reintentar} className="w-fit">
         <RefreshCw className={cn(cargando && 'animate-spin')} />
         Reintentar

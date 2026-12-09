@@ -3,6 +3,7 @@ export { DetalleAprobacionPage } from '@/features/aprobaciones/pages/DetalleApro
 export { NotificacionesAprobaciones } from '@/features/aprobaciones/components/NotificacionesAprobaciones'
 export { PendientesInicio } from '@/features/aprobaciones/components/PendientesInicio'
 export { useAccesosAprobaciones } from '@/features/aprobaciones/hooks/useAprobaciones'
+export { puedeVerHistorialAprobaciones } from '@/features/aprobaciones/lib/historial'
 export { AvisoRequiereAprobacion } from '@/shared/ui/aviso-requiere-aprobacion'
 export { solicitarAprobacion } from '@/features/aprobaciones/api/aprobaciones.api'
 export type { SolicitudEntrada } from '@/features/aprobaciones/api/aprobaciones.contract'
