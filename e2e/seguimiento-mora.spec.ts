@@ -75,11 +75,13 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await page.getByLabel('Identificador de crédito').fill('7')
   await page.getByRole('button', { name: 'Consultar' }).click()
 
+  await page.getByRole('tab', { name: 'Cuotas y pagos' }).click()
   const cuota = page.getByRole('table', { name: 'Plan de cuotas y valores pagados' }).getByRole('row').nth(1)
   for (const dato of ['PARCIAL', '125.00', '80.00', '45.00']) {
     await expect(cuota.getByRole('cell', { name: dato, exact: true })).toBeVisible()
   }
 
+  await page.getByRole('tab', { name: 'Mora', exact: true }).click()
   const tabla = page.getByRole('table', { name: 'Historial de mora calculada' })
   await expect(tabla).toBeVisible()
   await expect(tabla).toContainText('2026-12-07')
@@ -87,8 +89,10 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(tabla).toContainText('USD 0.03')
   await expect(tabla).toContainText('PENDIENTE')
   expect(llamadas).toContain('/api/v1/creditos/7/mora')
+  await page.getByRole('tab', { name: 'Liquidación' }).click()
   await expect(page.getByRole('heading', { name: /Cancelación total al/ })).toBeVisible()
   await expect(page.getByText('USD 922.85', { exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: 'Historial' }).click()
   const historial = page.getByRole('list', { name: 'Historial del crédito' })
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
@@ -101,9 +105,12 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(operaciones).toContainText('Trace ID traza-qa')
   await expect(operaciones).toContainText('Reverso QA')
   await expect(operaciones).toContainText('Nivel 3')
+  await page.getByRole('tab', { name: 'Plan de amortización' }).click()
   const expediente = page.getByRole('region', { name: 'Expediente del crédito' })
   await expect(expediente.getByRole('button', { name: 'Descargar versión 1' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Garantías' }).click()
   await expect(expediente).toContainText('Garante QA')
   await expect(expediente).toContainText('Retención de USD 20.00')
+  await page.getByRole('tab', { name: 'Documentos' }).click()
   await expect(expediente).toContainText('PAGARE · Versión 2 · PDF')
 })

@@ -1,6 +1,6 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, HandCoins, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
-import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
+import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
@@ -12,6 +12,7 @@ import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAud
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
 import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
+import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
@@ -68,19 +69,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   },
   {
     title: 'Créditos',
-    items: [
-      {
-        to: '/creditos',
-        label: 'Solicitudes de crédito',
-        Icon: HandCoins,
-        profiles: ROUTE_ACCESS.creditos,
-        roles: CREDITOS_ROLES.consultar,
-        enPreparacion: true,
-      },
-      { to: '/creditos/cobros', label: 'Cobrar cuota', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.pagarCuota, permiso: PERMISOS.creditosCobrar },
-      { to: '/creditos/seguimiento', label: 'Seguimiento de créditos', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.seguimiento },
-      { to: '/creditos/evidencias', label: 'Validar evidencia de crédito', Icon: HandCoins, profiles: ROUTE_ACCESS.creditos, roles: CREDITOS_ROLES.validarEvidencia, permiso: PERMISOS.creditosValidarEvidencia },
-    ],
+    items: CREDITOS_NAVEGACION,
   },
   {
     title: 'Tarjetas',

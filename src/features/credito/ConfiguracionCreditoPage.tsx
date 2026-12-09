@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth'
@@ -20,6 +21,12 @@ import {
 import { CAMPOS, CLASES, POR_SUBPRODUCTO, type Clase } from '@/features/credito/configuracion.campos'
 
 const control = 'min-h-9 w-full rounded-md border bg-background px-3 py-2 text-sm'
+const gruposConfiguracion: { titulo: string; clases: Clase[] }[] = [
+  { titulo: 'Productos y condiciones', clases: ['condiciones', 'tasas', 'seguros', 'impuestos'] },
+  { titulo: 'Aprobación', clases: ['niveles'] },
+  { titulo: 'Mora y cartera', clases: ['recargos', 'bandas', 'categorias'] },
+]
+
 const seccion = 'grid min-w-0 gap-4 rounded-xl border bg-card p-4'
 
 function mostrar(valor: unknown) {
@@ -196,20 +203,22 @@ export function ConfiguracionCreditoPage() {
   const esAdmin = useAuthStore(s => s.user?.roles.includes('ADMIN') ?? false)
   const tienePermiso = useAuthStore(s => s.user?.permisos.includes('prd-condicion') ?? false)
   const puedeEditar = esAdmin && tienePermiso
-  const productos = useQuery({ queryKey: ['credito', 'productos'], queryFn: listarProductos })
-  const tipos = useTiposCredito()
   const usaSubproducto = clase !== 'politica' && POR_SUBPRODUCTO.includes(clase)
+  const productos = useQuery({ queryKey: ['credito', 'productos'], queryFn: listarProductos, enabled: usaSubproducto })
+  const tipos = useTiposCredito()
   const alcance = usaSubproducto ? subproducto : tipo
 
   return <main className="mx-auto grid w-full max-w-6xl gap-5">
     <h1 className="text-2xl font-semibold">Configuración de créditos</h1>
     <div className="grid gap-3 sm:grid-cols-2">
-      <label className="grid gap-1">Configuración<select className={control} value={clase} onChange={e => setClase(e.target.value as Clase | 'politica')}>
-        {Object.entries(CLASES).map(([codigo, etiqueta]) => <option key={codigo} value={codigo}>{etiqueta}</option>)}
+      <label className="grid gap-1">Categoría<select className={control} value={clase} onChange={e => setClase(e.target.value as Clase | 'politica')}>
+        {gruposConfiguracion.map(grupo => <optgroup key={grupo.titulo} label={grupo.titulo}>
+          {grupo.clases.map(codigo => <option key={codigo} value={codigo}>{CLASES[codigo]}</option>)}
+        </optgroup>)}
         {esAdmin && <option value="politica">Política de crédito</option>}
       </select></label>
       {usaSubproducto
-        ? <label className="grid gap-1">Modelo comercial
+        ? <label className="grid gap-1">Modelo comercial (subproducto)
             <select className={control} value={subproducto} onChange={e => setSubproducto(Number(e.target.value))}>
               <option value={0}>Seleccionar modelo</option>
               {productos.data?.filter(p => p.tipoProducto === 'Credito').map(p =>
@@ -226,6 +235,16 @@ export function ConfiguracionCreditoPage() {
             </select>
           </label>}
     </div>
+    <p className="text-sm text-muted-foreground">
+      {clase === 'politica' ? 'Alcance institucional.' : usaSubproducto
+        ? 'Cada versión aplica al subproducto seleccionado.'
+        : 'Consulta la regla general o la versión de un tipo de crédito.'}
+    </p>
+    {esAdmin && <Link to="/parametros" className="w-fit text-link underline">
+      Administrar parámetros institucionales, incluido el débito parcial
+    </Link>}
+    {usaSubproducto && productos.isSuccess && !productos.data.some(p => p.tipoProducto === 'Credito' && p.subproductos.some(s => s.estadoCatalogo !== 'Retirado'))
+      && <Aviso>No hay modelos comerciales de crédito disponibles.</Aviso>}
     {usaSubproducto && productos.isError && <Aviso tono="error">{toApiError(productos.error).message}</Aviso>}
     {usaSubproducto && productos.isPending && <Cargando texto="Cargando modelos comerciales…" />}
     {!usaSubproducto && clase !== 'politica' && tipos.isError && <Aviso tono="error">{toApiError(tipos.error).message}</Aviso>}

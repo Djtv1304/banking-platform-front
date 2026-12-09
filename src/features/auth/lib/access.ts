@@ -33,8 +33,11 @@ export const TARJETAS_ROLES = {
   consultar: ['ASESOR', 'SUPERVISOR', 'ADMIN'],
 } as const
 
-/** El frontend de creditos sigue en preparacion; el backend disponible simula. */
+/** Roles de entrada; cada operación conserva sus controles en el servidor. */
 export const CREDITOS_ROLES = {
+  modulo: ['ASESOR', 'ADMIN', 'APROBADOR_CREDITO', 'SUPERVISOR', 'CAJERO', 'CONTADOR', 'AUDITOR'],
+  revision: ['APROBADOR_CREDITO'],
+  desembolso: ['SUPERVISOR'],
   consultar: ['ASESOR', 'ADMIN'],
   pagarCuota: ['CAJERO'],
   validarEvidencia: ['SUPERVISOR'],

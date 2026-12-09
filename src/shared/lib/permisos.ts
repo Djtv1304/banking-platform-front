@@ -26,6 +26,7 @@ const ESCRITURAS = {
   cuentasCupos: { roles: ['ASESOR', 'SUPERVISOR', 'ADMIN'] },
   creditosCobrar: { permiso: 'cre-pago' },
   creditosRefinanciar: { permiso: 'cre-refinanciar' },
+  creditosDesembolsar: { permiso: 'cre-desembolsar' },
   creditosValidarEvidencia: { permiso: 'cre-documento:validar' },
   tarjetasEmitir: { roles: ['ASESOR', 'ADMIN'] },
   tarjetasEstado: { roles: ['ASESOR', 'SUPERVISOR', 'ADMIN'] },

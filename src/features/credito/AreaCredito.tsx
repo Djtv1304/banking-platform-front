@@ -1,0 +1,75 @@
+import { Link } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
+import { FileSpreadsheet } from 'lucide-react'
+import { listarReportes } from '@/features/reportes/api/reportes.api'
+import { hasAnyRole, hasPermission, useAuthStore, usePermisos } from '@/features/auth'
+import { BandejaRevisionCredito } from '@/features/credito/BandejaRevisionCredito'
+import { DesembolsoCredito } from '@/features/credito/DesembolsoCredito'
+import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
+
+const descripciones: Record<string, string> = {
+  '/creditos/simulador': 'Compara condiciones y revisa la tabla de amortización.',
+  '/creditos/solicitudes': 'Busca al cliente y abre sus solicitudes.',
+  '/creditos/aprobaciones': 'Revisa las solicitudes asignadas a tu nivel y agencia.',
+  '/creditos/desembolsos': 'Abre el flujo autorizado de desembolso.',
+  '/creditos/seguimiento': 'Consulta cuotas, expediente, mora y liquidación.',
+  '/creditos/cobros': 'Consulta el crédito y registra un pago autorizado.',
+  '/creditos/evidencias': 'Revisa los documentos y requisitos para desembolso.',
+  '/creditos/refinanciaciones': 'Compara el plan vigente con una revisión de las condiciones.',
+  '/creditos/configuracion': 'Consulta las reglas y su vigencia.',
+  '/reportes/CRE-01': 'Consulta la cartera conciliada por fecha, agencia y estado.'
+}
+
+export function ResumenCredito() {
+  const usuario = useAuthStore(estado => estado.user)
+  const permisos = usePermisos()
+  const reportes = useQuery({
+    queryKey: ['reportes', 'catalogo'],
+    queryFn: ({ signal }) => listarReportes(signal),
+    enabled: hasAnyRole(usuario?.roles ?? [], ['ASESOR', 'ADMIN', 'CONTADOR', 'AUDITOR']),
+  })
+  const cartera = reportes.data?.find(reporte => reporte.codigo === 'CRE-01')
+  const acciones = CREDITOS_NAVEGACION.filter(({ to, roles, permiso }) =>
+    to !== '/creditos' && hasAnyRole(usuario?.roles ?? [], roles)
+    && (!permiso || hasPermission(permisos, permiso)),
+  )
+  if (cartera) acciones.push({
+    to: '/reportes/CRE-01', label: cartera.nombre, Icon: FileSpreadsheet,
+    roles: [],
+  })
+  return <section className="mx-auto grid max-w-5xl gap-6" aria-labelledby="resumen-creditos">
+    <header>
+      <h1 id="resumen-creditos" className="text-3xl font-bold text-heading">Resumen de créditos</h1>
+      <p className="mt-2 text-muted-foreground">Selecciona la operación que necesitas realizar.</p>
+    </header>
+    {acciones.length === 0
+      ? <p>No hay operaciones de crédito disponibles con tus permisos actuales.</p>
+      : <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {acciones.map(({ to, label, Icon }) => <li key={to}>
+          <Link to={to} className="flex h-full items-start gap-3 rounded-xl border border-border bg-card p-4 hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2">
+            <Icon aria-hidden="true" className="mt-1 size-5 shrink-0 text-link" />
+            <span><span className="block font-semibold text-heading">{label}</span>
+              <span className="mt-1 block text-sm text-muted-foreground">{descripciones[to]}</span>
+            </span>
+          </Link>
+        </li>)}
+      </ul>}
+  </section>
+}
+
+export function AprobacionesCredito() {
+  const agencia = useAuthStore(estado => estado.user?.idAgencia)
+  return <div className="grid gap-4">
+    <h1 className="text-3xl font-bold text-heading">Aprobaciones de crédito</h1>
+    {agencia ? <BandejaRevisionCredito key={agencia} agencia={agencia} />
+      : <p role="status">Selecciona una agencia operativa para revisar solicitudes.</p>}
+  </div>
+}
+
+export function DesembolsosCredito() {
+  const agencia = useAuthStore(estado => estado.user?.idAgencia)
+  return <div className="grid gap-4">
+    <h1 className="text-3xl font-bold text-heading">Desembolsos</h1>
+    {agencia ? <DesembolsoCredito key={agencia} /> : <p role="status">Selecciona una agencia operativa para desembolsar.</p>}
+  </div>
+}
