@@ -1,6 +1,49 @@
 import { expect, test } from '@playwright/test'
 import { simularSesionCredito } from './sesion-credito'
 
+for (const modalidad of ['ReducirCuota', 'ReducirPlazo'] as const) {
+  test(`compara y confirma abono ${modalidad}`, async ({ page }) => {
+    const huellaPlan = 'a'.repeat(64)
+    const cuota = { numero: 1, vencimiento: '2027-01-09', capital: '100.00', interes: '1.00', valor: '101.00' }
+    await page.route('**/api/v1/**', async route => {
+      const url = new URL(route.request().url())
+      if (url.pathname.endsWith('/pagos/abono/previsualizacion')) {
+        expect(url.searchParams.get('modalidad')).toBe(modalidad)
+        return route.fulfill({ json: {
+          huellaPlan, versionAnterior: 2, fechaCorte: '2026-12-09',
+          anterior: [cuota], nuevo: [{ ...cuota, capital: '80.00', valor: '81.00' }],
+        } })
+      }
+      if (url.pathname.endsWith('/pagos') && route.request().method() === 'POST') {
+        expect(route.request().postDataJSON()).toEqual({
+          idCuentaOrigen: 9, monto: '20.00', tipo: 'AbonoCapital', modalidad, huellaPlan,
+        })
+        expect(route.request().headers()['idempotency-key']).toMatch(/^[a-f0-9]{24}$/)
+        return route.fulfill({ status: 201, json: {
+          idCredito: 7, idTransaccion: 21, versionPlan: 3, numeroComprobante: 'ABO-QA',
+          estado: 'Completada', monto: '20.00', repetida: false, aplicaciones: [], creditoCancelado: false,
+        } })
+      }
+      return route.fulfill({ status: 404 })
+    })
+    await simularSesionCredito(page, {
+      idUsuario: 'user_cajero_qa', nombre: 'Cajero QA', email: 'cajero@example.invalid',
+      roles: ['CAJERO'], permisos: ['cre-pago'],
+    }, { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true })
+    await page.goto('/creditos/cobros')
+    await page.getByLabel(/^Identificador de cr/).fill('7')
+    await page.getByLabel(/^Cuenta de d/).fill('9')
+    await page.getByLabel('Monto USD').fill('20.00')
+    await page.getByLabel('Modalidad de abono a capital').selectOption(modalidad)
+    await page.getByRole('button', { name: 'Comparar planes del abono' }).click()
+    await expect(page.getByRole('table', { name: 'Plan vigente v2' })).toContainText('101.00')
+    await expect(page.getByRole('table', { name: 'Plan propuesto' })).toContainText('81.00')
+    await page.getByRole('button', { name: 'Confirmar abono a capital' }).click()
+    await expect(page.getByRole('status')).toContainText('ABO-QA')
+    await expect(page.getByRole('status')).toContainText('Versión del plan')
+  })
+}
+
 test('previsualiza el reparto y reintenta el débito con la misma clave', async ({ page }) => {
   const claves: string[] = []
   let cancelaciones = 0
