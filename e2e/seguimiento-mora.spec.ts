@@ -12,7 +12,12 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         montoOriginal: '100.00', capitalPendiente: '80.00', tasaNominalAnual: '0.12',
         estado: 'Vigente', estadoCartera: 'PorVencer', condicion: 'NUEVA',
         fechaDesembolso: '2026-11-01', fechaCancelacion: null,
-        cuotas: [], pagos: [], historial: [
+        cuotas: [{
+          idCuota: 3, numero: 2, vencimiento: '2026-12-07', estado: 'PARCIAL',
+          capital: '115.00', capitalAbonado: '70.00', interes: '10.00', interesPagado: '10.00',
+          seguros: '0.00', segurosPagados: '0.00', impuestos: '0.00', impuestosPagados: '0.00',
+          importeOriginal: '125.00', totalAbonado: '80.00', importePendiente: '45.00',
+        }], pagos: [], historial: [
           { tipo: 'APROBAR', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'decision:19',
             usuarioId: 42, nivel: 2, motivo: 'Evaluación aprobada' },
           { tipo: 'CAMBIO_ESTADO_SOLICITUD', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'estado-solicitud:42',
@@ -69,6 +74,11 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await page.goto('/creditos/seguimiento')
   await page.getByLabel('Identificador de crédito').fill('7')
   await page.getByRole('button', { name: 'Consultar' }).click()
+
+  const cuota = page.getByRole('table', { name: 'Plan de cuotas y valores pagados' }).getByRole('row').nth(1)
+  for (const dato of ['PARCIAL', '125.00', '80.00', '45.00']) {
+    await expect(cuota.getByRole('cell', { name: dato, exact: true })).toBeVisible()
+  }
 
   const tabla = page.getByRole('table', { name: 'Historial de mora calculada' })
   await expect(tabla).toBeVisible()

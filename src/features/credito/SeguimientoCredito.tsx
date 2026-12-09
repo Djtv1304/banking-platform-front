@@ -32,6 +32,7 @@ type Cuota = {
   idCuota: number; numero: number; vencimiento: string; capital: string; capitalAbonado: string
   interes: string; interesPagado: string; seguros: string; segurosPagados: string
   impuestos: string; impuestosPagados: string; estado: string
+  importeOriginal?: string; totalAbonado?: string; importePendiente?: string
 }
 type Pago = { idTransaccion: number; fechaPago: string; monto: string; estado: string }
 type Evento = {
@@ -137,10 +138,14 @@ export function SeguimientoCredito() {
           <p>Interés ordinario devengado del período vigente: USD {liquidacion.data.interesOrdinarioNoVencido}</p>
         </>}
       </div>}
-      <TablaCredito caption="Plan de cuotas y valores pagados" columns={['Cuota', 'Vence', 'Estado', 'Capital', 'Interés', 'Seguro', 'Impuestos']} rows={consultas.data.seguimiento.cuotas.map(c => ({
+      <TablaCredito caption="Plan de cuotas y valores pagados" columns={['Cuota', 'Vence', 'Estado', 'Importe de cuota', 'Abonado', 'Pendiente', 'Capital', 'Interés', 'Seguro', 'Impuestos']} rows={consultas.data.seguimiento.cuotas.map(c => ({
         id: c.idCuota,
         header: c.numero,
-        cells: [c.vencimiento, c.estado, `${c.capital} / ${c.capitalAbonado}`, `${c.interes} / ${c.interesPagado}`, `${c.seguros} / ${c.segurosPagados}`, `${c.impuestos} / ${c.impuestosPagados}`],
+        cells: [
+          c.vencimiento, c.estado,
+          c.importeOriginal ?? '—', c.totalAbonado ?? '—', c.importePendiente ?? '—',
+          `${c.capital} / ${c.capitalAbonado}`, `${c.interes} / ${c.interesPagado}`, `${c.seguros} / ${c.segurosPagados}`, `${c.impuestos} / ${c.impuestosPagados}`,
+        ],
       }))} />
       <TablaCredito caption="Pagos y reversos" columns={['Transacción', 'Fecha', 'Monto', 'Estado']} rows={consultas.data.seguimiento.pagos.map(p => ({
         id: p.idTransaccion,
