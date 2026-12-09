@@ -8,14 +8,14 @@ import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
 import { Button, ErrorApi } from '@/shared/ui'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
-import { agregarAutorizado, anularApertura, consultarAutorizados, consultarEventosCuenta, finalizarAutorizado, type RolAutorizado } from '@/features/cuenta/api/apertura.api'
+import { agregarAutorizado, anularApertura, consultarEventosCuenta, finalizarAutorizado, type RolAutorizado } from '@/features/cuenta/api/apertura.api'
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
 import { CambiarEstadoCuenta } from '@/features/cuenta/components/CambiarEstadoCuenta'
 import { CertificadosCuenta } from '@/features/cuenta/components/CertificadosCuenta'
 import { CambioSubproductoDialog } from '@/features/cuenta/components/CambioSubproductoDialog'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
-import { useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
+import { useAutorizadosCuenta, useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
 import { puedeVerEstadoCuenta } from '@/features/cuenta/lib/permisos'
@@ -199,10 +199,7 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
   const [porFinalizar, setPorFinalizar] = useState<number | null>(null)
   const cache = useQueryClient()
   const clave = ['cuentas', 'autorizados', idCuenta]
-  const autorizados = useQuery({
-    queryKey: clave,
-    queryFn: () => consultarAutorizados(idCuenta),
-  })
+  const autorizados = useAutorizadosCuenta(idCuenta)
   const alta = useMutation({
     mutationFn: (idCliente: number) => agregarAutorizado(idCuenta, idCliente, rol),
     onSuccess: async () => {

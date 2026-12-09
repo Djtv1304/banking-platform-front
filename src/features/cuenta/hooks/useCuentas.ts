@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
 import { useAgencias, useProductos } from '@/features/catalogos'
+import { consultarAutorizados } from '@/features/cuenta/api/apertura.api'
 import { buscarCuentas, buscarIdCliente, getCuenta, getSaldoCuenta } from '@/features/cuenta/api/cuentas.api'
 import { etiquetaAgencia } from '@/features/cuenta/lib/formato'
 
@@ -49,6 +50,15 @@ export const useSaldoCuenta = (idCuenta: number | null) =>
     enabled: idCuenta !== null,
     retry: reintentar,
     staleTime: 0,
+  })
+
+/** E6-01 · Titulares adicionales y firmantes de la cuenta; caja los usa para saber quién puede retirar */
+export const useAutorizadosCuenta = (idCuenta: number | null) =>
+  useQuery({
+    queryKey: ['cuentas', 'autorizados', idCuenta],
+    queryFn: () => consultarAutorizados(idCuenta as number),
+    enabled: idCuenta !== null,
+    retry: reintentar,
   })
 
 /** Nombres legibles del producto y la agencia de una cuenta, a partir de los catálogos */
