@@ -51,6 +51,7 @@ type Seguimiento = {
   idAgencia: string; montoOriginal: string; capitalPendiente: string; tasaNominalAnual: string
   estado: string; estadoCartera: string; condicion: string; fechaDesembolso: string
   debitoAutomatico?: boolean
+  calificacionCorte?: { anio: number; mes: number; categoria: string; provision: string } | null
   fechaCancelacion: string | null; cuotas: Cuota[]; pagos: Pago[]; historial: Evento[]
 }
 type Liquidacion = {
@@ -119,6 +120,12 @@ export function SeguimientoCredito() {
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <dt>Estado</dt><dd>{consultas.data.seguimiento.estado}</dd>
           <dt>Capital pendiente actual</dt><dd>USD {consultas.data.seguimiento.capitalPendiente}</dd>
+          {consultas.data.seguimiento.calificacionCorte && <>
+            <dt>Calificaci?n al ?ltimo corte</dt>
+            <dd>{consultas.data.seguimiento.calificacionCorte.categoria}</dd>
+            <dt>Provisi?n contabilizada</dt>
+            <dd>USD {consultas.data.seguimiento.calificacionCorte.provision}</dd>
+          </>}
           {consultas.data.seguimiento.debitoAutomatico !== undefined && <>
             <dt>D?bito autom?tico</dt>
             <dd>{consultas.data.seguimiento.debitoAutomatico ? 'Autorizado' : 'Sin autorizaci?n'}</dd>
