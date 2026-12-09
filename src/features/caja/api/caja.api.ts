@@ -20,6 +20,7 @@ import {
   abrirJornadaSchema,
   autorizadorDotacionSchema,
   autorizarCuadreSchema,
+  borradorConteoSchema,
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
@@ -39,6 +40,7 @@ import {
   solicitudDotacionSchema,
   type AbrirJornada,
   type Conteo,
+  type PiezaDotacion,
   type SolicitarDevolucion,
   type SolicitarDotacion,
   type SolicitudDevolucion,
@@ -241,10 +243,29 @@ export async function generarCuadre(idJornada: number) {
   return confirmada(cuadreSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cuadre(idJornada), body), 'No pudimos confirmar el inicio del cuadre.')
 }
 
-/** CAJ-16 · Guarda el efectivo contado; el back recalcula los totales y la diferencia */
-export async function registrarConteo(idJornada: number, conteo: Conteo) {
+/** CAJ-16 · Guarda en el back el conteo por denominación, que la devolución y el cierre comparan después */
+export async function guardarBorradorConteo(idJornada: number, desglose: readonly PiezaDotacion[]) {
+  const body = borradorConteoSchema.parse({ desglose })
+  await apiClient.put<unknown>(CAJA_ENDPOINTS.borradorConteo(idJornada), body)
+}
+
+/**
+ * CAJ-16 · Guarda el efectivo contado; el back recalcula los totales y la diferencia. Si la jornada lleva
+ * inventario por denominación (E7-08) y pide el desglose, se guarda el borrador y se registra de nuevo.
+ * El borrador no se envía siempre porque el back no deja cambiarlo después del primer conteo, y un
+ * recuento con otro total quedaría bloqueado.
+ */
+export async function registrarConteo(idJornada: number, conteo: Conteo, desglose: readonly PiezaDotacion[] = []) {
   const body = conteoSchema.parse(conteo)
-  return confirmada(cuadreSchema, await apiClient.put<unknown>(CAJA_ENDPOINTS.conteo(idJornada), body), 'No pudimos confirmar el conteo.')
+  const enviar = async () =>
+    confirmada(cuadreSchema, await apiClient.put<unknown>(CAJA_ENDPOINTS.conteo(idJornada), body), 'No pudimos confirmar el conteo.')
+  try {
+    return await enviar()
+  } catch (error) {
+    if (desglose.length === 0 || toApiError(error).code !== 'DESGLOSE_REQUERIDO') throw error
+    await guardarBorradorConteo(idJornada, desglose)
+    return enviar()
+  }
 }
 
 /** Devoluciones que esperan al supervisor. El back deja de listarlas cuando se confirman o se cancelan */
@@ -348,6 +369,14 @@ const MENSAJES_CODIGO: Record<string, string> = {
   DEVOLUCIONES_PENDIENTES: 'Un supervisor todavía debe confirmar que recibió tu efectivo.',
   EFECTIVO_NO_DEVUELTO: 'Todavía no consta que la bóveda recibió el efectivo que contaste.',
   CUADRE_YA_DEVUELTO: 'El efectivo que contaste ya está en la bóveda y el conteo no admite cambios.',
+  // Inventario por denominación de la jornada (E7-08)
+  DESGLOSE_REQUERIDO: 'Falta el detalle de billetes y monedas. Revisa las cantidades y vuelve a intentarlo.',
+  PIEZAS_INSUFICIENTES: 'Tu ventanilla no tiene esos billetes y monedas. Revisa las cantidades.',
+  DEVOLUCION_NO_COINCIDE_CON_CONTEO: 'Devuelve exactamente los billetes y monedas de tu conteo.',
+  CONTEO_NO_COINCIDE_CON_BORRADOR: 'El total no coincide con los billetes y monedas de tu primer conteo. Avisa a tu supervisor.',
+  BORRADOR_CONTEO_NO_EDITABLE: 'Tu conteo ya se registró y no admite cambios. Actualiza la pantalla.',
+  INVENTARIO_NO_CONCILIADO: 'Los billetes y monedas de tu jornada no coinciden con sus movimientos. Avisa a tu supervisor.',
+  DOTACION_SIN_DESGLOSE: 'La dotación no tiene el detalle de billetes y monedas. Avisa a tu supervisor.',
   JORNADA_CANCELADA: 'Tu jornada fue cancelada. Actualiza la pantalla.',
   JORNADA_YA_CERRADA: 'Tu jornada ya está cerrada. Actualiza la pantalla.',
   LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
