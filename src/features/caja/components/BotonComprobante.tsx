@@ -1,0 +1,43 @@
+import { useState } from 'react'
+
+import { mensajeErrorCaja, obtenerComprobante } from '@/features/caja/api/caja.api'
+import { mostrarPdf } from '@/features/caja/lib/comprobante'
+import { Button } from '@/shared/ui'
+
+/** E7-07 · Abre el comprobante en otra pestaña para imprimirlo; desde la segunda vez es una reimpresión */
+export function BotonComprobante({
+  idTransaccion, texto = 'Imprimir comprobante', etiqueta, compacto = false,
+}: {
+  idTransaccion: number
+  texto?: string
+  compacto?: boolean
+  /** Nombre accesible cuando el texto solo no basta (una fila de una tabla) */
+  etiqueta?: string
+}) {
+  const [abriendo, setAbriendo] = useState(false)
+  const [error, setError] = useState<string>()
+
+  async function imprimir() {
+    if (abriendo) return
+    const pestana = window.open('', '_blank')
+    setAbriendo(true)
+    setError(undefined)
+    try {
+      mostrarPdf(await obtenerComprobante(idTransaccion), pestana, `comprobante-${idTransaccion}.pdf`)
+    } catch (e) {
+      pestana?.close()
+      setError(mensajeErrorCaja(e, 'imprimir comprobantes'))
+    } finally {
+      setAbriendo(false)
+    }
+  }
+
+  return (
+    <div className="grid justify-items-start gap-1">
+      <Button type="button" variant="outline" size={compacto ? 'sm' : 'default'} onClick={() => void imprimir()} disabled={abriendo} aria-label={etiqueta}>
+        {abriendo ? 'Abriendo…' : texto}
+      </Button>
+      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
