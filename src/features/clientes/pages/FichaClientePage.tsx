@@ -5,6 +5,7 @@ import { DocumentosCliente } from '@/features/clientes/components/DocumentosClie
 import { useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Tabs } from 'radix-ui'
+import { CarteraCliente } from '@/features/credito/CarteraCliente'
 import { ArrowLeft, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
 
 import { ApiError } from '@/shared/api'
@@ -137,6 +138,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   // Mismos roles que GET /clientes/{id}/habilitacion: el cajero no la consulta (ficha reducida).
   const verHabilitacion = (roles ?? []).some((rol) => ROLES_HABILITACION.includes(rol.trim().toUpperCase()))
   const verBuro = (roles ?? []).some((rol) => ROLES_BURO.includes(rol.trim().toUpperCase()))
+  const verCartera = (roles ?? []).some(rol => ['AUDITOR', 'CONTADOR', 'ADMIN'].includes(rol))
   const agencias = useAgencias()
   const agencia = agencias.data.find((item) => item.idAgencia === cliente.idAgenciaRegistro)
   const id = cliente.idCliente
@@ -161,6 +163,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     { id: 'ficha-contacto', titulo: t('Contacto') },
     ...(verBuro ? [{ id: 'ficha-buro', titulo: t('Buró de crédito') }] : []),
     ...(verBuro ? [{ id: 'ficha-solicitudes', titulo: t('Solicitudes de crédito') }] : []),
+    ...(verCartera ? [{ id: 'ficha-cartera', titulo: 'Créditos y garantías' }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
     ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: t('Archivos') }] : []),
@@ -301,6 +304,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           <IndicadorHabilitacion idCliente={id} />
         </Seccion>
       )}
+        {verCartera && <Tabs.Content value="ficha-cartera" className="p-4">
+          <CarteraCliente idCliente={id} />
+        </Tabs.Content>}
       </Tabs.Root>
     </div>
   )
