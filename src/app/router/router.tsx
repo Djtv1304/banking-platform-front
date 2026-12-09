@@ -20,7 +20,7 @@ import {
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
 import { TRANSACCIONES_ROLES, TransaccionesPage } from '@/features/transacciones'
-import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, RetiroPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, FinDeDiaPage, RetiroPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -264,6 +264,11 @@ export const router = createBrowserRouter([
             // E7-09 · El supervisor autoriza diferencias y confirma el efectivo que devuelven los cajeros
             element: <RequireRoles allowed={CAJA_ROLES.confirmarCierre} />,
             children: [{ path: '/caja/cierres', element: <CierresPorConfirmarPage /> }],
+          },
+          {
+            // E7-12 · Qué le falta a la agencia para cerrar el día (solo consulta)
+            element: <RequireRoles allowed={CAJA_ROLES.finDeDia} />,
+            children: [{ path: '/caja/fin-de-dia', element: <FinDeDiaPage /> }],
           },
           {
             // E7-12 · Búsqueda de transacciones: el SUPERVISOR ve su agencia; AUDITOR, CONTADOR y ADMIN, las que tengan
