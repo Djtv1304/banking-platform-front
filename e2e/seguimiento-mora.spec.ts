@@ -47,7 +47,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         { ...base, idTransaccion: '9007199254740994', idTransaccionOriginal: '9007199254740993',
           tipo: 'REVERSO_PAGO', auditoria: [{
             idEvento: '5ca48a28-7e8c-4629-83c5-909b15a18eef',
-            fechaUtc: '2026-12-07T14:00:00Z', traceId: 'traza-qa', motivo: 'Reverso QA',
+            fechaUtc: '2026-12-07T14:00:00Z', traceId: 'traza-qa', motivo: 'Reverso QA', nivel: 3,
           }] },
       ] })
     }
@@ -90,6 +90,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(operaciones).toContainText('Sin evidencia vinculada')
   await expect(operaciones).toContainText('Trace ID traza-qa')
   await expect(operaciones).toContainText('Reverso QA')
+  await expect(operaciones).toContainText('Nivel 3')
   const expediente = page.getByRole('region', { name: 'Expediente del crédito' })
   await expect(expediente.getByRole('button', { name: 'Descargar versión 1' })).toBeVisible()
   await expect(expediente).toContainText('Garante QA')

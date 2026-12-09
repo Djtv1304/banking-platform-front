@@ -20,6 +20,9 @@ type Operacion = {
     usuarioId: number | null
     idAgencia: string | null
     rolesWorkOs: string | null
+    nivel?: number | null
+    principal?: string | null
+    solca?: string | null
     motivo: string | null
     fechaUtc: string
   }[]
@@ -178,6 +181,9 @@ export function SeguimientoCredito() {
                     <p>Evento {evento.idEvento} · <time dateTime={evento.fechaUtc}>{evento.fechaUtc}</time></p>
                     {evento.traceId && <p>Trace ID {evento.traceId}</p>}
                     {evento.rolesWorkOs && <p>Roles registrados: {evento.rolesWorkOs}</p>}
+                    {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
+                    {evento.principal != null && <p>Principal USD {evento.principal}</p>}
+                    {evento.solca != null && <p>SOLCA USD {evento.solca}</p>}
                     {evento.motivo && <p>{evento.motivo}</p>}
                   </li>
                 ))}</ul>}
@@ -196,7 +202,12 @@ export function SeguimientoCredito() {
             {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:') || evento.referencia?.startsWith('estado-solicitud:')) && (
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
-                  <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` · Trace ID ${evidencia.traceId}`}</li>
+                  <li key={evidencia.idEvento}>
+                    <p>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</p>
+                    {evidencia.idAgencia && <p>Agencia {evidencia.idAgencia}</p>}
+                    {evidencia.nivel != null && evidencia.nivel !== evento.nivel && <p>Nivel {evidencia.nivel}</p>}
+                    {evidencia.principal != null && <p>Monto USD {evidencia.principal}</p>}
+                  </li>
                 ))}</ul>
                 : <p>Sin evidencia vinculada en la bitácora.</p>
             )}
