@@ -4,6 +4,7 @@ import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
 import { CancelacionEfectivo } from '@/features/credito/CancelacionEfectivo'
+import { useAuthStore } from '@/features/auth'
 
 type Aplicacion = {
   idCuota: number
@@ -72,6 +73,7 @@ function PlanAbono({ nombre, cuotas }: { nombre: string; cuotas: CuotaPlan[] }) 
 
 export function PagosCredito() {
   const [efectivo, setEfectivo] = useState(false)
+  const puedeCobrarEfectivo = useAuthStore(s => s.user?.permisos.includes('caj-deposito') ?? false)
   const ultimaPeticion = useRef<{ firma: string; clave: string } | undefined>(undefined)
   const vista = useMutation({
     mutationFn: async (entrada: EntradaPago) => {
@@ -153,6 +155,7 @@ export function PagosCredito() {
       const credito = String(datos.get('credito') ?? '')
       const cuenta = String(datos.get('cuenta') ?? '')
       const operacion = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+      setEfectivo(false)
       if (operacion === 'historial') {
         if (/^[1-9][0-9]{0,18}$/.test(credito)) historial.mutate(credito)
         return
@@ -252,7 +255,11 @@ export function PagosCredito() {
     {vista.data && <div className="grid gap-3 rounded-lg border p-4">
       <p>Total exigible al <time dateTime={vista.data.fechaContable}>{vista.data.fechaContable}</time> · USD {vista.data.totalExigible}</p>
       <DistribucionPago aplicaciones={vista.data.aplicaciones} />
-      <Button type="button" disabled={pago.isPending} onClick={() => vista.data && pago.mutate(vista.data.entrada)}>
+      {!efectivo && puedeCobrarEfectivo && <Button type="button" disabled={pago.isPending}
+        onClick={() => setEfectivo(true)}>Pagar cuota en efectivo</Button>}
+      {efectivo && puedeCobrarEfectivo && <CancelacionEfectivo cuota credito={vista.data.entrada.credito}
+        cuenta={vista.data.entrada.cuenta} monto={vista.data.entrada.monto} />}
+      <Button type="button" hidden={efectivo} disabled={pago.isPending} onClick={() => vista.data && pago.mutate(vista.data.entrada)}>
         {pago.isPending ? 'Procesando…' : 'Confirmar débito'}
       </Button>
     </div>}
