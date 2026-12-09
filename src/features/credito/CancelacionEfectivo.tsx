@@ -20,8 +20,8 @@ interface ReciboEfectivo {
   creditoCancelado: boolean
 }
 
-export function CancelacionEfectivo({ credito, cuenta, monto }: {
-  credito: string; cuenta: string; monto: string
+export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
+  credito: string; cuenta: string; monto: string; cuota?: boolean
 }) {
   const [revision, setRevision] = useState<Revision>()
   const cache = useQueryClient()
@@ -31,9 +31,11 @@ export function CancelacionEfectivo({ credito, cuenta, monto }: {
     mutationFn: async ({ idJornada, datos }: { idJornada: number; datos: Revision }) => {
       const { deposito, clave } = datos
       const { data } = await apiClient.post<ReciboEfectivo>(
-        `/api/v1/creditos/${encodeURIComponent(credito)}/pagos/cancelacion/efectivo`,
+        cuota ? `/api/v1/caja/jornadas/${idJornada}/pagos-credito`
+          : `/api/v1/creditos/${encodeURIComponent(credito)}/pagos/cancelacion/efectivo`,
         {
-          idJornada, idCuentaOrigen: deposito.idCuenta, monto, desglose: deposito.desglose,
+          ...(cuota ? { idCredito: credito } : { idJornada }),
+          idCuentaOrigen: deposito.idCuenta, monto, desglose: deposito.desglose,
           depositante: deposito.depositante, declaracionOrigenFondos: deposito.declaracionOrigenFondos,
         },
         { headers: { 'Idempotency-Key': clave } },
@@ -48,7 +50,7 @@ export function CancelacionEfectivo({ credito, cuenta, monto }: {
   })
 
   if (cancelacion.data) return <div role="status">
-    {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Cancelación registrada. Consulte el estado actual del crédito.'}
+    {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Pago registrado.'}
     {' '}Comprobante {cancelacion.data.numeroComprobante}.
     Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
   </div>
@@ -59,7 +61,7 @@ export function CancelacionEfectivo({ credito, cuenta, monto }: {
   if (!idJornada || !cuentaVigente) return <p role="alert">Se requiere una jornada abierta y una cuenta vigente.</p>
   const errorRevision = revision && (
     Math.round(revision.deposito.monto * 100) !== Math.round(Number(monto) * 100)
-      ? 'El efectivo debe coincidir con la liquidación.'
+      ? cuota ? 'El efectivo debe coincidir con el monto del pago.' : 'El efectivo debe coincidir con la liquidación.'
       : revision.previsto.comision || revision.previsto.requiereAutorizacion
         ? 'El depósito requiere revisión por comisión o autorización monetaria.'
         : ''
@@ -69,11 +71,13 @@ export function CancelacionEfectivo({ credito, cuenta, monto }: {
   }} />
 
   return <div className="grid gap-2">
-    <p>Efectivo recibido USD {revision.deposito.monto}. Liquidación USD {monto}.</p>
+    <p>Efectivo recibido USD {revision.deposito.monto}. {cuota ? 'Pago' : 'Liquidación'} USD {monto}.</p>
     {errorRevision && <p role="alert">{errorRevision}</p>}
     {cancelacion.isError && <p role="alert">{toApiError(cancelacion.error).message}</p>}
     <Button type="button" disabled={cancelacion.isPending || !!errorRevision}
-      onClick={() => cancelacion.mutate({ idJornada, datos: revision })}>Confirmar cancelación en efectivo</Button>
+      onClick={() => cancelacion.mutate({ idJornada, datos: revision })}>
+      {cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo'}
+    </Button>
     <Button type="button" disabled={cancelacion.isPending}
       onClick={() => { setRevision(undefined); cancelacion.reset() }}>Revisar efectivo</Button>
   </div>

@@ -57,7 +57,7 @@ for (const modalidad of ['ReducirCuota', 'ReducirPlazo'] as const) {
   })
 }
 
-test('reutiliza el desglose de caja para cancelar en efectivo', async ({ page }) => {
+for (const cuota of [false, true]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo`, async ({ page }) => {
   await page.route('**/api/v1/**', async route => {
     switch (new URL(route.request().url()).pathname) {
       case '/api/v1/creditos/7/pagos/cancelacion/previsualizacion':
@@ -66,6 +66,8 @@ test('reutiliza el desglose de caja para cancelar en efectivo', async ({ page })
           interesVencido: '0.00', interesOrdinarioNoVencido: '0.00', moraPendiente: '0.00',
           segurosVencidos: '0.00', impuestosVencidos: '0.00',
         } })
+      case '/api/v1/creditos/7/pagos/previsualizacion':
+        return route.fulfill({ json: { fechaContable: '2026-12-09', totalExigible: '100.00', aplicaciones: [] } })
       case '/api/v1/caja/jornadas/actual':
         return route.fulfill({ json: {
           idJornadaCaja: 55, idUsuario: 4, idCajaFisica: 2, idAgencia: '001',
@@ -82,12 +84,14 @@ test('reutiliza el desglose de caja para cancelar en efectivo', async ({ page })
       case '/api/v1/caja/jornadas/55/operaciones/prevalidacion':
         return route.fulfill({ json: { tipo: 'Deposito', monto: 100, total: 100, comision: 0, requiereAutorizacion: false, activaCuenta: false } })
       case '/api/v1/creditos/7/pagos/cancelacion/efectivo':
+      case '/api/v1/caja/jornadas/55/pagos-credito':
         expect(route.request().postDataJSON()).toEqual({
-          idJornada: 55, idCuentaOrigen: 9, monto: '100.00', desglose: [{ idDenominacion: 2, cantidad: 10 }],
+          ...(cuota ? { idCredito: '7' } : { idJornada: 55 }),
+          idCuentaOrigen: 9, monto: '100.00', desglose: [{ idDenominacion: 2, cantidad: 10 }],
           depositante: { rol: 'Titular', idCliente: 8 }, declaracionOrigenFondos: 'Ingreso sintético de QA',
         })
         return route.fulfill({ status: 201, json: {
-          idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado: true,
+          idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado: !cuota,
         } })
       default:
         return route.fulfill({ status: 404 })
@@ -95,18 +99,23 @@ test('reutiliza el desglose de caja para cancelar en efectivo', async ({ page })
   })
   await simularSesionCredito(page, {
     idUsuario: 'user_cajero_qa', nombre: 'Cajero QA', email: 'cajero@example.invalid',
-    roles: ['CAJERO'], permisos: ['cre-pago'],
+    roles: ['CAJERO'], permisos: ['cre-pago', 'caj-deposito'],
   }, { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true })
   await page.goto('/creditos/cobros')
   await page.getByLabel(/^Identificador de cr/).fill('7')
   await page.getByLabel(/^Cuenta de d/).fill('9')
-  await page.getByRole('button', { name: /Consultar cancelaci/ }).click()
-  await page.getByRole('button', { name: 'Pagar en efectivo en ventanilla' }).click()
+  if (cuota) {
+    await page.getByLabel('Monto USD').fill('100.00')
+    await page.getByRole('button', { name: 'Previsualizar pago' }).click()
+  } else {
+    await page.getByRole('button', { name: /Consultar cancelaci/ }).click()
+  }
+  await page.getByRole('button', { name: cuota ? 'Pagar cuota en efectivo' : 'Pagar en efectivo en ventanilla' }).click()
   await page.getByLabel(/^Monto del dep/).fill('100')
   await page.locator('#cantidad-d2').fill('10')
   await page.locator('#deposito-declaracion').fill('Ingreso sintético de QA')
   await page.getByRole('button', { name: /^Revisar dep/ }).click()
-  await page.getByRole('button', { name: 'Confirmar cancelación en efectivo' }).click()
+  await page.getByRole('button', { name: cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo' }).click()
   await expect(page.getByRole('status')).toContainText('CAN-EFE')
 })
 
