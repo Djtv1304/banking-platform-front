@@ -15,6 +15,9 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         cuotas: [], pagos: [], historial: [
           { tipo: 'APROBAR', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'decision:19',
             usuarioId: 42, nivel: 2, motivo: 'Evaluación aprobada' },
+          { tipo: 'CAMBIO_ESTADO_SOLICITUD', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'estado-solicitud:42',
+            usuarioId: 42, estadoAnterior: 'REVISION_MANUAL', estadoNuevo: 'APROBADA',
+            auditoria: [{ idEvento: 'bb46f40d-d0a7-4fd9-bb61-a9364bd109de', traceId: 'traza-estado-qa' }] },
         ],
       } })
     }
@@ -33,6 +36,20 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         recargoMora: '0.03', estado: 'PENDIENTE', fechaInicioMora: '2026-12-07',
         fechaFinMora: '2026-12-07', fechaLiquidacion: null,
       }] })
+    }
+    if (url.pathname === '/api/v1/creditos/7/operaciones') {
+      const base = {
+        usuarioId: 42, idAgencia: '002', monto: '80.00',
+        fechaHora: '2026-12-07T09:00:00-05:00', fechaContable: '2026-12-07',
+      }
+      return route.fulfill({ json: [
+        { ...base, idTransaccion: '9007199254740993', idTransaccionOriginal: null, tipo: 'PAGO', auditoria: [] },
+        { ...base, idTransaccion: '9007199254740994', idTransaccionOriginal: '9007199254740993',
+          tipo: 'REVERSO_PAGO', auditoria: [{
+            idEvento: '5ca48a28-7e8c-4629-83c5-909b15a18eef',
+            fechaUtc: '2026-12-07T14:00:00Z', traceId: 'traza-qa', motivo: 'Reverso QA',
+          }] },
+      ] })
     }
     if (url.pathname === '/api/v1/creditos/7/expediente') {
       return route.fulfill({ json: {
@@ -66,6 +83,13 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
   await expect(historial).toContainText('Evaluación aprobada')
+  await expect(historial).toContainText('REVISION_MANUAL → APROBADA')
+  await expect(historial).toContainText('Trace ID traza-estado-qa')
+  const operaciones = page.getByRole('region', { name: 'Operaciones y auditoría' })
+  await expect(operaciones).toContainText('9007199254740993')
+  await expect(operaciones).toContainText('Sin evidencia vinculada')
+  await expect(operaciones).toContainText('Trace ID traza-qa')
+  await expect(operaciones).toContainText('Reverso QA')
   const expediente = page.getByRole('region', { name: 'Expediente del crédito' })
   await expect(expediente.getByRole('button', { name: 'Descargar versión 1' })).toBeVisible()
   await expect(expediente).toContainText('Garante QA')

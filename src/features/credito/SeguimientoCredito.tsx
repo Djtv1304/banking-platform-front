@@ -5,6 +5,26 @@ import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
 import { ExpedienteCredito } from '@/features/credito/ExpedienteCredito'
 
+type Operacion = {
+  idTransaccion: string
+  idTransaccionOriginal: string | null
+  tipo: string
+  usuarioId: number
+  idAgencia: string | null
+  fechaHora: string
+  fechaContable: string
+  monto: string
+  auditoria: {
+    idEvento: string
+    traceId: string | null
+    usuarioId: number | null
+    idAgencia: string | null
+    rolesWorkOs: string | null
+    motivo: string | null
+    fechaUtc: string
+  }[]
+}
+
 type Cuota = {
   idCuota: number; numero: number; vencimiento: string; capital: string; capitalAbonado: string
   interes: string; interesPagado: string; seguros: string; segurosPagados: string
@@ -12,12 +32,15 @@ type Cuota = {
 }
 type Pago = { idTransaccion: number; fechaPago: string; monto: string; estado: string }
 type Evento = {
+  auditoria?: Operacion['auditoria']
   tipo: string
   fechaUtc: string
   referencia?: string | null
   usuarioId?: number | null
   nivel?: number | null
   motivo?: string | null
+  estadoAnterior?: string | null
+  estadoNuevo?: string | null
 }
 type Seguimiento = {
   idCredito: number; numeroCredito: string; idSolicitud: number; idCliente: number
@@ -42,17 +65,33 @@ export function SeguimientoCredito() {
   const [consultado, setConsultado] = useState('')
   const [corte, setCorte] = useState(new Date().toISOString().slice(0, 10))
   const consultas = useQuery({
-    queryKey: ['creditos', 'seguimiento', consultado, corte],
-    enabled: /^[1-9][0-9]{0,18}$/.test(consultado) && /^\d{4}-\d{2}-\d{2}$/.test(corte),
+    queryKey: ['creditos', 'seguimiento', consultado],
+    enabled: /^[1-9][0-9]{0,18}$/.test(consultado),
     queryFn: async () => {
       const id = encodeURIComponent(consultado)
-      const [seguimiento, liquidacion, mora] = await Promise.all([
+      const [seguimiento, mora] = await Promise.all([
         apiClient.get<Seguimiento>(`/api/v1/creditos/${id}/seguimiento`),
-        apiClient.get<Liquidacion>(`/api/v1/creditos/${id}/liquidacion`, { params: { fechaCorte: corte } }),
         apiClient.get<PeriodoMora[]>(`/api/v1/creditos/${id}/mora`),
       ])
-      return { seguimiento: seguimiento.data, liquidacion: liquidacion.data, mora: mora.data }
+      return { seguimiento: seguimiento.data, mora: mora.data }
     },
+  })
+
+  const liquidacion = useQuery({
+    queryKey: ['creditos', 'liquidacion', consultado, corte],
+    enabled: consultas.data?.seguimiento != null && /^\d{4}-\d{2}-\d{2}$/.test(corte),
+    queryFn: async ({ signal }) => (await apiClient.get<Liquidacion>(
+      `/api/v1/creditos/${encodeURIComponent(consultado)}/liquidacion`,
+      { params: { fechaCorte: corte }, signal },
+    )).data,
+  })
+
+  const operaciones = useQuery({
+    queryKey: ['creditos', 'operaciones', consultado],
+    enabled: consultas.data?.seguimiento != null,
+    queryFn: async ({ signal }) => (await apiClient.get<Operacion[]>(
+      `/api/v1/creditos/${encodeURIComponent(consultado)}/operaciones`, { signal },
+    )).data,
   })
 
   return <section aria-labelledby="seguimiento-title" className="grid gap-4">
@@ -79,16 +118,17 @@ export function SeguimientoCredito() {
           <dt>Desembolso</dt><dd>{consultas.data.seguimiento.fechaDesembolso}</dd>
         </dl>
       </div>
-      <div className="rounded-lg border p-4">
-        <h3 className="font-semibold">Exigible vencido al {consultas.data.liquidacion.fechaCorte}</h3>
-        <p>USD {consultas.data.liquidacion.totalExigibleVencido}</p>
-        <p>Capital pendiente: USD {consultas.data.liquidacion.capitalPendiente}; principal vencido: USD {consultas.data.liquidacion.principalVencido}; interés vencido: USD {consultas.data.liquidacion.interesVencido}; seguros: USD {consultas.data.liquidacion.segurosVencidos}; impuestos: USD {consultas.data.liquidacion.impuestosVencidos}; mora: USD {consultas.data.liquidacion.moraPendiente}.</p>
-        {consultas.data.liquidacion.totalCancelacion !== undefined && <>
-          <h3 className="font-semibold">Cancelación total al {consultas.data.liquidacion.fechaCorte}</h3>
-          <p>USD {consultas.data.liquidacion.totalCancelacion}</p>
-          <p>Interés ordinario devengado del período vigente: USD {consultas.data.liquidacion.interesOrdinarioNoVencido}</p>
+      {liquidacion.isError && <p role="alert">{liquidacion.error.message}</p>}
+      {liquidacion.data && <div className="rounded-lg border p-4">
+        <h3 className="font-semibold">Exigible vencido al {liquidacion.data.fechaCorte}</h3>
+        <p>USD {liquidacion.data.totalExigibleVencido}</p>
+        <p>Capital pendiente: USD {liquidacion.data.capitalPendiente}; principal vencido: USD {liquidacion.data.principalVencido}; interés vencido: USD {liquidacion.data.interesVencido}; seguros: USD {liquidacion.data.segurosVencidos}; impuestos: USD {liquidacion.data.impuestosVencidos}; mora: USD {liquidacion.data.moraPendiente}.</p>
+        {liquidacion.data.totalCancelacion !== undefined && <>
+          <h3 className="font-semibold">Cancelación total al {liquidacion.data.fechaCorte}</h3>
+          <p>USD {liquidacion.data.totalCancelacion}</p>
+          <p>Interés ordinario devengado del período vigente: USD {liquidacion.data.interesOrdinarioNoVencido}</p>
         </>}
-      </div>
+      </div>}
       <TablaCredito caption="Plan de cuotas y valores pagados" columns={['Cuota', 'Vence', 'Estado', 'Capital', 'Interés', 'Seguro', 'Impuestos']} rows={consultas.data.seguimiento.cuotas.map(c => ({
         id: c.idCuota,
         header: c.numero,
@@ -119,6 +159,32 @@ export function SeguimientoCredito() {
             ],
           }))} />}
       </section>
+      <section aria-labelledby="operaciones-credito-title" className="grid gap-2 rounded-lg border p-4">
+        <h3 id="operaciones-credito-title" className="font-semibold">Operaciones y auditoría</h3>
+        {operaciones.isPending && <p role="status">Cargando operaciones...</p>}
+        {operaciones.isError && <p role="alert">No se pudo consultar la trazabilidad de operaciones.</p>}
+        {operaciones.data?.length === 0 && <p>No hay operaciones vinculadas al crédito.</p>}
+        <ul className="grid gap-3">
+          {operaciones.data?.map(operacion => (
+            <li key={operacion.idTransaccion} className="rounded border p-3">
+              <p>{operacion.tipo.replaceAll('_', ' ')} · Transacción {operacion.idTransaccion} · USD {operacion.monto}</p>
+              <p><time dateTime={operacion.fechaHora}>{operacion.fechaHora}</time> · Fecha contable {operacion.fechaContable}</p>
+              <p>Operador {operacion.usuarioId} · Agencia {operacion.idAgencia ?? 'Sin registro'}</p>
+              {operacion.idTransaccionOriginal && <p>Transacción original {operacion.idTransaccionOriginal}</p>}
+              {operacion.auditoria.length === 0
+                ? <p>Sin evidencia vinculada en la bitácora.</p>
+                : <ul>{operacion.auditoria.map(evento => (
+                  <li key={evento.idEvento}>
+                    <p>Evento {evento.idEvento} · <time dateTime={evento.fechaUtc}>{evento.fechaUtc}</time></p>
+                    {evento.traceId && <p>Trace ID {evento.traceId}</p>}
+                    {evento.rolesWorkOs && <p>Roles registrados: {evento.rolesWorkOs}</p>}
+                    {evento.motivo && <p>{evento.motivo}</p>}
+                  </li>
+                ))}</ul>}
+            </li>
+          ))}
+        </ul>
+      </section>
       <ul aria-label="Historial del crédito">
         {consultas.data.seguimiento.historial.map((evento, i) => (
           <li key={evento.referencia ?? `${evento.fechaUtc}-${i}`}>
@@ -126,6 +192,14 @@ export function SeguimientoCredito() {
             {evento.usuarioId != null && <p>Operador {evento.usuarioId}</p>}
             {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
             {evento.motivo && <p>{evento.motivo}</p>}
+            {evento.estadoNuevo && <p>{evento.estadoAnterior} → {evento.estadoNuevo}</p>}
+            {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:') || evento.referencia?.startsWith('estado-solicitud:')) && (
+              evento.auditoria?.length
+                ? <ul>{evento.auditoria.map(evidencia => (
+                  <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` · Trace ID ${evidencia.traceId}`}</li>
+                ))}</ul>
+                : <p>Sin evidencia vinculada en la bitácora.</p>
+            )}
           </li>
         ))}
       </ul>
