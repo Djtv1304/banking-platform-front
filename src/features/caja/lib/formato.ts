@@ -47,10 +47,22 @@ export function montoConSigno({ naturaleza, monto }: Pick<MovimientoCaja, 'natur
   return `${signo}${formatearMonto(monto)}`
 }
 
-/** Descripción del catálogo de tipos de movimiento de caja; si no está, el código tal cual */
-export function etiquetaTipoMovimiento(movimiento: Pick<MovimientoCaja, 'idTipoMovimiento' | 'codigoTipoMovimiento'>, tipos: readonly TipoMovimientoCaja[]) {
-  const tipo = tipos.find(
+type TipoDeMovimiento = Pick<MovimientoCaja, 'idTipoMovimiento' | 'codigoTipoMovimiento'>
+
+const tipoDe = (movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja[]) =>
+  tipos.find(
     (t) => t.idTipoMovimientoCaja === movimiento.idTipoMovimiento || (movimiento.codigoTipoMovimiento && t.codigo === movimiento.codigoTipoMovimiento),
   )
-  return tipo?.descripcion ?? movimiento.codigoTipoMovimiento ?? 'Movimiento'
+
+/** Descripción del catálogo de tipos de movimiento de caja; si no está, el código tal cual */
+export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja[]) {
+  return tipoDe(movimiento, tipos)?.descripcion ?? movimiento.codigoTipoMovimiento ?? 'Movimiento'
+}
+
+/** E7-07: sólo el depósito y el retiro de ventanilla tienen comprobante */
+const CON_COMPROBANTE = new Set(['DEPOSITO', 'RETIRO'])
+
+export function tieneComprobante(movimiento: TipoDeMovimiento & Pick<MovimientoCaja, 'idTransaccion'>, tipos: readonly TipoMovimientoCaja[]) {
+  const codigo = movimiento.codigoTipoMovimiento ?? tipoDe(movimiento, tipos)?.codigo
+  return movimiento.idTransaccion != null && !!codigo && CON_COMPROBANTE.has(codigo.trim().toUpperCase())
 }

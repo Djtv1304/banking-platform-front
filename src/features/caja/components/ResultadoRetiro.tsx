@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import type { ComprobanteRetiro, Retiro } from '@/features/caja/api/retiro.contract'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 import { Button } from '@/shared/ui'
@@ -58,7 +59,8 @@ export function ResultadoRetiro({
         <h3 id="retiro-piezas" className="font-semibold text-heading">Efectivo entregado</h3>
         <TablaPiezas titulo="Piezas entregadas" desglose={piezas} valores={valores} />
       </section>
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-start justify-end gap-3">
+        <BotonComprobante idTransaccion={comprobante.idTransaccion} />
         <Button onClick={alNuevo}>Nuevo retiro</Button>
       </div>
     </section>

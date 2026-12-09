@@ -2,6 +2,7 @@ import { Aviso, Cargando, InsigniaEstado } from '@/shared/ui'
 import { useTiposMovimientoCaja } from '@/features/catalogos'
 import type { CajaFisica, Jornada } from '@/features/caja/api/caja.contract'
 import { Bloque, Dato, ErrorBloque } from '@/features/caja/components/Bloques'
+import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { CuadreJornada } from '@/features/caja/components/CuadreJornada'
 import { SolicitudesDotacion } from '@/features/caja/components/SolicitudesDotacion'
 import { ULTIMAS_OPERACIONES, useDotaciones, useUltimosMovimientos } from '@/features/caja/hooks/useCaja'
@@ -13,6 +14,7 @@ import {
   formatearMonto,
   montoConSigno,
   nombreVentanilla,
+  tieneComprobante,
   totalDotado,
 } from '@/features/caja/lib/formato'
 
@@ -104,7 +106,8 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
                     <th scope="col" className="py-2 pr-4 font-medium">Fecha y hora</th>
                     <th scope="col" className="py-2 pr-4 font-medium">Operación</th>
                     <th scope="col" className="py-2 pr-4 text-right font-medium">Monto</th>
-                    <th scope="col" className="py-2 font-medium">Observación</th>
+                    <th scope="col" className="py-2 pr-4 font-medium">Observación</th>
+                    <th scope="col" className="py-2 font-medium"><span className="sr-only">Comprobante</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -113,7 +116,17 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
                       <td className="py-2 pr-4 whitespace-nowrap">{movimiento.fechaHora ? formatearFechaHora(movimiento.fechaHora) : '—'}</td>
                       <td className="py-2 pr-4">{etiquetaTipoMovimiento(movimiento, tipos.data)}</td>
                       <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">{montoConSigno(movimiento)}</td>
-                      <td className="py-2 text-muted-foreground">{movimiento.observacion ?? '—'}</td>
+                      <td className="py-2 pr-4 text-muted-foreground">{movimiento.observacion ?? '—'}</td>
+                      <td className="py-2">
+                        {movimiento.idTransaccion != null && tieneComprobante(movimiento, tipos.data) && (
+                          <BotonComprobante
+                            idTransaccion={movimiento.idTransaccion}
+                            texto="Comprobante"
+                            etiqueta={`Comprobante de ${etiquetaTipoMovimiento(movimiento, tipos.data).toLowerCase()} por ${montoConSigno(movimiento)}`}
+                            compacto
+                          />
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

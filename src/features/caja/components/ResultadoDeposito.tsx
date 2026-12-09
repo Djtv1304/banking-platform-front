@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { etiquetaValor } from '@/features/boveda'
 import { mensajeErrorCaja, registrarSeriesDeposito } from '@/features/caja/api/caja.api'
+import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
 import type { ComprobanteDeposito, DatosDeposito } from '@/features/caja/api/deposito.contract'
 import { leerSeries, MAXIMO_SERIES } from '@/features/caja/lib/deposito'
@@ -132,7 +133,8 @@ export function ResultadoDeposito({
           ))}
         </section>
       )}
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-start justify-end gap-3">
+        <BotonComprobante idTransaccion={comprobante.idTransaccion} />
         <Button onClick={alNuevo} disabled={pendientes}>Nuevo depósito</Button>
       </div>
     </section>

@@ -125,6 +125,15 @@ export async function listarDotaciones(idJornada: number, signal?: AbortSignal) 
   return validar(dotacionSchema.array(), data, status)
 }
 
+/** E7-07 · PDF del comprobante: el back decide si es el original o una reimpresión y la registra */
+export async function obtenerComprobante(idTransaccion: number) {
+  const { data, status } = await apiClient.get<Blob>(CAJA_ENDPOINTS.comprobante(idTransaccion), { responseType: 'blob' })
+  if (!(data instanceof Blob) || data.type !== 'application/pdf') {
+    throw new ApiError('La respuesta no contiene el comprobante.', status, 'respuesta_invalida')
+  }
+  return data
+}
+
 /** CAJ-12 · Últimos movimientos de la jornada, del más reciente al más antiguo */
 export async function listarUltimosMovimientos(idJornada: number, pageSize: number, signal?: AbortSignal) {
   const params = { page: '1', pageSize: String(pageSize), sort: 'fechaHora,desc' }
@@ -339,6 +348,9 @@ const MENSAJES_CODIGO: Record<string, string> = {
   SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
   SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
   SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  // Comprobante (E7-07)
+  TRANSACCION_NO_ENCONTRADA: 'No encontramos esa operación en tu jornada.',
+  COMPROBANTE_NO_DISPONIBLE: 'Esta operación no tiene comprobante.',
   // Cuadre y cierre (E7-09)
   SOLICITUDES_PENDIENTES: 'Tienes operaciones esperando aprobación. Cuando se resuelvan, vuelve a intentarlo.',
   CUADRE_YA_EXISTE: 'Tu jornada ya tiene un cuadre. Actualiza la pantalla.',
