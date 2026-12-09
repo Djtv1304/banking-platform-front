@@ -61,6 +61,7 @@ export const CAJA_ENDPOINTS = {
   autorizarCuadre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cuadre/autorizacion`,
   cancelarDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion/cancelacion`,
   cierre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cierre`,
+  comprobante: (idTransaccion: number) => `/api/v1/transacciones/${idTransaccion}/comprobante`,
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
