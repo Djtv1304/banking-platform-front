@@ -48,7 +48,8 @@ export function CancelacionEfectivo({ credito, cuenta, monto }: {
   })
 
   if (cancelacion.data) return <div role="status">
-    Crédito cancelado. Comprobante {cancelacion.data.numeroComprobante}.
+    {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Cancelación registrada. Consulte el estado actual del crédito.'}
+    {' '}Comprobante {cancelacion.data.numeroComprobante}.
     Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
   </div>
   if (jornada.isError || cuentaDestino.isError) return <p role="alert">No se pudo consultar la jornada o la cuenta.</p>
