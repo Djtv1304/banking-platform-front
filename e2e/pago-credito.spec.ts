@@ -3,6 +3,7 @@ import { simularSesionCredito } from './sesion-credito'
 
 test('previsualiza el reparto y reintenta el débito con la misma clave', async ({ page }) => {
   const claves: string[] = []
+  let cancelaciones = 0
   const aplicacion = {
     idCuota: 3, numeroCuota: 1, mora: '3.00', interes: '20.00',
     seguros: '1.00', impuestos: '0.00', capital: '26.00', total: '50.00',
@@ -29,6 +30,14 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
       } })
     }
     if (url.pathname === '/api/v1/creditos/7/pagos' && route.request().method() === 'POST') {
+      if (route.request().postDataJSON().tipo === 'Cancelacion') {
+        cancelaciones++
+        expect(route.request().postDataJSON()).toEqual({ idCuentaOrigen: 9, monto: '804.50', tipo: 'Cancelacion' })
+        return route.fulfill({ json: {
+          idCredito: 7, idTransaccion: 12, numeroComprobante: 'CAN-QA-1', estado: 'Completada',
+          monto: '804.50', repetida: false, aplicaciones: [], creditoCancelado: true,
+        } })
+      }
       expect(route.request().postDataJSON()).toEqual({ idCuentaOrigen: 9, monto: '50.00' })
       claves.push(route.request().headers()['idempotency-key'])
       if (claves.length === 1) return route.abort()
@@ -52,6 +61,9 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   const cotizacion = page.getByRole('region', { name: 'Cotizaci?n de cancelaci?n' })
   await expect(cotizacion).toContainText('USD 804.50')
   expect(claves).toHaveLength(0)
+  await cotizacion.getByRole('button', { name: 'Confirmar d?bito de cancelaci?n' }).click()
+  await expect(page.getByText('CAN-QA-1')).toBeVisible()
+  expect(cancelaciones).toBe(1)
   await page.getByLabel('Monto USD').fill('50.00')
   await page.getByRole('button', { name: 'Previsualizar pago' }).click()
   await expect(page.getByText('USD 124.00', { exact: false })).toBeVisible()

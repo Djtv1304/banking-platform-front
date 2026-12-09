@@ -26,7 +26,7 @@ type Pago = {
   creditoCancelado: boolean
 }
 
-type EntradaPago = { credito: string; cuenta: string; monto: string }
+type EntradaPago = { credito: string; cuenta: string; monto: string; tipo?: 'Cancelacion' }
 type VistaPago = { fechaContable: string; totalExigible: string; aplicaciones: Aplicacion[] }
 
 type CotizacionCancelacion = {
@@ -67,25 +67,25 @@ export function PagosCredito() {
         `/api/v1/creditos/${credito}/pagos/cancelacion/previsualizacion`,
         { params: { idCuentaOrigen: cuenta } },
       )
-      return data
+      return { ...data, credito, cuenta }
     },
   })
   const pago = useMutation({
     mutationFn: async (entrada: EntradaPago) => {
-      const firma = `${entrada.credito}:${entrada.cuenta}:${entrada.monto}`
+      const firma = `${entrada.credito}:${entrada.cuenta}:${entrada.monto}:${entrada.tipo ?? 'Cuota'}`
       const clave = ultimaPeticion.current?.firma === firma
         ? ultimaPeticion.current.clave
         : claveIdempotencia()
       ultimaPeticion.current = { firma, clave }
       const { data } = await apiClient.post<Pago>(
         `/api/v1/creditos/${encodeURIComponent(entrada.credito)}/pagos`,
-        { idCuentaOrigen: Number(entrada.cuenta), monto: entrada.monto },
+        { idCuentaOrigen: Number(entrada.cuenta), monto: entrada.monto, ...(entrada.tipo && { tipo: entrada.tipo }) },
         { headers: { 'Idempotency-Key': clave } },
       )
       ultimaPeticion.current = undefined
       return data
     },
-    onSuccess: () => vista.reset(),
+    onSuccess: () => { vista.reset(); cancelacion.reset() },
   })
   const certificado = useMutation({
     mutationFn: async (idCredito: string) => {
@@ -151,6 +151,14 @@ export function PagosCredito() {
         <dt>Impuestos vencidos</dt><dd>USD {cancelacion.data.impuestosVencidos}</dd>
         <dt>Total a cancelar</dt><dd>USD {cancelacion.data.totalCancelacion}</dd>
       </dl>
+      <Button type="button" disabled={pago.isPending} onClick={() => {
+        const cotizacion = cancelacion.data
+        if (cotizacion) pago.mutate({
+          credito: cotizacion.credito, cuenta: cotizacion.cuenta, monto: cotizacion.totalCancelacion, tipo: 'Cancelacion',
+        })
+      }}>
+        {pago.isPending ? 'Procesando?' : 'Confirmar d?bito de cancelaci?n'}
+      </Button>
     </section>}
     {vista.isError && <p role="alert">{vista.error.message}</p>}
     {vista.data && <div className="grid gap-3 rounded-lg border p-4">
