@@ -10,7 +10,7 @@ type Expediente = {
   firmas: { tipo: string; version: number; soporte: string }[]
 }
 
-export function ExpedienteCredito({ id }: Readonly<{ id: string }>) {
+export function ExpedienteCredito({ id, seccion }: Readonly<{ id: string; seccion: 'planes' | 'garantias' | 'documentos' }>) {
   const [descargando, setDescargando] = useState(false)
   const [error, setError] = useState(false)
   const raiz = `/api/v1/creditos/${encodeURIComponent(id)}`
@@ -43,7 +43,7 @@ export function ExpedienteCredito({ id }: Readonly<{ id: string }>) {
 
   const { planes, garantes, retencion, firmas } = expediente.data
   return <section aria-label="Expediente del crédito" className="grid gap-4 rounded-lg border p-4">
-    <div>
+    {seccion === 'planes' && <div>
       <h3 className="font-semibold">Planes de amortización</h3>
       {planes.length === 0 ? <p>No hay planes archivados.</p> : <ul>{planes.map(plan =>
         <li key={plan.version} className="flex flex-wrap items-center gap-2">
@@ -54,20 +54,20 @@ export function ExpedienteCredito({ id }: Readonly<{ id: string }>) {
         </li>
       )}</ul>}
       {error && <p role="alert">No se pudo descargar el plan.</p>}
-    </div>
-    <div>
+    </div>}
+    {seccion === 'garantias' && <div>
       <h3 className="font-semibold">Garantes y retención</h3>
       {garantes.length === 0 ? <p>No hay garantes registrados.</p> : <ul>{garantes.map(garante =>
         <li key={garante.idGarante}>{garante.nombre} · {garante.estado}</li>
       )}</ul>}
       {retencion ? <p>Retención de USD {retencion.monto} · {retencion.estado} · {retencion.fechaInicio}</p>
         : <p>Sin retención vinculada.</p>}
-    </div>
-    <div>
+    </div>}
+    {seccion === 'documentos' && <div>
       <h3 className="font-semibold">Documentos firmados</h3>
       {firmas.length === 0 ? <p>No hay firmas registradas.</p> : <ul>{firmas.map(firma =>
         <li key={`${firma.version}-${firma.tipo}`}>{firma.tipo} · Versión {firma.version} · {firma.soporte}</li>
       )}</ul>}
-    </div>
+    </div>}
   </section>
 }

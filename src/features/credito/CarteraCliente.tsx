@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { TablaCredito } from '@/features/credito/TablaCredito'
@@ -21,7 +22,7 @@ export function CarteraCliente({ idCliente }: Readonly<{ idCliente: number }>) {
   if (cartera.data.length === 0) return <p>El cliente no tiene créditos ni garantías otorgadas en esta agencia.</p>
   return <TablaCredito
     caption="Créditos y garantías otorgadas"
-    columns={['Crédito', 'Participación', 'Estado', 'Capital pendiente']}
+    columns={['Crédito', 'Participación', 'Estado', 'Capital pendiente', 'Acción']}
     rows={cartera.data.map(credito => ({
       id: credito.idCredito,
       header: credito.numeroCredito,
@@ -29,6 +30,8 @@ export function CarteraCliente({ idCliente }: Readonly<{ idCliente: number }>) {
         [credito.titular ? 'Titular' : null, credito.garante ? 'Garante' : null].filter(Boolean).join(' / '),
         credito.estado,
         `USD ${credito.capitalPendiente}`,
+        <Link className="text-link underline" to={`/creditos/seguimiento?credito=${credito.idCredito}`}
+          state={{ cliente: idCliente }}>Ver seguimiento</Link>,
       ],
     }))}
   />
