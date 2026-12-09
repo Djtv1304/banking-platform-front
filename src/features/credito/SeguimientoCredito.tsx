@@ -49,6 +49,7 @@ type Seguimiento = {
   idCredito: number; numeroCredito: string; idSolicitud: number; idCliente: number
   idAgencia: string; montoOriginal: string; capitalPendiente: string; tasaNominalAnual: string
   estado: string; estadoCartera: string; condicion: string; fechaDesembolso: string
+  debitoAutomatico?: boolean
   fechaCancelacion: string | null; cuotas: Cuota[]; pagos: Pago[]; historial: Evento[]
 }
 type Liquidacion = {
@@ -117,6 +118,10 @@ export function SeguimientoCredito() {
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <dt>Estado</dt><dd>{consultas.data.seguimiento.estado}</dd>
           <dt>Capital pendiente actual</dt><dd>USD {consultas.data.seguimiento.capitalPendiente}</dd>
+          {consultas.data.seguimiento.debitoAutomatico !== undefined && <>
+            <dt>D?bito autom?tico</dt>
+            <dd>{consultas.data.seguimiento.debitoAutomatico ? 'Autorizado' : 'Sin autorizaci?n'}</dd>
+          </>}
           <dt>Condición</dt><dd>{consultas.data.seguimiento.condicion}</dd>
           <dt>Desembolso</dt><dd>{consultas.data.seguimiento.fechaDesembolso}</dd>
         </dl>
