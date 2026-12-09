@@ -1,5 +1,5 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { Banknote, RefreshCw } from 'lucide-react'
+import { Banknote, HandCoins, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
@@ -51,6 +51,7 @@ export function VentanillaPage() {
               Actualizar
             </Button>
             <Button asChild><Link to="/caja/depositos"><Banknote aria-hidden /> Registrar depósito</Link></Button>
+            <Button asChild><Link to="/caja/retiros"><HandCoins aria-hidden /> Registrar retiro</Link></Button>
           </div>
         )}
       </header>

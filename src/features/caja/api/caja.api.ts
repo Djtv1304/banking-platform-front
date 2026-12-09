@@ -1,5 +1,6 @@
 import type { z } from 'zod'
 
+
 import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import {
   comprobanteDepositoSchema,
@@ -9,6 +10,12 @@ import {
   type Deposito,
   type SeriesDeposito,
 } from '@/features/caja/api/deposito.contract'
+import {
+  comprobanteRetiroSchema,
+  prevalidacionRetiroSchema,
+  type DatosRetiro,
+  type Retiro,
+} from '@/features/caja/api/retiro.contract'
 import {
   abrirJornadaSchema,
   autorizadorDotacionSchema,
@@ -36,6 +43,7 @@ import {
   type SolicitarDotacion,
   type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
+import { formatearMonto } from '@/features/caja/lib/formato'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
@@ -61,6 +69,24 @@ export async function registrarDeposito(idJornada: number, deposito: Deposito) {
     return { tipo: 'comprobante' as const, comprobante: validar(comprobanteDepositoSchema, data, status, SIN_CONFIRMAR) }
   }
   throw new ApiError('No pudimos confirmar el depósito.', status, SIN_CONFIRMAR)
+}
+
+/** E7-04 · El backend calcula comisión, total y disponible; con fondos o efectivo insuficientes responde 422/409 */
+export async function prevalidarRetiro(idJornada: number, retiro: DatosRetiro) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), {
+    ...retiro,
+    tipo: 'Retiro',
+  })
+  return validar(prevalidacionRetiroSchema, data, status)
+}
+
+export async function registrarRetiro(idJornada: number, retiro: Retiro) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.retiros(idJornada), retiro)
+  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 200 || status === 201) {
+    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteRetiroSchema, data, status, SIN_CONFIRMAR) }
+  }
+  throw new ApiError('No pudimos confirmar el retiro.', status, SIN_CONFIRMAR)
 }
 
 export async function consultarSolicitudMonetaria(idSolicitud: number) {
@@ -357,3 +383,32 @@ const MENSAJES_SUPERVISOR: Record<string, string> = {
 
 export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
   MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)
+
+/** Lo que se descuenta de la cuenta y no alcanza (FONDOS_INSUFICIENTES trae `montoRequerido` como texto decimal) */
+export function montoRequerido(error: unknown): number | null {
+  const valor = Number(toApiError(error).montoRequerido)
+  return Number.isFinite(valor) && valor > 0 ? valor : null
+}
+
+const MENSAJES_RETIRO: Record<string, string> = {
+  PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta.',
+  DOCUMENTO_NO_VERIFICADO: 'Registra el documento que revisaste de quien retira.',
+  DOCUMENTO_NO_COINCIDE: 'El documento no corresponde a quien retira. Revisa el tipo y el número.',
+  FONDOS_INSUFICIENTES: 'La cuenta no tiene disponible suficiente para el retiro y su comisión.',
+  EFECTIVO_INSUFICIENTE_EN_CAJA: 'Tu ventanilla no tiene efectivo suficiente para este retiro. Pide una dotación.',
+  PIEZAS_INSUFICIENTES: 'Tu ventanilla no tiene suficientes piezas de alguna denominación. Cambia el desglose o pide una dotación.',
+  DESGLOSE_REQUERIDO: 'Ingresa los billetes y monedas que entregas.',
+  DESGLOSE_NO_COINCIDE_CON_MONTO: 'El total del desglose debe coincidir con el monto del retiro.',
+  DENOMINACION_NO_ENCONTRADA: 'Alguna denominación ya no está disponible. Revisa el desglose.',
+  CUENTA_NO_ACTIVA: 'La cuenta no admite retiros en su estado actual.',
+  FUNCION_NO_DISPONIBLE: 'Los retiros en ventanilla no están habilitados por ahora.',
+}
+
+/** Mensaje de un error del retiro; con fondos insuficientes dice cuánto se necesitaba */
+export function mensajeErrorRetiro(error: unknown, que: string, escritura: boolean | string = false) {
+  const e = toApiError(error)
+  const porCodigo = MENSAJES_RETIRO[e.code]
+  if (!porCodigo) return mensajeErrorCaja(error, que, escritura)
+  const requerido = e.code === 'FONDOS_INSUFICIENTES' ? montoRequerido(error) : null
+  return requerido === null ? porCodigo : `${porCodigo} Se necesitan ${formatearMonto(requerido)}.`
+}
