@@ -1,11 +1,12 @@
-import { useMutation } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 
-import { consultarSolicitudMonetaria, mensajeErrorCaja, operacionSinConfirmar, registrarDeposito } from '@/features/caja/api/caja.api'
-import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito, SolicitudMonetaria } from '@/features/caja/api/deposito.contract'
+import { mensajeErrorCaja, registrarDeposito } from '@/features/caja/api/caja.api'
+import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
+import { CierreConfirmacion } from '@/features/caja/components/OperacionVentanilla'
+import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
-import { Aviso, Button } from '@/shared/ui'
+import { Aviso } from '@/shared/ui'
 
 interface Props {
   idJornada: number
@@ -17,30 +18,10 @@ interface Props {
   alCompletar: (comprobante: ComprobanteDeposito) => void
 }
 
-const ESTADOS_FINALES = new Set<SolicitudMonetaria['estado']>(['Rechazada', 'Cancelada', 'Fallida'])
-
 export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, alEditar, alNuevo, alCompletar }: Props) {
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
-  const [solicitud, setSolicitud] = useState<SolicitudMonetaria>()
-  const [envioIncierto, setEnvioIncierto] = useState(false)
-  const envio = useMutation({
-    mutationFn: async () => {
-      if (solicitud) {
-        const actual = await consultarSolicitudMonetaria(solicitud.idSolicitud)
-        if (actual.estado !== 'Ejecutada') return { tipo: 'solicitud' as const, solicitud: actual }
-      }
-      return registrarDeposito(idJornada, deposito)
-    },
-    onSuccess: (resultado) => {
-      if (resultado.tipo === 'comprobante') alCompletar(resultado.comprobante)
-      else setSolicitud(resultado.solicitud)
-    },
-    onError: (error) => {
-      if (!solicitud && operacionSinConfirmar(error)) setEnvioIncierto(true)
-    },
-  })
-  const finalizada = solicitud && ESTADOS_FINALES.has(solicitud.estado)
+  const { envio, solicitud, envioIncierto } = useEnvioVentanilla(() => registrarDeposito(idJornada, deposito), alCompletar)
   const nombreDepositante = deposito.depositante.rol === 'Tercero'
     ? deposito.depositante.nombre
     : cuenta.nombreTitular || 'Titular de la cuenta'
@@ -71,33 +52,21 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
       </dl>
       {previsto.activaCuenta && !solicitud && <Aviso>Este depósito activa la cuenta.</Aviso>}
       {previsto.requiereAutorizacion && !solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
-      {solicitud && (
-        <Aviso tono={finalizada ? 'error' : 'info'}>
-          Solicitud #{solicitud.idSolicitud} · {solicitud.estado}
-          {!finalizada && <span>Consulta la aprobación para recuperar el comprobante cuando se ejecute el depósito.</span>}
-          {solicitud.comentario && <span>{solicitud.comentario}</span>}
-        </Aviso>
-      )}
-      {envio.isError && (
-        <Aviso tono="error">
-          {mensajeErrorCaja(
-            envio.error,
-            solicitud ? 'consultar la aprobación' : 'registrar el depósito',
-            solicitud ? 'No pudimos consultar el resultado de la solicitud. Inténtalo de nuevo.'
-              : 'No pudimos confirmar el resultado. Reintenta este envío para recuperar el depósito sin duplicarlo.',
-          )}
-        </Aviso>
-      )}
-      <div className="flex flex-wrap justify-end gap-3">
-        {!solicitud && !envioIncierto && <Button variant="outline" disabled={envio.isPending} onClick={alEditar}>Volver a editar</Button>}
-        {finalizada ? (
-          <Button onClick={alNuevo}>Nuevo depósito</Button>
-        ) : (
-          <Button disabled={envio.isPending} onClick={() => envio.mutate()}>
-            {envio.isPending ? 'Procesando…' : solicitud ? 'Consultar aprobación' : envioIncierto ? 'Reintentar envío' : 'Confirmar depósito'}
-          </Button>
-        )}
-      </div>
+      <CierreConfirmacion
+        operacion="depósito"
+        solicitud={solicitud}
+        envioIncierto={envioIncierto}
+        pendiente={envio.isPending}
+        error={envio.isError ? mensajeErrorCaja(
+          envio.error,
+          solicitud ? 'consultar la aprobación' : 'registrar el depósito',
+          solicitud ? 'No pudimos consultar el resultado de la solicitud. Inténtalo de nuevo.'
+            : 'No pudimos confirmar el resultado. Reintenta este envío para recuperar el depósito sin duplicarlo.',
+        ) : null}
+        alEditar={alEditar}
+        alNuevo={alNuevo}
+        alConfirmar={() => envio.mutate()}
+      />
     </section>
   )
 }
