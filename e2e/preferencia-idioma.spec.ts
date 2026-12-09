@@ -482,3 +482,137 @@ test('access editor translates in place while preserving role, permissions and d
   await page.getByRole('button', { name: 'Back to draft' }).click()
   expect(writes).toEqual([])
 })
+
+// Product consultation only: all API responses, including session keepalive, are simulated.
+// Every business write is rejected and recorded.
+const grupoProductosQA = {
+  idGrupoProducto: 1, codigo: 'CTA', nombre: 'Cuentas QA', naturaleza: 'Cuenta',
+  descripcion: 'Descripción conservada QA', orden: 10, estado: 'A',
+}
+const productoConsultaQA = {
+  idProducto: 1, codigoProducto: 'AHO001', nombreProducto: 'Ahorro QA', tipoProducto: 'Cuenta',
+  tipoCuenta: 'Ahorro', montoAperturaMinimo: 20, permiteOperacionesPresenciales: true,
+  estado: 'A', estadoCatalogo: 'Activo', idGrupoProducto: 1, codigoGrupo: 'CTA',
+  subproductos: [{
+    idSubProducto: 1, idProducto: 1, codigoSubProducto: 'AHO001-PN', nombreSubProducto: 'Persona natural QA',
+    estado: 'A', fechaRegistro: '2026-12-09T10:00:00Z',
+  }],
+}
+
+async function mockConsultaProductos(page: Page, editar = true) {
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('enquocoop-language')) localStorage.setItem('enquocoop-language', 'es')
+  })
+  await mockApi(page, true)
+  const writes: string[] = []
+  await page.route('**/api/v1/**', async route => {
+    const request = route.request()
+    const pathname = new URL(request.url()).pathname
+    if (pathname === '/api/v1/auth/refresh' && request.method() === 'POST') return route.fulfill({ status: 204 })
+    if (request.method() !== 'GET') {
+      writes.push(`${request.method()} ${pathname}`)
+      return route.fulfill({ status: 405, json: { code: 'ESCRITURA_PROHIBIDA_EN_PRUEBA' } })
+    }
+    if (pathname === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa-productos', nombre: 'Operador QA', email: 'operador@example.invalid',
+      roles: ['ADMIN'], permisos: editar ? ['prd-consultar', 'prd-editar'] : ['prd-consultar'],
+      idOrganizacion: null, idAgencia: '001',
+    } })
+    if (pathname === '/api/v1/productos/grupos') return route.fulfill({ json: [
+      grupoProductosQA,
+      { ...grupoProductosQA, idGrupoProducto: 2, codigo: 'INV', nombre: 'Inversiones QA', naturaleza: 'Inversion', descripcion: null },
+    ] })
+    if (pathname === '/api/v1/productos') return route.fulfill({ json: [
+      productoConsultaQA,
+      { ...productoConsultaQA, idProducto: 2, codigoProducto: 'SUS001', nombreProducto: 'Ahorro suspendido QA', estado: 'I', estadoCatalogo: 'Suspendido', subproductos: [] },
+      { ...productoConsultaQA, idProducto: 3, codigoProducto: 'BOR001', nombreProducto: 'Ahorro borrador QA', estado: 'I', estadoCatalogo: 'Borrador', subproductos: [] },
+      { ...productoConsultaQA, idProducto: 4, codigoProducto: 'RET001', nombreProducto: 'Ahorro retirado QA', estado: 'I', estadoCatalogo: 'Retirado', subproductos: [
+        ...productoConsultaQA.subproductos,
+        { ...productoConsultaQA.subproductos[0], idSubProducto: 2, codigoSubProducto: 'AHO001-PJ', nombreSubProducto: 'Empresa QA' },
+      ] },
+    ] })
+    return route.fallback()
+  })
+  return writes
+}
+
+async function idiomaProductos(page: Page, language: 'es' | 'en') {
+  await page.getByRole('button', { name: language === 'en' ? 'Menú de usuario' : 'User menu' }).click()
+  await page.getByRole('menuitem', { name: language === 'en' ? /Idioma/ : /Language/ }).press('ArrowRight')
+  await page.getByRole('menuitemradio', { name: language === 'en' ? 'Inglés' : 'Spanish' }).click()
+}
+
+test('product consultation switches Spanish to English and back without reload or lost filters', async ({ page }, testInfo) => {
+  const writes = await mockConsultaProductos(page)
+  await page.goto('/productos?grupo=CTA')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Nuevo subproducto', exact: true })).toBeVisible()
+  await main.getByRole('searchbox', { name: 'Buscar en Cuentas QA' }).fill('QA')
+  await main.getByRole('combobox', { name: 'Estado', exact: true }).selectOption('Suspendido')
+  await expect(main.getByRole('link', { name: 'Abrir Ahorro suspendido QA' })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('productos-es.png'), fullPage: true })
+  await page.evaluate(() => { Object.assign(window, { productosDocumentoQA: 'sin-recarga' }) })
+  let navigations = 0
+  page.on('framenavigated', frame => { if (frame === page.mainFrame()) navigations++ })
+
+  await idiomaProductos(page, 'en')
+  await expect(main.getByRole('heading', { name: 'Products', exact: true })).toBeVisible()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+  await expect(main).not.toHaveAttribute('lang', 'es')
+  await expect(main.getByRole('searchbox', { name: 'Search in Cuentas QA' })).toHaveValue('QA')
+  await expect(main.getByRole('combobox', { name: 'Status', exact: true })).toHaveValue('Suspendido')
+  const card = main.getByRole('link', { name: 'Open Ahorro suspendido QA', exact: true })
+  await expect(card).toBeVisible()
+  await expect(card).toContainText('Suspended')
+  await expect(card).toContainText('Savings account · minimum opening amount $20.00')
+  await expect(card).toContainText('No commercial models yet.')
+  await expect(card).toContainText('0 commercial models')
+  await expect(card).toHaveAttribute('href', '/productos/2')
+  await expect(main.getByText('Descripción conservada QA', { exact: true })).toBeVisible()
+  await expect(main.getByRole('group', { name: 'Catalogs for Cuentas QA' }).getByRole('button', { name: 'Fees and surcharges' })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'New subproduct', exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Product types', exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('productos-en.png'), fullPage: true })
+  await main.getByRole('button', { name: 'Product types', exact: true }).click()
+  const management = page.getByRole('dialog', { name: 'Tipos de productos', exact: true })
+  await expect(management).toHaveAttribute('lang', 'es')
+  await expect(management.getByRole('heading', { name: 'Tipos de productos', exact: true })).toBeVisible()
+  await management.getByRole('button', { name: 'Cerrar', exact: true }).click()
+
+  await idiomaProductos(page, 'es')
+  await expect(main.getByRole('heading', { name: 'Productos', exact: true })).toBeVisible()
+  await expect(main.getByRole('searchbox', { name: 'Buscar en Cuentas QA' })).toHaveValue('QA')
+  await expect(main.getByRole('combobox', { name: 'Estado', exact: true })).toHaveValue('Suspendido')
+  expect(await page.evaluate(() => Reflect.get(window, 'productosDocumentoQA'))).toBe('sin-recarga')
+  expect(navigations).toBe(0)
+  await expect(page).toHaveURL(/\/productos\?grupo=CTA$/)
+  await idiomaProductos(page, 'en')
+  await main.getByRole('combobox', { name: 'Status', exact: true }).selectOption('todos')
+  await expect(main.getByText('1 commercial model', { exact: true })).toBeVisible()
+  await expect(main.getByText('2 commercial models', { exact: true })).toBeVisible()
+  await expect(main.getByRole('link', { name: 'Open Ahorro borrador QA' })).toContainText('Draft')
+  await expect(main.getByRole('link', { name: 'Open Ahorro retirado QA' })).toContainText('Retired')
+  await expect(main.getByText('Persona natural QA', { exact: false }).first()).toBeVisible()
+  await main.getByRole('searchbox', { name: 'Search in Cuentas QA' }).fill('sin coincidencias')
+  await expect(main.getByText('No subproducts match the filters.', { exact: true })).toBeVisible()
+  await main.getByRole('tab', { name: 'Inversiones QA', exact: true }).click()
+  await expect(main.getByText('Inversiones QA has no subproducts yet.', { exact: false })).toBeVisible()
+  await expect(main.getByText('Code INV', { exact: true })).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('product consultation preserves read-only permissions and translates a denied read', async ({ page }) => {
+  const writes = await mockConsultaProductos(page, false)
+  await page.goto('/productos')
+  const main = page.getByRole('main')
+  await expect(main.getByText('Solo consulta', { exact: true })).toBeVisible()
+  await idiomaProductos(page, 'en')
+  await expect(main.getByText('Read only', { exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'New subproduct', exact: true })).toHaveCount(0)
+  await expect(main.getByRole('button', { name: 'Product types', exact: true })).toHaveCount(0)
+  await page.route('**/api/v1/productos/grupos', route => route.fulfill({ status: 403, json: { code: 'FORBIDDEN', detail: 'Denegado QA' } }))
+  await page.reload()
+  await expect(main.getByText("You don't have permission for this operation.", { exact: true })).toBeVisible()
+  expect(writes).toEqual([])
+})

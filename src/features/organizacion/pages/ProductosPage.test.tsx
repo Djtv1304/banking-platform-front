@@ -2,18 +2,29 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps } from 'react'
+import type { Message, MessageValues } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
+import { condicionesConsulta } from '@/features/organizacion/lib/productos-consulta'
 
 import { DetalleProductoPage } from '@/features/organizacion/pages/DetalleProductoPage'
 import { ProductosPage } from '@/features/organizacion/pages/ProductosPage'
 import type { ProductoAdmin } from '@/features/organizacion/api/productos.contract'
 
-const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], permisos: ['productosEditar', 'productosExportar'], data: [] as unknown[], grupo: null as string | null }))
+const estado = vi.hoisted(() => ({ language: 'es' as Language, roles: ['ADMIN'] as string[], permisos: ['productosEditar', 'productosExportar'], data: [] as unknown[], grupo: null as string | null }))
 const GRUPOS = vi.hoisted(() => [
   { idGrupoProducto: 1, codigo: 'CTA', nombre: 'Cuentas', naturaleza: 'Cuenta', descripcion: 'Cuentas de ahorro y corrientes.', orden: 10, estado: 'A' },
   { idGrupoProducto: 2, codigo: 'TAR', nombre: 'Tarjetas', naturaleza: 'Tarjeta', descripcion: null, orden: 20, estado: 'A' },
   { idGrupoProducto: 3, codigo: 'CRE', nombre: 'Créditos', naturaleza: 'Credito', descripcion: null, orden: 30, estado: 'A' },
   { idGrupoProducto: 4, codigo: 'INV', nombre: 'Inversiones', naturaleza: 'Inversion', descripcion: null, orden: 40, estado: 'A' },
 ])
+vi.mock('@/shared/i18n/use-translate', async () => {
+  const { isMessage, translate } = await import('@/shared/i18n/catalog')
+  return {
+    useLanguage: () => estado.language,
+    useTranslate: () => (source: Message, values?: MessageValues) => translate(estado.language, source, values),
+    useTranslateKnown: () => (source: string) => isMessage(source) ? translate(estado.language, source) : source,
+  }
+})
 vi.mock('@/features/auth', async () => {
   const { hasPermission, PERMISOS } = await import('@/shared/lib')
   return {
@@ -107,6 +118,7 @@ const CONSUMO: ProductoAdmin = {
 }
 
 beforeEach(() => {
+  estado.language = 'es'
   estado.roles = ['ADMIN']
   estado.permisos = ['productosEditar', 'productosExportar', 'productosEstado']
   estado.data = [AHORRO]
@@ -154,6 +166,33 @@ describe('ProductosPage (listado)', () => {
     expect(lista()).toContain('Solo consulta')
     expect(lista()).not.toContain('Nuevo subproducto')
     expect(lista()).not.toContain('Tipos de productos</button>')
+  })
+
+  it('en inglés traduce la consulta y conserva nombres, códigos y valores de filtros', () => {
+    estado.language = 'en'
+    const salida = lista()
+    expect(salida).toContain('Products</h1>')
+    expect(salida).toContain('New subproduct')
+    expect(salida).toContain('aria-label="Open Ahorro a la vista"')
+    expect(salida).toContain('Savings account · minimum opening amount $20.00')
+    expect(salida).toContain('1 commercial model')
+    expect(salida).toContain('value="Borrador">Draft</option>')
+    expect(salida).toContain('AHO001-PN')
+    expect(salida).toContain('Persona natural')
+    estado.roles = ['ASESOR']
+    expect(lista()).toContain('Read only')
+    expect(lista()).not.toContain('New subproduct')
+    expect(lista()).not.toContain('Product types</button>')
+  })
+
+  it('en inglés localiza el vacío y el contador cero', () => {
+    estado.language = 'en'
+    estado.grupo = 'INV'
+    expect(lista()).toContain('Inversiones has no subproducts yet.')
+    estado.grupo = null
+    estado.data = [{ ...AHORRO, subproductos: [] }]
+    expect(lista()).toContain('No commercial models yet.')
+    expect(lista()).toContain('0 commercial models')
   })
 
   it('en la app solo se habla de clientes, nunca de socios', () => {
@@ -214,4 +253,23 @@ it('consultar no pide permiso: sin ninguno, la lista se muestra', () => {
 it('el producto activo muestra el editor deshabilitado', () => {
   estado.data = [{ ...AHORRO, estadoCatalogo: 'Activo' }]
   expect(detalle()).toMatch(/<button[^>]*disabled[^>]*>[\s\S]*?Editar/)
+})
+
+describe('condiciones de consulta por naturaleza', () => {
+  it('conserva datos del segmento y de la red al traducir las etiquetas', () => {
+    expect(condicionesConsulta({ ...CONSUMO, nombreSegmento: 'Consumo QA' }, 'en'))
+      .toBe('Loan · CONSUMO – Consumo QA')
+    expect(condicionesConsulta({ ...AHORRO, tipoProducto: 'Tarjeta', tipoTarjeta: 'Debito', nombreRed: 'Red QA' }, 'en'))
+      .toBe('Debit card Red QA')
+    expect(condicionesConsulta({ ...AHORRO, tipoProducto: 'Tarjeta', tipoTarjeta: 'Credito', nombreRed: 'Red QA' }, 'en'))
+      .toBe('Credit card Red QA')
+    expect(condicionesConsulta({ ...AHORRO, tipoProducto: 'Inversion' }, 'en')).toBe('Term deposit')
+  })
+
+  it.each([
+    ['Ahorro', 'Savings account'], ['Corriente', 'Current account'],
+    ['CERTIFICADO_APORTACION', 'Membership share certificate'], [null, 'Account'],
+  ] as const)('muestra el tipo de cuenta %s en inglés', (tipoCuenta, expected) => {
+    expect(condicionesConsulta({ ...AHORRO, tipoCuenta }, 'en')).toBe(`${expected} · minimum opening amount $20.00`)
+  })
 })
