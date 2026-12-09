@@ -37,6 +37,7 @@ import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
+import { RefinanciacionCredito } from '@/features/credito/RefinanciacionCredito'
 import { PagosCredito } from '@/features/credito/PagosCredito'
 import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
 import { ValidacionEvidenciaCredito } from '@/features/credito/ValidacionEvidenciaCredito'
@@ -136,6 +137,10 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.seguimiento} />,
             children: [{ path: '/creditos/seguimiento', element: <SeguimientoCredito /> }],
+          },
+          {
+            element: <RequirePermiso permiso={PERMISOS.creditosRefinanciar} />,
+            children: [{ path: '/creditos/refinanciaciones', element: <RefinanciacionCredito /> }],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.validarEvidencia} />,
