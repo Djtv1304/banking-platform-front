@@ -1,0 +1,66 @@
+import { useEffect, useRef } from 'react'
+
+import type { ComprobanteRetiro, Retiro } from '@/features/caja/api/retiro.contract'
+import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
+import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
+import { Button } from '@/shared/ui'
+
+export function ResultadoRetiro({
+  comprobante, numeroCuenta, retiro, alNuevo,
+}: {
+  comprobante: ComprobanteRetiro
+  numeroCuenta: string
+  retiro: Retiro
+  alNuevo: () => void
+}) {
+  const titulo = useRef<HTMLHeadingElement>(null)
+  useEffect(() => titulo.current?.focus(), [])
+  const { valores } = useValoresDenominaciones()
+  const piezas = comprobante.denominaciones?.length ? comprobante.denominaciones : retiro.desglose
+
+  return (
+    <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="retiro-comprobante">
+      <h2 ref={titulo} tabIndex={-1} id="retiro-comprobante" className="text-xl font-semibold text-heading">Retiro registrado</h2>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <dt className="text-sm text-muted-foreground">Número de comprobante</dt>
+          <dd className="font-semibold text-heading">{comprobante.numeroComprobante}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Cuenta</dt>
+          <dd className="font-semibold text-heading">{numeroCuenta}</dd>
+        </div>
+        <div>
+          <dt className="text-sm text-muted-foreground">Monto entregado</dt>
+          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.monto ?? retiro.monto)}</dd>
+        </div>
+        {typeof comprobante.comision === 'number' && (
+          <div>
+            <dt className="text-sm text-muted-foreground">Comisión</dt>
+            <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.comision)}</dd>
+          </div>
+        )}
+        {typeof comprobante.saldoDisponible === 'number' && (
+          <div>
+            <dt className="text-sm text-muted-foreground">Disponible después del retiro</dt>
+            <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.saldoDisponible)}</dd>
+          </div>
+        )}
+        {comprobante.fechaHoraSistema && (
+          <div>
+            <dt className="text-sm text-muted-foreground">Fecha y hora</dt>
+            <dd className="font-semibold text-heading">{formatearFechaHora(comprobante.fechaHoraSistema)}</dd>
+          </div>
+        )}
+      </dl>
+      <section className="grid gap-2 border-t border-border pt-5" aria-labelledby="retiro-piezas">
+        <h3 id="retiro-piezas" className="font-semibold text-heading">Efectivo entregado</h3>
+        <TablaPiezas titulo="Piezas entregadas" desglose={piezas} valores={valores} />
+      </section>
+      <div className="flex justify-end">
+        <Button onClick={alNuevo}>Nuevo retiro</Button>
+      </div>
+    </section>
+  )
+}

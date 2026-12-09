@@ -57,6 +57,13 @@ describe('toApiError', () => {
     expect(toApiError(error)).toBe(error)
   })
 
+  it('conserva el monto requerido sólo si es un decimal', () => {
+    const cuerpo = { code: 'FONDOS_INSUFICIENTES', detail: 'El disponible no cubre monto y comisión.' }
+    expect(toApiError(axiosError(422, { ...cuerpo, montoRequerido: '50.45' })).montoRequerido).toBe('50.45')
+    expect(toApiError(axiosError(422, { ...cuerpo, montoRequerido: '<b>50</b>' })).montoRequerido).toBeUndefined()
+    expect(toApiError(axiosError(422, cuerpo)).montoRequerido).toBeUndefined()
+  })
+
   it('lee el 401 del backend sin sesión', () => {
     const error = toApiError(axiosError(401, { status: 401, code: 'NO_AUTENTICADO', detail: 'Inicie sesión para continuar.' }))
     expect(error.status).toBe(401)

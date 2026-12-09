@@ -49,6 +49,7 @@ export const CAJA_ENDPOINTS = {
   movimientos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/movimientos`,
   prevalidacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/operaciones/prevalidacion`,
   depositos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/depositos`,
+  retiros: (idJornada: number) => `${BASE}/jornadas/${idJornada}/retiros`,
   seriesDeposito: (idTransaccion: number) => `${BASE}/depositos/${idTransaccion}/series`,
   solicitudMonetaria: (idSolicitud: number) => `${BASE}/solicitudes/${idSolicitud}`,
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,

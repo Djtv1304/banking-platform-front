@@ -18,8 +18,10 @@ export class ApiError extends Error {
   readonly fields: readonly ApiFieldError[]
   readonly traceId?: string
   readonly bloqueos: readonly string[]
+  /** Lo que hacía falta cubrir, como texto decimal (FONDOS_INSUFICIENTES del retiro) */
+  readonly montoRequerido?: string
 
-  constructor(message: string, status: number | null, code: string, fields: readonly ApiFieldError[] = [], traceId?: string, bloqueos: readonly string[] = []) {
+  constructor(message: string, status: number | null, code: string, fields: readonly ApiFieldError[] = [], traceId?: string, bloqueos: readonly string[] = [], montoRequerido?: string) {
     super(message)
     this.name = 'ApiError'
     this.status = status
@@ -27,10 +29,12 @@ export class ApiError extends Error {
     this.fields = fields
     this.traceId = traceId
     this.bloqueos = bloqueos
+    this.montoRequerido = montoRequerido
   }
 }
 
 const TRACE_ID = /^[A-Za-z0-9._-]{8,64}$/
+const MONTO_DECIMAL = /^\d{1,15}\.\d{2}$/
 const DEFAULT_MESSAGE = 'Ocurrió un error inesperado. Inténtalo nuevamente.'
 const NETWORK_MESSAGE = 'No pudimos conectarnos con el servidor. Revisa tu conexión.'
 
@@ -42,6 +46,7 @@ interface ApiErrorBody {
   detail?: string | { code?: string; message?: string } | Array<{ msg?: string }>
   errors?: unknown
   bloqueos?: unknown
+  montoRequerido?: unknown
 }
 
 /** Solo las entradas con `field` y `message` de texto: el resto se ignora */
@@ -85,11 +90,15 @@ export function toApiError(error: unknown): ApiError {
   const bloqueos = status === 409 && Array.isArray(data?.bloqueos)
     ? data.bloqueos.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : []
+  const montoRequerido = typeof data?.montoRequerido === 'string' && MONTO_DECIMAL.test(data.montoRequerido)
+    ? data.montoRequerido
+    : undefined
+  const crear = (mensaje: string, codigo = code) => new ApiError(mensaje, status, codigo, fields, traceId, bloqueos, montoRequerido)
 
-  if (typeof detail === 'string') return new ApiError(detail, status, code, fields, traceId, bloqueos)
+  if (typeof detail === 'string') return crear(detail)
   if (Array.isArray(detail)) {
     return new ApiError(detail[0]?.msg ?? DEFAULT_MESSAGE, status, 'validation_error', [], traceId)
   }
-  if (detail) return new ApiError(detail.message ?? DEFAULT_MESSAGE, status, detail.code ?? code, fields, traceId, bloqueos)
-  return new ApiError(data?.title ?? DEFAULT_MESSAGE, status, code, fields, traceId, bloqueos)
+  if (detail) return crear(detail.message ?? DEFAULT_MESSAGE, detail.code ?? code)
+  return crear(data?.title ?? DEFAULT_MESSAGE)
 }

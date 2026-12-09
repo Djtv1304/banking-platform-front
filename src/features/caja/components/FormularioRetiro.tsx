@@ -1,0 +1,89 @@
+import { useMutation } from '@tanstack/react-query'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Controller, useForm, useWatch } from 'react-hook-form'
+
+import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
+import { mensajeErrorRetiro, prevalidarRetiro } from '@/features/caja/api/caja.api'
+import type { DatosRetiro, PrevalidacionRetiro } from '@/features/caja/api/retiro.contract'
+import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
+import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { formularioRetiroSchema, RETIRO_VACIO, type Presentante } from '@/features/caja/lib/retiro'
+import { Aviso, Button, MontoInput } from '@/shared/ui'
+
+interface Props {
+  idJornada: number
+  idCuenta: number
+  presentantes: readonly Presentante[]
+  alRevisar: (datos: DatosRetiro, prevalidacion: PrevalidacionRetiro) => void
+}
+
+export function FormularioRetiro({ idJornada, idCuenta, presentantes, alRevisar }: Props) {
+  const { catalogo, valores } = useValoresDenominaciones()
+  const { register, control, handleSubmit, formState: { errors } } = useForm({
+    defaultValues: { ...RETIRO_VACIO, idPresentante: presentantes.length === 1 ? String(presentantes[0].idCliente) : '' },
+    resolver: zodResolver(formularioRetiroSchema(idCuenta, presentantes, valores)),
+  })
+  const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
+  const total = totalDesglose(armarDesglose(cantidades), valores)
+  const revisar = useMutation({
+    mutationFn: (datos: DatosRetiro) => prevalidarRetiro(idJornada, datos),
+  })
+  const enviar = handleSubmit((datos) => revisar.mutate(datos, { onSuccess: (previsto) => alRevisar(datos, previsto) }))
+  const descripcion = (campo: keyof typeof errors, id: string) => (errors[campo] ? `${id}-error` : undefined)
+
+  return (
+    <form noValidate aria-busy={revisar.isPending} onSubmit={enviar} className="grid gap-5">
+      <fieldset disabled={revisar.isPending} className="grid min-w-0 gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="grid gap-5">
+            <h2 className="text-lg font-semibold text-heading">Datos del retiro</h2>
+            <Campo id="retiro-presentante" etiqueta="Quién retira" error={errors.idPresentante?.message}>
+              <SelectCampo
+                id="retiro-presentante"
+                aria-invalid={!!errors.idPresentante}
+                aria-describedby={descripcion('idPresentante', 'retiro-presentante')}
+                {...register('idPresentante')}
+              >
+                {presentantes.length > 1 && <option value="">Selecciona a quien retira</option>}
+                {presentantes.map(({ idCliente, nombre }, indice) => (
+                  <option key={idCliente} value={idCliente}>{indice === 0 ? `${nombre} · Titular` : `${nombre} · Autorizado`}</option>
+                ))}
+              </SelectCampo>
+            </Campo>
+            <CamposDocumento
+              id="retiro"
+              etiquetaTipo="Documento revisado"
+              tipo={register('tipoDocumento')}
+              numero={register('numeroDocumento')}
+              errorTipo={errors.tipoDocumento?.message}
+              errorNumero={errors.numeroDocumento?.message}
+            />
+            <Controller
+              name="monto"
+              control={control}
+              render={({ field }) => (
+                <Campo id="retiro-monto" etiqueta="Monto del retiro" error={errors.monto?.message}>
+                  <MontoInput id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
+                </Campo>
+              )}
+            />
+          </div>
+          <SeccionDesglose
+            id="retiro-desglose"
+            catalogo={catalogo}
+            cantidades={cantidades}
+            total={total}
+            registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
+            errores={errors.cantidades}
+          />
+        </div>
+      </fieldset>
+      {revisar.isError && <Aviso tono="error">{mensajeErrorRetiro(revisar.error, 'prevalidar el retiro')}</Aviso>}
+      <div className="flex justify-end">
+        <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>
+          {revisar.isPending ? 'Validando…' : 'Revisar retiro'}
+        </Button>
+      </div>
+    </form>
+  )
+}

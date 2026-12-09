@@ -1,0 +1,263 @@
+import { ArrowLeft } from 'lucide-react'
+import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
+import type { UseFormRegisterReturn } from 'react-hook-form'
+import { Link } from 'react-router'
+
+import { CuadriculaDenominaciones, erroresPorDenominacion, type Cantidades } from '@/features/boveda'
+import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import type { SolicitudMonetaria } from '@/features/caja/api/deposito.contract'
+import { useJornadaActual } from '@/features/caja/hooks/useCaja'
+import { formatearMonto } from '@/features/caja/lib/formato'
+import type { useDenominaciones } from '@/features/catalogos'
+import { useTiposIdentidad } from '@/features/clientes'
+import { EstadoCuentaBadge, useBuscarCuentas, useCuenta, type Cuenta } from '@/features/cuenta'
+import { Aviso, Button, Cargando, Input, Label } from '@/shared/ui'
+
+/* Piezas comunes de las operaciones de efectivo de la ventanilla: depósito (E7-03) y retiro (E7-04) */
+
+export function Campo({ id, etiqueta, error, children }: { id: string; etiqueta: string; error?: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{etiqueta}</Label>
+      {children}
+      {error && <p id={`${id}-error`} className="text-sm text-destructive">{error}</p>}
+    </div>
+  )
+}
+
+export function SelectCampo(props: ComponentProps<'select'>) {
+  return (
+    <select
+      className="h-10 w-full rounded-lg border border-border bg-field px-3 text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-invalid:border-destructive"
+      {...props}
+    />
+  )
+}
+
+export function TiposDocumento() {
+  const catalogo = useTiposIdentidad()
+  if (catalogo.isPending) return <option value="">Cargando tipos de documento…</option>
+  return (
+    <>
+      <option value="">{catalogo.isError ? 'No se pudo cargar el catálogo' : 'Selecciona un tipo'}</option>
+      {catalogo.data?.filter(({ activo }) => activo).map(({ codigo, nombre }) => (
+        <option key={codigo} value={codigo}>{nombre}</option>
+      ))}
+    </>
+  )
+}
+
+interface CamposDocumentoProps {
+  id: string
+  etiquetaTipo: string
+  tipo: UseFormRegisterReturn
+  numero: UseFormRegisterReturn
+  errorTipo?: string
+  errorNumero?: string
+}
+
+/** Tipo y número del documento de identidad de quien hace la operación */
+export function CamposDocumento({ id, etiquetaTipo, tipo, numero, errorTipo, errorNumero }: CamposDocumentoProps) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      <Campo id={`${id}-tipo`} etiqueta={etiquetaTipo} error={errorTipo}>
+        <SelectCampo id={`${id}-tipo`} aria-invalid={!!errorTipo} aria-describedby={errorTipo ? `${id}-tipo-error` : undefined} {...tipo}>
+          <TiposDocumento />
+        </SelectCampo>
+      </Campo>
+      <Campo id={`${id}-documento`} etiqueta="Número de documento" error={errorNumero}>
+        <Input
+          id={`${id}-documento`}
+          autoComplete="off"
+          maxLength={20}
+          aria-invalid={!!errorNumero}
+          aria-describedby={errorNumero ? `${id}-documento-error` : undefined}
+          {...numero}
+        />
+      </Campo>
+    </div>
+  )
+}
+
+interface SeccionDesgloseProps {
+  id: string
+  catalogo: ReturnType<typeof useDenominaciones>
+  cantidades: Cantidades
+  total: number
+  registrar: (idDenominacion: number) => UseFormRegisterReturn
+  /** `errors.cantidades` del formulario: un mensaje general y uno por denominación */
+  errores: (object & { message?: unknown }) | undefined
+}
+
+export function SeccionDesglose({ id, catalogo, cantidades, total, registrar, errores }: SeccionDesgloseProps) {
+  const errorGeneral = errores?.message
+  return (
+    <section aria-labelledby={id} className="grid min-w-0 gap-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 id={id} className="text-lg font-semibold text-heading">Desglose de efectivo</h2>
+        <p className="text-sm text-muted-foreground">Total <strong className="text-heading tabular-nums">{formatearMonto(total)}</strong></p>
+      </div>
+      {catalogo.isPending && <Cargando texto="Cargando denominaciones…" />}
+      {catalogo.isError && (
+        <Aviso tono="error">
+          No pudimos cargar las denominaciones.
+          <Button type="button" variant="outline" size="sm" className="w-fit" disabled={catalogo.isFetching} onClick={() => void catalogo.refetch()}>Reintentar</Button>
+        </Aviso>
+      )}
+      {catalogo.isSuccess && catalogo.data.length === 0 && <Aviso>No hay denominaciones disponibles.</Aviso>}
+      {catalogo.isSuccess && (
+        <CuadriculaDenominaciones
+          denominaciones={catalogo.data}
+          cantidades={cantidades}
+          registrar={registrar}
+          errores={erroresPorDenominacion(errores)}
+        />
+      )}
+      {typeof errorGeneral === 'string' && <Aviso tono="error">{errorGeneral}</Aviso>}
+    </section>
+  )
+}
+
+interface BusquedaCuentaProps {
+  id: string
+  titulo: string
+  /** Avisos sobre la cuenta encontrada, dentro de la tarjeta de búsqueda */
+  avisos?: (cuenta: Cuenta) => ReactNode
+  /** Lo que sigue a la búsqueda cuando ya hay una cuenta */
+  children: (cuenta: Cuenta) => ReactNode
+}
+
+/** Busca la cuenta por su número exacto y muestra titular, tipo y estado */
+export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaProps) {
+  const [numero, setNumero] = useState('')
+  const [filtro, setFiltro] = useState('')
+  const busqueda = useBuscarCuentas({ numeroCuenta: filtro, pageSize: '2' }, !!filtro)
+  const idCuenta = busqueda.data?.items.length === 1 ? busqueda.data.items[0].idCuenta : null
+  const detalle = useCuenta(idCuenta)
+  const cuenta = filtro ? detalle.data : undefined
+
+  function buscar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const nuevoFiltro = numero.trim()
+    if (!nuevoFiltro) return
+    if (nuevoFiltro === filtro) {
+      if (detalle.isError) void detalle.refetch()
+      else void busqueda.refetch()
+    } else {
+      setFiltro(nuevoFiltro)
+    }
+  }
+
+  return (
+    <div className="grid gap-5">
+      <section aria-labelledby={`${id}-cuenta`} className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <h2 id={`${id}-cuenta`} className="text-lg font-semibold text-heading">{titulo}</h2>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={buscar}>
+          <div className="grid min-w-0 flex-1 gap-2 sm:max-w-sm">
+            <Label htmlFor={`${id}-numero-cuenta`}>Número de cuenta</Label>
+            <Input
+              id={`${id}-numero-cuenta`}
+              autoComplete="off"
+              maxLength={20}
+              value={numero}
+              onChange={(evento) => { setNumero(evento.target.value); setFiltro('') }}
+            />
+          </div>
+          <Button type="submit" size="lg" disabled={!numero.trim() || busqueda.isFetching || detalle.isFetching}>Buscar cuenta</Button>
+        </form>
+        {filtro && (busqueda.isFetching || detalle.isFetching) && <Cargando texto="Buscando la cuenta…" />}
+        {filtro && busqueda.isError && <Aviso tono="error">{mensajeErrorCaja(busqueda.error, 'buscar la cuenta')}</Aviso>}
+        {filtro && idCuenta && detalle.isError && <Aviso tono="error">{mensajeErrorCaja(detalle.error, 'consultar la cuenta')}</Aviso>}
+        {filtro && busqueda.isSuccess && busqueda.data.items.length === 0 && <Aviso>No se encontró una cuenta con ese número.</Aviso>}
+        {filtro && busqueda.isSuccess && busqueda.data.items.length > 1 && <Aviso tono="error">Hay más de una coincidencia. Verifica el número de cuenta.</Aviso>}
+        {cuenta && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
+            <div>
+              <p className="font-semibold text-heading">{cuenta.nombreTitular || 'Titular sin nombre disponible'}</p>
+              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {cuenta.tipoCuenta}</p>
+            </div>
+            <EstadoCuentaBadge estado={cuenta.estado} />
+          </div>
+        )}
+        {cuenta && avisos?.(cuenta)}
+      </section>
+      {cuenta && children(cuenta)}
+    </div>
+  )
+}
+
+const ESTADOS_FINALES = new Set<SolicitudMonetaria['estado']>(['Rechazada', 'Cancelada', 'Fallida'])
+
+const solicitudFinalizada = (solicitud: SolicitudMonetaria | undefined) => !!solicitud && ESTADOS_FINALES.has(solicitud.estado)
+
+interface CierreConfirmacionProps {
+  /** «depósito» o «retiro» */
+  operacion: string
+  solicitud?: SolicitudMonetaria
+  envioIncierto: boolean
+  pendiente: boolean
+  error: string | null
+  alEditar: () => void
+  alNuevo: () => void
+  alConfirmar: () => void
+}
+
+/** Estado de la solicitud de aprobación, error del envío y acciones de la confirmación */
+export function CierreConfirmacion({
+  operacion, solicitud, envioIncierto, pendiente, error, alEditar, alNuevo, alConfirmar,
+}: CierreConfirmacionProps) {
+  const finalizada = solicitudFinalizada(solicitud)
+  const nuevo = `Nuevo ${operacion}`
+  return (
+    <>
+      {solicitud && (
+        <Aviso tono={finalizada ? 'error' : 'info'}>
+          Solicitud #{solicitud.idSolicitud} · {solicitud.estado}
+          {!finalizada && <span>Consulta la aprobación para recuperar el comprobante cuando se ejecute el {operacion}.</span>}
+          {solicitud.comentario && <span>{solicitud.comentario}</span>}
+        </Aviso>
+      )}
+      {error && <Aviso tono="error">{error}</Aviso>}
+      <div className="flex flex-wrap justify-end gap-3">
+        {!solicitud && !envioIncierto && <Button variant="outline" disabled={pendiente} onClick={alEditar}>Volver a editar</Button>}
+        {finalizada ? (
+          <Button onClick={alNuevo}>{nuevo.charAt(0).toUpperCase() + nuevo.slice(1)}</Button>
+        ) : (
+          <Button disabled={pendiente} onClick={alConfirmar}>
+            {pendiente ? 'Procesando…' : solicitud ? 'Consultar aprobación' : envioIncierto ? 'Reintentar envío' : `Confirmar ${operacion}`}
+          </Button>
+        )}
+      </div>
+    </>
+  )
+}
+
+interface PaginaVentanillaProps {
+  titulo: string
+  /** Aviso cuando el cajero no tiene jornada abierta */
+  sinJornada: string
+  children: (idJornada: number) => ReactNode
+}
+
+/** Encabezado y jornada abierta del cajero; el flujo se reinicia si cambia la jornada */
+export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentanillaProps) {
+  const jornada = useJornadaActual(true)
+
+  return (
+    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
+      <Button asChild variant="ghost" size="lg" className="-ml-2.5 w-fit text-muted-foreground">
+        <Link to="/caja"><ArrowLeft aria-hidden /> Mi ventanilla</Link>
+      </Button>
+      <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-[40px]">{titulo}</h1>
+      {jornada.isPending && <Cargando texto="Buscando tu jornada…" />}
+      {jornada.data === undefined && jornada.isError && (
+        <Aviso tono="error">
+          {mensajeErrorCaja(jornada.error, 'consultar tu jornada de caja')}
+          <Button variant="outline" size="sm" className="w-fit" onClick={() => void jornada.refetch()}>Reintentar</Button>
+        </Aviso>
+      )}
+      {jornada.data === null && <Aviso>{sinJornada}</Aviso>}
+      {jornada.data && <div key={jornada.data.idJornadaCaja} className="contents">{children(jornada.data.idJornadaCaja)}</div>}
+    </div>
+  )
+}
