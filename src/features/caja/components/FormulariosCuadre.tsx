@@ -96,9 +96,10 @@ export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jor
 
   const registrar = async ({ cantidades: piezas, observaciones }: { cantidades: Cantidades; observaciones?: string }) => {
     const valores = new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor]))
-    const saldoFinalFisico = Math.round(totalDesglose(armarDesglose(piezas), valores) * 100) / 100
+    const desglose = armarDesglose(piezas)
+    const saldoFinalFisico = Math.round(totalDesglose(desglose, valores) * 100) / 100
     try {
-      await conteo.mutateAsync({ saldoFinalFisico, ...(observaciones ? { observaciones } : {}) })
+      await conteo.mutateAsync({ conteo: { saldoFinalFisico, ...(observaciones ? { observaciones } : {}) }, desglose })
       onCancelar?.()
     } catch {
       // El error se muestra abajo
