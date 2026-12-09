@@ -160,22 +160,22 @@ export function SeguimientoCredito() {
           }))} />}
       </section>
       <section aria-labelledby="operaciones-credito-title" className="grid gap-2 rounded-lg border p-4">
-        <h3 id="operaciones-credito-title" className="font-semibold">Operaciones y auditor?a</h3>
+        <h3 id="operaciones-credito-title" className="font-semibold">Operaciones y auditoría</h3>
         {operaciones.isPending && <p role="status">Cargando operaciones...</p>}
         {operaciones.isError && <p role="alert">No se pudo consultar la trazabilidad de operaciones.</p>}
-        {operaciones.data?.length === 0 && <p>No hay operaciones vinculadas al cr?dito.</p>}
+        {operaciones.data?.length === 0 && <p>No hay operaciones vinculadas al crédito.</p>}
         <ul className="grid gap-3">
           {operaciones.data?.map(operacion => (
             <li key={operacion.idTransaccion} className="rounded border p-3">
-              <p>{operacion.tipo.replaceAll('_', ' ')} ? Transacci?n {operacion.idTransaccion} ? USD {operacion.monto}</p>
-              <p><time dateTime={operacion.fechaHora}>{operacion.fechaHora}</time> ? Fecha contable {operacion.fechaContable}</p>
-              <p>Operador {operacion.usuarioId} ? Agencia {operacion.idAgencia ?? 'Sin registro'}</p>
-              {operacion.idTransaccionOriginal && <p>Transacci?n original {operacion.idTransaccionOriginal}</p>}
+              <p>{operacion.tipo.replaceAll('_', ' ')} · Transacción {operacion.idTransaccion} · USD {operacion.monto}</p>
+              <p><time dateTime={operacion.fechaHora}>{operacion.fechaHora}</time> · Fecha contable {operacion.fechaContable}</p>
+              <p>Operador {operacion.usuarioId} · Agencia {operacion.idAgencia ?? 'Sin registro'}</p>
+              {operacion.idTransaccionOriginal && <p>Transacción original {operacion.idTransaccionOriginal}</p>}
               {operacion.auditoria.length === 0
-                ? <p>Sin evidencia vinculada en la bit?cora.</p>
+                ? <p>Sin evidencia vinculada en la bitácora.</p>
                 : <ul>{operacion.auditoria.map(evento => (
                   <li key={evento.idEvento}>
-                    <p>Evento {evento.idEvento} ? <time dateTime={evento.fechaUtc}>{evento.fechaUtc}</time></p>
+                    <p>Evento {evento.idEvento} · <time dateTime={evento.fechaUtc}>{evento.fechaUtc}</time></p>
                     {evento.traceId && <p>Trace ID {evento.traceId}</p>}
                     {evento.rolesWorkOs && <p>Roles registrados: {evento.rolesWorkOs}</p>}
                     {evento.motivo && <p>{evento.motivo}</p>}
@@ -192,13 +192,13 @@ export function SeguimientoCredito() {
             {evento.usuarioId != null && <p>Operador {evento.usuarioId}</p>}
             {evento.nivel != null && <p>Nivel {evento.nivel}</p>}
             {evento.motivo && <p>{evento.motivo}</p>}
-            {evento.estadoNuevo && <p>{evento.estadoAnterior} ? {evento.estadoNuevo}</p>}
+            {evento.estadoNuevo && <p>{evento.estadoAnterior} → {evento.estadoNuevo}</p>}
             {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:') || evento.referencia?.startsWith('estado-solicitud:')) && (
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
-                  <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</li>
+                  <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` · Trace ID ${evidencia.traceId}`}</li>
                 ))}</ul>
-                : <p>Sin evidencia vinculada en la bit?cora.</p>
+                : <p>Sin evidencia vinculada en la bitácora.</p>
             )}
           </li>
         ))}
