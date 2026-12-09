@@ -202,7 +202,12 @@ export function SeguimientoCredito() {
             {(evento.referencia?.startsWith('decision:') || evento.referencia?.startsWith('confirmacion:') || evento.referencia?.startsWith('estado-solicitud:')) && (
               evento.auditoria?.length
                 ? <ul>{evento.auditoria.map(evidencia => (
-                  <li key={evidencia.idEvento}>Evento {evidencia.idEvento}{evidencia.traceId && ` · Trace ID ${evidencia.traceId}`}</li>
+                  <li key={evidencia.idEvento}>
+                    <p>Evento {evidencia.idEvento}{evidencia.traceId && ` ? Trace ID ${evidencia.traceId}`}</p>
+                    {evidencia.idAgencia && <p>Agencia {evidencia.idAgencia}</p>}
+                    {evidencia.nivel != null && evidencia.nivel !== evento.nivel && <p>Nivel {evidencia.nivel}</p>}
+                    {evidencia.principal != null && <p>Monto USD {evidencia.principal}</p>}
+                  </li>
                 ))}</ul>
                 : <p>Sin evidencia vinculada en la bitácora.</p>
             )}
