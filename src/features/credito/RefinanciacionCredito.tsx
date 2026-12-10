@@ -28,7 +28,7 @@ type Cotizacion = {
 }
 type Recepcion = {
   idRevision: number
-  estado: 'PENDIENTE' | 'PENDIENTE_APLICACION' | 'RECHAZADA' | 'APLICADA'
+  estado: 'PENDIENTE' | 'PENDIENTE_APLICACION' | 'RECHAZADA' | 'APLICADA' | 'VENCIDA'
   nivelRequerido: number
   aprobacionesRequeridas: number
 }
@@ -92,6 +92,7 @@ function estadoSolicitud(respuesta: Recepcion) {
     case 'PENDIENTE_APLICACION': return 'Aprobada. Está pendiente de aplicación.'
     case 'APLICADA': return 'Aplicada. El plan actualizado está disponible en el expediente del crédito.'
     case 'RECHAZADA': return 'La revisión fue rechazada.'
+    case 'VENCIDA': return 'La fecha contable cambió. Cotiza y registra una nueva revisión.'
   }
 }
 
