@@ -37,6 +37,9 @@ import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
+import { RefinanciacionCredito } from '@/features/credito/RefinanciacionCredito'
+import { AprobacionesCredito, DesembolsosCredito, ResumenCredito } from '@/features/credito/AreaCredito'
+import { SimuladorCredito } from '@/features/credito/SimuladorCredito'
 import { PagosCredito } from '@/features/credito/PagosCredito'
 import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
 import { ValidacionEvidenciaCredito } from '@/features/credito/ValidacionEvidenciaCredito'
@@ -124,7 +127,26 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.consultar} />,
-            children: [{ path: '/creditos', element: <ConfiguracionCreditoPage /> }],
+            children: [
+              { path: '/creditos/configuracion', element: <ConfiguracionCreditoPage /> },
+              { path: '/creditos/simulador', element: <SimuladorCredito /> },
+              { path: '/creditos/solicitudes', element: <BuscarClientesPage modo="solicitudes" /> },
+            ],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.modulo} />,
+            children: [{ path: '/creditos', element: <ResumenCredito /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.revision} />,
+            children: [{ path: '/creditos/aprobaciones', element: <AprobacionesCredito /> }],
+          },
+          {
+            element: <RequireRoles allowed={CREDITOS_ROLES.desembolso} />,
+            children: [{
+              element: <RequirePermiso permiso={PERMISOS.creditosDesembolsar} />,
+              children: [{ path: '/creditos/desembolsos', element: <DesembolsosCredito /> }],
+            }],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.pagarCuota} />,
@@ -136,6 +158,10 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.seguimiento} />,
             children: [{ path: '/creditos/seguimiento', element: <SeguimientoCredito /> }],
+          },
+          {
+            element: <RequirePermiso permiso={PERMISOS.creditosRefinanciar} />,
+            children: [{ path: '/creditos/refinanciaciones', element: <RefinanciacionCredito /> }],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.validarEvidencia} />,
