@@ -105,3 +105,40 @@ test('abre CRE-01 desde Créditos y exporta el mismo conjunto de filtros', async
   ])
   expect(archivo.suggestedFilename()).toBe('cartera.csv')
 })
+
+
+test('lleva al aprobador desde el resumen a la bandeja autorizada y conserva la vista al volver', async ({ page }) => {
+  let consultaResumen = false
+  let consultasCondiciones = 0
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    if (url.pathname === '/api/v1/creditos/solicitudes') {
+      if (url.searchParams.get('limite') === '1') consultaResumen = true
+      return route.fulfill({ json: [{ idSolicitud: 59, numeroSolicitud: 'QA-59', monto: '500', plazoMeses: 12 }] })
+    }
+    if (url.pathname === '/api/v1/creditos/refinanciaciones/pendientes') {
+      consultasCondiciones++
+      return route.fulfill({ json: [] })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, {
+    idUsuario: 'aprobador_qa', nombre: 'Aprobador QA', email: 'aprobador@example.invalid',
+    roles: ['APROBADOR_CREDITO'], permisos: ['cre-solicitar:aprobar'],
+  }, agencia)
+  await page.goto('/creditos')
+  await expect(page.getByText('Agencia operativa 001')).toBeVisible()
+  await page.getByRole('link', { name: 'Hay solicitudes de crédito por revisar' }).click()
+  await expect(page).toHaveURL(/aprobaciones\?vista=solicitudes/)
+  expect(consultaResumen).toBeTruthy()
+  await expect(page.getByRole('button', { name: /QA-59/ })).toBeVisible()
+  expect(consultasCondiciones).toBe(0)
+  const vistas = page.getByRole('navigation', { name: 'Vistas de aprobaciones' })
+  await expect(vistas.getByRole('link', { name: 'Solicitudes de crédito' })).toHaveAttribute('aria-current', 'page')
+  await vistas.getByRole('link', { name: 'Revisiones de condiciones' }).click()
+  await expect(page).toHaveURL(/aprobaciones\?vista=condiciones/)
+  await expect(page.getByText('No tienes revisiones pendientes en esta agencia.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /QA-59/ })).toHaveCount(0)
+  await page.goBack()
+  await expect(page.getByRole('button', { name: /QA-59/ })).toBeVisible()
+})

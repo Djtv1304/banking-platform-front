@@ -3,6 +3,7 @@ import { simularSesionCredito } from './sesion-credito'
 
 test('muestra periodos de mora por cuota con su estado y trazabilidad temporal', async ({ page }) => {
   const llamadas: string[] = []
+  const cortes: (string | null)[] = []
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
     llamadas.push(url.pathname)
@@ -27,6 +28,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
       } })
     }
     if (url.pathname === '/api/v1/creditos/7/liquidacion') {
+      cortes.push(url.searchParams.get('fechaCorte'))
       return route.fulfill({ json: {
         idCredito: 7, fechaCorte: '2026-12-07', capitalPendiente: '80.00', principalVencido: '80.00',
         interesVencido: '2.00', segurosVencidos: '0.00', impuestosVencidos: '0.00',
@@ -73,7 +75,11 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
 
   await page.goto('/creditos/seguimiento')
   await page.getByLabel('Identificador de crédito').fill('7')
+  await page.getByLabel('Fecha de corte').fill('2026-12-07')
   await page.getByRole('button', { name: 'Consultar' }).click()
+  await expect(page).toHaveURL(/credito=7&fechaCorte=2026-12-07$/)
+  await page.reload()
+  await expect(page.getByLabel('Fecha de corte')).toHaveValue('2026-12-07')
 
   await page.getByRole('tab', { name: 'Cuotas y pagos' }).click()
   const cuota = page.getByRole('table', { name: 'Plan de cuotas y valores pagados' }).getByRole('row').nth(1)
@@ -92,6 +98,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await page.getByRole('tab', { name: 'Liquidación' }).click()
   await expect(page.getByRole('heading', { name: /Cancelación total al/ })).toBeVisible()
   await expect(page.getByText('USD 922.85', { exact: true })).toBeVisible()
+  expect(cortes).toContain('2026-12-07')
   await page.getByRole('tab', { name: 'Historial' }).click()
   const historial = page.getByRole('list', { name: 'Historial del crédito' })
   await expect(historial).toContainText('Operador 42')
