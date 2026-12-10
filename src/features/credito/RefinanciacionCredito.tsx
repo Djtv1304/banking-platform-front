@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+﻿import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
@@ -6,39 +6,98 @@ import { TablaCredito } from '@/features/credito/TablaCredito'
 
 type TipoRevision = 'Refinanciacion' | 'Reestructuracion'
 type Condiciones = { tipo: TipoRevision; plazoMeses: number; capitalizarInteres: boolean }
-type Cuota = { numero: number; vencimiento: string; capital: string; interes: string; valor: string }
-type Plan = { tasaNominalAnual?: string; totalIntereses?: string; cuotaReferencial?: string; plan: Cuota[] }
+type Decimal = string | number
+type Cuota = { numero: number; vencimiento: string; capital: Decimal; interes: Decimal; valor: Decimal }
+type Plan = {
+  tasaNominalAnual?: Decimal
+  totalIntereses?: Decimal
+  totalSeguros?: Decimal
+  totalImpuestos?: Decimal
+  costoTotal?: Decimal
+  cuotaReferencial?: Decimal
+  interesPrevioRevision?: Decimal | null
+  plan: Cuota[]
+}
 type Cotizacion = {
   idSituacion: number
-  saldoCapital: string
-  interesCapitalizado: string
+  saldoCapital: Decimal
+  interesCapitalizado: Decimal
   plan: Plan
   planVigente?: Plan | null
   versionPlanVigente?: number
 }
-type Recepcion = { idRevision: number; estado: string; nivelRequerido: number; aprobacionesRequeridas: number }
-const usd = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-const moneda = (valor: string) => usd.format(Number(valor))
+type Recepcion = {
+  idRevision: number
+  estado: 'PENDIENTE' | 'PENDIENTE_APLICACION' | 'RECHAZADA' | 'APLICADA'
+  nivelRequerido: number
+  aprobacionesRequeridas: number
+}
 
-function ComparacionPlan({ titulo, plan }: { titulo: string; plan: Plan }) {
-  return <section className="grid min-w-0 gap-3 rounded-lg border p-4" aria-label={titulo}>
-    <h2 className="font-semibold">{titulo}</h2>
-    <dl className="grid gap-2 sm:grid-cols-2">
-      <div><dt>Cuotas</dt><dd>{plan.plan.length}</dd></div>
-      {plan.cuotaReferencial && <div><dt>Primera cuota</dt><dd>{moneda(plan.cuotaReferencial)}</dd></div>}
-      {plan.totalIntereses && <div><dt>Intereses</dt><dd>{moneda(plan.totalIntereses)}</dd></div>}
-      {plan.tasaNominalAnual && <div><dt>Tasa nominal anual</dt><dd>
-        {new Intl.NumberFormat('es-EC', { style: 'percent', maximumFractionDigits: 4 }).format(Number(plan.tasaNominalAnual))}
-      </dd></div>}
-    </dl>
+const usd = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
+const porcentaje = new Intl.NumberFormat('es-EC', { style: 'percent', maximumFractionDigits: 4 })
+const moneda = (valor: Decimal | null | undefined) => valor == null ? '—' : usd.format(Number(valor))
+const tasa = (valor: Decimal | undefined) => valor == null ? '—' : porcentaje.format(Number(valor))
+
+function DetalleCuotas({ titulo, plan }: { titulo: string; plan: Plan }) {
+  return <section className="min-w-0 rounded-lg border p-4" aria-label={titulo}>
     <TablaCredito caption={titulo} columns={['Cuota', 'Vencimiento', 'Capital', 'Interés', 'Importe']} rows={plan.plan.map(c => ({
       id: c.numero, header: c.numero, cells: [c.vencimiento, moneda(c.capital), moneda(c.interes), moneda(c.valor)],
     }))} />
   </section>
 }
 
+function Comparacion({ cotizacion }: { cotizacion: Cotizacion }) {
+  const { plan, planVigente, versionPlanVigente, interesCapitalizado, saldoCapital } = cotizacion
+  const tituloVigente = versionPlanVigente ? `Plan vigente · versión ${versionPlanVigente}` : 'Plan vigente'
+  const condiciones = [
+    { nombre: 'Número de cuotas', vigente: planVigente?.plan.length ?? '—', propuesta: plan.plan.length },
+    { nombre: 'Primera cuota del plan', vigente: moneda(planVigente?.cuotaReferencial), propuesta: moneda(plan.cuotaReferencial) },
+    { nombre: 'Tasa nominal anual', vigente: tasa(planVigente?.tasaNominalAnual), propuesta: tasa(plan.tasaNominalAnual) },
+    { nombre: 'Intereses del plan', vigente: moneda(planVigente?.totalIntereses), propuesta: moneda(plan.totalIntereses) },
+    { nombre: 'Seguros', vigente: moneda(planVigente?.totalSeguros), propuesta: moneda(plan.totalSeguros) },
+    { nombre: 'Impuestos', vigente: moneda(planVigente?.totalImpuestos), propuesta: moneda(plan.totalImpuestos) },
+    { nombre: 'Total del plan', vigente: moneda(planVigente?.costoTotal), propuesta: moneda(plan.costoTotal) },
+  ]
+  if (Number(plan.interesPrevioRevision ?? 0) > 0 || Number(planVigente?.interesPrevioRevision ?? 0) > 0) {
+    condiciones.splice(4, 0, {
+      nombre: 'Interés previo conservado',
+      vigente: moneda(planVigente?.interesPrevioRevision ?? 0),
+      propuesta: moneda(plan.interesPrevioRevision ?? 0),
+    })
+  }
+  return <div className="grid gap-4">
+    <dl className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
+      <div><dt>Capital pendiente</dt><dd className="font-semibold tabular-nums">{moneda(saldoCapital)}</dd></div>
+      {Number(interesCapitalizado) > 0 && <div>
+        <dt>Interés incorporado al capital en esta propuesta</dt>
+        <dd className="font-semibold tabular-nums">{moneda(interesCapitalizado)}</dd>
+      </div>}
+    </dl>
+    <TablaCredito caption="Comparación de condiciones" columns={['Condición', tituloVigente, 'Propuesta']}
+      rows={condiciones.map(fila => ({ id: fila.nombre, header: fila.nombre, cells: [fila.vigente, fila.propuesta] }))} />
+    {Number(plan.interesPrevioRevision ?? 0) > 0 && <p className="text-sm text-muted-foreground">
+      El interés previo se cobra con la primera cuota del plan propuesto y se mantiene separado del capital. Ese importe no genera nuevos intereses.
+    </p>}
+    <div className="grid gap-4 xl:grid-cols-2">
+      {planVigente && <DetalleCuotas titulo={tituloVigente} plan={planVigente} />}
+      <DetalleCuotas titulo="Plan propuesto" plan={plan} />
+    </div>
+  </div>
+}
+
+function estadoSolicitud(respuesta: Recepcion) {
+  switch (respuesta.estado) {
+    case 'PENDIENTE':
+      return `Pendiente. Aprobaciones requeridas: ${respuesta.aprobacionesRequeridas}. Nivel mínimo: ${respuesta.nivelRequerido}.`
+    case 'PENDIENTE_APLICACION': return 'Aprobada. Está pendiente de aplicación.'
+    case 'APLICADA': return 'Aplicada. El plan actualizado está disponible en el expediente del crédito.'
+    case 'RECHAZADA': return 'La revisión fue rechazada.'
+  }
+}
+
 export function RefinanciacionCredito() {
   const [credito, setCredito] = useState('')
+  const [tipo, setTipo] = useState<TipoRevision>('Refinanciacion')
   const [motivo, setMotivo] = useState('')
   const [confirma, confirmar] = useState(false)
   const solicitudEnCurso = useRef(false)
@@ -57,22 +116,29 @@ export function RefinanciacionCredito() {
   })
   const cotizacion = cotizar.data
   const respuesta = solicitar.data
+  const errorSolicitud = solicitar.isError ? toApiError(solicitar.error) : null
+  const rechazoConfirmado = errorSolicitud && [400, 403, 404, 409, 422].includes(errorSolicitud.status ?? 0)
+    && !errorSolicitud.code.startsWith('http_')
   const bloqueado = cotizar.isPending || solicitar.isPending || solicitar.isError || Boolean(respuesta)
+
+  function limpiarRevision() {
+    solicitar.reset()
+    cotizar.reset()
+    setMotivo('')
+    confirmar(false)
+  }
 
   return <section className="mx-auto grid max-w-6xl gap-5" aria-labelledby="refinanciacion-credito">
     <header>
       <h1 id="refinanciacion-credito" className="text-3xl font-bold text-heading">Refinanciamiento y reestructuración</h1>
-      <p className="mt-2 text-muted-foreground">Revisa las condiciones propuestas antes de solicitar una aprobación.</p>
+      <p className="mt-2 text-muted-foreground">Para cotizar, debe existir una evaluación financiera nueva y vigente del cliente.</p>
     </header>
     <form className="grid max-w-2xl gap-3" onSubmit={evento => {
       evento.preventDefault()
       if (bloqueado) return
       const formulario = new FormData(evento.currentTarget)
-      const tipo = formulario.get('tipo') === 'Reestructuracion' ? 'Reestructuracion' : 'Refinanciacion'
       confirmar(false)
-      cotizar.mutate({ credito, condiciones: {
-        tipo, plazoMeses: Number(formulario.get('plazo')), capitalizarInteres: formulario.has('capitalizar'),
-      } })
+      cotizar.mutate({ credito, condiciones: { tipo, plazoMeses: Number(formulario.get('plazo')), capitalizarInteres: false } })
     }} onChange={() => {
       if (cotizar.data || cotizar.error) cotizar.reset()
       confirmar(false)
@@ -80,26 +146,28 @@ export function RefinanciacionCredito() {
       <fieldset disabled={bloqueado} className="grid gap-3">
         <label>Número interno del crédito<Input value={credito} onChange={evento => setCredito(evento.target.value)}
           pattern="[1-9][0-9]{0,18}" inputMode="numeric" required /></label>
-        <label>Tipo de revisión<select name="tipo" className="w-full rounded-md border border-input bg-background p-2">
+        <label>Tipo de revisión<select value={tipo} onChange={evento => setTipo(evento.target.value === 'Reestructuracion' ? 'Reestructuracion' : 'Refinanciacion')}
+          className="w-full rounded-md border border-input bg-background p-2">
           <option value="Refinanciacion">Refinanciamiento · crédito al día</option>
           <option value="Reestructuracion">Reestructuración · crédito vencido</option>
         </select></label>
         <label>Nuevo plazo en meses<Input name="plazo" type="number" min={1} max={600} required /></label>
-        <label className="flex items-center gap-2"><input name="capitalizar" type="checkbox" /> Incorporar el interés vencido al capital</label>
+        {tipo === 'Reestructuracion' && <p className="text-sm text-muted-foreground">
+          Las condiciones vigentes mantienen los intereses vencidos separados del capital.
+        </p>}
         <Button className="w-fit" type="submit">{cotizar.isPending ? 'Calculando…' : 'Calcular propuesta'}</Button>
       </fieldset>
     </form>
     {cotizar.isError && <p role="alert">{toApiError(cotizar.error).message}</p>}
     {cotizacion && <div className="grid gap-4">
-      <p>Capital pendiente <strong>{moneda(cotizacion.datos.saldoCapital)}</strong> · Interés capitalizado <strong>{moneda(cotizacion.datos.interesCapitalizado)}</strong></p>
-      <div className="grid gap-4 xl:grid-cols-2">
-        {cotizacion.datos.planVigente && <ComparacionPlan titulo={`Plan vigente${cotizacion.datos.versionPlanVigente ? ` · versión ${cotizacion.datos.versionPlanVigente}` : ''}`} plan={cotizacion.datos.planVigente} />}
-        <ComparacionPlan titulo="Plan propuesto" plan={cotizacion.datos.plan} />
+      <Comparacion cotizacion={cotizacion.datos} />
+      {respuesta ? <div className="grid gap-3">
+        <p role="status">Solicitud {respuesta.idRevision} registrada. {estadoSolicitud(respuesta)}</p>
+        <Button className="w-fit" variant="outline" onClick={limpiarRevision}>Preparar otra solicitud</Button>
       </div>
-      {respuesta ? <p role="status">Solicitud {respuesta.idRevision} registrada. Requiere {respuesta.aprobacionesRequeridas} aprobación(es) de nivel {respuesta.nivelRequerido}.</p>
         : <form className="grid max-w-2xl gap-3" onSubmit={evento => {
           evento.preventDefault()
-          if (!confirma || solicitudEnCurso.current) return
+          if (!confirma || solicitudEnCurso.current || rechazoConfirmado) return
           solicitudEnCurso.current = true
           solicitar.mutate({ url: cotizacion.url, condiciones: cotizacion.entrada.condiciones,
             referencia: cotizacion.referencia, motivo: motivo.trim() })
@@ -107,11 +175,14 @@ export function RefinanciacionCredito() {
           <label>Motivo de la solicitud<Input required minLength={3} maxLength={300} value={motivo}
             disabled={solicitar.isPending || solicitar.isError} onChange={evento => setMotivo(evento.target.value)} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" required checked={confirma}
-            onChange={evento => confirmar(evento.target.checked)} /> Confirmo que revisé el plan propuesto.</label>
-          {solicitar.isError && <p role="alert">{toApiError(solicitar.error).message} Puedes volver a consultar el resultado con la misma referencia.</p>}
-          <Button className="w-fit" type="submit" disabled={solicitar.isPending || !confirma || motivo.trim().length < 3}>
+            disabled={solicitar.isPending || solicitar.isError} onChange={evento => confirmar(evento.target.checked)} /> Confirmo que revisé el plan propuesto.</label>
+          {errorSolicitud && <p role="alert">{errorSolicitud.message}{!rechazoConfirmado &&
+            ' Vuelve a enviar con la misma referencia para recuperar el resultado sin duplicar la solicitud.'}</p>}
+          {rechazoConfirmado ? <Button className="w-fit" variant="outline" type="button" onClick={limpiarRevision}>
+            Volver a calcular
+          </Button> : <Button className="w-fit" type="submit" disabled={solicitar.isPending || !confirma || motivo.trim().length < 3}>
             {solicitar.isPending ? 'Enviando…' : solicitar.isError ? 'Reintentar la misma solicitud' : 'Enviar a aprobación'}
-          </Button>
+          </Button>}
         </form>}
     </div>}
   </section>

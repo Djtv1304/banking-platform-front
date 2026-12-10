@@ -10,8 +10,10 @@ test('compara planes y conserva la referencia después de un resultado incierto'
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname.endsWith('/refinanciaciones/cotizacion')) {
+      const propuesta = { ...plan, cuotaReferencial: 94, interesPrevioRevision: 9 }
+      expect(route.request().postDataJSON().capitalizarInteres).toBe(false)
       return route.fulfill({ json: { idSituacion: 11, saldoCapital: '500.00', interesCapitalizado: '0.00',
-        versionPlanVigente: 2, planVigente: plan, plan } })
+        versionPlanVigente: 2, planVigente: plan, plan: propuesta } })
     }
     if (url.pathname.endsWith('/refinanciaciones')) {
       referencias.push(route.request().postDataJSON().referencia)
@@ -28,8 +30,13 @@ test('compara planes y conserva la referencia después de un resultado incierto'
 
   await page.goto('/creditos/refinanciaciones')
   await page.getByLabel('Número interno del crédito').fill('31')
+  await page.getByLabel('Tipo de revisión').selectOption('Reestructuracion')
   await page.getByLabel('Nuevo plazo en meses').fill('6')
   await page.getByRole('button', { name: 'Calcular propuesta' }).click()
+  const comparacion = page.getByRole('table', { name: 'Comparación de condiciones' })
+  await expect(comparacion.getByRole('row', { name: /Primera cuota del plan/ })).toContainText('94')
+  await expect(comparacion.getByRole('row', { name: /Interés previo conservado/ })).toContainText('9')
+  await expect(page.getByText(/Ese importe no genera nuevos intereses/)).toBeVisible()
   await expect(page.getByRole('table', { name: 'Plan vigente · versión 2' })).toBeVisible()
   await expect(page.getByRole('table', { name: 'Plan propuesto' })).toBeVisible()
   await page.getByLabel('Motivo de la solicitud').fill('Ingreso ajustado')
@@ -40,6 +47,44 @@ test('compara planes y conserva la referencia después de un resultado incierto'
   await expect(page.getByRole('status')).toContainText('Solicitud 10 registrada')
   expect(referencias).toHaveLength(2)
   expect(referencias[0]).toBe(referencias[1])
+})
+
+test('permite recalcular después de un rechazo confirmado de la propuesta', async ({ page }) => {
+  const referencias: string[] = []
+  const plan = { plan: [{ numero: 1, vencimiento: '2027-01-09', capital: 80, interes: 2, valor: 82 }] }
+  await page.route('**/api/v1/**', async route => {
+    const ruta = new URL(route.request().url()).pathname
+    if (ruta.endsWith('/cotizacion')) {
+      return route.fulfill({ json: { saldoCapital: 80, interesCapitalizado: 0, plan, planVigente: plan } })
+    }
+    if (ruta.endsWith('/refinanciaciones')) {
+      referencias.push(route.request().postDataJSON().referencia)
+      return referencias.length === 1
+        ? route.fulfill({ status: 409, json: { code: 'PLAN_REVISION_DESACTUALIZADO', detail: 'El plan vigente cambió.' } })
+        : route.fulfill({ status: 202, json: { idRevision: 10, estado: 'PENDIENTE', nivelRequerido: 2, aprobacionesRequeridas: 1 } })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, {
+    idUsuario: 'qa', nombre: 'Asesor QA', email: 'asesor@example.invalid',
+    roles: ['ASESOR'], permisos: ['cre-refinanciar'],
+  }, { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true })
+
+  await page.goto('/creditos/refinanciaciones')
+  await page.getByLabel('Número interno del crédito').fill('31')
+  await page.getByLabel('Nuevo plazo en meses').fill('6')
+  for (const motivo of ['Ingreso ajustado', 'Propuesta actualizada']) {
+    await page.getByRole('button', { name: 'Calcular propuesta' }).click()
+    await page.getByLabel('Motivo de la solicitud').fill(motivo)
+    await page.getByLabel('Confirmo que revisé el plan propuesto.').check()
+    await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+    if (motivo === 'Ingreso ajustado') {
+      await expect(page.getByRole('alert')).toContainText('El plan vigente cambió.')
+      await page.getByRole('button', { name: 'Volver a calcular' }).click()
+    }
+  }
+  await expect(page.getByRole('status')).toContainText('Solicitud 10 registrada')
+  expect(new Set(referencias).size).toBe(2)
 })
 
 test('la bandeja separa la decisión de la aplicación del plan', async ({ page }) => {
