@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
-import type { Transaccion } from '@/features/transacciones/api/transacciones.contract'
+import type { TransaccionDetalle } from '@/features/transacciones/api/transacciones.contract'
 import type { ResultadoReverso } from '@/features/transacciones/api/transacciones.api'
 import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
+import { Dato, SeccionesDetalle, type SeccionesDetalleProps } from '@/features/transacciones/components/SeccionesDetalle'
 import { useTransaccion } from '@/features/transacciones/hooks/useTransacciones'
-import { admiteReverso, etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, tonoEstado } from '@/features/transacciones/lib/transacciones'
+import { admiteReverso, etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, resumenImpresiones, tonoEstado } from '@/features/transacciones/lib/transacciones'
 
-interface DetalleTransaccionDialogProps {
+interface DetalleTransaccionDialogProps extends Pick<SeccionesDetalleProps, 'verAsiento' | 'verAprobacion'> {
   idTransaccion: number | null
   nombreAgencia: (idAgencia: string) => string
   nombreCanal: (idCanal: number) => string
@@ -19,17 +20,8 @@ interface DetalleTransaccionDialogProps {
   onCerrar: () => void
 }
 
-function Dato({ etiqueta, children }: { etiqueta: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-sm text-muted-foreground">{etiqueta}</dt>
-      <dd className="text-base font-medium text-heading">{children}</dd>
-    </div>
-  )
-}
-
-/** TRX-02 · Lo que el backend sabe de una transacción, con enlace a su cuenta y a la transacción relacionada */
-export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, puedeReversar, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
+/** TRX-02 · Lo que el backend sabe de una transacción, con enlace a su cuenta, a la transacción relacionada y a lo que generó */
+export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, verAsiento, verAprobacion, puedeReversar, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
   const detalle = useTransaccion(idTransaccion)
   // Tras reversar se abre el espejo; el aviso se queda hasta cerrar el diálogo
   const [aviso, setAviso] = useState<{ idTransaccion: number; texto: string } | null>(null)
@@ -50,7 +42,10 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
 
   const solicitada = aviso !== null && aviso.idTransaccion === idTransaccion
 
-  const contenido = (trx: Transaccion) => (
+  const contenido = (trx: TransaccionDetalle) => {
+    // En ventanilla el comprobante se imprime: ahí también importa saber que nunca se imprimió
+    const impresiones = trx.impresiones && (trx.impresiones.total > 0 || trx.idJornadaCaja != null) ? resumenImpresiones(trx.impresiones) : null
+    return (
     <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
       <Dato etiqueta="Monto">{formatearDinero(trx.monto)}</Dato>
       <Dato etiqueta="Estado">
@@ -60,6 +55,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
       <Dato etiqueta="Operación">{trx.tipoOperacion ?? '—'}</Dato>
       <Dato etiqueta="Fecha y hora">{formatearFechaHora(trx.fechaHoraSistema)}</Dato>
       <Dato etiqueta="Comprobante">{trx.numeroComprobante ?? '—'}</Dato>
+      {impresiones && <Dato etiqueta="Impresiones del comprobante">{impresiones}</Dato>}
       <Dato etiqueta="Agencia">{trx.idAgencia ? nombreAgencia(trx.idAgencia) : '—'}</Dato>
       <Dato etiqueta="Canal">{trx.idCanal == null ? '—' : nombreCanal(trx.idCanal)}</Dato>
       <Dato etiqueta="Cuenta">{trx.idCuenta == null ? '—' : verCuenta(trx.idCuenta)}</Dato>
@@ -74,14 +70,16 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
           </Button>
         </Dato>
       )}
+      {trx.motivoReverso && <Dato etiqueta="Motivo del reverso">{trx.motivoReverso}</Dato>}
     </dl>
-  )
+    )
+  }
 
   const trx = detalle.data
 
   return (
     <Dialog open={idTransaccion !== null} onOpenChange={(abierto) => !abierto && cerrar()}>
-      <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">Transacción {idTransaccion}</DialogTitle>
           <DialogDescription className="sr-only">Detalle de la transacción</DialogDescription>
@@ -90,6 +88,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         {detalle.isError && <Aviso tono="error">{mensajeError(detalle.error)}</Aviso>}
         {aviso && <Aviso tono="info">{aviso.texto}</Aviso>}
         {trx && contenido(trx)}
+        {trx && <SeccionesDetalle trx={trx} verCuenta={verCuenta} verAsiento={verAsiento} verAprobacion={verAprobacion} onAbrir={onAbrir} />}
         {trx && puedeReversar && !solicitada && admiteReverso(trx) && (
           <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)} />
         )}

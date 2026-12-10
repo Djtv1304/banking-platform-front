@@ -185,3 +185,64 @@ export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 
 /** Solo una operación normal y completada admite reverso; el backend decide lo demás (jornada, autor, tipo) */
 export const admiteReverso = (trx: { estado?: string | null; tipoOperacion?: string | null }) =>
   trx.estado === 'Completada' && trx.tipoOperacion === 'Normal'
+
+// E7-12 · Detalle ampliado
+
+const FECHA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' })
+
+/** Fecha sin hora (YYYY-MM-DD) del asiento: se lee en UTC para que no se corra un día */
+export function formatearFecha(iso: string | null | undefined) {
+  const fecha = iso ? new Date(`${iso.slice(0, 10)}T00:00:00Z`) : null
+  return fecha && !Number.isNaN(fecha.getTime()) ? FECHA.format(fecha) : '—'
+}
+
+/** «REVERSO_DEPOSITO» → «Reverso deposito»; un valor nuevo se muestra legible igual */
+const legible = (valor: string) => {
+  const texto = valor.trim().replaceAll('_', ' ').toLowerCase()
+  return texto ? texto[0].toUpperCase() + texto.slice(1) : '—'
+}
+
+const MOVIMIENTOS_CUENTA: Record<string, string> = { D: 'Débito', C: 'Crédito' }
+export const etiquetaMovimientoCuenta = (tipo: string) => MOVIMIENTOS_CUENTA[tipo.trim().toUpperCase()] ?? legible(tipo)
+
+const NATURALEZAS: Record<string, string> = { I: 'Ingreso', E: 'Egreso' }
+export const etiquetaNaturaleza = (naturaleza: string) => NATURALEZAS[naturaleza.trim().toUpperCase()] ?? legible(naturaleza)
+
+const MOVIMIENTOS_CAJA: Record<string, string> = {
+  DEPOSITO: 'Depósito',
+  RETIRO: 'Retiro',
+  PAGO: 'Pago en efectivo',
+  REVERSO_DEPOSITO: 'Reverso de depósito',
+  REVERSO_RETIRO: 'Reverso de retiro',
+}
+export const etiquetaMovimientoCaja = (codigo: string) => MOVIMIENTOS_CAJA[codigo.trim().toUpperCase()] ?? legible(codigo)
+
+const TRATAMIENTOS: Record<string, string> = { GRAVADA: 'IVA', EXENTA: 'Exenta', NO_SUJETA: 'No sujeta' }
+
+/** «IVA 15 %: $0,15» para la gravada; la exenta y la no sujeta no tienen valor de impuesto que mostrar */
+export function describirImpuesto(impuesto: { tratamiento: string; porcentaje?: number | null; monto: number } | null | undefined) {
+  if (!impuesto) return '—'
+  const tratamiento = impuesto.tratamiento.trim().toUpperCase()
+  const nombre = TRATAMIENTOS[tratamiento] ?? legible(impuesto.tratamiento)
+  if (tratamiento !== 'GRAVADA') return nombre
+  const porcentaje = impuesto.porcentaje == null ? '' : ` ${impuesto.porcentaje.toLocaleString('es-EC')} %`
+  return `${nombre}${porcentaje}: ${formatearDinero(impuesto.monto)}`
+}
+
+/** El back marca como reimpresión toda impresión después de la primera */
+export function resumenImpresiones(impresiones: { total: number; reimpresiones: number } | null | undefined) {
+  if (!impresiones) return null
+  if (impresiones.total === 0) return 'Sin imprimir'
+  const veces = impresiones.total === 1 ? '1 vez' : `${impresiones.total} veces`
+  if (impresiones.reimpresiones === 0) return `Impreso ${veces}`
+  const reimpresiones = impresiones.reimpresiones === 1 ? '1 reimpresión' : `${impresiones.reimpresiones} reimpresiones`
+  return `Impreso ${veces} (${reimpresiones})`
+}
+
+const DOCUMENTOS: Record<string, string> = { CED: 'Cédula', RUC: 'RUC', PAS: 'Pasaporte' }
+
+/** «Cédula ****5675»: el número ya llega enmascarado desde el back */
+export function documentoPersona(persona: { tipoDocumento?: string | null; documentoEnmascarado?: string | null }) {
+  const tipo = persona.tipoDocumento?.trim()
+  return [tipo ? DOCUMENTOS[tipo.toUpperCase()] ?? tipo : null, persona.documentoEnmascarado].filter(Boolean).join(' ') || '—'
+}

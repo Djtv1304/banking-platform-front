@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { obtenerContextoAgencias } from '@/features/auth/api/auth.api'
 import { hasAnyRole, useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { CONTABILIDAD_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
@@ -32,7 +32,16 @@ export function AsientosPage() {
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_ASIENTOS_VACIOS)
   const [orden, setOrden] = useState<OrdenAsientos>(ORDEN_ASIENTOS_INICIAL)
   const [page, setPage] = useState(1)
-  const [seleccionado, setSeleccionado] = useState<number | null>(null)
+  // E7-12: el detalle de una transacción enlaza a su asiento con ?asiento=<id>
+  const [parametros, setParametros] = useSearchParams()
+  const [seleccionado, setSeleccionado] = useState<number | null>(() => {
+    const id = Number(parametros.get('asiento'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
+  const cerrarDetalle = () => {
+    setSeleccionado(null)
+    if (parametros.has('asiento')) setParametros((actuales) => { actuales.delete('asiento'); return actuales }, { replace: true })
+  }
   const roles = useAuthStore(s => s.user?.roles)
   const puedeRegistrar = usePuedeFuncion('contabilidad.asientos.registrar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.asientosManuales))
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
@@ -113,7 +122,7 @@ export function AsientosPage() {
       <DetalleAsientoDialog
         idAsiento={seleccionado}
         agencias={nombresAgencia}
-        onCerrar={() => setSeleccionado(null)}
+        onCerrar={cerrarDetalle}
         onAbrir={setSeleccionado}
       />
     </div>
