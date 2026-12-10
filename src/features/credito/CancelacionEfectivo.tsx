@@ -24,8 +24,13 @@ interface ReciboEfectivo {
   creditoCancelado: boolean
 }
 
-export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
+export function CancelacionEfectivo({
+  credito, cuenta, monto, cuota = false, alBloquearOperacion, alDescargarCertificado, descargandoCertificado,
+}: {
   credito: string; cuenta: string; monto: string; cuota?: boolean
+  alBloquearOperacion: (bloqueada: boolean) => void
+  alDescargarCertificado: () => void
+  descargandoCertificado: boolean
 }) {
   const [revision, setRevision] = useState<Revision>()
   const [seriesPorDenominacion, setSeriesPorDenominacion] = useState<Record<number, string>>({})
@@ -51,19 +56,27 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
       return data
     },
     onSuccess: () => {
+      alBloquearOperacion(false)
       void cache.invalidateQueries({ queryKey: CAJA_KEY })
       void cache.invalidateQueries({ queryKey: ['creditos'] })
       void cache.invalidateQueries({ queryKey: ['cuentas'] })
     },
     onError: (error) => {
       if (operacionSinConfirmar(error)) setEnvioIncierto(true)
+      else if (!envioIncierto) alBloquearOperacion(false)
     },
   })
 
-  if (cancelacion.data) return <div role="status">
-    {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Pago registrado.'}
-    {' '}Comprobante {cancelacion.data.numeroComprobante}.
-    Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
+  if (cancelacion.data) return <div className="grid gap-2">
+    <p role="status">
+      {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Pago registrado.'}
+      {' '}Comprobante {cancelacion.data.numeroComprobante}.
+      Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
+    </p>
+    {cancelacion.data.creditoCancelado && <Button type="button" className="w-fit"
+      disabled={descargandoCertificado} onClick={alDescargarCertificado}>
+      Descargar certificado de cancelación
+    </Button>}
   </div>
   if (jornada.isError || cuentaDestino.isError) return <p role="alert">No se pudo consultar la jornada o la cuenta.</p>
   if (jornada.isPending || cuentaDestino.isPending) return <p role="status">Consultando jornada y cuenta…</p>
@@ -86,12 +99,16 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
     .filter(({ idDenominacion }) => revision.previsto.denominacionesConSerie?.includes(idDenominacion))
     .map((pieza) => {
       const texto = seriesPorDenominacion[pieza.idDenominacion] ?? ''
-      return { pieza, texto, series: pieza.cantidad <= MAXIMO_SERIES ? leerSeries(texto, pieza.cantidad) : null }
+      const series = pieza.cantidad <= MAXIMO_SERIES
+        ? leerSeries(texto, pieza.cantidad)?.map(serie => serie.toUpperCase()) : undefined
+      return { pieza, texto, series: series && new Set(series).size === pieza.cantidad ? series : null }
     })
   const piezas = requeridas.flatMap(({ pieza, series }) => series
     ? [{ idDenominacion: pieza.idDenominacion, cantidadDeclarada: pieza.cantidad, series }]
     : [])
   const faltanSeries = piezas.length !== requeridas.length
+  const seriesRegistradas = piezas.flatMap(pieza => pieza.series)
+  const seriesRepetidas = new Set(seriesRegistradas).size !== seriesRegistradas.length
   const bloqueado = cancelacion.isPending || envioIncierto
 
   return <div className="grid gap-2">
@@ -111,12 +128,16 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
         deshabilitado={bloqueado}
         alCambiar={(entrada) => setSeriesPorDenominacion((actuales) => ({ ...actuales, [pieza.idDenominacion]: entrada }))}
       />)}
+      {seriesRepetidas && <p role="alert">Una misma serie no puede aparecer en distintas denominaciones.</p>}
     </fieldset>}
     {cancelacion.isError && <p role="alert">{envioIncierto
       ? 'No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.'
       : toApiError(cancelacion.error).message}</p>}
-    <Button type="button" disabled={cancelacion.isPending || !!errorRevision || faltanSeries}
-      onClick={() => cancelacion.mutate({ idJornada, datos: revision, piezas })}>
+    <Button type="button" disabled={cancelacion.isPending || !!errorRevision || faltanSeries || seriesRepetidas}
+      onClick={() => {
+        alBloquearOperacion(true)
+        cancelacion.mutate({ idJornada, datos: revision, piezas })
+      }}>
       {cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo'}
     </Button>
     <Button type="button" disabled={bloqueado}

@@ -59,18 +59,23 @@ for (const modalidad of ['ReducirCuota', 'ReducirPlazo'] as const) {
 
 for (const { cuota, conSeries } of [
   { cuota: false, conSeries: false },
+  { cuota: false, conSeries: true },
   { cuota: true, conSeries: false },
   { cuota: true, conSeries: true },
 ]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo${conSeries ? ' con series' : ''}`, async ({ page }) => {
-  const monto = conSeries ? '200.00' : '100.00'
+  const monto = conSeries ? '211.00' : '100.00'
   const valor = conSeries ? 100 : 10
-  const cantidad = Number(monto) / valor
+  const cantidad = conSeries ? 2 : 10
+  const creditoCancelado = !cuota || conSeries
+  const desglose = [{ idDenominacion: 2, cantidad }, ...(conSeries ? [
+    { idDenominacion: 7, cantidad: 1 }, { idDenominacion: 8, cantidad: 1 },
+  ] : [])]
   const claves: string[] = []
   await page.route('**/api/v1/**', async route => {
     switch (new URL(route.request().url()).pathname) {
       case '/api/v1/creditos/7/pagos/cancelacion/previsualizacion':
         return route.fulfill({ json: {
-          fechaCorte: '2026-12-09', totalCancelacion: '100.00', capitalPendiente: '100.00',
+          fechaCorte: '2026-12-09', totalCancelacion: monto, capitalPendiente: monto,
           interesVencido: '0.00', interesOrdinarioNoVencido: '0.00', moraPendiente: '0.00',
           segurosVencidos: '0.00', impuestosVencidos: '0.00',
         } })
@@ -88,24 +93,35 @@ for (const { cuota, conSeries } of [
           idAgencia: '001', tipoCuenta: 'Ahorro', nombreTitular: 'Titular QA', estado: 'ACTIVA',
         } })
       case '/api/v1/catalogos/denominaciones':
-        return route.fulfill({ json: [{ idDenominacion: 2, tipoPieza: 'Billete', valor, descripcion: conSeries ? 'Cien dólares' : 'Diez dólares' }] })
+        return route.fulfill({ json: [
+          { idDenominacion: 2, tipoPieza: 'Billete', valor, descripcion: conSeries ? 'Cien dólares' : 'Diez dólares' },
+          ...(conSeries ? [
+            { idDenominacion: 7, tipoPieza: 'Billete', valor: 10, descripcion: 'Diez dólares' },
+            { idDenominacion: 8, tipoPieza: 'Moneda', valor: 1, descripcion: 'Un dólar' },
+          ] : []),
+        ] })
       case '/api/v1/caja/jornadas/55/operaciones/prevalidacion':
         return route.fulfill({ json: {
           tipo: 'Deposito', monto: Number(monto), total: Number(monto), comision: 0, requiereAutorizacion: false,
-          activaCuenta: false, ...(conSeries && { denominacionesConSerie: [2] }),
+          activaCuenta: false, ...(conSeries && { denominacionesConSerie: [2, 7] }),
         } })
+      case '/api/v1/creditos/7/certificado-cancelacion':
+        return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n' })
       case '/api/v1/creditos/7/pagos/cancelacion/efectivo':
       case '/api/v1/caja/jornadas/55/pagos-credito':
         expect(route.request().postDataJSON()).toEqual({
           ...(cuota ? { idCredito: '7' } : { idJornada: 55 }),
-          idCuentaOrigen: 9, monto, desglose: [{ idDenominacion: 2, cantidad }],
+          idCuentaOrigen: 9, monto, desglose,
           depositante: { rol: 'Titular', idCliente: 8 }, declaracionOrigenFondos: 'Ingreso sintético de QA',
-          ...(conSeries && { piezas: [{ idDenominacion: 2, cantidadDeclarada: 2, series: ['QA01', 'QA02'] }] }),
+          ...(conSeries && { piezas: [
+            { idDenominacion: 2, cantidadDeclarada: 2, series: ['QA01', 'QA02'] },
+            { idDenominacion: 7, cantidadDeclarada: 1, series: ['QA03'] },
+          ] }),
         })
         claves.push(route.request().headers()['idempotency-key'])
         if (conSeries && claves.length === 1) return route.abort()
         return route.fulfill({ status: 201, json: {
-          idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado: !cuota,
+          idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado,
         } })
       default:
         return route.fulfill({ status: 404 })
@@ -127,25 +143,44 @@ for (const { cuota, conSeries } of [
   await page.getByRole('button', { name: cuota ? 'Pagar cuota en efectivo' : 'Pagar en efectivo en ventanilla' }).click()
   await page.getByLabel(/^Monto del dep/).fill(monto)
   await page.locator('#cantidad-d2').fill(String(cantidad))
+  if (conSeries) {
+    await page.locator('#cantidad-d7').fill('1')
+    await page.locator('#cantidad-d8').fill('1')
+  }
   await page.locator('#deposito-declaracion').fill('Ingreso sintético de QA')
   await page.getByRole('button', { name: /^Revisar dep/ }).click()
   const confirmar = page.getByRole('button', { name: cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo' })
   const series = page.getByRole('textbox', { name: /2 series$/ })
   if (conSeries) {
+    const otraDenominacion = page.getByRole('textbox', { name: /1 serie$/ })
+    await expect(otraDenominacion).toHaveCount(1)
     await expect(confirmar).toBeDisabled()
-    await series.fill('QA01 QA01')
+    await series.fill('qa01 QA01')
     await expect(confirmar).toBeDisabled()
     await expect(page.getByText(/Ingresa 2 series distintas/)).toBeVisible()
-    await series.fill('QA01\nQA02')
+    await series.fill('qa01\nQa02')
+    await otraDenominacion.fill('qA01')
+    await expect(confirmar).toBeDisabled()
+    await expect(page.getByRole('alert')).toContainText('distintas denominaciones')
+    await otraDenominacion.fill('qa03')
   }
   await confirmar.click()
   if (conSeries) {
     await expect(page.getByRole('alert')).toContainText('Reintenta el mismo envío')
     await expect(series).toBeDisabled()
+    await expect(page.getByLabel(/^Identificador de cr/)).toBeDisabled()
+    await expect(page.getByLabel('Monto USD')).toBeDisabled()
     await expect(page.getByRole('button', { name: 'Revisar efectivo' })).toBeDisabled()
     await confirmar.click()
   }
   await expect(page.getByRole('status')).toContainText('CAN-EFE')
+  await expect(page.getByLabel(/^Identificador de cr/)).toBeEnabled()
+  const certificado = page.getByRole('button', { name: 'Descargar certificado de cancelación' })
+  if (creditoCancelado) {
+    const descarga = page.waitForEvent('download')
+    await certificado.click()
+    expect((await descarga).suggestedFilename()).toBe('certificado-cancelacion-7.pdf')
+  } else await expect(certificado).toHaveCount(0)
   if (conSeries) {
     expect(claves).toEqual([claves[0], claves[0]])
     expect(claves[0]).toMatch(/^[a-f0-9]{24}$/)
@@ -208,11 +243,12 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   await page.goto('/creditos/cobros')
   await page.getByLabel('Identificador de crédito').fill('7')
   await page.getByLabel('Cuenta de débito del titular').fill('9')
-  await page.getByRole('button', { name: 'Consultar cancelaci?n anticipada' }).click()
-  const cotizacion = page.getByRole('region', { name: 'Cotizaci?n de cancelaci?n' })
+  await page.getByRole('button', { name: /Consultar cancelaci.n anticipada/ }).click()
+  const cotizacion = page.getByRole('region', { name: /Cotizaci.n de cancelaci.n/ })
   await expect(cotizacion).toContainText('USD 804.50')
+  await expect(cotizacion.getByRole('button', { name: 'Pagar en efectivo en ventanilla' })).toHaveCount(0)
   expect(claves).toHaveLength(0)
-  await cotizacion.getByRole('button', { name: 'Confirmar d?bito de cancelaci?n' }).click()
+  await cotizacion.getByRole('button', { name: /Confirmar d.bito de cancelaci.n/ }).click()
   await expect(page.getByText('CAN-QA-1')).toBeVisible()
   expect(cancelaciones).toBe(1)
   await page.getByLabel('Monto USD').fill('50.00')

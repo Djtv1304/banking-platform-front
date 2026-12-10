@@ -73,6 +73,7 @@ function PlanAbono({ nombre, cuotas }: { nombre: string; cuotas: CuotaPlan[] }) 
 
 export function PagosCredito() {
   const [efectivo, setEfectivo] = useState(false)
+  const [efectivoEnCurso, setEfectivoEnCurso] = useState(false)
   const puedeCobrarEfectivo = useAuthStore(s => s.user?.permisos.includes('caj-deposito') ?? false)
   const ultimaPeticion = useRef<{ firma: string; clave: string } | undefined>(undefined)
   const vista = useMutation({
@@ -145,7 +146,7 @@ export function PagosCredito() {
     },
   })
 
-  const ocupado = vista.isPending || pago.isPending || cancelacion.isPending || abono.isPending || historial.isPending
+  const ocupado = efectivoEnCurso || vista.isPending || pago.isPending || cancelacion.isPending || abono.isPending || historial.isPending
   return <section aria-labelledby="pago-cuota-title" className="grid max-w-5xl gap-4">
     <h2 id="pago-cuota-title" className="text-xl font-semibold">Cobrar cuota de crédito</h2>
     <p>El cobro se debita de la cuenta del titular. Los pagos se aplican a las cuotas exigibles más antiguas.</p>
@@ -237,11 +238,13 @@ export function PagosCredito() {
         <dt>Impuestos vencidos</dt><dd>USD {cancelacion.data.impuestosVencidos}</dd>
         <dt>Total a cancelar</dt><dd>USD {cancelacion.data.totalCancelacion}</dd>
       </dl>
-      {!efectivo && <Button type="button" disabled={pago.isPending} onClick={() => setEfectivo(true)}>
+      {!efectivo && puedeCobrarEfectivo && <Button type="button" disabled={pago.isPending} onClick={() => setEfectivo(true)}>
         Pagar en efectivo en ventanilla
       </Button>}
-      {efectivo && <CancelacionEfectivo credito={cancelacion.data.credito} cuenta={cancelacion.data.cuenta}
-        monto={cancelacion.data.totalCancelacion} />}
+      {efectivo && puedeCobrarEfectivo && <CancelacionEfectivo credito={cancelacion.data.credito} cuenta={cancelacion.data.cuenta}
+        monto={cancelacion.data.totalCancelacion} alBloquearOperacion={setEfectivoEnCurso}
+        descargandoCertificado={certificado.isPending}
+        alDescargarCertificado={() => cancelacion.data && certificado.mutate({ idCredito: cancelacion.data.credito })} />}
       <Button type="button" disabled={pago.isPending} onClick={() => {
         const cotizacion = cancelacion.data
         if (cotizacion) pago.mutate({
@@ -258,7 +261,9 @@ export function PagosCredito() {
       {!efectivo && puedeCobrarEfectivo && <Button type="button" disabled={pago.isPending}
         onClick={() => setEfectivo(true)}>Pagar cuota en efectivo</Button>}
       {efectivo && puedeCobrarEfectivo && <CancelacionEfectivo cuota credito={vista.data.entrada.credito}
-        cuenta={vista.data.entrada.cuenta} monto={vista.data.entrada.monto} />}
+        cuenta={vista.data.entrada.cuenta} monto={vista.data.entrada.monto} alBloquearOperacion={setEfectivoEnCurso}
+        descargandoCertificado={certificado.isPending}
+        alDescargarCertificado={() => vista.data && certificado.mutate({ idCredito: vista.data.entrada.credito })} />}
       <Button type="button" hidden={efectivo} disabled={pago.isPending} onClick={() => vista.data && pago.mutate(vista.data.entrada)}>
         {pago.isPending ? 'Procesando…' : 'Confirmar débito'}
       </Button>
