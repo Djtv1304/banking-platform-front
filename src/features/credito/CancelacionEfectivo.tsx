@@ -1,8 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { operacionSinConfirmar } from '@/features/caja/api/caja.api'
+import { CampoSeriesBilletes } from '@/features/caja/components/CampoSeriesBilletes'
 import { FormularioDeposito } from '@/features/caja/components/FormularioDeposito'
-import type { DatosDeposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
+import type { DatosDeposito, PrevalidacionDeposito, SeriesDeposito } from '@/features/caja/api/deposito.contract'
 import { CAJA_KEY, useJornadaActual } from '@/features/caja/hooks/useCaja'
+import { leerSeries, MAXIMO_SERIES } from '@/features/caja/lib/deposito'
+import { useDenominaciones } from '@/features/catalogos'
 import { useCuenta } from '@/features/cuenta'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
@@ -24,11 +28,14 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
   credito: string; cuenta: string; monto: string; cuota?: boolean
 }) {
   const [revision, setRevision] = useState<Revision>()
+  const [seriesPorDenominacion, setSeriesPorDenominacion] = useState<Record<number, string>>({})
+  const [envioIncierto, setEnvioIncierto] = useState(false)
   const cache = useQueryClient()
   const jornada = useJornadaActual(true)
   const cuentaDestino = useCuenta(Number(cuenta))
+  const { data: catalogo } = useDenominaciones()
   const cancelacion = useMutation({
-    mutationFn: async ({ idJornada, datos }: { idJornada: number; datos: Revision }) => {
+    mutationFn: async ({ idJornada, datos, piezas }: { idJornada: number; datos: Revision; piezas: SeriesDeposito[] }) => {
       const { deposito, clave } = datos
       const { data } = await apiClient.post<ReciboEfectivo>(
         cuota ? `/api/v1/caja/jornadas/${idJornada}/pagos-credito`
@@ -37,6 +44,7 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
           ...(cuota ? { idCredito: credito } : { idJornada }),
           idCuentaOrigen: deposito.idCuenta, monto, desglose: deposito.desglose,
           depositante: deposito.depositante, declaracionOrigenFondos: deposito.declaracionOrigenFondos,
+          ...(piezas.length > 0 && { piezas }),
         },
         { headers: { 'Idempotency-Key': clave } },
       )
@@ -46,6 +54,9 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
       void cache.invalidateQueries({ queryKey: CAJA_KEY })
       void cache.invalidateQueries({ queryKey: ['creditos'] })
       void cache.invalidateQueries({ queryKey: ['cuentas'] })
+    },
+    onError: (error) => {
+      if (operacionSinConfirmar(error)) setEnvioIncierto(true)
     },
   })
 
@@ -67,18 +78,48 @@ export function CancelacionEfectivo({ credito, cuenta, monto, cuota = false }: {
         : ''
   )
   if (!revision) return <FormularioDeposito idJornada={idJornada} cuenta={cuentaVigente} alRevisar={(deposito, previsto) => {
+    setSeriesPorDenominacion({})
     setRevision({ deposito, previsto, clave: crypto.randomUUID().replaceAll('-', '').slice(0, 24) })
   }} />
+
+  const requeridas = revision.deposito.desglose
+    .filter(({ idDenominacion }) => revision.previsto.denominacionesConSerie?.includes(idDenominacion))
+    .map((pieza) => {
+      const texto = seriesPorDenominacion[pieza.idDenominacion] ?? ''
+      return { pieza, texto, series: pieza.cantidad <= MAXIMO_SERIES ? leerSeries(texto, pieza.cantidad) : null }
+    })
+  const piezas = requeridas.flatMap(({ pieza, series }) => series
+    ? [{ idDenominacion: pieza.idDenominacion, cantidadDeclarada: pieza.cantidad, series }]
+    : [])
+  const faltanSeries = piezas.length !== requeridas.length
+  const bloqueado = cancelacion.isPending || envioIncierto
 
   return <div className="grid gap-2">
     <p>Efectivo recibido USD {revision.deposito.monto}. {cuota ? 'Pago' : 'Liquidación'} USD {monto}.</p>
     {errorRevision && <p role="alert">{errorRevision}</p>}
-    {cancelacion.isError && <p role="alert">{toApiError(cancelacion.error).message}</p>}
-    <Button type="button" disabled={cancelacion.isPending || !!errorRevision}
-      onClick={() => cancelacion.mutate({ idJornada, datos: revision })}>
+    {!errorRevision && requeridas.length > 0 && <fieldset className="grid gap-3 rounded-lg border p-4">
+      <legend className="font-semibold">Series de billetes</legend>
+      <p id="pago-efectivo-series-ayuda" className="text-sm text-muted-foreground">Separa las series con espacios o saltos de línea.</p>
+      {requeridas.map(({ pieza, texto, series }) => <CampoSeriesBilletes
+        key={pieza.idDenominacion}
+        id={`pago-efectivo-series-${pieza.idDenominacion}`}
+        pieza={pieza}
+        valor={catalogo?.find(({ idDenominacion }) => idDenominacion === pieza.idDenominacion)?.valor}
+        texto={texto}
+        error={texto.trim().length > 0 && series === null}
+        ayuda="pago-efectivo-series-ayuda"
+        deshabilitado={bloqueado}
+        alCambiar={(entrada) => setSeriesPorDenominacion((actuales) => ({ ...actuales, [pieza.idDenominacion]: entrada }))}
+      />)}
+    </fieldset>}
+    {cancelacion.isError && <p role="alert">{envioIncierto
+      ? 'No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.'
+      : toApiError(cancelacion.error).message}</p>}
+    <Button type="button" disabled={cancelacion.isPending || !!errorRevision || faltanSeries}
+      onClick={() => cancelacion.mutate({ idJornada, datos: revision, piezas })}>
       {cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo'}
     </Button>
-    <Button type="button" disabled={cancelacion.isPending}
+    <Button type="button" disabled={bloqueado}
       onClick={() => { setRevision(undefined); cancelacion.reset() }}>Revisar efectivo</Button>
   </div>
 }

@@ -31,6 +31,7 @@ export const prevalidacionDepositoSchema = z.object({
   total: z.number().positive(),
   requiereAutorizacion: z.boolean(),
   activaCuenta: z.boolean(),
+  denominacionesConSerie: z.array(z.number().int().positive()).nullish(),
 })
 
 export const comprobanteDepositoSchema = z.object({
