@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { etiquetaValor } from '@/features/boveda'
 import { mensajeErrorCaja, registrarSeriesDeposito } from '@/features/caja/api/caja.api'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
+import { CampoSeriesBilletes } from '@/features/caja/components/CampoSeriesBilletes'
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
 import type { ComprobanteDeposito, DatosDeposito } from '@/features/caja/api/deposito.contract'
 import { leerSeries, MAXIMO_SERIES } from '@/features/caja/lib/deposito'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 import { useDenominaciones } from '@/features/catalogos'
-import { Aviso, Button, Label, Textarea } from '@/shared/ui'
+import { Aviso, Button } from '@/shared/ui'
 
 function RegistroSeries({
   idTransaccion, pieza, valor, alGuardar,
@@ -20,7 +21,7 @@ function RegistroSeries({
   alGuardar: (idDenominacion: number) => void
 }) {
   const [texto, setTexto] = useState('')
-  const [error, setError] = useState<string>()
+  const [error, setError] = useState(false)
   const id = `series-deposito-${pieza.idDenominacion}`
   const etiqueta = valor === undefined ? `Denominación ${pieza.idDenominacion}` : etiquetaValor(valor)
   const guardar = useMutation({
@@ -37,40 +38,36 @@ function RegistroSeries({
     if (guardar.isPending) return
     const series = leerSeries(texto, pieza.cantidad)
     if (!series) {
-      setError(`Ingresa ${pieza.cantidad} series distintas de hasta 20 letras o números cada una.`)
+      setError(true)
       return
     }
-    setError(undefined)
+    setError(false)
     guardar.mutate(series)
   }
 
-  if (pieza.cantidad > MAXIMO_SERIES) {
-    return <Aviso tono="error">La denominación {etiqueta} requiere {pieza.cantidad} series. Caja admite hasta {MAXIMO_SERIES} por denominación.</Aviso>
-  }
+  const superaLimite = pieza.cantidad > MAXIMO_SERIES
   if (guardar.isSuccess) return <p className="text-sm font-medium text-heading">{etiqueta} · Series registradas</p>
 
   return (
     <form className="grid gap-2" onSubmit={enviar}>
-      <Label htmlFor={id}>{etiqueta} · {pieza.cantidad} {pieza.cantidad === 1 ? 'serie' : 'series'}</Label>
-      <Textarea
+      <CampoSeriesBilletes
         id={id}
-        value={texto}
-        onChange={(evento) => { setTexto(evento.target.value); setError(undefined) }}
-        rows={Math.min(5, Math.max(2, pieza.cantidad))}
-        aria-describedby={error ? `${id}-error` : 'deposito-series-ayuda'}
-        aria-invalid={!!error}
-        disabled={guardar.isPending}
-        spellCheck={false}
+        pieza={pieza}
+        valor={valor}
+        texto={texto}
+        error={error}
+        ayuda="deposito-series-ayuda"
+        deshabilitado={guardar.isPending}
+        alCambiar={(entrada) => { setTexto(entrada); setError(false) }}
       />
-      {error && <p id={`${id}-error`} className="text-sm text-destructive">{error}</p>}
       {guardar.isError && (
         <Aviso tono="error">
           {mensajeErrorCaja(guardar.error, 'registrar las series', 'No pudimos confirmar las series. El depósito ya quedó registrado.')}
         </Aviso>
       )}
-      <Button type="submit" variant="outline" className="w-fit" disabled={guardar.isPending}>
+      {!superaLimite && <Button type="submit" variant="outline" className="w-fit" disabled={guardar.isPending}>
         {guardar.isPending ? 'Guardando…' : 'Guardar series'}
-      </Button>
+      </Button>}
     </form>
   )
 }
