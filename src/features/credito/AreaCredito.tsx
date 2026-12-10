@@ -65,8 +65,9 @@ export function AprobacionesCredito() {
 
 export function DesembolsosCredito() {
   const agencia = useAuthStore(estado => estado.user?.idAgencia)
+  const usuario = useAuthStore(estado => estado.user?.idUsuario)
   return <div className="grid gap-4">
     <h1 className="text-3xl font-bold text-heading">Desembolsos</h1>
-    {agencia ? <DesembolsoCredito key={agencia} /> : <p role="status">Selecciona una agencia operativa para desembolsar.</p>}
+    {agencia ? <DesembolsoCredito key={`${usuario}:${agencia}`} agencia={agencia} /> : <p role="status">Selecciona una agencia operativa para desembolsar.</p>}
   </div>
 }

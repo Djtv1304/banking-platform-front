@@ -15,7 +15,7 @@ export function HomePage() {
       : <p>Selecciona una agencia operativa para revisar solicitudes de crédito.</p>
   }
   if (usuario?.idAgencia && usuario.roles.includes("SUPERVISOR") && usuario.permisos.includes("cre-desembolsar")) {
-    return <><StaffHome /><DesembolsoCredito key={usuario.idAgencia} /></>
+    return <><StaffHome /><DesembolsoCredito key={`${usuario.idUsuario}:${usuario.idAgencia}`} agencia={usuario.idAgencia} /></>
   }
   return <StaffHome />
 }
