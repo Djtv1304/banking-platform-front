@@ -6,13 +6,20 @@ import {
   admiteReverso,
   alternarOrden,
   armarParametros,
+  describirImpuesto,
   diaLocal,
+  documentoPersona,
   erroresFiltros,
+  etiquetaMovimientoCaja,
+  etiquetaMovimientoCuenta,
+  etiquetaNaturaleza,
   etiquetaTipo,
   filaTransaccion,
   filtrosIniciales,
+  formatearFecha,
   mensajeError,
   ORDEN_INICIAL,
+  resumenImpresiones,
   resumenPaginacion,
   tonoEstado,
   totalPaginas,
@@ -138,5 +145,43 @@ describe('qué se puede reversar', () => {
     expect(admiteReverso({ estado: 'Reversada', tipoOperacion: 'Normal' })).toBe(false)
     expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Reverso' })).toBe(false)
     expect(admiteReverso({ estado: 'Rechazada', tipoOperacion: 'Normal' })).toBe(false)
+  })
+})
+
+describe('detalle ampliado (E7-12)', () => {
+  it('nombra los movimientos y deja legible un código nuevo', () => {
+    expect(etiquetaMovimientoCuenta('D')).toBe('Débito')
+    expect(etiquetaMovimientoCuenta('C')).toBe('Crédito')
+    expect(etiquetaNaturaleza('I')).toBe('Ingreso')
+    expect(etiquetaNaturaleza('E')).toBe('Egreso')
+    expect(etiquetaMovimientoCaja('REVERSO_DEPOSITO')).toBe('Reverso de depósito')
+    expect(etiquetaMovimientoCaja('AJUSTE_SOBRANTE')).toBe('Ajuste sobrante')
+  })
+
+  it('describe el impuesto de la comisión según su tratamiento', () => {
+    expect(describirImpuesto({ tratamiento: 'GRAVADA', porcentaje: 15, monto: 0.15 })).toMatch(/^IVA 15 %: \$\s?0,15$/)
+    expect(describirImpuesto({ tratamiento: 'EXENTA', porcentaje: null, monto: 0 })).toBe('Exenta')
+    expect(describirImpuesto({ tratamiento: 'NO_SUJETA', monto: 0 })).toBe('No sujeta')
+    expect(describirImpuesto(null)).toBe('—')
+  })
+
+  it('resume las impresiones del comprobante', () => {
+    expect(resumenImpresiones({ total: 0, reimpresiones: 0 })).toBe('Sin imprimir')
+    expect(resumenImpresiones({ total: 1, reimpresiones: 0 })).toBe('Impreso 1 vez')
+    expect(resumenImpresiones({ total: 2, reimpresiones: 1 })).toBe('Impreso 2 veces (1 reimpresión)')
+    expect(resumenImpresiones({ total: 4, reimpresiones: 3 })).toBe('Impreso 4 veces (3 reimpresiones)')
+    expect(resumenImpresiones(null)).toBeNull()
+  })
+
+  it('muestra el documento con su tipo y el número tal como llega enmascarado', () => {
+    expect(documentoPersona({ tipoDocumento: 'CED', documentoEnmascarado: '****5675' })).toBe('Cédula ****5675')
+    expect(documentoPersona({ tipoDocumento: 'XYZ', documentoEnmascarado: '****' })).toBe('XYZ ****')
+    expect(documentoPersona({ tipoDocumento: null, documentoEnmascarado: null })).toBe('—')
+  })
+
+  it('la fecha del asiento no se corre un día por la zona horaria', () => {
+    expect(formatearFecha('2026-12-01')).toMatch(/^1 dic/)
+    expect(formatearFecha('no es fecha')).toBe('—')
+    expect(formatearFecha(null)).toBe('—')
   })
 })

@@ -6,7 +6,9 @@ import { z } from 'zod'
  *   → { items, page, pageSize, total }. `desde` y `hasta` (YYYY-MM-DD) son obligatorios: sin ellos, 400.
  *   El SUPERVISOR solo ve su agencia (otra → 403 SIN_ACCESO_AGENCIA). Sin `idAgencia`, el ADMIN ve todas y los
  *   demás roles, la agencia elegida en la sesión. Un parámetro que no está en la lista → 400.
- * - TRX-02 GET /transacciones/{idTransaccion} → la transacción; fuera del alcance → 404.
+ * - TRX-02 GET /transacciones/{idTransaccion} → la transacción con su detalle ampliado (E7-12, transacciones/detalle.py):
+ *   movimientos de cuenta y de caja, comisiones con su impuesto, asientos, persona en ventanilla (documento enmascarado),
+ *   aprobación, el reverso que la anuló e impresiones del comprobante. Sin saldos. Fuera del alcance → 404.
  * Roles de los dos: SUPERVISOR, AUDITOR, CONTADOR y ADMIN. El dinero llega como number JSON.
  * - TRX-03 POST /transacciones/{idTransaccion}/reverso { motivo } → 201 con la transacción espejo. Solo SUPERVISOR,
  *   distinto de quien la registró (409 AUTORREVERSO_NO_PERMITIDO) y con la jornada de la operación abierta y sin cuadre
@@ -102,7 +104,96 @@ export const paginaTransaccionesSchema = z.object({
   total: z.number(),
 })
 
+// E7-12 · Las listas pueden venir vacías; los bloques opcionales llegan como null cuando no aplican
+const movimientoCuentaSchema = z.object({
+  idMovimiento: z.number(),
+  idCuenta: z.number(),
+  /** 'D' débito, 'C' crédito */
+  tipoMovimiento: z.string(),
+  /** 'Origen' o 'Destino' */
+  rolCuenta: texto,
+  monto: z.number(),
+})
+
+const movimientoCajaSchema = z.object({
+  idMovimientoCaja: z.number(),
+  idJornadaCaja: z.number(),
+  codigoTipoMovimiento: z.string(),
+  /** 'I' ingreso, 'E' egreso */
+  naturaleza: z.string(),
+  monto: z.number(),
+})
+
+const impuestoSchema = z.object({
+  /** GRAVADA, EXENTA o NO_SUJETA */
+  tratamiento: z.string(),
+  baseImponible: z.number(),
+  porcentaje: entero,
+  monto: z.number(),
+})
+
+const comisionSchema = z.object({
+  idComision: z.number(),
+  /** Total cobrado, con el impuesto si se aplicó */
+  montoAplicado: z.number(),
+  impuesto: impuestoSchema.nullable().optional(),
+  exonerada: z.boolean(),
+  motivoExoneracion: texto,
+  idTransaccionCobro: entero,
+})
+
+const asientoSchema = z.object({
+  idAsientoContable: z.number(),
+  numeroAsiento: z.string(),
+  fechaAsiento: z.string(),
+  estado: z.string(),
+  total: z.number(),
+})
+
+const personaSchema = z.object({
+  /** Titular, Autorizado o Tercero */
+  rol: z.string(),
+  nombre: texto,
+  tipoDocumento: texto,
+  documentoEnmascarado: texto,
+  documentoVerificado: z.boolean(),
+  declaraOrigenFondos: z.boolean(),
+})
+
+const aprobacionSchema = z.object({
+  idSolicitud: z.number(),
+  estado: texto,
+  solicitante: texto,
+  aprobador: texto,
+})
+
+/** La transacción que reversó a esta */
+const reversoRecibidoSchema = z.object({
+  idTransaccion: z.number(),
+  numeroComprobante: texto,
+  estado: z.string(),
+  fechaHoraSistema: z.string(),
+  motivo: texto,
+})
+
+export const transaccionDetalleSchema = transaccionSchema.extend({
+  /** Solo si esta transacción es un reverso */
+  motivoReverso: texto,
+  movimientosCuenta: z.array(movimientoCuentaSchema).default([]),
+  movimientosCaja: z.array(movimientoCajaSchema).default([]),
+  comisiones: z.array(comisionSchema).default([]),
+  asientos: z.array(asientoSchema).default([]),
+  persona: personaSchema.nullable().optional(),
+  aprobacion: aprobacionSchema.nullable().optional(),
+  reverso: reversoRecibidoSchema.nullable().optional(),
+  /** null si la base todavía no registra impresiones */
+  impresiones: z.object({ total: z.number(), reimpresiones: z.number() }).nullable().optional(),
+})
+
 export type Transaccion = z.infer<typeof transaccionSchema>
+export type TransaccionDetalle = z.infer<typeof transaccionDetalleSchema>
+export type ComisionTransaccion = TransaccionDetalle['comisiones'][number]
+export type PersonaTransaccion = NonNullable<TransaccionDetalle['persona']>
 export type RechazoSinCuenta = z.infer<typeof rechazoSinCuentaSchema>
 export type ItemTransaccion = Transaccion | RechazoSinCuenta
 export type PaginaTransacciones = z.infer<typeof paginaTransaccionesSchema>

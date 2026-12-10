@@ -5,6 +5,8 @@ import { Link } from 'react-router'
 import { Button, InsigniaEstado, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 import { CUENTAS_ROLES, hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { useAgencias, useCanales } from '@/features/catalogos'
+import { CONTABILIDAD_ROLES } from '@/features/contabilidad'
+import { puedeVerHistorialAprobaciones } from '@/features/aprobaciones'
 import { REVERSO_ROLES, type CampoOrden } from '@/features/transacciones/api/transacciones.contract'
 import { DetalleTransaccionDialog } from '@/features/transacciones/components/DetalleTransaccionDialog'
 import { FiltrosTransacciones, type Opcion } from '@/features/transacciones/components/FiltrosTransacciones'
@@ -36,6 +38,9 @@ export function TransaccionesPage() {
   const puedeReversar = hasAnyRole(roles ?? [], REVERSO_ROLES)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const global = contexto.data?.alcanceGlobal ?? false
+  // Los asientos se consultan desde la matriz (RequireMatriz en el router)
+  const puedeVerAsientos = hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.consultar) && contexto.data?.agenciaEsMatriz === true
+  const puedeVerAprobaciones = puedeVerHistorialAprobaciones(roles)
   const agencias = useAgencias()
   const canales = useCanales()
 
@@ -55,6 +60,24 @@ export function TransaccionesPage() {
       </Link>
     ) : (
       `ID ${idCuenta}`
+    )
+
+  const verAsiento = (idAsiento: number, numero: string) =>
+    puedeVerAsientos ? (
+      <Link to={`/contabilidad/asientos?asiento=${idAsiento}`} className="font-medium text-primary underline-offset-4 hover:underline">
+        {numero}
+      </Link>
+    ) : (
+      numero
+    )
+
+  const verAprobacion = (idSolicitud: number) =>
+    puedeVerAprobaciones ? (
+      <Link to={`/aprobaciones/${idSolicitud}`} className="font-medium text-primary underline-offset-4 hover:underline">
+        Solicitud {idSolicitud}
+      </Link>
+    ) : (
+      `Solicitud ${idSolicitud}`
     )
 
   const columnas: ColumnaTabla<FilaTransaccion>[] = [
@@ -145,6 +168,8 @@ export function TransaccionesPage() {
         nombreAgencia={nombreAgencia}
         nombreCanal={nombreCanal}
         verCuenta={verCuenta}
+        verAsiento={verAsiento}
+        verAprobacion={verAprobacion}
         puedeReversar={puedeReversar}
         onAbrir={setSeleccionada}
         onCerrar={() => setSeleccionada(null)}

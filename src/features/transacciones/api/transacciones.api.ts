@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 
 import { ApiError, apiClient } from '@/shared/api'
-import { paginaTransaccionesSchema, reversoSolicitadoSchema, TRANSACCIONES_ENDPOINTS, transaccionSchema, type ReversoBody, type Transaccion } from '@/features/transacciones/api/transacciones.contract'
+import { paginaTransaccionesSchema, reversoSolicitadoSchema, TRANSACCIONES_ENDPOINTS, transaccionDetalleSchema, transaccionSchema, type ReversoBody, type Transaccion } from '@/features/transacciones/api/transacciones.contract'
 
 async function leer<T extends z.ZodType>(url: string, schema: T, params?: Record<string, string>, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(url, { params, signal })
@@ -14,9 +14,9 @@ async function leer<T extends z.ZodType>(url: string, schema: T, params?: Record
 export const listarTransacciones = (params: Record<string, string>, signal?: AbortSignal) =>
   leer(TRANSACCIONES_ENDPOINTS.lista, paginaTransaccionesSchema, params, signal)
 
-/** TRX-02 · Fuera del alcance del usuario el backend responde 404, igual que si no existiera */
+/** TRX-02 · Con el detalle ampliado de E7-12. Fuera del alcance del usuario el backend responde 404, igual que si no existiera */
 export const obtenerTransaccion = (idTransaccion: number, signal?: AbortSignal) =>
-  leer(TRANSACCIONES_ENDPOINTS.detalle(idTransaccion), transaccionSchema, undefined, signal)
+  leer(TRANSACCIONES_ENDPOINTS.detalle(idTransaccion), transaccionDetalleSchema, undefined, signal)
 
 export type ResultadoReverso = { tipo: 'aplicado'; espejo: Transaccion | null } | { tipo: 'solicitado'; idSolicitud: number }
 
