@@ -3,6 +3,7 @@ import { simularSesionCredito } from './sesion-credito'
 
 test('muestra periodos de mora por cuota con su estado y trazabilidad temporal', async ({ page }) => {
   const llamadas: string[] = []
+  const cortes: (string | null)[] = []
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
     llamadas.push(url.pathname)
@@ -12,7 +13,12 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
         montoOriginal: '100.00', capitalPendiente: '80.00', tasaNominalAnual: '0.12',
         estado: 'Vigente', estadoCartera: 'PorVencer', condicion: 'NUEVA',
         fechaDesembolso: '2026-11-01', fechaCancelacion: null,
-        cuotas: [], pagos: [], historial: [
+        cuotas: [{
+          idCuota: 3, numero: 2, vencimiento: '2026-12-07', estado: 'PARCIAL',
+          capital: '115.00', capitalAbonado: '70.00', interes: '10.00', interesPagado: '10.00',
+          seguros: '0.00', segurosPagados: '0.00', impuestos: '0.00', impuestosPagados: '0.00',
+          importeOriginal: '125.00', totalAbonado: '80.00', importePendiente: '45.00',
+        }], pagos: [], historial: [
           { tipo: 'APROBAR', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'decision:19',
             usuarioId: 42, nivel: 2, motivo: 'Evaluación aprobada' },
           { tipo: 'CAMBIO_ESTADO_SOLICITUD', fechaUtc: '2026-12-01T12:00:00Z', referencia: 'estado-solicitud:42',
@@ -22,6 +28,7 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
       } })
     }
     if (url.pathname === '/api/v1/creditos/7/liquidacion') {
+      cortes.push(url.searchParams.get('fechaCorte'))
       return route.fulfill({ json: {
         idCredito: 7, fechaCorte: '2026-12-07', capitalPendiente: '80.00', principalVencido: '80.00',
         interesVencido: '2.00', segurosVencidos: '0.00', impuestosVencidos: '0.00',
@@ -68,8 +75,19 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
 
   await page.goto('/creditos/seguimiento')
   await page.getByLabel('Identificador de crédito').fill('7')
+  await page.getByLabel('Fecha de corte').fill('2026-12-07')
   await page.getByRole('button', { name: 'Consultar' }).click()
+  await expect(page).toHaveURL(/credito=7&fechaCorte=2026-12-07$/)
+  await page.reload()
+  await expect(page.getByLabel('Fecha de corte')).toHaveValue('2026-12-07')
 
+  await page.getByRole('tab', { name: 'Cuotas y pagos' }).click()
+  const cuota = page.getByRole('table', { name: 'Plan de cuotas y valores pagados' }).getByRole('row').nth(1)
+  for (const dato of ['PARCIAL', '125.00', '80.00', '45.00']) {
+    await expect(cuota.getByRole('cell', { name: dato, exact: true })).toBeVisible()
+  }
+
+  await page.getByRole('tab', { name: 'Mora', exact: true }).click()
   const tabla = page.getByRole('table', { name: 'Historial de mora calculada' })
   await expect(tabla).toBeVisible()
   await expect(tabla).toContainText('2026-12-07')
@@ -77,8 +95,11 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(tabla).toContainText('USD 0.03')
   await expect(tabla).toContainText('PENDIENTE')
   expect(llamadas).toContain('/api/v1/creditos/7/mora')
+  await page.getByRole('tab', { name: 'Liquidación' }).click()
   await expect(page.getByRole('heading', { name: /Cancelación total al/ })).toBeVisible()
   await expect(page.getByText('USD 922.85', { exact: true })).toBeVisible()
+  expect(cortes).toContain('2026-12-07')
+  await page.getByRole('tab', { name: 'Historial' }).click()
   const historial = page.getByRole('list', { name: 'Historial del crédito' })
   await expect(historial).toContainText('Operador 42')
   await expect(historial).toContainText('Nivel 2')
@@ -91,9 +112,12 @@ test('muestra periodos de mora por cuota con su estado y trazabilidad temporal',
   await expect(operaciones).toContainText('Trace ID traza-qa')
   await expect(operaciones).toContainText('Reverso QA')
   await expect(operaciones).toContainText('Nivel 3')
+  await page.getByRole('tab', { name: 'Plan de amortización' }).click()
   const expediente = page.getByRole('region', { name: 'Expediente del crédito' })
   await expect(expediente.getByRole('button', { name: 'Descargar versión 1' })).toBeVisible()
+  await page.getByRole('tab', { name: 'Garantías' }).click()
   await expect(expediente).toContainText('Garante QA')
   await expect(expediente).toContainText('Retención de USD 20.00')
+  await page.getByRole('tab', { name: 'Documentos' }).click()
   await expect(expediente).toContainText('PAGARE · Versión 2 · PDF')
 })

@@ -150,7 +150,7 @@ export function DashboardLayout() {
                   {({ isActive }) => (
                     <>
                       <Icon className={cn('size-[18px] shrink-0', isActive && currentPage?.to === to && 'text-link')} />
-                      {!collapsed && <span className="truncate">{localize(label)}</span>}
+                      {!collapsed && <span className={to.startsWith('/creditos') ? 'min-w-0 whitespace-normal leading-snug' : 'truncate'}>{localize(label)}</span>}
                       {!collapsed && to === '/aprobaciones' && <Badge variant="secondary" aria-hidden="true">{aprobaciones.data?.pendientesParaMi ?? 0}</Badge>}
                       {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
                         <Badge variant="secondary" aria-hidden="true">{alertasNuevas.data.nuevas}</Badge>

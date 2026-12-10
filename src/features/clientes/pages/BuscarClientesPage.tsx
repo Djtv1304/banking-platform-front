@@ -1,4 +1,5 @@
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
+import { condicionesDesdeNavegacion, type CondicionesSimulacion } from '@/features/credito/simulacion'
 import { useMutation } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, Info, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react'
 
@@ -41,7 +42,9 @@ const selectClassName = cn(
 
 type FiltroTexto = (typeof FILTROS_TEXTO)[number]
 
-export function BuscarClientesPage() {
+export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 'solicitudes' }) {
+  const ubicacion = useLocation()
+  const simulacion = modo === 'solicitudes' ? condicionesDesdeNavegacion(ubicacion.state) : undefined
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
@@ -68,9 +71,11 @@ export function BuscarClientesPage() {
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Consultar clientes")}</h1>
+      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{modo === 'solicitudes' ? 'Solicitudes de crédito' : t("Consultar clientes")}</h1>
       <p className="mt-2 text-base text-muted-foreground">
-        {t("Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
+        {modo === 'solicitudes'
+          ? 'Busca al cliente para consultar sus solicitudes o registrar una nueva.'
+          : t("Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
       </p>
 
       <form
@@ -217,6 +222,8 @@ export function BuscarClientesPage() {
         ) : (
           <Resultados
             pagina={consulta.data}
+            solicitudes={modo === 'solicitudes'}
+            simulacion={simulacion}
             cambiando={consulta.isPlaceholderData || actualizando}
             onCambiarPagina={irAPagina}
           />
@@ -228,12 +235,14 @@ export function BuscarClientesPage() {
 
 interface ResultadosProps {
   pagina: PaginaClientes
+  solicitudes: boolean
+  simulacion?: CondicionesSimulacion
   /** Mientras llega otra página se sigue viendo la anterior */
   cambiando: boolean
   onCambiarPagina: (page: number) => void
 }
 
-function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
+function Resultados({ pagina, cambiando, onCambiarPagina, solicitudes, simulacion }: ResultadosProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
@@ -286,7 +295,8 @@ function Resultados({ pagina, cambiando, onCambiarPagina }: ResultadosProps) {
                   <td className="px-5 py-4">
                     {/* El enlace cubre toda la fila (after:inset-0) */}
                     <Link
-                      to={`/clientes-busqueda/${cliente.idCliente}`}
+                      to={`/clientes-busqueda/${cliente.idCliente}${solicitudes ? '#ficha-solicitudes' : ''}`}
+                      state={solicitudes ? { simulacion, origen: 'solicitudes' } : undefined}
                       className="font-semibold text-heading outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                     >
                       {nombreVisible(cliente)}
