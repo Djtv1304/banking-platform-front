@@ -29,6 +29,7 @@ import {
   cuadreSchema,
   devolucionSchema,
   dotacionSchema,
+  finDeDiaSchema,
   generarCuadreSchema,
   jornadaSchema,
   paginaJornadasSchema,
@@ -159,6 +160,12 @@ export async function abrirJornada(apertura: AbrirJornada) {
 export async function listarBovedasAgencia(idAgencia: string, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.bovedas, { params: { idAgencia }, signal })
   return validar(bovedaDotacionSchema.array(), data, status)
+}
+
+/** E7-12 · Fin de día de la agencia; sin `fecha`, el backend usa el día contable en curso */
+export async function obtenerFinDeDia(idAgencia: string, fecha?: string, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.finDeDia(idAgencia), { params: fecha ? { fecha } : undefined, signal })
+  return validar(finDeDiaSchema, data, status)
 }
 
 /** Supervisores activos de la agencia que pueden confirmar la dotación (el backend excluye al cajero) */
@@ -452,4 +459,16 @@ export function mensajeErrorRetiro(error: unknown, que: string, escritura: boole
   if (!porCodigo) return mensajeErrorCaja(error, que, escritura)
   const requerido = e.code === 'FONDOS_INSUFICIENTES' ? montoRequerido(error) : null
   return requerido === null ? porCodigo : `${porCodigo} Se necesitan ${formatearMonto(requerido)}.`
+}
+
+const MENSAJES_FIN_DE_DIA: Record<string, string> = {
+  FECHA_FUTURA: 'Esa fecha es posterior al día contable en curso. Elige ese día o uno anterior.',
+  FECHA_NO_ENCONTRADA: 'Esa fecha no está en el calendario contable. Elige otro día.',
+  CALENDARIO_SIN_FECHA: 'El calendario contable no tiene cargado el período en curso. Pide a contabilidad que lo revise.',
+  SIN_ACCESO_AGENCIA: 'No tienes acceso a esa agencia.',
+}
+
+/** Mensaje de un error al consultar el fin de día (E7-12) */
+export function mensajeErrorFinDeDia(error: unknown) {
+  return MENSAJES_FIN_DE_DIA[toApiError(error).code] ?? mensajeErrorCaja(error, 'consultar el fin de día de la agencia')
 }

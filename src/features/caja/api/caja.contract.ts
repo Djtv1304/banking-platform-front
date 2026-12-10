@@ -66,6 +66,7 @@ export const CAJA_ENDPOINTS = {
   cancelarDevolucion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/solicitudes-devolucion/cancelacion`,
   cierre: (idJornada: number) => `${BASE}/jornadas/${idJornada}/cierre`,
   comprobante: (idTransaccion: number) => `/api/v1/transacciones/${idTransaccion}/comprobante`,
+  finDeDia: (idAgencia: string) => `${BASE}/agencias/${encodeURIComponent(idAgencia)}/fin-de-dia`,
 } as const
 
 /** Ventanilla física de una agencia; `estado` es true cuando está activa */
@@ -282,3 +283,36 @@ export type Cuadre = z.infer<typeof cuadreSchema>
 export type Conteo = z.infer<typeof conteoSchema>
 export type SolicitarDevolucion = z.infer<typeof solicitarDevolucionSchema>
 export type SolicitudDevolucion = z.infer<typeof solicitudDevolucionSchema>
+
+/** E7-12 · Lo que falta resolver en un punto del fin de día; `enlace` es la ruta del API, no la del front */
+export const pendienteFinDeDiaSchema = z.object({
+  tipo: z.string(),
+  id: z.number(),
+  enlace: z.string().nullable().optional(),
+})
+
+export const ESTADOS_PUNTO_FIN_DE_DIA = ['OK', 'FALLIDO', 'NO_DISPONIBLE'] as const
+
+/** Un punto de la lista; `cantidad` es null cuando el punto no se pudo evaluar */
+export const puntoFinDeDiaSchema = z.object({
+  codigo: z.string(),
+  nombre: z.string(),
+  estado: z.enum(ESTADOS_PUNTO_FIN_DE_DIA),
+  cantidad: z.number().nullable().optional(),
+  detalle: z.string().nullable().optional(),
+  pendientes: z.array(pendienteFinDeDiaSchema).default([]),
+})
+
+/** E7-12 · Si la agencia puede cerrar el día; solo consulta, no cierra nada */
+export const finDeDiaSchema = z.object({
+  idAgencia: z.string(),
+  fecha: z.string(),
+  idFechaContable: z.number().nullable().optional(),
+  diaCerrado: z.boolean(),
+  listo: z.boolean(),
+  puntos: z.array(puntoFinDeDiaSchema).default([]),
+})
+
+export type PendienteFinDeDia = z.infer<typeof pendienteFinDeDiaSchema>
+export type PuntoFinDeDia = z.infer<typeof puntoFinDeDiaSchema>
+export type FinDeDia = z.infer<typeof finDeDiaSchema>

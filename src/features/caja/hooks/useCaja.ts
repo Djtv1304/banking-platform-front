@@ -16,6 +16,7 @@ import {
   listarJornadasAbiertas,
   listarSolicitudesDevolucion,
   listarSolicitudesDotacion,
+  obtenerFinDeDia,
   listarUltimosMovimientos,
   obtenerCuadre,
   obtenerJornadaActual,
@@ -137,6 +138,15 @@ export function useSolicitarDotacion(idJornada: number) {
 }
 
 /** CAJ-02 · Jornadas abiertas de la agencia del supervisor */
+/** E7-12 · Fin de día de una agencia; `fecha` vacía es el día contable en curso */
+export const useFinDeDia = (idAgencia: string | null, fecha: string) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'fin-de-dia', idAgencia, fecha],
+    queryFn: ({ signal }) => obtenerFinDeDia(idAgencia ?? '', fecha || undefined, signal),
+    enabled: !!idAgencia,
+  })
+
 export const useJornadasAbiertas = () =>
   useQuery({
     ...SIEMPRE_FRESCO,
