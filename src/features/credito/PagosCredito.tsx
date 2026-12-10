@@ -194,7 +194,7 @@ export function PagosCredito() {
         {vista.isPending ? 'Consultando…' : 'Previsualizar pago'}
       </Button>
       <Button type="submit" value="cancelacion" formNoValidate disabled={ocupado}>
-        {cancelacion.isPending ? 'Calculando?' : 'Consultar cancelaci?n anticipada'}
+        {cancelacion.isPending ? 'Calculando…' : 'Consultar cancelación anticipada'}
       </Button>
       <label htmlFor="pago-credito-modalidad">Modalidad de abono a capital</label>
       <select id="pago-credito-modalidad" name="modalidad" className="rounded-md border p-2" disabled={ocupado}>
@@ -227,12 +227,12 @@ export function PagosCredito() {
       }}>Confirmar abono a capital</Button>
     </section>}
     {cancelacion.isError && <p role="alert">{cancelacion.error.message}</p>}
-    {cancelacion.data && <section aria-label="Cotizaci?n de cancelaci?n" className="grid gap-2 rounded-lg border p-4">
-      <h3 className="font-semibold">Cancelaci?n anticipada al {cancelacion.data.fechaCorte}</h3>
+    {cancelacion.data && <section aria-label="Cotización de cancelación" className="grid gap-2 rounded-lg border p-4">
+      <h3 className="font-semibold">Cancelación anticipada al {cancelacion.data.fechaCorte}</h3>
       <dl className="grid grid-cols-2 gap-2">
         <dt>Capital pendiente</dt><dd>USD {cancelacion.data.capitalPendiente}</dd>
-        <dt>Inter?s vencido</dt><dd>USD {cancelacion.data.interesVencido}</dd>
-        <dt>Inter?s ordinario devengado</dt><dd>USD {cancelacion.data.interesOrdinarioNoVencido}</dd>
+        <dt>Interés vencido</dt><dd>USD {cancelacion.data.interesVencido}</dd>
+        <dt>Interés ordinario devengado</dt><dd>USD {cancelacion.data.interesOrdinarioNoVencido}</dd>
         <dt>Mora</dt><dd>USD {cancelacion.data.moraPendiente}</dd>
         <dt>Seguros vencidos</dt><dd>USD {cancelacion.data.segurosVencidos}</dd>
         <dt>Impuestos vencidos</dt><dd>USD {cancelacion.data.impuestosVencidos}</dd>
@@ -251,7 +251,7 @@ export function PagosCredito() {
           credito: cotizacion.credito, cuenta: cotizacion.cuenta, monto: cotizacion.totalCancelacion, tipo: 'Cancelacion',
         })
       }} hidden={efectivo}>
-        {pago.isPending ? 'Procesando?' : 'Confirmar d?bito de cancelaci?n'}
+        {pago.isPending ? 'Procesando…' : 'Confirmar débito de cancelación'}
       </Button>
     </section>}
     {vista.isError && <p role="alert">{vista.error.message}</p>}
