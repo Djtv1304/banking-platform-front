@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/features/auth'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
@@ -14,7 +15,8 @@ const HORA_ECUADOR = new Intl.DateTimeFormat('es-EC', {
 
 export function BuroCredito({ idCliente }: { idCliente: number }) {
   const cache = useQueryClient()
-  const key = ['clientes', 'buro-vigente', idCliente] as const
+  const usuario = useAuthStore(estado => estado.user)
+  const key = ['creditos', 'buro-vigente', idCliente, usuario?.idUsuario, usuario?.idAgencia] as const
   const vigente = useQuery({
     queryKey: key,
     queryFn: ({ signal }) => obtenerBuroVigente(idCliente, signal),

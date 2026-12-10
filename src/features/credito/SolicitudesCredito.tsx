@@ -1,3 +1,4 @@
+import { useAuthStore } from '@/features/auth'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -30,12 +31,13 @@ const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'US
 
 export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idCliente: number; condicionesIniciales?: CondicionesSimulacion }) {
   const cache = useQueryClient()
-  const clave = ['creditos', 'solicitudes', idCliente] as const
+  const usuario = useAuthStore(estado => estado.user)
+  const clave = ['creditos', 'solicitudes', idCliente, usuario?.idUsuario, usuario?.idAgencia] as const
   const catalogo = useProductos('Credito', undefined, idCliente)
   const garantes = useGarantes()
   const subproductos = catalogo.data.flatMap(p => p.subproductos.map(s => ({ ...s, idTipoCredito: p.idTipoCredito })))
   const cuentas = useQuery({
-    queryKey: ['creditos', 'cuentas-destino', idCliente],
+    queryKey: ['creditos', 'cuentas-destino', idCliente, usuario?.idUsuario, usuario?.idAgencia],
     queryFn: () => buscarCuentas({ idCliente: String(idCliente), pageSize: '50' }),
     gcTime: 0,
   })

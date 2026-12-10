@@ -46,10 +46,8 @@ test('simula sin crear una solicitud y conserva las condiciones en la ficha del 
   })
   await simularSesionCredito(page, { idUsuario: 'asesor_qa', nombre: 'Asesor QA', email: 'asesor@example.invalid', roles: ['ASESOR'], permisos: [] }, agencia)
   await page.goto('/creditos')
-  await expect(page.getByRole('heading', { name: 'Resumen de créditos' })).toBeVisible()
-  const resumen = page.getByRole('region', { name: 'Resumen de créditos' })
-  await expect(resumen.getByRole('link', { name: /Desembolsos/ })).toHaveCount(0)
-  await resumen.getByRole('link', { name: /Simulador/ }).click()
+  await expect(page).toHaveURL(/creditos\/solicitudes$/)
+  await page.goto('/creditos/simulador')
   await page.getByLabel('Subproducto').selectOption('41')
   await page.getByLabel('Monto (USD)').fill('500')
   await page.getByLabel('Plazo en meses').fill('6')
@@ -58,14 +56,14 @@ test('simula sin crear una solicitud y conserva las condiciones en la ficha del 
   await page.getByRole('link', { name: 'Crear solicitud con esta simulación' }).click()
   await page.getByLabel('Nombre o razón social').fill('Ana QA')
   await page.getByRole('link', { name: 'Ana QA Prueba' }).click()
-  await expect(page).toHaveURL(/clientes-busqueda\/42#ficha-solicitudes$/)
+  await expect(page).toHaveURL(/creditos\/solicitudes\/42$/)
   await expect(page.getByLabel('Monto (USD)')).toHaveValue('500')
   await expect(page.getByLabel('Plazo en meses')).toHaveValue('6')
   await expect(page.getByLabel('Subproducto')).toHaveValue('41')
   expect(solicitudes).toBe(0)
 })
 
-test('abre CRE-01 desde Créditos y exporta el mismo conjunto de filtros', async ({ page }) => {
+test('abre CRE-01 desde Reportes y exporta el mismo conjunto de filtros', async ({ page }) => {
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -93,8 +91,7 @@ test('abre CRE-01 desde Créditos y exporta el mismo conjunto de filtros', async
     idUsuario: 'contador_qa', nombre: 'Contador QA', email: 'contador@example.invalid',
     roles: ['CONTADOR'], permisos: ['org-exportar', 'cre-exportar'],
   }, agencia)
-  await page.goto('/creditos')
-  await page.getByRole('region', { name: 'Resumen de créditos' }).getByRole('link', { name: /Cartera de créditos/ }).click()
+  await page.goto('/reportes/CRE-01')
   await expect(page).toHaveURL(/reportes\/CRE-01$/)
   await page.getByLabel('Fecha contable cerrada').fill('2026-12-09')
   await page.getByRole('button', { name: 'Generar vista previa' }).click()
@@ -107,17 +104,13 @@ test('abre CRE-01 desde Créditos y exporta el mismo conjunto de filtros', async
 })
 
 
-test('lleva al aprobador desde el resumen a la bandeja autorizada y conserva la vista al volver', async ({ page }) => {
-  let consultaResumen = false
-  let consultasCondiciones = 0
+test('lleva al aprobador desde Créditos a la bandeja autorizada y conserva la vista al volver', async ({ page }) => {
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
     if (url.pathname === '/api/v1/creditos/solicitudes') {
-      if (url.searchParams.get('limite') === '1') consultaResumen = true
       return route.fulfill({ json: [{ idSolicitud: 59, numeroSolicitud: 'QA-59', monto: '500', plazoMeses: 12 }] })
     }
     if (url.pathname === '/api/v1/creditos/refinanciaciones/pendientes') {
-      consultasCondiciones++
       return route.fulfill({ json: [] })
     }
     return route.fulfill({ status: 404 })
@@ -128,11 +121,10 @@ test('lleva al aprobador desde el resumen a la bandeja autorizada y conserva la 
   }, agencia)
   await page.goto('/creditos')
   await expect(page.getByText('Agencia operativa 001')).toBeVisible()
-  await page.getByRole('link', { name: 'Hay solicitudes de crédito por revisar' }).click()
+  await page.getByRole('navigation', { name: 'Vistas de aprobaciones' }).getByRole('link', { name: 'Solicitudes de crédito' }).click()
   await expect(page).toHaveURL(/aprobaciones\?vista=solicitudes/)
-  expect(consultaResumen).toBeTruthy()
   await expect(page.getByRole('button', { name: /QA-59/ })).toBeVisible()
-  expect(consultasCondiciones).toBe(0)
+  await expect(page.getByRole('heading', { name: 'Refinanciamientos y reestructuraciones' })).toHaveCount(0)
   const vistas = page.getByRole('navigation', { name: 'Vistas de aprobaciones' })
   await expect(vistas.getByRole('link', { name: 'Solicitudes de crédito' })).toHaveAttribute('aria-current', 'page')
   await vistas.getByRole('link', { name: 'Revisiones de condiciones' }).click()

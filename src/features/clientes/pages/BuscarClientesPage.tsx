@@ -295,7 +295,7 @@ function Resultados({ pagina, cambiando, onCambiarPagina, solicitudes, simulacio
                   <td className="px-5 py-4">
                     {/* El enlace cubre toda la fila (after:inset-0) */}
                     <Link
-                      to={`/clientes-busqueda/${cliente.idCliente}${solicitudes ? '#ficha-solicitudes' : ''}`}
+                      to={solicitudes ? `/creditos/solicitudes/${cliente.idCliente}` : `/clientes-busqueda/${cliente.idCliente}`}
                       state={solicitudes ? { simulacion, origen: 'solicitudes' } : undefined}
                       className="font-semibold text-heading outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                     >
