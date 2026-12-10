@@ -1,3 +1,4 @@
+import { SolicitudesClienteCredito } from '@/features/credito/SolicitudesClienteCredito'
 import { ParametrosPage, ParametroDetallePage } from '@/features/parametros'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { PlantillasPage } from '@/features/contabilidad/pages/PlantillasPage'
@@ -38,7 +39,7 @@ import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, 
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
 import { RefinanciacionCredito } from '@/features/credito/RefinanciacionCredito'
-import { AprobacionesCredito, DesembolsosCredito, ResumenCredito } from '@/features/credito/AreaCredito'
+import { AprobacionesCredito, DesembolsosCredito, InicioCredito } from '@/features/credito/AreaCredito'
 import { SimuladorCredito } from '@/features/credito/SimuladorCredito'
 import { PagosCredito } from '@/features/credito/PagosCredito'
 import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
@@ -131,11 +132,12 @@ export const router = createBrowserRouter([
               { path: '/creditos/configuracion', element: <ConfiguracionCreditoPage /> },
               { path: '/creditos/simulador', element: <SimuladorCredito /> },
               { path: '/creditos/solicitudes', element: <BuscarClientesPage modo="solicitudes" /> },
+              { path: '/creditos/solicitudes/:idCliente', element: <SolicitudesClienteCredito /> },
             ],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.modulo} />,
-            children: [{ path: '/creditos', element: <ResumenCredito /> }],
+            children: [{ path: '/creditos', element: <InicioCredito /> }],
           },
           {
             element: <RequireRoles allowed={CREDITOS_ROLES.revision} />,

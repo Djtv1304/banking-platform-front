@@ -27,7 +27,7 @@ test('el asesor genera y descarga ambos borradores de la versión aprobada', asy
     return route.fulfill({ status: 404 })
   })
   await simularSesionCredito(page, { ...supervisor, roles: ['ASESOR'], permisos: ['cre-documento'] }, agencia)
-  await page.goto('/clientes-busqueda/1#ficha-solicitudes')
+  await page.goto('/creditos/solicitudes/1')
   await page.getByRole('button', { name: /QA-0025/ }).click()
   for (const nombre of ['pagaré', 'contrato']) {
     await page.getByRole('button', { name: 'Generar borrador de ' + nombre }).click()

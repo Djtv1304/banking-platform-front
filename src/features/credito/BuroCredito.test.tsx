@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
 import { consultarBuro, obtenerBuroVigente } from '@/features/clientes/api/buro-credito'
-import { BuroCredito } from '@/features/clientes/components/BuroCredito'
+import { BuroCredito } from '@/features/credito/BuroCredito'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/shared/api', async (importOriginal) => ({
@@ -26,7 +26,7 @@ const reporte = {
   vigenteHasta: '2026-12-28',
   origen: 'Simulado',
 }
-const clave = ['clientes', 'buro-vigente', 42]
+const clave = ['creditos', 'buro-vigente', 42, undefined, undefined]
 
 function render(cache: QueryClient) {
   return renderToStaticMarkup(<QueryClientProvider client={cache}><BuroCredito idCliente={42} /></QueryClientProvider>)

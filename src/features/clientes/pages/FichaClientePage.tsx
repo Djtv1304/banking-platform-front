@@ -25,9 +25,6 @@ import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
 import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
-import { BuroCredito } from '@/features/clientes/components/BuroCredito'
-import { SolicitudesCredito } from '@/features/credito/SolicitudesCredito'
-import { condicionesDesdeNavegacion } from '@/features/credito/simulacion'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
@@ -162,8 +159,6 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     { id: 'ficha-identidad', titulo: t('Identidad') },
     ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: t('Documentos') }] : []),
     { id: 'ficha-contacto', titulo: t('Contacto') },
-    ...(verBuro ? [{ id: 'ficha-buro', titulo: t('Buró de crédito') }] : []),
-    ...(verBuro ? [{ id: 'ficha-solicitudes', titulo: t('Solicitudes de crédito') }] : []),
     ...(verCartera ? [{ id: 'ficha-cartera', titulo: 'Créditos y garantías' }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
@@ -183,6 +178,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           <Badge variant={varianteEstado(cliente.estado)}>{t(cliente.estado)}</Badge>
         </div>
       </GestionCliente>
+      {verBuro && <Link className="w-fit text-link underline" to={`/creditos/solicitudes/${id}`}>
+        {t('Abrir solicitudes en Créditos')}
+      </Link>}
 
       <Tabs.Root value={seleccionada} activationMode="manual" className="min-w-0 rounded-2xl border border-border bg-card"
         onValueChange={valor => void navegar(
@@ -252,17 +250,6 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           contactoTutor={contactoTutor} />}
       </Seccion>
 
-      {verBuro && (
-        <Seccion id="ficha-buro" titulo={t("Buró de crédito")} conservar={false}>
-          {seleccionada === 'ficha-buro' && <BuroCredito idCliente={id} />}
-        </Seccion>
-      )}
-      {verBuro && (
-        <Seccion id="ficha-solicitudes" titulo={t("Solicitudes de crédito")} conservar={false}>
-          {seleccionada === 'ficha-solicitudes' && <SolicitudesCredito idCliente={id} condicionesIniciales={condicionesDesdeNavegacion(ubicacion.state)} />}
-        </Seccion>
-      )}
-
       {verDirecciones && (
         <Seccion id="ficha-direcciones" titulo={t("Direcciones")}>
           <GestionDirecciones
@@ -307,6 +294,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       )}
         {verCartera && <Tabs.Content value="ficha-cartera" className="p-4">
           <CarteraCliente idCliente={id} />
+
         </Tabs.Content>}
       </Tabs.Root>
     </div>
