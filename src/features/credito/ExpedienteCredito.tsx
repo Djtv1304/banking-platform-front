@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
+import { useAuthStore } from '@/features/auth'
 import { Button } from '@/shared/ui'
 
 type Expediente = {
@@ -14,9 +15,10 @@ export function ExpedienteCredito({ id, seccion }: Readonly<{ id: string; seccio
   const [descargando, setDescargando] = useState(false)
   const [error, setError] = useState(false)
   const raiz = `/api/v1/creditos/${encodeURIComponent(id)}`
+  const usuario = useAuthStore(estado => estado.user)
   const expediente = useQuery({
-    queryKey: ['creditos', 'expediente', id],
-    queryFn: async () => (await apiClient.get<Expediente>(`${raiz}/expediente`)).data,
+    queryKey: ['creditos', 'expediente', id, usuario?.idUsuario, usuario?.idAgencia],
+    queryFn: async ({ signal }) => (await apiClient.get<Expediente>(`${raiz}/expediente`, { signal })).data,
   })
 
   async function descargar(version: number) {
@@ -39,7 +41,7 @@ export function ExpedienteCredito({ id, seccion }: Readonly<{ id: string; seccio
   }
 
   if (expediente.isPending) return <p role="status">Cargando expediente…</p>
-  if (expediente.isError) return <p role="alert">No se pudo consultar el expediente del crédito.</p>
+  if (expediente.isError) return <p role="alert">{toApiError(expediente.error).message}</p>
 
   const { planes, garantes, retencion, firmas } = expediente.data
   return <section aria-label="Expediente del crédito" className="grid gap-4 rounded-lg border p-4">

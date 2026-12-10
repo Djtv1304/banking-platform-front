@@ -1,8 +1,8 @@
-import { useState } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router'
 import { Tabs } from 'radix-ui'
 import { useQuery } from '@tanstack/react-query'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
+import { useAuthStore } from '@/features/auth'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
 import { ExpedienteCredito } from '@/features/credito/ExpedienteCredito'
@@ -78,25 +78,28 @@ export function SeguimientoCredito() {
   const ubicacion = useLocation()
   const pedida = params.get('credito') ?? ''
   const consultado = /^[1-9][0-9]{0,18}$/.test(pedida) ? pedida : ''
-  const [entrada, setEntrada] = useState({ origen: consultado, valor: consultado })
-  const credito = entrada.origen === consultado ? entrada.valor : consultado
-  const [corte, setCorte] = useState(fechaEcuador)
+  const fechaSolicitada = params.get('fechaCorte') ?? ''
+  const fechaIso = /^\d{4}-\d{2}-\d{2}$/
+  const corte = fechaIso.test(fechaSolicitada) ? fechaSolicitada : fechaEcuador()
+  const usuario = useAuthStore(estado => estado.user)
+  const alcance = [usuario?.idUsuario, usuario?.idAgencia]
+  const claveFormulario = consultado + ':' + corte
   const consultas = useQuery({
-    queryKey: ['creditos', 'seguimiento', consultado],
-    enabled: /^[1-9][0-9]{0,18}$/.test(consultado),
-    queryFn: async () => {
+    queryKey: ['creditos', 'seguimiento', consultado, ...alcance],
+    enabled: Boolean(consultado),
+    queryFn: async ({ signal }) => {
       const id = encodeURIComponent(consultado)
       const [seguimiento, mora] = await Promise.all([
-        apiClient.get<Seguimiento>(`/api/v1/creditos/${id}/seguimiento`),
-        apiClient.get<PeriodoMora[]>(`/api/v1/creditos/${id}/mora`),
+        apiClient.get<Seguimiento>(`/api/v1/creditos/${id}/seguimiento`, { signal }),
+        apiClient.get<PeriodoMora[]>(`/api/v1/creditos/${id}/mora`, { signal }),
       ])
       return { seguimiento: seguimiento.data, mora: mora.data }
     },
   })
 
   const liquidacion = useQuery({
-    queryKey: ['creditos', 'liquidacion', consultado, corte],
-    enabled: consultas.data?.seguimiento != null && /^\d{4}-\d{2}-\d{2}$/.test(corte),
+    queryKey: ['creditos', 'liquidacion', consultado, corte, ...alcance],
+    enabled: consultas.data?.seguimiento != null,
     queryFn: async ({ signal }) => (await apiClient.get<Liquidacion>(
       `/api/v1/creditos/${encodeURIComponent(consultado)}/liquidacion`,
       { params: { fechaCorte: corte }, signal },
@@ -104,7 +107,7 @@ export function SeguimientoCredito() {
   })
 
   const operaciones = useQuery({
-    queryKey: ['creditos', 'operaciones', consultado],
+    queryKey: ['creditos', 'operaciones', consultado, ...alcance],
     enabled: consultas.data?.seguimiento != null,
     queryFn: async ({ signal }) => (await apiClient.get<Operacion[]>(
       `/api/v1/creditos/${encodeURIComponent(consultado)}/operaciones`, { signal },
@@ -119,14 +122,22 @@ export function SeguimientoCredito() {
 
   return <section aria-labelledby="seguimiento-title" className="grid gap-4">
     <h2 id="seguimiento-title" className="text-xl font-semibold">Seguimiento y liquidación a una fecha</h2>
-    <form className="grid max-w-xl gap-3 sm:grid-cols-3" onSubmit={event => {
+    <form key={claveFormulario} className="grid max-w-xl items-end gap-3 sm:grid-cols-3" onSubmit={event => {
       event.preventDefault()
-      if (/^[1-9][0-9]{0,18}$/.test(credito)) cambiarParams({ credito }, { state: ubicacion.state })
+      const datos = new FormData(event.currentTarget)
+      const credito = String(datos.get('credito') ?? '').trim()
+      const fechaCorte = String(datos.get('fechaCorte') ?? '')
+      if (/^[1-9][0-9]{0,18}$/.test(credito) && fechaIso.test(fechaCorte)) {
+        cambiarParams({ credito, fechaCorte }, { state: ubicacion.state })
+      }
     }}>
-      <label htmlFor="seguimiento-credito-id">Identificador de crédito</label>
-      <Input id="seguimiento-credito-id" value={credito} inputMode="numeric" onChange={event => setEntrada({ origen: consultado, valor: event.target.value })} required />
-      <label htmlFor="seguimiento-fecha-corte">Fecha de corte</label>
-      <Input id="seguimiento-fecha-corte" type="date" value={corte} onChange={event => setCorte(event.target.value)} required />
+      <label htmlFor="seguimiento-credito-id">Identificador de crédito
+        <Input id="seguimiento-credito-id" name="credito" defaultValue={consultado} inputMode="numeric"
+          pattern="[1-9][0-9]{0,18}" required />
+      </label>
+      <label htmlFor="seguimiento-fecha-corte">Fecha de corte
+        <Input id="seguimiento-fecha-corte" name="fechaCorte" type="date" defaultValue={corte} required />
+      </label>
       <Button type="submit">Consultar</Button>
     </form>
     {consultas.isFetching && <p role="status">Consultando crédito…</p>}
@@ -135,8 +146,8 @@ export function SeguimientoCredito() {
         Volver a los créditos del cliente
       </Link>
     )}
-    {consultas.isError && <p role="alert">{consultas.error.message}</p>}
-    {consultas.data && <Tabs.Root key={consultado} defaultValue="resumen" activationMode="manual">
+    {consultas.isError && <p role="alert">{toApiError(consultas.error).message}</p>}
+    {consultas.data && <Tabs.Root key={[consultado, ...alcance].join(':')} defaultValue="resumen" activationMode="manual">
       <Tabs.List aria-label="Detalle del crédito" className="flex flex-wrap gap-2 border-b border-border pb-2">
         {[
           ['resumen', 'Resumen'], ['planes', 'Plan de amortización'], ['pagos', 'Cuotas y pagos'],
