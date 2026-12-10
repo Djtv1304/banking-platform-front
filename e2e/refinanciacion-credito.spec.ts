@@ -41,3 +41,43 @@ test('compara planes y conserva la referencia después de un resultado incierto'
   expect(referencias).toHaveLength(2)
   expect(referencias[0]).toBe(referencias[1])
 })
+
+test('la bandeja separa la decisión de la aplicación del plan', async ({ page }) => {
+  let decidida = false
+  let aplicada = false
+  await page.route('**/api/v1/**', async route => {
+    const ruta = new URL(route.request().url()).pathname
+    if (ruta.endsWith('/refinanciaciones/pendientes')) {
+      return route.fulfill({ json: aplicada ? [] : [{
+        idCredito: 31, idRevision: 10, numeroCredito: 'QA-31', tipo: 'Refinanciacion',
+        estado: decidida ? 'PENDIENTE_APLICACION' : 'PENDIENTE',
+        capital: '500', plazoMeses: 6, cuotaPropuesta: '85', interesCapitalizado: '0', motivo: 'Ajuste de ingresos',
+      }] })
+    }
+    if (ruta.endsWith('/decision')) {
+      expect(route.request().postDataJSON()).toEqual({ decision: 'APROBAR', observacion: 'Evaluación conforme' })
+      decidida = true
+      return route.fulfill({ json: { estado: 'PENDIENTE_APLICACION' } })
+    }
+    if (ruta.endsWith('/aplicacion')) {
+      aplicada = true
+      return route.fulfill({ json: { idRevision: 10, versionPlan: 3, idAsiento: 192 } })
+    }
+    if (ruta.endsWith('/solicitudes')) return route.fulfill({ json: [] })
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, {
+    idUsuario: 'qa_aprobador', nombre: 'Aprobador QA', email: 'aprobador@example.invalid',
+    roles: ['APROBADOR_CREDITO'], permisos: ['cre-solicitar:aprobar'],
+  }, { idAgencia: '001', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true })
+  await page.goto('/creditos/aprobaciones')
+  const bandeja = page.getByRole('region', { name: 'Refinanciamientos y reestructuraciones' })
+  await bandeja.getByRole('button', { name: /^QA-31/ }).click()
+  await bandeja.getByLabel('Observación').fill('Evaluación conforme')
+  await bandeja.getByRole('button', { name: 'Aprobar revisión' }).click()
+  await expect(bandeja.getByRole('status')).toContainText('decisión quedó registrada')
+  await bandeja.getByRole('button', { name: /^QA-31/ }).click()
+  await bandeja.getByLabel('Confirmo la aplicación del nuevo plan.').check()
+  await bandeja.getByRole('button', { name: 'Aplicar plan' }).click()
+  await expect(bandeja.getByRole('status')).toContainText('Plan versión 3 aplicado. Asiento 192.')
+})
