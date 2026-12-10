@@ -1,4 +1,4 @@
-import { Banknote, Calculator, ClipboardCheck, FilePlus, HandCoins, LayoutDashboard, ScrollText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
+import { Banknote, Calculator, FilePenLine, ClipboardCheck, FilePlus, HandCoins, LayoutDashboard, ScrollText, ShieldCheck, SlidersHorizontal } from 'lucide-react'
 import { CREDITOS_ROLES, PERMISOS, type Permiso } from '@/features/auth'
 
 export const CREDITOS_NAVEGACION: {
@@ -12,5 +12,6 @@ export const CREDITOS_NAVEGACION: {
   { to: '/creditos/seguimiento', label: 'Seguimiento de créditos', Icon: ScrollText, roles: CREDITOS_ROLES.seguimiento },
   { to: '/creditos/cobros', label: 'Pagos de créditos', Icon: HandCoins, roles: CREDITOS_ROLES.pagarCuota, permiso: PERMISOS.creditosCobrar },
   { to: '/creditos/evidencias', label: 'Validación de evidencias', Icon: ShieldCheck, roles: CREDITOS_ROLES.validarEvidencia, permiso: PERMISOS.creditosValidarEvidencia },
+  { to: '/creditos/refinanciaciones', label: 'Refinanciamiento y reestructuración', Icon: FilePenLine, roles: CREDITOS_ROLES.consultar, permiso: PERMISOS.creditosRefinanciar },
   { to: '/creditos/configuracion', label: 'Configuración de créditos', Icon: SlidersHorizontal, roles: CREDITOS_ROLES.consultar },
 ]

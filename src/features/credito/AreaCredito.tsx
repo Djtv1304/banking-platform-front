@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { FileSpreadsheet } from 'lucide-react'
 import { listarReportes } from '@/features/reportes/api/reportes.api'
 import { hasAnyRole, hasPermission, useAuthStore, usePermisos } from '@/features/auth'
+import { DecisionesRefinanciacion } from '@/features/credito/DecisionesRefinanciacion'
 import { BandejaRevisionCredito } from '@/features/credito/BandejaRevisionCredito'
 import { DesembolsoCredito } from '@/features/credito/DesembolsoCredito'
 import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
@@ -15,6 +16,7 @@ const descripciones: Record<string, string> = {
   '/creditos/seguimiento': 'Consulta cuotas, expediente, mora y liquidación.',
   '/creditos/cobros': 'Consulta el crédito y registra un pago autorizado.',
   '/creditos/evidencias': 'Revisa los documentos y requisitos para desembolso.',
+  '/creditos/refinanciaciones': 'Compara el plan vigente con una revisión de las condiciones.',
   '/creditos/configuracion': 'Consulta las reglas y su vigencia.',
   '/reportes/CRE-01': 'Consulta la cartera conciliada por fecha, agencia y estado.'
 }
@@ -58,9 +60,13 @@ export function ResumenCredito() {
 
 export function AprobacionesCredito() {
   const agencia = useAuthStore(estado => estado.user?.idAgencia)
+  const puedeDecidir = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
   return <div className="grid gap-4">
     <h1 className="text-3xl font-bold text-heading">Aprobaciones de crédito</h1>
-    {agencia ? <BandejaRevisionCredito key={agencia} agencia={agencia} />
+    {agencia ? <div key={agencia} className="grid gap-5">
+      <BandejaRevisionCredito agencia={agencia} />
+      {puedeDecidir && <DecisionesRefinanciacion agencia={agencia} />}
+    </div>
       : <p role="status">Selecciona una agencia operativa para revisar solicitudes.</p>}
   </div>
 }
