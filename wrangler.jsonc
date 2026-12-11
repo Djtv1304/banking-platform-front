@@ -18,7 +18,7 @@
   },
   "previews": {
     "vars": {
-      "BACKEND_URL": "https://backend-dev-fcd8and9b0afeuf5.mexicocentral-01.azurewebsites.net",
+      "BACKEND_URL": "https://backend-dev2-ebcscvbtbpg2e9hg.chilecentral-01.azurewebsites.net",
       "PROXY_EXIGIDO": "true"
     }
   }
