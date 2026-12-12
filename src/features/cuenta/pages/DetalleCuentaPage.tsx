@@ -13,6 +13,7 @@ import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
 import { CambiarEstadoCuenta } from '@/features/cuenta/components/CambiarEstadoCuenta'
 import { CertificadosCuenta } from '@/features/cuenta/components/CertificadosCuenta'
+import { CierreCuenta } from '@/features/cuenta/components/CierreCuenta'
 import { CambioSubproductoDialog } from '@/features/cuenta/components/CambioSubproductoDialog'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
 import { useAutorizadosCuenta, useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
@@ -55,7 +56,7 @@ export function DetalleCuentaPage() {
         </SinDetalle>
       )
     }
-    return <DetalleCuenta cuenta={cuenta.data} />
+    return <DetalleCuenta key={cuenta.data.idCuenta} cuenta={cuenta.data} />
   })()
 
   return (
@@ -92,9 +93,13 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const cumplimiento = usuario?.roles.includes('CUMPLIMIENTO') ?? false
   const admin = usuario?.roles.includes('ADMIN') ?? false
   const certificados = cuenta.tipoCuenta === 'CERTIFICADO_APORTACION'
-  const puedeConsultarCertificados = usePuedeFuncion('cuentas.cierre.consultar', asesor || supervisor || admin || cumplimiento)
-  const puedeLiquidarCertificados = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)
-  const verCertificados = certificados && mismaAgencia && puedeConsultarCertificados
+  const puedeConsultarCierre = usePuedeFuncion('cuentas.cierre.consultar', asesor || supervisor || admin || cumplimiento)
+  const puedeSolicitarCierre = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)
+  const puedeConsultarTarjetas = usePuedeFuncion('tarjetas.consultar', asesor || supervisor || admin)
+  const puedeRetirar = usuario?.roles.includes('CAJERO') ?? false
+  const verCierre = mismaAgencia && puedeConsultarCierre
+  const verCertificados = certificados && verCierre
+  const [pestana, setPestana] = useState<string>()
   const puedeCambiarEstado = usePuedeFuncion('cuentas.cambiarEstado', supervisor || asesor || cumplimiento)
   const accionEstado = (supervisor || cumplimiento) && cuenta.estado === 'ACTIVA' ? 'bloquear'
     : supervisor && cuenta.estado === 'BLOQUEADA' ? 'desbloquear'
@@ -163,21 +168,35 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
 
         <ResumenSaldos idCuenta={cuenta.idCuenta} cerrada={cuenta.estado === 'CERRADA'} />
       </div>
-      <Tabs.Root key={cuenta.idCuenta} defaultValue={verCertificados ? 'certificados' : 'movimientos'} className="flex flex-col gap-4">
+      <Tabs.Root value={pestana ?? (verCertificados ? 'certificados' : 'movimientos')} onValueChange={setPestana} className="flex flex-col gap-4">
         <Tabs.List aria-label="Detalle de cuenta" className="flex flex-wrap gap-2">
           {verCertificados && <Tabs.Trigger value="certificados" className={tabClassName}>Certificados</Tabs.Trigger>}
           <Tabs.Trigger value="movimientos" className={tabClassName}>Movimientos</Tabs.Trigger>
           {mismaAgencia && <Tabs.Trigger value="autorizados" className={tabClassName}>Autorizados</Tabs.Trigger>}
           {mismaAgencia && <Tabs.Trigger value="historial" className={tabClassName}>Historial</Tabs.Trigger>}
           {puedeRetener && <Tabs.Trigger value="retenciones" className={tabClassName}>Retenciones</Tabs.Trigger>}
+          {verCierre && <Tabs.Trigger value="cierre" className={tabClassName}>Cierre</Tabs.Trigger>}
         </Tabs.List>
         {verCertificados && (
           <Tabs.Content value="certificados">
-            <CertificadosCuenta cuenta={cuenta} puedeSolicitar={puedeLiquidarCertificados} />
+            <CertificadosCuenta cuenta={cuenta} puedeSolicitar={puedeSolicitarCierre} />
           </Tabs.Content>
         )}
         <Tabs.Content value="movimientos"><MovimientosCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
         {puedeRetener && <Tabs.Content value="retenciones"><RetencionesCuenta idCuenta={cuenta.idCuenta} activa={cuenta.estado === 'ACTIVA'} /></Tabs.Content>}
+        {verCierre && (
+          <Tabs.Content value="cierre">
+            <CierreCuenta
+              idCuenta={cuenta.idCuenta}
+              agencia={cuenta.idAgencia}
+              cerrada={cuenta.estado === 'CERRADA'}
+              puedeSolicitar={puedeSolicitarCierre}
+              puedeConsultarTarjetas={puedeConsultarTarjetas}
+              puedeRetirar={puedeRetirar}
+              verRetenciones={puedeRetener ? () => setPestana('retenciones') : undefined}
+            />
+          </Tabs.Content>
+        )}
         {mismaAgencia && (
           <>
             <Tabs.Content value="autorizados">
