@@ -125,7 +125,7 @@ function CoberturaAgencias({ clave, auditoria, agencias, agenciaActual }: { clav
             <td className="p-3">{origen}</td>
             <td className="p-3">{d?.proximoValor ? `${d.proximoValor.valor} desde ${d.proximoValor.vigenciaDesde}${ag !== null && d.proximoValor.idAgencia === null ? ' (global)' : ''}` : '-'}</td>
           </>}
-          <td className="p-3">{ag === agenciaActual ? <span className="text-muted-foreground">En consulta</span> : ag === null && usuario?.idAgencia ? null : <Link className="text-primary underline underline-offset-4" to={`${base}/${encodeURIComponent(clave)}${ag ? `?idAgencia=${encodeURIComponent(ag)}` : ''}`}>Ver</Link>}</td>
+          <td className="p-3">{ag === agenciaActual ? <span className="text-muted-foreground">En consulta</span> : <Link className="text-primary underline underline-offset-4" to={`${base}/${encodeURIComponent(clave)}?idAgencia=${encodeURIComponent(ag ?? '')}`}>Ver</Link>}</td>
         </tr>
       })}
     </tbody></table></div>

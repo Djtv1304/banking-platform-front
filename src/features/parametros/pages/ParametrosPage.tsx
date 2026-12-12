@@ -17,7 +17,7 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
   const [estado, setEstado] = useState('')
   const [alcance, setAlcance] = useSearchParams()
   const agencia = agenciaConsultada(alcance, usuario?.idAgencia) ?? ''
-  const setAgencia = (id: string) => setAlcance({ idAgencia: id }, { replace: true })
+  const setAgencia = (id: string) => setAlcance({ idAgencia: id }, { replace: true, flushSync: true })
   const [page, setPage] = useState(1)
   const { agencias } = useAgenciasParametro()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal) })
