@@ -78,6 +78,8 @@ const TIPOS: Record<string, string> = {
   Transferencia_Recibida: 'Transferencia recibida',
   Pago_Credito: 'Pago de crédito',
   Pago_Tarjeta: 'Pago de tarjeta',
+  Aporte_Certificado: 'Aporte a certificados',
+  Redencion_Certificado: 'Pago de redención de certificados',
   Comision: 'Comisión',
 }
 
