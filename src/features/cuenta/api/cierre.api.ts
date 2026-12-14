@@ -6,6 +6,7 @@ import { CUENTAS_ENDPOINTS } from '@/features/cuenta/api/cuentas.contract'
 const listaCierreSchema = z.object({
   idCuenta: z.number().int().positive(),
   puedeCerrar: z.boolean(),
+  puedeLiquidarIntereses: z.boolean().optional(),
   verificaciones: z.array(z.object({
     codigo: z.string(),
     resultado: z.enum(['Cumple', 'Impide', 'NoVerificable']),
@@ -27,6 +28,17 @@ export async function solicitarCierre(idCuenta: number, motivo: string) {
   const solicitud = aceptadaSchema.safeParse(data)
   if (!solicitud.success) {
     throw new ApiError('No se pudo leer la confirmación de la solicitud.', status, 'respuesta_invalida')
+  }
+  return solicitud.data
+}
+
+export async function solicitarLiquidacionIntereses(idCuenta: number, motivo: string) {
+  const { data, status } = await apiClient.post<unknown>(
+    `${CUENTAS_ENDPOINTS.detalle(idCuenta)}/cierre/liquidacion-intereses`, { motivo },
+  )
+  const solicitud = aceptadaSchema.safeParse(data)
+  if (!solicitud.success) {
+    throw new ApiError('No se pudo leer la confirmación de la liquidación.', status, 'respuesta_invalida')
   }
   return solicitud.data
 }
