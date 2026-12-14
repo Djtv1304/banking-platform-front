@@ -84,7 +84,8 @@ export function RegistroClienteWizard({
   const [errorTutor, setErrorTutor] = useState('')
   const [mostrarAdjuntos, setMostrarAdjuntos] = useState(false)
   const [tramite, setTramite] = useState<string>()
-  const [adjuntos, setAdjuntos] = useState<{ id: string; nombre: string }[]>([])
+  const [adjuntos, setAdjuntos] = useState<{ id: string; nombre: string; clase: string }[]>([])
+  const [respaldoTutor, setRespaldoTutor] = useState('')
   const [claseAdjunto, setClaseAdjunto] = useState('')
   const [archivoAdjunto, setArchivoAdjunto] = useState<File>()
   const catalogoAdjuntos = useQuery({
@@ -98,7 +99,7 @@ export function RegistroClienteWizard({
       const idTramite = tramite ?? await iniciarAltaTemporal()
       setTramite(idTramite)
       const id = await subirAdjuntoAlta(idTramite, archivo, clase)
-      return { id, nombre: archivo.name }
+      return { id, nombre: archivo.name, clase }
     },
     retry: false,
     onSuccess: (adjunto) => {
@@ -114,8 +115,14 @@ export function RegistroClienteWizard({
 
   const cache = useQueryClient()
   const guardado = useMutation({
-    mutationFn: (solicitud: RegistroClienteData) => registrarCliente(
-      solicitud, tramite && adjuntos.length > 0 ? { tramite, adjuntos: adjuntos.map((a) => a.id) } : undefined,
+    mutationFn: ({ solicitud, respaldosRepresentantes }: {
+      solicitud: RegistroClienteData; respaldosRepresentantes?: Record<number, string>
+    }) => registrarCliente(
+      solicitud, tramite && adjuntos.length > 0 ? {
+        tramite, adjuntos: adjuntos.map((a) => a.id),
+        respaldoTutor: solicitud.tutor ? respaldoTutor : undefined,
+        respaldosRepresentantes,
+      } : undefined,
     ),
     retry: false,
     onSuccess: async (cliente) => {
@@ -227,7 +234,8 @@ export function RegistroClienteWizard({
   }
 
   /** true si el alta (o la solicitud de reincorporación) quedó registrada */
-  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate, empresa?: AltaEmpresa): Promise<boolean> => {
+  const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate, empresa?: AltaEmpresa,
+    respaldosRepresentantes?: Record<number, string>): Promise<boolean> => {
     if (guardado.isPending || reincorporacion.isPending || cargaAdjunto.isPending) return false
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
     if (!(await datosForm.trigger())) { irA(1); return false }
@@ -250,7 +258,7 @@ export function RegistroClienteWizard({
         await reincorporacion.mutateAsync(solicitud)
         return true
       }
-      const cliente = await guardado.mutateAsync(solicitud)
+      const cliente = await guardado.mutateAsync({ solicitud, respaldosRepresentantes })
       setRegistro(cliente)
       irA(PASOS.length)
       return true
@@ -427,6 +435,14 @@ export function RegistroClienteWizard({
                     </Button>
                     {cargaAdjunto.isError && <p role="alert">{localize(errorRegistro(cargaAdjunto.error))}</p>}
                     {adjuntos.length > 0 && <ul aria-label={t('Respaldos cargados')}>{adjuntos.map((a) => <li key={a.id}>{a.nombre}</li>)}</ul>}
+                    {datosTutor && adjuntos.some(a => a.clase === 'RESPALDO_TUTOR') &&
+                      <label className="flex flex-col gap-1">
+                        {t('Respaldo del tutor')}
+                        <select value={respaldoTutor} onChange={event => setRespaldoTutor(event.target.value)}>
+                          <option value="">{t('Sin archivo vinculado')}</option>
+                          {adjuntos.filter(a => a.clase === 'RESPALDO_TUTOR').map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
+                        </select>
+                      </label>}
                   </>
                 )}
               </>
@@ -435,10 +451,10 @@ export function RegistroClienteWizard({
         )}
         {tipoCliente === 'JURIDICO' && !modoReincorporacion && (
           <div hidden={paso !== PASO_ANTECEDENTES}>
-            <ConsentimientoEmpresa volver={() => irA(3)} guardar={async empresa => {
+            <ConsentimientoEmpresa temporales={adjuntos.filter(a => a.clase === 'NOMBRAMIENTO')} volver={() => irA(3)} guardar={async (empresa, respaldos) => {
               const actividad = actividadSchema.safeParse(actividadForm.getValues())
               if (!actividad.success) { irA(3); return false }
-              return registrar(actividad.data, undefined, empresa)
+              return registrar(actividad.data, undefined, empresa, respaldos)
             }} />
           </div>
         )}

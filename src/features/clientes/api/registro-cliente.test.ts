@@ -40,13 +40,14 @@ describe('C-01 · adaptación al contrato', () => {
 })
 
 describe('C-01 · confirmación de guardado', () => {
-  it('confirma el alta y sus adjuntos en una sola operación', async () => {
+  it('confirma el alta, sus adjuntos y el respaldo del tutor en una sola operación', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: respuesta })
     const tramite = '6df25b7f-3065-44d8-8713-9f097352c4d7'
     const adjuntos = ['48988ffe-f62b-4ea8-91e9-4881e5770ad6']
-    await expect(registrarCliente(alta, { tramite, adjuntos })).resolves.toMatchObject({ idCliente: 2001 })
+    const respaldoTutor = adjuntos[0]
+    await expect(registrarCliente(alta, { tramite, adjuntos, respaldoTutor })).resolves.toMatchObject({ idCliente: 2001 })
     expect(post).toHaveBeenCalledExactlyOnceWith(`/api/v1/clientes/alta-temporal/${tramite}/confirmacion`, {
-      cliente: aClienteCreate(alta), adjuntos,
+      cliente: aClienteCreate(alta), adjuntos, respaldoTutor,
     })
   })
   it('registra la empresa en Pendiente con constancias y sin evaluación en el alta', async () => {

@@ -68,7 +68,9 @@ export function aClienteCreate(registro: RegistroClienteData) {
 }
 
 /** CLI-02. No reintentar POST automáticamente: una respuesta perdida no prueba rollback. */
-export async function registrarCliente(registro: RegistroClienteData, temporal?: { tramite: string; adjuntos: string[] }) {
+export async function registrarCliente(registro: RegistroClienteData, temporal?: {
+  tramite: string; adjuntos: string[]; respaldoTutor?: string; respaldosRepresentantes?: Record<number, string>
+}) {
   const empresa = registro.cliente.tipoCliente === 'JURIDICO'
   if (empresa && (!registro.empresa || registro.direcciones.length !== 1 || !registro.direcciones[0].esPrincipal)) {
     throw new ApiError('Completa la representación, el consentimiento y la dirección principal.', 400, 'EMPRESA_INCOMPLETA')
@@ -86,7 +88,11 @@ export async function registrarCliente(registro: RegistroClienteData, temporal?:
   } : aClienteCreate(registro)
   if (!empresa && !registro.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de registrar al cliente.', 400, 'RIESGO_REQUERIDO')
   const { data, status } = temporal
-    ? await apiClient.post<unknown>(`${rutaAltaTemporal}/${temporal.tramite}/confirmacion`, { cliente: payload, adjuntos: temporal.adjuntos })
+    ? await apiClient.post<unknown>(`${rutaAltaTemporal}/${temporal.tramite}/confirmacion`, {
+      cliente: payload, adjuntos: temporal.adjuntos,
+      ...(temporal.respaldoTutor ? { respaldoTutor: temporal.respaldoTutor } : {}),
+      ...(temporal.respaldosRepresentantes ? { respaldosRepresentantes: temporal.respaldosRepresentantes } : {}),
+    })
     : await apiClient.post<unknown>(CLIENTES_ENDPOINTS.registrar, payload)
   const respuesta = clienteRegistradoSchema.safeParse(data)
   const mascara = payload.identificacion.length <= 4

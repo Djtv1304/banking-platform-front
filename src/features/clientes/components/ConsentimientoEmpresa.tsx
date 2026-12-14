@@ -22,11 +22,12 @@ export type AltaEmpresa = {
 
 type Fila = { persona: PersonaRelacionada; datos: Representante; obligatoria: boolean; fechaFirma: string; respaldoFirma: string }
 
-export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respaldos }: {
-  guardar: (datos: AltaEmpresa) => Promise<boolean>;
+export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respaldos, temporales }: {
+  guardar: (datos: AltaEmpresa, respaldosRepresentantes?: Record<number, string>) => Promise<boolean>;
   volver: () => void;
   cambio?: boolean;
   respaldos?: readonly ArchivoCliente[];
+  temporales?: readonly { id: string; nombre: string }[];
 }) {
   const t = useTranslate()
   const localize = useTranslateKnown()
@@ -61,11 +62,22 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
       return
     }
     setError('')
-    await guardar({
+    const vinculados: Record<number, string> = {}
+    for (const fila of filas) {
+      const respaldo = valor(`temporal-${fila.persona.id}`)
+      if (respaldo) vinculados[fila.persona.id] = respaldo
+    }
+    if (new Set(Object.values(vinculados)).size !== Object.keys(vinculados).length) {
+      setError('Selecciona un respaldo diferente para cada representante.')
+      return
+    }
+    const solicitud = {
       fechaConstitucion: constitucion,
       representacion: { fechaEfectiva: vigencia, minimoFirmantes: minimo, obligatorios, representantes: filas.map(f => f.datos) },
       consentimientoEmpresarial: { versionTexto: valor('version'), firmas },
-    })
+    }
+    if (Object.keys(vinculados).length) await guardar(solicitud, vinculados)
+    else await guardar(solicitud)
   }
 
   return <form className="grid gap-5 [&_label:has(input:not([type=checkbox]))]:flex [&_label:has(input:not([type=checkbox]))]:flex-col [&_label:has(input:not([type=checkbox]))]:gap-2 [&_label]:text-[15px] [&_label]:font-semibold [&_label]:text-heading [&_input:not([type=checkbox])]:h-[52px] [&_input:not([type=checkbox])]:rounded-xl [&_input:not([type=checkbox])]:border-border [&_input:not([type=checkbox])]:bg-field [&_input:not([type=checkbox])]:px-4 [&_input:not([type=checkbox])]:text-base" onSubmit={e => void confirmar(e)}>
@@ -96,6 +108,13 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
           })}>
             <option value="">Sin archivo vinculado</option>
             {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} · v{a.version}</option>)}
+          </select>
+        </label>}
+        {temporales && temporales.length > 0 && <label className="grid gap-2">
+          {t('Archivo de nombramiento')}
+          <select className={fieldClassName} name={`temporal-${id}`}>
+            <option value="">{t('Sin archivo vinculado')}</option>
+            {temporales.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}
           </select>
         </label>}
         <FechaInput id={`empresa-fin-${id}`} label={t('Fin del período (opcional)')} value={datos.finPeriodo ?? ''} onChange={fecha => actualizar(id, { datos: { ...datos, finPeriodo: fecha || undefined } })} onBlur={() => {}} inputClassName={fieldClassName} />
