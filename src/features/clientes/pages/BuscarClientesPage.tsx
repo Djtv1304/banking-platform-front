@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router'
+import { useEffect, useState, type MouseEvent } from 'react'
 import { condicionesDesdeNavegacion, type CondicionesSimulacion } from '@/features/credito/simulacion'
 import { useMutation } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, Info, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react'
@@ -15,6 +16,7 @@ import { ESTADOS_CLIENTE, TIPOS_CLIENTE, type PaginaClientes, type ParametrosBus
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { useBuscarClientes } from '@/features/clientes/hooks/useConsultaClientes'
 import { useFiltrosClientes } from '@/features/clientes/hooks/useFiltrosClientes'
+import { useRetornoBusquedaClientes } from '@/features/clientes/lib/retorno-busqueda'
 import { accesoDatosSensibles } from '@/features/clientes/lib/gestion-clientes'
 import {
   armarBusqueda,
@@ -48,10 +50,22 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
-  const { filtros, busqueda, cambiar, limpiar, buscar, irAPagina, iniciarComposicion, terminarComposicion } = useFiltrosClientes()
+  const retorno = useRetornoBusquedaClientes()
+  const inicial = modo === 'clientes' ? retorno?.leer() : undefined
+  const [restaurada] = useState(() => inicial !== undefined)
+  const { filtros, busqueda, cambiar, limpiar, buscar, irAPagina, iniciarComposicion, terminarComposicion } = useFiltrosClientes(inicial)
   const aplicada = armarBusqueda(busqueda.filtros, busqueda.page)
   const borrador = armarBusqueda(filtros, 1)
-  const consulta = useBuscarClientes(aplicada.params)
+  const consulta = useBuscarClientes(aplicada.params, restaurada)
+  useEffect(() => {
+    if (modo === 'clientes') retorno?.limpiar()
+  }, [retorno, modo])
+  useEffect(() => {
+    if (modo === 'clientes' && !consulta.isPlaceholderData && consulta.isSuccess && aplicada.params) {
+      const ultima = totalPaginas(consulta.data.total, consulta.data.pageSize)
+      if (busqueda.page > ultima) irAPagina(ultima)
+    }
+  }, [consulta.isPlaceholderData, consulta.isSuccess, consulta.data, aplicada.params, busqueda.page, irAPagina, modo])
   const agencias = useAgencias()
   const roles = useAuthStore((estado) => estado.user?.roles)
   const permisos = usePermisos()
@@ -226,6 +240,12 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
             simulacion={simulacion}
             cambiando={consulta.isPlaceholderData || actualizando}
             onCambiarPagina={irAPagina}
+            onAbrir={(event) => {
+              if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+              if (modo === 'clientes' && retorno) {
+                retorno.guardar({ filtros, busqueda: esperandoTexto ? { filtros, page: 1 } : busqueda })
+              }
+            }}
           />
         )}
       </section>
@@ -240,9 +260,10 @@ interface ResultadosProps {
   /** Mientras llega otra página se sigue viendo la anterior */
   cambiando: boolean
   onCambiarPagina: (page: number) => void
+  onAbrir: (event: MouseEvent<HTMLAnchorElement>) => void
 }
 
-function Resultados({ pagina, cambiando, onCambiarPagina, solicitudes, simulacion }: ResultadosProps) {
+function Resultados({ pagina, cambiando, onCambiarPagina, onAbrir, solicitudes, simulacion }: ResultadosProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
@@ -297,6 +318,7 @@ function Resultados({ pagina, cambiando, onCambiarPagina, solicitudes, simulacio
                     <Link
                       to={solicitudes ? `/creditos/solicitudes/${cliente.idCliente}` : `/clientes-busqueda/${cliente.idCliente}`}
                       state={solicitudes ? { simulacion, origen: 'solicitudes' } : undefined}
+                      onClick={onAbrir}
                       className="font-semibold text-heading outline-none after:absolute after:inset-0 after:rounded-sm focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
                     >
                       {nombreVisible(cliente)}

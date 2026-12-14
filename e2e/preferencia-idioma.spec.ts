@@ -42,6 +42,40 @@ const fichaQA = {
   direcciones: [], emailVerificado: false, idAgenciaRegistro: '001',
 }
 
+test('recupera filtros y página solo al volver desde la ficha', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] }))
+  await mockApi(page, true)
+  let total = 30
+  await page.route('**/api/v1/clientes/busqueda', async route => {
+    const body = route.request().postDataJSON() as { page: number }
+    await route.fulfill({ json: { items: [fichaQA], page: body.page, pageSize: 20, total } })
+  })
+  await page.goto('/clientes-busqueda')
+  await page.locator('#clientes-nombre').fill('Ana')
+  await page.locator('#clientes-estado').selectOption('Activo')
+  await expect(page.getByRole('button', { name: 'Siguiente' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByText(/Página 2 de 2/)).toBeVisible()
+  await page.locator('main a[href="/clientes-busqueda/42"]').click()
+  await page.getByRole('link', { name: 'Volver a la búsqueda' }).click()
+  await expect(page.locator('#clientes-nombre')).toHaveValue('Ana')
+  await expect(page.locator('#clientes-estado')).toHaveValue('Activo')
+  await expect(page.getByText(/Página 2 de 2/)).toBeVisible()
+  expect(page.url()).not.toContain('Ana')
+  expect(await page.evaluate(() => JSON.stringify(history.state))).not.toContain('Ana')
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).not.toContain('Ana')
+  await page.locator('main a[href="/clientes-busqueda/42"]').click()
+  total = 1
+  await page.getByRole('link', { name: 'Volver a la búsqueda' }).click()
+  await expect(page.getByText(/Página 1 de 1/)).toBeVisible()
+  await page.getByRole('button', { name: 'Limpiar' }).click()
+  await expect(page.locator('#clientes-nombre')).toHaveValue('')
+  await expect(page.locator('#clientes-estado')).toHaveValue('')
+  await page.goto('/clientes-busqueda/42')
+  await page.getByRole('link', { name: 'Volver a la búsqueda' }).click()
+  await expect(page.locator('#clientes-nombre')).toHaveValue('')
+})
+
 async function mockApi(page: Page, authenticated: boolean | (() => boolean) = false, roles = ['ADMIN']) {
   const writes: string[] = []
   await page.route('**/api/v1/**', async (route) => {

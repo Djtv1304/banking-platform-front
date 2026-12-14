@@ -11,12 +11,14 @@ import type { ParametrosBusqueda } from '@/features/clientes/api/clientes.contra
  */
 
 /** CLI-03 · Sin filtro (`null`) no se consulta. Al cambiar de página se mantiene la anterior a la vista */
-export const useBuscarClientes = (params: ParametrosBusqueda | null) =>
+export const useBuscarClientes = (params: ParametrosBusqueda | null, refrescarAlVolver = false) =>
   useQuery({
     queryKey: ['clientes', 'busqueda', params],
     queryFn: ({ signal }) => buscarClientes(params as ParametrosBusqueda, signal),
     enabled: params !== null,
     placeholderData: keepPreviousData,
+    refetchOnMount: refrescarAlVolver ? 'always' : undefined,
+    staleTime: refrescarAlVolver ? 0 : undefined,
   })
 
 /** CLI-04 · Sin reintento: un 404 se muestra en cuanto llega */

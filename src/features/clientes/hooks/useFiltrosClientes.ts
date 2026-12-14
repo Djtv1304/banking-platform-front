@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { FILTROS_INICIALES, FILTROS_TEXTO, type FiltrosClientes } from '@/features/clientes/lib/consulta'
 import { crearBusquedaProgramada } from '@/features/clientes/lib/busqueda-programada'
+import type { EstadoBusquedaClientes } from '@/features/clientes/lib/retorno-busqueda'
 
 type FiltroTexto = (typeof FILTROS_TEXTO)[number]
 const esTexto = (campo: keyof FiltrosClientes): campo is FiltroTexto => (FILTROS_TEXTO as readonly string[]).includes(campo)
@@ -9,9 +10,9 @@ const esTexto = (campo: keyof FiltrosClientes): campo is FiltroTexto => (FILTROS
  * Filtros de la búsqueda en el estado del componente: documento, nombre y correo son datos
  * personales y no deben quedar en la URL ni en el historial del navegador (ASVS 14.2.1).
  */
-export function useFiltrosClientes() {
-  const [filtros, setFiltros] = useState(FILTROS_INICIALES)
-  const [busqueda, setBusqueda] = useState({ filtros: FILTROS_INICIALES, page: 1 })
+export function useFiltrosClientes(inicial?: EstadoBusquedaClientes) {
+  const [filtros, setFiltros] = useState(inicial?.filtros ?? FILTROS_INICIALES)
+  const [busqueda, setBusqueda] = useState(inicial?.busqueda ?? { filtros: FILTROS_INICIALES, page: 1 })
   const [programador] = useState(() => crearBusquedaProgramada<FiltrosClientes>(
     (actuales) => setBusqueda({ filtros: actuales, page: 1 }),
   ))

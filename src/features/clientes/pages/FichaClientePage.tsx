@@ -41,6 +41,7 @@ import {
   varianteEstado,
 } from '@/features/clientes/lib/consulta'
 import { PestanaHistorial } from '@/features/auditoria'
+import { useRetornoBusquedaClientes } from '@/features/clientes/lib/retorno-busqueda'
 
 /*
  * Compone la ficha de C-03, las acciones de C-04 y la gestión de direcciones C-07.
@@ -54,6 +55,7 @@ const ROLES_BURO = ['ASESOR', 'ADMIN']
 
 export function FichaClientePage() {
   const t = useTranslateKnown()
+  const retorno = useRetornoBusquedaClientes()
   const { idCliente } = useParams()
   const id = parsearIdCliente(idCliente)
   const roles = useAuthStore((estado) => estado.user?.roles)
@@ -74,7 +76,9 @@ export function FichaClientePage() {
   return (
     <div className="mx-auto w-full max-w-4xl">
       <Button asChild variant="outline" className="h-10 rounded-xl px-4">
-        <Link to={acceso.consulta ? '/clientes-busqueda' : '/'}>
+        <Link to={acceso.consulta ? '/clientes-busqueda' : '/'} onClick={(event) => {
+          if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && acceso.consulta) retorno?.activar()
+        }}>
           <ArrowLeft />
           {t(acceso.consulta ? 'Volver a la búsqueda' : 'Volver al inicio')}
         </Link>
