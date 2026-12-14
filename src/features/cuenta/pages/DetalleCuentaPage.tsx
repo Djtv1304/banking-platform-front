@@ -184,13 +184,12 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
             <Tabs.Content value="autorizados">
               <AutorizadosCuenta idCuenta={cuenta.idCuenta} editable={puedeAbrir && !['Anulada', 'CERRADA'].includes(cuenta.estado)} />
             </Tabs.Content>
-            <Tabs.Content value="historial" className="flex flex-col gap-4">
-              <HistorialCuenta idCuenta={cuenta.idCuenta} />
-              <PestanaHistorial tipo="Cuentas.Cuenta" id={cuenta.idCuenta} />
-            </Tabs.Content>
+            <Tabs.Content value="historial"><HistorialCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
           </>
         )}
       </Tabs.Root>
+      {/* Fuera de las pestañas: el servidor ya acota la bitácora por agencia y ADMIN las ve todas */}
+      <PestanaHistorial key={cuenta.idCuenta} tipo="Cuentas.Cuenta" id={cuenta.idCuenta} />
     </>
   )
 }
