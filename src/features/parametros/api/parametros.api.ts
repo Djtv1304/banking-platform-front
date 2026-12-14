@@ -47,5 +47,8 @@ export async function programarEnAlcance(clave: string, valor: string, vigenciaD
   return resultados
 }
 export async function cancelarValor(clave: string, id: number, agencia: string | null) {
-  await apiClient.delete(`${base}/${encodeURIComponent(clave)}/valores/${id}`, { params: agencia ? { idAgencia: agencia } : {} })
+  const { data, status } = await apiClient.delete<unknown>(`${base}/${encodeURIComponent(clave)}/valores/${id}`, { params: agencia ? { idAgencia: agencia } : {} })
+  if (status === 204) return { tipo: 'cancelado' as const }
+  if (status === 202) return { tipo: 'pendiente' as const, ...validar(pendienteSchema, data) }
+  throw new ApiError('No se pudo confirmar la cancelación. Consulta el estado antes de volver a intentarlo.', status, 'respuesta_invalida')
 }

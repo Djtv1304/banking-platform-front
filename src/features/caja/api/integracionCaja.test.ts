@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/shared/api'
 import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { cancelarValor } from '@/features/parametros/api/parametros.api'
 
 vi.mock('@/shared/api', async importOriginal => {
   const original = await importOriginal<typeof import('@/shared/api')>()
@@ -14,7 +15,7 @@ const comprobante = { idTransaccion: 3, numeroComprobante: 'VEN-03', estado: 'Co
 
 beforeEach(() => vi.resetAllMocks())
 
-describe('contratos de Caja', () => {
+describe('contratos de Caja y D10', () => {
   it('consulta cajas inactivas por agencia e interpreta el mínimo opcional', async () => {
     const caja = { idCajaFisica: 7, estado: false, montoMinimoApertura: null, limiteEfectivoCaja: 200 }
     vi.mocked(apiClient.get).mockResolvedValue({ status: 200, data: [caja] })
@@ -34,6 +35,15 @@ describe('contratos de Caja', () => {
     await expect(solicitarLimiteEfectivo(7, 1000.5)).resolves.toEqual(pendiente)
     expect(apiClient.put).toHaveBeenCalledWith('/api/v1/caja/cajas-fisicas/7/limite-efectivo', { limiteEfectivoCaja: 1000.5 })
     await expect(solicitarLimiteEfectivo(7, 1000.5)).rejects.toMatchObject({ status: 204, code: 'sin_confirmar' })
+  })
+
+  it('distingue cancelación directa y aprobación pendiente por respuesta', async () => {
+    vi.mocked(apiClient.delete).mockResolvedValueOnce({ status: 204 }).mockResolvedValueOnce({ status: 202, data: pendiente })
+      .mockResolvedValueOnce({ status: 202, data: {} })
+    await expect(cancelarValor('CLAVE', 5, null)).resolves.toEqual({ tipo: 'cancelado' })
+    await expect(cancelarValor('CLAVE', 5, '003')).resolves.toEqual({ tipo: 'pendiente', ...pendiente })
+    expect(apiClient.delete).toHaveBeenLastCalledWith('/api/v1/parametros/CLAVE/valores/5', { params: { idAgencia: '003' } })
+    await expect(cancelarValor('CLAVE', 5, null)).rejects.toMatchObject({ code: 'respuesta_invalida' })
   })
 
   it('consulta el titular enmascarado sin convertir el número de destino', async () => {
