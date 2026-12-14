@@ -501,6 +501,7 @@ export const mensajeErrorCierre = (error: unknown, que: string, escritura: boole
 /** Los códigos de la dotación cuando los lee el supervisor que confirma o rechaza la entrega */
 const MENSAJES_DOTACION_SUPERVISOR: Record<string, string> = {
   JORNADA_NO_ABIERTA: 'La jornada del cajero ya no está abierta. Actualiza la lista.',
+  AUTORIZADOR_NO_VALIDO: 'Ya no estás habilitado para resolver dotaciones de esa agencia y la solicitud sigue pendiente. Consulta al administrador.',
   DOTACION_INICIAL_INSUFICIENTE: 'La dotación inicial ya no alcanza el monto mínimo de apertura vigente. Recházala y pide al cajero una nueva.',
   DOTACION_INICIAL_YA_CONFIRMADA: 'Esa jornada ya recibió su dotación inicial. Rechaza esta solicitud; si hace falta más efectivo, el cajero puede pedir una adicional.',
   DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de esa jornada ya registró otro saldo inicial. Rechaza la solicitud y avisa al cajero.',
