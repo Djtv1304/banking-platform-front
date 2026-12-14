@@ -1,2 +1,30 @@
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
+import { formatearMonto } from '@/features/caja/lib/formato'
+import { nombreCampo } from '@/shared/ui/comparador-cambios'
 export function responsable(s: Solicitud['solicitante']) { return `${s.nombre ?? s.sujeto}${s.idInterno != null ? `(${s.idInterno})` : ''}` }
+
+const camposParametro: Record<string, string> = {
+  cancelado: 'Valor programado',
+  anterior: 'Valor anterior',
+  estado: 'Estado',
+  vigenciaHasta: 'Fin de vigencia',
+  limiteEfectivoCaja: 'Límite máximo de efectivo',
+}
+
+export const presentacionCancelacionParametro = {
+  campo: (clave: string) => camposParametro[clave] ?? nombreCampo(clave),
+  valor: (clave: string, valor: string) => clave === 'estado' ? ({ A: 'Activo', C: 'Cancelado' }[valor]) : undefined,
+}
+
+export const presentacionLimiteEfectivo = {
+  campo: presentacionCancelacionParametro.campo,
+  valor: (clave: string, valor: string) => clave === 'limiteEfectivoCaja' && /^\d+(\.\d+)?$/.test(valor)
+    ? formatearMonto(Number(valor)) : undefined,
+}
+
+export function valorProgramadoCancelacion(antes: Record<string, unknown>) {
+  const valor = antes.cancelado
+  if (!valor || typeof valor !== 'object' || !('valor' in valor) || typeof valor.valor !== 'string') return null
+  const fecha = 'vigenciaDesde' in valor && typeof valor.vigenciaDesde === 'string' ? valor.vigenciaDesde : null
+  return { valor: valor.valor, fecha }
+}

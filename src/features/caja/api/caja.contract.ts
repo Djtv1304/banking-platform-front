@@ -43,6 +43,9 @@ const BASE = '/api/v1/caja'
 
 export const CAJA_ENDPOINTS = {
   cajasFisicas: `${BASE}/cajas-fisicas`,
+  limiteEfectivo: (id: number) => `${BASE}/cajas-fisicas/${id}/limite-efectivo`,
+  cuentaDestino: `${BASE}/cuentas-destino/consulta`,
+  transferencias: (id: number) => `${BASE}/jornadas/${id}/transferencias`,
   jornadas: `${BASE}/jornadas`,
   jornadaActual: `${BASE}/jornadas/actual`,
   dotaciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/dotaciones`,
@@ -77,6 +80,7 @@ export const cajaFisicaSchema = z.object({
   estado: z.boolean().nullable().optional(),
   descripcionEstado: z.string().nullable().optional(),
   limiteEfectivoCaja: z.number().nullable().optional(),
+  montoMinimoApertura: z.number().nullish(),
 })
 
 export const ESTADOS_JORNADA = ['ABIERTA', 'CERRADA', 'CANCELADA'] as const

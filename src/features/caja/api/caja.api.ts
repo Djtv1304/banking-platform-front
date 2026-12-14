@@ -47,6 +47,7 @@ import {
   type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
+import { cuentaDestinoSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
@@ -104,8 +105,46 @@ export async function registrarSeriesDeposito(idTransaccion: number, series: Ser
 
 /** CAJ-01 · Ventanillas activas de la agencia del cajero (el backend aplica el alcance de agencia) */
 export async function listarCajasFisicas(signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cajasFisicas, { params: { activa: 'true' }, signal })
+  return consultarCajasFisicas({ activa: true }, signal)
+}
+
+export async function consultarCajasFisicas(params: { activa?: boolean; idAgencia?: string }, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cajasFisicas, { params, signal })
   return validar(cajaFisicaSchema.array(), data, status)
+}
+
+export async function solicitarLimiteEfectivo(id: number, limiteEfectivoCaja: number) {
+  const { data, status } = await apiClient.put<unknown>(CAJA_ENDPOINTS.limiteEfectivo(id), { limiteEfectivoCaja })
+  if (status !== 202) throw new ApiError('No pudimos confirmar la solicitud. Consulta Aprobaciones antes de repetir.', status, SIN_CONFIRMAR)
+  return validar(aceptadaSchema, data, status, SIN_CONFIRMAR)
+}
+
+export interface FiltrosJornadas {
+  idAgencia?: string
+  estado?: string
+  desde?: string
+  hasta?: string
+  page: number
+  pageSize: number
+}
+
+export async function consultarJornadas(params: FiltrosJornadas, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.jornadas, { params, signal })
+  return validar(paginaJornadasSchema, data, status)
+}
+
+export async function consultarCuentaDestino(numeroCuentaDestino: string) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.cuentaDestino, { numeroCuentaDestino })
+  return validar(cuentaDestinoSchema, data, status)
+}
+
+export async function registrarTransferencia(idJornada: number, transferencia: Transferencia) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.transferencias(idJornada), transferencia)
+  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 200 || status === 201) {
+    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteRetiroSchema, data, status, SIN_CONFIRMAR) }
+  }
+  throw new ApiError('No pudimos confirmar la transferencia.', status, SIN_CONFIRMAR)
 }
 
 /** CAJ-04 · Jornada abierta del cajero; `null` si no tiene (404 SIN_JORNADA_ABIERTA) */

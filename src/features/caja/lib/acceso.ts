@@ -5,6 +5,8 @@
  * ⚠️ Solo decide qué se MUESTRA: el backend valida el rol en cada endpoint.
  */
 export const CAJA_ROLES = {
+  cajasFisicas: ['CAJERO', 'SUPERVISOR', 'ADMIN'],
+  jornadas: ['SUPERVISOR', 'CONTADOR', 'AUDITOR'],
   /** CAJ-03, CAJ-04, CAJ-08 y CAJ-12 sobre la jornada propia */
   ventanilla: ['CAJERO'],
   /** E7-02 · El supervisor de la agencia confirma o rechaza las dotaciones que piden los cajeros */
