@@ -95,10 +95,13 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
       { to: '/caja/cierres', label: 'Cierres por confirmar', Icon: ClipboardCheck, roles: CAJA_ROLES.confirmarCierre },
       { to: '/caja/fin-de-dia', label: 'Fin de día', Icon: CalendarCheck, roles: CAJA_ROLES.finDeDia },
-      { to: '/transacciones', label: 'Transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES },
       // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
       { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
     ],
+  },
+  {
+    title: 'Transacciones',
+    items: [{ to: '/transacciones', label: 'Consultar transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES }],
   },
   {
     title: 'Tesorería',
