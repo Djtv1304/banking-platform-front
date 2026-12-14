@@ -277,6 +277,8 @@ export const catalogoAdministrableSchema = z.object({
   permiteEliminar: z.boolean().default(false),
   /** Crear o eliminar pide el código de confirmación de 4 caracteres */
   requiereConfirmacion: z.boolean().default(false),
+  /** Alta, edición y baja quedan pendientes hasta que otra persona las apruebe (202) */
+  requiereAprobacion: z.boolean().default(false),
   /** productos: se administra en la pestaña de cada producto, no en Catálogos */
   // general: Catálogos · productos: pestaña de cada producto · cajas: Tesorería
   ambito: z.enum(['general', 'productos', 'cajas']).default('general'),

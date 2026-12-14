@@ -24,7 +24,7 @@ import type {
 import { ConfirmacionDialog } from '@/features/catalogos/components/ConfirmacionDialog'
 import { Campo, inputClassName } from '@/features/catalogos/components/CampoCatalogo'
 import { useActualizarRegistroCatalogo, useCrearRegistroCatalogo } from '@/features/catalogos/hooks/useCatalogos'
-import { mensajeErrorCatalogo } from '@/features/catalogos/lib/mensajes'
+import { mensajeErrorCatalogo, mensajeSolicitud } from '@/features/catalogos/lib/mensajes'
 import { altaRegistro, aTexto, cambiosRegistro, mostrar } from '@/features/catalogos/lib/registro-form'
 
 interface EditarRegistroDialogProps {
@@ -96,6 +96,8 @@ function Formulario({
   // Alta en un catálogo sensible: el cuerpo espera el código de confirmación
   const [pendiente, setPendiente] = useState<Record<string, ValorCampo> | null>(null)
   const nombre = catalogo.nombre.toLowerCase()
+  const terminado = (mensaje: string) => (cambio: { idSolicitud: number | null }) =>
+    onGuardado(cambio.idSolicitud === null ? mensaje : mensajeSolicitud(cambio.idSolicitud))
 
   const guardar = (evento: FormEvent) => {
     evento.preventDefault()
@@ -110,7 +112,7 @@ function Formulario({
         setPendiente(resultado.body)
         return
       }
-      crear.mutate({ clave: catalogo.clave, body: resultado.body }, { onSuccess: () => onGuardado(`Agregamos el registro en ${nombre}.`) })
+      crear.mutate({ clave: catalogo.clave, body: resultado.body }, { onSuccess: terminado(`Agregamos el registro en ${nombre}.`) })
       return
     }
     if (Object.keys(resultado.body).length === 0) {
@@ -119,7 +121,7 @@ function Formulario({
     }
     actualizar.mutate(
       { clave: catalogo.clave, id: registro.id, body: resultado.body },
-      { onSuccess: () => onGuardado(`Guardamos los cambios en ${nombre}.`) },
+      { onSuccess: terminado(`Guardamos los cambios en ${nombre}.`) },
     )
   }
 
@@ -202,7 +204,7 @@ function Formulario({
           if (body) {
             crear.mutate(
               { clave: catalogo.clave, body, confirmacion },
-              { onSuccess: () => onGuardado(`Agregamos el registro en ${nombre}.`) },
+              { onSuccess: terminado(`Agregamos el registro en ${nombre}.`) },
             )
           }
         }}
