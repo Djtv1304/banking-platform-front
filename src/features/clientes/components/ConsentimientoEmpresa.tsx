@@ -4,11 +4,13 @@ import { Button, FechaInput, Input } from '@/shared/ui'
 import { fieldClassName } from '@/features/clientes/components/form-fields'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import type { ArchivoCliente } from '@/features/clientes/api/archivos'
 
 type Respaldo = { tipo: string; referencia: string }
 type Representante = {
   idCliente: number; cargo: string; fechaNombramiento: string; finPeriodo?: string;
   respaldo: Respaldo; respaldoContinuidad?: Respaldo;
+  idArchivoSoporte?: number; idArchivoContinuidad?: number;
 }
 export type AltaEmpresa = {
   fechaConstitucion: string;
@@ -20,10 +22,11 @@ export type AltaEmpresa = {
 
 type Fila = { persona: PersonaRelacionada; datos: Representante; obligatoria: boolean; fechaFirma: string; respaldoFirma: string }
 
-export function ConsentimientoEmpresa({ guardar, volver, cambio = false }: {
+export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respaldos }: {
   guardar: (datos: AltaEmpresa) => Promise<boolean>;
   volver: () => void;
   cambio?: boolean;
+  respaldos?: readonly ArchivoCliente[];
 }) {
   const t = useTranslate()
   const localize = useTranslateKnown()
@@ -87,10 +90,27 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false }: {
         <label>{t('Cargo') + ' '}<Input required maxLength={80} value={datos.cargo} onChange={e => actualizar(id, { datos: { ...datos, cargo: e.target.value } })} /></label>
         <FechaInput id={`empresa-nombramiento-${id}`} label={t('Fecha de nombramiento')} value={datos.fechaNombramiento} onChange={fecha => actualizar(id, { datos: { ...datos, fechaNombramiento: fecha } })} onBlur={() => {}} required inputClassName={fieldClassName} />
         <label>{t('Referencia del nombramiento') + ' '}<Input required maxLength={250} value={datos.respaldo.referencia} onChange={e => actualizar(id, { datos: { ...datos, respaldo: { ...datos.respaldo, referencia: e.target.value } } })} /></label>
+        {respaldos && <label className="grid gap-2">Archivo de nombramiento
+          <select className={fieldClassName} value={datos.idArchivoSoporte ?? ''} onChange={e => actualizar(id, {
+            datos: { ...datos, idArchivoSoporte: Number(e.target.value) || undefined },
+          })}>
+            <option value="">Sin archivo vinculado</option>
+            {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} · v{a.version}</option>)}
+          </select>
+        </label>}
         <FechaInput id={`empresa-fin-${id}`} label={t('Fin del período (opcional)')} value={datos.finPeriodo ?? ''} onChange={fecha => actualizar(id, { datos: { ...datos, finPeriodo: fecha || undefined } })} onBlur={() => {}} inputClassName={fieldClassName} />
         <label>{t('Referencia de continuidad (opcional)') + ' '}<Input maxLength={250} value={datos.respaldoContinuidad?.referencia ?? ''} onChange={e => actualizar(id, {
-          datos: { ...datos, respaldoContinuidad: e.target.value.trim() ? { tipo: 'Continuidad', referencia: e.target.value } : undefined },
+          datos: { ...datos, respaldoContinuidad: e.target.value.trim() ? { tipo: 'Continuidad', referencia: e.target.value } : undefined,
+            idArchivoContinuidad: e.target.value.trim() ? datos.idArchivoContinuidad : undefined },
         })} /></label>
+        {respaldos && datos.respaldoContinuidad && <label className="grid gap-2">Archivo de continuidad
+          <select className={fieldClassName} value={datos.idArchivoContinuidad ?? ''} onChange={e => actualizar(id, {
+            datos: { ...datos, idArchivoContinuidad: Number(e.target.value) || undefined },
+          })}>
+            <option value="">Sin archivo vinculado</option>
+            {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} · v{a.version}</option>)}
+          </select>
+        </label>}
         <label className="flex items-center gap-2"><input type="checkbox" checked={fila.obligatoria} onChange={e => actualizar(id, { obligatoria: e.target.checked })} />{' ' + t('Firma obligatoria (opcional)')}</label>
         {!cambio && <>
           <FechaInput id={`empresa-firma-${id}`} label={t('Fecha de firma')} value={fila.fechaFirma} onChange={fecha => actualizar(id, { fechaFirma: fecha })} onBlur={() => {}} inputClassName={fieldClassName} />

@@ -264,7 +264,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           key={`tutor-${id}`} id={id} titular={nombreVisible(cliente)} sinCorreoPropio={cliente.email === null}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'}
         />}
-        {cliente.tipoCliente === 'Juridico' && <RepresentacionCliente id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />}
+        {cliente.tipoCliente === 'Juridico' && <RepresentacionCliente id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} verArchivos={verArchivos} />}
         <FirmantesCliente key={id} id={id} editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
         <VinculosPersonalesCliente key={`personales-${id}`} id={id} admiteConyuge={cliente.tipoCliente === 'Natural'}
           editable={editarFirmantes && cliente.estado !== 'Eliminado'} />
