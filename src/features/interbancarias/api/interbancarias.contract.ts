@@ -201,14 +201,22 @@ export type RecibidaIndividualBody = z.infer<typeof recibidaIndividualSchema>
 export const asignarTransitoSchema = z.object({ idCuentaDestino: z.number().int().positive().max(2147483647) })
 export type AsignarTransitoBody = z.infer<typeof asignarTransitoSchema>
 
+/** Caracteres de control C0 (U+0000–U+001F), DEL y C1 (U+007F–U+009F): el backend solo admite texto imprimible */
+export function tieneCaracterDeControl(texto: string): boolean {
+  for (const caracter of texto) {
+    const codigo = caracter.codePointAt(0) ?? 0
+    if (codigo <= 0x1f || (codigo >= 0x7f && codigo <= 0x9f)) return true
+  }
+  return false
+}
+
 export const devolverTransitoSchema = z.object({
   motivo: z
     .string()
     .trim()
     .min(1, 'Obligatorio.')
     .max(250, 'Máximo 250 caracteres.')
-    // eslint-disable-next-line no-control-regex
-    .refine((v) => !/[\u0000-\u001f\u007f-\u009f]/.test(v), 'Usa solo texto imprimible.'),
+    .refine((v) => !tieneCaracterDeControl(v), 'Usa solo texto imprimible.'),
   referencia: z.string().trim().regex(PATRON_REFERENCIA, 'Letras, dígitos y _ . : / - (hasta 80).'),
 })
 export type DevolverTransitoBody = z.infer<typeof devolverTransitoSchema>

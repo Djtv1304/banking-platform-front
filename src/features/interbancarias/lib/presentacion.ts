@@ -1,20 +1,44 @@
 import { ApiError } from '@/shared/api'
 import type { TonoInsignia } from '@/shared/ui'
 import { centavosDeTexto } from '@/shared/lib/monto'
-import { COLUMNAS_CSV, MAX_BYTES_TECNICO, PATRON_CUENTA_DESTINO, PATRON_REFERENCIA } from '@/features/interbancarias/api/interbancarias.contract'
+import { COLUMNAS_CSV, MAX_BYTES_TECNICO, PATRON_CUENTA_DESTINO, PATRON_REFERENCIA, tieneCaracterDeControl } from '@/features/interbancarias/api/interbancarias.contract'
 
 /* ---------------- Dinero ---------------- */
 
 const DOLARES = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 
-/** «$1.250,00» a partir del texto decimal del backend, sin pasar por coma flotante para la parte entera */
+const esDigito = (caracter: string) => caracter >= '0' && caracter <= '9'
+
+function soloDigitos(texto: string): boolean {
+  for (const caracter of texto) if (!esDigito(caracter)) return false
+  return true
+}
+
+/** Separa miles con punto recorriendo la parte entera una sola vez (tiempo lineal, sin regex) */
+function separarMiles(entero: string): string {
+  let inicio = 0
+  while (inicio < entero.length - 1 && entero[inicio] === '0') inicio += 1
+  const digitos = entero.slice(inicio)
+  const primerGrupo = digitos.length % 3 || 3
+  const grupos = [digitos.slice(0, primerGrupo)]
+  for (let i = primerGrupo; i < digitos.length; i += 3) grupos.push(digitos.slice(i, i + 3))
+  return grupos.join('.')
+}
+
+/**
+ * «$1.250,00» a partir del texto decimal del backend («-?entero(.d{1,2})?»). Trabaja sobre el texto, sin coma
+ * flotante, así que conserva cualquier cantidad de dígitos. Una entrada que no cumple el formato se muestra tal cual.
+ */
 export function formatearMonto(valor: string | null | undefined): string {
   if (valor === null || valor === undefined || valor === '') return '—'
-  const coincidencia = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(valor.trim())
-  if (!coincidencia) return valor
-  const [, signo, entero, decimales = ''] = coincidencia
-  const miles = entero.replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
-  return `${signo}$${miles},${decimales.padEnd(2, '0')}`
+  const texto = valor.trim()
+  const signo = texto.startsWith('-') ? '-' : ''
+  const partes = texto.slice(signo.length).split('.')
+  if (partes.length > 2) return valor
+  const [entero, decimales = ''] = partes
+  const decimalesValidos = partes.length === 1 || (decimales.length >= 1 && decimales.length <= 2 && soloDigitos(decimales))
+  if (entero === '' || !soloDigitos(entero) || !decimalesValidos) return valor
+  return `${signo}$${separarMiles(entero)},${decimales.padEnd(2, '0')}`
 }
 
 /** Texto del MontoInput (es-EC) → decimal con dos posiciones para el backend, o null si no es válido */
@@ -31,11 +55,15 @@ export const formatearDolaresNumero = (valor: number) => DOLARES.format(valor)
 
 const FECHA_HORA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' })
 
+/** Zona al final de una fecha ISO: `Z` o un desfase `±hh:mm` / `±hhmm`. El ancla aplica a las dos alternativas. */
+const ZONA_FINAL = /(?:[zZ]|[+-]\d{2}:?\d{2})$/
+
 /** Las fechas UTC del backend pueden venir sin zona: se interpretan como UTC */
+export const conZonaUtc = (valor: string) => (ZONA_FINAL.test(valor) ? valor : `${valor}Z`)
+
 export function formatearFechaUtc(valor: string | null | undefined): string {
   if (!valor) return '—'
-  const iso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(valor) ? valor : `${valor}Z`
-  const fecha = new Date(iso)
+  const fecha = new Date(conZonaUtc(valor))
   return Number.isNaN(fecha.getTime()) ? valor : FECHA_HORA.format(fecha)
 }
 
@@ -182,8 +210,6 @@ export function parsearCsv(texto: string): string[][] | null {
 }
 
 const MONTO_CSV = /^(?:0|[1-9][0-9]{0,15})\.[0-9]{2}$/
-// eslint-disable-next-line no-control-regex
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
 const MAX_ERRORES = 20
 
 /**
@@ -220,7 +246,7 @@ export function revisarCsv(nombre: string, bytes: Uint8Array): RevisionCsv {
     const [cuenta, monto, ordenante, referencia] = fila
     if (!PATRON_CUENTA_DESTINO.test(cuenta)) errores.push(`Registro ${numero}: cuenta destino de 5 a 20 dígitos.`)
     else if (!MONTO_CSV.test(monto) || Number(monto) <= 0) errores.push(`Registro ${numero}: monto con dos decimales y mayor que cero (ej. 125.50).`)
-    else if (!ordenante.trim() || CONTROL.test(ordenante) || ordenante.length > 150) errores.push(`Registro ${numero}: ordenante obligatorio, imprimible y de hasta 150 caracteres.`)
+    else if (!ordenante.trim() || tieneCaracterDeControl(ordenante) || ordenante.length > 150) errores.push(`Registro ${numero}: ordenante obligatorio, imprimible y de hasta 150 caracteres.`)
     else if (!PATRON_REFERENCIA.test(referencia)) errores.push(`Registro ${numero}: referencia inválida.`)
     else total += BigInt(monto.replace('.', ''))
   })

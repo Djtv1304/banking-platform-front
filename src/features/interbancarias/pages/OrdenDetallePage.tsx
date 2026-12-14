@@ -8,11 +8,9 @@ import { useAgenciaOperativa, useCancelarOrden, useInstituciones, useMotivosRech
 import { useAccesoInterbancario } from '@/features/interbancarias/lib/acceso'
 import { aria } from '@/features/interbancarias/lib/formulario'
 import { esIncierta, hayClavePendiente } from '@/features/interbancarias/lib/idempotencia'
-import { etiquetaEstado, formatearFechaUtc, formatearMonto, ordenEnCurso } from '@/features/interbancarias/lib/presentacion'
+import { conZonaUtc, etiquetaEstado, formatearFechaUtc, formatearMonto, ordenEnCurso } from '@/features/interbancarias/lib/presentacion'
 import { AvisoAceptada, BotonActualizar, Campo, Datos, EnlaceSolicitud, ErrorOperacion, Estado, TARJETA } from '@/features/interbancarias/components/Comunes'
 import { DescargarLote } from '@/features/interbancarias/components/Lotes'
-
-const conZona = (valor: string) => (/[zZ]|[+-]\d{2}:?\d{2}$/.test(valor) ? valor : `${valor}Z`)
 
 const EVENTOS: Record<string, string> = {
   TIB_ORDEN_ESTADO: 'Cambio de estado',
@@ -26,7 +24,7 @@ function eventos(orden: OrdenDetalle) {
       e.estadoAnterior || e.estadoNuevo
         ? `${EVENTOS[e.evento] ?? e.evento}: ${etiquetaEstado(e.estadoAnterior)} → ${etiquetaEstado(e.estadoNuevo)}`
         : (EVENTOS[e.evento] ?? e.evento),
-    fecha: conZona(e.fechaUtc),
+    fecha: conZonaUtc(e.fechaUtc),
     responsable: 'Registro del servidor',
     comentario: e.codigoMotivo ? `Motivo: ${e.codigoMotivo}` : null,
   }))
@@ -87,7 +85,7 @@ export function OrdenDetallePage() {
             ['Lote', orden.idLote ? `#${orden.idLote}` : 'Sin lote'],
           ]}
         />
-        {orden.idLote && acceso.operarLote && <DescargarLote idLote={orden.idLote} />}
+        {orden.idLote != null && acceso.operarLote && <DescargarLote idLote={orden.idLote} />}
       </section>
 
       <section aria-label="Seguimiento" className={TARJETA}>

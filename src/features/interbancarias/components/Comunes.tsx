@@ -88,7 +88,7 @@ export function Encabezado({ titulo, agencia, children }: { titulo: string; agen
         <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">{titulo}</h1>
         {agencia && <p className="mt-2 text-base text-muted-foreground">Agencia {agencia}</p>}
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children ? <div className="flex flex-wrap gap-2">{children}</div> : null}
     </header>
   )
 }

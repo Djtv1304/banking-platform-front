@@ -262,7 +262,7 @@ function SeguimientoIntencion({ agencia, inicial, onCerrar }: { agencia: string;
       {consulta.isError && <ErrorOperacion error={consulta.error} />}
       <div className="flex flex-wrap justify-end gap-2">
         <BotonActualizar onClick={() => void consulta.refetch()} ocupado={consulta.isFetching} />
-        {actual.idOrden && (
+        {actual.idOrden != null && (
           <Button asChild variant="outline">
             <Link to={`/interbancarias/enviadas/${actual.idOrden}`}>Ver orden</Link>
           </Button>

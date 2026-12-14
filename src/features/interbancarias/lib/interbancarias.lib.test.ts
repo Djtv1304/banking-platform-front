@@ -7,7 +7,8 @@ import { ApiError } from '@/shared/api'
 import { calcularAcceso } from '@/features/interbancarias/lib/acceso'
 import { useAuthStore } from '@/features/auth'
 import { claveParaOperacion, esIncierta, hayClavePendiente, serializarEstable, sha256Hex } from '@/features/interbancarias/lib/idempotencia'
-import { corteConZona, formatearMonto, mensajeError, montoParaApi, ordenEnCurso, revisarCsv } from '@/features/interbancarias/lib/presentacion'
+import { conZonaUtc, corteConZona, formatearMonto, mensajeError, montoParaApi, ordenEnCurso, revisarCsv } from '@/features/interbancarias/lib/presentacion'
+import { devolverTransitoSchema, tieneCaracterDeControl } from '@/features/interbancarias/api/interbancarias.contract'
 import { accionesPermitidas } from '@/shared/lib/permisos'
 
 const csv = (texto: string) => new TextEncoder().encode(texto)
@@ -90,6 +91,61 @@ describe('presentación', () => {
     expect(montoParaApi('12,345')).toBeNull()
   })
 
+  it('separa miles en importes cortos y muy largos sin perder dígitos', () => {
+    expect(formatearMonto('0')).toBe('$0,00')
+    expect(formatearMonto('7')).toBe('$7,00')
+    expect(formatearMonto('100')).toBe('$100,00')
+    expect(formatearMonto('1000')).toBe('$1.000,00')
+    expect(formatearMonto('12345')).toBe('$12.345,00')
+    expect(formatearMonto('123456')).toBe('$123.456,00')
+    expect(formatearMonto('12345678901234567890123456789.01')).toBe('$12.345.678.901.234.567.890.123.456.789,01')
+    const largo = '9'.repeat(301)
+    const formateado = formatearMonto(`${largo}.5`)
+    // 301 dígitos: el primer grupo tiene uno solo (301 = 1 + 3 × 100)
+    expect(formateado.startsWith('$9.999.999.')).toBe(true)
+    expect(formateado.split('.')).toHaveLength(101)
+    expect(formateado.endsWith('.999,50')).toBe(true)
+    expect(formateado.replaceAll(/[$.,]/g, '')).toBe(`${largo}50`)
+  })
+
+  it('quita ceros iniciales, conserva el signo y completa los decimales', () => {
+    expect(formatearMonto('000123.4')).toBe('$123,40')
+    expect(formatearMonto('0000')).toBe('$0,00')
+    expect(formatearMonto('0.05')).toBe('$0,05')
+    expect(formatearMonto('-1234.5')).toBe('-$1.234,50')
+    expect(formatearMonto('-0001000000.01')).toBe('-$1.000.000,01')
+    expect(formatearMonto('1.2')).toBe('$1,20')
+    expect(formatearMonto('1.23')).toBe('$1,23')
+    expect(formatearMonto(' 12.50 ')).toBe('$12,50')
+  })
+
+  it('muestra tal cual lo que no es un decimal válido del backend', () => {
+    for (const invalido of ['1.234', '12.', '.5', '1.2.3', '--1', '+1', '-', '.', 'abc', '1,000.00', '1e5', '12 345', '١٢٣']) {
+      expect(formatearMonto(invalido)).toBe(invalido)
+    }
+    expect(formatearMonto('')).toBe('—')
+    expect(formatearMonto(null)).toBe('—')
+    expect(formatearMonto(undefined)).toBe('—')
+  })
+
+  it('formatea en tiempo lineal aun con millones de dígitos', () => {
+    const medir = (digitos: number) => {
+      const entrada = `${'9'.repeat(digitos)}.99`
+      let mejor = Number.POSITIVE_INFINITY
+      for (let intento = 0; intento < 3; intento += 1) {
+        const inicio = performance.now()
+        formatearMonto(entrada)
+        mejor = Math.min(mejor, performance.now() - inicio)
+      }
+      return mejor
+    }
+    const corto = Math.max(medir(250_000), 1)
+    const largo = medir(2_000_000)
+    // Con 8 veces más dígitos, un algoritmo lineal tarda ~8 veces más; uno cuadrático, ~64
+    expect(largo / corto).toBeLessThan(32)
+    expect(largo).toBeLessThan(3000)
+  })
+
   it('el corte lleva la zona de Ecuador', () => {
     expect(corteConZona('2026-12-14', '15:30')).toBe('2026-12-14T15:30:00-05:00')
     expect(corteConZona('2026-13-40', '15:30')).toBeNull()
@@ -150,5 +206,27 @@ describe('acceso', () => {
     expect(acceso(['CONTADOR'], ['tib-recibidas-preparar'])).toMatchObject({ consultarRecibidas: true, prepararRecibidas: true })
     expect(acceso(['CAJERO'], ['tib-recibidas-preparar']).prepararRecibidas).toBe(false)
     expect(acceso(['SUPERVISOR'], ['tib-recibidas:aprobar'])).toMatchObject({ consultarRecibidas: true, prepararRecibidas: false })
+  })
+})
+
+describe('fechas y texto imprimible', () => {
+  it('solo reconoce la zona al final de la fecha', () => {
+    expect(conZonaUtc('2026-12-14T15:00:00')).toBe('2026-12-14T15:00:00Z')
+    expect(conZonaUtc('2026-12-14T15:00:00Z')).toBe('2026-12-14T15:00:00Z')
+    expect(conZonaUtc('2026-12-14T15:00:00z')).toBe('2026-12-14T15:00:00z')
+    expect(conZonaUtc('2026-12-14T10:00:00-05:00')).toBe('2026-12-14T10:00:00-05:00')
+    expect(conZonaUtc('2026-12-14T10:00:00+0530')).toBe('2026-12-14T10:00:00+0530')
+    // Una «z» que no está al final no es una zona
+    expect(conZonaUtc('z2026-12-14T15:00:00')).toBe('z2026-12-14T15:00:00Z')
+  })
+
+  it('detecta controles C0, DEL y C1 sin rechazar texto imprimible', () => {
+    for (const control of ['\u0000', '\t', '\n', '\u001f', '\u007f', '\u0085', '\u009f']) {
+      expect(tieneCaracterDeControl(`Motivo${control}`)).toBe(true)
+    }
+    expect(tieneCaracterDeControl('Ñandú pagó 1.250,50 · ref. A-1 🙂')).toBe(false)
+    expect(tieneCaracterDeControl(' ')).toBe(false)
+    expect(devolverTransitoSchema.safeParse({ motivo: 'Cuenta\u0007 cerrada', referencia: 'DEV-1' }).success).toBe(false)
+    expect(devolverTransitoSchema.safeParse({ motivo: 'Cuenta cerrada', referencia: 'DEV-1' }).success).toBe(true)
   })
 })
