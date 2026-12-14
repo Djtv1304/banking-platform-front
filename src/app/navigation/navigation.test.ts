@@ -197,3 +197,17 @@ describe('pestañas por rol (SEG07)', () => {
     }])
   })
 })
+
+describe('E7-14 y E7-15 · Interbancarias en el menú', () => {
+  const rutas = (roles: string[], permisos: string[]) =>
+    getVisibleSections(getAccessProfile(roles), roles, permisos).flatMap((s) => s.items.map((i) => i.to)).filter((r) => r.startsWith('/interbancarias'))
+
+  it('sin capacidades tib- de WorkOS no aparece, ni siquiera para ADMIN', () => {
+    expect(rutas(['ADMIN'], [])).toEqual([])
+  })
+
+  it('cada sección aparece con su propia capacidad', () => {
+    expect(rutas(['SUPERVISOR'], [PERMISOS.interbancariasEnviadasConsultar])).toEqual(['/interbancarias/enviadas'])
+    expect(rutas(['CONTADOR'], [PERMISOS.interbancariasRecibidasConsultar])).toEqual(['/interbancarias/recibidas'])
+  })
+})
