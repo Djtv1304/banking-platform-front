@@ -15,6 +15,27 @@ async function solicitarBaja(page: Page, codigo: string) {
   return dialogo
 }
 
+test('el encabezado muestra agencia e ingreso anterior de la sesión', async ({ page }) => {
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'user_fixture_perfil', nombre: 'Operador QA', email: 'operador@example.invalid',
+    roles: ['ADMIN'], permisos: [], idOrganizacion: null, idAgencia: '001',
+    nombreAgencia: 'Matriz QA', ultimaConexion: '2026-12-11T17:00:00Z',
+  } }))
+  await page.route('**/api/v1/auth/agencias', route => route.fulfill({ json: {
+    idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [],
+    agenciasPermitidas: [{ idAgencia: '001', codigo: 'Matriz QA', estado: 'A' }],
+    requiereSeleccionAgencia: false,
+  } }))
+  await page.route(`**${catalogo}`, route => route.fulfill({ json: [] }))
+  await ingresar(page)
+  await expect(page.getByText('Operador QA', { exact: true })).toBeVisible()
+  await expect(page.getByRole('banner').getByText(/(?:Agencia|Branch) Matriz QA/)).toBeVisible()
+  await expect(page.getByText(/Último ingreso|Last sign-in/)).toBeVisible()
+  await page.setViewportSize({ width: 480, height: 820 })
+  await page.getByRole('button', { name: /Menú de usuario|User menu/ }).click()
+  await expect(page.getByRole('menu').getByText(/Último ingreso|Last sign-in/)).toBeVisible()
+})
+
 test('Aprobaciones aplica el mismo filtro de estado al historial y su CSV', async ({ page }) => {
   await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { idUsuario: 'user_fixture_aprobaciones', nombre: 'Admin QA', email: 'admin@example.invalid', roles: ['ADMIN'], permisos: ['agencias:aprobar', 'org-exportar'], idOrganizacion: null, idAgencia: null } }))
   const solicitante = { sujeto: 'user_solicitante_qa', nombre: 'Solicitante QA', idInterno: 21 }

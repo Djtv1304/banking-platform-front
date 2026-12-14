@@ -34,7 +34,10 @@ export function SelectorAgencia() {
   useEffect(() => {
     if (!contexto.data) return
     const { user, setSession } = useAuthStore.getState()
-    if (user && user.idAgencia !== contexto.data.idAgencia) setSession({ ...user, idAgencia: contexto.data.idAgencia })
+    if (user && user.idAgencia !== contexto.data.idAgencia) {
+      const agencia = contexto.data.agenciasPermitidas.find((item) => item.idAgencia === contexto.data?.idAgencia)
+      setSession({ ...user, idAgencia: contexto.data.idAgencia, nombreAgencia: agencia?.codigo ?? null })
+    }
   }, [contexto.data])
   if (contexto.isPending) return <span role="status" className="text-xs">{t('Verificando agencia...')}</span>
   if (contexto.isError) return <span role="alert" className="max-w-48 text-xs text-destructive">{toApiError(contexto.error).message}</span>
