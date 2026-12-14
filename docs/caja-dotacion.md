@@ -1,4 +1,4 @@
-# Caja · Dotación inicial: ajustes y limitación pendiente
+# Caja · Dotación inicial: ajustes y bandeja del supervisor
 
 Rama `fix/frontend-caja-dotacion-ajustes`, basada en `develop` en `7142e79`. Contrato de referencia: módulo `caja` del backend en `develop` (CAJ-03, CAJ-04 y CAJ-07; ver `Backend/docs/CAJ-07-doble-custodia.md`).
 
@@ -16,25 +16,26 @@ Rama `fix/frontend-caja-dotacion-ajustes`, basada en `develop` en `7142e79`. Con
   - `DOTACION_INICIAL_INSUFICIENTE`, `DOTACION_INICIAL_YA_CONFIRMADA` y `DOTACION_INICIAL_CUADRE_EXISTENTE`, con textos distintos para el cajero y para el supervisor.
   - `FUERA_DE_HORARIO`, `HORARIO_NO_CONFIGURADO`, `CALENDARIO_SIN_FECHA`, `DIA_CERRADO` y `PERIODO_CERRADO`.
 
-## Limitación pendiente con backend: bandeja del supervisor
+## Bandeja del supervisor: `asignadaAMi`
 
-**Situación.** La bandeja «Dotaciones por confirmar» muestra todas las solicitudes pendientes de las jornadas abiertas de la agencia. Solo el supervisor que eligió el cajero puede resolver cada una. El backend lo valida y responde `403 AUTORIZADOR_NO_ASIGNADO` a cualquier otro.
+La limitación de la bandeja quedó resuelta en backend (CAJ-07, #737; ver «Bandeja del supervisor: `asignadaAMi`» en `Backend/docs/CAJ-07-doble-custodia.md`). La sesión trae el id de WorkOS y `autorizadoPor` el id interno, así que el frontend no los compara: cada `SolicitudDotacion` incluye `asignadaAMi`, que calcula el servidor con la identidad autenticada.
 
-**Por qué el frontend no puede filtrarlas de antemano.**
-- La sesión (`GET /auth/me`) solo identifica al usuario con su id de WorkOS (`idUsuario: "user_..."`).
-- Cada solicitud (`SolicitudDotacion`) identifica al supervisor con su id interno (`autorizadoPor`, de `Organizacion.Usuarios.UsuarioID`).
-- Ningún endpoint al que accede el SUPERVISOR relaciona los dos identificadores.
-- Filtrar exigiría deducirlos o inventarlos, y no se hace.
+**Contrato en el frontend.** `asignadaAMi: z.boolean().optional()`, sin valor por defecto. La ausencia no se convierte en `false`, porque bloquearía acciones legítimas mientras siga desplegado un backend anterior.
 
-**Lo que hace hoy la interfaz.**
-- Cuando el backend responde `403 AUTORIZADOR_NO_ASIGNADO` o `403 DOBLE_CUSTODIA` a una solicitud, esa fila muestra «La resuelve otro supervisor» y deja de ofrecer Confirmar y Rechazar. La asignación de una solicitud no cambia.
-- La marca vive solo mientras la página está abierta y no se deduce nada sobre las demás filas.
+| Valor recibido | Bandeja |
+| --- | --- |
+| `true` | Ofrece Confirmar entrega y Rechazar. |
+| `false` | Muestra la solicitud como información, con «La resuelve otro supervisor», sin acciones. |
+| Ausente | Comportamiento anterior: ofrece las acciones y decide el backend. |
 
-**Opciones para coordinar con backend.** Cualquiera de las dos permite mostrar solo las propias sin debilitar el control del servidor:
-1. Exponer el id interno del usuario de la sesión en `GET /auth/me`, por ejemplo con `idInterno`.
-2. Incluir en cada `SolicitudDotacion` un indicador calculado por el servidor para la sesión actual, por ejemplo `asignadaASesion: boolean`.
+**Respuestas del backend.**
+- Tras cualquier respuesta, también un `403`, la lista se vuelve a pedir. No hay reintentos automáticos.
+- `403 AUTORIZADOR_NO_ASIGNADO` o `403 DOBLE_CUSTODIA` quitan las acciones de esa fila mientras la página está abierta, aunque la lista diga `true`: esa asignación no cambia.
+- `403 AUTORIZADOR_NO_VALIDO` (habilitación revocada después de la consulta) muestra un mensaje propio del supervisor y no marca la fila.
 
-El backend debe mantener en ambos casos la validación de `AUTORIZADOR_NO_ASIGNADO` al confirmar y al rechazar.
+**No es un control de seguridad.** El indicador solo orienta la bandeja y no se guarda entre sesiones. Confirmar y rechazar vuelven a validar doble custodia, rol, agencia, asignación y habilitación.
+
+**Pendiente.** Cuando todos los ambientes expongan el campo, la condición puede pasar a `asignadaAMi === true` y el campo a obligatorio en el esquema.
 
 ## Pruebas
 

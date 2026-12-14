@@ -13,6 +13,7 @@ import {
   claveParaEnvio,
   dotacionFormSchema,
   estadoSolicitud,
+  motivoSinAcciones,
   pendientesPorConfirmar,
   piezasInsuficientes,
   tipoDotacionSiguiente,
@@ -160,5 +161,40 @@ describe('solicitud de dotación', () => {
     expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'SIN_PERMISO'))).toBe(false)
     expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'SIN_ACCESO_AGENCIA'))).toBe(false)
     expect(solicitudDeOtroSupervisor(new ApiError('Network Error', null, 'network'))).toBe(false)
+  })
+
+  it('asignadaAMi se lee tal cual llega: true, false o ausente, sin valor por defecto', () => {
+    const base = {
+      idSolicitud: 41,
+      idJornada: 55,
+      idBoveda: 4,
+      autorizadoPor: 9,
+      fechaSolicitud: '2026-12-14T08:40:00-05:00',
+      tipoDotacion: 'INICIAL',
+      desglose: [{ idDenominacion: 1, cantidad: 50 }],
+      monto: 5000,
+      estado: 'PENDIENTE',
+    }
+    expect(solicitudDotacionSchema.parse({ ...base, asignadaAMi: true }).asignadaAMi).toBe(true)
+    expect(solicitudDotacionSchema.parse({ ...base, asignadaAMi: false }).asignadaAMi).toBe(false)
+    const anterior = solicitudDotacionSchema.parse(base)
+    expect(anterior.asignadaAMi).toBeUndefined()
+    expect('asignadaAMi' in anterior).toBe(false)
+    expect(solicitudDotacionSchema.safeParse({ ...base, asignadaAMi: 'true' }).success).toBe(false)
+  })
+
+  it('la bandeja quita las acciones solo con asignadaAMi false o tras el rechazo del backend', () => {
+    expect(motivoSinAcciones({ asignadaAMi: true })).toBeNull()
+    // Backend anterior: se ofrecen y decide el backend
+    expect(motivoSinAcciones({})).toBeNull()
+    expect(motivoSinAcciones({ asignadaAMi: false })).toBe('no-asignada')
+    // Lo que respondió el backend al intentar resolverla pesa más que el indicador
+    expect(motivoSinAcciones({ asignadaAMi: true }, 'otro-supervisor')).toBe('otro-supervisor')
+    expect(motivoSinAcciones({}, 'propia')).toBe('propia')
+  })
+
+  it('el supervisor que ya no está habilitado lee su propio texto, no el del cajero', () => {
+    const noValido = new ApiError('detalle', 403, 'AUTORIZADOR_NO_VALIDO')
+    expect(mensajeErrorDotacionSupervisor(noValido, 'confirmar dotaciones')).toMatch(/Ya no estás habilitado/)
   })
 })

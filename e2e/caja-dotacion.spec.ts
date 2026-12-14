@@ -5,7 +5,7 @@ import { captura, prepararVista, VISTAS } from './vistas-capturas'
 /*
  * Dotación inicial con respuestas simuladas según el contrato de develop (CAJ-07). No sustituye la prueba
  * con sesiones reales: verifica cómo la interfaz presenta el mínimo de apertura, los rechazos definitivos y
- * las solicitudes asignadas a otro supervisor.
+ * las solicitudes asignadas a otro supervisor, con y sin `asignadaAMi`.
  */
 
 const agencia = { idAgencia: '001', codigo: 'Quito Centro', nombre: 'Quito Centro', estado: 'A', principal: true }
@@ -26,16 +26,21 @@ const boveda = {
   idBoveda: 4, codigoBoveda: 'BOV-01', tipoBoveda: 'Principal', idAgencia: '001', estado: 'A',
   denominaciones: [{ idDenominacion: 1, cantidadActual: 100 }, { idDenominacion: 2, cantidadActual: 200 }],
 }
-const solicitud = (idSolicitud: number, idJornada: number, autorizadoPor: number) => ({
+/** Sin `asignadaAMi` en el mapa, la solicitud llega como la devolvía el backend anterior */
+type Asignacion = Partial<Record<number, boolean>>
+
+const solicitud = (idSolicitud: number, idJornada: number, autorizadoPor: number, asignacion: Asignacion = {}) => ({
   idSolicitud, idJornada, idBoveda: 4, autorizadoPor, fechaSolicitud: '2026-12-14T08:40:00-05:00', tipoDotacion: 'INICIAL',
   desglose: [{ idDenominacion: 1, cantidad: 50 }], monto: 5000, observacion: null, estado: 'PENDIENTE',
+  ...(idSolicitud in asignacion ? { asignadaAMi: asignacion[idSolicitud] } : {}),
 })
 
 type Rechazo = 'insuficiente' | 'configuracion'
 
-async function preparar(page: Page, roles: string[], rechazo?: Rechazo) {
+async function preparar(page: Page, roles: string[], rechazo?: Rechazo, asignacion: Asignacion = {}) {
   const envios: unknown[] = []
   const resoluciones: string[] = []
+  const consultas = { bandeja: 0 }
   await page.route('**/api/v1/**', async route => {
     const request = route.request()
     const url = new URL(request.url())
@@ -66,23 +71,29 @@ async function preparar(page: Page, roles: string[], rechazo?: Rechazo) {
       case '/caja/jornadas/55/autorizadores-dotacion':
         return route.fulfill({ json: [{ idUsuario: 9, nombreCompleto: 'Supervisora de prueba' }] })
       case '/caja/jornadas/55/solicitudes-dotacion':
-        if (request.method() === 'GET') return route.fulfill({ json: roles.includes('SUPERVISOR') ? [solicitud(31, 55, 9)] : [] })
+        if (request.method() === 'GET') {
+          consultas.bandeja += 1
+          return route.fulfill({ json: roles.includes('SUPERVISOR') ? [solicitud(31, 55, 9, asignacion)] : [] })
+        }
         envios.push(request.postDataJSON())
         if (rechazo === 'configuracion') {
           return route.fulfill({ status: 503, json: { code: 'CONFIGURACION_INCOMPLETA', detail: 'El monto mínimo de apertura supera el límite de efectivo de la caja.' } })
         }
         return route.fulfill({ status: 409, json: { code: 'DOTACION_INICIAL_INSUFICIENTE', detail: 'La dotación inicial no alcanza el monto mínimo de apertura.', montoRequerido: '5000.00' } })
       case '/caja/jornadas/56/solicitudes-dotacion':
-        return route.fulfill({ json: [solicitud(32, 56, 12)] })
+        return route.fulfill({ json: [solicitud(32, 56, 12, asignacion)] })
       case '/caja/solicitudes-dotacion/32/confirmacion':
       case '/caja/solicitudes-dotacion/32/rechazo':
         resoluciones.push(recurso)
         return route.fulfill({ status: 403, json: { code: 'AUTORIZADOR_NO_ASIGNADO', detail: 'La solicitud está asignada a otro autorizador.' } })
+      case '/caja/solicitudes-dotacion/31/confirmacion':
+        resoluciones.push(recurso)
+        return route.fulfill({ status: 403, json: { code: 'AUTORIZADOR_NO_VALIDO', detail: 'El autorizador ya no está habilitado en la agencia.' } })
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
   })
-  return { envios, resoluciones }
+  return { envios, resoluciones, consultas }
 }
 
 async function abrirSolicitud(page: Page) {
@@ -139,6 +150,36 @@ test('la bandeja marca la solicitud asignada a otro supervisor y no ofrece resol
   // Las demás conservan sus acciones: no se deduce nada sobre ellas
   await expect(propia.getByRole('button', { name: 'Confirmar entrega' })).toBeEnabled()
   expect(resoluciones).toEqual(['/caja/solicitudes-dotacion/32/confirmacion'])
+})
+
+test('con asignadaAMi la bandeja ofrece resolver solo las solicitudes asignadas a la sesión', async ({ page }) => {
+  const { resoluciones } = await preparar(page, ['SUPERVISOR'], undefined, { 31: true, 32: false })
+  await page.goto('/caja/dotaciones')
+  const asignada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /VEN-01/ }) })
+  const noAsignada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /VEN-03/ }) })
+
+  await expect(asignada.getByRole('button', { name: 'Confirmar entrega' })).toBeEnabled()
+  await expect(asignada.getByRole('button', { name: 'Rechazar' })).toBeEnabled()
+  // La solicitud no asignada se sigue mostrando, como información y sin acciones
+  await expect(noAsignada.getByText('La resuelve otro supervisor')).toBeVisible()
+  await expect(noAsignada.getByText(/No está asignada a ti/)).toBeVisible()
+  await expect(noAsignada.getByRole('button')).toHaveCount(0)
+  expect(resoluciones).toEqual([])
+})
+
+test('un 403 aunque asignadaAMi sea true se informa y vuelve a pedir la lista, sin reintentar', async ({ page }) => {
+  const { resoluciones, consultas } = await preparar(page, ['SUPERVISOR'], undefined, { 31: true, 32: false })
+  await page.goto('/caja/dotaciones')
+  const asignada = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /VEN-01/ }) })
+  await asignada.getByRole('button', { name: 'Confirmar entrega' }).click()
+  const antes = consultas.bandeja
+  await page.getByRole('dialog').getByRole('button', { name: 'Confirmar entrega' }).click()
+
+  await expect(page.getByText(/Ya no estás habilitado para resolver dotaciones/)).toBeVisible()
+  await expect.poll(() => consultas.bandeja).toBeGreaterThan(antes)
+  // El indicador no se convierte en permiso: la decisión fue del backend y no se reintenta sola
+  expect(resoluciones).toEqual(['/caja/solicitudes-dotacion/31/confirmacion'])
+  await expect(page.getByText(/Entrega confirmada/)).toHaveCount(0)
 })
 
 for (const [serie, tema, width, height] of VISTAS) {

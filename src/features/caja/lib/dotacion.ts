@@ -118,6 +118,28 @@ export function pendientesPorConfirmar(listas: readonly (readonly SolicitudDotac
     .sort((a, b) => a.fechaSolicitud.localeCompare(b.fechaSolicitud) || a.idSolicitud - b.idSolicitud)
 }
 
+/**
+ * Por qué la bandeja no ofrece confirmar ni rechazar una solicitud pendiente: el backend la rechazó en esta
+ * sesión por ser de otro supervisor o propia, o la lista llegó con `asignadaAMi: false`.
+ */
+export type SinAcciones = 'otro-supervisor' | 'propia' | 'no-asignada'
+
+export const TEXTO_SIN_ACCIONES: Record<SinAcciones, string> = {
+  'otro-supervisor': 'El cajero asignó esta solicitud a otro supervisor: solo esa persona puede confirmarla o rechazarla.',
+  propia: 'Es tu propia solicitud: la confirma otro supervisor.',
+  'no-asignada': 'No está asignada a ti: solo el supervisor que eligió el cajero puede confirmarla o rechazarla.',
+}
+
+/**
+ * `null` si la bandeja ofrece las acciones. Lo que respondió el backend al intentar resolverla manda; si no,
+ * `asignadaAMi: false` las quita. `true` o ausente (backend anterior) las ofrece y el backend decide: el
+ * indicador solo orienta y confirmar y rechazar vuelven a validar todo.
+ */
+export function motivoSinAcciones(solicitud: Pick<SolicitudDotacion, 'asignadaAMi'>, rechazo?: SinAcciones): SinAcciones | null {
+  if (rechazo) return rechazo
+  return solicitud.asignadaAMi === false ? 'no-asignada' : null
+}
+
 /** Solo las bóvedas activas (estado «A») pueden entregar o recibir efectivo */
 export const bovedasActivas = (bovedas: readonly BovedaDotacion[] | undefined) =>
   (bovedas ?? []).filter((item) => item.estado.trim().toUpperCase() === 'A')

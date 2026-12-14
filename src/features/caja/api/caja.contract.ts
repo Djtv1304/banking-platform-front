@@ -174,6 +174,12 @@ export const solicitudDotacionSchema = z.object({
   fechaResolucion: z.string().nullable().optional(),
   motivo: z.string().nullable().optional(),
   idDotacionCaja: z.number().nullable().optional(),
+  /**
+   * CAJ-07 · El backend indica si la sesión es el supervisor asignado a una solicitud vigente. Sin valor por
+   * defecto: ausente significa que el backend desplegado todavía no lo informa, que no es lo mismo que `false`.
+   * Orienta la bandeja; no autoriza nada.
+   */
+  asignadaAMi: z.boolean().optional(),
 })
 
 /** Body estricto: el backend rechaza con 400 los campos que no conoce */
