@@ -32,7 +32,7 @@ import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/fe
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
+import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
 import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
@@ -65,7 +65,10 @@ export const router = createBrowserRouter([
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
           { element: <RequireRoles allowed={PLANTILLAS_ROLES.consultar} />, children: [
-            { element: <RequireMatriz />, children: [{ path: '/contabilidad/plantillas', element: <PlantillasPage /> }] },
+            { element: <RequireMatriz />, children: [
+              { path: '/contabilidad/plantillas', element: <PlantillasPage /> },
+              { path: '/contabilidad/tipos-conceptos', element: <TiposConceptosPage /> },
+            ] },
           ] },
           { path: '/aprobaciones', element: <AprobacionesPage /> },
           { path: '/aprobaciones/:idSolicitud', element: <DetalleAprobacionPage /> },
