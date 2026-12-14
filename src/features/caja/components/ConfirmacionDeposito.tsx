@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { mensajeErrorAporte, mensajeErrorCaja, registrarAporte, registrarDeposito } from '@/features/caja/api/caja.api'
 import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
-import { CierreConfirmacion } from '@/features/caja/components/OperacionVentanilla'
+import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { esDeCertificados } from '@/features/caja/lib/certificados'
 import { formatearMonto } from '@/features/caja/lib/formato'
@@ -28,7 +28,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
   const registrar = aporte ? registrarAporte : registrarDeposito
   const mensajeError = aporte ? mensajeErrorAporte : mensajeErrorCaja
   const activaCuenta = previsto?.activaCuenta ?? cuenta.estado === 'PendienteDeposito'
-  const { envio, solicitud, envioIncierto } = useEnvioVentanilla(() => registrar(idJornada, deposito), alCompletar)
+  const envio = useEnvioVentanilla(() => registrar(idJornada, deposito), alCompletar)
   const nombreDepositante = deposito.depositante.rol === 'Tercero'
     ? deposito.depositante.nombre
     : cuenta.nombreTitular || 'Titular de la cuenta'
@@ -36,7 +36,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-confirmacion">
       <h2 ref={titulo} tabIndex={-1} id="deposito-confirmacion" className="text-xl font-semibold text-heading">
-        {solicitud ? `Solicitud de ${operacion}` : `Confirmar ${operacion}`}
+        {envio.solicitud ? `Solicitud de ${operacion}` : `Confirmar ${operacion}`}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -59,23 +59,9 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
           </div>
         )}
       </dl>
-      {activaCuenta && !solicitud && <Aviso>Este {operacion} activa la cuenta.</Aviso>}
-      {previsto?.requiereAutorizacion && !solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
-      <CierreConfirmacion
-        operacion={operacion}
-        solicitud={solicitud}
-        envioIncierto={envioIncierto}
-        pendiente={envio.isPending}
-        error={envio.isError ? mensajeError(
-          envio.error,
-          solicitud ? 'consultar la aprobación' : `registrar el ${operacion}`,
-          solicitud ? 'No pudimos consultar el resultado de la solicitud. Inténtalo de nuevo.'
-            : `No pudimos confirmar el resultado. Reintenta este envío para recuperar el ${operacion} sin duplicarlo.`,
-        ) : null}
-        alEditar={alEditar}
-        alNuevo={alNuevo}
-        alConfirmar={() => envio.mutate()}
-      />
+      {activaCuenta && !envio.solicitud && <Aviso>Este {operacion} activa la cuenta.</Aviso>}
+      {previsto?.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
+      <CierreEnvio {...envio} operacion={operacion} mensajeError={mensajeError} alEditar={alEditar} alNuevo={alNuevo} />
     </section>
   )
 }

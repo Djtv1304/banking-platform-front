@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import { mensajeErrorRedencion, mensajeErrorRetiro, registrarRetiro } from '@/features/caja/api/caja.api'
 import type { ComprobanteRetiro, PrevalidacionRetiro, Retiro } from '@/features/caja/api/retiro.contract'
-import { CierreConfirmacion } from '@/features/caja/components/OperacionVentanilla'
+import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
@@ -26,12 +26,12 @@ export function ConfirmacionRetiro({ idJornada, cuenta, retiro, presentante, pre
   const redencion = retiro.idRedencion !== undefined
   const operacion = redencion ? 'pago de redención' : 'retiro'
   const mensajeError = redencion ? mensajeErrorRedencion : mensajeErrorRetiro
-  const { envio, solicitud, envioIncierto } = useEnvioVentanilla(() => registrarRetiro(idJornada, retiro), alCompletar)
+  const envio = useEnvioVentanilla(() => registrarRetiro(idJornada, retiro), alCompletar)
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="retiro-confirmacion">
       <h2 ref={titulo} tabIndex={-1} id="retiro-confirmacion" className="text-xl font-semibold text-heading">
-        {solicitud ? `Solicitud de ${operacion}` : `Confirmar ${operacion}`}
+        {envio.solicitud ? `Solicitud de ${operacion}` : `Confirmar ${operacion}`}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -67,22 +67,8 @@ export function ConfirmacionRetiro({ idJornada, cuenta, retiro, presentante, pre
           </div>
         )}
       </dl>
-      {previsto?.requiereAutorizacion && !solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
-      <CierreConfirmacion
-        operacion={operacion}
-        solicitud={solicitud}
-        envioIncierto={envioIncierto}
-        pendiente={envio.isPending}
-        error={envio.isError ? mensajeError(
-          envio.error,
-          solicitud ? 'consultar la aprobación' : `registrar el ${operacion}`,
-          solicitud ? 'No pudimos consultar el resultado de la solicitud. Inténtalo de nuevo.'
-            : `No pudimos confirmar el resultado. Reintenta este envío para recuperar el ${operacion} sin duplicarlo.`,
-        ) : null}
-        alEditar={alEditar}
-        alNuevo={alNuevo}
-        alConfirmar={() => envio.mutate()}
-      />
+      {previsto?.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
+      <CierreEnvio {...envio} operacion={operacion} mensajeError={mensajeError} alEditar={alEditar} alNuevo={alNuevo} />
     </section>
   )
 }
