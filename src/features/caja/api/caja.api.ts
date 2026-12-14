@@ -368,9 +368,17 @@ export async function cerrarJornada(idJornada: number) {
   return confirmada(jornadaSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cierre(idJornada)), 'No pudimos confirmar el cierre de la jornada.')
 }
 
+/**
+ * 5xx que el backend devuelve antes de registrar nada o dentro de la transacción que revierte: son una
+ * respuesta definitiva, no una incierta. CONFIGURACION_INCOMPLETA sale de validadores previos o del núcleo
+ * de operaciones (una sola transacción), así que no deja aplicación parcial.
+ */
+const DEFINITIVOS_5XX = new Set(['CONFIGURACION_INCOMPLETA'])
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
+  if (e.status !== null && DEFINITIVOS_5XX.has(e.code)) return false
   return e.status === null || e.status >= 500 || e.code === SIN_CONFIRMAR
 }
 
@@ -403,6 +411,16 @@ const MENSAJES_CODIGO: Record<string, string> = {
   SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
   SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
   SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  DOTACION_INICIAL_INSUFICIENTE: 'La dotación inicial no alcanza el monto mínimo de apertura de tu agencia.',
+  DOTACION_INICIAL_YA_CONFIRMADA: 'Tu jornada ya recibió su dotación inicial. Actualiza la pantalla; si necesitas más efectivo, pide una dotación adicional.',
+  DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de tu jornada ya registró otro saldo inicial. Avisa a tu supervisor.',
+  // Configuración, horario y calendario de la agencia
+  CONFIGURACION_INCOMPLETA: 'Falta completar una configuración de caja y la operación no se registró. Avisa a tu supervisor para que la revisen.',
+  FUERA_DE_HORARIO: 'La agencia está fuera de su horario de atención. Vuelve a intentarlo dentro del horario.',
+  HORARIO_NO_CONFIGURADO: 'La agencia no tiene un horario de atención válido para hoy. Avisa a tu supervisor.',
+  CALENDARIO_SIN_FECHA: 'El calendario institucional no tiene cargada la fecha de hoy. Avisa a contabilidad.',
+  DIA_CERRADO: 'El día contable ya está cerrado y no admite operaciones.',
+  PERIODO_CERRADO: 'El período contable está cerrado y no admite operaciones. Avisa a contabilidad.',
   // Comprobante (E7-07)
   TRANSACCION_NO_ENCONTRADA: 'No encontramos esa operación en tu jornada.',
   COMPROBANTE_NO_DISPONIBLE: 'Esta operación no tiene comprobante.',
@@ -447,7 +465,7 @@ const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta
 export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean | string = false) {
   const e = toApiError(error)
   const porCodigo = MENSAJES_CODIGO[e.code]
-  if (porCodigo) return porCodigo
+  if (porCodigo) return conMinimoApertura(porCodigo, error)
   if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
   if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
   if (operacionSinConfirmar(error)) {
@@ -480,10 +498,39 @@ const MENSAJES_SUPERVISOR: Record<string, string> = {
 export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
   MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)
 
+/** Los códigos de la dotación cuando los lee el supervisor que confirma o rechaza la entrega */
+const MENSAJES_DOTACION_SUPERVISOR: Record<string, string> = {
+  JORNADA_NO_ABIERTA: 'La jornada del cajero ya no está abierta. Actualiza la lista.',
+  DOTACION_INICIAL_INSUFICIENTE: 'La dotación inicial ya no alcanza el monto mínimo de apertura vigente. Recházala y pide al cajero una nueva.',
+  DOTACION_INICIAL_YA_CONFIRMADA: 'Esa jornada ya recibió su dotación inicial. Rechaza esta solicitud; si hace falta más efectivo, el cajero puede pedir una adicional.',
+  DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de esa jornada ya registró otro saldo inicial. Rechaza la solicitud y avisa al cajero.',
+}
+
+export const mensajeErrorDotacionSupervisor = (error: unknown, que: string, escritura: boolean | string = false) => {
+  const propio = MENSAJES_DOTACION_SUPERVISOR[toApiError(error).code]
+  return propio ? conMinimoApertura(propio, error) : mensajeErrorCaja(error, que, escritura)
+}
+
+/**
+ * Respuestas con las que el backend dice que esta sesión no resuelve la solicitud: no es el supervisor que
+ * eligió el cajero o es quien la pidió. Ninguna cambia con otro intento, porque la asignación es fija.
+ */
+export const solicitudDeOtroSupervisor = (error: unknown) => {
+  const { status, code } = toApiError(error)
+  return status === 403 && (code === 'AUTORIZADOR_NO_ASIGNADO' || code === 'DOBLE_CUSTODIA')
+}
+
 /** Lo que se descuenta de la cuenta y no alcanza (FONDOS_INSUFICIENTES trae `montoRequerido` como texto decimal) */
 export function montoRequerido(error: unknown): number | null {
   const valor = Number(toApiError(error).montoRequerido)
   return Number.isFinite(valor) && valor > 0 ? valor : null
+}
+
+/** DOTACION_INICIAL_INSUFICIENTE trae en `montoRequerido` el mínimo de apertura vigente */
+function conMinimoApertura(mensaje: string, error: unknown) {
+  if (toApiError(error).code !== 'DOTACION_INICIAL_INSUFICIENTE') return mensaje
+  const minimo = montoRequerido(error)
+  return minimo === null ? mensaje : `${mensaje} El mínimo es ${formatearMonto(minimo)}.`
 }
 
 const MENSAJES_RETIRO: Record<string, string> = {

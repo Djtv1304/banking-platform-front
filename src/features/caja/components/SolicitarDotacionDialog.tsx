@@ -64,6 +64,9 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
   const faltan = boveda ? piezasInsuficientes(desglose, boveda) : []
   const disponibles = boveda ? new Map(boveda.denominaciones.map((item) => [item.idDenominacion, item.cantidadActual])) : undefined
   const errorPiezas = (errors.cantidades as { message?: string } | undefined)?.message
+  // Solo informa: el backend vuelve a exigir el mínimo vigente al pedir y al confirmar
+  const minimo = tipoDotacion === 'INICIAL' ? (jornada.montoMinimoApertura ?? null) : null
+  const bajoMinimo = minimo !== null && total > 0 && total < minimo
 
   const cerrar = () => {
     if (pendiente) return
@@ -103,6 +106,11 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
           <DialogTitle className="pr-8 text-2xl font-bold tracking-tight text-heading">Solicitar dotación</DialogTitle>
           <DialogDescription className="text-base">
             Dotación {etiquetaTipoDotacion(tipoDotacion).toLowerCase()} para tu ventanilla.
+            {minimo !== null && (
+              <>
+                {' '}El monto mínimo de apertura de tu agencia es <span className="font-semibold text-heading tabular-nums">{formatearMonto(minimo)}</span>.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -169,6 +177,12 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
                   <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
                   La bóveda no tiene suficientes piezas en {faltan.length === 1 ? 'una denominación' : `${faltan.length} denominaciones`}. El supervisor
                   no podrá confirmarla así.
+                </p>
+              )}
+              {bajoMinimo && minimo !== null && (
+                <p role="note" className="flex items-start gap-2 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                  El total no alcanza el monto mínimo de apertura ({formatearMonto(minimo)}). La solicitud será rechazada así.
                 </p>
               )}
             </section>
