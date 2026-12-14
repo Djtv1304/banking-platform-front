@@ -9,19 +9,22 @@ import {
 } from '@/features/contabilidad/api/asientos.contract'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import { MENSAJES_RANGO, rangoMesActual } from '@/features/contabilidad/lib/libros'
 import { esNoDisponible } from '@/features/contabilidad/lib/mensajes'
 
 /* Filtros, orden, paginación, cuadre y mensajes de la consulta de asientos (sin UI) */
 
 export interface FiltrosAsientos {
-  /** `YYYY-MM-DD` o vacío (todas las fechas) */
-  fecha: string
+  /** `YYYY-MM-DD`; el backend exige las dos */
+  fechaDesde: string
+  fechaHasta: string
   origen: string
   idAgencia: string
   estado: string
 }
 
-export const FILTROS_ASIENTOS_VACIOS: FiltrosAsientos = { fecha: '', origen: '', idAgencia: '', estado: '' }
+/** Abre con el mes en curso, como el libro mayor, y sin más filtros */
+export const filtrosAsientosIniciales = (hoy = new Date()): FiltrosAsientos => ({ ...rangoMesActual(hoy), origen: '', idAgencia: '', estado: '' })
 
 export interface OrdenAsientos {
   campo: CampoOrdenAsiento
@@ -40,10 +43,14 @@ export function esFechaIsoValida(valor: string) {
   return fecha.getUTCFullYear() === anio && fecha.getUTCMonth() === mes - 1 && fecha.getUTCDate() === dia
 }
 
-/** Query params de CON-04: solo los filtros con valor; `sort` solo si cambia el orden de partida */
+/** Query params de CON-04: el rango siempre y los demás filtros solo con valor; `sort` solo si cambia el orden de partida */
 export function armarParametrosAsientos(filtros: FiltrosAsientos, page: number, orden: OrdenAsientos) {
-  const params: Record<string, string> = { page: String(page), pageSize: String(ASIENTOS_PAGE_SIZE) }
-  if (filtros.fecha) params.fecha = filtros.fecha
+  const params: Record<string, string> = {
+    fechaDesde: filtros.fechaDesde,
+    fechaHasta: filtros.fechaHasta,
+    page: String(page),
+    pageSize: String(ASIENTOS_PAGE_SIZE),
+  }
   if (filtros.origen) params.origen = filtros.origen
   if (filtros.idAgencia) params.idAgencia = filtros.idAgencia
   if (filtros.estado) params.estado = filtros.estado
@@ -185,6 +192,7 @@ export const etiquetaAgencia = ({ idAgencia, nombre }: Pick<Agencia, 'idAgencia'
 export const MENSAJE_ASIENTOS_NO_DISPONIBLE = 'La consulta de asientos todavía no está disponible en el servidor.'
 
 const MENSAJES: Record<string, string> = {
+  ...MENSAJES_RANGO,
   FECHA_INVALIDA: 'La fecha no es válida. Revisa el día, el mes y el año.',
   ORDEN_INVALIDO: 'No se puede ordenar por esa columna.',
   PARAMETRO_INVALIDO: 'Uno de los filtros no es válido. Revísalos e inténtalo de nuevo.',

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 import type { Asiento } from '@/features/contabilidad/api/asientos.contract'
 import { MENSAJE_ASIENTOS_NO_DISPONIBLE } from '@/features/contabilidad/lib/asientos'
+import { rangoMesActual } from '@/features/contabilidad/lib/libros'
 import { AsientosPage } from '@/features/contabilidad/pages/AsientosPage'
 
 const asiento = (id: number, extra: Partial<Asiento> = {}): Asiento => ({
@@ -28,6 +29,7 @@ const estado = vi.hoisted(() => ({
   asientos: {} as Record<string, unknown>,
   contexto: { idAgencia: "001", alcanceGlobal: false, accesoTodasAgencias: false },
   puedeRegistrar: false,
+  params: {} as Record<string, string>,
 }))
 
 vi.mock('@/features/auth', () => ({
@@ -38,7 +40,7 @@ vi.mock('@/features/auth', () => ({
 
 vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: estado.contexto }) }))
 
-vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: () => estado.asientos, useAsiento: () => ({ isPending: true }) }))
+vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: (params: Record<string, string>) => { estado.params = params; return estado.asientos }, useAsiento: () => ({ isPending: true }) }))
 vi.mock('@/features/catalogos', () => ({
   useAgencias: () => ({
     data: [{ idAgencia: '001', codigo: '001', nombre: 'Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A' }],
@@ -78,6 +80,15 @@ beforeEach(() => {
 })
 
 describe('AsientosPage', () => {
+  it('consulta desde el primer momento con el rango del mes, que el backend exige', () => {
+    const salida = html()
+    const { fechaDesde, fechaHasta } = rangoMesActual()
+    expect(estado.params).toMatchObject({ fechaDesde, fechaHasta, idAgencia: '001' })
+    expect(estado.params).not.toHaveProperty('fecha')
+    expect(salida).toContain('id="desde-asientos"')
+    expect(salida).toContain('id="hasta-asientos"')
+  })
+
   it('ofrece día, mes español y año sin depender del formato del navegador', () => {
     const salida = html()
     expect(salida).toContain('Día/mes/año')

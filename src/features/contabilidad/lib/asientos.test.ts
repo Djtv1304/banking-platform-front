@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
 import {
-  FILTROS_ASIENTOS_VACIOS,
   MENSAJE_ASIENTOS_NO_DISPONIBLE,
   ORDEN_ASIENTOS_INICIAL,
   alternarOrden,
@@ -16,6 +15,7 @@ import {
   etiquetaEstadoAsiento,
   etiquetaOrigenAsiento,
   etiquetaTexto,
+  filtrosAsientosIniciales,
   formatearFechaAsiento,
   hayLineasEnCuentasDeGrupo,
   idsCuentasDeGrupo,
@@ -28,21 +28,29 @@ import {
   totalPaginasAsientos,
 } from '@/features/contabilidad/lib/asientos'
 
+const INICIALES = filtrosAsientosIniciales(new Date(2026, 11, 14))
+const RANGO = { fechaDesde: '2026-12-01', fechaHasta: '2026-12-14' }
+
 describe('armarParametrosAsientos', () => {
-  it('sin filtros ni orden propio solo manda la paginación', () => {
-    expect(armarParametrosAsientos(FILTROS_ASIENTOS_VACIOS, 1, ORDEN_ASIENTOS_INICIAL)).toEqual({ page: '1', pageSize: '20' })
+  it('abre con el mes en curso y sin más filtros', () => {
+    expect(INICIALES).toEqual({ ...RANGO, origen: '', idAgencia: '', estado: '' })
+  })
+
+  it('sin más filtros ni orden propio manda el rango, que es obligatorio, y la paginación', () => {
+    expect(armarParametrosAsientos(INICIALES, 1, ORDEN_ASIENTOS_INICIAL)).toEqual({ ...RANGO, page: '1', pageSize: '20' })
   })
 
   it('manda solo los filtros con valor, la página y el orden elegido', () => {
     const params = armarParametrosAsientos(
-      { fecha: '2026-11-16', origen: 'CAJA', idAgencia: '', estado: 'CONTABILIZADO' },
+      { fechaDesde: '2026-09-01', fechaHasta: '2026-12-02', origen: 'CAJA', idAgencia: '', estado: 'CONTABILIZADO' },
       3,
       { campo: 'totalDebito', direccion: 'asc' },
     )
     expect(params).toEqual({
       page: '3',
       pageSize: '20',
-      fecha: '2026-11-16',
+      fechaDesde: '2026-09-01',
+      fechaHasta: '2026-12-02',
       origen: 'CAJA',
       estado: 'CONTABILIZADO',
       sort: 'totalDebito,asc',
@@ -50,7 +58,7 @@ describe('armarParametrosAsientos', () => {
   })
 
   it('la fecha ascendente sí se manda: ya no es el orden de partida', () => {
-    expect(armarParametrosAsientos(FILTROS_ASIENTOS_VACIOS, 1, { campo: 'fechaAsiento', direccion: 'asc' }).sort).toBe('fechaAsiento,asc')
+    expect(armarParametrosAsientos(INICIALES, 1, { campo: 'fechaAsiento', direccion: 'asc' }).sort).toBe('fechaAsiento,asc')
   })
 })
 
@@ -207,6 +215,8 @@ describe('mensajeErrorAsientos', () => {
 
   it('traduce los códigos del backend y el 403', () => {
     expect(mensajeErrorAsientos(new ApiError('x', 400, 'FECHA_INVALIDA'))).toMatch(/fecha/)
+    expect(mensajeErrorAsientos(new ApiError('x', 400, 'RANGO_REQUERIDO'))).toBe('Indica la fecha inicial y la final.')
+    expect(mensajeErrorAsientos(new ApiError('x', 400, 'RANGO_EXCEDIDO'))).toMatch(/demasiado largo/)
     expect(mensajeErrorAsientos(new ApiError('x', 404, 'ASIENTO_NO_ENCONTRADO'))).toMatch(/ya no existe/)
     expect(mensajeErrorAsientos(new ApiError('x', 403, 'PERMISO_DENEGADO'))).toMatch(/no tiene acceso/)
   })

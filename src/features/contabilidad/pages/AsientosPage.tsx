@@ -17,7 +17,7 @@ import {
   alternarOrden,
   armarParametrosAsientos,
   etiquetaAgencia,
-  FILTROS_ASIENTOS_VACIOS,
+  filtrosAsientosIniciales,
   mensajeErrorAsientos,
   ORDEN_ASIENTOS_INICIAL,
   resumenPaginacionAsientos,
@@ -29,7 +29,7 @@ import {
 /** E4-02 · Consulta de asientos contables (CON-04): CONTADOR, AUDITOR y ADMIN */
 export function AsientosPage() {
   // Los filtros quedan en memoria, no en la URL
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_ASIENTOS_VACIOS)
+  const [filtros, setFiltros] = useState<Filtros>(() => filtrosAsientosIniciales())
   const [orden, setOrden] = useState<OrdenAsientos>(ORDEN_ASIENTOS_INICIAL)
   const [page, setPage] = useState(1)
   // E7-12: el detalle de una transacción enlaza a su asiento con ?asiento=<id>
@@ -80,7 +80,7 @@ export function AsientosPage() {
     if (asientos.isPending) return <Cargando texto="Consultando los asientos…" />
 
     const { items, total, pageSize } = asientos.data
-    if (items.length === 0) return <Aviso>No hay asientos con esos filtros. Prueba con otra fecha, agencia, origen o estado.</Aviso>
+    if (items.length === 0) return <Aviso>No hay asientos con esos filtros. Prueba con otras fechas, agencia, origen o estado.</Aviso>
 
     return (
       <div className="flex flex-col gap-4">

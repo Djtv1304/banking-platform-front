@@ -1,17 +1,18 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
-import { Button, FechaInput, Label } from '@/shared/ui'
+import { Button, Label } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
-import { ESTADOS_ASIENTO, ORIGENES_ASIENTO } from '@/features/contabilidad/api/asientos.contract'
+import { ASIENTOS_RANGO_MAX_DIAS, ESTADOS_ASIENTO, ORIGENES_ASIENTO } from '@/features/contabilidad/api/asientos.contract'
+import { RangoFechasLibro } from '@/features/contabilidad/components/CamposLibros'
 import {
-  esFechaIsoValida,
   etiquetaAgencia,
   etiquetaEstadoAsiento,
   etiquetaOrigenAsiento,
-  FILTROS_ASIENTOS_VACIOS,
+  filtrosAsientosIniciales,
   type FiltrosAsientos as Filtros,
 } from '@/features/contabilidad/lib/asientos'
+import { validarRango } from '@/features/contabilidad/lib/libros'
 
 /* Mismo estilo de campo que los demás filtros; los selects son nativos */
 const campoClassName =
@@ -47,26 +48,24 @@ interface FiltrosAsientosProps {
   onConsultar: (filtros: Filtros) => void
 }
 
-/** Filtros combinables de CON-04: se aplican al cambiar, con fecha válida. */
+/** Filtros combinables de CON-04: se aplican al cambiar, con un rango de fechas válido. */
 export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = false, agenciaFija, permitirTodas = true, agenciaInicial }: FiltrosAsientosProps) {
-  const [borrador, setBorrador] = useState<Filtros>(FILTROS_ASIENTOS_VACIOS)
-  const [errorFecha, setErrorFecha] = useState<string>()
+  const [borrador, setBorrador] = useState<Filtros>(() => filtrosAsientosIniciales())
+  const errores = validarRango(borrador.fechaDesde, borrador.fechaHasta, ASIENTOS_RANGO_MAX_DIAS)
   const agencias = useAgencias()
 
   const consultar = (filtros: Filtros) => {
-    if (filtros.fecha && !esFechaIsoValida(filtros.fecha)) {
-      setErrorFecha('Escribe una fecha válida: día, mes y año.')
-      return
-    }
-    setErrorFecha(undefined)
+    if (Object.keys(validarRango(filtros.fechaDesde, filtros.fechaHasta, ASIENTOS_RANGO_MAX_DIAS)).length > 0) return
     onConsultar(bloquearAgencia ? { ...filtros, idAgencia: agenciaFija ?? "" } : filtros)
   }
 
-  const cambiar = (campo: keyof Filtros) => (valor: string) => {
-    const siguientes = { ...borrador, [campo]: valor }
+  const aplicar = (cambios: Partial<Filtros>) => {
+    const siguientes = { ...borrador, ...cambios }
     setBorrador(siguientes)
     consultar(siguientes)
   }
+
+  const cambiar = (campo: keyof Filtros) => (valor: string) => aplicar({ [campo]: valor })
 
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
@@ -74,26 +73,16 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
   }
 
   const limpiar = () => {
-    setBorrador(FILTROS_ASIENTOS_VACIOS)
-    setErrorFecha(undefined)
-    onConsultar(bloquearAgencia ? { ...FILTROS_ASIENTOS_VACIOS, idAgencia: agenciaFija ?? "" } : FILTROS_ASIENTOS_VACIOS)
+    const iniciales = filtrosAsientosIniciales()
+    setBorrador(iniciales)
+    consultar(iniciales)
   }
 
   return (
     <form onSubmit={enviar} noValidate aria-label="Filtros de asientos" className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        <div className="flex min-w-0 flex-col gap-2.5 sm:col-span-2 lg:col-span-3">
-          <FechaInput
-            id="fecha-asiento"
-            label="Fecha del asiento"
-            value={borrador.fecha}
-            onChange={cambiar('fecha')}
-            onBlur={() => {}}
-            inputClassName={campoClassName}
-            invalid={!!errorFecha}
-            errorId={errorFecha ? 'fecha-asiento-error' : undefined}
-          />
-          {errorFecha && <p id="fecha-asiento-error" className="text-sm text-destructive">{errorFecha}</p>}
+        <div className="grid gap-5 sm:col-span-2 lg:col-span-3 lg:grid-cols-2">
+          <RangoFechasLibro prefijo="asientos" rango={borrador} errores={errores} onCambiar={({ fechaDesde, fechaHasta }) => aplicar({ fechaDesde, fechaHasta })} />
         </div>
 
         <Campo id="agencia-asiento" label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
