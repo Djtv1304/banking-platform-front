@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { Lock } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
+import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import type { CierreDiario as ResultadoCierre } from '@/features/contabilidad/api/cierre-diario.contract'
+import { VerificacionesCierre } from '@/features/contabilidad/components/VerificacionesCierre'
 import { useCerrarDia, useCierrePendiente } from '@/features/contabilidad/hooks/useCierreDiario'
 import {
-  ESTADO_PASO,
   FUNCION_CERRAR_DIA,
   FUNCION_CONSULTAR_CIERRE,
   mensajeErrorCierre,
@@ -83,17 +83,7 @@ function Cierre({ puedeCerrar }: { puedeCerrar: boolean }) {
           {ultimo}
         </div>
 
-        <ul aria-label="Verificaciones del cierre" className="divide-y divide-border rounded-xl border border-border">
-          {pasos.map((paso) => (
-            <li key={paso.codigo} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 px-4 py-3">
-              <div className="min-w-48 flex-1">
-                <p className="font-medium text-heading">{paso.nombre}</p>
-                <p className="text-sm text-muted-foreground">{paso.detalle}</p>
-              </div>
-              <InsigniaEstado tono={ESTADO_PASO[paso.estado].tono}>{ESTADO_PASO[paso.estado].texto}</InsigniaEstado>
-            </li>
-          ))}
-        </ul>
+        <VerificacionesCierre pasos={pasos} />
 
         {!pendiente.data.puedeCerrar && <Aviso tono="error">Resuelve las verificaciones que bloquean antes de cerrar el día.</Aviso>}
 

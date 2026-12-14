@@ -43,13 +43,18 @@ const BASE = '/api/v1/caja'
 
 export const CAJA_ENDPOINTS = {
   cajasFisicas: `${BASE}/cajas-fisicas`,
+  limiteEfectivo: (id: number) => `${BASE}/cajas-fisicas/${id}/limite-efectivo`,
+  cuentaDestino: `${BASE}/cuentas-destino/consulta`,
+  transferencias: (id: number) => `${BASE}/jornadas/${id}/transferencias`,
   jornadas: `${BASE}/jornadas`,
   jornadaActual: `${BASE}/jornadas/actual`,
   dotaciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/dotaciones`,
   movimientos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/movimientos`,
   prevalidacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/operaciones/prevalidacion`,
   depositos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/depositos`,
+  aportes: (idJornada: number) => `${BASE}/jornadas/${idJornada}/aportes`,
   retiros: (idJornada: number) => `${BASE}/jornadas/${idJornada}/retiros`,
+  certificados: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}/certificados`,
   seriesDeposito: (idTransaccion: number) => `${BASE}/depositos/${idTransaccion}/series`,
   solicitudMonetaria: (idSolicitud: number) => `${BASE}/solicitudes/${idSolicitud}`,
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,
@@ -77,6 +82,7 @@ export const cajaFisicaSchema = z.object({
   estado: z.boolean().nullable().optional(),
   descripcionEstado: z.string().nullable().optional(),
   limiteEfectivoCaja: z.number().nullable().optional(),
+  montoMinimoApertura: z.number().nullish(),
 })
 
 export const ESTADOS_JORNADA = ['ABIERTA', 'CERRADA', 'CANCELADA'] as const
@@ -91,6 +97,8 @@ export const jornadaSchema = z.object({
   dineroInicial: z.number(),
   estado: z.enum(ESTADOS_JORNADA),
   observacion: z.string().nullable().optional(),
+  /** Solo en CAJ-04 (`/jornadas/actual`): mínimo vigente hoy para la dotación INICIAL; null si no se exige */
+  montoMinimoApertura: z.number().nullish(),
 })
 
 /** `tipoDotacion` (INICIAL | ADICIONAL) y `estado` se leen como texto: un valor nuevo no tumba la pantalla */

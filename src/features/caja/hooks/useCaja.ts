@@ -18,6 +18,7 @@ import {
   listarSolicitudesDotacion,
   obtenerFinDeDia,
   listarUltimosMovimientos,
+  obtenerCertificadosVentanilla,
   obtenerCuadre,
   obtenerJornadaActual,
   operacionSinConfirmar,
@@ -48,6 +49,16 @@ export const useJornadaActual = (habilitado: boolean) =>
     queryKey: [...CAJA_KEY, 'jornada-actual'],
     queryFn: ({ signal }) => obtenerJornadaActual(signal),
     enabled: habilitado,
+  })
+
+export const CERTIFICADOS_KEY = [...CAJA_KEY, 'certificados'] as const
+
+/** E7-10 · Tope del aporte y redención por pagar; cambia con cada operación de la cuenta */
+export const useCertificadosVentanilla = (idCuenta: number) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CERTIFICADOS_KEY, idCuenta],
+    queryFn: ({ signal }) => obtenerCertificadosVentanilla(idCuenta, signal),
   })
 
 /** CAJ-01 · Solo hace falta mientras no hay jornada abierta */

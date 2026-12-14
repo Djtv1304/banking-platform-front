@@ -70,10 +70,15 @@ export const esDebito = (tipo: string) => tipo.trim().toUpperCase() === 'DEBITO'
 
 export const MENSAJE_LIBROS_NO_DISPONIBLE = 'Los libros contables todavía no están disponibles en el servidor.'
 
-const MENSAJES: Record<string, string> = {
+/** Los comparten los libros y la consulta de asientos: el backend valida el rango igual en los tres */
+export const MENSAJES_RANGO: Record<string, string> = {
   RANGO_REQUERIDO: 'Indica la fecha inicial y la final.',
   RANGO_INVALIDO: 'La fecha final no puede ser anterior a la inicial.',
   RANGO_EXCEDIDO: 'El rango de fechas es demasiado largo. Acórtalo e inténtalo de nuevo.',
+}
+
+const MENSAJES: Record<string, string> = {
+  ...MENSAJES_RANGO,
   NIVEL_INVALIDO: 'El nivel debe ser 1, 2, 4 o 6 dígitos.',
   CUENTA_NO_ENCONTRADA: 'La cuenta ya no existe en el plan de cuentas.',
   AGENCIA_OPERATIVA_REQUERIDA: 'Solo puedes consultar los movimientos de tu agencia.',

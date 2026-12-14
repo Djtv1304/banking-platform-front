@@ -61,6 +61,12 @@ beforeEach(() => {
 })
 
 describe('TransaccionesPage', () => {
+  it('se puede filtrar por aportes y por pagos de redención de certificados', () => {
+    const html = pintar()
+    expect(html).toContain('<option value="Aporte_Certificado">Aporte a certificados</option>')
+    expect(html).toContain('<option value="Redencion_Certificado">Pago de redención de certificados</option>')
+  })
+
   it('el supervisor ve su agencia, sin elegir otra, y la consulta no la envía', () => {
     const html = pintar()
     expect(html).toContain('Agencia 001 · Matriz')

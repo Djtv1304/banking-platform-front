@@ -9,6 +9,7 @@ import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, Paginacion } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
 import type { CampoOrdenAsiento } from '@/features/contabilidad/api/asientos.contract'
+import { CifraLibro } from '@/features/contabilidad/components/CamposLibros'
 import { DetalleAsientoDialog } from '@/features/contabilidad/components/DetalleAsientoDialog'
 import { FiltrosAsientos } from '@/features/contabilidad/components/FiltrosAsientos'
 import { TablaAsientos } from '@/features/contabilidad/components/TablaAsientos'
@@ -17,7 +18,7 @@ import {
   alternarOrden,
   armarParametrosAsientos,
   etiquetaAgencia,
-  FILTROS_ASIENTOS_VACIOS,
+  filtrosAsientosIniciales,
   mensajeErrorAsientos,
   ORDEN_ASIENTOS_INICIAL,
   resumenPaginacionAsientos,
@@ -29,7 +30,7 @@ import {
 /** E4-02 · Consulta de asientos contables (CON-04): CONTADOR, AUDITOR y ADMIN */
 export function AsientosPage() {
   // Los filtros quedan en memoria, no en la URL
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_ASIENTOS_VACIOS)
+  const [filtros, setFiltros] = useState<Filtros>(() => filtrosAsientosIniciales())
   const [orden, setOrden] = useState<OrdenAsientos>(ORDEN_ASIENTOS_INICIAL)
   const [page, setPage] = useState(1)
   // E7-12: el detalle de una transacción enlaza a su asiento con ?asiento=<id>
@@ -79,11 +80,18 @@ export function AsientosPage() {
     }
     if (asientos.isPending) return <Cargando texto="Consultando los asientos…" />
 
-    const { items, total, pageSize } = asientos.data
-    if (items.length === 0) return <Aviso>No hay asientos con esos filtros. Prueba con otra fecha, agencia, origen o estado.</Aviso>
+    const { items, total, pageSize, totalDebitoPeriodo, totalCreditoPeriodo } = asientos.data
+    if (items.length === 0) return <Aviso>No hay asientos con esos filtros. Prueba con otras fechas o quita algún filtro.</Aviso>
 
     return (
       <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-2">
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <CifraLibro titulo="Total débito" valor={totalDebitoPeriodo} />
+            <CifraLibro titulo="Total crédito" valor={totalCreditoPeriodo} />
+          </dl>
+          <p className="text-sm text-muted-foreground">Sin los asientos anulados; incluye borradores y pendientes de aprobación.</p>
+        </div>
         <TablaAsientos asientos={items} orden={orden} agencias={nombresAgencia} onOrdenar={ordenar} onSeleccionar={setSeleccionado} />
         <Paginacion
           resumen={resumenPaginacionAsientos(page, total, pageSize)}
@@ -102,7 +110,7 @@ export function AsientosPage() {
         <div>
           <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Asientos contables</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Libro diario de la cooperativa, del más reciente al más antiguo. Filtra por fecha, agencia, origen o estado.
+            Libro diario de la cooperativa, del más reciente al más antiguo.
             {puedeRegistrar ? ' Los asientos manuales pasan por aprobación antes de contabilizarse.' : ' Tienes acceso de solo consulta.'}
           </p>
         </div>

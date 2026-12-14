@@ -1,0 +1,67 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+
+import { solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import type { CajaFisica } from '@/features/caja/api/caja.contract'
+import { formatearMonto } from '@/features/caja/lib/formato'
+import { toApiError } from '@/shared/api'
+import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
+import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Label, MontoInput } from '@/shared/ui'
+
+export function LimiteEfectivoDialog({ caja, agencia, alCerrar }: { caja: CajaFisica; agencia: string; alCerrar: () => void }) {
+  const [monto, setMonto] = useState('')
+  const [errorMonto, setErrorMonto] = useState('')
+  const navegar = useNavigate()
+  const solicitud = useMutation({
+    mutationFn: (limite: number) => solicitarLimiteEfectivo(caja.idCajaFisica, limite),
+    onSuccess: ({ idSolicitud }) => void navegar(`/aprobaciones/${idSolicitud}`),
+  })
+  const error = solicitud.isError ? toApiError(solicitud.error) : null
+  const pendiente = error?.code === 'SOLICITUD_YA_PENDIENTE'
+  const textoError = error?.code === 'LIMITE_INFERIOR_AL_MINIMO' || error?.code === 'MINIMO_SUPERA_LIMITE_CAJA'
+    ? 'El límite debe cubrir la dotación mínima de apertura aplicable, incluida la programada.'
+    : error?.status === 403 ? 'Tu perfil o agencia no permite solicitar cambios para esta caja.'
+      : error?.status === 404 ? 'La caja ya no está disponible en tu alcance.'
+        : undefined
+
+  function enviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (solicitud.isPending || pendiente) return
+    const centavos = centavosDeTexto(monto)
+    if (centavos === null || centavos <= 0) {
+      setErrorMonto('Ingresa un monto mayor que cero con hasta dos decimales.')
+      return
+    }
+    setErrorMonto('')
+    solicitud.mutate(dolaresDeCentavos(centavos))
+  }
+
+  return <Dialog open onOpenChange={abierto => { if (!abierto && !solicitud.isPending) alCerrar() }}>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      <DialogHeader>
+        <DialogTitle>Solicitar cambio de límite</DialogTitle>
+        <DialogDescription>{agencia} · {caja.codigoCaja ? `Caja ${caja.codigoCaja}` : 'Caja seleccionada'}</DialogDescription>
+      </DialogHeader>
+      <form className="grid gap-4" onSubmit={enviar}>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div><dt className="text-sm text-muted-foreground">Límite máximo vigente</dt><dd className="font-semibold">{caja.limiteEfectivoCaja == null ? 'Sin límite configurado' : formatearMonto(caja.limiteEfectivoCaja)}</dd></div>
+          {caja.montoMinimoApertura != null && <div><dt className="text-sm text-muted-foreground">Dotación mínima de apertura</dt><dd className="font-semibold">{formatearMonto(caja.montoMinimoApertura)}</dd></div>}
+        </dl>
+        <div className="grid gap-2">
+          <Label htmlFor="nuevo-limite">Nuevo límite solicitado (USD)</Label>
+          <MontoInput id="nuevo-limite" value={monto} disabled={solicitud.isPending || pendiente} aria-invalid={!!errorMonto} aria-describedby={errorMonto ? 'error-nuevo-limite' : undefined}
+            onChange={valor => { setMonto(valor); setErrorMonto(''); solicitud.reset() }} />
+          {errorMonto && <p id="error-nuevo-limite" className="text-sm text-destructive">{errorMonto}</p>}
+        </div>
+        <Aviso>La solicitud debe ser aprobada por otra persona</Aviso>
+        {pendiente ? <Aviso tono="error">Ya hay una solicitud pendiente para esta caja.<Button asChild variant="outline" size="sm" className="w-fit"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button></Aviso>
+          : error && <ErrorApi error={error} mensaje={textoError} />}
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={solicitud.isPending} onClick={alCerrar}>Volver</Button>
+          <Button type="submit" disabled={solicitud.isPending || pendiente}>{solicitud.isPending ? 'Enviando…' : 'Enviar a aprobación'}</Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  </Dialog>
+}

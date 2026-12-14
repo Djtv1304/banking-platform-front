@@ -1,4 +1,4 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, ArrowDownToLine, ArrowUpFromLine, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -88,14 +88,27 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Caja',
     items: [
+      { to: '/caja/cajas-fisicas', label: 'Cajas físicas', Icon: Banknote, roles: CAJA_ROLES.cajasFisicas },
+      { to: '/caja/jornadas', label: 'Jornadas de caja', Icon: CalendarDays, roles: CAJA_ROLES.jornadas },
       // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
       { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
       { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
       { to: '/caja/cierres', label: 'Cierres por confirmar', Icon: ClipboardCheck, roles: CAJA_ROLES.confirmarCierre },
       { to: '/caja/fin-de-dia', label: 'Fin de día', Icon: CalendarCheck, roles: CAJA_ROLES.finDeDia },
-      { to: '/transacciones', label: 'Transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES },
       // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
       { to: '/caja/tipos-movimiento', label: 'Tipos de movimiento', Icon: ListTree, roles: CATALOGOS_ROLES.consultar },
+    ],
+  },
+  {
+    title: 'Transacciones',
+    items: [{ to: '/transacciones', label: 'Consultar transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES }],
+  },
+  {
+    // E7-14 y E7-15: solo con capacidades tib- de WorkOS (ningún rol las tiene por defecto)
+    title: 'Interbancarias',
+    items: [
+      { to: '/interbancarias/enviadas', label: 'Enviadas', Icon: ArrowUpFromLine, permiso: PERMISOS.interbancariasEnviadasConsultar },
+      { to: '/interbancarias/recibidas', label: 'Recibidas', Icon: ArrowDownToLine, permiso: PERMISOS.interbancariasRecibidasConsultar },
     ],
   },
   {
@@ -144,6 +157,13 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         Icon: Scale,
         profiles: ROUTE_ACCESS.cuentasContables,
         roles: CONTABILIDAD_ROLES.libros,
+      },
+      {
+        to: '/contabilidad/tipos-conceptos',
+        label: 'Tipos y conceptos',
+        Icon: Tags,
+        profiles: ROUTE_ACCESS.cuentasContables,
+        roles: PLANTILLAS_ROLES.consultar,
       },
       {
         to: '/contabilidad/plantillas',

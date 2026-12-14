@@ -1,0 +1,37 @@
+import type { CertificadosVentanilla } from '@/features/caja/api/certificados.contract'
+import { formatearMonto } from '@/features/caja/lib/formato'
+import type { Cuenta } from '@/features/cuenta'
+
+export const esDeCertificados = ({ tipoCuenta }: Pick<Cuenta, 'tipoCuenta'>) => tipoCuenta === 'CERTIFICADO_APORTACION'
+
+export interface LimitesAporte {
+  /** Solo en el primer aporte */
+  minimo: number | null
+  maximo: number
+}
+
+export const limitesAporte = ({ estado, minimoPrimerAporte, montoAdicionalPermitido }: CertificadosVentanilla): LimitesAporte => ({
+  minimo: estado === 'PendienteDeposito' && minimoPrimerAporte > 0 ? minimoPrimerAporte : null,
+  maximo: montoAdicionalPermitido ?? 0,
+})
+
+/** Por qué la cuenta no puede recibir un aporte ahora; `null` si puede */
+export function impedimentoAporte(certificados: CertificadosVentanilla): string | null {
+  if (certificados.redencionPorPagar) return 'Esta cuenta tiene una redención por pagar y no recibe aportes.'
+  if (certificados.montoAdicionalPermitido === null) {
+    return 'No se puede calcular el tope de aportes: falta el capital social al cierre. Avisa a contabilidad.'
+  }
+  const { minimo, maximo } = limitesAporte(certificados)
+  if (maximo === 0) return 'Esta cuenta no admite más aportes.'
+  if (minimo !== null && minimo > maximo) {
+    return `El primer aporte exige ${formatearMonto(minimo)} y la cuenta solo admite ${formatearMonto(maximo)}.`
+  }
+  return null
+}
+
+/** Error del monto frente al tope y al mínimo, comparado en centavos */
+export function errorMontoAporte(montoCentavos: number, { minimo, maximo }: LimitesAporte): string | null {
+  if (montoCentavos > Math.round(maximo * 100)) return `El aporte supera el tope. Puedes recibir hasta ${formatearMonto(maximo)}.`
+  if (minimo !== null && montoCentavos < Math.round(minimo * 100)) return `El primer aporte es de al menos ${formatearMonto(minimo)}.`
+  return null
+}
