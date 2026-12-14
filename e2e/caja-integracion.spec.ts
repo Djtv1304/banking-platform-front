@@ -1,5 +1,6 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import path from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+
+import { captura, prepararVista, VISTAS } from './vistas-capturas'
 
 const agencias = [
   { idAgencia: '001', codigo: 'Quito Centro', nombre: 'Quito Centro', estado: 'A', principal: true },
@@ -293,51 +294,40 @@ test('permite consultar el comprobante en pantalla sin ofrecer impresión a un c
   expect(escenario.impresiones()).toBe(0)
 })
 
-async function captura(page: Page, info: TestInfo, nombre: string) {
-  const archivo = path.join(info.config.rootDir, '..', 'test-results', 'caja-capturas', `${nombre}.png`)
-  await page.screenshot({ path: archivo, animations: 'disabled', fullPage: true })
-}
-
-for (const [serie, tema, width, height] of [
-  ['escritorio-claro', 'light', 1440, 1000],
-  ['escritorio-oscuro', 'dark', 1440, 1000],
-  ['movil-claro', 'light', 390, 844],
-  ['movil-oscuro', 'dark', 390, 844],
-] as const) {
+for (const [serie, tema, width, height] of VISTAS) {
   test(`revisión visual en ${serie}`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height })
-    await page.addInitScript(tema => localStorage.setItem('enquocoop-theme', JSON.stringify({ state: { theme: tema }, version: 0 })), tema)
+    await prepararVista(page, tema, width, height)
     await preparar(page)
     await page.goto('/caja/cajas-fisicas')
     await expect(page.getByRole('cell', { name: 'VEN-01' })).toBeVisible()
     if (tema === 'dark') await expect(page.locator('html')).toHaveClass(/dark/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    await captura(page, info, `cajas-${serie}`)
+    await captura(page, info, 'caja-capturas', `cajas-${serie}`)
     await abrirLimite(page)
     await expect(page.getByRole('dialog')).toBeVisible()
-    await captura(page, info, `limite-${serie}`)
+    await captura(page, info, 'caja-capturas', `limite-${serie}`)
     await page.getByRole('button', { name: 'Volver', exact: true }).click()
-    await captura(page, info, `detalle-${serie}`)
+    await captura(page, info, 'caja-capturas', `detalle-${serie}`)
     await page.goto('/caja/jornadas')
     await expect(page.getByRole('cell', { name: '55', exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    await captura(page, info, `jornadas-${serie}`)
+    await captura(page, info, 'caja-capturas', `jornadas-${serie}`)
     await abrirCancelacion(page)
     await expect(page.getByRole('dialog')).toBeVisible()
-    await captura(page, info, `d10-${serie}`)
+    await captura(page, info, 'caja-capturas', `d10-${serie}`)
     await page.getByRole('dialog').getByRole('button', { name: 'Volver', exact: true }).click()
     await page.getByRole('button', { name: 'Programar valor', exact: true }).click()
     await expect(page.getByRole('dialog').getByText(avisoAprobacion, { exact: true })).toBeVisible()
-    await captura(page, info, `d10-programar-${serie}`)
+    await captura(page, info, 'caja-capturas', `d10-programar-${serie}`)
     await page.getByRole('dialog').getByRole('button', { name: 'Volver', exact: true }).click()
     await page.getByRole('button', { name: 'Cancelar programación' }).click()
     await page.getByRole('button', { name: 'Enviar cancelación a aprobación' }).click()
     await expect(page.getByRole('cell', { name: 'Cancelado', exact: true })).toBeVisible()
-    await captura(page, info, `aprobacion-${serie}`)
+    await captura(page, info, 'caja-capturas', `aprobacion-${serie}`)
     await page.unroute('**/api/v1/**')
     await preparar(page, { sensible: false })
     await abrirCancelacion(page)
     await expect(page.getByRole('button', { name: 'Confirmar cancelación' })).toBeVisible()
-    await captura(page, info, `d10-directa-${serie}`)
+    await captura(page, info, 'caja-capturas', `d10-directa-${serie}`)
   })
 }
