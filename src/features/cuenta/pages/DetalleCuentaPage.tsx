@@ -199,6 +199,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
               puedeConsultarTarjetas={puedeConsultarTarjetas}
               puedeRetirar={puedeRetirar}
               verRetenciones={puedeRetener ? () => setPestana('retenciones') : undefined}
+              verIntereses={verIntereses ? () => setPestana('intereses') : undefined}
             />
           </Tabs.Content>
         )}
