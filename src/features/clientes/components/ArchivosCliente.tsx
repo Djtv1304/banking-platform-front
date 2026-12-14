@@ -17,7 +17,9 @@ const fecha = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium' })
 
 function mensaje(error: unknown) {
   if (!(error instanceof ApiError)) return 'Ocurrió un error con los archivos. Inténtalo nuevamente.'
-  if (error.status === 503 && error.code === 'http_503') return 'No se pudo abrir el archivo en este momento. Inténtalo más tarde.'
+  if (error.status === 503 && ['http_503', 'ALMACENAMIENTO_NO_DISPONIBLE'].includes(error.code)) {
+    return 'No se pudo abrir el archivo en este momento. Inténtalo más tarde.'
+  }
   if (error.status === 409 && error.code === 'http_409') return 'El archivo no está disponible para consulta.'
   if (error.status === 403 && error.code === 'http_403') return 'No tienes permiso para abrir este archivo.'
   return error.message
