@@ -67,6 +67,13 @@ describe('TransaccionesPage', () => {
     expect(html).toContain('<option value="Redencion_Certificado">Pago de redención de certificados</option>')
   })
 
+  it('se puede filtrar por desembolsos de crédito, pagos de intereses y cobros de comisión', () => {
+    const html = pintar()
+    expect(html).toContain('<option value="Desembolso_Credito">Desembolso de crédito</option>')
+    expect(html).toContain('<option value="Pago_Interes">Pago de intereses</option>')
+    expect(html).toContain('<option value="Cobro_Comision">Cobro de comisión</option>')
+  })
+
   it('el supervisor ve su agencia, sin elegir otra, y la consulta no la envía', () => {
     const html = pintar()
     expect(html).toContain('Agencia 001 · Matriz')
