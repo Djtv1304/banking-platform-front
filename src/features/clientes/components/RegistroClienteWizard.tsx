@@ -14,6 +14,7 @@ import { registrarCliente, reincorporarCliente, errorRegistro, type ClienteRegis
 import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
 import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
+import { clasesAltaTemporal, iniciarAltaTemporal, subirAdjuntoAlta } from '@/features/clientes/api/archivos'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
 import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/components/ContactoTutor'
@@ -81,6 +82,30 @@ export function RegistroClienteWizard({
   const [tutor, setTutor] = useState(TUTOR_VACIO)
   const [revisionCorreo, setRevisionCorreo] = useState<string>()
   const [errorTutor, setErrorTutor] = useState('')
+  const [mostrarAdjuntos, setMostrarAdjuntos] = useState(false)
+  const [tramite, setTramite] = useState<string>()
+  const [adjuntos, setAdjuntos] = useState<{ id: string; nombre: string }[]>([])
+  const [claseAdjunto, setClaseAdjunto] = useState('')
+  const [archivoAdjunto, setArchivoAdjunto] = useState<File>()
+  const catalogoAdjuntos = useQuery({
+    queryKey: ['clientes', 'clases-alta-temporal'],
+    queryFn: ({ signal }) => clasesAltaTemporal(signal),
+    enabled: mostrarAdjuntos,
+    retry: false,
+  })
+  const cargaAdjunto = useMutation({
+    mutationFn: async ({ archivo, clase }: { archivo: File; clase: string }) => {
+      const idTramite = tramite ?? await iniciarAltaTemporal()
+      setTramite(idTramite)
+      const id = await subirAdjuntoAlta(idTramite, archivo, clase)
+      return { id, nombre: archivo.name }
+    },
+    retry: false,
+    onSuccess: (adjunto) => {
+      setAdjuntos((actual) => [...actual, adjunto])
+      setArchivoAdjunto(undefined)
+    },
+  })
 
   const consultaDocumento = useMutation({ mutationFn: comprobarDocumento, retry: false })
   const [modoReincorporacion, setModoReincorporacion] = useState(false)
@@ -89,7 +114,9 @@ export function RegistroClienteWizard({
 
   const cache = useQueryClient()
   const guardado = useMutation({
-    mutationFn: registrarCliente,
+    mutationFn: (solicitud: RegistroClienteData) => registrarCliente(
+      solicitud, tramite && adjuntos.length > 0 ? { tramite, adjuntos: adjuntos.map((a) => a.id) } : undefined,
+    ),
     retry: false,
     onSuccess: async (cliente) => {
       cache.setQueryData(['clientes', 'detalle', cliente.idCliente], cliente)
@@ -171,6 +198,12 @@ export function RegistroClienteWizard({
   }
 
   const verificarDocumento = async (documento: Parameters<typeof comprobarDocumento>[0]) => {
+    if (cargaAdjunto.isPending) return
+    setTramite(undefined)
+    setAdjuntos([])
+    setArchivoAdjunto(undefined)
+    setMostrarAdjuntos(false)
+    cargaAdjunto.reset()
     setTutor(TUTOR_VACIO)
     setRevisionCorreo(undefined)
     datosForm.setValue('usaCorreoTutor', false)
@@ -195,7 +228,7 @@ export function RegistroClienteWizard({
 
   /** true si el alta (o la solicitud de reincorporación) quedó registrada */
   const registrar = async (actividad: ActividadData, riesgo?: RiesgoCreate, empresa?: AltaEmpresa): Promise<boolean> => {
-    if (guardado.isPending || reincorporacion.isPending) return false
+    if (guardado.isPending || reincorporacion.isPending || cargaAdjunto.isPending) return false
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
     if (!(await datosForm.trigger())) { irA(1); return false }
     if (!validarTutor()) { irA(1); return false }
@@ -366,6 +399,40 @@ export function RegistroClienteWizard({
         {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
           submitLabel={tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
           onSubmit={async () => irA(PASO_ANTECEDENTES)} />}
+        {paso === PASO_ANTECEDENTES && !modoReincorporacion && (
+          <section className="flex flex-col gap-3" aria-label={t('Documentos de respaldo')}>
+            <Button type="button" variant="outline" onClick={() => setMostrarAdjuntos(true)} disabled={mostrarAdjuntos}>
+              {t('Adjuntar documentos al alta')}
+            </Button>
+            {mostrarAdjuntos && (
+              <>
+                {catalogoAdjuntos.isPending && <p role="status">{t('Cargando clases de documento…')}</p>}
+                {catalogoAdjuntos.isError && <p role="alert">{localize(errorRegistro(catalogoAdjuntos.error))}</p>}
+                {catalogoAdjuntos.data && (
+                  <>
+                    <label className="flex flex-col gap-1">
+                      {t('Clase de documento')}
+                      <select value={claseAdjunto} onChange={(event) => setClaseAdjunto(event.target.value)}>
+                        <option value="">{t('Selecciona una clase')}</option>
+                        {catalogoAdjuntos.data.clases.map((c) => <option key={c.codigo} value={c.codigo}>{c.nombre}</option>)}
+                      </select>
+                    </label>
+                    <label className="flex flex-col gap-1">
+                      {t('Archivo de respaldo')}
+                      <input type="file" key={adjuntos.length} accept="application/pdf,image/jpeg,image/png" onChange={(event) => setArchivoAdjunto(event.target.files?.[0])} />
+                    </label>
+                    <Button type="button" variant="outline" disabled={!archivoAdjunto || !claseAdjunto || cargaAdjunto.isPending || guardado.isPending || adjuntos.length >= 32}
+                      onClick={() => { if (archivoAdjunto) cargaAdjunto.mutate({ archivo: archivoAdjunto, clase: claseAdjunto }) }}>
+                      {t(cargaAdjunto.isPending ? 'Analizando archivo…' : 'Cargar respaldo')}
+                    </Button>
+                    {cargaAdjunto.isError && <p role="alert">{localize(errorRegistro(cargaAdjunto.error))}</p>}
+                    {adjuntos.length > 0 && <ul aria-label={t('Respaldos cargados')}>{adjuntos.map((a) => <li key={a.id}>{a.nombre}</li>)}</ul>}
+                  </>
+                )}
+              </>
+            )}
+          </section>
+        )}
         {tipoCliente === 'JURIDICO' && !modoReincorporacion && (
           <div hidden={paso !== PASO_ANTECEDENTES}>
             <ConsentimientoEmpresa volver={() => irA(3)} guardar={async empresa => {
