@@ -7,6 +7,7 @@ import { Tabs } from 'radix-ui'
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
 import { Button, ErrorApi } from '@/shared/ui'
+import { PestanaHistorial } from '@/features/auditoria'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { agregarAutorizado, anularApertura, consultarEventosCuenta, finalizarAutorizado, type RolAutorizado } from '@/features/cuenta/api/apertura.api'
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
@@ -183,7 +184,10 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
             <Tabs.Content value="autorizados">
               <AutorizadosCuenta idCuenta={cuenta.idCuenta} editable={puedeAbrir && !['Anulada', 'CERRADA'].includes(cuenta.estado)} />
             </Tabs.Content>
-            <Tabs.Content value="historial"><HistorialCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
+            <Tabs.Content value="historial" className="flex flex-col gap-4">
+              <HistorialCuenta idCuenta={cuenta.idCuenta} />
+              <PestanaHistorial tipo="Cuentas.Cuenta" id={cuenta.idCuenta} />
+            </Tabs.Content>
           </>
         )}
       </Tabs.Root>

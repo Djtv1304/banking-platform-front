@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
+import { PestanaHistorial } from '@/features/auditoria'
 import type { TransaccionDetalle } from '@/features/transacciones/api/transacciones.contract'
 import type { ResultadoReverso } from '@/features/transacciones/api/transacciones.api'
 import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
@@ -89,6 +90,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         {aviso && <Aviso tono="info">{aviso.texto}</Aviso>}
         {trx && contenido(trx)}
         {trx && <SeccionesDetalle trx={trx} verCuenta={verCuenta} verAsiento={verAsiento} verAprobacion={verAprobacion} onAbrir={onAbrir} />}
+        {trx && <PestanaHistorial key={`historial-${trx.idTransaccion}`} tipo="Transacciones.Transaccion" id={trx.idTransaccion} />}
         {trx && puedeReversar && !solicitada && admiteReverso(trx) && (
           <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)} />
         )}
