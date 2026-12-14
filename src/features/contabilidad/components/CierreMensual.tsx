@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight, Lock } from 'lucide-react'
 import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
+import { SeguroDepositos } from '@/features/contabilidad/components/SeguroDepositos'
 import { VerificacionesCierre } from '@/features/contabilidad/components/VerificacionesCierre'
 import { useCierreMensual, useSolicitarCierreMensual } from '@/features/contabilidad/hooks/useCierreMensual'
 import { tieneRolCierre } from '@/features/contabilidad/lib/cierre-diario'
@@ -48,6 +49,7 @@ function Meses({ fechaContable, puedeSolicitar }: { fechaContable: string; puede
       </div>
       {/* Con `key`, el error de un mes no se queda a la vista en otro */}
       <CierreDelMes key={`${mes.anio}-${mes.mes}`} mes={mes} puedeSolicitar={puedeSolicitar} />
+      <SeguroDepositos mes={mes} />
     </section>
   )
 }

@@ -28,6 +28,9 @@ vi.mock('@/features/contabilidad/hooks/useCierreMensual', () => ({
   useSolicitarCierreMensual: () => ({ mutate: vi.fn(), isPending: false, ...estado.solicitud }),
 }))
 
+/* Tiene sus propias pruebas */
+vi.mock('@/features/contabilidad/components/SeguroDepositos', () => ({ SeguroDepositos: () => null }))
+
 vi.mock('@/shared/ui', () => ({
   Aviso: ({ tono = 'info', children }: { tono?: string; children: ReactNode }) => <div data-tono={tono}>{children}</div>,
   AvisoRequiereAprobacion: ({ idSolicitud }: { idSolicitud: number }) => <p>Solicitud #{idSolicitud}</p>,
