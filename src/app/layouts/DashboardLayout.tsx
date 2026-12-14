@@ -29,7 +29,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/shared/ui'
-import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LanguageSubmenu } from '@/shared/ui/language-menu'
 
@@ -217,12 +218,24 @@ export function DashboardLayout() {
 function useAgenciaLabel() {
   const t = useTranslate()
   const idAgencia = useAuthStore((state) => state.user?.idAgencia ?? null)
+  const nombreAgencia = useAuthStore((state) => state.user?.nombreAgencia)
   const { data: agencias } = useAgencias()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   if (contexto.data?.alcanceGlobal || (contexto.data?.accesoTodasAgencias && contexto.data.agenciasPermitidas.length > 1)) return t('Acceso a todas las agencias')
   if (!idAgencia) return t('Sin agencia asignada')
   const agencia = agencias?.find((item) => item.idAgencia === idAgencia)
-  return t('Agencia {v1}', { v1: agencia?.nombre ?? idAgencia })
+  return t('Agencia {v1}', { v1: agencia?.nombre ?? nombreAgencia ?? idAgencia })
+}
+
+function UltimoIngreso() {
+  const t = useTranslate()
+  const language = useLanguage()
+  const ultimaConexion = useAuthStore((state) => state.user?.ultimaConexion)
+  if (!ultimaConexion) return null
+  const fecha = new Intl.DateTimeFormat(LOCALES[language], {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil',
+  }).format(new Date(ultimaConexion))
+  return <span className="truncate text-xs text-muted-foreground">{t('Último ingreso')} · {fecha}</span>
 }
 
 /** Usuario, rol, agencia e institución en el encabezado (desde `md`; en móvil se ven en el menú de usuario) */
@@ -239,6 +252,7 @@ function HeaderUser() {
       <span className="max-w-full truncate text-xs text-muted-foreground">
         {formatRoles(user.roles).split(', ').map(localize).join(', ')} · {agencia} · {nombre}
       </span>
+      <UltimoIngreso />
     </div>
   )
 }
@@ -270,6 +284,7 @@ function UserMenu() {
           <span className="truncate text-xs text-muted-foreground">
             {agencia} · {nombre}
           </span>
+          <UltimoIngreso />
           {user && user.roles.length > 0 ? (
             <span className="mt-1.5 flex flex-wrap gap-1">
               {user.roles.map((role) => (

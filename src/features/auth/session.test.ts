@@ -14,13 +14,19 @@ vi.mock('@/shared/api', async (importOriginal) => ({
 import { ApiError as Error401 } from '@/shared/api'
 import { registerAuthHandlers } from '@/features/auth/session'
 import { useAuthStore } from '@/features/auth/store/auth.store'
-import type { MeResponse } from '@/features/auth/api/auth.contract'
+import { meResponseSchema, type MeResponse } from '@/features/auth/api/auth.contract'
 
 const perfil: MeResponse = {
   idUsuario: 'user_demo', nombre: 'Operador demo', email: 'operador@example.invalid',
   idOrganizacion: 'org_demo', roles: ['ADMIN'], permisos: [], idAgencia: '001',
 }
 const no401 = (code: string) => new Error401('Sesión terminada', 401, code)
+
+it('lee nombre de agencia y fecha UTC del ingreso anterior con despliegues compatibles', () => {
+  expect(meResponseSchema.parse(perfil)).toEqual(perfil)
+  const actualizado = { ...perfil, nombreAgencia: 'Matriz', ultimaConexion: '2026-12-11T17:00:00Z' }
+  expect(meResponseSchema.parse(actualizado)).toEqual(actualizado)
+})
 
 describe('registerAuthHandlers', () => {
   const queryClient = { clear: vi.fn() }

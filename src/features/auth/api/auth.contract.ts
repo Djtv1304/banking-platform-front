@@ -57,6 +57,8 @@ export const meResponseSchema = z.object({
   roles: z.array(z.string()),
   permisos: z.array(z.string()),
   idAgencia: z.string().nullable(),
+  nombreAgencia: z.string().nullable().optional(),
+  ultimaConexion: z.iso.datetime().nullable().optional(),
   accesosSecciones: z.object({
     version: z.string().regex(/^[a-f0-9]{64}$/),
     habilitadas: z.array(z.string()),
