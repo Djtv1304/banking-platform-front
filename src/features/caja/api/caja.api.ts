@@ -104,8 +104,32 @@ export async function registrarSeriesDeposito(idTransaccion: number, series: Ser
 
 /** CAJ-01 · Ventanillas activas de la agencia del cajero (el backend aplica el alcance de agencia) */
 export async function listarCajasFisicas(signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cajasFisicas, { params: { activa: 'true' }, signal })
+  return consultarCajasFisicas({ activa: true }, signal)
+}
+
+export async function consultarCajasFisicas(params: { activa?: boolean; idAgencia?: string }, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cajasFisicas, { params, signal })
   return validar(cajaFisicaSchema.array(), data, status)
+}
+
+export async function solicitarLimiteEfectivo(id: number, limiteEfectivoCaja: number) {
+  const { data, status } = await apiClient.put<unknown>(CAJA_ENDPOINTS.limiteEfectivo(id), { limiteEfectivoCaja })
+  if (status !== 202) throw new ApiError('No pudimos confirmar la solicitud. Consulta Aprobaciones antes de repetir.', status, SIN_CONFIRMAR)
+  return validar(aceptadaSchema, data, status, SIN_CONFIRMAR)
+}
+
+export interface FiltrosJornadas {
+  idAgencia?: string
+  estado?: string
+  desde?: string
+  hasta?: string
+  page: number
+  pageSize: number
+}
+
+export async function consultarJornadas(params: FiltrosJornadas, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.jornadas, { params, signal })
+  return validar(paginaJornadasSchema, data, status)
 }
 
 /** CAJ-04 · Jornada abierta del cajero; `null` si no tiene (404 SIN_JORNADA_ABIERTA) */

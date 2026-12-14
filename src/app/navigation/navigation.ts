@@ -88,6 +88,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Caja',
     items: [
+      { to: '/caja/cajas-fisicas', label: 'Cajas físicas', Icon: Banknote, roles: CAJA_ROLES.cajasFisicas },
+      { to: '/caja/jornadas', label: 'Jornadas de caja', Icon: CalendarDays, roles: CAJA_ROLES.jornadas },
       // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
       { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
       { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },

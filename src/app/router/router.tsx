@@ -21,7 +21,7 @@ import {
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
 import { TRANSACCIONES_ROLES, TransaccionesPage } from '@/features/transacciones'
-import { CAJA_ROLES, CierresPorConfirmarPage, DepositoPage, DotacionesPorConfirmarPage, FinDeDiaPage, RetiroPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CajasFisicasPage, CierresPorConfirmarPage, DepositoPage, DetalleCajaFisicaPage, DotacionesPorConfirmarPage, FinDeDiaPage, JornadasCajaPage, RetiroPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -282,6 +282,17 @@ export const router = createBrowserRouter([
               { path: '/caja/depositos', element: <DepositoPage /> },
               { path: '/caja/retiros', element: <RetiroPage /> },
             ],
+          },
+          {
+            element: <RequireRoles allowed={CAJA_ROLES.cajasFisicas} />,
+            children: [
+              { path: '/caja/cajas-fisicas', element: <CajasFisicasPage /> },
+              { path: '/caja/cajas-fisicas/:idCajaFisica', element: <DetalleCajaFisicaPage /> },
+            ],
+          },
+          {
+            element: <RequireRoles allowed={CAJA_ROLES.jornadas} />,
+            children: [{ path: '/caja/jornadas', element: <JornadasCajaPage /> }],
           },
           {
             // E7-02 · El supervisor confirma o rechaza las dotaciones que piden los cajeros
