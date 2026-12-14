@@ -21,6 +21,12 @@ export interface FiltrosAsientos {
   origen: string
   idAgencia: string
   estado: string
+  /** Asientos con al menos una línea en esa cuenta */
+  idCuentaContable?: number
+  /** Número completo */
+  numeroAsiento?: string
+  montoMin?: number
+  montoMax?: number
 }
 
 /** Abre con el mes en curso, como el libro mayor, y sin más filtros */
@@ -54,6 +60,10 @@ export function armarParametrosAsientos(filtros: FiltrosAsientos, page: number, 
   if (filtros.origen) params.origen = filtros.origen
   if (filtros.idAgencia) params.idAgencia = filtros.idAgencia
   if (filtros.estado) params.estado = filtros.estado
+  if (filtros.idCuentaContable !== undefined) params.idCuentaContable = String(filtros.idCuentaContable)
+  if (filtros.numeroAsiento) params.numeroAsiento = filtros.numeroAsiento
+  if (filtros.montoMin !== undefined) params.montoMin = filtros.montoMin.toFixed(2)
+  if (filtros.montoMax !== undefined) params.montoMax = filtros.montoMax.toFixed(2)
   if (orden.campo !== ORDEN_ASIENTOS_INICIAL.campo || orden.direccion !== ORDEN_ASIENTOS_INICIAL.direccion) {
     params.sort = `${orden.campo},${orden.direccion}`
   }
@@ -194,6 +204,7 @@ export const MENSAJE_ASIENTOS_NO_DISPONIBLE = 'La consulta de asientos todavía 
 const MENSAJES: Record<string, string> = {
   ...MENSAJES_RANGO,
   FECHA_INVALIDA: 'La fecha no es válida. Revisa el día, el mes y el año.',
+  RANGO_MONTO_INVALIDO: 'El monto máximo no puede ser menor que el mínimo.',
   ORDEN_INVALIDO: 'No se puede ordenar por esa columna.',
   PARAMETRO_INVALIDO: 'Uno de los filtros no es válido. Revísalos e inténtalo de nuevo.',
   ASIENTO_NO_ENCONTRADO: 'El asiento ya no existe. Vuelve a consultar la lista.',

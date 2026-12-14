@@ -57,6 +57,11 @@ describe('armarParametrosAsientos', () => {
     })
   })
 
+  it('manda la cuenta, el número y los montos, también un mínimo de cero', () => {
+    const params = armarParametrosAsientos({ ...INICIALES, idCuentaContable: 42, numeroAsiento: '20261214-001-000003', montoMin: 0, montoMax: 1234.5 }, 1, ORDEN_ASIENTOS_INICIAL)
+    expect(params).toEqual({ ...RANGO, page: '1', pageSize: '20', idCuentaContable: '42', numeroAsiento: '20261214-001-000003', montoMin: '0.00', montoMax: '1234.50' })
+  })
+
   it('la fecha ascendente sí se manda: ya no es el orden de partida', () => {
     expect(armarParametrosAsientos(INICIALES, 1, { campo: 'fechaAsiento', direccion: 'asc' }).sort).toBe('fechaAsiento,asc')
   })
@@ -217,6 +222,7 @@ describe('mensajeErrorAsientos', () => {
     expect(mensajeErrorAsientos(new ApiError('x', 400, 'FECHA_INVALIDA'))).toMatch(/fecha/)
     expect(mensajeErrorAsientos(new ApiError('x', 400, 'RANGO_REQUERIDO'))).toBe('Indica la fecha inicial y la final.')
     expect(mensajeErrorAsientos(new ApiError('x', 400, 'RANGO_EXCEDIDO'))).toMatch(/demasiado largo/)
+    expect(mensajeErrorAsientos(new ApiError('x', 400, 'RANGO_MONTO_INVALIDO'))).toMatch(/monto máximo/)
     expect(mensajeErrorAsientos(new ApiError('x', 404, 'ASIENTO_NO_ENCONTRADO'))).toMatch(/ya no existe/)
     expect(mensajeErrorAsientos(new ApiError('x', 403, 'PERMISO_DENEGADO'))).toMatch(/no tiene acceso/)
   })

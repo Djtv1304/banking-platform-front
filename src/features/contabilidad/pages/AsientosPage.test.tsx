@@ -29,6 +29,7 @@ const estado = vi.hoisted(() => ({
   asientos: {} as Record<string, unknown>,
   contexto: { idAgencia: "001", alcanceGlobal: false, accesoTodasAgencias: false },
   puedeRegistrar: false,
+  plan: { data: [{ idCuentaContable: 42, codigoCuenta: '110105', nombreCuenta: 'Efectivo', esImputable: true }], isError: false } as Record<string, unknown>,
   params: {} as Record<string, string>,
 }))
 
@@ -41,6 +42,7 @@ vi.mock('@/features/auth', () => ({
 vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: estado.contexto }) }))
 
 vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: (params: Record<string, string>) => { estado.params = params; return estado.asientos }, useAsiento: () => ({ isPending: true }) }))
+vi.mock('@/features/contabilidad/hooks/usePlanCuentas', () => ({ usePlanCuentas: () => estado.plan }))
 vi.mock('@/features/catalogos', () => ({
   useAgencias: () => ({
     data: [{ idAgencia: '001', codigo: '001', nombre: 'Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A' }],
@@ -54,6 +56,7 @@ vi.mock('@/shared/ui', async () => ({
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
   Input: (props: ComponentProps<'input'>) => <input {...props} />,
+  MontoInput: (await import('@/shared/ui/monto-input')).MontoInput,
   Label: ({ children }: ComponentProps<'label'>) => <label>{children}</label>,
   Aviso: ({ children }: ComponentProps<'div'>) => <div>{children}</div>,
   Cargando: ({ texto }: { texto: string }) => <div>{texto}</div>,
@@ -71,7 +74,7 @@ const pagina = (items: Asiento[], total = items.length) => ({
   isPending: false,
   isError: false,
   isFetching: false,
-  data: { items, page: 1, pageSize: 20, total },
+  data: { items, page: 1, pageSize: 20, total, totalDebitoPeriodo: 3751.5, totalCreditoPeriodo: 3751.5 },
 })
 
 beforeEach(() => {
@@ -108,6 +111,27 @@ describe('AsientosPage', () => {
     // Solo el asiento de reverso (id 3) se marca; el reversado (id 2) no
     expect(salida.match(/Reverso de otro asiento/g)).toHaveLength(1)
     expect(salida).toContain('Página 1 de 1 · 4 asientos')
+  })
+
+  it('muestra los totales de todo el periodo y qué asientos cuentan', () => {
+    const salida = html()
+    expect(salida).toContain('3.751,50')
+    expect(salida).toContain('Sin los asientos anulados; incluye borradores y pendientes de aprobación.')
+  })
+
+  it('ofrece filtrar por cuenta, número y monto', () => {
+    const salida = html()
+    expect(salida).toContain('value="110105 · Efectivo"')
+    for (const id of ['cuenta-asiento', 'numero-asiento', 'monto-min-asiento', 'monto-max-asiento']) expect(salida).toContain(`id="${id}"`)
+  })
+
+  it('sin el plan de cuentas solo se desactiva ese filtro', () => {
+    const plan = estado.plan
+    estado.plan = { data: undefined, isError: true }
+    const salida = html()
+    estado.plan = plan
+    expect(salida).toContain('No pudimos cargar el plan de cuentas.')
+    expect(salida).toContain('AS-000001')
   })
 
   it('cada número de asiento abre su detalle', () => {

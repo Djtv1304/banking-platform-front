@@ -1,9 +1,9 @@
-import { useId, useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 
-import { Button, Input } from '@/shared/ui'
+import { Button } from '@/shared/ui'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { MAYOR_RANGO_MAX_DIAS } from '@/features/contabilidad/api/libros.contract'
-import { CampoLibro, campoLibroClassName, RangoFechasLibro, SelectAgenciaLibro, type Rango } from '@/features/contabilidad/components/CamposLibros'
+import { CuentaLibro, RangoFechasLibro, SelectAgenciaLibro, type Rango } from '@/features/contabilidad/components/CamposLibros'
 import { cuentaDeTexto, indiceDeCuentas, opcionCuenta } from '@/features/contabilidad/lib/grilla-asiento'
 import { agenciaDeLibro, rangoMesActual, validarRango, type AgenciaLibroProps, type ErroresRango } from '@/features/contabilidad/lib/libros'
 
@@ -38,13 +38,11 @@ export function FiltrosMayor({
   ...agencia
 }: FiltrosMayorProps) {
   const indice = useMemo(() => indiceDeCuentas(plan), [plan])
-  const opciones = useMemo(() => [...plan].sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta)), [plan])
   const inicial = cuentaInicial ? indice.get(cuentaInicial) : undefined
   const [cuenta, setCuenta] = useState(inicial ? opcionCuenta(inicial) : cuentaInicial ?? '')
   const [rango, setRango] = useState(() => rangoInicial ?? rangoMesActual())
   const [idAgencia, setIdAgencia] = useState('')
   const [errores, setErrores] = useState<Errores>({})
-  const listaId = useId()
 
   const agenciaElegida = agenciaDeLibro(idAgencia, agencia)
 
@@ -62,27 +60,17 @@ export function FiltrosMayor({
 
   return (
     <form onSubmit={enviar} noValidate aria-label="Consulta del libro mayor" className="flex flex-col gap-5">
-      <datalist id={listaId}>
-        {opciones.map(c => (
-          <option key={c.idCuentaContable} value={opcionCuenta(c)} />
-        ))}
-      </datalist>
-
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2 lg:col-span-4">
-          <CampoLibro id="cuenta-mayor" label="Cuenta" error={errores.cuenta} ayuda="Si es de grupo, el mayor incluye todas sus subcuentas.">
-            <Input
-              id="cuenta-mayor"
-              list={listaId}
-              value={cuenta}
-              onChange={evento => setCuenta(evento.target.value)}
-              placeholder="Código o nombre, por ejemplo 110105"
-              autoComplete="off"
-              aria-invalid={!!errores.cuenta}
-              aria-describedby={errores.cuenta ? 'cuenta-mayor-error' : undefined}
-              className={campoLibroClassName}
-            />
-          </CampoLibro>
+          <CuentaLibro
+            id="cuenta-mayor"
+            label="Cuenta"
+            plan={plan}
+            valor={cuenta}
+            onCambiar={setCuenta}
+            error={errores.cuenta}
+            ayuda="Si es de grupo, el mayor incluye todas sus subcuentas."
+          />
         </div>
 
         <RangoFechasLibro prefijo="mayor" rango={rango} errores={errores} onCambiar={setRango} />
