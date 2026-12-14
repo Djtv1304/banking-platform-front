@@ -1,22 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const cuenta = {
-  idCuenta: 501, numeroCuenta: '1000000501', idCliente: 8, idProducto: 1,
-  idAgencia: '001', tipoCuenta: 'Ahorro', nombreTitular: 'Titular QA',
-}
-const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
-const jornada = {
-  idJornadaCaja: 55, idUsuario: 4, idCajaFisica: 2, idAgencia: '001', estado: 'ABIERTA',
-  fechaHoraApertura: '2026-12-03T08:00:00-05:00', fechaHoraCierre: null, dineroInicial: 0,
-}
-const denominacion = { idDenominacion: 2, tipoPieza: 'Billete', valor: 10, descripcion: 'Diez dólares' }
-const tipoDocumento = {
-  codigo: 'CED', nombre: 'Cédula', algoritmo: 'EC_CEDULA', patronCaracteres: 'DIGITOS',
-  longitudMinima: 10, longitudMaxima: 10, aplicaNatural: true, aplicaJuridico: false,
-  digitoVerificadorBloquea: true, requierePais: false, requiereVencimiento: false, permitePrincipal: true,
-  accionAlVencer: 'Avisar', activo: true, version: '1',
-}
-const comprobante = { idTransaccion: 90, numeroComprobante: 'VEN-001-0000001', monto: 20, estado: 'Completada' }
+import { buscarCuenta, comprobante, cuentaQa as cuenta, respuestaVentanilla } from './ventanilla-simulada'
 
 async function simularCaja(page: Page, requiereAutorizacion: boolean) {
   const envios: Record<string, unknown>[] = []
@@ -27,17 +11,9 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean) {
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const recurso = new URL(request.url()).pathname.replace('/api/v1', '')
+    const comun = respuestaVentanilla(recurso)
+    if (comun) return route.fulfill({ json: comun })
     switch (recurso) {
-      case '/auth/me':
-        return route.fulfill({ json: { idUsuario: 'cajero_qa', nombre: 'Cajero QA', email: 'cajero@example.invalid', roles: ['CAJERO'], permisos: [], idOrganizacion: null, idAgencia: '001' } })
-      case '/auth/agencias':
-        return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false } })
-      case '/caja/jornadas/actual':
-        return route.fulfill({ json: jornada })
-      case '/catalogos/denominaciones':
-        return route.fulfill({ json: [denominacion] })
-      case '/catalogos/tipos-documento':
-        return route.fulfill({ json: [tipoDocumento] })
       case '/cuentas/busqueda':
         expect(request.postDataJSON().numeroCuenta).toBe(cuenta.numeroCuenta)
         return route.fulfill({ json: { items: [{ ...cuenta, estado }], total: 1 } })
@@ -76,17 +52,9 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean) {
   return { envios, series }
 }
 
-async function buscarCuenta(page: Page) {
-  await page.goto('/caja')
-  await page.getByRole('link', { name: 'Registrar depósito' }).click()
-  await page.getByLabel('Número de cuenta').fill(cuenta.numeroCuenta)
-  await page.getByRole('button', { name: 'Buscar cuenta' }).click()
-  await expect(page.getByText(cuenta.nombreTitular)).toBeVisible()
-}
-
 test('valida el mínimo de apertura y reintenta el primer depósito con el mismo registro', async ({ page }) => {
   const { envios } = await simularCaja(page, false)
-  await buscarCuenta(page)
+  await buscarCuenta(page, 'depósito')
   await page.getByLabel('Monto del depósito').fill('20')
   await page.locator('#cantidad-d2').fill('1')
   await page.getByRole('button', { name: 'Revisar depósito' }).click()
@@ -111,7 +79,7 @@ test('valida el mínimo de apertura y reintenta el primer depósito con el mismo
 
 test('registra terceros, recupera el comprobante tras aprobación y captura series', async ({ page }) => {
   const { envios, series } = await simularCaja(page, true)
-  await buscarCuenta(page)
+  await buscarCuenta(page, 'depósito')
   await page.getByLabel('Monto del depósito').fill('20')
   await page.locator('#cantidad-d2').fill('2')
   await page.getByLabel('Quién deposita').selectOption('Tercero')

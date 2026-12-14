@@ -8,4 +8,5 @@ export { MovimientosCuentaPage } from '@/features/cuenta/pages/MovimientosCuenta
 export { AbrirCuentaPage } from '@/features/cuenta/pages/AbrirCuentaPage'
 export { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
 export { useAutorizadosCuenta, useBuscarCuentas, useCuenta } from '@/features/cuenta/hooks/useCuentas'
+export { etiquetaTipoCuenta } from '@/features/cuenta/lib/formato'
 export type { Cuenta } from '@/features/cuenta/api/cuentas.contract'

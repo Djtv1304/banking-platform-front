@@ -10,7 +10,7 @@ import { useJornadaActual } from '@/features/caja/hooks/useCaja'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { useDenominaciones } from '@/features/catalogos'
 import { useTiposIdentidad } from '@/features/clientes'
-import { EstadoCuentaBadge, useBuscarCuentas, useCuenta, type Cuenta } from '@/features/cuenta'
+import { EstadoCuentaBadge, etiquetaTipoCuenta, useBuscarCuentas, useCuenta, type Cuenta } from '@/features/cuenta'
 import { Aviso, Button, Cargando, Input, Label } from '@/shared/ui'
 
 /* Piezas comunes de las operaciones de efectivo de la ventanilla: depósito (E7-03) y retiro (E7-04) */
@@ -174,7 +174,7 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
             <div>
               <p className="font-semibold text-heading">{cuenta.nombreTitular || 'Titular sin nombre disponible'}</p>
-              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {cuenta.tipoCuenta}</p>
+              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {etiquetaTipoCuenta(cuenta.tipoCuenta)}</p>
             </div>
             <EstadoCuentaBadge estado={cuenta.estado} />
           </div>
@@ -191,7 +191,7 @@ const ESTADOS_FINALES = new Set<SolicitudMonetaria['estado']>(['Rechazada', 'Can
 const solicitudFinalizada = (solicitud: SolicitudMonetaria | undefined) => !!solicitud && ESTADOS_FINALES.has(solicitud.estado)
 
 interface CierreConfirmacionProps {
-  /** «depósito» o «retiro» */
+  /** «depósito», «retiro», «aporte»… */
   operacion: string
   articulo?: 'el' | 'la'
   solicitud?: SolicitudMonetaria

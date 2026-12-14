@@ -48,6 +48,15 @@ describe('formulario de retiro', () => {
     const otraSuma = esquema.safeParse({ ...valido, cantidades: { d1: '3' } })
     expect(otraSuma.error?.issues[0].message).toBe('El total del desglose debe coincidir con el monto del retiro.')
   })
+
+  it('paga la redención por el monto autorizado, sin leer el del formulario', () => {
+    const pago = formularioRetiroSchema(30, presentantes, valores, { idRedencion: 12, montoAutorizado: 50.25 })
+    expect(pago.parse({ ...valido, monto: '999' })).toMatchObject({ idCuenta: 30, monto: 50.25, idRedencion: 12, idClientePresentante: 9 })
+    const incompleto = pago.safeParse({ ...valido, cantidades: { d1: '3' }, idPresentante: '' })
+    expect(incompleto.error?.issues.map(({ message }) => message)).toEqual([
+      'El total del desglose debe coincidir con el monto autorizado.', 'Elige quién cobra.',
+    ])
+  })
 })
 
 describe('quién puede retirar', () => {

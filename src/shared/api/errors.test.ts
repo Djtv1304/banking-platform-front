@@ -57,6 +57,12 @@ describe('toApiError', () => {
     expect(toApiError(error)).toBe(error)
   })
 
+  it('conserva el límite que acompaña a un 422', () => {
+    const cuerpo = { code: 'TOPE_APORTES_EXCEDIDO', bloqueos: ['Monto permitido: USD 80.00'] }
+    expect(toApiError(axiosError(422, cuerpo)).bloqueos).toEqual(['Monto permitido: USD 80.00'])
+    expect(toApiError(axiosError(403, cuerpo)).bloqueos).toEqual([])
+  })
+
   it('conserva el monto requerido sólo si es un decimal', () => {
     const cuerpo = { code: 'FONDOS_INSUFICIENTES', detail: 'El disponible no cubre monto y comisión.' }
     expect(toApiError(axiosError(422, { ...cuerpo, montoRequerido: '50.45' })).montoRequerido).toBe('50.45')

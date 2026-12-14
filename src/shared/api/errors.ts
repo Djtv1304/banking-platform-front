@@ -87,7 +87,7 @@ export function toApiError(error: unknown): ApiError {
   const candidato = typeof data?.traceId === 'string' ? data.traceId : headers?.['x-request-id']
   const traceId = typeof candidato === 'string' && TRACE_ID.test(candidato) ? candidato : undefined
 
-  const bloqueos = status === 409 && Array.isArray(data?.bloqueos)
+  const bloqueos = (status === 409 || status === 422) && Array.isArray(data?.bloqueos)
     ? data.bloqueos.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
     : []
   const montoRequerido = typeof data?.montoRequerido === 'string' && MONTO_DECIMAL.test(data.montoRequerido)
