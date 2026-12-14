@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 
 import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
-import { mensajeErrorCaja, prevalidarDeposito } from '@/features/caja/api/caja.api'
+import { mensajeErrorDeposito, prevalidarDeposito } from '@/features/caja/api/caja.api'
 import type { DatosDeposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import type { LimitesAporte } from '@/features/caja/lib/certificados'
 import { DEPOSITO_VACIO, formularioDepositoSchema } from '@/features/caja/lib/deposito'
@@ -105,7 +105,7 @@ export function FormularioDeposito(props: Props) {
         </div>
       </fieldset>
       {errorRevision && errorRevision.code !== 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' && (
-        <Aviso tono="error">{mensajeErrorCaja(errorRevision, 'prevalidar el depósito')}</Aviso>
+        <Aviso tono="error">{mensajeErrorDeposito(errorRevision, 'prevalidar el depósito')}</Aviso>
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>

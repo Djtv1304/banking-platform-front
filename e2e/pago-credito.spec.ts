@@ -57,12 +57,17 @@ for (const modalidad of ['ReducirCuota', 'ReducirPlazo'] as const) {
   })
 }
 
-for (const { cuota, conSeries } of [
+for (const { cuota, conSeries, configuracion = false, depositoApagado = false } of [
   { cuota: false, conSeries: false },
   { cuota: false, conSeries: true },
   { cuota: true, conSeries: false },
   { cuota: true, conSeries: true },
-]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo${conSeries ? ' con series' : ''}`, async ({ page }) => {
+  // 503 CONFIGURACION_INCOMPLETA: el backend revierte toda la operación, así que es un rechazo definitivo
+  { cuota: true, conSeries: false, configuracion: true },
+  { cuota: false, conSeries: false, configuracion: true },
+  // El cobro en efectivo depende de FUNCION_CAJA_DEPOSITO: apagada, la prevalidación responde 404
+  { cuota: true, conSeries: false, depositoApagado: true },
+]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo${conSeries ? ' con series' : ''}${configuracion ? ' y trata CONFIGURACION_INCOMPLETA como definitivo' : ''}${depositoApagado ? ' con el depósito deshabilitado' : ''}`, async ({ page }) => {
   const monto = conSeries ? '211.00' : '100.00'
   const valor = conSeries ? 100 : 10
   const cantidad = conSeries ? 2 : 10
@@ -101,6 +106,7 @@ for (const { cuota, conSeries } of [
           ] : []),
         ] })
       case '/api/v1/caja/jornadas/55/operaciones/prevalidacion':
+        if (depositoApagado) return route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE', detail: 'La funcion no esta disponible.' } })
         return route.fulfill({ json: {
           tipo: 'Deposito', monto: Number(monto), total: Number(monto), comision: 0, requiereAutorizacion: false,
           activaCuenta: false, ...(conSeries && { denominacionesConSerie: [2, 7] }),
@@ -119,6 +125,9 @@ for (const { cuota, conSeries } of [
           ] }),
         })
         claves.push(route.request().headers()['idempotency-key'])
+        if (configuracion) {
+          return route.fulfill({ status: 503, json: { code: 'CONFIGURACION_INCOMPLETA', detail: 'Falta configurar el tipo de transacción.' } })
+        }
         if (conSeries && claves.length === 1) return route.abort()
         return route.fulfill({ status: 201, json: {
           idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado,
@@ -149,6 +158,12 @@ for (const { cuota, conSeries } of [
   }
   await page.locator('#deposito-declaracion').fill('Ingreso sintético de QA')
   await page.getByRole('button', { name: /^Revisar dep/ }).click()
+  if (depositoApagado) {
+    await expect(page.getByText('Los depósitos en ventanilla no están habilitados por ahora.')).toBeVisible()
+    await expect(page.getByText('La funcion no esta disponible.')).toHaveCount(0)
+    expect(claves).toHaveLength(0)
+    return
+  }
   const confirmar = page.getByRole('button', { name: cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo' })
   const series = page.getByRole('textbox', { name: /2 series$/ })
   if (conSeries) {
@@ -165,6 +180,17 @@ for (const { cuota, conSeries } of [
     await otraDenominacion.fill('qa03')
   }
   await confirmar.click()
+  if (configuracion) {
+    // Muestra el rechazo, no la recuperación de un envío incierto, y devuelve el control al cajero
+    await expect(page.getByRole('alert')).toHaveText('Falta configurar el tipo de transacción.')
+    await expect(page.getByText(/Reintenta el mismo envío/)).toHaveCount(0)
+    await expect(page.getByLabel(/^Identificador de cr/)).toBeEnabled()
+    await expect(confirmar).toBeEnabled()
+    await expect(page.getByRole('status')).toHaveCount(0)
+    // El error solo se muestra cuando la mutación terminó: un único envío prueba que no hubo reintentos
+    expect(claves).toHaveLength(1)
+    return
+  }
   if (conSeries) {
     await expect(page.getByRole('alert')).toContainText('Reintenta el mismo envío')
     await expect(series).toBeDisabled()
