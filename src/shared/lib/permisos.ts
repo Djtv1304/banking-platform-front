@@ -4,7 +4,11 @@
  * general de WorkOS (llega en /auth/me como `permisos`); el resto depende del rol
  * (require_roles). Un permiso nuevo se acuerda antes de crearlo en WorkOS.
  */
-type Regla = { readonly permiso: string } | { readonly roles: readonly string[] }
+type Regla =
+  | { readonly permiso: string }
+  | { readonly roles: readonly string[] }
+  /** Basta uno de estos permisos de WorkOS (consultas que el backend abre a varias capacidades) */
+  | { readonly algunPermiso: readonly string[] }
 
 const ESCRITURAS = {
   organizacionEditar: { roles: ['ADMIN'] },
@@ -38,6 +42,16 @@ const ESCRITURAS = {
   cajaAutorizar: { roles: ['SUPERVISOR'] },
   bovedaOperar: { roles: ['SUPERVISOR', 'ADMIN'] },
   bovedaArqueo: { roles: ['SUPERVISOR', 'AUDITOR', 'ADMIN'] },
+  // E7-14 y E7-15: capacidades de WorkOS que exige el backend (interbancarias/ordenes.py, lotes.py y recepcion.py).
+  // Sin concesión por defecto en ningún rol: las asigna Seguridad en WorkOS.
+  interbancariasCrear: { permiso: 'tib-orden-crear' },
+  interbancariasAprobarMonetaria: { permiso: 'tib-monetaria:aprobar' },
+  interbancariasAprobarOrden: { permiso: 'tib-orden:aprobar' },
+  interbancariasOperarLote: { permiso: 'tib-lote-operar' },
+  interbancariasEnviadasConsultar: { algunPermiso: ['tib-orden-crear', 'tib-monetaria:aprobar', 'tib-orden:aprobar', 'tib-lote-operar'] },
+  interbancariasRecibidasPreparar: { permiso: 'tib-recibidas-preparar' },
+  interbancariasRecibidasAprobar: { permiso: 'tib-recibidas:aprobar' },
+  interbancariasRecibidasConsultar: { algunPermiso: ['tib-recibidas-preparar', 'tib-recibidas:aprobar'] },
 } as const satisfies Record<string, Regla>
 
 export type Permiso = keyof typeof ESCRITURAS
@@ -66,7 +80,9 @@ export function accionesPermitidas(roles: readonly string[], permisos: readonly 
     .filter(([accion, regla]) => {
       const funcion = FUNCIONES_ACCION[accion]
       if (funciones && funcion) return funciones.includes(funcion)
-      return 'permiso' in regla ? permisos.includes(regla.permiso) : regla.roles.some((rol) => conRol.has(rol))
+      if ('permiso' in regla) return permisos.includes(regla.permiso)
+      if ('algunPermiso' in regla) return regla.algunPermiso.some((permiso) => permisos.includes(permiso))
+      return regla.roles.some((rol) => conRol.has(rol))
     })
     .map(([accion]) => accion)
 }
