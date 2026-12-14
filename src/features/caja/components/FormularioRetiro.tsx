@@ -4,9 +4,11 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 
 import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
 import { mensajeErrorRetiro, prevalidarRetiro } from '@/features/caja/api/caja.api'
+import type { RedencionPorPagar } from '@/features/caja/api/certificados.contract'
 import type { DatosRetiro, PrevalidacionRetiro } from '@/features/caja/api/retiro.contract'
 import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { formatearMonto } from '@/features/caja/lib/formato'
 import { formularioRetiroSchema, RETIRO_VACIO, type Presentante } from '@/features/caja/lib/retiro'
 import { Aviso, Button, MontoInput } from '@/shared/ui'
 
@@ -14,21 +16,27 @@ interface Props {
   idJornada: number
   idCuenta: number
   presentantes: readonly Presentante[]
-  alRevisar: (datos: DatosRetiro, prevalidacion: PrevalidacionRetiro) => void
+  /** E7-10 · El pago de una redención no tiene prevalidación: pasa directo a confirmar */
+  redencion?: RedencionPorPagar
+  /** Sin prevalidación cuando se paga una redención */
+  alRevisar: (datos: DatosRetiro, prevalidacion?: PrevalidacionRetiro) => void
 }
 
-export function FormularioRetiro({ idJornada, idCuenta, presentantes, alRevisar }: Props) {
+export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion, alRevisar }: Props) {
   const { catalogo, valores } = useValoresDenominaciones()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { ...RETIRO_VACIO, idPresentante: presentantes.length === 1 ? String(presentantes[0].idCliente) : '' },
-    resolver: zodResolver(formularioRetiroSchema(idCuenta, presentantes, valores)),
+    resolver: zodResolver(formularioRetiroSchema(idCuenta, presentantes, valores, redencion)),
   })
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
   const total = totalDesglose(armarDesglose(cantidades), valores)
   const revisar = useMutation({
     mutationFn: (datos: DatosRetiro) => prevalidarRetiro(idJornada, datos),
   })
-  const enviar = handleSubmit((datos) => revisar.mutate(datos, { onSuccess: (previsto) => alRevisar(datos, previsto) }))
+  const enviar = handleSubmit((datos) => {
+    if (redencion) return alRevisar(datos)
+    revisar.mutate(datos, { onSuccess: (previsto) => alRevisar(datos, previsto) })
+  })
   const descripcion = (campo: keyof typeof errors, id: string) => (errors[campo] ? `${id}-error` : undefined)
 
   return (
@@ -36,15 +44,15 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, alRevisar 
       <fieldset disabled={revisar.isPending} className="grid min-w-0 gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="grid gap-5">
-            <h2 className="text-lg font-semibold text-heading">Datos del retiro</h2>
-            <Campo id="retiro-presentante" etiqueta="Quién retira" error={errors.idPresentante?.message}>
+            <h2 className="text-lg font-semibold text-heading">{redencion ? 'Datos del pago' : 'Datos del retiro'}</h2>
+            <Campo id="retiro-presentante" etiqueta={redencion ? 'Quién cobra' : 'Quién retira'} error={errors.idPresentante?.message}>
               <SelectCampo
                 id="retiro-presentante"
                 aria-invalid={!!errors.idPresentante}
                 aria-describedby={descripcion('idPresentante', 'retiro-presentante')}
                 {...register('idPresentante')}
               >
-                {presentantes.length > 1 && <option value="">Selecciona a quien retira</option>}
+                {presentantes.length > 1 && <option value="">{redencion ? 'Selecciona a quien cobra' : 'Selecciona a quien retira'}</option>}
                 {presentantes.map(({ idCliente, nombre }, indice) => (
                   <option key={idCliente} value={idCliente}>{indice === 0 ? `${nombre} · Titular` : `${nombre} · Autorizado`}</option>
                 ))}
@@ -58,15 +66,22 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, alRevisar 
               errorTipo={errors.tipoDocumento?.message}
               errorNumero={errors.numeroDocumento?.message}
             />
-            <Controller
-              name="monto"
-              control={control}
-              render={({ field }) => (
-                <Campo id="retiro-monto" etiqueta="Monto del retiro" error={errors.monto?.message}>
-                  <MontoInput id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
-                </Campo>
-              )}
-            />
+            {redencion ? (
+              <dl>
+                <dt className="text-sm text-muted-foreground">Monto autorizado</dt>
+                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(redencion.montoAutorizado)}</dd>
+              </dl>
+            ) : (
+              <Controller
+                name="monto"
+                control={control}
+                render={({ field }) => (
+                  <Campo id="retiro-monto" etiqueta="Monto del retiro" error={errors.monto?.message}>
+                    <MontoInput id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
+                  </Campo>
+                )}
+              />
+            )}
           </div>
           <SeccionDesglose
             id="retiro-desglose"
@@ -81,7 +96,7 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, alRevisar 
       {revisar.isError && <Aviso tono="error">{mensajeErrorRetiro(revisar.error, 'prevalidar el retiro')}</Aviso>}
       <div className="flex justify-end">
         <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>
-          {revisar.isPending ? 'Validando…' : 'Revisar retiro'}
+          {revisar.isPending ? 'Validando…' : redencion ? 'Revisar pago' : 'Revisar retiro'}
         </Button>
       </div>
     </form>

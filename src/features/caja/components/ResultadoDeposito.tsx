@@ -13,8 +13,9 @@ import { useDenominaciones } from '@/features/catalogos'
 import { Aviso, Button } from '@/shared/ui'
 
 function RegistroSeries({
-  idTransaccion, pieza, valor, alGuardar,
+  operacion, idTransaccion, pieza, valor, alGuardar,
 }: {
+  operacion: string
   idTransaccion: number
   pieza: PiezaDotacion
   valor: number | undefined
@@ -62,7 +63,7 @@ function RegistroSeries({
       />
       {guardar.isError && (
         <Aviso tono="error">
-          {mensajeErrorCaja(guardar.error, 'registrar las series', 'No pudimos confirmar las series. El depósito ya quedó registrado.')}
+          {mensajeErrorCaja(guardar.error, 'registrar las series', `No pudimos confirmar las series. El ${operacion} ya quedó registrado.`)}
         </Aviso>
       )}
       {!superaLimite && <Button type="submit" variant="outline" className="w-fit" disabled={guardar.isPending}>
@@ -73,15 +74,18 @@ function RegistroSeries({
 }
 
 export function ResultadoDeposito({
-  comprobante, numeroCuenta, datos, alNuevo,
+  comprobante, numeroCuenta, datos, aporte = false, alNuevo,
 }: {
   comprobante: ComprobanteDeposito
   numeroCuenta: string
   datos: DatosDeposito
+  /** Aporte a certificados (E7-10) */
+  aporte?: boolean
   alNuevo: () => void
 }) {
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
+  const operacion = aporte ? 'aporte' : 'depósito'
   const { data: catalogo } = useDenominaciones()
   const [guardadas, setGuardadas] = useState<ReadonlySet<number>>(new Set())
   const requeridas = datos.desglose.filter(({ idDenominacion }) => comprobante.denominacionesConSerie?.includes(idDenominacion))
@@ -89,7 +93,7 @@ export function ResultadoDeposito({
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-comprobante">
-      <h2 ref={titulo} tabIndex={-1} id="deposito-comprobante" className="text-xl font-semibold text-heading">Depósito registrado</h2>
+      <h2 ref={titulo} tabIndex={-1} id="deposito-comprobante" className="text-xl font-semibold text-heading">{aporte ? 'Aporte registrado' : 'Depósito registrado'}</h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
           <dt className="text-sm text-muted-foreground">Número de comprobante</dt>
@@ -100,7 +104,7 @@ export function ResultadoDeposito({
           <dd className="font-semibold text-heading">{numeroCuenta}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Monto depositado</dt>
+          <dt className="text-sm text-muted-foreground">{aporte ? 'Monto aportado' : 'Monto depositado'}</dt>
           <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.monto ?? datos.monto)}</dd>
         </div>
         {comprobante.fechaHoraSistema && (
@@ -122,6 +126,7 @@ export function ResultadoDeposito({
           {requeridas.map((pieza) => (
             <RegistroSeries
               key={pieza.idDenominacion}
+              operacion={operacion}
               idTransaccion={comprobante.idTransaccion}
               pieza={pieza}
               valor={catalogo?.find(({ idDenominacion }) => idDenominacion === pieza.idDenominacion)?.valor}
