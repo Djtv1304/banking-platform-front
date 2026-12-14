@@ -3,7 +3,8 @@ import { z } from 'zod'
 /*
  * Contrato de los asientos contables (E4-02) en camelCase.
  *
- * - CON-04 GET /contabilidad/asientos?fecha&origen&idAgencia&estado&page&pageSize&sort
+ * - CON-04 GET /contabilidad/asientos?fechaDesde&fechaHasta&origen&idAgencia&estado&page&pageSize&sort
+ *   Las dos fechas son obligatorias (400 RANGO_REQUERIDO): hasta 93 días, contando ambos
  * - CON-05 GET /contabilidad/asientos/{idAsiento}
  *
  * Roles: CONTADOR, AUDITOR y ADMIN. Están en develop del backend; si un entorno aún no los tiene,
@@ -53,6 +54,9 @@ export const asientoCreadoSchema = z.object({ idAsientoContable: z.number() })
 
 /** Máximo de filas por página que acepta el backend */
 export const ASIENTOS_PAGE_SIZE = 20
+
+/** Días que admite el rango de CON-04, contando los dos extremos */
+export const ASIENTOS_RANGO_MAX_DIAS = 93
 
 /** Valores que hoy admite la base de datos (CK_AsientoContable_Origen / _Estado) */
 export const ORIGENES_ASIENTO = [
