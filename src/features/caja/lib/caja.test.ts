@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
-import { mensajeErrorCaja, operacionSinConfirmar } from '@/features/caja/api/caja.api'
+import { mensajeErrorCaja, mensajeErrorDeposito, operacionSinConfirmar } from '@/features/caja/api/caja.api'
 import { abrirJornadaSchema, jornadaSchema, paginaMovimientosCajaSchema } from '@/features/caja/api/caja.contract'
 import { etiquetaTipoMovimiento, montoConSigno, nombreVentanilla, totalDotado } from '@/features/caja/lib/formato'
 
@@ -72,6 +72,15 @@ describe('mensajes de la ventanilla', () => {
     expect(operacionSinConfirmar(new ApiError('x', 503, 'http_503'))).toBe(true)
     expect(operacionSinConfirmar(new ApiError('x', 500, 'CONFIGURACION_INCOMPLETA_OTRA'))).toBe(true)
     expect(operacionSinConfirmar(new ApiError('Network Error', null, 'CONFIGURACION_INCOMPLETA'))).toBe(true)
+  })
+
+  it('con la función de depósito apagada lo dice, sin mostrar el texto técnico del backend', () => {
+    const apagada = new ApiError('La funcion no esta disponible.', 404, 'FUNCION_NO_DISPONIBLE')
+    expect(mensajeErrorDeposito(apagada, 'registrar depósitos')).toBe('Los depósitos en ventanilla no están habilitados por ahora.')
+    expect(operacionSinConfirmar(apagada)).toBe(false)
+    // Los demás códigos siguen con los mensajes comunes de la ventanilla
+    const fuera = new ApiError('x', 409, 'FUERA_DE_HORARIO')
+    expect(mensajeErrorDeposito(fuera, 'registrar depósitos')).toBe(mensajeErrorCaja(fuera, 'registrar depósitos'))
   })
 
   it('explica horario, calendario y cierre contable', () => {

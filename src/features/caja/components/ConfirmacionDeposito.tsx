@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-import { mensajeErrorAporte, mensajeErrorCaja, registrarAporte, registrarDeposito } from '@/features/caja/api/caja.api'
+import { mensajeErrorAporte, mensajeErrorDeposito, registrarAporte, registrarDeposito } from '@/features/caja/api/caja.api'
 import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
@@ -26,7 +26,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
   const aporte = esDeCertificados(cuenta)
   const operacion = aporte ? 'aporte' : 'depósito'
   const registrar = aporte ? registrarAporte : registrarDeposito
-  const mensajeError = aporte ? mensajeErrorAporte : mensajeErrorCaja
+  const mensajeError = aporte ? mensajeErrorAporte : mensajeErrorDeposito
   const activaCuenta = previsto?.activaCuenta ?? cuenta.estado === 'PendienteDeposito'
   const envio = useEnvioVentanilla(() => registrar(idJornada, deposito), alCompletar)
   const nombreDepositante = deposito.depositante.rol === 'Tercero'

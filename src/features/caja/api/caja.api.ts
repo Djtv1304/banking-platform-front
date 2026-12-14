@@ -534,6 +534,12 @@ function conMinimoApertura(mensaje: string, error: unknown) {
   return minimo === null ? mensaje : `${mensaje} El mínimo es ${formatearMonto(minimo)}.`
 }
 
+/** Mensaje de un error del depósito (E7-03): con la función apagada el backend responde 404 FUNCION_NO_DISPONIBLE */
+export const mensajeErrorDeposito = (error: unknown, que: string, escritura: boolean | string = false) =>
+  toApiError(error).code === 'FUNCION_NO_DISPONIBLE'
+    ? 'Los depósitos en ventanilla no están habilitados por ahora.'
+    : mensajeErrorCaja(error, que, escritura)
+
 const MENSAJES_RETIRO: Record<string, string> = {
   PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta.',
   DOCUMENTO_NO_VERIFICADO: 'Registra el documento que revisaste de quien retira.',
