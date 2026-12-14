@@ -1,10 +1,12 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
-import { Button, Label } from '@/shared/ui'
+import { Button, Input, Label, MontoInput } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
-import { ASIENTOS_RANGO_MAX_DIAS, ESTADOS_ASIENTO, ORIGENES_ASIENTO } from '@/features/contabilidad/api/asientos.contract'
-import { RangoFechasLibro } from '@/features/contabilidad/components/CamposLibros'
+import { ESTADOS_ASIENTO, NUMERO_ASIENTO_MAXIMO, ORIGENES_ASIENTO } from '@/features/contabilidad/api/asientos.contract'
+import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
+import { CuentaLibro, RangoFechasLibro } from '@/features/contabilidad/components/CamposLibros'
+import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import {
   etiquetaAgencia,
   etiquetaEstadoAsiento,
@@ -12,7 +14,13 @@ import {
   filtrosAsientosIniciales,
   type FiltrosAsientos as Filtros,
 } from '@/features/contabilidad/lib/asientos'
-import { validarRango } from '@/features/contabilidad/lib/libros'
+import {
+  borradorAsientosInicial,
+  leerFiltrosAsientos,
+  type BorradorAsientos,
+  type ErroresFiltrosAsientos,
+} from '@/features/contabilidad/lib/filtros-asientos'
+import { cuentaDeTexto, indiceDeCuentas, opcionCuenta } from '@/features/contabilidad/lib/grilla-asiento'
 
 /* Mismo estilo de campo que los demás filtros; los selects son nativos */
 const campoClassName =
@@ -48,41 +56,76 @@ interface FiltrosAsientosProps {
   onConsultar: (filtros: Filtros) => void
 }
 
-/** Filtros combinables de CON-04: se aplican al cambiar, con un rango de fechas válido. */
+const PLAN_VACIO: readonly CuentaContable[] = []
+
+/**
+ * Filtros combinables de CON-04. Fechas y listas se aplican al cambiar; lo que se escribe
+ * (cuenta, número y montos), con «Consultar», Enter o al elegir la cuenta de la lista.
+ */
 export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = false, agenciaFija, permitirTodas = true, agenciaInicial }: FiltrosAsientosProps) {
-  const [borrador, setBorrador] = useState<Filtros>(() => filtrosAsientosIniciales())
-  const errores = validarRango(borrador.fechaDesde, borrador.fechaHasta, ASIENTOS_RANGO_MAX_DIAS)
+  const [borrador, setBorrador] = useState(() => borradorAsientosInicial())
+  const [aplicados, setAplicados] = useState<Filtros>(() => filtrosAsientosIniciales())
+  // Los errores de lo escrito salen al consultar, no a media palabra
+  const [revisado, setRevisado] = useState(false)
   const agencias = useAgencias()
+  const planCuentas = usePlanCuentas()
+  const plan = planCuentas.data ?? PLAN_VACIO
+  const indice = useMemo(() => indiceDeCuentas(plan), [plan])
 
-  const consultar = (filtros: Filtros) => {
-    if (Object.keys(validarRango(filtros.fechaDesde, filtros.fechaHasta, ASIENTOS_RANGO_MAX_DIAS)).length > 0) return
-    onConsultar(bloquearAgencia ? { ...filtros, idAgencia: agenciaFija ?? "" } : filtros)
+  const { filtros, errores, cuenta } = leerFiltrosAsientos(borrador, indice)
+  const visibles: ErroresFiltrosAsientos = revisado ? errores : { fechaDesde: errores.fechaDesde, fechaHasta: errores.fechaHasta }
+  const hayErrorVisible = Object.values(visibles).some(Boolean)
+  const porAplicar = !hayErrorVisible && JSON.stringify(filtros) !== JSON.stringify(aplicados)
+
+  const consultar = (siguiente: BorradorAsientos) => {
+    const lectura = leerFiltrosAsientos(siguiente, indice)
+    const valido = Object.keys(lectura.errores).length === 0
+    setRevisado(!valido)
+    if (!valido) return
+    setAplicados(lectura.filtros)
+    onConsultar(bloquearAgencia ? { ...lectura.filtros, idAgencia: agenciaFija ?? '' } : lectura.filtros)
   }
 
-  const aplicar = (cambios: Partial<Filtros>) => {
-    const siguientes = { ...borrador, ...cambios }
-    setBorrador(siguientes)
-    consultar(siguientes)
+  const aplicar = (cambios: Partial<BorradorAsientos>) => {
+    const siguiente = { ...borrador, ...cambios }
+    setBorrador(siguiente)
+    consultar(siguiente)
   }
 
-  const cambiar = (campo: keyof Filtros) => (valor: string) => aplicar({ [campo]: valor })
+  const cambiar = (campo: keyof BorradorAsientos) => (valor: string) => aplicar({ [campo]: valor })
+  const escribir = (campo: keyof BorradorAsientos) => (valor: string) => setBorrador(actual => ({ ...actual, [campo]: valor }))
+
+  const escribirCuenta = (texto: string) => {
+    const elegida = cuentaDeTexto(texto, indice)
+    if (elegida && texto === opcionCuenta(elegida)) aplicar({ cuenta: texto })
+    else escribir('cuenta')(texto)
+  }
 
   const enviar = (evento: FormEvent) => {
     evento.preventDefault()
     consultar(borrador)
   }
 
-  const limpiar = () => {
-    const iniciales = filtrosAsientosIniciales()
-    setBorrador(iniciales)
-    consultar(iniciales)
-  }
+  const limpiar = () => aplicar(borradorAsientosInicial())
+
+  const monto = (campo: 'montoMin' | 'montoMax', id: string, label: string) => (
+    <Campo id={id} label={label} error={visibles[campo]}>
+      <MontoInput
+        id={id}
+        value={borrador[campo]}
+        onChange={escribir(campo)}
+        aria-invalid={!!visibles[campo]}
+        aria-describedby={visibles[campo] ? `${id}-error` : undefined}
+        className={cn(campoClassName, 'pl-7')}
+      />
+    </Campo>
+  )
 
   return (
     <form onSubmit={enviar} noValidate aria-label="Filtros de asientos" className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-5 sm:col-span-2 lg:col-span-3 lg:grid-cols-2">
-          <RangoFechasLibro prefijo="asientos" rango={borrador} errores={errores} onCambiar={({ fechaDesde, fechaHasta }) => aplicar({ fechaDesde, fechaHasta })} />
+          <RangoFechasLibro prefijo="asientos" rango={borrador} errores={visibles} onCambiar={({ fechaDesde, fechaHasta }) => aplicar({ fechaDesde, fechaHasta })} />
         </div>
 
         <Campo id="agencia-asiento" label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
@@ -136,15 +179,45 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
             ))}
           </select>
         </Campo>
+
+        <div className="sm:col-span-2 lg:col-span-3">
+          <CuentaLibro
+            id="cuenta-asiento"
+            label="Cuenta contable"
+            plan={plan}
+            valor={borrador.cuenta}
+            onCambiar={escribirCuenta}
+            disabled={!planCuentas.data}
+            error={planCuentas.isError ? 'No pudimos cargar el plan de cuentas.' : visibles.cuenta}
+            ayuda={cuenta && !cuenta.esImputable ? 'Es una cuenta de grupo: no incluye los asientos de sus subcuentas.' : undefined}
+          />
+        </div>
+
+        <Campo id="numero-asiento" label="Número de asiento">
+          <Input
+            id="numero-asiento"
+            value={borrador.numeroAsiento}
+            onChange={(evento) => escribir('numeroAsiento')(evento.target.value)}
+            maxLength={NUMERO_ASIENTO_MAXIMO}
+            placeholder="Completo: 20261201-001-000001"
+            autoComplete="off"
+            className={campoClassName}
+          />
+        </Campo>
+        {monto('montoMin', 'monto-min-asiento', 'Monto mínimo')}
+        {monto('montoMax', 'monto-max-asiento', 'Monto máximo')}
       </div>
 
       <div className="flex flex-wrap justify-end gap-3">
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
           Limpiar filtros
         </Button>
+        <Button type="submit" disabled={consultando} className="h-[52px] rounded-xl px-6 text-base">
+          Consultar
+        </Button>
       </div>
-      <p role="status" className="text-sm text-muted-foreground">
-        {consultando ? 'Actualizando resultados…' : 'La lista se actualiza al cambiar un filtro.'}
+      <p role="status" className="min-h-5 text-sm text-muted-foreground">
+        {consultando ? 'Actualizando resultados…' : porAplicar ? 'Pulsa «Consultar» para aplicar los cambios.' : ''}
       </p>
     </form>
   )
