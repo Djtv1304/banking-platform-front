@@ -51,7 +51,6 @@ export const TIPOS_TRANSACCION = [
   'Redencion_Certificado',
   'Pago_Interes',
   'Cobro_Comision',
-  'Comision',
   'Consulta',
   'Reverso',
 ] as const
