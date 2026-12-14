@@ -61,6 +61,34 @@ describe('mensajes de la ventanilla', () => {
     expect(mensajeErrorCaja(new ApiError('Network Error', null, 'network'), 'abrir la jornada', true)).toMatch(/Actualiza la pantalla/)
     expect(mensajeErrorCaja(new ApiError('trace interno', 503, 'http_503'), 'consultar tu jornada')).not.toMatch(/trace/)
   })
+
+  it('CONFIGURACION_INCOMPLETA es definitiva: no pide revisar si quedó hecha', () => {
+    const configuracion = new ApiError('El monto mínimo de apertura supera el límite de efectivo de la caja.', 503, 'CONFIGURACION_INCOMPLETA')
+    const incierto = 'No pudimos confirmar si la solicitud se envió.'
+    expect(operacionSinConfirmar(configuracion)).toBe(false)
+    expect(mensajeErrorCaja(configuracion, 'solicitar dotaciones', incierto)).toMatch(/no se registró/)
+    expect(mensajeErrorCaja(configuracion, 'solicitar dotaciones', incierto)).not.toBe(incierto)
+    // Otros 5xx y la falta de respuesta siguen siendo inciertos
+    expect(operacionSinConfirmar(new ApiError('x', 503, 'http_503'))).toBe(true)
+    expect(operacionSinConfirmar(new ApiError('x', 500, 'CONFIGURACION_INCOMPLETA_OTRA'))).toBe(true)
+    expect(operacionSinConfirmar(new ApiError('Network Error', null, 'CONFIGURACION_INCOMPLETA'))).toBe(true)
+  })
+
+  it('explica horario, calendario y cierre contable', () => {
+    const conflicto = (codigo: string) => new ApiError('detalle del backend', 409, codigo)
+    expect(mensajeErrorCaja(conflicto('FUERA_DE_HORARIO'), 'abrir la jornada')).toMatch(/fuera de su horario/)
+    expect(mensajeErrorCaja(conflicto('HORARIO_NO_CONFIGURADO'), 'abrir la jornada')).toMatch(/horario de atención válido/)
+    expect(mensajeErrorCaja(conflicto('CALENDARIO_SIN_FECHA'), 'abrir la jornada')).toMatch(/calendario institucional/)
+    expect(mensajeErrorCaja(conflicto('DIA_CERRADO'), 'abrir la jornada')).toMatch(/día contable ya está cerrado/)
+    expect(mensajeErrorCaja(conflicto('PERIODO_CERRADO'), 'abrir la jornada')).toMatch(/período contable está cerrado/)
+  })
+
+  it('la jornada actual trae el mínimo de apertura; las demás consultas no lo necesitan', () => {
+    const base = { idJornadaCaja: 7, idUsuario: 3, idCajaFisica: 2, idAgencia: '001', fechaHoraApertura: '2026-12-14T08:00:00-05:00', dineroInicial: 0, estado: 'ABIERTA' }
+    expect(jornadaSchema.parse({ ...base, montoMinimoApertura: 500 }).montoMinimoApertura).toBe(500)
+    expect(jornadaSchema.parse({ ...base, montoMinimoApertura: null }).montoMinimoApertura).toBeNull()
+    expect(jornadaSchema.parse(base).montoMinimoApertura).toBeUndefined()
+  })
 })
 
 describe('formato de la ventanilla', () => {

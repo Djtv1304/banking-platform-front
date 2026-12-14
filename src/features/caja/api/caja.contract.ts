@@ -97,6 +97,8 @@ export const jornadaSchema = z.object({
   dineroInicial: z.number(),
   estado: z.enum(ESTADOS_JORNADA),
   observacion: z.string().nullable().optional(),
+  /** Solo en CAJ-04 (`/jornadas/actual`): mínimo vigente hoy para la dotación INICIAL; null si no se exige */
+  montoMinimoApertura: z.number().nullish(),
 })
 
 /** `tipoDotacion` (INICIAL | ADICIONAL) y `estado` se leen como texto: un valor nuevo no tumba la pantalla */

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 
+import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
-import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { mensajeErrorCaja, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
 import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
 import { ErrorBloque } from '@/features/caja/components/Bloques'
 import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
@@ -16,10 +17,21 @@ const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza
 
 type Accion = { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
 
+/** Por qué el backend dijo que esta sesión no resuelve la solicitud */
+type Ajena = 'otro-supervisor' | 'propia'
+
+const TEXTO_AJENA: Record<Ajena, string> = {
+  'otro-supervisor': 'El cajero asignó esta solicitud a otro supervisor: solo esa persona puede confirmarla o rechazarla.',
+  propia: 'Es tu propia solicitud: la confirma otro supervisor.',
+}
+
 /**
  * E7-02 paso 2 · El supervisor ve las dotaciones que piden los cajeros de su agencia y confirma la
  * entrega del efectivo o la rechaza con un motivo. Solo puede resolver las que el cajero le asignó: el
- * backend lo valida (la sesión no trae el id interno del usuario para filtrarlas aquí).
+ * backend lo valida. La sesión trae el id de WorkOS y la solicitud el id interno del supervisor, y ningún
+ * endpoint del supervisor los relaciona, así que no se filtra de antemano. Cuando el backend responde que
+ * la solicitud es de otro supervisor (o del propio solicitante), la fila lo indica y deja de ofrecer las
+ * acciones: esa asignación no cambia. Se recuerda solo mientras la página está abierta.
  */
 export function DotacionesPorConfirmarPage() {
   const { consulta: jornadas, jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
@@ -28,6 +40,7 @@ export function DotacionesPorConfirmarPage() {
   const rechazar = useRechazarDotacion()
   const [accion, setAccion] = useState<Accion | null>(null)
   const [resultado, setResultado] = useState<ResultadoBandeja | null>(null)
+  const [ajenas, setAjenas] = useState<ReadonlyMap<number, Ajena>>(new Map())
 
   const pendientes = pendientesPorConfirmar(solicitudes.map((consulta) => consulta.data))
   const fallidas = solicitudes.filter((consulta) => consulta.isError)
@@ -48,7 +61,11 @@ export function DotacionesPorConfirmarPage() {
       }
     } catch (error) {
       const que = accion.tipo === 'confirmar' ? 'confirmar dotaciones' : 'rechazar dotaciones'
-      setResultado({ tono: 'error', texto: mensajeErrorCaja(error, que, SIN_CONFIRMAR) })
+      if (solicitudDeOtroSupervisor(error)) {
+        const motivoAjena: Ajena = toApiError(error).code === 'DOBLE_CUSTODIA' ? 'propia' : 'otro-supervisor'
+        setAjenas((previas) => new Map(previas).set(solicitud.idSolicitud, motivoAjena))
+      }
+      setResultado({ tono: 'error', texto: mensajeErrorDotacionSupervisor(error, que, SIN_CONFIRMAR) })
     }
     setAccion(null)
   }
@@ -87,16 +104,23 @@ export function DotacionesPorConfirmarPage() {
                 </div>
                 <TablaPiezas titulo="Piezas solicitadas" desglose={solicitud.desglose} valores={valores} />
                 {solicitud.observacion && <p className="text-sm text-muted-foreground">Observación: {solicitud.observacion}</p>}
-                <div className="flex flex-wrap gap-2">
-                  <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
-                    <Check />
-                    Confirmar entrega
-                  </Button>
-                  <Button variant="outline" size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'rechazar', solicitud })}>
-                    <X />
-                    Rechazar
-                  </Button>
-                </div>
+                {ajenas.has(solicitud.idSolicitud) ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    <InsigniaEstado tono="neutro">La resuelve otro supervisor</InsigniaEstado>
+                    <p className="text-sm text-muted-foreground">{TEXTO_AJENA[ajenas.get(solicitud.idSolicitud) ?? 'otro-supervisor']}</p>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
+                      <Check />
+                      Confirmar entrega
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'rechazar', solicitud })}>
+                      <X />
+                      Rechazar
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -109,7 +133,7 @@ export function DotacionesPorConfirmarPage() {
     <div className="flex flex-col gap-8">
       <EncabezadoBandeja
         titulo="Dotaciones por confirmar"
-        descripcion="Efectivo que piden los cajeros de tu agencia. Confírmalo cuando lo entregues en la ventanilla."
+        descripcion="Efectivo que piden los cajeros de tu agencia. Confírmalo cuando lo entregues en la ventanilla. Solo puedes resolver las que el cajero te asignó."
         resultado={resultado}
         onActualizar={() => setResultado(null)}
       />
