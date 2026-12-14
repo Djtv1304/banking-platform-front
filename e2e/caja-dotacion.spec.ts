@@ -1,5 +1,6 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
-import path from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+
+import { captura, prepararVista, VISTAS } from './vistas-capturas'
 
 /*
  * Dotación inicial con respuestas simuladas según el contrato de develop (CAJ-07). No sustituye la prueba
@@ -140,27 +141,16 @@ test('la bandeja marca la solicitud asignada a otro supervisor y no ofrece resol
   expect(resoluciones).toEqual(['/caja/solicitudes-dotacion/32/confirmacion'])
 })
 
-async function captura(page: Page, info: TestInfo, nombre: string) {
-  const archivo = path.join(info.config.rootDir, '..', 'test-results', 'caja-dotacion-capturas', `${nombre}.png`)
-  await page.screenshot({ path: archivo, animations: 'disabled', fullPage: true })
-}
-
-for (const [serie, tema, width, height] of [
-  ['escritorio-claro', 'light', 1440, 1000],
-  ['escritorio-oscuro', 'dark', 1440, 1000],
-  ['movil-claro', 'light', 390, 844],
-  ['movil-oscuro', 'dark', 390, 844],
-] as const) {
+for (const [serie, tema, width, height] of VISTAS) {
   test(`revisión visual de la dotación en ${serie}`, async ({ page }, info) => {
-    await page.setViewportSize({ width, height })
-    await page.addInitScript(tema => localStorage.setItem('enquocoop-theme', JSON.stringify({ state: { theme: tema }, version: 0 })), tema)
+    await prepararVista(page, tema, width, height)
     await preparar(page, ['CAJERO'], 'insuficiente')
     const dialogo = await abrirSolicitud(page)
     await dialogo.locator('#cantidad-d1').fill('10')
     await page.getByRole('button', { name: 'Enviar solicitud' }).click()
     await expect(dialogo.getByText(/El mínimo es/)).toBeVisible()
     await dialogo.evaluate(el => Promise.all(el.getAnimations({ subtree: true }).map(a => a.finished)))
-    await captura(page, info, `solicitud-${serie}`)
+    await captura(page, info, 'caja-dotacion-capturas', `solicitud-${serie}`)
 
     await page.unroute('**/api/v1/**')
     await preparar(page, ['SUPERVISOR'])
@@ -170,6 +160,6 @@ for (const [serie, tema, width, height] of [
     await page.getByRole('dialog').getByRole('button', { name: 'Confirmar entrega' }).click()
     await expect(ajena.getByText('La resuelve otro supervisor')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
-    await captura(page, info, `bandeja-${serie}`)
+    await captura(page, info, 'caja-dotacion-capturas', `bandeja-${serie}`)
   })
 }
