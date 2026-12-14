@@ -21,7 +21,7 @@ import {
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
 import { TRANSACCIONES_ROLES, TransaccionesPage } from '@/features/transacciones'
-import { CAJA_ROLES, CajasFisicasPage, CierresPorConfirmarPage, DepositoPage, DetalleCajaFisicaPage, DotacionesPorConfirmarPage, FinDeDiaPage, JornadasCajaPage, RetiroPage, TiposMovimientoCajaPage, VentanillaPage } from '@/features/caja'
+import { CAJA_ROLES, CajasFisicasPage, CierresPorConfirmarPage, DepositoPage, DetalleCajaFisicaPage, DotacionesPorConfirmarPage, FinDeDiaPage, JornadasCajaPage, RetiroPage, TiposMovimientoCajaPage, TransferenciaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
@@ -281,6 +281,7 @@ export const router = createBrowserRouter([
               { path: '/caja', element: <VentanillaPage /> },
               { path: '/caja/depositos', element: <DepositoPage /> },
               { path: '/caja/retiros', element: <RetiroPage /> },
+              { path: '/caja/transferencias', element: <TransferenciaPage /> },
             ],
           },
           {

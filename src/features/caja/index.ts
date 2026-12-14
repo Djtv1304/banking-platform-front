@@ -9,4 +9,5 @@ export { CierresPorConfirmarPage } from '@/features/caja/pages/CierresPorConfirm
 export { FinDeDiaPage } from '@/features/caja/pages/FinDeDiaPage'
 export { CajasFisicasPage, DetalleCajaFisicaPage } from '@/features/caja/pages/CajasFisicasPage'
 export { JornadasCajaPage } from '@/features/caja/pages/JornadasCajaPage'
+export { TransferenciaPage } from '@/features/caja/pages/TransferenciaPage'
 export { CAJA_ROLES } from '@/features/caja/lib/acceso'

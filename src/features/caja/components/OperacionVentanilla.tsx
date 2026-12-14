@@ -193,6 +193,7 @@ const solicitudFinalizada = (solicitud: SolicitudMonetaria | undefined) => !!sol
 interface CierreConfirmacionProps {
   /** «depósito» o «retiro» */
   operacion: string
+  articulo?: 'el' | 'la'
   solicitud?: SolicitudMonetaria
   envioIncierto: boolean
   pendiente: boolean
@@ -204,16 +205,16 @@ interface CierreConfirmacionProps {
 
 /** Estado de la solicitud de aprobación, error del envío y acciones de la confirmación */
 export function CierreConfirmacion({
-  operacion, solicitud, envioIncierto, pendiente, error, alEditar, alNuevo, alConfirmar,
+  operacion, articulo = 'el', solicitud, envioIncierto, pendiente, error, alEditar, alNuevo, alConfirmar,
 }: CierreConfirmacionProps) {
   const finalizada = solicitudFinalizada(solicitud)
-  const nuevo = `Nuevo ${operacion}`
+  const nuevo = `${articulo === 'la' ? 'Nueva' : 'Nuevo'} ${operacion}`
   return (
     <>
       {solicitud && (
         <Aviso tono={finalizada ? 'error' : 'info'}>
           Solicitud #{solicitud.idSolicitud} · {solicitud.estado}
-          {!finalizada && <span>Consulta la aprobación para recuperar el comprobante cuando se ejecute el {operacion}.</span>}
+          {!finalizada && <span>Consulta la aprobación para recuperar el comprobante cuando se ejecute {articulo} {operacion}.</span>}
           {solicitud.comentario && <span>{solicitud.comentario}</span>}
         </Aviso>
       )}

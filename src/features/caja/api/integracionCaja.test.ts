@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { apiClient } from '@/shared/api'
-import { consultarCajasFisicas, consultarJornadas, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
 
 vi.mock('@/shared/api', async importOriginal => {
   const original = await importOriginal<typeof import('@/shared/api')>()
@@ -9,6 +9,8 @@ vi.mock('@/shared/api', async importOriginal => {
 })
 
 const pendiente = { idSolicitud: 3, estado: 'Pendiente', requiereAprobacion: true }
+const transferencia = { idCuenta: 5, numeroCuentaDestino: '00082', monto: 28.5, registroUnico: 'ABCDEFGHI123', idClientePresentante: 9, tipoDocumentoVerificado: 'CED', numeroDocumentoVerificado: '1234567890' }
+const comprobante = { idTransaccion: 3, numeroComprobante: 'VEN-03', estado: 'Completada', monto: 28.5 }
 
 beforeEach(() => vi.resetAllMocks())
 
@@ -34,4 +36,16 @@ describe('contratos de Caja', () => {
     await expect(solicitarLimiteEfectivo(7, 1000.5)).rejects.toMatchObject({ status: 204, code: 'sin_confirmar' })
   })
 
+  it('consulta el titular enmascarado sin convertir el número de destino', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status: 200, data: { titularEnmascarado: 'A*** B***' } })
+    await expect(consultarCuentaDestino('00082')).resolves.toEqual({ titularEnmascarado: 'A*** B***' })
+    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/caja/cuentas-destino/consulta', { numeroCuentaDestino: '00082' })
+  })
+
+  it.each([200, 201, 202])('interpreta la respuesta de transferencia %i', async status => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status, data: status === 202 ? pendiente : comprobante })
+    await expect(registrarTransferencia(8, transferencia)).resolves.toEqual(status === 202
+      ? { tipo: 'solicitud', solicitud: pendiente } : { tipo: 'comprobante', comprobante })
+    expect(apiClient.post).toHaveBeenCalledWith('/api/v1/caja/jornadas/8/transferencias', transferencia)
+  })
 })

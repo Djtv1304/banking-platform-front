@@ -44,6 +44,8 @@ const BASE = '/api/v1/caja'
 export const CAJA_ENDPOINTS = {
   cajasFisicas: `${BASE}/cajas-fisicas`,
   limiteEfectivo: (id: number) => `${BASE}/cajas-fisicas/${id}/limite-efectivo`,
+  cuentaDestino: `${BASE}/cuentas-destino/consulta`,
+  transferencias: (id: number) => `${BASE}/jornadas/${id}/transferencias`,
   jornadas: `${BASE}/jornadas`,
   jornadaActual: `${BASE}/jornadas/actual`,
   dotaciones: (idJornada: number) => `${BASE}/jornadas/${idJornada}/dotaciones`,

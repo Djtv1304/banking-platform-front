@@ -1,16 +1,19 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { Banknote, HandCoins, RefreshCw } from 'lucide-react'
+import { ArrowRightLeft, Banknote, HandCoins, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { PERMISO_TRANSFERIR } from '@/features/caja/api/transferencia.contract'
+import { useAuthStore } from '@/features/auth'
 import { AperturaJornada } from '@/features/caja/components/AperturaJornada'
 import { PanelJornada } from '@/features/caja/components/PanelJornada'
 import { CAJA_KEY, useCajasFisicas, useJornadaActual } from '@/features/caja/hooks/useCaja'
 
 /** E7-02 · Inicio de ventanilla del cajero: abre su jornada o ve la que tiene abierta */
 export function VentanillaPage() {
+  const puedeTransferir = useAuthStore(s => s.user?.permisos.includes(PERMISO_TRANSFERIR))
   const jornada = useJornadaActual(true)
   const cache = useQueryClient()
   const actualizando = useIsFetching({ queryKey: CAJA_KEY }) > 0
@@ -52,6 +55,7 @@ export function VentanillaPage() {
             </Button>
             <Button asChild><Link to="/caja/depositos"><Banknote aria-hidden /> Registrar depósito</Link></Button>
             <Button asChild><Link to="/caja/retiros"><HandCoins aria-hidden /> Registrar retiro</Link></Button>
+            {puedeTransferir && <Button asChild><Link to="/caja/transferencias"><ArrowRightLeft aria-hidden /> Registrar transferencia</Link></Button>}
           </div>
         )}
       </header>

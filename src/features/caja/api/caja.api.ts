@@ -47,6 +47,7 @@ import {
   type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
+import { cuentaDestinoSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
@@ -130,6 +131,20 @@ export interface FiltrosJornadas {
 export async function consultarJornadas(params: FiltrosJornadas, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.jornadas, { params, signal })
   return validar(paginaJornadasSchema, data, status)
+}
+
+export async function consultarCuentaDestino(numeroCuentaDestino: string) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.cuentaDestino, { numeroCuentaDestino })
+  return validar(cuentaDestinoSchema, data, status)
+}
+
+export async function registrarTransferencia(idJornada: number, transferencia: Transferencia) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.transferencias(idJornada), transferencia)
+  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 200 || status === 201) {
+    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteRetiroSchema, data, status, SIN_CONFIRMAR) }
+  }
+  throw new ApiError('No pudimos confirmar la transferencia.', status, SIN_CONFIRMAR)
 }
 
 /** CAJ-04 · Jornada abierta del cajero; `null` si no tiene (404 SIN_JORNADA_ABIERTA) */
