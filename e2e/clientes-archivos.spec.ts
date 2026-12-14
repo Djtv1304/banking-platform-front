@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+test.use({ locale: 'es-EC' })
+
 test('conserva la ficha si almacenamiento no responde y limita las descargas a archivos limpios', async ({ page }) => {
   const cliente = {
     idCliente: 42, identificacion: '******4065', tipoDocumento: 'C', tipoCliente: 'Natural',
