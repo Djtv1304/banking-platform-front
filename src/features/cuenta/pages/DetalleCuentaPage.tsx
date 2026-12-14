@@ -16,6 +16,7 @@ import { CertificadosCuenta } from '@/features/cuenta/components/CertificadosCue
 import { CierreCuenta } from '@/features/cuenta/components/CierreCuenta'
 import { CambioSubproductoDialog } from '@/features/cuenta/components/CambioSubproductoDialog'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
+import { InteresesCuenta } from '@/features/cuenta/components/InteresesCuenta'
 import { useAutorizadosCuenta, useCuenta, useIdCliente, useNombresCuenta, useSaldoCuenta } from '@/features/cuenta/hooks/useCuentas'
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
@@ -94,11 +95,13 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const admin = usuario?.roles.includes('ADMIN') ?? false
   const certificados = cuenta.tipoCuenta === 'CERTIFICADO_APORTACION'
   const puedeConsultarCierre = usePuedeFuncion('cuentas.cierre.consultar', asesor || supervisor || admin || cumplimiento)
+  const puedeConsultarCuenta = usePuedeFuncion('cuentas.consultar', asesor || supervisor || admin || cumplimiento || usuario?.roles.includes('CAJERO') === true)
   const puedeSolicitarCierre = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)
   const puedeConsultarTarjetas = usePuedeFuncion('tarjetas.consultar', asesor || supervisor || admin)
   const puedeRetirar = usuario?.roles.includes('CAJERO') ?? false
   const verCierre = mismaAgencia && puedeConsultarCierre
   const verCertificados = certificados && verCierre
+  const verIntereses = mismaAgencia && puedeConsultarCuenta && cuenta.tipoCuenta === 'Ahorro'
   const [pestana, setPestana] = useState<string>()
   const puedeCambiarEstado = usePuedeFuncion('cuentas.cambiarEstado', supervisor || asesor || cumplimiento)
   const accionEstado = (supervisor || cumplimiento) && cuenta.estado === 'ACTIVA' ? 'bloquear'
@@ -175,6 +178,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
           {mismaAgencia && <Tabs.Trigger value="autorizados" className={tabClassName}>Autorizados</Tabs.Trigger>}
           {mismaAgencia && <Tabs.Trigger value="historial" className={tabClassName}>Historial</Tabs.Trigger>}
           {puedeRetener && <Tabs.Trigger value="retenciones" className={tabClassName}>Retenciones</Tabs.Trigger>}
+          {verIntereses && <Tabs.Trigger value="intereses" className={tabClassName}>Intereses</Tabs.Trigger>}
           {verCierre && <Tabs.Trigger value="cierre" className={tabClassName}>Cierre</Tabs.Trigger>}
         </Tabs.List>
         {verCertificados && (
@@ -184,6 +188,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
         )}
         <Tabs.Content value="movimientos"><MovimientosCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
         {puedeRetener && <Tabs.Content value="retenciones"><RetencionesCuenta idCuenta={cuenta.idCuenta} activa={cuenta.estado === 'ACTIVA'} /></Tabs.Content>}
+        {verIntereses && <Tabs.Content value="intereses"><InteresesCuenta idCuenta={cuenta.idCuenta} agencia={cuenta.idAgencia} /></Tabs.Content>}
         {verCierre && (
           <Tabs.Content value="cierre">
             <CierreCuenta
