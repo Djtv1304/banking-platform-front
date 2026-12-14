@@ -46,6 +46,8 @@ export const TIPOS_TRANSACCION = [
   'Transferencia_Recibida',
   'Pago_Credito',
   'Pago_Tarjeta',
+  'Aporte_Certificado',
+  'Redencion_Certificado',
   'Comision',
   'Consulta',
   'Reverso',

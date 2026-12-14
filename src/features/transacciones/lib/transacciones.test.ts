@@ -109,6 +109,8 @@ describe('filas de la lista', () => {
   it('nombra los tipos y colorea los estados', () => {
     expect(etiquetaTipo('Deposito')).toBe('Depósito')
     expect(etiquetaTipo('Pago_Credito')).toBe('Pago de crédito')
+    expect(etiquetaTipo('Aporte_Certificado')).toBe('Aporte a certificados')
+    expect(etiquetaTipo('Redencion_Certificado')).toBe('Pago de redención de certificados')
     expect(etiquetaTipo('Otro_Tipo')).toBe('Otro Tipo')
     expect(tonoEstado('Completada')).toBe('exito')
     expect(tonoEstado('Reversada')).toBe('advertencia')
