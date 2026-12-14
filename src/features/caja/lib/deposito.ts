@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { DatosDeposito } from '@/features/caja/api/deposito.contract'
+import { errorMontoAporte, type LimitesAporte } from '@/features/caja/lib/certificados'
 import { NUMERO_DOCUMENTO, TIPO_DOCUMENTO, validarDesglose } from '@/features/caja/lib/efectivo'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
 
@@ -23,15 +24,21 @@ export const DEPOSITO_VACIO: z.input<typeof formulario> = {
 export function formularioDepositoSchema(
   cuenta: { idCuenta: number; idCliente: number },
   valores: ReadonlyMap<number, number>,
+  /** Solo en el aporte a certificados (E7-10) */
+  limites?: LimitesAporte,
 ) {
   return formulario.transform((campos, ctx): DatosDeposito => {
     const agregarError = (campo: keyof typeof campos, message: string) => ctx.addIssue({ code: 'custom', path: [campo], message })
     const montoCentavos = centavosDeTexto(campos.monto)
     if (montoCentavos === null || montoCentavos <= 0) agregarError('monto', 'Ingresa un monto mayor que cero.')
+    else if (limites) {
+      const error = errorMontoAporte(montoCentavos, limites)
+      if (error) agregarError('monto', error)
+    }
 
     const desglose = validarDesglose(ctx, campos.cantidades, montoCentavos, valores, {
       vacio: 'Ingresa las cantidades de billetes y monedas recibidos.',
-      noCoincide: 'El total del desglose debe coincidir con el monto del depósito.',
+      noCoincide: `El total del desglose debe coincidir con el monto del ${limites ? 'aporte' : 'depósito'}.`,
     })
 
     if (campos.rol === 'Tercero') {

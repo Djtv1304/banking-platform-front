@@ -14,6 +14,8 @@ export interface DatosRetiro {
   idClientePresentante: number
   tipoDocumentoVerificado: string
   numeroDocumentoVerificado: string
+  /** E7-10 · Paga en efectivo la redención aprobada de una cuenta de certificados */
+  idRedencion?: number
 }
 
 export interface Retiro extends DatosRetiro {
