@@ -83,7 +83,6 @@ const TIPOS: Record<string, string> = {
   Redencion_Certificado: 'Pago de redención de certificados',
   Pago_Interes: 'Pago de intereses',
   Cobro_Comision: 'Cobro de comisión',
-  Comision: 'Comisión',
 }
 
 export const etiquetaTipo = (tipo: string | null | undefined) => (tipo ? TIPOS[tipo] ?? tipo.replaceAll('_', ' ') : '—')
