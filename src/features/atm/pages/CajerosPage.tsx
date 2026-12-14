@@ -38,7 +38,7 @@ export function CajerosPage() {
           </button>
         ))}
       </div>
-      {vista === 'terminales' && <Terminales puedeCambiar={acceso.terminales} />}
+      {vista === 'terminales' && <Terminales puedeCambiar={acceso.terminales} administrar={acceso.administrar} />}
       {vista === 'solicitudes' && <SolicitudesEfectivo />}
       {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operarCuadre} />}
     </section>
