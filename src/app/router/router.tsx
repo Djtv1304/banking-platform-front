@@ -29,7 +29,7 @@ import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/feat
 import { getRoleNavigation } from '@/app/navigation/navigation'
 import { ATM_ROLES, CajerosPage } from '@/features/atm'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
-import { BuscarClientesPage, FichaClientePage, RegistrarClientePage } from '@/features/clientes'
+import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusquedaClientes } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
@@ -114,10 +114,10 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={CLIENTES_ROLES.consultar} />,
-            children: [
+            children: [{ element: <RetornoBusquedaClientes />, children: [
               { path: '/clientes-busqueda', element: <BuscarClientesPage /> },
               { path: '/clientes-busqueda/:idCliente', element: <FichaClientePage /> },
-            ],
+            ] }],
           },
           {
             element: <RequireRoles allowed={CUENTAS_ROLES.movimientos} />,

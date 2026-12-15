@@ -4,5 +4,6 @@
 export { RegistrarClientePage } from '@/features/clientes/pages/RegistrarClientePage';
 export { BuscarClientesPage } from '@/features/clientes/pages/BuscarClientesPage';
 export { FichaClientePage } from '@/features/clientes/pages/FichaClientePage';
+export { RetornoBusquedaClientes } from '@/features/clientes/components/RetornoBusquedaClientes';
 export type { RegistroClienteData } from '@/features/clientes/schemas/registro-cliente.schema';
 export { useTiposIdentidad } from '@/features/clientes/api/documentos-identidad';
