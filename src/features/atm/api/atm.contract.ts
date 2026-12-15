@@ -28,7 +28,15 @@ export const ATM_ENDPOINTS = {
   abrirCuadre: (id: number) => `${BASE}/terminales/${id}/cuadres`,
   arqueo: (id: number) => `${BASE}/cuadres/${id}/arqueo`,
   cuadres: `${BASE}/cuadres`,
+  terminal: (id: number) => `${BASE}/terminales/${id}`,
+  gaveta: (id: number, numero: number) => `${BASE}/terminales/${id}/gavetas/${numero}`,
+  abastecimientos: (id: number) => `${BASE}/terminales/${id}/abastecimientos`,
+  descargas: (id: number) => `${BASE}/terminales/${id}/descargas`,
 } as const
+
+export const TIPOS_TERMINAL = ['ATM', 'Kiosco', 'POS'] as const
+export const MAX_GAVETAS = 16
+export const OBSERVACIONES_SOLICITUD_MAX = 300
 
 export const ESTADOS_TERMINAL = ['A', 'I', 'M'] as const
 export const ETIQUETA_ESTADO_TERMINAL: Record<(typeof ESTADOS_TERMINAL)[number], string> = {
@@ -44,6 +52,8 @@ export const terminalSchema = z.object({
   idCanal: z.number().int(),
   idAgencia: z.string().nullable().optional(),
   ubicacion: z.string().nullable().optional(),
+  codigoAdquirente: z.string().nullable().optional(),
+  numeroSerieATM: z.string().nullable().optional(),
   estado: z.enum(ESTADOS_TERMINAL),
   fechaInstalacion: z.string().nullable().optional(),
 })
@@ -59,6 +69,7 @@ export const paginaTerminalesSchema = z.object({
 export const gavetaSchema = z.object({
   idGaveta: z.number().int(),
   numeroGaveta: z.number().int(),
+  idDenominacion: z.number().int().optional(),
   valor: z.number().nullable().optional(),
   capacidad: z.number().int(),
   cantidadActual: z.number().int(),
@@ -116,5 +127,32 @@ export interface AbrirCuadre {
 }
 export interface Arqueo {
   saldoFinalFisico: number
+  observaciones?: string
+}
+
+/** Cuerpos de alta y edición: el backend rechaza claves que no conoce y campos vacíos */
+export interface TerminalAlta {
+  codigoATM: string
+  codigoAdquirente: string
+  tipoTerminal: (typeof TIPOS_TERMINAL)[number]
+  idCanal: number
+  fechaInstalacion: string
+  idAgencia?: string
+  ubicacion?: string
+  numeroSerieATM?: string
+}
+export interface TerminalEdicion {
+  ubicacion?: string
+  numeroSerieATM?: string
+  codigoAdquirente?: string
+}
+export interface GavetaConfig {
+  idDenominacion: number
+  capacidad: number
+  estado: 'A' | 'I'
+}
+export interface NuevaSolicitudEfectivo {
+  idBoveda: number
+  gavetas: { numeroGaveta: number; cantidad: number }[]
   observaciones?: string
 }
