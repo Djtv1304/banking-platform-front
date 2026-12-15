@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Play } from 'lucide-react'
+import { History, Play, Power } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
-import { listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
-import { puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
+import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
+import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
 import { MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
 import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Paginacion, type TonoInsignia } from '@/shared/ui'
 
@@ -32,6 +32,7 @@ export function TareasPage() {
   const [tareaSeleccionada, setTareaSeleccionada] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const [tareaReejecutar, setTareaReejecutar] = useState<TareaSistema | null>(null)
+  const [tareaEstado, setTareaEstado] = useState<TareaSistema | null>(null)
 
   const tareas = useQuery({
     queryKey: CLAVE_TAREAS,
@@ -57,6 +58,18 @@ export function TareasPage() {
     },
   })
 
+  const cambiarEstado = useMutation({
+    mutationFn: ({ tarea, motivo }: { tarea: TareaSistema; motivo: string }) =>
+      cambiarEstadoTarea(tarea.codigo, tarea.estado === 'A' ? 'I' : 'A', motivo, esTareaCritica(tarea.codigo)),
+    onSuccess: () => {
+      setTareaEstado(null)
+      void cliente.invalidateQueries({ queryKey: CLAVE_TAREAS })
+    },
+    onError: () => {
+      setTareaEstado(null)
+    },
+  })
+
   const totalPaginas = historial.data ? Math.max(1, Math.ceil(historial.data.total / PAGE_SIZE)) : 1
 
   return (
@@ -68,6 +81,7 @@ export function TareasPage() {
         </p>
       </div>
 
+      {cambiarEstado.isError && <ErrorApi error={cambiarEstado.error} />}
       {reejecutar.isError && <ErrorApi error={reejecutar.error} />}
       {reejecutar.data && (
         <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">
@@ -96,7 +110,7 @@ export function TareasPage() {
                   {tareas.data.map((tarea) => {
                     const seleccionada = tareaSeleccionada === tarea.codigo
                     const ultima = tarea.ultimaEjecucion
-                    const bloqueada = tarea.enCurso || reejecutar.isPending
+                    const bloqueada = tarea.enCurso || reejecutar.isPending || cambiarEstado.isPending
                     return (
                       <tr key={tarea.codigo} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                         <td className="p-2">
@@ -112,7 +126,7 @@ export function TareasPage() {
                         </td>
                         <td className="p-2">
                           <div className="flex flex-wrap gap-1.5">
-                            <InsigniaEstado tono={tonoEstadoTarea(tarea.estado)}>{tarea.estado}</InsigniaEstado>
+                            <InsigniaEstado tono={tonoEstadoTarea(tarea.estado === 'A' ? 'activa' : tarea.estado === 'I' ? 'inactiva' : tarea.estado)}>{etiquetaEstadoTarea(tarea.estado)}</InsigniaEstado>
                             {tarea.enCurso && <InsigniaEstado tono="info">En curso</InsigniaEstado>}
                           </div>
                         </td>
@@ -149,6 +163,21 @@ export function TareasPage() {
                               <History className="size-4" />
                               Historial
                             </Button>
+                            {puedeCambiarEstadoTarea(roles) && (tarea.estado === 'A' || tarea.estado === 'I') && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={bloqueada}
+                                onClick={() => {
+                                  cambiarEstado.reset()
+                                  setTareaEstado(tarea)
+                                }}
+                              >
+                                <Power className="size-4" />
+                                {tarea.estado === 'A' ? 'Desactivar' : 'Activar'}
+                              </Button>
+                            )}
                             {puedeReejecutarTarea(roles, tarea) && (
                               <Button
                                 type="button"
@@ -255,6 +284,32 @@ export function TareasPage() {
           if (!tareaReejecutar || !motivo) return
           try {
             await reejecutar.mutateAsync({ codigo: tareaReejecutar.codigo, motivo })
+          } catch {
+            // El error normalizado se muestra con ErrorApi al cerrarse el diálogo.
+          }
+        }}
+      />
+
+      <DialogoConfirmacion
+        key={`estado-${tareaEstado?.codigo ?? 'cerrado'}`}
+        abierto={tareaEstado !== null}
+        onAbiertoChange={(abierto) => {
+          if (!abierto && !cambiarEstado.isPending) setTareaEstado(null)
+        }}
+        titulo={`${tareaEstado?.estado === 'A' ? 'Desactivar' : 'Activar'} tarea ${tareaEstado?.codigo ?? ''}`}
+        descripcion={
+          tareaEstado && tareaEstado.estado === 'A' && esTareaCritica(tareaEstado.codigo)
+            ? `Advertencia: ${tareaEstado.codigo} es una tarea crítica de seguridad. Desactivarla deja sin vigilancia controles de la plataforma. Al confirmar acepta esta consecuencia; quedará auditado.`
+            : (tareaEstado?.descripcion ?? 'Indica el motivo del cambio de estado.')
+        }
+        textoConfirmar={cambiarEstado.isPending ? 'Guardando…' : tareaEstado?.estado === 'A' ? 'Desactivar' : 'Activar'}
+        destructiva={tareaEstado?.estado === 'A'}
+        motivo={MOTIVO_TAREA}
+        procesando={cambiarEstado.isPending}
+        onConfirmar={async (motivo) => {
+          if (!tareaEstado || !motivo) return
+          try {
+            await cambiarEstado.mutateAsync({ tarea: tareaEstado, motivo })
           } catch {
             // El error normalizado se muestra con ErrorApi al cerrarse el diálogo.
           }

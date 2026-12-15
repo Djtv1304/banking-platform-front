@@ -4,7 +4,7 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { apiClient } from '@/shared/api'
 import { hasAnyRole } from '@/features/auth'
-import { listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
+import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
 import {
   esquemaMotivoTarea,
   paginaEjecucionesSchema,
@@ -12,7 +12,7 @@ import {
   TAREAS_ROLES,
   tareasSchema,
 } from '@/features/auditoria/api/tareas.contract'
-import { puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
+import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
 
 const EJECUCION_BASE = {
   idEjecucion: 42,
@@ -155,5 +155,29 @@ describe('E8-08 · validación del motivo de reejecución (5..300 caracteres)', 
     if (corto.success) expect(corto.data.motivo).toBe('abcde')
 
     expect(esquemaMotivoTarea.safeParse({ motivo: 'x'.repeat(300) }).success).toBe(true)
+  })
+})
+
+describe('Activar/desactivar tareas', () => {
+  it('envía PATCH con estado, motivo y confirmación solo en el body', async () => {
+    const spy = vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { codigo: 'CRE_X', estado: 'A', estadoAnterior: 'I', critica: false },
+    })
+    const r = await cambiarEstadoTarea('CRE_X', 'A', 'Reactivación acordada', false)
+    expect(spy).toHaveBeenCalledWith('/api/v1/sistema/tareas/CRE_X/estado', {
+      estado: 'A',
+      motivo: 'Reactivación acordada',
+      confirmarCritica: false,
+    })
+    expect(r.estado).toBe('A')
+  })
+
+  it('solo ADMIN cambia estado; reconoce críticas y etiqueta Inactiva', () => {
+    expect(puedeCambiarEstadoTarea(['ADMIN'])).toBe(true)
+    expect(puedeCambiarEstadoTarea(['AUDITOR'])).toBe(false)
+    expect(esTareaCritica('SIS_VIGILANTE')).toBe(true)
+    expect(esTareaCritica('CRE_X')).toBe(false)
+    expect(etiquetaEstadoTarea('I')).toBe('Inactiva')
+    expect(etiquetaEstadoTarea('A')).toBe('Activa')
   })
 })
