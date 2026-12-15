@@ -1,0 +1,50 @@
+import { describe, expect, it } from 'vitest'
+
+import { presentacionLimiteEfectivo } from '@/features/aprobaciones/lib/presentacion'
+
+const limite = (valor: string) => presentacionLimiteEfectivo.valor('limiteEfectivoCaja', valor)
+// Intl separa el símbolo con un espacio duro o normal según el motor: se compara sin él
+const sinEspacios = (texto: string | undefined) => texto?.replace(/\s/g, '')
+
+describe('presentación del cambio de límite de efectivo', () => {
+  it('muestra el límite en dólares con el formato de la cooperativa', () => {
+    expect(sinEspacios(limite('8000'))).toBe('$8.000,00')
+    expect(sinEspacios(limite('8000.00'))).toBe('$8.000,00')
+    expect(sinEspacios(limite('1234.5'))).toBe('$1.234,50')
+    expect(sinEspacios(limite('999999999999.99'))).toBe('$999.999.999.999,99')
+  })
+
+  it('redondea como Intl sobre el número recibido, sin pasar por centavos', () => {
+    expect(sinEspacios(limite('1.005'))).toBe('$1,01')
+    expect(sinEspacios(limite('1.0049'))).toBe('$1,00')
+    expect(sinEspacios(limite('2.675'))).toBe('$2,68')
+  })
+
+  it('equivale al formateador de Caja que reemplaza en formato y redondeo', () => {
+    // Definición de formatearMonto en caja/lib/formato.ts; se copia para no importar internos de otro módulo
+    const caja = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
+    const casos = new Set([
+      '0', '0.004', '0.005', '0.015', '0.125', '1.005', '1.015', '2.675', '1234.565', '1.0049999999999999999',
+      '999999999999.995', '12345678901234567890', '9007199254740993', '0.0000001', '100000000000000000000000',
+    ])
+    let semilla = 42
+    const siguiente = () => {
+      semilla = (semilla * 1103515245 + 12345) % 2147483648
+      return semilla
+    }
+    while (casos.size < 3000) {
+      const decimales = String(siguiente()).padStart(10, '0').slice(0, siguiente() % 6)
+      const entero = String(siguiente() % 10 ** (1 + (siguiente() % 12)))
+      casos.add(decimales ? `${entero}.${decimales}` : entero)
+    }
+    const distintos = [...casos].filter((valor) => limite(valor) !== caja.format(Number(valor)))
+    expect(distintos).toEqual([])
+  })
+
+  it('deja los demás campos y los valores que no son importes a la presentación común', () => {
+    expect(limite('-5')).toBeUndefined()
+    expect(limite('1e3')).toBeUndefined()
+    expect(limite('abc')).toBeUndefined()
+    expect(presentacionLimiteEfectivo.valor('estado', '8000')).toBeUndefined()
+  })
+})

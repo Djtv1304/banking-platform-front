@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
 import type { Asiento } from '@/features/contabilidad/api/asientos.contract'
 import { MENSAJE_ASIENTOS_NO_DISPONIBLE } from '@/features/contabilidad/lib/asientos'
+import { rangoMesActual } from '@/features/contabilidad/lib/libros'
 import { AsientosPage } from '@/features/contabilidad/pages/AsientosPage'
 
 const asiento = (id: number, extra: Partial<Asiento> = {}): Asiento => ({
@@ -28,6 +29,8 @@ const estado = vi.hoisted(() => ({
   asientos: {} as Record<string, unknown>,
   contexto: { idAgencia: "001", alcanceGlobal: false, accesoTodasAgencias: false },
   puedeRegistrar: false,
+  plan: { data: [{ idCuentaContable: 42, codigoCuenta: '110105', nombreCuenta: 'Efectivo', esImputable: true }], isError: false } as Record<string, unknown>,
+  params: {} as Record<string, string>,
 }))
 
 vi.mock('@/features/auth', () => ({
@@ -38,7 +41,8 @@ vi.mock('@/features/auth', () => ({
 
 vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: estado.contexto }) }))
 
-vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: () => estado.asientos, useAsiento: () => ({ isPending: true }) }))
+vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: (params: Record<string, string>) => { estado.params = params; return estado.asientos }, useAsiento: () => ({ isPending: true }) }))
+vi.mock('@/features/contabilidad/hooks/usePlanCuentas', () => ({ usePlanCuentas: () => estado.plan }))
 vi.mock('@/features/catalogos', () => ({
   useAgencias: () => ({
     data: [{ idAgencia: '001', codigo: '001', nombre: 'Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A' }],
@@ -52,6 +56,7 @@ vi.mock('@/shared/ui', async () => ({
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
   Input: (props: ComponentProps<'input'>) => <input {...props} />,
+  MontoInput: (await import('@/shared/ui/monto-input')).MontoInput,
   Label: ({ children }: ComponentProps<'label'>) => <label>{children}</label>,
   Aviso: ({ children }: ComponentProps<'div'>) => <div>{children}</div>,
   Cargando: ({ texto }: { texto: string }) => <div>{texto}</div>,
@@ -69,7 +74,7 @@ const pagina = (items: Asiento[], total = items.length) => ({
   isPending: false,
   isError: false,
   isFetching: false,
-  data: { items, page: 1, pageSize: 20, total },
+  data: { items, page: 1, pageSize: 20, total, totalDebitoPeriodo: 3751.5, totalCreditoPeriodo: 3751.5 },
 })
 
 beforeEach(() => {
@@ -78,6 +83,15 @@ beforeEach(() => {
 })
 
 describe('AsientosPage', () => {
+  it('consulta desde el primer momento con el rango del mes, que el backend exige', () => {
+    const salida = html()
+    const { fechaDesde, fechaHasta } = rangoMesActual()
+    expect(estado.params).toMatchObject({ fechaDesde, fechaHasta, idAgencia: '001' })
+    expect(estado.params).not.toHaveProperty('fecha')
+    expect(salida).toContain('id="desde-asientos"')
+    expect(salida).toContain('id="hasta-asientos"')
+  })
+
   it('ofrece día, mes español y año sin depender del formato del navegador', () => {
     const salida = html()
     expect(salida).toContain('Día/mes/año')
@@ -97,6 +111,27 @@ describe('AsientosPage', () => {
     // Solo el asiento de reverso (id 3) se marca; el reversado (id 2) no
     expect(salida.match(/Reverso de otro asiento/g)).toHaveLength(1)
     expect(salida).toContain('Página 1 de 1 · 4 asientos')
+  })
+
+  it('muestra los totales de todo el periodo y qué asientos cuentan', () => {
+    const salida = html()
+    expect(salida).toContain('3.751,50')
+    expect(salida).toContain('Sin los asientos anulados; incluye borradores y pendientes de aprobación.')
+  })
+
+  it('ofrece filtrar por cuenta, número y monto', () => {
+    const salida = html()
+    expect(salida).toContain('value="110105 · Efectivo"')
+    for (const id of ['cuenta-asiento', 'numero-asiento', 'monto-min-asiento', 'monto-max-asiento']) expect(salida).toContain(`id="${id}"`)
+  })
+
+  it('sin el plan de cuentas solo se desactiva ese filtro', () => {
+    const plan = estado.plan
+    estado.plan = { data: undefined, isError: true }
+    const salida = html()
+    estado.plan = plan
+    expect(salida).toContain('No pudimos cargar el plan de cuentas.')
+    expect(salida).toContain('AS-000001')
   })
 
   it('cada número de asiento abre su detalle', () => {

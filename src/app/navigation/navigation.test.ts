@@ -53,7 +53,7 @@ it('consultar cuentas conserva los roles del backend y no aparece para contador'
 
 describe('contratos de consulta por rol', () => {
   it('auditor recibe los directorios y las consultas de E1-14 sin abrir administración de usuarios', () => {
-    const operativas = ['Jornadas de caja', 'Fin de día', 'Consultar transacciones', 'Bóvedas', 'Cajeros automáticos', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Plantillas contables', 'Fecha contable']
+    const operativas = ['Jornadas de caja', 'Fin de día', 'Consultar transacciones', 'Bóvedas', 'Cajeros automáticos', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Tipos y conceptos', 'Plantillas contables', 'Fecha contable']
     expect(opciones('CONTADOR')).toEqual(['Inicio', 'Seguimiento de créditos', ...operativas, 'Reportes'])
     expect(opciones('AUDITOR')).toEqual(['Inicio', 'Agencias', 'Seguimiento de créditos', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora', 'Monitor de tareas', 'Reportes'])
   })
@@ -124,13 +124,13 @@ describe('contratos de consulta por rol', () => {
 
 describe('matriz completa de consultas del menu por rol', () => {
   const rutas: Record<string, string[]> = {
-    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/reportes'],
+    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/reportes'],
     ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/configuracion', '/tarjetas', '/caja/tipos-movimiento', '/reportes'],
     CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/creditos/cobros', '/caja/cajas-fisicas', '/caja', '/bovedas', '/reportes'],
-    SUPERVISOR: ['/', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/cajas-fisicas', '/caja/jornadas', '/caja/dotaciones', '/caja/cierres', '/caja/fin-de-dia', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
+    SUPERVISOR: ['/', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/cajas-fisicas', '/caja/jornadas', '/caja/dotaciones', '/caja/cierres', '/caja/fin-de-dia', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],
     APROBADOR_CREDITO: ['/', '/productos', '/creditos/aprobaciones', '/reportes'],
-    CONTADOR: ['/', '/productos', '/creditos/seguimiento', '/caja/jornadas', '/caja/fin-de-dia', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/reportes'],
-    AUDITOR: ['/', '/organizacion/agencias', '/productos', '/creditos/seguimiento', '/caja/jornadas', '/caja/fin-de-dia', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/sistema/tareas', '/reportes'],
+    CONTADOR: ['/', '/productos', '/creditos/seguimiento', '/caja/jornadas', '/caja/fin-de-dia', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/reportes'],
+    AUDITOR: ['/', '/organizacion/agencias', '/productos', '/creditos/seguimiento', '/caja/jornadas', '/caja/fin-de-dia', '/transacciones', '/bovedas', '/cajeros', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/sistema/tareas', '/reportes'],
   }
   it.each(Object.entries(rutas))('%s respeta todos los contratos de consulta disponibles', (rol, esperadas) => {
     // Productos se consulta con prd-consultar, que en WorkOS tienen todos los roles menos CAJERO
@@ -195,5 +195,19 @@ describe('pestañas por rol (SEG07)', () => {
     expect(getPestanasConfigurables().filter((p) => p.to === '/solicitar-tarjeta')).toEqual([{
       to: '/solicitar-tarjeta', label: 'Solicitar tarjeta', seccion: 'Tarjetas', rolesPorDefecto: ['ADMIN', 'ASESOR'], requiereAccion: true,
     }])
+  })
+})
+
+describe('E7-14 y E7-15 · Interbancarias en el menú', () => {
+  const rutas = (roles: string[], permisos: string[]) =>
+    getVisibleSections(getAccessProfile(roles), roles, permisos).flatMap((s) => s.items.map((i) => i.to)).filter((r) => r.startsWith('/interbancarias'))
+
+  it('sin capacidades tib- de WorkOS no aparece, ni siquiera para ADMIN', () => {
+    expect(rutas(['ADMIN'], [])).toEqual([])
+  })
+
+  it('cada sección aparece con su propia capacidad', () => {
+    expect(rutas(['SUPERVISOR'], [PERMISOS.interbancariasEnviadasConsultar])).toEqual(['/interbancarias/enviadas'])
+    expect(rutas(['CONTADOR'], [PERMISOS.interbancariasRecibidasConsultar])).toEqual(['/interbancarias/recibidas'])
   })
 })

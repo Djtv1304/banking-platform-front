@@ -55,7 +55,7 @@ describe('asientoSchema', () => {
 
 describe('paginaAsientosSchema', () => {
   it('lee la página con su total', () => {
-    const pagina = paginaAsientosSchema.parse({ items: [ASIENTO], page: 1, pageSize: 20, total: 1 })
+    const pagina = paginaAsientosSchema.parse({ items: [ASIENTO], page: 1, pageSize: 20, total: 1, totalDebitoPeriodo: 1250.5, totalCreditoPeriodo: 1250.5 })
     expect(pagina.total).toBe(1)
   })
 

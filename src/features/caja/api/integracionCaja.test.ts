@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { apiClient } from '@/shared/api'
-import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { ApiError, apiClient } from '@/shared/api'
+import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, mensajeErrorAporte, mensajeErrorRedencion, obtenerCertificadosVentanilla, registrarAporte, registrarRetiro, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
 import { cancelarValor } from '@/features/parametros/api/parametros.api'
 
 vi.mock('@/shared/api', async importOriginal => {
@@ -57,5 +57,42 @@ describe('contratos de Caja y D10', () => {
     await expect(registrarTransferencia(8, transferencia)).resolves.toEqual(status === 202
       ? { tipo: 'solicitud', solicitud: pendiente } : { tipo: 'comprobante', comprobante })
     expect(apiClient.post).toHaveBeenCalledWith('/api/v1/caja/jornadas/8/transferencias', transferencia)
+  })
+})
+
+describe('aportes a certificados y pago de su redención (E7-10)', () => {
+  const aporte = { idCuenta: 5, monto: 28.5, desglose: [{ idDenominacion: 1, cantidad: 1 }], depositante: { rol: 'Titular' as const, idCliente: 9 }, registroUnico: 'ABCDEFGHI123' }
+  const pago = { idCuenta: 5, monto: 28.5, desglose: aporte.desglose, idClientePresentante: 9, tipoDocumentoVerificado: 'CED', numeroDocumentoVerificado: '1234567890', idRedencion: 12, registroUnico: 'ABCDEFGHI123' }
+
+  it('consulta el tope y la redención por pagar de la cuenta', async () => {
+    const data = { estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: null, redencionPorPagar: { idRedencion: 12, montoAutorizado: 28.5 } }
+    vi.mocked(apiClient.get).mockResolvedValue({ status: 200, data })
+    await expect(obtenerCertificadosVentanilla(5)).resolves.toMatchObject(data)
+    expect(apiClient.get).toHaveBeenCalledWith('/api/v1/caja/cuentas/5/certificados', { signal: undefined })
+    vi.mocked(apiClient.get).mockResolvedValue({ status: 200, data: { estado: 'ACTIVA' } })
+    await expect(obtenerCertificadosVentanilla(5)).rejects.toMatchObject({ code: 'respuesta_invalida' })
+  })
+
+  it.each([200, 201, 202])('interpreta la respuesta del aporte y del pago %i', async status => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status, data: status === 202 ? pendiente : comprobante })
+    const esperado = status === 202 ? { tipo: 'solicitud', solicitud: pendiente } : { tipo: 'comprobante', comprobante }
+    await expect(registrarAporte(8, aporte)).resolves.toEqual(esperado)
+    expect(apiClient.post).toHaveBeenLastCalledWith('/api/v1/caja/jornadas/8/aportes', aporte)
+    await expect(registrarRetiro(8, pago)).resolves.toEqual(esperado)
+    expect(apiClient.post).toHaveBeenLastCalledWith('/api/v1/caja/jornadas/8/retiros', pago)
+  })
+
+  it('no da por registrado un aporte sin comprobante', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status: 204 })
+    await expect(registrarAporte(8, aporte)).rejects.toMatchObject({ code: 'sin_confirmar' })
+  })
+
+  it('dice el monto permitido y deja los demás errores a su operación', () => {
+    const tope = new ApiError('Fallo', 422, 'TOPE_APORTES_EXCEDIDO', [], undefined, ['Monto permitido: USD 80.00'])
+    expect(mensajeErrorAporte(tope, 'registrar el aporte', true)).toBe('El aporte supera el tope de la cuenta. Monto permitido: USD 80.00.')
+    const distinto = new ApiError('Fallo', 422, 'MONTO_REDENCION_DISTINTO')
+    expect(mensajeErrorRedencion(distinto, 'registrar el pago', true)).toBe('El monto autorizado de la redención cambió. Vuelve a editar para ver el vigente.')
+    const ajeno = new ApiError('Fallo', 503, 'OTRO')
+    expect(mensajeErrorAporte(ajeno, 'registrar el aporte', true)).not.toBe('')
   })
 })

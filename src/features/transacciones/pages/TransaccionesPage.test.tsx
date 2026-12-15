@@ -61,6 +61,20 @@ beforeEach(() => {
 })
 
 describe('TransaccionesPage', () => {
+  it('se puede filtrar por aportes y por pagos de redención de certificados', () => {
+    const html = pintar()
+    expect(html).toContain('<option value="Aporte_Certificado">Aporte a certificados</option>')
+    expect(html).toContain('<option value="Redencion_Certificado">Pago de redención de certificados</option>')
+  })
+
+  it('se puede filtrar por desembolsos de crédito, pagos de intereses y cobros de comisión', () => {
+    const html = pintar()
+    expect(html).toContain('<option value="Desembolso_Credito">Desembolso de crédito</option>')
+    expect(html).toContain('<option value="Pago_Interes">Pago de intereses</option>')
+    expect(html).toContain('<option value="Cobro_Comision">Cobro de comisión</option>')
+    expect(html).not.toContain('<option value="Comision">')
+  })
+
   it('el supervisor ve su agencia, sin elegir otra, y la consulta no la envía', () => {
     const html = pintar()
     expect(html).toContain('Agencia 001 · Matriz')

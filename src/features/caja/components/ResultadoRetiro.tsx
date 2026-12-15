@@ -17,12 +17,13 @@ export function ResultadoRetiro({
 }) {
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
+  const redencion = retiro.idRedencion !== undefined
   const { valores } = useValoresDenominaciones()
   const piezas = comprobante.denominaciones?.length ? comprobante.denominaciones : retiro.desglose
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="retiro-comprobante">
-      <h2 ref={titulo} tabIndex={-1} id="retiro-comprobante" className="text-xl font-semibold text-heading">Retiro registrado</h2>
+      <h2 ref={titulo} tabIndex={-1} id="retiro-comprobante" className="text-xl font-semibold text-heading">{redencion ? 'Pago de redención registrado' : 'Retiro registrado'}</h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
           <dt className="text-sm text-muted-foreground">Número de comprobante</dt>
@@ -44,7 +45,7 @@ export function ResultadoRetiro({
         )}
         {typeof comprobante.saldoDisponible === 'number' && (
           <div>
-            <dt className="text-sm text-muted-foreground">Disponible después del retiro</dt>
+            <dt className="text-sm text-muted-foreground">Disponible después del {redencion ? 'pago' : 'retiro'}</dt>
             <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.saldoDisponible)}</dd>
           </div>
         )}

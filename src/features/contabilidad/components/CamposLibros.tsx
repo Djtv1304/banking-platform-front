@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react'
+import { useId, useMemo, type ReactNode } from 'react'
 
-import { FechaInput, Label } from '@/shared/ui'
+import { FechaInput, Input, Label } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
+import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { etiquetaAgencia } from '@/features/contabilidad/lib/asientos'
 import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import { opcionCuenta } from '@/features/contabilidad/lib/grilla-asiento'
 import type { AgenciaLibroProps, ErroresRango } from '@/features/contabilidad/lib/libros'
 
 /* E4-02 · Piezas comunes de las consultas del mayor y del balance */
@@ -27,6 +29,44 @@ export function CampoLibro({ id, label, error, ayuda, children }: { id: string; 
         ayuda && <p className="text-sm text-muted-foreground">{ayuda}</p>
       )}
     </div>
+  )
+}
+
+interface CuentaLibroProps {
+  id: string
+  label: string
+  plan: readonly CuentaContable[]
+  valor: string
+  onCambiar: (texto: string) => void
+  error?: string
+  ayuda?: string
+  disabled?: boolean
+}
+
+/** Cuenta del plan: se escribe el código o se elige de la lista */
+export function CuentaLibro({ id, label, plan, valor, onCambiar, error, ayuda, disabled }: CuentaLibroProps) {
+  const listaId = useId()
+  const opciones = useMemo(() => [...plan].sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta)), [plan])
+  return (
+    <CampoLibro id={id} label={label} error={error} ayuda={ayuda}>
+      <datalist id={listaId}>
+        {opciones.map(c => (
+          <option key={c.idCuentaContable} value={opcionCuenta(c)} />
+        ))}
+      </datalist>
+      <Input
+        id={id}
+        list={listaId}
+        value={valor}
+        onChange={evento => onCambiar(evento.target.value)}
+        placeholder="Código o nombre, por ejemplo 110105"
+        autoComplete="off"
+        disabled={disabled}
+        aria-invalid={!!error}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className={campoLibroClassName}
+      />
+    </CampoLibro>
   )
 }
 

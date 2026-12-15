@@ -1,5 +1,6 @@
 import { z } from 'zod'
 
+import type { RedencionPorPagar } from '@/features/caja/api/certificados.contract'
 import type { DatosRetiro } from '@/features/caja/api/retiro.contract'
 import { NUMERO_DOCUMENTO, TIPO_DOCUMENTO, validarDesglose } from '@/features/caja/lib/efectivo'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
@@ -26,19 +27,21 @@ export function formularioRetiroSchema(
   idCuenta: number,
   presentantes: readonly Presentante[],
   valores: ReadonlyMap<number, number>,
+  /** E7-10 · El monto no se escribe: es el autorizado de la redención */
+  redencion?: RedencionPorPagar,
 ) {
   return formulario.transform((campos, ctx): DatosRetiro => {
     const agregarError = (campo: keyof typeof campos, message: string) => ctx.addIssue({ code: 'custom', path: [campo], message })
-    const montoCentavos = centavosDeTexto(campos.monto)
+    const montoCentavos = redencion ? Math.round(redencion.montoAutorizado * 100) : centavosDeTexto(campos.monto)
     if (montoCentavos === null || montoCentavos <= 0) agregarError('monto', 'Ingresa un monto mayor que cero.')
 
     const desglose = validarDesglose(ctx, campos.cantidades, montoCentavos, valores, {
       vacio: 'Ingresa los billetes y monedas que entregas.',
-      noCoincide: 'El total del desglose debe coincidir con el monto del retiro.',
+      noCoincide: `El total del desglose debe coincidir con el monto ${redencion ? 'autorizado' : 'del retiro'}.`,
     })
 
     const idPresentante = Number(campos.idPresentante)
-    if (!presentantes.some(({ idCliente }) => idCliente === idPresentante)) agregarError('idPresentante', 'Elige quién retira.')
+    if (!presentantes.some(({ idCliente }) => idCliente === idPresentante)) agregarError('idPresentante', redencion ? 'Elige quién cobra.' : 'Elige quién retira.')
     if (!TIPO_DOCUMENTO.test(campos.tipoDocumento)) agregarError('tipoDocumento', 'Elige el tipo de documento.')
     if (!NUMERO_DOCUMENTO.test(campos.numeroDocumento)) agregarError('numeroDocumento', 'Usa entre 3 y 20 letras o números.')
 
@@ -49,6 +52,7 @@ export function formularioRetiroSchema(
       idClientePresentante: idPresentante,
       tipoDocumentoVerificado: campos.tipoDocumento,
       numeroDocumentoVerificado: campos.numeroDocumento,
+      ...(redencion && { idRedencion: redencion.idRedencion }),
     }
   })
 }

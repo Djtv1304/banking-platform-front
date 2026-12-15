@@ -21,6 +21,7 @@ import {
   NumeracionSubProductoPage,
 } from '@/features/organizacion'
 import { TRANSACCIONES_ROLES, TransaccionesPage } from '@/features/transacciones'
+import { InterbancariaLoteRecibidoPage, InterbancariaOrdenPage, InterbancariasEnviadasPage, InterbancariasRecibidasPage } from '@/features/interbancarias'
 import { CAJA_ROLES, CajasFisicasPage, CierresPorConfirmarPage, DepositoPage, DetalleCajaFisicaPage, DotacionesPorConfirmarPage, FinDeDiaPage, JornadasCajaPage, RetiroPage, TiposMovimientoCajaPage, TransferenciaPage, VentanillaPage } from '@/features/caja'
 import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -32,7 +33,7 @@ import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusq
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage } from '@/features/contabilidad'
+import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
 import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
@@ -65,7 +66,10 @@ export const router = createBrowserRouter([
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
           { element: <RequireRoles allowed={PLANTILLAS_ROLES.consultar} />, children: [
-            { element: <RequireMatriz />, children: [{ path: '/contabilidad/plantillas', element: <PlantillasPage /> }] },
+            { element: <RequireMatriz />, children: [
+              { path: '/contabilidad/plantillas', element: <PlantillasPage /> },
+              { path: '/contabilidad/tipos-conceptos', element: <TiposConceptosPage /> },
+            ] },
           ] },
           { path: '/aprobaciones', element: <AprobacionesPage /> },
           { path: '/aprobaciones/:idSolicitud', element: <DetalleAprobacionPage /> },
@@ -314,6 +318,22 @@ export const router = createBrowserRouter([
             // E7-12 · Búsqueda de transacciones: el SUPERVISOR ve su agencia; AUDITOR, CONTADOR y ADMIN, las que tengan
             element: <RequireRoles allowed={TRANSACCIONES_ROLES} />,
             children: [{ path: '/transacciones', element: <TransaccionesPage /> }],
+          },
+          {
+            // E7-14 · Interbancarias enviadas: cualquier capacidad tib- de salida; cada acción exige la suya y el backend la valida
+            element: <RequirePermiso permiso={PERMISOS.interbancariasEnviadasConsultar} />,
+            children: [
+              { path: '/interbancarias/enviadas', element: <InterbancariasEnviadasPage /> },
+              { path: '/interbancarias/enviadas/:idOrden', element: <InterbancariaOrdenPage /> },
+            ],
+          },
+          {
+            // E7-15 · Interbancarias recibidas: preparar o aprobar recepciones
+            element: <RequirePermiso permiso={PERMISOS.interbancariasRecibidasConsultar} />,
+            children: [
+              { path: '/interbancarias/recibidas', element: <InterbancariasRecibidasPage /> },
+              { path: '/interbancarias/recibidas/lotes/:idLote', element: <InterbancariaLoteRecibidoPage /> },
+            ],
           },
           {
             // Estática: React Router la prefiere a /cuentas/:idCuenta aunque se declare después

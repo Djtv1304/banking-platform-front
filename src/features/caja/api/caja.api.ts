@@ -2,6 +2,7 @@ import type { z } from 'zod'
 
 
 import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
+import { certificadosVentanillaSchema } from '@/features/caja/api/certificados.contract'
 import {
   comprobanteDepositoSchema,
   prevalidacionDepositoSchema,
@@ -66,13 +67,27 @@ export async function prevalidarDeposito(idJornada: number, deposito: DatosDepos
   return validar(prevalidacionDepositoSchema, data, status)
 }
 
-export async function registrarDeposito(idJornada: number, deposito: Deposito) {
-  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.depositos(idJornada), deposito)
+/** Registra una operación de efectivo: 201 (o 200 si se repite) trae el comprobante y 202 la solicitud de aprobación */
+async function registrarOperacion<T extends z.ZodType>(url: string, cuerpo: Deposito | Retiro, schema: T, sinConfirmar: string) {
+  const { data, status } = await apiClient.post<unknown>(url, cuerpo)
   if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
   if (status === 200 || status === 201) {
-    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteDepositoSchema, data, status, SIN_CONFIRMAR) }
+    return { tipo: 'comprobante' as const, comprobante: validar(schema, data, status, SIN_CONFIRMAR) }
   }
-  throw new ApiError('No pudimos confirmar el depósito.', status, SIN_CONFIRMAR)
+  throw new ApiError(sinConfirmar, status, SIN_CONFIRMAR)
+}
+
+export const registrarDeposito = (idJornada: number, deposito: Deposito) =>
+  registrarOperacion(CAJA_ENDPOINTS.depositos(idJornada), deposito, comprobanteDepositoSchema, 'No pudimos confirmar el depósito.')
+
+/** E7-10 · Aporte a certificados: el mismo cuerpo que el depósito, en su propia ruta */
+export const registrarAporte = (idJornada: number, aporte: Deposito) =>
+  registrarOperacion(CAJA_ENDPOINTS.aportes(idJornada), aporte, comprobanteDepositoSchema, 'No pudimos confirmar el aporte.')
+
+/** E7-10 · Tope del aporte y redención por pagar de una cuenta de certificados */
+export async function obtenerCertificadosVentanilla(idCuenta: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.certificados(idCuenta), { signal })
+  return validar(certificadosVentanillaSchema, data, status)
 }
 
 /** E7-04 · El backend calcula comisión, total y disponible; con fondos o efectivo insuficientes responde 422/409 */
@@ -84,14 +99,8 @@ export async function prevalidarRetiro(idJornada: number, retiro: DatosRetiro) {
   return validar(prevalidacionRetiroSchema, data, status)
 }
 
-export async function registrarRetiro(idJornada: number, retiro: Retiro) {
-  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.retiros(idJornada), retiro)
-  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
-  if (status === 200 || status === 201) {
-    return { tipo: 'comprobante' as const, comprobante: validar(comprobanteRetiroSchema, data, status, SIN_CONFIRMAR) }
-  }
-  throw new ApiError('No pudimos confirmar el retiro.', status, SIN_CONFIRMAR)
-}
+export const registrarRetiro = (idJornada: number, retiro: Retiro) =>
+  registrarOperacion(CAJA_ENDPOINTS.retiros(idJornada), retiro, comprobanteRetiroSchema, 'No pudimos confirmar el retiro.')
 
 export async function consultarSolicitudMonetaria(idSolicitud: number) {
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.solicitudMonetaria(idSolicitud))
@@ -359,9 +368,17 @@ export async function cerrarJornada(idJornada: number) {
   return confirmada(jornadaSchema, await apiClient.post<unknown>(CAJA_ENDPOINTS.cierre(idJornada)), 'No pudimos confirmar el cierre de la jornada.')
 }
 
+/**
+ * 5xx que el backend devuelve antes de registrar nada o dentro de la transacción que revierte: son una
+ * respuesta definitiva, no una incierta. CONFIGURACION_INCOMPLETA sale de validadores previos o del núcleo
+ * de operaciones (una sola transacción), así que no deja aplicación parcial.
+ */
+const DEFINITIVOS_5XX = new Set(['CONFIGURACION_INCOMPLETA'])
+
 /** Sin respuesta clara (red, 5xx o una respuesta que no se pudo leer): no se sabe si la jornada quedó abierta */
 export function operacionSinConfirmar(error: unknown) {
   const e = toApiError(error)
+  if (e.status !== null && DEFINITIVOS_5XX.has(e.code)) return false
   return e.status === null || e.status >= 500 || e.code === SIN_CONFIRMAR
 }
 
@@ -394,6 +411,16 @@ const MENSAJES_CODIGO: Record<string, string> = {
   SOLICITUD_DOTACION_RESUELTA: 'Esta solicitud ya fue resuelta. Actualiza la lista.',
   SOLICITUD_DOTACION_DESACTUALIZADA: 'La solicitud ya no coincide con la bóveda o las denominaciones. Pide al cajero que la vuelva a hacer.',
   SOLICITUD_DOTACION_CADUCADA: 'La solicitud es de otro día contable y ya no se puede confirmar. Pide al cajero que haga una nueva.',
+  DOTACION_INICIAL_INSUFICIENTE: 'La dotación inicial no alcanza el monto mínimo de apertura de tu agencia.',
+  DOTACION_INICIAL_YA_CONFIRMADA: 'Tu jornada ya recibió su dotación inicial. Actualiza la pantalla; si necesitas más efectivo, pide una dotación adicional.',
+  DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de tu jornada ya registró otro saldo inicial. Avisa a tu supervisor.',
+  // Configuración, horario y calendario de la agencia
+  CONFIGURACION_INCOMPLETA: 'Falta completar una configuración de caja y la operación no se registró. Avisa a tu supervisor para que la revisen.',
+  FUERA_DE_HORARIO: 'La agencia está fuera de su horario de atención. Vuelve a intentarlo dentro del horario.',
+  HORARIO_NO_CONFIGURADO: 'La agencia no tiene un horario de atención válido para hoy. Avisa a tu supervisor.',
+  CALENDARIO_SIN_FECHA: 'El calendario institucional no tiene cargada la fecha de hoy. Avisa a contabilidad.',
+  DIA_CERRADO: 'El día contable ya está cerrado y no admite operaciones.',
+  PERIODO_CERRADO: 'El período contable está cerrado y no admite operaciones. Avisa a contabilidad.',
   // Comprobante (E7-07)
   TRANSACCION_NO_ENCONTRADA: 'No encontramos esa operación en tu jornada.',
   COMPROBANTE_NO_DISPONIBLE: 'Esta operación no tiene comprobante.',
@@ -438,7 +465,7 @@ const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta
 export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean | string = false) {
   const e = toApiError(error)
   const porCodigo = MENSAJES_CODIGO[e.code]
-  if (porCodigo) return porCodigo
+  if (porCodigo) return conMinimoApertura(porCodigo, error)
   if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
   if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
   if (operacionSinConfirmar(error)) {
@@ -471,11 +498,47 @@ const MENSAJES_SUPERVISOR: Record<string, string> = {
 export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
   MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)
 
+/** Los códigos de la dotación cuando los lee el supervisor que confirma o rechaza la entrega */
+const MENSAJES_DOTACION_SUPERVISOR: Record<string, string> = {
+  JORNADA_NO_ABIERTA: 'La jornada del cajero ya no está abierta. Actualiza la lista.',
+  AUTORIZADOR_NO_VALIDO: 'Ya no estás habilitado para resolver dotaciones de esa agencia y la solicitud sigue pendiente. Consulta al administrador.',
+  DOTACION_INICIAL_INSUFICIENTE: 'La dotación inicial ya no alcanza el monto mínimo de apertura vigente. Recházala y pide al cajero una nueva.',
+  DOTACION_INICIAL_YA_CONFIRMADA: 'Esa jornada ya recibió su dotación inicial. Rechaza esta solicitud; si hace falta más efectivo, el cajero puede pedir una adicional.',
+  DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de esa jornada ya registró otro saldo inicial. Rechaza la solicitud y avisa al cajero.',
+}
+
+export const mensajeErrorDotacionSupervisor = (error: unknown, que: string, escritura: boolean | string = false) => {
+  const propio = MENSAJES_DOTACION_SUPERVISOR[toApiError(error).code]
+  return propio ? conMinimoApertura(propio, error) : mensajeErrorCaja(error, que, escritura)
+}
+
+/**
+ * Respuestas con las que el backend dice que esta sesión no resuelve la solicitud: no es el supervisor que
+ * eligió el cajero o es quien la pidió. Ninguna cambia con otro intento, porque la asignación es fija.
+ */
+export const solicitudDeOtroSupervisor = (error: unknown) => {
+  const { status, code } = toApiError(error)
+  return status === 403 && (code === 'AUTORIZADOR_NO_ASIGNADO' || code === 'DOBLE_CUSTODIA')
+}
+
 /** Lo que se descuenta de la cuenta y no alcanza (FONDOS_INSUFICIENTES trae `montoRequerido` como texto decimal) */
 export function montoRequerido(error: unknown): number | null {
   const valor = Number(toApiError(error).montoRequerido)
   return Number.isFinite(valor) && valor > 0 ? valor : null
 }
+
+/** DOTACION_INICIAL_INSUFICIENTE trae en `montoRequerido` el mínimo de apertura vigente */
+function conMinimoApertura(mensaje: string, error: unknown) {
+  if (toApiError(error).code !== 'DOTACION_INICIAL_INSUFICIENTE') return mensaje
+  const minimo = montoRequerido(error)
+  return minimo === null ? mensaje : `${mensaje} El mínimo es ${formatearMonto(minimo)}.`
+}
+
+/** Mensaje de un error del depósito (E7-03): con la función apagada el backend responde 404 FUNCION_NO_DISPONIBLE */
+export const mensajeErrorDeposito = (error: unknown, que: string, escritura: boolean | string = false) =>
+  toApiError(error).code === 'FUNCION_NO_DISPONIBLE'
+    ? 'Los depósitos en ventanilla no están habilitados por ahora.'
+    : mensajeErrorCaja(error, que, escritura)
 
 const MENSAJES_RETIRO: Record<string, string> = {
   PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta.',
@@ -499,6 +562,42 @@ export function mensajeErrorRetiro(error: unknown, que: string, escritura: boole
   const requerido = e.code === 'FONDOS_INSUFICIENTES' ? montoRequerido(error) : null
   return requerido === null ? porCodigo : `${porCodigo} Se necesitan ${formatearMonto(requerido)}.`
 }
+
+const MENSAJES_CERTIFICADOS: Record<string, string> = {
+  CUENTA_NO_ENCONTRADA: 'No encontramos esta cuenta de certificados en tu agencia.',
+  FUNCION_NO_DISPONIBLE: 'Los aportes y redenciones en ventanilla no están habilitados por ahora.',
+  // Aporte
+  TOPE_APORTES_EXCEDIDO: 'El aporte supera el tope de la cuenta.',
+  MONTO_BAJO_APERTURA: 'El primer aporte no alcanza el mínimo de la cuenta.',
+  CUENTA_SIN_APORTES: 'La cuenta no admite aportes. Revisa su estado, el del cliente y si tiene una redención.',
+  CAPITAL_SOCIAL_NO_DISPONIBLE: 'No se puede calcular el tope de aportes: falta el capital social al cierre. Avisa a contabilidad.',
+  DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'El monto exige una declaración de origen de fondos. Vuelve a editar y complétala.',
+  // Pago de la redención
+  MONTO_REDENCION_DISTINTO: 'El monto autorizado de la redención cambió. Vuelve a editar para ver el vigente.',
+  REDENCION_NO_COINCIDE: 'La redención aprobada de la cuenta cambió. Vuelve a editar para ver la vigente.',
+  REDENCION_NO_APROBADA: 'La cuenta no tiene una redención aprobada.',
+  REDENCION_SIN_MONTO_AUTORIZADO: 'La redención no tiene un monto autorizado por pagar hoy.',
+  REDENCION_DESACTUALIZADA: 'La redención cambió después de aprobarse. Pide que la revisen antes de pagarla.',
+  COMPENSACION_NO_DISPONIBLE: 'La redención tiene deudas por compensar y todavía no se puede pagar.',
+  BALANCES_NO_APROBADOS: 'No se puede pagar la redención: faltan los balances aprobados. Avisa a contabilidad.',
+  CUENTA_NO_ACTIVA: 'La cuenta no admite pagos en efectivo en su estado actual.',
+  PERSONA_NO_AUTORIZADA: 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.',
+}
+
+/** El back dice el monto permitido o autorizado en `bloqueos` */
+function mensajeCertificados(error: unknown) {
+  const e = toApiError(error)
+  const porCodigo = MENSAJES_CERTIFICADOS[e.code]
+  return porCodigo && e.bloqueos.length > 0 ? `${porCodigo} ${e.bloqueos.join('. ')}.` : porCodigo
+}
+
+/** Mensaje de un error del aporte o de la consulta de certificados (E7-10) */
+export const mensajeErrorAporte = (error: unknown, que: string, escritura: boolean | string = false) =>
+  mensajeCertificados(error) ?? mensajeErrorCaja(error, que, escritura)
+
+/** Mensaje de un error del pago de una redención (E7-10): lo demás es igual al retiro */
+export const mensajeErrorRedencion = (error: unknown, que: string, escritura: boolean | string = false) =>
+  mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
 
 const MENSAJES_FIN_DE_DIA: Record<string, string> = {
   FECHA_FUTURA: 'Esa fecha es posterior al día contable en curso. Elige ese día o uno anterior.',

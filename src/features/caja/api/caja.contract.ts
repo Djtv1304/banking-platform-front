@@ -52,7 +52,9 @@ export const CAJA_ENDPOINTS = {
   movimientos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/movimientos`,
   prevalidacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/operaciones/prevalidacion`,
   depositos: (idJornada: number) => `${BASE}/jornadas/${idJornada}/depositos`,
+  aportes: (idJornada: number) => `${BASE}/jornadas/${idJornada}/aportes`,
   retiros: (idJornada: number) => `${BASE}/jornadas/${idJornada}/retiros`,
+  certificados: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}/certificados`,
   seriesDeposito: (idTransaccion: number) => `${BASE}/depositos/${idTransaccion}/series`,
   solicitudMonetaria: (idSolicitud: number) => `${BASE}/solicitudes/${idSolicitud}`,
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,
@@ -95,6 +97,8 @@ export const jornadaSchema = z.object({
   dineroInicial: z.number(),
   estado: z.enum(ESTADOS_JORNADA),
   observacion: z.string().nullable().optional(),
+  /** Solo en CAJ-04 (`/jornadas/actual`): mínimo vigente hoy para la dotación INICIAL; null si no se exige */
+  montoMinimoApertura: z.number().nullish(),
 })
 
 /** `tipoDotacion` (INICIAL | ADICIONAL) y `estado` se leen como texto: un valor nuevo no tumba la pantalla */
@@ -170,6 +174,12 @@ export const solicitudDotacionSchema = z.object({
   fechaResolucion: z.string().nullable().optional(),
   motivo: z.string().nullable().optional(),
   idDotacionCaja: z.number().nullable().optional(),
+  /**
+   * CAJ-07 · El backend indica si la sesión es el supervisor asignado a una solicitud vigente. Sin valor por
+   * defecto: ausente significa que el backend desplegado todavía no lo informa, que no es lo mismo que `false`.
+   * Orienta la bandeja; no autoriza nada.
+   */
+  asignadaAMi: z.boolean().optional(),
 })
 
 /** Body estricto: el backend rechaza con 400 los campos que no conoce */

@@ -1,23 +1,62 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
+import type { ComprobanteDeposito, DatosDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import { ConfirmacionDeposito } from '@/features/caja/components/ConfirmacionDeposito'
+import { ConsultaCertificados } from '@/features/caja/components/ConsultaCertificados'
 import { FormularioDeposito } from '@/features/caja/components/FormularioDeposito'
 import { BusquedaCuenta, PaginaVentanilla } from '@/features/caja/components/OperacionVentanilla'
 import { ResultadoDeposito } from '@/features/caja/components/ResultadoDeposito'
-import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
+import { CAJA_KEY, CERTIFICADOS_KEY } from '@/features/caja/hooks/useCaja'
+import { esDeCertificados, impedimentoAporte, limitesAporte } from '@/features/caja/lib/certificados'
 import { nuevoRegistroUnico } from '@/features/caja/lib/efectivo'
 import type { Cuenta } from '@/features/cuenta'
+import { formatearMonto } from '@/features/caja/lib/formato'
 import { Aviso } from '@/shared/ui'
 
 interface Revision {
   cuenta: Cuenta
   deposito: Deposito
-  previsto: PrevalidacionDeposito
+  previsto?: PrevalidacionDeposito
 }
 
-const noAdmiteDepositos = (cuenta: Cuenta) => cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada'
+const noAdmiteDepositos = (cuenta: Cuenta) => esDeCertificados(cuenta)
+  ? cuenta.estado !== 'ACTIVA' && cuenta.estado !== 'PendienteDeposito'
+  : cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada'
+
+/** E7-10 · El aporte no pasa del tope individual y el primero cubre el mínimo */
+function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
+  idJornada: number
+  cuenta: Cuenta
+  alRevisar: (datos: DatosDeposito) => void
+}) {
+  return (
+    <ConsultaCertificados idCuenta={cuenta.idCuenta}>
+      {(certificados) => {
+        const impedimento = impedimentoAporte(certificados)
+        if (impedimento) return <Aviso tono="error">{impedimento}</Aviso>
+        const limites = limitesAporte(certificados)
+        return (
+          <>
+            <dl className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6">
+              <div>
+                <dt className="text-sm text-muted-foreground">Puede aportar hasta</dt>
+                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.maximo)}</dd>
+              </div>
+              {limites.minimo !== null && (
+                <div>
+                  <dt className="text-sm text-muted-foreground">Mínimo del primer aporte</dt>
+                  <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.minimo)}</dd>
+                </div>
+              )}
+            </dl>
+            <FormularioDeposito idJornada={idJornada} cuenta={cuenta} aporte={limites} alRevisar={alRevisar} />
+          </>
+        )
+      }}
+    </ConsultaCertificados>
+  )
+}
 
 function FlujoDeposito({ idJornada }: { idJornada: number }) {
   const cache = useQueryClient()
@@ -29,6 +68,15 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
     setComprobante(undefined)
     setRevision(undefined)
     setBusqueda((actual) => actual + 1)
+  }
+
+  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto?: PrevalidacionDeposito) {
+    setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, previsto })
+  }
+
+  function editar() {
+    setRevision(undefined)
+    void cache.invalidateQueries({ queryKey: CERTIFICADOS_KEY })
   }
 
   function completar(resultado: ComprobanteDeposito) {
@@ -46,19 +94,21 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
           titulo="Cuenta de destino"
           avisos={(cuenta) => (
             <>
-              {cuenta.estado === 'PendienteDeposito' && <Aviso>El depósito activará la cuenta si alcanza el mínimo de apertura.</Aviso>}
-              {noAdmiteDepositos(cuenta) && <Aviso tono="error">El estado de esta cuenta impide recibir depósitos.</Aviso>}
+              {cuenta.estado === 'PendienteDeposito' && !esDeCertificados(cuenta) && <Aviso>El depósito activará la cuenta si alcanza el mínimo de apertura.</Aviso>}
+              {noAdmiteDepositos(cuenta) && <Aviso tono="error">El estado de esta cuenta impide recibir {esDeCertificados(cuenta) ? 'aportes' : 'depósitos'}.</Aviso>}
             </>
           )}
         >
-          {(cuenta) => !noAdmiteDepositos(cuenta) && (
+          {(cuenta) => !noAdmiteDepositos(cuenta) && (esDeCertificados(cuenta) ? (
+            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos) => revisar(cuenta, datos)} />
+          ) : (
             <FormularioDeposito
               key={cuenta.idCuenta}
               idJornada={idJornada}
               cuenta={cuenta}
-              alRevisar={(datos, previsto) => setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, previsto })}
+              alRevisar={(datos, previsto) => revisar(cuenta, datos, previsto)}
             />
-          )}
+          ))}
         </BusquedaCuenta>
       </div>
       {revision && !comprobante && (
@@ -67,13 +117,19 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
           cuenta={revision.cuenta}
           deposito={revision.deposito}
           previsto={revision.previsto}
-          alEditar={() => setRevision(undefined)}
+          alEditar={editar}
           alNuevo={nuevoDeposito}
           alCompletar={completar}
         />
       )}
       {revision && comprobante && (
-        <ResultadoDeposito comprobante={comprobante} numeroCuenta={revision.cuenta.numeroCuenta} datos={revision.deposito} alNuevo={nuevoDeposito} />
+        <ResultadoDeposito
+          comprobante={comprobante}
+          numeroCuenta={revision.cuenta.numeroCuenta}
+          datos={revision.deposito}
+          aporte={esDeCertificados(revision.cuenta)}
+          alNuevo={nuevoDeposito}
+        />
       )}
     </>
   )

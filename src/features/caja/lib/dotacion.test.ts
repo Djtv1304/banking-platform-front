@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { ApiError } from '@/shared/api'
-import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { mensajeErrorCaja, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
+import { formatearMonto } from '@/features/caja/lib/formato'
 import { rechazarDotacionSchema, solicitarDotacionSchema, solicitudDotacionSchema } from '@/features/caja/api/caja.contract'
 import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
 import { armarDesglose, totalDesglose } from '@/features/boveda'
@@ -12,6 +13,7 @@ import {
   claveParaEnvio,
   dotacionFormSchema,
   estadoSolicitud,
+  motivoSinAcciones,
   pendientesPorConfirmar,
   piezasInsuficientes,
   tipoDotacionSiguiente,
@@ -126,5 +128,73 @@ describe('solicitud de dotación', () => {
     expect(mensajeErrorCaja(new ApiError('x', 403, 'AUTORIZADOR_NO_ASIGNADO'), 'confirmar dotaciones', texto)).toMatch(/eligió el cajero/)
     expect(mensajeErrorCaja(new ApiError('x', 409, 'LIMITE_EFECTIVO_CAJA_EXCEDIDO'), 'confirmar dotaciones', texto)).toMatch(/límite de efectivo/)
     expect(mensajeErrorCaja(new ApiError('x', 409, 'SOLICITUD_DOTACION_RESUELTA'), 'confirmar dotaciones', texto)).toMatch(/ya fue resuelta/)
+  })
+
+  it('una inicial insuficiente dice el mínimo de apertura que devolvió el backend', () => {
+    const insuficiente = (montoRequerido?: string) =>
+      new ApiError('La dotación inicial no alcanza el monto mínimo de apertura.', 409, 'DOTACION_INICIAL_INSUFICIENTE', [], undefined, [], montoRequerido)
+    const conMinimo = mensajeErrorCaja(insuficiente('5000.00'), 'solicitar dotaciones')
+    expect(conMinimo).toMatch(/no alcanza el monto mínimo de apertura/)
+    expect(conMinimo).toContain(`El mínimo es ${formatearMonto(5000)}.`)
+    // Sin el monto (o con uno ilegible) no se inventa ninguno
+    expect(mensajeErrorCaja(insuficiente(), 'solicitar dotaciones')).not.toMatch(/El mínimo es/)
+    expect(mensajeErrorDotacionSupervisor(insuficiente('750.50'), 'confirmar dotaciones')).toMatch(/Recházala/)
+    expect(mensajeErrorDotacionSupervisor(insuficiente('750.50'), 'confirmar dotaciones')).toContain(`El mínimo es ${formatearMonto(750.5)}.`)
+  })
+
+  it('las reglas de la dotación inicial tienen un texto para el cajero y otro para el supervisor', () => {
+    const conflicto = (codigo: string) => new ApiError('detalle', 409, codigo)
+    expect(mensajeErrorCaja(conflicto('DOTACION_INICIAL_YA_CONFIRMADA'), 'solicitar dotaciones')).toMatch(/dotación adicional/)
+    expect(mensajeErrorCaja(conflicto('DOTACION_INICIAL_CUADRE_EXISTENTE'), 'solicitar dotaciones')).toMatch(/otro saldo inicial/)
+    expect(mensajeErrorDotacionSupervisor(conflicto('DOTACION_INICIAL_YA_CONFIRMADA'), 'confirmar dotaciones')).toMatch(/Rechaza esta solicitud/)
+    expect(mensajeErrorDotacionSupervisor(conflicto('DOTACION_INICIAL_CUADRE_EXISTENTE'), 'confirmar dotaciones')).toMatch(/avisa al cajero/)
+    expect(mensajeErrorDotacionSupervisor(conflicto('JORNADA_NO_ABIERTA'), 'confirmar dotaciones')).toMatch(/del cajero/)
+    // El resto cae en los mensajes comunes
+    expect(mensajeErrorDotacionSupervisor(conflicto('LIMITE_EFECTIVO_CAJA_EXCEDIDO'), 'confirmar dotaciones')).toMatch(/límite de efectivo/)
+  })
+
+  it('solo la respuesta definitiva del backend marca una solicitud como de otro supervisor', () => {
+    expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'AUTORIZADOR_NO_ASIGNADO'))).toBe(true)
+    expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'DOBLE_CUSTODIA'))).toBe(true)
+    // «Ya no habilitado», sin permiso, otra agencia o sin respuesta no prueban a quién está asignada
+    expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'AUTORIZADOR_NO_VALIDO'))).toBe(false)
+    expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'SIN_PERMISO'))).toBe(false)
+    expect(solicitudDeOtroSupervisor(new ApiError('x', 403, 'SIN_ACCESO_AGENCIA'))).toBe(false)
+    expect(solicitudDeOtroSupervisor(new ApiError('Network Error', null, 'network'))).toBe(false)
+  })
+
+  it('asignadaAMi se lee tal cual llega: true, false o ausente, sin valor por defecto', () => {
+    const base = {
+      idSolicitud: 41,
+      idJornada: 55,
+      idBoveda: 4,
+      autorizadoPor: 9,
+      fechaSolicitud: '2026-12-14T08:40:00-05:00',
+      tipoDotacion: 'INICIAL',
+      desglose: [{ idDenominacion: 1, cantidad: 50 }],
+      monto: 5000,
+      estado: 'PENDIENTE',
+    }
+    expect(solicitudDotacionSchema.parse({ ...base, asignadaAMi: true }).asignadaAMi).toBe(true)
+    expect(solicitudDotacionSchema.parse({ ...base, asignadaAMi: false }).asignadaAMi).toBe(false)
+    const anterior = solicitudDotacionSchema.parse(base)
+    expect(anterior.asignadaAMi).toBeUndefined()
+    expect('asignadaAMi' in anterior).toBe(false)
+    expect(solicitudDotacionSchema.safeParse({ ...base, asignadaAMi: 'true' }).success).toBe(false)
+  })
+
+  it('la bandeja quita las acciones solo con asignadaAMi false o tras el rechazo del backend', () => {
+    expect(motivoSinAcciones({ asignadaAMi: true })).toBeNull()
+    // Backend anterior: se ofrecen y decide el backend
+    expect(motivoSinAcciones({})).toBeNull()
+    expect(motivoSinAcciones({ asignadaAMi: false })).toBe('no-asignada')
+    // Lo que respondió el backend al intentar resolverla pesa más que el indicador
+    expect(motivoSinAcciones({ asignadaAMi: true }, 'otro-supervisor')).toBe('otro-supervisor')
+    expect(motivoSinAcciones({}, 'propia')).toBe('propia')
+  })
+
+  it('el supervisor que ya no está habilitado lee su propio texto, no el del cajero', () => {
+    const noValido = new ApiError('detalle', 403, 'AUTORIZADOR_NO_VALIDO')
+    expect(mensajeErrorDotacionSupervisor(noValido, 'confirmar dotaciones')).toMatch(/Ya no estás habilitado/)
   })
 })

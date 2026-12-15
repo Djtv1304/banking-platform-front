@@ -6,6 +6,7 @@ import { FechaVigente } from '@/features/contabilidad/components/FechaVigente'
 import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
 import { ProximosDias } from '@/features/contabilidad/components/ProximosDias'
 import { CierreDiario } from '@/features/contabilidad/components/CierreDiario'
+import { CierreMensual } from '@/features/contabilidad/components/CierreMensual'
 import { useFechaContableActual } from '@/features/contabilidad/hooks/useFechaContable'
 import { mensajeErrorFechaContable } from '@/features/contabilidad/lib/fecha-contable'
 
@@ -45,6 +46,7 @@ export function FechaContablePage() {
       {contenido}
       <ConsultarFecha />
       <CierreDiario />
+      {actual.data && <CierreMensual fechaContable={actual.data.fecha} />}
       {actual.data && <AprobacionEstados fechaContable={actual.data.fecha} />}
     </div>
   )

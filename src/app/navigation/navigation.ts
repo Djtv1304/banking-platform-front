@@ -1,4 +1,4 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, ArrowDownToLine, ArrowUpFromLine, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -104,6 +104,14 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [{ to: '/transacciones', label: 'Consultar transacciones', Icon: ReceiptText, roles: TRANSACCIONES_ROLES }],
   },
   {
+    // E7-14 y E7-15: solo con capacidades tib- de WorkOS (ningún rol las tiene por defecto)
+    title: 'Interbancarias',
+    items: [
+      { to: '/interbancarias/enviadas', label: 'Enviadas', Icon: ArrowUpFromLine, permiso: PERMISOS.interbancariasEnviadasConsultar },
+      { to: '/interbancarias/recibidas', label: 'Recibidas', Icon: ArrowDownToLine, permiso: PERMISOS.interbancariasRecibidasConsultar },
+    ],
+  },
+  {
     title: 'Tesorería',
     // SUPERVISOR, CONTADOR, AUDITOR y ADMIN; la página muestra a cada rol solo lo que puede consultar
     items: [
@@ -149,6 +157,13 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         Icon: Scale,
         profiles: ROUTE_ACCESS.cuentasContables,
         roles: CONTABILIDAD_ROLES.libros,
+      },
+      {
+        to: '/contabilidad/tipos-conceptos',
+        label: 'Tipos y conceptos',
+        Icon: Tags,
+        profiles: ROUTE_ACCESS.cuentasContables,
+        roles: PLANTILLAS_ROLES.consultar,
       },
       {
         to: '/contabilidad/plantillas',
