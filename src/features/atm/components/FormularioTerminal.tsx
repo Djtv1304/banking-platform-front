@@ -10,7 +10,7 @@ import { armarAlta, armarEdicion, type FormularioAlta } from '@/features/atm/lib
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
 const etiqueta = 'flex flex-col gap-1 text-sm'
 
-/** Alta de un cajero o, con `terminal`, edición de sus datos descriptivos */
+/** Alta de un ATM o, con `terminal`, edición de sus datos descriptivos */
 export function FormularioTerminal({ terminal, onListo }: { terminal?: Terminal; onListo: () => void }) {
   const agencias = useAgencias()
   const canales = useCanales()
@@ -43,7 +43,7 @@ export function FormularioTerminal({ terminal, onListo }: { terminal?: Terminal;
     <form onSubmit={enviar} className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
       {!terminal && (
         <>
-          <label className={etiqueta}>Código del cajero (8 caracteres)
+          <label className={etiqueta}>Código del ATM (8 caracteres)
             <input value={f.codigoATM} maxLength={8} onChange={poner('codigoATM')} className={campo} />
           </label>
           <label className={etiqueta}>Tipo
@@ -78,10 +78,10 @@ export function FormularioTerminal({ terminal, onListo }: { terminal?: Terminal;
         <input value={f.numeroSerieATM} maxLength={50} onChange={poner('numeroSerieATM')} className={campo} />
       </label>
       <Button type="submit" disabled={!(alta ?? edicion) || cambio.isPending}>
-        {cambio.isPending ? 'Guardando…' : terminal ? 'Guardar cambios' : 'Crear cajero'}
+        {cambio.isPending ? 'Guardando…' : terminal ? 'Guardar cambios' : 'Crear ATM'}
       </Button>
       <Button type="button" variant="outline" onClick={onListo}>Cancelar</Button>
-      {cambio.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(cambio.error, 'guardar el cajero')}</Aviso>}
+      {cambio.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(cambio.error, 'guardar el ATM')}</Aviso>}
     </form>
   )
 }

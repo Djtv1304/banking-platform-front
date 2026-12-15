@@ -12,7 +12,7 @@ const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
 const etiqueta = 'flex flex-col gap-1 text-sm'
 const SIN_FILTROS: Record<string, string> = {}
 
-/** Pide abastecer o descargar el cajero; queda pendiente hasta que otra persona confirme */
+/** Pide abastecer o descargar el ATM; queda pendiente hasta que otra persona confirme */
 export function SolicitarEfectivo({ terminal, gavetas }: { terminal: Terminal; gavetas: Gaveta[] }) {
   const bovedas = useBovedas(SIN_FILTROS, true)
   const solicitar = useSolicitarEfectivo()

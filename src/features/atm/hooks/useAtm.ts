@@ -51,3 +51,10 @@ export const useEditarTerminal = () => useMutacion(({ id, cuerpo }: { id: number
 export const useConfigurarGaveta = () => useMutacion(({ id, numero, cuerpo }: { id: number; numero: number; cuerpo: GavetaConfig }) => configurarGaveta(id, numero, cuerpo))
 export const useSolicitarEfectivo = () =>
   useMutacion(({ id, tipo, cuerpo }: { id: number; tipo: 'Abastecimiento' | 'Descarga'; cuerpo: NuevaSolicitudEfectivo }) => solicitarEfectivo(id, tipo, cuerpo))
+
+/** Código del ATM por id, para no mostrar números internos en solicitudes y cuadres */
+export function useCodigosAtm() {
+  const terminales = useTerminales({ pageSize: '100' }, true)
+  const codigos = new Map((terminales.data?.items ?? []).map((t) => [t.idATM, t.codigoATM] as const))
+  return (id: number) => codigos.get(id) ?? `#${id}`
+}

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando } from '@/shared/ui'
+import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { ESTADOS_TERMINAL, ETIQUETA_ESTADO_TERMINAL, type Terminal } from '@/features/atm/api/atm.contract'
+import { ESTADOS_TERMINAL, ETIQUETA_ESTADO_TERMINAL, MOTIVO_ESTADO_MAX, type Terminal } from '@/features/atm/api/atm.contract'
 import { ConfigurarGaveta } from '@/features/atm/components/ConfigurarGaveta'
 import { FormularioTerminal } from '@/features/atm/components/FormularioTerminal'
 import { SolicitarEfectivo } from '@/features/atm/components/SolicitarEfectivo'
@@ -17,10 +17,10 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
   return (
     <div className="flex flex-col gap-4">
       {gavetas.data.length === 0 ? (
-        <Aviso>Este cajero todavía no tiene gavetas configuradas.</Aviso>
+        <Aviso>Este ATM todavía no tiene gavetas configuradas.</Aviso>
       ) : (
     <table className="w-full text-sm">
-      <caption className="sr-only">Gavetas del cajero</caption>
+      <caption className="sr-only">Gavetas del ATM</caption>
       <thead>
         <tr className="text-left text-muted-foreground">
           <th className="py-1 pr-3">Gaveta</th>
@@ -52,6 +52,7 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
 function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; puedeCambiar: boolean; administrar: boolean }) {
   const [abierta, setAbierta] = useState(false)
   const [editando, setEditando] = useState(false)
+  const [nuevoEstado, setNuevoEstado] = useState<string | null>(null)
   const cambio = useCambiarEstado()
   return (
     <li className="rounded-2xl border border-border bg-card p-4">
@@ -63,10 +64,10 @@ function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; pue
         <div className="flex items-center gap-2">
           {puedeCambiar ? (
             <select
-              aria-label={`Estado del cajero ${terminal.codigoATM}`}
+              aria-label={`Estado del ATM ${terminal.codigoATM}`}
               value={terminal.estado}
               disabled={cambio.isPending}
-              onChange={(e) => cambio.mutate({ id: terminal.idATM, estado: e.target.value })}
+              onChange={(e) => e.target.value !== terminal.estado && setNuevoEstado(e.target.value)}
               className="h-10 rounded-xl border border-border bg-field px-3 text-sm"
             >
               {ESTADOS_TERMINAL.map((e) => (
@@ -86,8 +87,19 @@ function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; pue
           </Button>
         </div>
       </div>
-      {cambio.isError && <Aviso tono="error" className="mt-3">{mensajeErrorAtm(toApiError(cambio.error), 'cambiar el estado del cajero')}</Aviso>}
+      {cambio.isError && <Aviso tono="error" className="mt-3">{mensajeErrorAtm(toApiError(cambio.error), 'cambiar el estado del ATM')}</Aviso>}
       {editando && <div className="mt-3"><FormularioTerminal terminal={terminal} onListo={() => setEditando(false)} /></div>}
+      <DialogoConfirmacion
+        abierto={nuevoEstado !== null}
+        onAbiertoChange={(a) => !a && setNuevoEstado(null)}
+        titulo={`Cambiar el estado de ${terminal.codigoATM}`}
+        descripcion={`El ATM pasará a «${ETIQUETA_ESTADO_TERMINAL[nuevoEstado as keyof typeof ETIQUETA_ESTADO_TERMINAL] ?? ''}». Un ATM fuera de servicio deja de atender a los clientes.`}
+        textoConfirmar="Cambiar estado"
+        destructiva={nuevoEstado !== 'A'}
+        procesando={cambio.isPending}
+        motivo={{ obligatorio: true, minimo: 5, maximo: MOTIVO_ESTADO_MAX }}
+        onConfirmar={(motivo) => cambio.mutate({ id: terminal.idATM, estado: nuevoEstado as string, motivo }, { onSettled: () => setNuevoEstado(null) })}
+      />
       {abierta && <div className="mt-3"><Gavetas terminal={terminal} puedeSolicitar={puedeCambiar} administrar={administrar} /></div>}
     </li>
   )
@@ -96,18 +108,18 @@ function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; pue
 export function Terminales({ puedeCambiar, administrar }: { puedeCambiar: boolean; administrar: boolean }) {
   const [creando, setCreando] = useState(false)
   const terminales = useTerminales({ pageSize: '50' }, true)
-  if (terminales.isPending) return <Cargando texto="Cargando los cajeros…" />
-  if (terminales.isError && !terminales.data) return <Aviso tono="error">{mensajeErrorAtm(terminales.error, 'consultar los cajeros')}</Aviso>
+  if (terminales.isPending) return <Cargando texto="Cargando los ATM…" />
+  if (terminales.isError && !terminales.data) return <Aviso tono="error">{mensajeErrorAtm(terminales.error, 'consultar los ATM')}</Aviso>
   return (
     <div className="flex flex-col gap-3">
       {administrar && (
         <Button className="w-fit" aria-expanded={creando} onClick={() => setCreando((v) => !v)}>
-          Nuevo cajero
+          Nuevo ATM
         </Button>
       )}
       {creando && <FormularioTerminal onListo={() => setCreando(false)} />}
       {terminales.data.items.length === 0 ? (
-        <Aviso>Todavía no hay cajeros registrados.</Aviso>
+        <Aviso>Todavía no hay ATM registrados.</Aviso>
       ) : (
         <ul className="flex flex-col gap-3">
           {terminales.data.items.map((t) => (

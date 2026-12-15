@@ -156,3 +156,5 @@ export interface NuevaSolicitudEfectivo {
   gavetas: { numeroGaveta: number; cantidad: number }[]
   observaciones?: string
 }
+
+export const MOTIVO_ESTADO_MAX = 200
