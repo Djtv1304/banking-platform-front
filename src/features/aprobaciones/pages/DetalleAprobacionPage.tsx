@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { presentacionCancelacionParametro, presentacionLimiteEfectivo, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { esLimiteOperacion, objetivoLimiteOperacion, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -36,10 +36,13 @@ export function DetalleAprobacionPage() {
   const esCancelacionParametro = s.codigoTransaccion === 'PAR-CANCELAR' && s.tipoObjetivo === 'Parametro'
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
+  const esLimite = esLimiteOperacion(s)
   const presentacion = esPlantilla ? presentacionSolicitudPlantilla
     : esCancelacionParametro ? presentacionCancelacionParametro
-      : esLimiteCaja ? presentacionLimiteEfectivo : undefined
+      : esLimiteCaja ? presentacionLimiteEfectivo
+        : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = esCancelacionParametro ? 'Cancelación de un valor programado'
+    : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
     : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
       : `${esPlantilla ? etiquetaContable(s.tipoObjetivo) : s.tipoObjetivo}: ${s.idObjetivo}`
   const esTarjeta = s.codigoTransaccion === 'TAR-SOLICITAR' && s.tipoObjetivo === 'Tarjeta' && /^[1-9]\d*$/.test(s.idObjetivo)
