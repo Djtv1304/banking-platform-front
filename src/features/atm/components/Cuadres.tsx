@@ -47,7 +47,7 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
   return (
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-heading">ATM {codigo} · {cuadre.fechaContable ?? '—'}</p>
+        <p className="font-semibold text-heading">{codigo} · {cuadre.fechaContable ?? '—'}</p>
         <span className="text-sm text-muted-foreground">{cuadre.estadoCuadre.replace('_', ' ')}</span>
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
@@ -57,6 +57,9 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
         <div><dt className="text-muted-foreground">Teórico</dt><dd className="tabular-nums">{formatearMonto(cuadre.saldoFinalTeorico)}</dd></div>
         <div><dt className="text-muted-foreground">Diferencia</dt><dd className={`tabular-nums ${cuadre.diferencia ? 'font-semibold text-destructive' : ''}`}>{formatearMonto(cuadre.diferencia)}</dd></div>
       </dl>
+      {(cuadre.estadoCuadre === 'CON_DIFERENCIA' || cuadre.estadoCuadre === 'EN_REVISION') && (
+        <p className="mt-2 text-sm text-muted-foreground">Diferencia pendiente de revisión; el backend aún no permite resolverla desde la plataforma.</p>
+      )}
       {cuadre.observaciones && <p className="mt-2 text-sm">Observaciones: {cuadre.observaciones}</p>}
       {pendiente && puedeOperar && (
         <form

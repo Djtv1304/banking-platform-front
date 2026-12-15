@@ -17,7 +17,7 @@ function Tarjeta({ solicitud, codigo }: { solicitud: SolicitudEfectivo; codigo: 
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold text-heading">
-          {solicitud.tipo} · ATM {codigo} · {formatearMonto(solicitud.monto)}
+          {solicitud.tipo} · {codigo} · {formatearMonto(solicitud.monto)}
         </p>
         <span className="text-sm text-muted-foreground">{solicitud.estado}</span>
       </div>
