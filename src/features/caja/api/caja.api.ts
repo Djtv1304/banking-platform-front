@@ -52,6 +52,7 @@ import {
 } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import { cuentaDestinoSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
+import { reversoEndpoint, solicitudReversoSchema, type SolicitudReverso } from '@/features/caja/api/reverso.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
 const SIN_CONFIRMAR = 'sin_confirmar'
@@ -125,6 +126,17 @@ export async function consultarCajasFisicas(params: { activa?: boolean; idAgenci
 
 export async function solicitarLimiteEfectivo(id: number, limiteEfectivoCaja: number) {
   const { data, status } = await apiClient.put<unknown>(CAJA_ENDPOINTS.limiteEfectivo(id), { limiteEfectivoCaja })
+  if (status !== 202) throw new ApiError('No pudimos confirmar la solicitud. Consulta Aprobaciones antes de repetir.', status, SIN_CONFIRMAR)
+  return validar(aceptadaSchema, data, status, SIN_CONFIRMAR)
+}
+
+/**
+ * E7-08 · TRX-03 deja el reverso pendiente de aprobación. Nunca se reintenta solo: la ruta no admite clave de
+ * idempotencia y una respuesta perdida no prueba que la solicitud no se haya registrado.
+ */
+export async function solicitarReverso(idTransaccion: number, solicitud: SolicitudReverso) {
+  const body = solicitudReversoSchema.parse(solicitud)
+  const { data, status } = await apiClient.post<unknown>(reversoEndpoint(idTransaccion), body)
   if (status !== 202) throw new ApiError('No pudimos confirmar la solicitud. Consulta Aprobaciones antes de repetir.', status, SIN_CONFIRMAR)
   return validar(aceptadaSchema, data, status, SIN_CONFIRMAR)
 }
@@ -691,4 +703,32 @@ const MENSAJES_FIN_DE_DIA: Record<string, string> = {
 /** Mensaje de un error al consultar el fin de día (E7-12) */
 export function mensajeErrorFinDeDia(error: unknown) {
   return MENSAJES_FIN_DE_DIA[toApiError(error).code] ?? mensajeErrorCaja(error, 'consultar el fin de día de la agencia')
+}
+
+/** E7-08 · Rechazos de la solicitud de reverso (transacciones/reversos.py) con lo que puede hacer quien la pide */
+const MENSAJES_REVERSO: Record<string, string> = {
+  FUNCION_NO_DISPONIBLE: 'El reverso de operaciones todavía no está habilitado.',
+  INVENTARIO_DENOMINACIONES_PENDIENTE: 'El reverso de operaciones todavía no está habilitado.',
+  TRANSACCION_NO_ENCONTRADA: 'No encontramos esa operación en tu agencia.',
+  YA_REVERSADA: 'Esta operación ya fue reversada.',
+  SOLICITUD_YA_PENDIENTE: 'Esta operación ya tiene un reverso pendiente de aprobación. Consúltalo en Aprobaciones.',
+  TRANSACCION_NO_REVERSABLE: 'Esta operación no está completada y no se puede reversar.',
+  JORNADA_REQUERIDA: 'Necesitas una jornada de caja abierta en la agencia de la operación, con dotación inicial y sin cuadre.',
+  JORNADA_SIN_INVENTARIO: 'Tu jornada no lleva el control de billetes y monedas que exige el reverso. Avisa a tu supervisor.',
+  DESGLOSE_REVERSO_INVALIDO: 'Indica los billetes y monedas del reverso: su total debe ser el monto de la operación.',
+  REVERSO_TRANSFERENCIA_SIN_EFECTIVO: 'La transferencia se reversa sin billetes ni monedas.',
+  SALDO_INSUFICIENTE_REVERSO: 'La cuenta ya no tiene saldo disponible para reversar esta operación.',
+  CANCELACION_EFECTIVO_VIGENTE: 'Este depósito pagó un crédito. Primero hay que reversar ese pago.',
+  COMISION_SIN_TRAZABILIDAD: 'La comisión de esta operación necesita una conciliación antes del reverso. Avisa a contabilidad.',
+  TRANSACCION_INCONSISTENTE: 'Los registros de esta operación no coinciden y no se puede reversar. Avisa a tu supervisor.',
+  SIN_PERMISO: 'No tienes permiso para solicitar reversos.',
+}
+
+const SIN_CONFIRMAR_REVERSO = 'No pudimos confirmar si la solicitud de reverso quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.'
+
+/** `REVERSO_NO_SOPORTADO` trae la causa (redención, liquidación de aportes aprobada, catálogo): se muestra tal cual */
+export function mensajeErrorReverso(error: unknown) {
+  const e = toApiError(error)
+  if (e.code === 'REVERSO_NO_SOPORTADO') return e.message
+  return MENSAJES_REVERSO[e.code] ?? mensajeErrorCaja(error, 'solicitar reversos', SIN_CONFIRMAR_REVERSO)
 }

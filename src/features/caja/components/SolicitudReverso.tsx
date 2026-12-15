@@ -1,0 +1,162 @@
+import { useState } from 'react'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useMutation } from '@tanstack/react-query'
+import { useForm, useWatch } from 'react-hook-form'
+import { Link } from 'react-router'
+
+import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
+import { mensajeErrorReverso, solicitarReverso } from '@/features/caja/api/caja.api'
+import { MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso as Solicitud } from '@/features/caja/api/reverso.contract'
+import { Campo, SeccionDesglose } from '@/features/caja/components/OperacionVentanilla'
+import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { formatearMonto } from '@/features/caja/lib/formato'
+import { formularioReversoSchema, REVERSO_VACIO, tituloDesgloseReverso } from '@/features/caja/lib/reverso'
+import { marcarReversoSolicitado, useSolicitudReverso } from '@/features/caja/store/reversos-solicitados.store'
+import {
+  Aviso,
+  AvisoRequiereAprobacion,
+  Button,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Textarea,
+} from '@/shared/ui'
+
+export interface SolicitudReversoProps {
+  idTransaccion: number
+  /** «Depósito», «Retiro»…: lo que se reversa */
+  operacion: string
+  monto: number
+  efectivo: EfectivoReverso
+  /** En una fila de tabla el botón es pequeño */
+  compacto?: boolean
+}
+
+/**
+ * E7-08 · Pide el reverso de una operación de ventanilla con su motivo y, si fue en efectivo, las piezas que se
+ * devuelven o se reciben. Queda pendiente: otra persona lo aprueba en Aprobaciones (E0-08) y recién ahí se aplica.
+ */
+export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, compacto = false }: SolicitudReversoProps) {
+  const [abierto, setAbierto] = useState(false)
+  const idSolicitud = useSolicitudReverso(idTransaccion)
+
+  if (idSolicitud !== undefined && !abierto) {
+    return (
+      <Link className="w-fit text-sm font-medium text-link underline-offset-4 hover:underline" to={`/aprobaciones/${idSolicitud}`}>
+        Reverso pendiente · Solicitud {idSolicitud}
+      </Link>
+    )
+  }
+
+  const descripcion = `${operacion} por ${formatearMonto(monto)}`
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size={compacto ? 'sm' : 'default'}
+        className="w-fit"
+        aria-label={compacto ? `Reversar ${descripcion.toLowerCase()}` : undefined}
+        onClick={() => setAbierto(true)}
+      >
+        Reversar
+      </Button>
+      <Dialog open={abierto} onOpenChange={setAbierto}>
+        <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-heading">Solicitar reverso</DialogTitle>
+            <DialogDescription>
+              {descripcion} · Transacción {idTransaccion}. Otra persona debe aprobar el reverso antes de que se aplique.
+            </DialogDescription>
+          </DialogHeader>
+          {abierto && (
+            <FormularioReverso
+              idTransaccion={idTransaccion}
+              monto={monto}
+              efectivo={efectivo}
+              idSolicitud={idSolicitud}
+              cerrar={() => setAbierto(false)}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function FormularioReverso({
+  idTransaccion, monto, efectivo, idSolicitud, cerrar,
+}: Pick<SolicitudReversoProps, 'idTransaccion' | 'monto' | 'efectivo'> & { idSolicitud: number | undefined; cerrar: () => void }) {
+  const { catalogo, valores } = useValoresDenominaciones()
+  const { register, control, handleSubmit, formState: { errors } } = useForm({
+    defaultValues: REVERSO_VACIO,
+    resolver: zodResolver(formularioReversoSchema(monto, efectivo, valores)),
+  })
+  const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
+  const total = totalDesglose(armarDesglose(cantidades), valores)
+  const solicitar = useMutation({
+    mutationFn: (solicitud: Solicitud) => solicitarReverso(idTransaccion, solicitud),
+    onSuccess: (aceptada) => marcarReversoSolicitado(idTransaccion, aceptada.idSolicitud),
+  })
+
+  if (idSolicitud !== undefined) {
+    return (
+      <>
+        <AvisoRequiereAprobacion idSolicitud={idSolicitud} />
+        <DialogFooter>
+          <Button type="button" onClick={cerrar}>Listo</Button>
+        </DialogFooter>
+      </>
+    )
+  }
+
+  const enviar = handleSubmit((solicitud) => {
+    if (!solicitar.isPending) solicitar.mutate(solicitud)
+  })
+  const idMotivo = `reverso-motivo-${idTransaccion}`
+  return (
+    <form noValidate aria-busy={solicitar.isPending} onSubmit={enviar} className="grid gap-5">
+      <fieldset disabled={solicitar.isPending} className="grid min-w-0 gap-5">
+        <dl>
+          <dt className="text-sm text-muted-foreground">Monto que se reversa</dt>
+          <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(monto)}</dd>
+        </dl>
+        <Campo id={idMotivo} etiqueta="Motivo del reverso" error={errors.motivo?.message}>
+          <Textarea
+            id={idMotivo}
+            rows={3}
+            maxLength={MOTIVO_REVERSO_MAX}
+            aria-invalid={!!errors.motivo}
+            aria-describedby={errors.motivo ? `${idMotivo}-error` : undefined}
+            {...register('motivo')}
+          />
+        </Campo>
+        {efectivo === 'ninguna' ? (
+          <p className="text-sm text-muted-foreground">La transferencia se reversa entre las cuentas, sin efectivo.</p>
+        ) : (
+          <SeccionDesglose
+            id={`reverso-desglose-${idTransaccion}`}
+            titulo={tituloDesgloseReverso(efectivo)}
+            catalogo={catalogo}
+            cantidades={cantidades}
+            total={total}
+            registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
+            errores={errors.cantidades}
+          />
+        )}
+      </fieldset>
+      {solicitar.isError && <Aviso tono="error">{mensajeErrorReverso(solicitar.error)}</Aviso>}
+      <DialogFooter>
+        <Button type="button" variant="ghost" disabled={solicitar.isPending} onClick={cerrar}>
+          Cancelar
+        </Button>
+        <Button type="submit" variant="destructive" disabled={solicitar.isPending || (efectivo !== 'ninguna' && !catalogo.data?.length)}>
+          {solicitar.isPending ? 'Enviando…' : 'Solicitar reverso'}
+        </Button>
+      </DialogFooter>
+    </form>
+  )
+}

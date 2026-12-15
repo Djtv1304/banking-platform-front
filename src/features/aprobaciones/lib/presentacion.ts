@@ -61,3 +61,16 @@ export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo:
   const alcance = typeof despues.idAgencia === 'string' ? `agencia ${despues.idAgencia}` : 'global'
   return [nuevo ? 'Nuevo límite operativo' : 'Cambio de límite operativo', tipo, canal, alcance].filter(Boolean).join(' · ')
 }
+
+/** E7-08 · TRX-REVERSAR congela el estado de la original y la jornada de quien pidió el reverso */
+const camposReverso: Record<string, string> = {
+  estado: 'Estado de la transacción',
+  jornadaSolicitante: 'Jornada de caja de quien lo solicita',
+}
+
+export const presentacionReverso = {
+  campo: (clave: string) => camposReverso[clave] ?? nombreCampo(clave),
+}
+
+export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'

@@ -59,10 +59,14 @@ export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento, tipos: read
   return tipoDe(movimiento, tipos)?.descripcion ?? movimiento.codigoTipoMovimiento ?? 'Movimiento'
 }
 
-/** E7-07: sólo el depósito y el retiro de ventanilla tienen comprobante */
-const CON_COMPROBANTE = new Set(['DEPOSITO', 'RETIRO'])
+/** El código del movimiento, del propio movimiento o de su tipo en el catálogo */
+export const codigoMovimiento = (movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja[]) =>
+  movimiento.codigoTipoMovimiento ?? tipoDe(movimiento, tipos)?.codigo ?? null
+
+/** E7-07: el depósito y el retiro de ventanilla tienen comprobante; E7-08 suma el de su reverso, con el id del espejo */
+const CON_COMPROBANTE = new Set(['DEPOSITO', 'RETIRO', 'REVERSO_DEPOSITO', 'REVERSO_RETIRO'])
 
 export function tieneComprobante(movimiento: TipoDeMovimiento & Pick<MovimientoCaja, 'idTransaccion'>, tipos: readonly TipoMovimientoCaja[]) {
-  const codigo = movimiento.codigoTipoMovimiento ?? tipoDe(movimiento, tipos)?.codigo
+  const codigo = codigoMovimiento(movimiento, tipos)
   return movimiento.idTransaccion != null && !!codigo && CON_COMPROBANTE.has(codigo.trim().toUpperCase())
 }
