@@ -14,4 +14,4 @@ export function accesoAtm(acciones: readonly string[]) {
 }
 
 export const formatearMonto = (valor: number | null | undefined) =>
-  valor === null || valor === undefined ? '—' : new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(valor)
+  valor === null || valor === undefined ? '—' : `${valor < 0 ? '-' : ''}${new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' }).format(Math.abs(valor))}`

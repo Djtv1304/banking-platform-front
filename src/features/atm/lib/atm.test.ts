@@ -34,6 +34,7 @@ describe('contrato', () => {
   it('da formato de moneda y guion si no hay valor', () => {
     expect(formatearMonto(null)).toBe('—')
     expect(formatearMonto(12.5)).toContain('12,50')
+    expect(formatearMonto(-20)).toBe('-$20,00')
   })
 })
 
