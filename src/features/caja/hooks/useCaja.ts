@@ -1,4 +1,4 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, toApiError } from '@/shared/api'
 import {
@@ -158,12 +158,15 @@ export const useFinDeDia = (idAgencia: string | null, fecha: string) =>
     enabled: !!idAgencia,
   })
 
-export const useJornadasAbiertas = () =>
-  useQuery({
+/** Por agencia operativa: otra agencia es otra consulta. Sin agencia no se consulta (nunca todas a la vez). */
+export const opcionesJornadasAbiertas = (idAgencia: string | null) =>
+  queryOptions({
     ...SIEMPRE_FRESCO,
-    queryKey: [...CAJA_KEY, 'jornadas-abiertas'],
-    queryFn: ({ signal }) => listarJornadasAbiertas(signal),
+    queryKey: [...CAJA_KEY, 'jornadas-abiertas', idAgencia],
+    queryFn: idAgencia ? ({ signal }) => listarJornadasAbiertas(idAgencia, signal) : skipToken,
   })
+
+export const useJornadasAbiertas = (idAgencia: string | null) => useQuery(opcionesJornadasAbiertas(idAgencia))
 
 /** Las solicitudes de cada jornada abierta: el backend no tiene una consulta por agencia */
 export const useSolicitudesPorJornada = (jornadas: readonly Jornada[]) =>

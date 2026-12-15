@@ -1,18 +1,25 @@
 import { useDenominaciones } from '@/features/catalogos'
+import { useContextoAgencias } from '@/features/caja/hooks/useAgenciasCaja'
 import { useBovedasAgencia, useCajasFisicas, useJornadasAbiertas } from '@/features/caja/hooks/useCaja'
 import { nombreVentanilla } from '@/features/caja/lib/formato'
 
-/** Las jornadas abiertas de la agencia del supervisor, con los nombres de sus ventanillas y bóvedas */
+/**
+ * Las jornadas abiertas de la agencia operativa, con los nombres de sus ventanillas y bóvedas. Las bandejas
+ * del supervisor solo pueden resolver jornadas de esa agencia, así que no se piden las de otras aunque el rol
+ * permita listarlas. Hasta conocer la agencia operativa no se consulta ninguna jornada.
+ */
 export function useVentanillasAbiertas() {
-  const consulta = useJornadasAbiertas()
+  const contexto = useContextoAgencias()
+  const idAgencia = contexto.data?.idAgencia ?? null
+  const consulta = useJornadasAbiertas(idAgencia)
   const jornadas = consulta.data?.items ?? []
-  const cajas = useCajasFisicas(true)
-  // El alcance es la agencia del supervisor: todas las jornadas abiertas son de la misma
-  const idAgencia = jornadas[0]?.idAgencia ?? ''
-  const bovedas = useBovedasAgencia(idAgencia, idAgencia !== '')
+  const cajas = useCajasFisicas(idAgencia !== null)
+  const bovedas = useBovedasAgencia(idAgencia ?? '', idAgencia !== null)
   const catalogo = useDenominaciones()
 
   return {
+    contexto,
+    idAgencia,
     consulta,
     jornadas,
     valores: new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor])),
@@ -24,3 +31,5 @@ export function useVentanillasAbiertas() {
     },
   }
 }
+
+export type VentanillasAbiertas = ReturnType<typeof useVentanillasAbiertas>
