@@ -38,22 +38,8 @@ export type ReversoBody = z.infer<typeof reversoSchema>
 /** 202 de la rama de E7-08: el reverso queda pendiente de aprobación */
 export const reversoSolicitadoSchema = z.object({ idSolicitud: z.number(), estado: z.literal('Pendiente') })
 
-/** Valores de `Transacciones.TipoTransaccion` que hoy registra el backend */
-export const TIPOS_TRANSACCION = [
-  'Deposito',
-  'Retiro',
-  'Transferencia_Enviada',
-  'Transferencia_Recibida',
-  'Desembolso_Credito',
-  'Pago_Credito',
-  'Pago_Tarjeta',
-  'Aporte_Certificado',
-  'Redencion_Certificado',
-  'Pago_Interes',
-  'Cobro_Comision',
-  'Consulta',
-  'Reverso',
-] as const
+/** Valores de `Transacciones.TipoTransaccion`: los comparten la consulta, los límites (E1-11) y las comisiones (E7-05) */
+export { TIPOS_TRANSACCION } from '@/shared/lib/tipos-transaccion'
 
 export const ESTADOS_TRANSACCION = ['Completada', 'Rechazada', 'Reversada'] as const
 

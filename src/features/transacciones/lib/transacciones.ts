@@ -72,20 +72,7 @@ export function armarParametros(filtros: FiltrosTransacciones, page: number, ord
 export const alternarOrden = (actual: OrdenTransacciones, campo: CampoOrden): OrdenTransacciones =>
   actual.campo === campo ? { campo, direccion: actual.direccion === 'desc' ? 'asc' : 'desc' } : { campo, direccion: 'desc' }
 
-const TIPOS: Record<string, string> = {
-  Deposito: 'Depósito',
-  Transferencia_Enviada: 'Transferencia enviada',
-  Transferencia_Recibida: 'Transferencia recibida',
-  Desembolso_Credito: 'Desembolso de crédito',
-  Pago_Credito: 'Pago de crédito',
-  Pago_Tarjeta: 'Pago de tarjeta',
-  Aporte_Certificado: 'Aporte a certificados',
-  Redencion_Certificado: 'Pago de redención de certificados',
-  Pago_Interes: 'Pago de intereses',
-  Cobro_Comision: 'Cobro de comisión',
-}
-
-export const etiquetaTipo = (tipo: string | null | undefined) => (tipo ? TIPOS[tipo] ?? tipo.replaceAll('_', ' ') : '—')
+export { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 
 const TONOS: Record<string, TonoInsignia> = { Completada: 'exito', Rechazada: 'peligro', Reversada: 'advertencia' }
 

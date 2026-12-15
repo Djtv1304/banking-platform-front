@@ -7,6 +7,8 @@ import { cambiarComision, cambiosMetadatos, CLAVE_GESTION_COMISIONES, consultarT
 import { getCuentasContables } from '@/features/contabilidad/api/contabilidad.api'
 import { CONTABILIDAD_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
 import { CLAVE_PLAN_CUENTAS } from '@/features/contabilidad/hooks/usePlanCuentas'
+import { AsociacionesComision } from '@/features/catalogos/components/AsociacionesComision'
+import { ExoneracionesComision } from '@/features/catalogos/components/ExoneracionesComision'
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorApi, Input } from '@/shared/ui'
 
 const fechaInstitucional = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' }).format(new Date())
@@ -30,7 +32,8 @@ export function ComisionDialog({ id, puedeEditar, onCerrar }: { id: number; pued
 }
 
 function DetalleComision({ comision, puedeEditar }: { comision: Comision; puedeEditar: boolean }) {
-  const [fecha, setFecha] = useState(fechaInstitucional)
+  const [hoy] = useState(fechaInstitucional)
+  const [fecha, setFecha] = useState(hoy)
   const [fechaConsultada, setFechaConsultada] = useState(fecha)
   const [sinCambios, setSinCambios] = useState(false)
   const [solicitud, setSolicitud] = useState(0)
@@ -114,5 +117,7 @@ function DetalleComision({ comision, puedeEditar }: { comision: Comision; puedeE
       <p>Solicitud {solicitud} · {detalleSolicitud.data?.estado ?? 'Recibida para aprobación'}</p>
       <Link className="underline" to={`/aprobaciones/${solicitud}`}>Consultar estado en Aprobaciones</Link>
     </Aviso>}
+    <AsociacionesComision comision={comision} puedeEditar={puedeEditar} hoy={hoy} />
+    <ExoneracionesComision comision={comision} puedeEditar={puedeEditar} hoy={hoy} />
   </div>
 }
