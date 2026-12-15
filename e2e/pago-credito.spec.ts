@@ -305,7 +305,8 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   await page.getByRole('button', { name: /Consultar cancelaci.n anticipada/ }).click()
   const cotizacion = page.getByRole('region', { name: /Cotizaci.n de cancelaci.n/ })
   await expect(cotizacion).toContainText('USD 804.50')
-  await expect(cotizacion.getByRole('button', { name: 'Pagar en efectivo en ventanilla' })).toHaveCount(0)
+  // B26: la cancelación en efectivo solo exige el rol CAJERO; la cuota en efectivo, además caj-deposito
+  await expect(cotizacion.getByRole('button', { name: 'Pagar en efectivo en ventanilla' })).toBeVisible()
   expect(claves).toHaveLength(0)
   await cotizacion.getByRole('button', { name: /Confirmar d.bito de cancelaci.n/ }).click()
   await expect(page.getByText('CAN-QA-1')).toBeVisible()
@@ -313,6 +314,7 @@ test('previsualiza el reparto y reintenta el débito con la misma clave', async 
   await page.getByLabel('Monto USD').fill('50.00')
   await page.getByRole('button', { name: 'Previsualizar pago' }).click()
   await expect(page.getByText('USD 124.00', { exact: false })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pagar cuota en efectivo' })).toHaveCount(0)
   expect(claves).toHaveLength(0)
   const confirmar = page.getByRole('button', { name: 'Confirmar débito' })
   await confirmar.click()

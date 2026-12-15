@@ -4,6 +4,7 @@ import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
 import { CancelacionEfectivo } from '@/features/credito/CancelacionEfectivo'
+import { cobroEnEfectivo } from '@/features/credito/cobro-efectivo'
 import { useAuthStore } from '@/features/auth'
 
 type Aplicacion = {
@@ -74,7 +75,9 @@ function PlanAbono({ nombre, cuotas }: { nombre: string; cuotas: CuotaPlan[] }) 
 export function PagosCredito() {
   const [efectivo, setEfectivo] = useState(false)
   const [efectivoEnCurso, setEfectivoEnCurso] = useState(false)
-  const puedeCobrarEfectivo = useAuthStore(s => s.user?.permisos.includes('caj-deposito') ?? false)
+  const roles = useAuthStore(s => s.user?.roles)
+  const permisos = useAuthStore(s => s.user?.permisos)
+  const efectivoPermitido = cobroEnEfectivo(roles ?? [], permisos ?? [])
   const ultimaPeticion = useRef<{ firma: string; clave: string } | undefined>(undefined)
   const vista = useMutation({
     mutationFn: async (entrada: EntradaPago) => {
@@ -238,10 +241,10 @@ export function PagosCredito() {
         <dt>Impuestos vencidos</dt><dd>USD {cancelacion.data.impuestosVencidos}</dd>
         <dt>Total a cancelar</dt><dd>USD {cancelacion.data.totalCancelacion}</dd>
       </dl>
-      {!efectivo && puedeCobrarEfectivo && <Button type="button" disabled={pago.isPending} onClick={() => setEfectivo(true)}>
+      {!efectivo && efectivoPermitido.cancelacion && <Button type="button" disabled={pago.isPending} onClick={() => setEfectivo(true)}>
         Pagar en efectivo en ventanilla
       </Button>}
-      {efectivo && puedeCobrarEfectivo && <CancelacionEfectivo credito={cancelacion.data.credito} cuenta={cancelacion.data.cuenta}
+      {efectivo && efectivoPermitido.cancelacion && <CancelacionEfectivo credito={cancelacion.data.credito} cuenta={cancelacion.data.cuenta}
         monto={cancelacion.data.totalCancelacion} alBloquearOperacion={setEfectivoEnCurso}
         descargandoCertificado={certificado.isPending}
         alDescargarCertificado={() => cancelacion.data && certificado.mutate({ idCredito: cancelacion.data.credito })} />}
@@ -258,9 +261,9 @@ export function PagosCredito() {
     {vista.data && <div className="grid gap-3 rounded-lg border p-4">
       <p>Total exigible al <time dateTime={vista.data.fechaContable}>{vista.data.fechaContable}</time> · USD {vista.data.totalExigible}</p>
       <DistribucionPago aplicaciones={vista.data.aplicaciones} />
-      {!efectivo && puedeCobrarEfectivo && <Button type="button" disabled={pago.isPending}
+      {!efectivo && efectivoPermitido.cuota && <Button type="button" disabled={pago.isPending}
         onClick={() => setEfectivo(true)}>Pagar cuota en efectivo</Button>}
-      {efectivo && puedeCobrarEfectivo && <CancelacionEfectivo cuota credito={vista.data.entrada.credito}
+      {efectivo && efectivoPermitido.cuota && <CancelacionEfectivo cuota credito={vista.data.entrada.credito}
         cuenta={vista.data.entrada.cuenta} monto={vista.data.entrada.monto} alBloquearOperacion={setEfectivoEnCurso}
         descargandoCertificado={certificado.isPending}
         alDescargarCertificado={() => vista.data && certificado.mutate({ idCredito: vista.data.entrada.credito })} />}
