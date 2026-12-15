@@ -1,12 +1,15 @@
 import { Aviso, Cargando, InsigniaEstado } from '@/shared/ui'
+import { useAuthStore } from '@/features/auth'
 import { useTiposMovimientoCaja } from '@/features/catalogos'
-import type { CajaFisica, Jornada } from '@/features/caja/api/caja.contract'
+import type { CajaFisica, Jornada, MovimientoCaja } from '@/features/caja/api/caja.contract'
 import { Bloque, Dato, ErrorBloque } from '@/features/caja/components/Bloques'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { CuadreJornada } from '@/features/caja/components/CuadreJornada'
 import { SolicitudesDotacion } from '@/features/caja/components/SolicitudesDotacion'
+import { SolicitudReverso } from '@/features/caja/components/SolicitudReverso'
 import { ULTIMAS_OPERACIONES, useDotaciones, useUltimosMovimientos } from '@/features/caja/hooks/useCaja'
 import {
+  codigoMovimiento,
   ESTADO_JORNADA,
   etiquetaTipoDotacion,
   etiquetaTipoMovimiento,
@@ -17,16 +20,19 @@ import {
   tieneComprobante,
   totalDotado,
 } from '@/features/caja/lib/formato'
+import { efectivoDeMovimiento, puedeSolicitarReverso } from '@/features/caja/lib/reverso'
 
 /**
  * Inicio de ventanilla con la jornada abierta: estado, ventanilla, solicitudes de dotación, efectivo
- * recibido, cuadre y cierre, y últimas operaciones (CAJ-04, E7-02, E7-09, CAJ-08 y CAJ-12). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
+ * recibido, cuadre y cierre, y últimas operaciones con su comprobante y su reverso (CAJ-04, E7-02, E7-09, CAJ-08, CAJ-12 y E7-08). `caja` es null si CAJ-01 no la trae (otra agencia o inactiva).
  */
 export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFisica | null }) {
   const dotaciones = useDotaciones(jornada.idJornadaCaja)
   const movimientos = useUltimosMovimientos(jornada.idJornadaCaja)
   const tipos = useTiposMovimientoCaja()
   const estado = ESTADO_JORNADA[jornada.estado]
+  const usuario = useAuthStore((s) => s.user)
+  const reversa = puedeSolicitarReverso(usuario?.roles, usuario?.permisos)
 
   return (
     <div className="flex flex-col gap-5">
@@ -107,7 +113,7 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
                     <th scope="col" className="py-2 pr-4 font-medium">Operación</th>
                     <th scope="col" className="py-2 pr-4 text-right font-medium">Monto</th>
                     <th scope="col" className="py-2 pr-4 font-medium">Observación</th>
-                    <th scope="col" className="py-2 font-medium"><span className="sr-only">Comprobante</span></th>
+                    <th scope="col" className="py-2 font-medium"><span className="sr-only">Acciones</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -118,14 +124,23 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
                       <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">{montoConSigno(movimiento)}</td>
                       <td className="py-2 pr-4 text-muted-foreground">{movimiento.observacion ?? '—'}</td>
                       <td className="py-2">
-                        {movimiento.idTransaccion != null && tieneComprobante(movimiento, tipos.data) && (
-                          <BotonComprobante
-                            idTransaccion={movimiento.idTransaccion}
-                            texto="Comprobante"
-                            etiqueta={`Comprobante de ${etiquetaTipoMovimiento(movimiento, tipos.data).toLowerCase()} por ${montoConSigno(movimiento)}`}
-                            compacto
-                          />
-                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          {movimiento.idTransaccion != null && tieneComprobante(movimiento, tipos.data) && (
+                            <BotonComprobante
+                              idTransaccion={movimiento.idTransaccion}
+                              texto="Comprobante"
+                              etiqueta={`Comprobante de ${etiquetaTipoMovimiento(movimiento, tipos.data).toLowerCase()} por ${montoConSigno(movimiento)}`}
+                              compacto
+                            />
+                          )}
+                          {reversa && (
+                            <AccionReverso
+                              movimiento={movimiento}
+                              codigo={codigoMovimiento(movimiento, tipos.data)}
+                              operacion={etiquetaTipoMovimiento(movimiento, tipos.data)}
+                            />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -142,4 +157,11 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
       </Bloque>
     </div>
   )
+}
+
+/** E7-08 · Solo el depósito (o aporte) y el retiro con su transacción; el monto es el de la operación */
+function AccionReverso({ movimiento, codigo, operacion }: { movimiento: MovimientoCaja; codigo: string | null; operacion: string }) {
+  const efectivo = efectivoDeMovimiento(codigo)
+  if (!efectivo || movimiento.idTransaccion == null || movimiento.monto == null) return null
+  return <SolicitudReverso idTransaccion={movimiento.idTransaccion} operacion={operacion} monto={movimiento.monto} efectivo={efectivo} compacto />
 }

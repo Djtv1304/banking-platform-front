@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { presentacionLimiteEfectivo } from '@/features/aprobaciones/lib/presentacion'
+import { esLimiteOperacion, esReversoTransaccion, objetivoLimiteOperacion, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionReverso } from '@/features/aprobaciones/lib/presentacion'
 
 const limite = (valor: string) => presentacionLimiteEfectivo.valor('limiteEfectivoCaja', valor)
 // Intl separa el símbolo con un espacio duro o normal según el motor: se compara sin él
@@ -46,5 +46,26 @@ describe('presentación del cambio de límite de efectivo', () => {
     expect(limite('1e3')).toBeUndefined()
     expect(limite('abc')).toBeUndefined()
     expect(presentacionLimiteEfectivo.valor('estado', '8000')).toBeUndefined()
+  })
+})
+
+describe('aprobación PAR-EDITAR sobre LimiteOperacion', () => {
+  it('nombra el alcance y muestra los montos en dólares', () => {
+    expect(esLimiteOperacion({ codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'LimiteOperacion' })).toBe(true)
+    expect(esLimiteOperacion({ codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'CajaFisica' })).toBe(false)
+    expect(objetivoLimiteOperacion({ codigoTipoTransaccion: 'Retiro', idCanal: 1, idAgencia: '001' }, false)).toBe('Cambio de límite operativo · Retiro · canal 1 · agencia 001')
+    expect(objetivoLimiteOperacion({ codigoTipoTransaccion: 'Transferencia_Enviada', idCanal: 2, idAgencia: null }, true)).toBe('Nuevo límite operativo · Transferencia Enviada · canal 2 · global')
+    expect(presentacionLimiteOperacion.campo('montoMaximoDiario')).toBe('Máximo diario')
+    expect(presentacionLimiteOperacion.valor('montoMaximoDiario', '500.00')?.replace(/\s/g, '')).toBe('$500,00')
+    expect(presentacionLimiteOperacion.valor('vigenciaDesde', '2027-01-01')).toBeUndefined()
+  })
+})
+
+describe('reverso de transacción (E7-08)', () => {
+  it('reconoce la solicitud TRX-REVERSAR y nombra lo que congela', () => {
+    expect(esReversoTransaccion({ codigoTransaccion: 'TRX-REVERSAR', tipoObjetivo: 'Transaccion' })).toBe(true)
+    expect(esReversoTransaccion({ codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'Transaccion' })).toBe(false)
+    expect(presentacionReverso.campo('estado')).toBe('Estado de la transacción')
+    expect(presentacionReverso.campo('jornadaSolicitante')).toBe('Jornada de caja de quien lo solicita')
   })
 })

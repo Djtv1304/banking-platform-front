@@ -28,3 +28,49 @@ export function valorProgramadoCancelacion(antes: Record<string, unknown>) {
   const fecha = 'vigenciaDesde' in valor && typeof valor.vigenciaDesde === 'string' ? valor.vigenciaDesde : null
   return { valor: valor.valor, fecha }
 }
+
+/** E1-11 · PAR-EDITAR sobre LimiteOperacion: antes es el límite vigente (vacío en un alta) y después, el propuesto */
+const camposLimiteOperacion: Record<string, string> = {
+  idLimiteOperacion: 'Límite',
+  codigoTipoTransaccion: 'Tipo de transacción',
+  idCanal: 'Canal',
+  grupoId: 'Grupo',
+  idAgencia: 'Agencia',
+  montoRequiereAprobacion: 'Pide aprobación desde',
+  montoMaximoOperacion: 'Máximo por operación',
+  montoMaximoDiario: 'Máximo diario',
+  vigenciaDesde: 'Vigente desde',
+  vigenciaHasta: 'Vigente hasta',
+  estado: 'Estado',
+}
+const MONTOS_LIMITE = new Set(['montoRequiereAprobacion', 'montoMaximoOperacion', 'montoMaximoDiario'])
+
+export const presentacionLimiteOperacion = {
+  campo: (clave: string) => camposLimiteOperacion[clave] ?? nombreCampo(clave),
+  valor: (clave: string, valor: string) => MONTOS_LIMITE.has(clave) && /^\d+(\.\d+)?$/.test(valor)
+    ? formatCurrency('es', Number(valor), 'USD') : undefined,
+}
+
+export const esLimiteOperacion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'LimiteOperacion'
+
+/** «Límite operativo · Retiro · canal 1 · agencia 001»; el id del objetivo es un hash del alcance y no se muestra */
+export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo: boolean) {
+  const tipo = typeof despues.codigoTipoTransaccion === 'string' ? despues.codigoTipoTransaccion.replaceAll('_', ' ') : null
+  const canal = typeof despues.idCanal === 'number' ? `canal ${despues.idCanal}` : null
+  const alcance = typeof despues.idAgencia === 'string' ? `agencia ${despues.idAgencia}` : 'global'
+  return [nuevo ? 'Nuevo límite operativo' : 'Cambio de límite operativo', tipo, canal, alcance].filter(Boolean).join(' · ')
+}
+
+/** E7-08 · TRX-REVERSAR congela el estado de la original y la jornada de quien pidió el reverso */
+const camposReverso: Record<string, string> = {
+  estado: 'Estado de la transacción',
+  jornadaSolicitante: 'Jornada de caja de quien lo solicita',
+}
+
+export const presentacionReverso = {
+  campo: (clave: string) => camposReverso[clave] ?? nombreCampo(clave),
+}
+
+export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'

@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
 import { PestanaHistorial } from '@/features/auditoria'
-import type { TransaccionDetalle } from '@/features/transacciones/api/transacciones.contract'
-import type { ResultadoReverso } from '@/features/transacciones/api/transacciones.api'
+import { efectivoDeTransaccion, SolicitudReverso } from '@/features/caja'
+import { TIPO_PAGO_CREDITO, type Transaccion, type TransaccionDetalle } from '@/features/transacciones/api/transacciones.contract'
 import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
 import { Dato, SeccionesDetalle, type SeccionesDetalleProps } from '@/features/transacciones/components/SeccionesDetalle'
 import { useTransaccion } from '@/features/transacciones/hooks/useTransacciones'
@@ -15,33 +15,29 @@ interface DetalleTransaccionDialogProps extends Pick<SeccionesDetalleProps, 'ver
   nombreCanal: (idCanal: number) => string
   /** Solo quien consulta cuentas tiene a dónde ir con el enlace */
   verCuenta: (idCuenta: number) => ReactNode
-  /** TRX-03 es solo del SUPERVISOR */
+  /** El reverso inmediato del pago de crédito es del SUPERVISOR */
   puedeReversar: boolean
+  /** E7-08 · CAJERO o SUPERVISOR con `trx-reversar` piden el de ventanilla para aprobación */
+  puedeSolicitarReverso: boolean
   onAbrir: (idTransaccion: number) => void
   onCerrar: () => void
 }
 
 /** TRX-02 · Lo que el backend sabe de una transacción, con enlace a su cuenta, a la transacción relacionada y a lo que generó */
-export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, verAsiento, verAprobacion, puedeReversar, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
+export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreCanal, verCuenta, verAsiento, verAprobacion, puedeReversar, puedeSolicitarReverso, onAbrir, onCerrar }: DetalleTransaccionDialogProps) {
   const detalle = useTransaccion(idTransaccion)
   // Tras reversar se abre el espejo; el aviso se queda hasta cerrar el diálogo
-  const [aviso, setAviso] = useState<{ idTransaccion: number; texto: string } | null>(null)
+  const [aviso, setAviso] = useState<string | null>(null)
 
-  const alReversar = (original: number, resultado: ResultadoReverso) => {
-    if (resultado.tipo === 'solicitado') {
-      setAviso({ idTransaccion: original, texto: `Reverso solicitado (solicitud ${resultado.idSolicitud}). Otra persona debe aprobarlo.` })
-      return
-    }
-    setAviso({ idTransaccion: original, texto: `Transacción ${original} reversada.` })
-    if (resultado.espejo) onAbrir(resultado.espejo.idTransaccion)
+  const alReversar = (original: number, espejo: Transaccion | null) => {
+    setAviso(`Transacción ${original} reversada.`)
+    if (espejo) onAbrir(espejo.idTransaccion)
   }
 
   const cerrar = () => {
     setAviso(null)
     onCerrar()
   }
-
-  const solicitada = aviso !== null && aviso.idTransaccion === idTransaccion
 
   const contenido = (trx: TransaccionDetalle) => {
     // En ventanilla el comprobante se imprime: ahí también importa saber que nunca se imprimió
@@ -87,14 +83,37 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         </DialogHeader>
         {detalle.isPending && <Cargando texto="Cargando la transacción…" />}
         {detalle.isError && <Aviso tono="error">{mensajeError(detalle.error)}</Aviso>}
-        {aviso && <Aviso tono="info">{aviso.texto}</Aviso>}
+        {aviso && <Aviso tono="info">{aviso}</Aviso>}
         {trx && contenido(trx)}
         {trx && <SeccionesDetalle trx={trx} verCuenta={verCuenta} verAsiento={verAsiento} verAprobacion={verAprobacion} onAbrir={onAbrir} />}
         {trx && <PestanaHistorial key={`historial-${trx.idTransaccion}`} tipo="Transacciones.Transaccion" id={trx.idTransaccion} />}
-        {trx && puedeReversar && !solicitada && admiteReverso(trx) && (
-          <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)} />
+        {trx && admiteReverso(trx) && (
+          <AccionesReverso
+            trx={trx}
+            puedeReversar={puedeReversar}
+            puedeSolicitarReverso={puedeSolicitarReverso}
+            onReversada={(espejo) => alReversar(trx.idTransaccion, espejo)}
+          />
         )}
       </DialogContent>
     </Dialog>
   )
+}
+
+/**
+ * El pago de crédito lo reversa el supervisor al instante (E9-09). Las operaciones de ventanilla se piden para
+ * aprobación con el desglose si fueron en efectivo (E7-08); los demás tipos no se reversan desde aquí.
+ */
+function AccionesReverso({ trx, puedeReversar, puedeSolicitarReverso, onReversada }: {
+  trx: TransaccionDetalle
+  puedeReversar: boolean
+  puedeSolicitarReverso: boolean
+  onReversada: (espejo: Transaccion | null) => void
+}) {
+  if (trx.tipoTransaccion === TIPO_PAGO_CREDITO) {
+    return puedeReversar ? <ReversoTransaccion key={trx.idTransaccion} idTransaccion={trx.idTransaccion} onReversada={onReversada} /> : null
+  }
+  const efectivo = efectivoDeTransaccion(trx.tipoTransaccion)
+  if (!puedeSolicitarReverso || !efectivo || trx.idJornadaCaja == null || trx.monto == null) return null
+  return <SolicitudReverso key={trx.idTransaccion} idTransaccion={trx.idTransaccion} operacion={etiquetaTipo(trx.tipoTransaccion)} monto={trx.monto} efectivo={efectivo} />
 }
