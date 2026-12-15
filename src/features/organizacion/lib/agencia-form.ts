@@ -168,6 +168,7 @@ const MENSAJES: Record<string, string> = {
   TRANSICION_INVALIDA: 'Ese cambio de estado no está permitido para esta agencia.',
   CAMBIO_MATRIZ_NO_PERMITIDO: 'La agencia Matriz no puede pasar a Sucursal.',
   DATOS_INVALIDOS: 'Revisa los datos: hay valores que no son válidos.',
+  ASIGNACIONES_CAJA_OCUPADAS: 'Hay otra modificación de asignaciones en curso. Espera un momento y vuelve a intentarlo.',
 }
 
 export function mensajeErrorAgencia(error: ApiError) {

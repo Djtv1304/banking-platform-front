@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
-import { mensajeErrorCaja, mensajeErrorDeposito, operacionSinConfirmar } from '@/features/caja/api/caja.api'
+import {
+  mensajeErrorAporte, mensajeErrorCaja, mensajeErrorDeposito, mensajeErrorSeries, mensajeSolicitudFallida, operacionSinConfirmar,
+  seriesRechazadas,
+} from '@/features/caja/api/caja.api'
 import { abrirJornadaSchema, jornadaSchema, paginaMovimientosCajaSchema } from '@/features/caja/api/caja.contract'
 import { etiquetaTipoMovimiento, montoConSigno, nombreVentanilla, totalDotado } from '@/features/caja/lib/formato'
 
@@ -43,6 +46,8 @@ describe('mensajes de la ventanilla', () => {
     const conflicto = (codigo: string) => new ApiError('detalle del backend', 409, codigo)
     expect(mensajeErrorCaja(conflicto('CAJA_EN_USO'), 'abrir la jornada')).toMatch(/ya tiene una jornada abierta/)
     expect(mensajeErrorCaja(conflicto('CAJA_INACTIVA'), 'abrir la jornada')).toMatch(/inactiva/)
+    expect(mensajeErrorCaja(conflicto('AGENCIA_NO_ACTIVA'), 'abrir la jornada')).toBe('No puedes abrir la ventanilla porque su agencia está inactiva. Avisa a tu supervisor.')
+    expect(mensajeErrorCaja(conflicto('CAJERO_NO_ASIGNADO_A_AGENCIA'), 'abrir la jornada')).toMatch(/agencia principal vigente/)
     expect(mensajeErrorCaja(new ApiError('x', 422, 'CAJA_FISICA_NO_ENCONTRADA'), 'abrir la jornada')).toMatch(/ya no existe/)
     expect(mensajeErrorCaja(new ApiError('x', 404, 'JORNADA_NO_ENCONTRADA'), 'consultar')).toMatch(/No encontramos la jornada/)
     expect(mensajeErrorCaja(new ApiError('x', 403, 'USUARIO_INTERNO_NO_VINCULADO'), 'consultar')).toMatch(/no está habilitado/)
@@ -81,6 +86,62 @@ describe('mensajes de la ventanilla', () => {
     // Los demás códigos siguen con los mensajes comunes de la ventanilla
     const fuera = new ApiError('x', 409, 'FUERA_DE_HORARIO')
     expect(mensajeErrorDeposito(fuera, 'registrar depósitos')).toBe(mensajeErrorCaja(fuera, 'registrar depósitos'))
+  })
+
+  it('explica los rechazos de series de billetes (CAJ-10) como definitivos', () => {
+    const rechazo = (status: number, codigo: string) => new ApiError('detalle del backend', status, codigo)
+    const noCoinciden = rechazo(409, 'SERIES_EFECTIVO_NO_COINCIDEN')
+    expect(mensajeErrorDeposito(noCoinciden, 'registrar el depósito')).toBe(
+      'Registra una serie distinta por cada billete que la requiere; la operación no se registró. Vuelve a editar para revisarla de nuevo.',
+    )
+    expect(operacionSinConfirmar(noCoinciden)).toBe(false)
+    expect(mensajeErrorDeposito(rechazo(422, 'LIMITE_SERIES_SUPERADO'), 'x')).toMatch(/hasta 1000 series/)
+    for (const codigo of ['SERIE_INVALIDA', 'SERIES_REPETIDAS', 'SERIES_NO_COINCIDEN_CON_CANTIDAD', 'SERIES_SUPERAN_MONTO']) {
+      const error = rechazo(422, codigo)
+      expect(mensajeErrorDeposito(error, 'x')).toMatch(/^Las series de billetes fueron rechazadas.*Vuelve a editar/)
+      expect(operacionSinConfirmar(error)).toBe(false)
+    }
+    // El aporte (E7-10) se prevalida y captura las series como el depósito: el mismo mensaje
+    expect(mensajeErrorAporte(noCoinciden, 'x')).toBe(mensajeErrorDeposito(noCoinciden, 'x'))
+    expect(mensajeErrorAporte(rechazo(422, 'SERIES_NO_ADMITIDAS_EN_OPERACION'), 'x'))
+      .toBe('Los aportes con billetes que requieren serie aún no están habilitados.')
+    expect(mensajeErrorAporte(rechazo(422, 'SERIE_INVALIDA'), 'x')).toMatch(/series de billetes fueron rechazadas/)
+    // En el cobro de crédito, con la acción de esa pantalla y sin el texto técnico del backend
+    const enCobro = (error: ApiError) => mensajeErrorSeries(error, [], 'Pulsa «Revisar efectivo» para revisarla de nuevo.')
+    expect(enCobro(noCoinciden)).toBe(
+      'Registra una serie distinta por cada billete que la requiere; la operación no se registró. Pulsa «Revisar efectivo» para revisarla de nuevo.',
+    )
+    expect(enCobro(rechazo(422, 'SERIES_REPETIDAS'))).toMatch(/fueron rechazadas.*Revisar efectivo/)
+    expect(enCobro(rechazo(422, 'LIMITE_SERIES_SUPERADO'))).toMatch(/hasta 1000 series/)
+    // Lo que no es de series queda para el mensaje propio de cada pantalla
+    expect(enCobro(rechazo(409, 'CANCELACION_EFECTIVO_NO_CONFIRMABLE'))).toBeNull()
+  })
+
+  it('ubica las piezas que rechazó el backend con 400 DATOS_INVALIDOS', () => {
+    const invalido = new ApiError('x', 400, 'DATOS_INVALIDOS', [
+      { field: 'piezas.1.series.0', message: 'x' }, { field: 'piezas.0', message: 'x' }, { field: 'monto', message: 'x' },
+    ])
+    const piezas = [
+      { idDenominacion: 12, cantidadDeclarada: 1, series: ['A1'] },
+      { idDenominacion: 9, cantidadDeclarada: 1, series: ['B1'] },
+    ]
+    expect([...seriesRechazadas(invalido, piezas)]).toEqual([9, 12])
+    expect(mensajeErrorDeposito(invalido, 'x', false, piezas)).toBe('Corrige las series marcadas y vuelve a confirmar.')
+    // Sin las piezas enviadas no hay nada que marcar
+    expect(seriesRechazadas(invalido, undefined).size).toBe(0)
+    // Sin piezas en los campos sigue el mensaje común
+    const otro = new ApiError('x', 400, 'DATOS_INVALIDOS', [{ field: 'monto', message: 'x' }])
+    expect(seriesRechazadas(otro, piezas).size).toBe(0)
+    expect(mensajeErrorDeposito(otro, 'x', false, piezas)).toBe('Revisa los campos marcados.')
+    expect(seriesRechazadas(new ApiError('x', 422, 'X', [{ field: 'piezas.0', message: 'x' }]), piezas).size).toBe(0)
+  })
+
+  it('explica la solicitud Fallida porque cambió la política de series', () => {
+    const fallida = { idSolicitud: 7, estado: 'Fallida' as const, codigoError: 'SERIES_EFECTIVO_NO_COINCIDEN' }
+    expect(mensajeSolicitudFallida(fallida, 'depósito')).toMatch(/El depósito no se registró: haz uno nuevo/)
+    expect(mensajeSolicitudFallida({ ...fallida, codigoError: 'OTRO' }, 'depósito')).toBeNull()
+    expect(mensajeSolicitudFallida({ ...fallida, estado: 'Ejecutada' }, 'depósito')).toBeNull()
+    expect(mensajeSolicitudFallida(undefined, 'depósito')).toBeNull()
   })
 
   it('explica horario, calendario y cierre contable', () => {

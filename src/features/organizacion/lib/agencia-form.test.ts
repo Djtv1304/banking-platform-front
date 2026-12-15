@@ -195,6 +195,12 @@ describe('errores del backend', () => {
     expect(campoDelError(new ApiError('x', 409, 'MATRIZ_YA_EXISTE'))).toBe('tipoAgencia')
   })
 
+  it('una baja concurrente con otro cambio de asignaciones pide reintentar', () => {
+    const ocupadas = new ApiError('Hay un cambio concurrente de agencias.', 409, 'ASIGNACIONES_CAJA_OCUPADAS')
+    expect(mensajeErrorAgencia(ocupadas)).toMatch(/otra modificación de asignaciones en curso.*vuelve a intentarlo/)
+    expect(campoDelError(ocupadas)).toBeNull()
+  })
+
   it('muestra el mensaje del backend cuando explica el motivo', () => {
     const conActividad = new ApiError('La agencia tiene recursos u operaciones activas: cuentas.', 409, 'AGENCIA_CON_ACTIVIDAD')
     expect(mensajeErrorAgencia(conActividad)).toBe(conActividad.message)

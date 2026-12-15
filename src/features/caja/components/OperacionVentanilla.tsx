@@ -197,6 +197,8 @@ interface CierreConfirmacionProps {
   solicitud?: SolicitudMonetaria
   envioIncierto: boolean
   pendiente: boolean
+  /** Falta completar algo antes del primer envío, como las series de billetes (CAJ-10) */
+  incompleto?: boolean
   error: string | null
   alEditar: () => void
   alNuevo: () => void
@@ -205,7 +207,7 @@ interface CierreConfirmacionProps {
 
 /** Estado de la solicitud de aprobación, error del envío y acciones de la confirmación */
 export function CierreConfirmacion({
-  operacion, articulo = 'el', solicitud, envioIncierto, pendiente, error, alEditar, alNuevo, alConfirmar,
+  operacion, articulo = 'el', solicitud, envioIncierto, pendiente, incompleto = false, error, alEditar, alNuevo, alConfirmar,
 }: CierreConfirmacionProps) {
   const finalizada = solicitudFinalizada(solicitud)
   const nuevo = `${articulo === 'la' ? 'Nueva' : 'Nuevo'} ${operacion}`
@@ -224,7 +226,7 @@ export function CierreConfirmacion({
         {finalizada ? (
           <Button onClick={alNuevo}>{nuevo.charAt(0).toUpperCase() + nuevo.slice(1)}</Button>
         ) : (
-          <Button disabled={pendiente} onClick={alConfirmar}>
+          <Button disabled={pendiente || incompleto} onClick={alConfirmar}>
             {pendiente ? 'Procesando…' : solicitud ? 'Consultar aprobación' : envioIncierto ? 'Reintentar envío' : `Confirmar ${operacion}`}
           </Button>
         )}

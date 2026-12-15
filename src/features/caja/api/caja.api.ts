@@ -5,11 +5,14 @@ import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import { certificadosVentanillaSchema } from '@/features/caja/api/certificados.contract'
 import {
   comprobanteDepositoSchema,
+  MAXIMO_SERIES,
   prevalidacionDepositoSchema,
   solicitudMonetariaSchema,
   type DatosDeposito,
   type Deposito,
   type SeriesDeposito,
+  type SolicitudMonetaria,
+  type TipoIngreso,
 } from '@/features/caja/api/deposito.contract'
 import {
   comprobanteRetiroSchema,
@@ -59,11 +62,9 @@ function validar<T extends z.ZodType>(schema: T, data: unknown, status: number, 
   return result.data
 }
 
-export async function prevalidarDeposito(idJornada: number, deposito: DatosDeposito) {
-  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), {
-    ...deposito,
-    tipo: 'Deposito',
-  })
+/** E7-03 y E7-10 · Prevalida un depósito o un aporte sin registroUnico ni piezas: informa qué billetes exigen serie */
+export async function prevalidarDeposito(idJornada: number, deposito: DatosDeposito, tipo: TipoIngreso = 'Deposito') {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), { ...deposito, tipo })
   return validar(prevalidacionDepositoSchema, data, status)
 }
 
@@ -388,7 +389,8 @@ const MENSAJES_CODIGO: Record<string, string> = {
   CAJA_INACTIVA: 'Esa ventanilla está inactiva. Elige otra o pide a tu supervisor que la active.',
   CAJA_FISICA_NO_ENCONTRADA: 'La ventanilla elegida ya no existe. Actualiza la lista y elige otra.',
   CAJERO_YA_TIENE_JORNADA_ABIERTA: 'Ya tienes una jornada abierta. Actualiza la pantalla para verla.',
-  CAJERO_NO_ASIGNADO_A_AGENCIA: 'No tienes asignación vigente en la agencia de esa ventanilla. Pide a tu supervisor que te asigne.',
+  CAJERO_NO_ASIGNADO_A_AGENCIA: 'Esa ventanilla no es de tu agencia principal vigente, o no tienes una asignada. Pide a quien administra los accesos que revise tu agencia.',
+  AGENCIA_NO_ACTIVA: 'No puedes abrir la ventanilla porque su agencia está inactiva. Avisa a tu supervisor.',
   SIN_JORNADA_ABIERTA: 'No tienes una jornada abierta.',
   JORNADA_NO_ENCONTRADA: 'No encontramos la jornada. Puede que ya no exista o que no sea tuya.',
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario todavía no está habilitado para operar en caja. Pide a quien administra los accesos que lo vincule.',
@@ -534,11 +536,65 @@ function conMinimoApertura(mensaje: string, error: unknown) {
   return minimo === null ? mensaje : `${mensaje} El mínimo es ${formatearMonto(minimo)}.`
 }
 
+const SERIES_RECHAZADAS = 'Las series de billetes fueron rechazadas y la operación no se registró.'
+
+/** CAJ-10 · Series de billetes de un ingreso de efectivo (depósito, aporte, cobro de crédito o registro posterior) */
+const MENSAJES_SERIES: Record<string, string> = {
+  SERIES_EFECTIVO_NO_COINCIDEN: 'Registra una serie distinta por cada billete que la requiere; la operación no se registró.',
+  LIMITE_SERIES_SUPERADO: `Caja admite hasta ${MAXIMO_SERIES} series por denominación. Reparte el efectivo en otra operación.`,
+  SERIES_NO_ADMITIDAS_EN_OPERACION: 'Los aportes con billetes que requieren serie aún no están habilitados.',
+  SERIE_INVALIDA: SERIES_RECHAZADAS,
+  SERIES_REPETIDAS: SERIES_RECHAZADAS,
+  SERIES_NO_COINCIDEN_CON_CANTIDAD: SERIES_RECHAZADAS,
+  SERIES_SUPERAN_MONTO: SERIES_RECHAZADAS,
+  SERIE_YA_REGISTRADA: 'Alguna de esas series ya está registrada en esta operación.',
+  SERIES_SUPERAN_DESGLOSE: 'Esta operación ya tiene registradas todas sus series.',
+  DENOMINACION_SIN_SERIE: 'Esa denominación no requiere registrar series.',
+}
+
+/** Rechazos que se corrigen revisando otra vez la operación (con otra prevalidación) */
+const REVISAR_DE_NUEVO = new Set([
+  'SERIES_EFECTIVO_NO_COINCIDEN', 'SERIE_INVALIDA', 'SERIES_REPETIDAS', 'SERIES_NO_COINCIDEN_CON_CANTIDAD', 'SERIES_SUPERAN_MONTO',
+])
+
+/** 400 DATOS_INVALIDOS sobre `piezas.N` o `piezas.N.series.M`: denominaciones de las piezas enviadas que se rechazaron */
+export function seriesRechazadas(error: unknown, piezas: readonly SeriesDeposito[] | undefined): ReadonlySet<number> {
+  const e = toApiError(error)
+  if (e.status !== 400) return new Set()
+  return new Set(e.fields.flatMap(({ field }) => {
+    const indice = /^piezas\.(\d+)(?:\.|$)/.exec(field)?.[1]
+    const pieza = indice === undefined ? undefined : piezas?.[Number(indice)]
+    return pieza ? [pieza.idDenominacion] : []
+  }))
+}
+
+/**
+ * Mensaje de un rechazo de series (CAJ-10), o null si el error es de otra cosa. `revisar` dice cómo volver a
+ * revisar la operación en esa pantalla.
+ */
+export function mensajeErrorSeries(error: unknown, piezas: readonly SeriesDeposito[] | undefined, revisar: string) {
+  if (seriesRechazadas(error, piezas).size > 0) return 'Corrige las series marcadas y vuelve a confirmar.'
+  const codigo = toApiError(error).code
+  const mensaje = MENSAJES_SERIES[codigo]
+  if (!mensaje) return null
+  return REVISAR_DE_NUEVO.has(codigo) ? `${mensaje} ${revisar}` : mensaje
+}
+
 /** Mensaje de un error del depósito (E7-03): con la función apagada el backend responde 404 FUNCION_NO_DISPONIBLE */
-export const mensajeErrorDeposito = (error: unknown, que: string, escritura: boolean | string = false) =>
-  toApiError(error).code === 'FUNCION_NO_DISPONIBLE'
-    ? 'Los depósitos en ventanilla no están habilitados por ahora.'
-    : mensajeErrorCaja(error, que, escritura)
+export function mensajeErrorDeposito(error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[]) {
+  if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return 'Los depósitos en ventanilla no están habilitados por ahora.'
+  return mensajeErrorSeries(error, piezas, 'Vuelve a editar para revisarla de nuevo.') ?? mensajeErrorCaja(error, que, escritura)
+}
+
+/**
+ * Una solicitud monetaria Fallida (E7-06) no aplicó nada. Con SERIES_EFECTIVO_NO_COINCIDEN la política de
+ * series cambió mientras esperaba la aprobación: hay que hacer otra operación, con otro registro y otra
+ * prevalidación.
+ */
+export function mensajeSolicitudFallida(solicitud: SolicitudMonetaria | undefined, operacion: string) {
+  if (solicitud?.estado !== 'Fallida' || solicitud.codigoError !== 'SERIES_EFECTIVO_NO_COINCIDEN') return null
+  return `Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud. El ${operacion} no se registró: haz uno nuevo.`
+}
 
 const MENSAJES_RETIRO: Record<string, string> = {
   PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta.',
@@ -592,8 +648,8 @@ function mensajeCertificados(error: unknown) {
 }
 
 /** Mensaje de un error del aporte o de la consulta de certificados (E7-10) */
-export const mensajeErrorAporte = (error: unknown, que: string, escritura: boolean | string = false) =>
-  mensajeCertificados(error) ?? mensajeErrorCaja(error, que, escritura)
+export const mensajeErrorAporte = (error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[]) =>
+  mensajeCertificados(error) ?? mensajeErrorDeposito(error, que, escritura, piezas)
 
 /** Mensaje de un error del pago de una redención (E7-10): lo demás es igual al retiro */
 export const mensajeErrorRedencion = (error: unknown, que: string, escritura: boolean | string = false) =>

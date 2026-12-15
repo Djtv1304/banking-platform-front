@@ -17,7 +17,7 @@ import { Aviso } from '@/shared/ui'
 interface Revision {
   cuenta: Cuenta
   deposito: Deposito
-  previsto?: PrevalidacionDeposito
+  previsto: PrevalidacionDeposito
 }
 
 const noAdmiteDepositos = (cuenta: Cuenta) => esDeCertificados(cuenta)
@@ -28,7 +28,7 @@ const noAdmiteDepositos = (cuenta: Cuenta) => esDeCertificados(cuenta)
 function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
   idJornada: number
   cuenta: Cuenta
-  alRevisar: (datos: DatosDeposito) => void
+  alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito) => void
 }) {
   return (
     <ConsultaCertificados idCuenta={cuenta.idCuenta}>
@@ -70,7 +70,7 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
     setBusqueda((actual) => actual + 1)
   }
 
-  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto?: PrevalidacionDeposito) {
+  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto: PrevalidacionDeposito) {
     setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, previsto })
   }
 
@@ -79,7 +79,8 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
     void cache.invalidateQueries({ queryKey: CERTIFICADOS_KEY })
   }
 
-  function completar(resultado: ComprobanteDeposito) {
+  function completar(resultado: ComprobanteDeposito, enviado: Deposito) {
+    setRevision((actual) => actual && { ...actual, deposito: enviado })
     setComprobante(resultado)
     void cache.invalidateQueries({ queryKey: CAJA_KEY })
     void cache.invalidateQueries({ queryKey: ['cuentas'] })
@@ -100,7 +101,7 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
           )}
         >
           {(cuenta) => !noAdmiteDepositos(cuenta) && (esDeCertificados(cuenta) ? (
-            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos) => revisar(cuenta, datos)} />
+            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto) => revisar(cuenta, datos, previsto)} />
           ) : (
             <FormularioDeposito
               key={cuenta.idCuenta}
