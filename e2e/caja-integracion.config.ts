@@ -2,7 +2,7 @@
 
 export default defineConfig({
   testDir: '.',
-  testMatch: ['caja-integracion.spec.ts', 'caja-dotacion.spec.ts', 'caja-bandejas-agencia.spec.ts', 'depositos.spec.ts'],
+  testMatch: ['caja-integracion.spec.ts', 'caja-dotacion.spec.ts', 'caja-bandejas-agencia.spec.ts', 'depositos.spec.ts', 'reversos.spec.ts'],
   outputDir: '../test-results/caja-integracion',
   workers: 1,
   reporter: 'list',

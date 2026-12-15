@@ -23,6 +23,13 @@ vi.mock('@/features/auth', () => ({
   useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
 }))
 
+// La solicitud del reverso de ventanilla (E7-08) se prueba en su módulo
+vi.mock('@/features/caja', () => ({
+  efectivoDeTransaccion: () => null,
+  puedeSolicitarReverso: () => false,
+  SolicitudReverso: () => null,
+}))
+
 vi.mock('@/features/catalogos', () => ({
   useAgencias: () => ({ data: [{ idAgencia: '001', nombre: 'Matriz' }, { idAgencia: '002', nombre: 'Norte' }] }),
   useCanales: () => ({ data: [{ idCanal: 2, nombreCanal: 'Ventanilla' }] }),

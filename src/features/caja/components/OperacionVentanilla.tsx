@@ -81,6 +81,8 @@ export function CamposDocumento({ id, etiquetaTipo, tipo, numero, errorTipo, err
 
 interface SeccionDesgloseProps {
   id: string
+  /** El reverso (E7-08) dice si las piezas se entregan o se reciben */
+  titulo?: string
   catalogo: ReturnType<typeof useDenominaciones>
   cantidades: Cantidades
   total: number
@@ -89,12 +91,12 @@ interface SeccionDesgloseProps {
   errores: (object & { message?: unknown }) | undefined
 }
 
-export function SeccionDesglose({ id, catalogo, cantidades, total, registrar, errores }: SeccionDesgloseProps) {
+export function SeccionDesglose({ id, titulo = 'Desglose de efectivo', catalogo, cantidades, total, registrar, errores }: SeccionDesgloseProps) {
   const errorGeneral = errores?.message
   return (
     <section aria-labelledby={id} className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold text-heading">Desglose de efectivo</h2>
+        <h2 id={id} className="text-lg font-semibold text-heading">{titulo}</h2>
         <p className="text-sm text-muted-foreground">Total <strong className="text-heading tabular-nums">{formatearMonto(total)}</strong></p>
       </div>
       {catalogo.isPending && <Cargando texto="Cargando denominaciones…" />}

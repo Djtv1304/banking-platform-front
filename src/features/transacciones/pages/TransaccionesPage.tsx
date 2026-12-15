@@ -7,6 +7,7 @@ import { CUENTAS_ROLES, hasAnyRole, obtenerContextoAgencias, useAuthStore } from
 import { useAgencias, useCanales } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES } from '@/features/contabilidad'
 import { puedeVerHistorialAprobaciones } from '@/features/aprobaciones'
+import { puedeSolicitarReverso } from '@/features/caja'
 import { REVERSO_ROLES, type CampoOrden } from '@/features/transacciones/api/transacciones.contract'
 import { DetalleTransaccionDialog } from '@/features/transacciones/components/DetalleTransaccionDialog'
 import { FiltrosTransacciones, type Opcion } from '@/features/transacciones/components/FiltrosTransacciones'
@@ -26,7 +27,7 @@ import {
   type FilaTransaccion,
 } from '@/features/transacciones/lib/transacciones'
 
-/** E7-12 · Búsqueda de transacciones (TRX-01), su detalle (TRX-02) y el reverso del supervisor (E7-08, TRX-03): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
+/** E7-12 · Búsqueda de transacciones (TRX-01), su detalle (TRX-02) y el reverso: inmediato para el pago de crédito y con aprobación para la ventanilla (TRX-03, E7-08): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
 export function TransaccionesPage() {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [orden, setOrden] = useState(ORDEN_INICIAL)
@@ -36,6 +37,8 @@ export function TransaccionesPage() {
   const roles = useAuthStore((s) => s.user?.roles)
   const puedeVerCuentas = hasAnyRole(roles ?? [], CUENTAS_ROLES.consultar)
   const puedeReversar = hasAnyRole(roles ?? [], REVERSO_ROLES)
+  const permisos = useAuthStore((s) => s.user?.permisos)
+  const solicitaReverso = puedeSolicitarReverso(roles, permisos)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const global = contexto.data?.alcanceGlobal ?? false
   // Los asientos se consultan desde la matriz (RequireMatriz en el router)
@@ -171,6 +174,7 @@ export function TransaccionesPage() {
         verAsiento={verAsiento}
         verAprobacion={verAprobacion}
         puedeReversar={puedeReversar}
+        puedeSolicitarReverso={solicitaReverso}
         onAbrir={setSeleccionada}
         onCerrar={() => setSeleccionada(null)}
       />
