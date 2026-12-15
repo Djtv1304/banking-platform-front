@@ -133,3 +133,20 @@ export const paginaVerificacionesSchema = z.object({
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
 })
+
+// --- Selector de usuario del filtro (POST /usuarios/busqueda) ---
+/** Solo lo necesario para reconocer al usuario; el id viaja internamente al filtrar. */
+export const usuarioOpcionSchema = z.object({
+  id: z.number().int().positive(),
+  nombre: z.string(),
+  rol: z.string(),
+  agencia: z.string().nullable().optional(),
+})
+export type UsuarioOpcion = z.infer<typeof usuarioOpcionSchema>
+export const paginaUsuariosSchema = z.object({
+  items: z.array(usuarioOpcionSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})
+export type PaginaUsuarios = z.infer<typeof paginaUsuariosSchema>

@@ -4,6 +4,7 @@ import {
   detalleEventoSchema,
   opcionesFiltrosSchema,
   paginaEventosSchema,
+  paginaUsuariosSchema,
   paginaVerificacionesSchema,
   tiposEventoSchema,
   verificacionSchema,
@@ -83,4 +84,10 @@ export async function verificarIntegridad(desde: string, hasta: string) {
 export async function listarVerificaciones(page: number, pageSize: number) {
   const { data } = await apiClient.get(`${BASE}/verificaciones`, { params: { page, pageSize } })
   return paginaVerificacionesSchema.parse(data)
+}
+
+/** POST /usuarios/busqueda — el texto (nombre, correo o documento) va en el cuerpo, nunca en la URL */
+export async function buscarUsuarios(q: string, signal?: AbortSignal) {
+  const { data } = await apiClient.post(`${BASE}/usuarios/busqueda`, { q, page: 1, pageSize: 10 }, { signal })
+  return paginaUsuariosSchema.parse(data)
 }
