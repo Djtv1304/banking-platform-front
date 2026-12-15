@@ -1,10 +1,12 @@
 import type { z } from 'zod'
 
-import { ApiError, apiClient, toApiError } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import {
   ATM_ENDPOINTS,
   cuadreSchema,
   gavetaSchema,
+  liquidacionSchema,
+  paginaPartidasSchema,
   historialEstadoSchema,
   paginaMovimientosSchema,
   paginaCuadresSchema,
@@ -110,6 +112,37 @@ export async function solicitarEfectivo(id: number, tipo: 'Abastecimiento' | 'De
   const url = tipo === 'Descarga' ? ATM_ENDPOINTS.descargas(id) : ATM_ENDPOINTS.abastecimientos(id)
   const { data, status } = await apiClient.post<unknown>(url, cuerpo)
   return validar(solicitudEfectivoSchema, data, status)
+}
+
+/** Cuerpo text/csv; el nombre viaja en X-Nombre-Archivo (solo ASCII) */
+export async function importarLiquidacion(idRed: number, idCuentaContableBanco: number, archivo: File) {
+  const nombre = archivo.name.replace(/[^\x20-\x7E]/g, '_')
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.redesLiquidaciones(idRed), await archivo.text(), {
+    params: { idCuentaContableBanco },
+    headers: { 'Content-Type': 'text/csv', 'X-Nombre-Archivo': nombre },
+  })
+  return validar(liquidacionSchema, data, status)
+}
+
+export async function aplicarLiquidacion(idRed: number, id: number) {
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.redesAplicar(idRed, id), {})
+  return validar(aceptadaSchema, data, status)
+}
+
+export async function listarPartidasRed(params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.redesPartidas, { params, signal })
+  return validar(paginaPartidasSchema, data, status)
+}
+
+/** Mensajes en español para los errores propios de redes; el resto sigue a mensajeErrorAtm */
+export function mensajeErrorRedes(error: unknown, que: string) {
+  const e = toApiError(error)
+  if (e.code === 'ARCHIVO_YA_IMPORTADO') return 'Este archivo ya fue importado antes.'
+  if (e.code === 'ARCHIVO_INVALIDO') return 'El archivo no es válido. Usa un CSV UTF-8 con las columnas Sentido, Referencia, Monto y Fecha.'
+  if (e.code === 'RED_NO_ENCONTRADA') return 'La red de pago no existe.'
+  if (e.code === 'CUENTA_BANCO_INVALIDA') return 'La cuenta contable del banco no es válida.'
+  if (e.code === 'LIQUIDACION_YA_APLICADA') return 'Esta liquidación ya fue aplicada o está pendiente de aprobación.'
+  return mensajeErrorAtm(error, que)
 }
 
 export async function listarHistorialEstados(id: number, signal?: AbortSignal) {
