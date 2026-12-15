@@ -5,7 +5,7 @@ import { apiClient, toApiError } from '@/shared/api'
 /*
  * Cliente del canal real del ATM (`/api/v1/atm/*`) para el simulador.
  * Usa fetch y no apiClient: un 401 del cajero (PIN o sesión del ATM) no debe cerrar la sesión del personal.
- * La credencial del terminal, el PAN y el PIN solo viven en memoria; nunca van a la URL, a localStorage ni a logs.
+ * La credencial del terminal, el PAN y el PIN solo viven en memoria; nunca van a la URL, al almacenamiento del navegador ni a logs.
  */
 
 const BASE = '/api/v1/atm'
