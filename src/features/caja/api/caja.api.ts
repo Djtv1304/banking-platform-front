@@ -620,6 +620,7 @@ const CAUSAS_FALLIDA: Record<string, string> = {
   SERIES_EFECTIVO_NO_COINCIDEN: 'Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud.',
   DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos.',
   PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.',
+  DOCUMENTO_NO_VIGENTE: 'El documento de quien entrega el efectivo dejó de estar vigente mientras se aprobaba la solicitud. Actualízalo en Clientes.',
 }
 
 /**
