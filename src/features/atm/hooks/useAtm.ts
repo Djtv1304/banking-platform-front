@@ -3,6 +3,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError } from '@/shared/api'
 import {
   abrirCuadre,
+  cerrarCuadre,
+  iniciarRevisionCuadre,
   cambiarEstadoTerminal,
   configurarGaveta,
   crearTerminal,
@@ -46,6 +48,8 @@ export const useConfirmarSolicitud = () => useMutacion((id: number) => confirmar
 export const useRechazarSolicitud = () => useMutacion(({ id, motivo }: { id: number; motivo: string }) => rechazarSolicitudEfectivo(id, motivo))
 export const useAbrirCuadre = () => useMutacion(({ idATM, cuerpo }: { idATM: number; cuerpo: AbrirCuadre }) => abrirCuadre(idATM, cuerpo))
 export const useRegistrarArqueo = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: Arqueo }) => registrarArqueo(id, cuerpo))
+export const useIniciarRevision = () => useMutacion((id: number) => iniciarRevisionCuadre(id))
+export const useCerrarCuadre = () => useMutacion(({ id, resolucion }: { id: number; resolucion: string }) => cerrarCuadre(id, resolucion))
 export const useCrearTerminal = () => useMutacion((cuerpo: TerminalAlta) => crearTerminal(cuerpo))
 export const useEditarTerminal = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: TerminalEdicion }) => editarTerminal(id, cuerpo))
 export const useConfigurarGaveta = () => useMutacion(({ id, numero, cuerpo }: { id: number; numero: number; cuerpo: GavetaConfig }) => configurarGaveta(id, numero, cuerpo))

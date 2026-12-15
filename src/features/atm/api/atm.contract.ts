@@ -11,6 +11,8 @@ import { z } from 'zod'
  *         POST  /solicitudes-efectivo/{idSolicitud}/rechazo        { motivo }
  * - ATM15 POST  /terminales/{idATM}/cuadres       { fechaContable, saldoInicial }
  * - ATM16 PATCH /cuadres/{idCuadreATM}/arqueo     { saldoFinalFisico, conteoMaquina?, observaciones? }
+ * - ATM18 PATCH /cuadres/{idCuadreATM}/revision   (CON_DIFERENCIA a EN_REVISION, sin cuerpo)
+ * - ATM19 PATCH /cuadres/{idCuadreATM}/cierre     { resolucion } (EN_REVISION a CERRADO; otra persona que el arqueo)
  * - ATM17 GET   /cuadres?idATM&desde&hasta&estado&page&pageSize&sort
  *
  * El dinero llega como number JSON. Las respuestas se validan en ejecución.
@@ -27,6 +29,8 @@ export const ATM_ENDPOINTS = {
   rechazar: (id: number) => `${BASE}/solicitudes-efectivo/${id}/rechazo`,
   abrirCuadre: (id: number) => `${BASE}/terminales/${id}/cuadres`,
   arqueo: (id: number) => `${BASE}/cuadres/${id}/arqueo`,
+  revision: (id: number) => `${BASE}/cuadres/${id}/revision`,
+  cierre: (id: number) => `${BASE}/cuadres/${id}/cierre`,
   cuadres: `${BASE}/cuadres`,
   terminal: (id: number) => `${BASE}/terminales/${id}`,
   gaveta: (id: number, numero: number) => `${BASE}/terminales/${id}/gavetas/${numero}`,
@@ -108,6 +112,9 @@ export const cuadreSchema = z.object({
   estadoCuadre: z.enum(ESTADOS_CUADRE),
   observaciones: z.string().nullable().optional(),
   idUsuarioResponsable: z.number().int(),
+  resolucionCierre: z.string().nullable().optional(),
+  idCerradoPor: z.number().int().nullable().optional(),
+  fechaHoraCierre: z.string().nullable().optional(),
 })
 export type Cuadre = z.infer<typeof cuadreSchema>
 
@@ -119,6 +126,8 @@ export const paginaCuadresSchema = z.object({
 })
 
 export const OBSERVACIONES_MAX = 500
+export const RESOLUCION_MIN = 10
+export const RESOLUCION_MAX = 500
 export const MOTIVO_MAX = 200
 
 export interface AbrirCuadre {
