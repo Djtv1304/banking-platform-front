@@ -1,9 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { buscarCuenta, comprobante, cuentaQa as cuenta, respuestaVentanilla } from './ventanilla-simulada'
+import {
+  autorizadosQa, buscarCuenta, comprobante, cuentaQa as cuenta, rechazoDepositante, respuestaVentanilla, type ReglasDepositante,
+} from './ventanilla-simulada'
 
-async function simularCaja(page: Page, requiereAutorizacion: boolean) {
+/** `requiereAutorizacion` es la segunda persona; `reglas.umbralOrigenFondos`, la declaración: son independientes */
+async function simularCaja(page: Page, requiereAutorizacion: boolean, reglas: ReglasDepositante) {
   const envios: Record<string, unknown>[] = []
+  const prevalidaciones: Record<string, unknown>[] = []
   const series: unknown[] = []
   let consultasAprobacion = 0
   const estado = requiereAutorizacion ? 'ACTIVA' : 'PendienteDeposito'
@@ -19,20 +23,24 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean) {
         return route.fulfill({ json: { items: [{ ...cuenta, estado }], total: 1 } })
       case '/cuentas/501':
         return route.fulfill({ json: { ...cuenta, estado: envios.length ? 'ACTIVA' : estado } })
+      case '/cuentas/501/autorizados':
+        return route.fulfill({ json: autorizadosQa })
       case '/caja/jornadas/55/operaciones/prevalidacion': {
         const datos = request.postDataJSON()
+        prevalidaciones.push(datos)
         expect(datos.tipo).toBe('Deposito')
         expect(datos.registroUnico).toBeUndefined()
         if (datos.monto < 20) {
           return route.fulfill({ status: 422, json: { code: 'MONTO_BAJO_APERTURA', detail: 'El depósito no alcanza el mínimo de apertura.' } })
         }
-        if (requiereAutorizacion && !datos.declaracionOrigenFondos) {
-          return route.fulfill({ status: 422, json: { code: 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' } })
-        }
+        const rechazo = rechazoDepositante(datos, reglas)
+        if (rechazo) return route.fulfill(rechazo)
         return route.fulfill({ json: { tipo: 'Deposito', monto: 20, total: 20, comision: 0, requiereAutorizacion, activaCuenta: estado === 'PendienteDeposito' } })
       }
-      case '/caja/jornadas/55/depositos':
+      case '/caja/jornadas/55/depositos': {
         envios.push(request.postDataJSON())
+        const rechazo = rechazoDepositante(request.postDataJSON(), reglas)
+        if (rechazo) return route.fulfill(rechazo)
         if (envios.length === 1) {
           if (!requiereAutorizacion) return route.abort('failed')
           return route.fulfill({ status: 202, json: { idSolicitud: 7, estado: 'Pendiente', requiereAprobacion: true } })
@@ -40,6 +48,7 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean) {
         expect(envios[1]).toEqual(envios[0])
         // Comprobante histórico: denominacionesConSerie sin seriesPendientes conserva el registro posterior
         return route.fulfill({ status: 200, json: requiereAutorizacion ? { ...comprobante, denominacionesConSerie: [2], excedenteLimiteEfectivo: 5 } : comprobante })
+      }
       case '/caja/solicitudes/7':
         consultasAprobacion += 1
         return route.fulfill({ json: { idSolicitud: 7, estado: consultasAprobacion === 1 ? 'Pendiente' : 'Ejecutada', comentario: null } })
@@ -50,11 +59,11 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean) {
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
   })
-  return { envios, series }
+  return { envios, series, prevalidaciones }
 }
 
 test('valida el mínimo de apertura y reintenta el primer depósito con el mismo registro', async ({ page }) => {
-  const { envios } = await simularCaja(page, false)
+  const { envios } = await simularCaja(page, false, { umbralOrigenFondos: 1000 })
   await buscarCuenta(page, 'depósito')
   await page.getByLabel('Monto del depósito').fill('20')
   await page.locator('#cantidad-d2').fill('1')
@@ -79,7 +88,8 @@ test('valida el mínimo de apertura y reintenta el primer depósito con el mismo
 })
 
 test('registra terceros, recupera el comprobante tras aprobación y captura series', async ({ page }) => {
-  const { envios, series } = await simularCaja(page, true)
+  // Alcanza los dos umbrales: declaración y aprobación
+  const { envios, series } = await simularCaja(page, true, { umbralOrigenFondos: 20 })
   await buscarCuenta(page, 'depósito')
   await page.getByLabel('Monto del depósito').fill('20')
   await page.locator('#cantidad-d2').fill('2')
@@ -111,6 +121,74 @@ test('registra terceros, recupera el comprobante tras aprobación y captura seri
   await page.getByRole('button', { name: 'Guardar series' }).click()
   await expect(page.getByRole('button', { name: 'Nuevo depósito' })).toBeEnabled()
   expect(series).toEqual([{ idDenominacion: 2, cantidadDeclarada: 2, series: ['AA01', 'AA02'] }])
+})
+
+const quien = (page: Page) => page.getByLabel('Quién deposita')
+const pulsarRevisar = (page: Page) => page.getByRole('button', { name: 'Revisar depósito' }).click()
+const resumen = (page: Page) => page.getByRole('region', { name: 'Confirmar depósito' })
+
+test('deposita un autorizado vigente con su documento y un autorizado revocado se marca en su campo', async ({ page }) => {
+  const { envios } = await simularCaja(page, false, { umbralOrigenFondos: 1000 })
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del depósito').fill('20')
+  await page.locator('#cantidad-d2').fill('2')
+  await expect(quien(page)).toHaveValue('8')
+  // Para el titular el documento es opcional; para un autorizado, obligatorio
+  await quien(page).selectOption('32')
+  await pulsarRevisar(page)
+  await expect(page.getByText('Elige el tipo de documento.')).toBeVisible()
+  await page.getByLabel('Documento revisado').selectOption('CED')
+  await page.getByLabel('Número de documento').fill('AUT0000032')
+  await pulsarRevisar(page)
+  await expect(page.getByText('Esta persona ya no es un autorizado vigente de la cuenta.')).toBeVisible()
+  await expect(page.getByText(/Quien entrega el efectivo ya no es/)).toHaveCount(0)
+  expect(envios).toHaveLength(0)
+
+  await quien(page).selectOption('31')
+  await page.getByLabel('Número de documento').fill('AUT0000031')
+  await pulsarRevisar(page)
+  await expect(resumen(page).getByText('Autorizada QA')).toBeVisible()
+  await expect(resumen(page).getByText('Autorizado · Documento revisado')).toBeVisible()
+  await expect(resumen(page).getByText('Declaración de origen de fondos')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Confirmar depósito' }).click()
+  await page.getByRole('button', { name: 'Reintentar envío' }).click()
+  await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
+  expect(envios).toHaveLength(2)
+  expect(envios[1]).toEqual(envios[0])
+  expect(envios[0].depositante).toEqual({ rol: 'Autorizado', idCliente: 31, tipoDocumento: 'CED', numeroDocumento: 'AUT0000031' })
+})
+
+test('exige la declaración por su propio umbral aunque no haga falta aprobación, y el titular puede identificarse', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(page, false, { umbralOrigenFondos: 20 })
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del depósito').fill('20')
+  await page.locator('#cantidad-d2').fill('2')
+  await expect(page.getByText(/Opcional para el titular/)).toBeVisible()
+  await page.getByLabel('Documento revisado').selectOption('CED')
+  await page.getByLabel('Número de documento').fill('OTRO000001')
+  // El backend revisa primero lo que exige el monto y después el documento
+  await pulsarRevisar(page)
+  await expect(page.getByText('El monto exige una declaración de origen de fondos.')).toBeVisible()
+  await expect(page.getByLabel('Declaración de origen de fondos')).toBeFocused()
+  await page.getByLabel('Declaración de origen de fondos').fill('Venta de cosecha')
+  await pulsarRevisar(page)
+  await expect(page.getByText('El documento no corresponde a esta persona. Revisa el tipo y el número.')).toBeVisible()
+  await expect(page.getByLabel('Número de documento')).toBeFocused()
+  await page.getByLabel('Número de documento').fill('TIT0000008')
+  await pulsarRevisar(page)
+
+  await expect(resumen(page).getByText('Titular · Documento revisado')).toBeVisible()
+  await expect(resumen(page).getByText('Venta de cosecha')).toBeVisible()
+  await expect(page.getByText('El monto requiere aprobación de un supervisor.')).toHaveCount(0)
+  expect(prevalidaciones.at(-1)).toMatchObject({ declaracionOrigenFondos: 'Venta de cosecha', depositante: { rol: 'Titular', idCliente: 8, numeroDocumento: 'TIT0000008' } })
+  await page.getByRole('button', { name: 'Confirmar depósito' }).click()
+  await page.getByRole('button', { name: 'Reintentar envío' }).click()
+  await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
+  expect(envios[1]).toEqual(envios[0])
+  expect(envios[0]).toMatchObject({
+    declaracionOrigenFondos: 'Venta de cosecha',
+    depositante: { rol: 'Titular', idCliente: 8, tipoDocumento: 'CED', numeroDocumento: 'TIT0000008' },
+  })
 })
 
 // CAJ-10 · Series en el mismo acto del depósito. La política la decide el backend en denominacionesConSerie.

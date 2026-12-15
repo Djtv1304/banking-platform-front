@@ -17,6 +17,7 @@ import { Aviso } from '@/shared/ui'
 interface Revision {
   cuenta: Cuenta
   deposito: Deposito
+  quien: string
   previsto: PrevalidacionDeposito
 }
 
@@ -28,7 +29,7 @@ const noAdmiteDepositos = (cuenta: Cuenta) => esDeCertificados(cuenta)
 function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
   idJornada: number
   cuenta: Cuenta
-  alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito) => void
+  alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string) => void
 }) {
   return (
     <ConsultaCertificados idCuenta={cuenta.idCuenta}>
@@ -70,8 +71,8 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
     setBusqueda((actual) => actual + 1)
   }
 
-  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto: PrevalidacionDeposito) {
-    setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, previsto })
+  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string) {
+    setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, quien, previsto })
   }
 
   function editar() {
@@ -101,13 +102,13 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
           )}
         >
           {(cuenta) => !noAdmiteDepositos(cuenta) && (esDeCertificados(cuenta) ? (
-            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto) => revisar(cuenta, datos, previsto)} />
+            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)} />
           ) : (
             <FormularioDeposito
               key={cuenta.idCuenta}
               idJornada={idJornada}
               cuenta={cuenta}
-              alRevisar={(datos, previsto) => revisar(cuenta, datos, previsto)}
+              alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)}
             />
           ))}
         </BusquedaCuenta>
@@ -117,6 +118,7 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
           idJornada={idJornada}
           cuenta={revision.cuenta}
           deposito={revision.deposito}
+          quien={revision.quien}
           previsto={revision.previsto}
           alEditar={editar}
           alNuevo={nuevoDeposito}

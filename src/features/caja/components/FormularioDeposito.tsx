@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -6,8 +7,10 @@ import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/bove
 import { mensajeErrorAporte, mensajeErrorDeposito, prevalidarDeposito } from '@/features/caja/api/caja.api'
 import type { DatosDeposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import type { LimitesAporte } from '@/features/caja/lib/certificados'
-import { DEPOSITO_VACIO, formularioDepositoSchema } from '@/features/caja/lib/deposito'
+import { depositoInicial, formularioDepositoSchema, nombreDepositante, RECHAZOS_DEPOSITANTE, TERCERO } from '@/features/caja/lib/deposito'
+import type { Presentante } from '@/features/caja/lib/retiro'
 import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
+import { ConPresentantes, OpcionesPresentantes } from '@/features/caja/components/PresentantesCuenta'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import type { Cuenta } from '@/features/cuenta'
 import { toApiError } from '@/shared/api'
@@ -18,31 +21,50 @@ interface Props {
   cuenta: Cuenta
   /** E7-10 · Límites del aporte a certificados; se prevalida como `Aporte_Certificado` */
   aporte?: LimitesAporte
-  alRevisar: (datos: DatosDeposito, prevalidacion: PrevalidacionDeposito) => void
+  /** `quien` es el nombre de quien entrega el efectivo, para el resumen */
+  alRevisar: (datos: DatosDeposito, prevalidacion: PrevalidacionDeposito, quien: string) => void
 }
 
+/** E7-03 · Depósito, aporte (E7-10) o cobro de crédito en efectivo: lo entrega el titular, un autorizado vigente o un tercero */
 export function FormularioDeposito(props: Props) {
-  const { idJornada, cuenta } = props
+  return (
+    <ConPresentantes
+      cuenta={props.cuenta}
+      sinAutorizados="No pudimos consultar los autorizados de la cuenta. Por ahora solo puede entregar el efectivo el titular o un tercero."
+    >
+      {(presentantes) => <Formulario {...props} presentantes={presentantes} />}
+    </ConPresentantes>
+  )
+}
+
+function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
+  const { idJornada, cuenta, presentantes } = props
   const operacion = props.aporte ? 'aporte' : 'depósito'
   const { catalogo, valores } = useValoresDenominaciones()
-  const { register, control, handleSubmit, setError, formState: { errors } } = useForm({
-    defaultValues: DEPOSITO_VACIO,
-    resolver: zodResolver(formularioDepositoSchema(cuenta, valores, props.aporte)),
+  const { register, control, handleSubmit, setError, setFocus, formState: { errors } } = useForm({
+    defaultValues: depositoInicial(cuenta),
+    resolver: zodResolver(formularioDepositoSchema(cuenta, presentantes, valores, props.aporte)),
   })
-  const rol = useWatch({ control, name: 'rol' })
+  const persona = useWatch({ control, name: 'persona' })
+  const tercero = persona === TERCERO
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
   const total = totalDesglose(armarDesglose(cantidades), valores)
   const revisar = useMutation({
     mutationFn: (datos: DatosDeposito) => prevalidarDeposito(idJornada, datos, props.aporte ? 'Aporte_Certificado' : 'Deposito'),
   })
   const errorRevision = revisar.isError ? toApiError(revisar.error) : null
+  // Lo que se corrige en un campo se muestra junto a él y no también como aviso general
+  const rechazoEnCampo = errorRevision ? RECHAZOS_DEPOSITANTE[errorRevision.code] : undefined
+  // El foco va al campo cuando el formulario deja de estar deshabilitado por la prevalidación
+  useEffect(() => {
+    if (rechazoEnCampo && !revisar.isPending) setFocus(rechazoEnCampo.campo)
+  }, [rechazoEnCampo, revisar.isPending, setFocus])
   const enviar = handleSubmit((datos) => {
     revisar.mutate(datos, {
-      onSuccess: (previsto) => props.alRevisar(datos, previsto),
+      onSuccess: (previsto) => props.alRevisar(datos, previsto, nombreDepositante(datos.depositante, presentantes)),
       onError: (error) => {
-        if (toApiError(error).code === 'DECLARACION_ORIGEN_FONDOS_REQUERIDA') {
-          setError('declaracion', { message: 'El monto exige una declaración de origen de fondos.' }, { shouldFocus: true })
-        }
+        const rechazo = RECHAZOS_DEPOSITANTE[toApiError(error).code]
+        if (rechazo) setError(rechazo.campo, { message: rechazo.mensaje })
       },
     })
   })
@@ -62,26 +84,34 @@ export function FormularioDeposito(props: Props) {
                 </Campo>
               )}
             />
-            <Campo id="deposito-rol" etiqueta={props.aporte ? 'Quién entrega el efectivo' : 'Quién deposita'}>
-              <SelectCampo id="deposito-rol" {...register('rol')}>
-                <option value="Titular">Titular de la cuenta</option>
-                <option value="Tercero">Un tercero</option>
+            <Campo id="deposito-rol" etiqueta={props.aporte ? 'Quién entrega el efectivo' : 'Quién deposita'} error={errors.persona?.message}>
+              <SelectCampo
+                id="deposito-rol"
+                aria-invalid={!!errors.persona}
+                aria-describedby={errors.persona ? 'deposito-rol-error' : undefined}
+                {...register('persona')}
+              >
+                <OpcionesPresentantes presentantes={presentantes} />
+                <option value={TERCERO}>Un tercero</option>
               </SelectCampo>
             </Campo>
-            {rol === 'Tercero' && (
-              <>
-                <Campo id="deposito-nombre" etiqueta={props.aporte ? 'Nombre de quien entrega' : 'Nombre del depositante'} error={errors.nombre?.message}>
-                  <Input id="deposito-nombre" autoComplete="off" maxLength={150} aria-invalid={!!errors.nombre} aria-describedby={errors.nombre ? 'deposito-nombre-error' : undefined} {...register('nombre')} />
-                </Campo>
-                <CamposDocumento
-                  id="deposito"
-                  etiquetaTipo="Tipo de documento"
-                  tipo={register('tipoDocumento')}
-                  numero={register('numeroDocumento')}
-                  errorTipo={errors.tipoDocumento?.message}
-                  errorNumero={errors.numeroDocumento?.message}
-                />
-              </>
+            {tercero && (
+              <Campo id="deposito-nombre" etiqueta={props.aporte ? 'Nombre de quien entrega' : 'Nombre del depositante'} error={errors.nombre?.message}>
+                <Input id="deposito-nombre" autoComplete="off" maxLength={150} aria-invalid={!!errors.nombre} aria-describedby={errors.nombre ? 'deposito-nombre-error' : undefined} {...register('nombre')} />
+              </Campo>
+            )}
+            <CamposDocumento
+              id="deposito"
+              etiquetaTipo={tercero ? 'Tipo de documento' : 'Documento revisado'}
+              tipo={register('tipoDocumento')}
+              numero={register('numeroDocumento')}
+              errorTipo={errors.tipoDocumento?.message}
+              errorNumero={errors.numeroDocumento?.message}
+            />
+            {persona === String(cuenta.idCliente) && (
+              <p className="-mt-2 text-sm text-muted-foreground">
+                Opcional para el titular. Si revisas su documento, el comprobante impreso muestra el saldo.
+              </p>
             )}
             <Campo id="deposito-declaracion" etiqueta="Declaración de origen de fondos" error={errors.declaracion?.message}>
               <Textarea
@@ -105,7 +135,7 @@ export function FormularioDeposito(props: Props) {
           />
         </div>
       </fieldset>
-      {errorRevision && errorRevision.code !== 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' && (
+      {errorRevision && !rechazoEnCampo && (
         <Aviso tono="error">{(props.aporte ? mensajeErrorAporte : mensajeErrorDeposito)(errorRevision, `prevalidar el ${operacion}`)}</Aviso>
       )}
       <div className="flex justify-end">

@@ -7,13 +7,13 @@ import { ConfirmacionRetiro } from '@/features/caja/components/ConfirmacionRetir
 import { ConsultaCertificados } from '@/features/caja/components/ConsultaCertificados'
 import { FormularioRetiro } from '@/features/caja/components/FormularioRetiro'
 import { BusquedaCuenta, PaginaVentanilla } from '@/features/caja/components/OperacionVentanilla'
+import { ConPresentantes } from '@/features/caja/components/PresentantesCuenta'
 import { ResultadoRetiro } from '@/features/caja/components/ResultadoRetiro'
 import { CAJA_KEY, CERTIFICADOS_KEY } from '@/features/caja/hooks/useCaja'
 import { esDeCertificados } from '@/features/caja/lib/certificados'
 import { nuevoRegistroUnico } from '@/features/caja/lib/efectivo'
-import { armarPresentantes } from '@/features/caja/lib/retiro'
-import { useAutorizadosCuenta, type Cuenta } from '@/features/cuenta'
-import { Aviso, Cargando } from '@/shared/ui'
+import type { Cuenta } from '@/features/cuenta'
+import { Aviso } from '@/shared/ui'
 
 interface Revision {
   cuenta: Cuenta
@@ -32,24 +32,21 @@ interface DatosDelRetiroProps {
 
 /** Quién puede retirar sale de los autorizados vigentes; si no se pueden consultar, solo el titular */
 function DatosDelRetiro({ idJornada, cuenta, redencion, alRevisar }: DatosDelRetiroProps) {
-  const autorizados = useAutorizadosCuenta(cuenta.idCuenta)
-  if (autorizados.isPending) return <Cargando texto="Consultando los autorizados de la cuenta…" />
-  const presentantes = armarPresentantes(cuenta, autorizados.data ?? [])
-
   return (
-    <>
-      {autorizados.isError && <Aviso>No pudimos consultar los autorizados de la cuenta. Por ahora solo puede {redencion ? 'cobrar' : 'retirar'} el titular.</Aviso>}
-      <FormularioRetiro
-        idJornada={idJornada}
-        idCuenta={cuenta.idCuenta}
-        presentantes={presentantes}
-        redencion={redencion}
-        alRevisar={(datos, previsto) => {
-          const nombre = presentantes.find(({ idCliente }) => idCliente === datos.idClientePresentante)?.nombre ?? ''
-          alRevisar(datos, nombre, previsto)
-        }}
-      />
-    </>
+    <ConPresentantes cuenta={cuenta} sinAutorizados={`No pudimos consultar los autorizados de la cuenta. Por ahora solo puede ${redencion ? 'cobrar' : 'retirar'} el titular.`}>
+      {(presentantes) => (
+        <FormularioRetiro
+          idJornada={idJornada}
+          idCuenta={cuenta.idCuenta}
+          presentantes={presentantes}
+          redencion={redencion}
+          alRevisar={(datos, previsto) => {
+            const nombre = presentantes.find(({ idCliente }) => idCliente === datos.idClientePresentante)?.nombre ?? ''
+            alRevisar(datos, nombre, previsto)
+          }}
+        />
+      )}
+    </ConPresentantes>
   )
 }
 

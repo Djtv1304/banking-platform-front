@@ -7,6 +7,7 @@ import { mensajeErrorRetiro, prevalidarRetiro } from '@/features/caja/api/caja.a
 import type { RedencionPorPagar } from '@/features/caja/api/certificados.contract'
 import type { DatosRetiro, PrevalidacionRetiro } from '@/features/caja/api/retiro.contract'
 import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
+import { OpcionesPresentantes } from '@/features/caja/components/PresentantesCuenta'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import { formularioRetiroSchema, RETIRO_VACIO, type Presentante } from '@/features/caja/lib/retiro'
@@ -53,9 +54,7 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion,
                 {...register('idPresentante')}
               >
                 {presentantes.length > 1 && <option value="">{redencion ? 'Selecciona a quien cobra' : 'Selecciona a quien retira'}</option>}
-                {presentantes.map(({ idCliente, nombre }, indice) => (
-                  <option key={idCliente} value={idCliente}>{indice === 0 ? `${nombre} · Titular` : `${nombre} · Autorizado`}</option>
-                ))}
+                <OpcionesPresentantes presentantes={presentantes} />
               </SelectCampo>
             </Campo>
             <CamposDocumento

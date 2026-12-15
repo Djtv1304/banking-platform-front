@@ -583,20 +583,42 @@ export function mensajeErrorSeries(error: unknown, piezas: readonly SeriesDeposi
   return REVISAR_DE_NUEVO.has(codigo) ? `${mensaje} ${revisar}` : mensaje
 }
 
+/** E7-03 · Rechazos por quien entrega el efectivo en un depósito, aporte o cobro (persona_ventanilla.CODIGOS_RECHAZO) */
+const MENSAJES_DEPOSITANTE: Record<string, string> = {
+  DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'El monto exige una declaración de origen de fondos. Vuelve a editar y complétala.',
+  DEPOSITANTE_REQUERIDO: 'El monto exige identificar a quien entrega el efectivo. Vuelve a editar y complétalo.',
+  DEPOSITANTE_NO_ES_TITULAR: 'La persona elegida no es el titular de la cuenta. Vuelve a editar y elige de nuevo.',
+  PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo ya no es un autorizado vigente de la cuenta. Vuelve a editar y elige de nuevo.',
+  DOCUMENTO_NO_VERIFICADO: 'Registra el documento que revisaste de quien entrega el efectivo. Vuelve a editar y complétalo.',
+  DOCUMENTO_NO_COINCIDE: 'El documento no corresponde a quien entrega el efectivo. Vuelve a editar y revisa el tipo y el número.',
+  TIPO_DOCUMENTO_NO_VALIDO: 'El tipo de documento ya no es válido. Vuelve a editar y elige otro.',
+}
+
 /** Mensaje de un error del depósito (E7-03): con la función apagada el backend responde 404 FUNCION_NO_DISPONIBLE */
 export function mensajeErrorDeposito(error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[]) {
-  if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return 'Los depósitos en ventanilla no están habilitados por ahora.'
-  return mensajeErrorSeries(error, piezas, 'Vuelve a editar para revisarla de nuevo.') ?? mensajeErrorCaja(error, que, escritura)
+  const codigo = toApiError(error).code
+  if (codigo === 'FUNCION_NO_DISPONIBLE') return 'Los depósitos en ventanilla no están habilitados por ahora.'
+  return MENSAJES_DEPOSITANTE[codigo]
+    ?? mensajeErrorSeries(error, piezas, 'Vuelve a editar para revisarla de nuevo.')
+    ?? mensajeErrorCaja(error, que, escritura)
+}
+
+/** Qué cambió mientras la solicitud esperaba la aprobación, según su `codigoError` */
+const CAUSAS_FALLIDA: Record<string, string> = {
+  SERIES_EFECTIVO_NO_COINCIDEN: 'Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud.',
+  DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos.',
+  PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.',
 }
 
 /**
- * Una solicitud monetaria Fallida (E7-06) no aplicó nada. Con SERIES_EFECTIVO_NO_COINCIDEN la política de
- * series cambió mientras esperaba la aprobación: hay que hacer otra operación, con otro registro y otra
- * prevalidación.
+ * Una solicitud monetaria Fallida (E7-06) no aplicó nada. Con estos códigos cambió algo mientras esperaba la
+ * aprobación: hay que hacer otra operación, con otro registro y otra prevalidación. Con otro código, null.
  */
 export function mensajeSolicitudFallida(solicitud: SolicitudMonetaria | undefined, operacion: string) {
-  if (solicitud?.estado !== 'Fallida' || solicitud.codigoError !== 'SERIES_EFECTIVO_NO_COINCIDEN') return null
-  return `Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud. El ${operacion} no se registró: haz uno nuevo.`
+  const causa = solicitud?.estado === 'Fallida' && solicitud.codigoError ? CAUSAS_FALLIDA[solicitud.codigoError] : undefined
+  if (!causa) return null
+  const accion = solicitud?.codigoError === 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' ? 'haz uno nuevo e incluye la declaración' : 'haz uno nuevo'
+  return `${causa} El ${operacion} no se registró: ${accion}.`
 }
 
 const MENSAJES_RETIRO: Record<string, string> = {
@@ -630,7 +652,6 @@ const MENSAJES_CERTIFICADOS: Record<string, string> = {
   MONTO_BAJO_APERTURA: 'El primer aporte no alcanza el mínimo de la cuenta.',
   CUENTA_SIN_APORTES: 'La cuenta no admite aportes. Revisa su estado, el del cliente y si tiene una redención.',
   CAPITAL_SOCIAL_NO_DISPONIBLE: 'No se puede calcular el tope de aportes: falta el capital social al cierre. Avisa a contabilidad.',
-  DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'El monto exige una declaración de origen de fondos. Vuelve a editar y complétala.',
   // Pago de la redención
   MONTO_REDENCION_DISTINTO: 'El monto autorizado de la redención cambió. Vuelve a editar para ver el vigente.',
   REDENCION_NO_COINCIDE: 'La redención aprobada de la cuenta cambió. Vuelve a editar para ver la vigente.',
@@ -640,7 +661,6 @@ const MENSAJES_CERTIFICADOS: Record<string, string> = {
   COMPENSACION_NO_DISPONIBLE: 'La redención tiene deudas por compensar y todavía no se puede pagar.',
   BALANCES_NO_APROBADOS: 'No se puede pagar la redención: faltan los balances aprobados. Avisa a contabilidad.',
   CUENTA_NO_ACTIVA: 'La cuenta no admite pagos en efectivo en su estado actual.',
-  PERSONA_NO_AUTORIZADA: 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.',
 }
 
 /** El back dice el monto permitido o autorizado en `bloqueos` */
@@ -655,8 +675,11 @@ export const mensajeErrorAporte = (error: unknown, que: string, escritura: boole
   mensajeCertificados(error) ?? mensajeErrorDeposito(error, que, escritura, piezas)
 
 /** Mensaje de un error del pago de una redención (E7-10): lo demás es igual al retiro */
-export const mensajeErrorRedencion = (error: unknown, que: string, escritura: boolean | string = false) =>
-  mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
+export function mensajeErrorRedencion(error: unknown, que: string, escritura: boolean | string = false) {
+  // En el aporte este código habla de quien entrega el efectivo; en el pago, de quien cobra
+  if (toApiError(error).code === 'PERSONA_NO_AUTORIZADA') return 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.'
+  return mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
+}
 
 const MENSAJES_FIN_DE_DIA: Record<string, string> = {
   FECHA_FUTURA: 'Esa fecha es posterior al día contable en curso. Elige ese día o uno anterior.',
