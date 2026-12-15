@@ -55,6 +55,8 @@ const ESCRITURAS = {
   atmConsultar: { permiso: 'atm-consultar' },
   atmOperar: { permiso: 'atm-operar' },
   atmAdministrar: { permiso: 'atm-administrar' },
+  // Simulador de ATM: personal que opera o administra terminales (SUPERVISOR y ADMIN)
+  atmSimular: { algunPermiso: ['atm-operar', 'atm-administrar'] },
   interbancariasRecibidasConsultar: { algunPermiso: ['tib-recibidas-preparar', 'tib-recibidas:aprobar'] },
 } as const satisfies Record<string, Regla>
 

@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { cn } from '@/shared/lib'
 import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
@@ -17,6 +17,7 @@ export function AtmPage() {
   const acciones = usePermisos()
   const acceso = accesoAtm(acciones)
   /* El backend autoriza importar y aplicar por rol (CONTADOR, ADMIN, SUPERVISOR), igual que contabilidadEditar */
+  const puedeSimular = hasPermission(acciones, PERMISOS.atmSimular)
   const puedeLiquidar = hasPermission(acciones, PERMISOS.contabilidadEditar)
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [
@@ -30,7 +31,14 @@ export function AtmPage() {
   const vista = disponibles.find((d) => d.id === pedida)?.id ?? disponibles[0]?.id
   return (
     <section className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold text-heading">ATM</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-heading">ATM</h1>
+        {puedeSimular && (
+          <Link to="/atm-simulador" className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
+            Simulador ATM
+          </Link>
+        )}
+      </div>
       <div role="tablist" aria-label="Secciones de ATM" className="inline-flex w-fit gap-1 rounded-2xl border border-border bg-field p-1">
         {disponibles.map((d) => (
           <button
