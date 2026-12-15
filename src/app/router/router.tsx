@@ -1,5 +1,5 @@
 import { SolicitudesClienteCredito } from '@/features/credito/SolicitudesClienteCredito'
-import { ParametrosPage, ParametroDetallePage } from '@/features/parametros'
+import { LimitesOperacionPage, ParametrosPage, ParametroDetallePage } from '@/features/parametros'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { PlantillasPage } from '@/features/contabilidad/pages/PlantillasPage'
 import { ImportarCatalogoPage } from '@/features/contabilidad/pages/ImportarCatalogoPage'
@@ -62,6 +62,7 @@ export const router = createBrowserRouter([
           { element: <RequireRoles allowed={PARAMETROS_ROLES} />, children: [
             { path: '/parametros', element: <ParametrosPage /> },
             { path: '/parametros/:clave', element: <ParametroDetallePage /> },
+            { path: '/parametros/limites-operacion', element: <LimitesOperacionPage /> },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página

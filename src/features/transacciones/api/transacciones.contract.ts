@@ -36,22 +36,8 @@ export const MOTIVO_REVERSO_MAX = 500
 export const reversoSchema = z.object({ motivo: z.string().trim().min(1).max(MOTIVO_REVERSO_MAX) })
 export type ReversoBody = z.infer<typeof reversoSchema>
 
-/** Valores de `Transacciones.TipoTransaccion` que hoy registra el backend */
-export const TIPOS_TRANSACCION = [
-  'Deposito',
-  'Retiro',
-  'Transferencia_Enviada',
-  'Transferencia_Recibida',
-  'Desembolso_Credito',
-  'Pago_Credito',
-  'Pago_Tarjeta',
-  'Aporte_Certificado',
-  'Redencion_Certificado',
-  'Pago_Interes',
-  'Cobro_Comision',
-  'Consulta',
-  'Reverso',
-] as const
+/** Valores de `Transacciones.TipoTransaccion`: los comparten la consulta, los límites (E1-11) y las comisiones (E7-05) */
+export { TIPOS_TRANSACCION } from '@/shared/lib/tipos-transaccion'
 
 export const ESTADOS_TRANSACCION = ['Completada', 'Rechazada', 'Reversada'] as const
 

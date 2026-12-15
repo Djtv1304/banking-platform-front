@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { esReversoTransaccion, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionReverso, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { esLimiteOperacion, esReversoTransaccion, objetivoLimiteOperacion, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionReverso, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -37,13 +37,16 @@ export function DetalleAprobacionPage() {
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
+  const esLimite = esLimiteOperacion(s)
   const presentacion = esPlantilla ? presentacionSolicitudPlantilla
     : esCancelacionParametro ? presentacionCancelacionParametro
       : esLimiteCaja ? presentacionLimiteEfectivo
-        : esReverso ? presentacionReverso : undefined
+        : esReverso ? presentacionReverso
+          : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = esCancelacionParametro ? 'Cancelación de un valor programado'
     : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
-      : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
+      : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
+        : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
       : `${esPlantilla ? etiquetaContable(s.tipoObjetivo) : s.tipoObjetivo}: ${s.idObjetivo}`
   const esTarjeta = s.codigoTransaccion === 'TAR-SOLICITAR' && s.tipoObjetivo === 'Tarjeta' && /^[1-9]\d*$/.test(s.idObjetivo)
   const permitido = accion === 'aprobar' ? s.puedeAprobar : accion === 'rechazar' ? s.puedeRechazar : s.puedeCancelar
