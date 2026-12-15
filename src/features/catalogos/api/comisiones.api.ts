@@ -67,8 +67,9 @@ export async function cambiarComision(id: number, cambio: CambioComision) {
  *   (422 VIGENCIA_FUERA_DE_COMISION); otra comisión activa para la misma operación, canal y fechas → 409
  *   COMISION_VIGENCIA_SOLAPADA. Repetir la misma asociación no duplica.
  * - GET /parametros/exoneraciones?idComision · POST /parametros/exoneraciones → 201 · PATCH /exoneraciones/{id} → 200.
- *   Alcance: producto o subproducto y tipo de cliente, todos opcionales; gana el más específico y los porcentajes no
- *   se acumulan. Una sola regla activa por alcance y vigencia (409 EXONERACION_VIGENCIA_SOLAPADA). Inicio no pasado.
+ *   Alcance: producto o subproducto y tipo de cliente, todos opcionales. Al cobrar gana la de menor `prioridad` y
+ *   la más específica solo desempata (#759); dos aplicables iguales responden 409 EXONERACION_AMBIGUA en el cobro. Los
+ *   porcentajes no se acumulan. Una sola regla activa por alcance y vigencia (409 EXONERACION_VIGENCIA_SOLAPADA). Inicio no pasado.
  * Escribe ADMIN; leen ADMIN, SUPERVISOR y ASESOR. No pasan por aprobación: solo el cambio de tarifa la pide.
  */
 const baseParametros = '/api/v1/parametros'
@@ -96,10 +97,14 @@ export const exoneracionSchema = z.object({
   porcentajeExonerado: porcentaje,
   ...vigencia,
   estado,
+  /** #759 · Opcional y único (409 EXONERACION_CODIGO_DUPLICADO); solo se fija en el alta */
+  codigo: z.string().nullable(),
+  /** #759 · 1 a 32767, 100 por defecto: la de menor número se evalúa primero y la especificidad solo desempata */
+  prioridad: z.number().int(),
 })
 export type Exoneracion = z.infer<typeof exoneracionSchema>
 export type EntradaExoneracion = Omit<Exoneracion, 'idExoneracion' | 'porcentajeExonerado'> & { porcentajeExonerado: string }
-export type CambioExoneracion = Partial<Omit<EntradaExoneracion, 'idComision'>>
+export type CambioExoneracion = Partial<Omit<EntradaExoneracion, 'idComision' | 'codigo'>>
 
 export async function listarExoneraciones(idComision: number, signal?: AbortSignal) {
   const { data } = await apiClient.get(`${baseParametros}/exoneraciones`, { params: { idComision }, signal })

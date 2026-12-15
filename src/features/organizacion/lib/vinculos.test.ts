@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TasaInteres } from '@/features/catalogos'
 import type { ProductoAdmin } from '@/features/organizacion/api/productos.contract'
-import { marcarComision, marcarSeguro, tasasPermitidas, VINCULOS_VACIOS } from '@/features/organizacion/lib/vinculos'
+import { detalleComision, marcarComision, marcarSeguro, tasasPermitidas, VINCULOS_VACIOS } from '@/features/organizacion/lib/vinculos'
 
 const tasa = (id: number, tipoTasa: TasaInteres['tipoTasa'], idTipoCredito: number | null = null): TasaInteres => ({
   idTasaInteres: id,
@@ -33,5 +33,15 @@ describe('vínculos', () => {
 
   it('un seguro puede ser obligatorio', () => {
     expect(marcarSeguro(VINCULOS_VACIOS, 2, true, true).seguros).toEqual([{ idSeguro: 2, esObligatorio: true }])
+  })
+})
+
+describe('detalle de la comisión (#770)', () => {
+  const base = { descripcion: 'Retiro en ventanilla', nombreCanal: 'Ventanilla' }
+  it('muestra la categoría y el grupo de producto', () => {
+    expect(detalleComision({ ...base, categoria: 'CARGO_MAXIMO', grupo: 'AHORRO' })).toBe('Retiro en ventanilla · Ventanilla · Categoría CARGO_MAXIMO · Grupo AHORRO')
+  })
+  it('sin grupo la comisión sirve a todos los productos', () => {
+    expect(detalleComision({ ...base, categoria: null, grupo: null })).toBe('Retiro en ventanilla · Ventanilla · Todos los grupos de producto')
   })
 })

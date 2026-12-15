@@ -67,3 +67,13 @@ export function marcarSeguro(v: Vinculos, idSeguro: number, marcado: boolean, es
   const resto = v.seguros.filter((s) => s.idSeguro !== idSeguro)
   return { ...v, seguros: marcado ? [...resto, { idSeguro, esObligatorio }] : resto }
 }
+
+/** #770 · Detalle de la comisión: categoría del servicio y grupo de producto; sin grupo sirve a todos */
+export function detalleComision(c: { descripcion: string; nombreCanal: string; categoria?: string | null; grupo?: string | null }) {
+  return [
+    c.descripcion,
+    c.nombreCanal,
+    c.categoria && `Categoría ${c.categoria}`,
+    c.grupo ? `Grupo ${c.grupo}` : 'Todos los grupos de producto',
+  ].filter(Boolean).join(' · ')
+}

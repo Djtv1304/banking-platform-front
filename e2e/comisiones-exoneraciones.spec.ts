@@ -23,7 +23,7 @@ const comision = {
 }
 const regla = {
   idExoneracion: 9, idComision: 5, idProducto: 10, idSubProducto: 31, tipoCliente: 'Natural', operacionesGratisMes: 2, porcentajeExonerado: '100.00',
-  vigenciaDesde: '2026-06-01', vigenciaHasta: null, estado: 'A', creadoPor: 1, fechaCreacion: '2026-05-30T10:00:00',
+  vigenciaDesde: '2026-06-01', vigenciaHasta: null, estado: 'A', codigo: 'JOVEN-NAT', prioridad: 10, creadoPor: 1, fechaCreacion: '2026-05-30T10:00:00',
 }
 
 async function preparar(page: Page, { roles, rechazo }: { roles: string[]; rechazo?: string }) {
@@ -69,6 +69,10 @@ async function preparar(page: Page, { roles, rechazo }: { roles: string[]; recha
         return route.fulfill({ json: { idComision: 5, valor: '0.5000', vigenciaDesde: '2026-01-01', vigenciaHasta: null } })
       case '/parametros/exoneraciones':
         if (metodo === 'GET') return route.fulfill({ json: reglas })
+        // #759 · el código es único entre todas las reglas
+        if (reglas.some((r) => r.codigo !== null && r.codigo === (request.postDataJSON() as { codigo: string | null }).codigo)) {
+          return route.fulfill({ status: 409, json: { code: 'EXONERACION_CODIGO_DUPLICADO', detail: 'El código ya existe.' } })
+        }
         reglas.push({ ...regla, ...(request.postDataJSON() as object), idExoneracion: 10 })
         return route.fulfill({ status: 201, json: reglas.at(-1) })
       case '/parametros/exoneraciones/9':
@@ -125,7 +129,8 @@ test('el administrador crea una regla por subproducto y desactiva una que ya rig
   const { escrituras, ajenas } = await preparar(page, { roles: ['ADMIN'] })
   const dialogo = await abrirComision(page, 'Editar')
   const seccion = dialogo.getByRole('region', { name: 'Reglas de exoneración' })
-  await expect(seccion.getByText('Ahorro joven · Persona natural')).toBeVisible()
+  await expect(seccion.getByText('JOVEN-NAT · Ahorro joven · Persona natural')).toBeVisible()
+  await expect(seccion.getByText('Prioridad 10')).toBeVisible()
   await expect(seccion.getByText('Exonera el 100.00 % · 2 operaciones gratis al mes')).toBeVisible()
   // Ya empezó a regir: el backend solo admite cambiarle el estado
   await expect(seccion.getByRole('button', { name: 'Editar' })).toHaveCount(0)
@@ -141,17 +146,24 @@ test('el administrador crea una regla por subproducto y desactiva una que ya rig
 
   await formulario.getByLabel('Porcentaje exonerado').fill('50')
   await formulario.getByLabel('Desde').fill('2027-01-01')
+  await expect(formulario.getByLabel('Prioridad')).toHaveValue('100')
+  await formulario.getByLabel('Prioridad').fill('5')
+  await formulario.getByLabel('Código (opcional)').fill('joven-nat')
+  await formulario.getByRole('button', { name: 'Guardar regla' }).click()
+  await expect(formulario.getByRole('alert')).toHaveText('Ya existe otra regla con ese código. Usa otro o déjalo vacío.')
+
+  await formulario.getByLabel('Código (opcional)').fill('joven-jur')
   await formulario.getByRole('button', { name: 'Guardar regla' }).click()
   await expect(seccion.getByText('Regla registrada.')).toBeVisible()
-  await expect(seccion.getByText('Ahorro joven · Persona jurídica')).toBeVisible()
+  await expect(seccion.getByText('JOVEN-JUR · Ahorro joven · Persona jurídica')).toBeVisible()
 
   await seccion.getByRole('listitem').filter({ hasText: 'Persona natural' }).getByRole('button', { name: 'Desactivar' }).click()
   await expect(seccion.getByText('Regla desactivada.')).toBeVisible()
   expect(escrituras).toEqual([
-    {
+    ...['JOVEN-NAT', 'JOVEN-JUR'].map((codigo) => ({
       metodo: 'POST', recurso: '/parametros/exoneraciones',
-      body: { idComision: 5, idProducto: 10, idSubProducto: 31, tipoCliente: 'Juridico', operacionesGratisMes: null, porcentajeExonerado: '50.00', vigenciaDesde: '2027-01-01', vigenciaHasta: null, estado: 'A' },
-    },
+      body: { idComision: 5, idProducto: 10, idSubProducto: 31, tipoCliente: 'Juridico', operacionesGratisMes: null, porcentajeExonerado: '50.00', vigenciaDesde: '2027-01-01', vigenciaHasta: null, estado: 'A', codigo, prioridad: 5 },
+    })),
     { metodo: 'PATCH', recurso: '/parametros/exoneraciones/9', body: { estado: 'I' } },
   ])
   expect(ajenas).toEqual([])
