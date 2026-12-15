@@ -1,0 +1,167 @@
+import { expect, test, type Page } from '@playwright/test'
+
+/*
+ * E7-05 / E1-12 · Asociación de comisiones a tipos de transacción y reglas de exoneración, con respuestas simuladas
+ * del contrato de develop (parametros/router.py y service.py). No certifica nada contra Azure.
+ */
+
+const canales = [{ idCanal: 1, codigoCanal: 'VENT', nombreCanal: 'Ventanilla', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: true, modo: 'Presencial' }]
+const grupos = [{ idGrupoProducto: 1, codigo: 'AHORRO', nombre: 'Ahorros', naturaleza: 'Cuenta', descripcion: null, orden: 1, estado: 'A' }]
+const productos = [{
+  idProducto: 10, codigoProducto: 'AHO', nombreProducto: 'Ahorro a la vista', descripcion: null, tipoProducto: 'Cuenta', montoAperturaMinimo: 10,
+  idTipoCredito: null, idRed: null, tipoCuenta: 'Ahorros', permiteOperacionesPresenciales: true,
+  subproductos: [{ idSubProducto: 31, codigoSubProducto: 'AHO-J', nombreSubProducto: 'Ahorro joven', tipoTarjeta: null }],
+}]
+const descriptorComisiones = {
+  clave: 'comisiones', nombre: 'Comisiones y recargos', descripcion: 'Cobros por canal', permiteCrear: false, permiteEliminar: false, ambito: 'productos',
+  campos: [{ nombre: 'codigoComision', etiqueta: 'Código', tipo: 'texto', editable: false, nulo: false }],
+}
+const comision = {
+  idComision: 5, codigoComision: 'COM-RET', tipoComision: 'Retiro', tipoCalculo: 'Fijo', valor: 0.5, montoMinimo: null, montoMaximo: null,
+  idCanal: 1, descripcion: 'Retiro en ventanilla', vigenciaDesde: '2026-01-01', vigenciaHasta: null, estado: 'A', idCuentaContableIngreso: null,
+  asociaciones: [{ idComisionTipoTransaccion: 1, codigoTipoTransaccion: 'Retiro', vigenciaDesde: '2026-01-01', vigenciaHasta: null, estado: 'A', registradoPor: 1 }],
+}
+const regla = {
+  idExoneracion: 9, idComision: 5, idProducto: 10, idSubProducto: 31, tipoCliente: 'Natural', operacionesGratisMes: 2, porcentajeExonerado: '100.00',
+  vigenciaDesde: '2026-06-01', vigenciaHasta: null, estado: 'A', creadoPor: 1, fechaCreacion: '2026-05-30T10:00:00',
+}
+
+async function preparar(page: Page, { roles, rechazo }: { roles: string[]; rechazo?: string }) {
+  await page.clock.setFixedTime(new Date('2026-12-15T10:00:00-05:00'))
+  const escrituras: { metodo: string; recurso: string; body: unknown }[] = []
+  const reglas = [{ ...regla }]
+  const ajenas: string[] = []
+  await page.route('**/api/v1/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const recurso = url.pathname.replace('/api/v1', '')
+    const metodo = request.method()
+    // Solo las escrituras del módulo: el aviso de inactividad renueva la sesión por su cuenta
+    if (metodo !== 'GET' && recurso.startsWith('/parametros/')) escrituras.push({ metodo, recurso, body: request.postDataJSON() })
+    switch (recurso) {
+      case '/institucion':
+        return route.fulfill({ json: { nombre: 'EnquoCoop', logoUrl: null, sitioWeb: null, origen: 'ENTORNO' } })
+      case '/auth/me':
+        return route.fulfill({ json: { idUsuario: 'qa', nombre: 'Operador QA', email: 'qa@example.invalid', roles, permisos: roles.includes('ADMIN') ? ['prd-consultar', 'prd-editar'] : ['prd-consultar'], idOrganizacion: null, idAgencia: '001' } })
+      case '/auth/agencias': {
+        const matriz = { idAgencia: '001', codigo: 'Matriz QA', nombre: 'Matriz QA', estado: 'A', principal: true }
+        return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [matriz], agenciasPermitidas: [matriz], requiereSeleccionAgencia: false, alcanceGlobal: true, accesoTodasAgencias: true, agenciaEsMatriz: true } })
+      }
+      case '/aprobaciones/accesos':
+        return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 0, diasResaltar: 5 } })
+      case '/catalogos/canales':
+        return route.fulfill({ json: canales })
+      case '/catalogos/productos':
+        return route.fulfill({ json: productos })
+      case '/productos':
+        return route.fulfill({ json: [] })
+      case '/productos/grupos':
+        return route.fulfill({ json: grupos })
+      case '/catalogos/administracion':
+        return route.fulfill({ json: [descriptorComisiones] })
+      case '/catalogos/administracion/comisiones':
+        return route.fulfill({ json: [{ id: '5', estado: 'A', codigoComision: 'COM-RET', grupo: null }] })
+      case '/parametros/comisiones':
+        if (metodo === 'GET') return route.fulfill({ json: [comision] })
+        if (rechazo) return route.fulfill({ status: 409, json: { code: rechazo, detail: 'Otra comisión activa ya cobra esa operación en el canal.' } })
+        return route.fulfill({ status: 201, json: comision })
+      case '/parametros/comisiones/5/tarifa':
+        return route.fulfill({ json: { idComision: 5, valor: '0.5000', vigenciaDesde: '2026-01-01', vigenciaHasta: null } })
+      case '/parametros/exoneraciones':
+        if (metodo === 'GET') return route.fulfill({ json: reglas })
+        reglas.push({ ...regla, ...(request.postDataJSON() as object), idExoneracion: 10 })
+        return route.fulfill({ status: 201, json: reglas.at(-1) })
+      case '/parametros/exoneraciones/9':
+        Object.assign(reglas[0], request.postDataJSON())
+        return route.fulfill({ json: reglas[0] })
+      default:
+        // El resto del shell (menú, avisos) no es del escenario; una ruta de parámetros sin simular sí es un fallo
+        if (recurso.startsWith('/parametros/')) ajenas.push(`${metodo} ${recurso}`)
+        return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+    }
+  })
+  return { escrituras, ajenas }
+}
+
+async function abrirComision(page: Page, accion: 'Editar' | 'Consultar') {
+  await page.goto('/productos?grupo=AHORRO')
+  await page.getByRole('button', { name: 'Comisiones y recargos' }).click()
+  await page.getByRole('button', { name: `${accion} registro 5` }).click()
+  return page.getByRole('dialog', { name: 'COM-RET' })
+}
+
+test('el administrador asocia la comisión a un tipo de transacción en su canal', async ({ page }) => {
+  const { escrituras, ajenas } = await preparar(page, { roles: ['ADMIN'] })
+  const dialogo = await abrirComision(page, 'Editar')
+  const seccion = dialogo.getByRole('region', { name: 'Tipos de transacción · Ventanilla' })
+  await expect(seccion.getByRole('listitem').filter({ hasText: 'Retiro' })).toContainText('Activa')
+
+  const formulario = seccion.getByRole('form', { name: 'Asociar a un tipo de transacción' })
+  await formulario.getByRole('button', { name: 'Asociar' }).click()
+  await expect(seccion.getByRole('alert')).toHaveText('Elige el tipo de transacción.')
+  expect(escrituras).toEqual([])
+
+  await formulario.getByLabel('Tipo de transacción').selectOption('Deposito')
+  await formulario.getByLabel('Desde').fill('2027-01-01')
+  await formulario.getByRole('button', { name: 'Asociar' }).click()
+  await expect(seccion.getByText('Asociación registrada.')).toBeVisible()
+  expect(escrituras).toEqual([{
+    metodo: 'POST', recurso: '/parametros/comisiones',
+    body: { idComision: 5, idCanal: 1, codigoTipoTransaccion: 'Deposito', vigenciaDesde: '2027-01-01', vigenciaHasta: null },
+  }])
+  expect(ajenas).toEqual([])
+})
+
+test('un solapamiento de vigencias queda visible con el detalle del backend', async ({ page }) => {
+  await preparar(page, { roles: ['ADMIN'], rechazo: 'COMISION_VIGENCIA_SOLAPADA' })
+  const dialogo = await abrirComision(page, 'Editar')
+  const formulario = dialogo.getByRole('form', { name: 'Asociar a un tipo de transacción' })
+  await formulario.getByLabel('Tipo de transacción').selectOption('Retiro')
+  await formulario.getByRole('button', { name: 'Asociar' }).click()
+  await expect(dialogo.getByText('Otra comisión activa ya cobra esa operación en el canal.')).toBeVisible()
+})
+
+test('el administrador crea una regla por subproducto y desactiva una que ya rige', async ({ page }) => {
+  const { escrituras, ajenas } = await preparar(page, { roles: ['ADMIN'] })
+  const dialogo = await abrirComision(page, 'Editar')
+  const seccion = dialogo.getByRole('region', { name: 'Reglas de exoneración' })
+  await expect(seccion.getByText('Ahorro joven · Persona natural')).toBeVisible()
+  await expect(seccion.getByText('Exonera el 100.00 % · 2 operaciones gratis al mes')).toBeVisible()
+  // Ya empezó a regir: el backend solo admite cambiarle el estado
+  await expect(seccion.getByRole('button', { name: 'Editar' })).toHaveCount(0)
+
+  await seccion.getByRole('button', { name: 'Nueva regla' }).click()
+  const formulario = seccion.getByRole('form', { name: 'Nueva regla de exoneración' })
+  await formulario.getByRole('combobox', { name: /^Producto/ }).selectOption('10')
+  await formulario.getByLabel('Subproducto').selectOption('31')
+  await formulario.getByLabel('Tipo de cliente').selectOption('Juridico')
+  await formulario.getByLabel('Porcentaje exonerado').fill('150')
+  await formulario.getByRole('button', { name: 'Guardar regla' }).click()
+  await expect(formulario.getByRole('alert')).toContainText('de 0 a 100')
+
+  await formulario.getByLabel('Porcentaje exonerado').fill('50')
+  await formulario.getByLabel('Desde').fill('2027-01-01')
+  await formulario.getByRole('button', { name: 'Guardar regla' }).click()
+  await expect(seccion.getByText('Regla registrada.')).toBeVisible()
+  await expect(seccion.getByText('Ahorro joven · Persona jurídica')).toBeVisible()
+
+  await seccion.getByRole('listitem').filter({ hasText: 'Persona natural' }).getByRole('button', { name: 'Desactivar' }).click()
+  await expect(seccion.getByText('Regla desactivada.')).toBeVisible()
+  expect(escrituras).toEqual([
+    {
+      metodo: 'POST', recurso: '/parametros/exoneraciones',
+      body: { idComision: 5, idProducto: 10, idSubProducto: 31, tipoCliente: 'Juridico', operacionesGratisMes: null, porcentajeExonerado: '50.00', vigenciaDesde: '2027-01-01', vigenciaHasta: null, estado: 'A' },
+    },
+    { metodo: 'PATCH', recurso: '/parametros/exoneraciones/9', body: { estado: 'I' } },
+  ])
+  expect(ajenas).toEqual([])
+})
+
+test('el supervisor consulta asociaciones y reglas sin poder cambiarlas', async ({ page }) => {
+  const { escrituras } = await preparar(page, { roles: ['SUPERVISOR'] })
+  const dialogo = await abrirComision(page, 'Consultar')
+  await expect(dialogo.getByText('Ahorro joven · Persona natural')).toBeVisible()
+  await expect(dialogo.getByRole('form', { name: 'Asociar a un tipo de transacción' })).toHaveCount(0)
+  await expect(dialogo.getByRole('button', { name: /Nueva regla|Desactivar/ })).toHaveCount(0)
+  expect(escrituras).toEqual([])
+})
