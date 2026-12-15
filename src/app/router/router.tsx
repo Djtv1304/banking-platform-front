@@ -267,7 +267,10 @@ export const router = createBrowserRouter([
           {
             // ATM10 a ATM17: cada pestaña se muestra según el rol exacto
             element: <RequireRoles allowed={ATM_ROLES.acceso} />,
-            children: [{ path: '/atm', element: <AtmPage /> }],
+            children: [
+              { path: '/atm', element: <AtmPage /> },
+              { path: '/cajeros', element: <Navigate to="/atm" replace /> },
+            ],
           },
           {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto
