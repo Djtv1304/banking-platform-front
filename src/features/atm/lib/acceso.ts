@@ -1,20 +1,16 @@
-/* Roles de la administración de cajeros. El servidor vuelve a validar cada operación. */
-export const ATM_ROLES = {
-  terminales: ['SUPERVISOR', 'ADMIN'],
-  /** Alta y edición de cajeros y configuración de gavetas */
-  administrar: ['ADMIN'],
-  solicitudes: ['SUPERVISOR', 'ADMIN'],
-  cuadres: ['SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
-  operarCuadre: ['SUPERVISOR', 'ADMIN'],
-  acceso: ['SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
-} as const satisfies Record<string, readonly string[]>
+import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
 
-export type OperacionAtm = Exclude<keyof typeof ATM_ROLES, 'acceso'>
-
-export function accesoAtm(roles: readonly string[]): Record<OperacionAtm, boolean> {
-  const propios = roles.map((rol) => rol.trim().toUpperCase())
-  const puede = (op: OperacionAtm) => propios.some((rol) => (ATM_ROLES[op] as readonly string[]).includes(rol))
-  return { terminales: puede('terminales'), solicitudes: puede('solicitudes'), cuadres: puede('cuadres'), operarCuadre: puede('operarCuadre'), administrar: puede('administrar') }
+/* Acceso a la administración de ATM según los permisos atm-* de WorkOS. El servidor vuelve a validar cada operación. */
+export function accesoAtm(acciones: readonly string[]) {
+  const puede = (permiso: keyof typeof PERMISOS) => hasPermission(acciones, permiso)
+  return {
+    /** Ver terminales, solicitudes y cuadres */
+    consultar: puede('atmConsultar'),
+    /** Cambiar estado, pedir efectivo, confirmar o rechazar solicitudes, abrir cuadre y arqueo */
+    operar: puede('atmOperar'),
+    /** Alta y edición de ATM y configuración de gavetas */
+    administrar: puede('atmAdministrar'),
+  }
 }
 
 export const formatearMonto = (valor: number | null | undefined) =>

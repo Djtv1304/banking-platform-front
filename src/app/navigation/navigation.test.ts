@@ -37,6 +37,7 @@ describe('vista de roles y menú comparten la configuración', () => {
     }
   })
   it('conserva contabilidad y no presenta roles desconocidos como roles del sistema', () => {
+    // ATM depende del permiso atm-consultar de WorkOS: la vista por rol (sin permisos) no lo lista
     expect(opciones('CONTADOR')).toEqual(expect.arrayContaining(['Plan de cuentas', 'Asientos contables', 'Fecha contable']))
     expect(opciones('NO_EXISTE')).toEqual([])
   })
@@ -53,7 +54,7 @@ it('consultar cuentas conserva los roles del backend y no aparece para contador'
 
 describe('contratos de consulta por rol', () => {
   it('auditor recibe los directorios y las consultas de E1-14 sin abrir administración de usuarios', () => {
-    const operativas = ['Jornadas de caja', 'Fin de día', 'Consultar transacciones', 'Bóvedas', 'ATM', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Tipos y conceptos', 'Plantillas contables', 'Fecha contable']
+    const operativas = ['Jornadas de caja', 'Fin de día', 'Consultar transacciones', 'Bóvedas', 'Plan de cuentas', 'Cuentas por producto', 'Asientos contables', 'Libro mayor', 'Balance de comprobación', 'Tipos y conceptos', 'Plantillas contables', 'Fecha contable']
     expect(opciones('CONTADOR')).toEqual(['Inicio', 'Seguimiento de créditos', ...operativas, 'Reportes'])
     expect(opciones('AUDITOR')).toEqual(['Inicio', 'Agencias', 'Seguimiento de créditos', ...operativas, 'Bitácora de auditoría', 'Integridad de la bitácora', 'Monitor de tareas', 'Reportes'])
   })
@@ -134,7 +135,8 @@ describe('matriz completa de consultas del menu por rol', () => {
   }
   it.each(Object.entries(rutas))('%s respeta todos los contratos de consulta disponibles', (rol, esperadas) => {
     // Productos se consulta con prd-consultar, que en WorkOS tienen todos los roles menos CAJERO
-    const acciones = rol === 'CAJERO' ? [PERMISOS.creditosCobrar] : [PERMISOS.productosConsultar]
+    const conAtm = ['SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'].includes(rol) ? [PERMISOS.atmConsultar] : []
+    const acciones = rol === 'CAJERO' ? [PERMISOS.creditosCobrar] : [PERMISOS.productosConsultar, ...conAtm]
     const actuales = getVisibleSections(getAccessProfile([rol]), [rol], acciones).flatMap((s) => s.items.map((i) => i.to))
     expect(actuales).toEqual(esperadas)
   })
@@ -209,5 +211,20 @@ describe('E7-14 y E7-15 · Interbancarias en el menú', () => {
   it('cada sección aparece con su propia capacidad', () => {
     expect(rutas(['SUPERVISOR'], [PERMISOS.interbancariasEnviadasConsultar])).toEqual(['/interbancarias/enviadas'])
     expect(rutas(['CONTADOR'], [PERMISOS.interbancariasRecibidasConsultar])).toEqual(['/interbancarias/recibidas'])
+  })
+})
+
+describe('ATM en el menú', () => {
+  const atm = (roles: string[], permisos: string[]) =>
+    getVisibleSections(getAccessProfile(roles), roles, permisos).flatMap((s) => s.items.map((i) => i.to)).includes('/atm')
+
+  it('exige atm-consultar: sin él no aparece ni para ADMIN', () => {
+    expect(atm(['ADMIN'], [])).toBe(false)
+    expect(atm(['CAJERO'], [])).toBe(false)
+  })
+
+  it('con atm-consultar aparece', () => {
+    expect(atm(['SUPERVISOR'], [PERMISOS.atmConsultar])).toBe(true)
+    expect(atm(['AUDITOR'], [PERMISOS.atmConsultar])).toBe(true)
   })
 })

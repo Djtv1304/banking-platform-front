@@ -51,6 +51,10 @@ const ESCRITURAS = {
   interbancariasEnviadasConsultar: { algunPermiso: ['tib-orden-crear', 'tib-monetaria:aprobar', 'tib-orden:aprobar', 'tib-lote-operar'] },
   interbancariasRecibidasPreparar: { permiso: 'tib-recibidas-preparar' },
   interbancariasRecibidasAprobar: { permiso: 'tib-recibidas:aprobar' },
+  // ATM: capacidades de WorkOS atm-* (ADMIN las tres; SUPERVISOR consultar y operar; CONTADOR y AUDITOR consultar)
+  atmConsultar: { permiso: 'atm-consultar' },
+  atmOperar: { permiso: 'atm-operar' },
+  atmAdministrar: { permiso: 'atm-administrar' },
   interbancariasRecibidasConsultar: { algunPermiso: ['tib-recibidas-preparar', 'tib-recibidas:aprobar'] },
 } as const satisfies Record<string, Regla>
 
