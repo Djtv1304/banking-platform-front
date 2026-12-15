@@ -22,6 +22,10 @@ interface Props {
   tipos: readonly Opcion[]
   canales: readonly Opcion[]
   agencias: readonly Opcion[]
+  /** Grupos que publica el backend; vacío si la institución no tiene ninguno */
+  grupos: readonly Opcion[]
+  /** No se pudieron consultar los grupos: se puede seguir sin grupo, pero se dice por qué no aparecen */
+  errorGrupos?: string
   /** Describe el alcance del límite que se cambia */
   descripcion?: string
   onSolicitado: (idSolicitud: number) => void
@@ -44,7 +48,7 @@ function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta:
  * E1-11 · Alta o cambio de un límite operativo. No se aplica al enviar: queda como solicitud PAR-EDITAR que otra
  * persona con `parametros:aprobar` aprueba en Aprobaciones.
  */
-export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, agencias, descripcion, onSolicitado }: Props) {
+export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, agencias, grupos, errorGrupos, descripcion, onSolicitado }: Props) {
   const queryClient = useQueryClient()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: limiteAFormulario(limite, hoy),
@@ -81,7 +85,7 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, a
         <form noValidate aria-busy={enviar.isPending} onSubmit={alEnviar} className="grid gap-5">
           <fieldset disabled={enviar.isPending} className="grid min-w-0 gap-5">
             {!limite && (
-              <div className="grid gap-4 sm:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <Campo id="limite-tipo" etiqueta="Tipo de transacción" error={errors.codigoTipoTransaccion?.message}>
                   <select id="limite-tipo" className={SELECT} aria-invalid={!!errors.codigoTipoTransaccion} aria-describedby={describir('codigoTipoTransaccion', 'limite-tipo')} {...register('codigoTipoTransaccion')}>
                     <option value="">Selecciona</option>
@@ -98,6 +102,17 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, a
                   <select id="limite-alcance" className={SELECT} aria-invalid={!!errors.idAgencia} aria-describedby={describir('idAgencia', 'limite-alcance')} {...register('idAgencia')}>
                     <option value="">Global: todas las agencias</option>
                     {agencias.map((a) => <option key={a.valor} value={a.valor}>{a.texto}</option>)}
+                  </select>
+                </Campo>
+                <Campo
+                  id="limite-grupo"
+                  etiqueta="Grupo de usuarios (opcional)"
+                  ayuda={errorGrupos ?? (grupos.length ? 'Solo para los usuarios con los roles del grupo.' : 'La institución no tiene grupos configurados.')}
+                  error={errors.grupoId?.message}
+                >
+                  <select id="limite-grupo" className={SELECT} disabled={grupos.length === 0} aria-invalid={!!errors.grupoId} aria-describedby={errors.grupoId ? 'limite-grupo-error' : 'limite-grupo-ayuda'} {...register('grupoId')}>
+                    <option value="">Sin grupo: todos los usuarios</option>
+                    {grupos.map((g) => <option key={g.valor} value={g.valor}>{g.texto}</option>)}
                   </select>
                 </Campo>
               </div>

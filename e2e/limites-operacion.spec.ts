@@ -23,9 +23,11 @@ interface Escenario {
   roles: string[]
   matriz?: boolean
   rechazo?: string
+  /** GET /limites-operacion/grupos; 'falla' responde 500 */
+  grupos?: { grupoId: number; roles: string[] }[] | 'falla'
 }
 
-async function preparar(page: Page, { roles, matriz = true, rechazo }: Escenario) {
+async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }] }: Escenario) {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00-05:00'))
   const escrituras: { metodo: string; recurso: string; body: unknown }[] = []
   const consultas: (string | null)[] = []
@@ -46,6 +48,9 @@ async function preparar(page: Page, { roles, matriz = true, rechazo }: Escenario
         return route.fulfill({ json: agencias.map((a) => ({ ...a, tipoAgencia: a.principal ? 'Matriz' : 'Sucursal' })) })
       case '/aprobaciones/accesos':
         return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 0, diasResaltar: 5 } })
+      case '/parametros/limites-operacion/grupos':
+        if (grupos === 'falla') return route.fulfill({ status: 500, json: { code: 'ERROR_INTERNO', detail: 'Error del servidor.' } })
+        return route.fulfill({ json: grupos })
       case '/parametros/limites-operacion':
         if (request.method() === 'GET') {
           consultas.push(url.searchParams.get('idAgencia'))
@@ -83,7 +88,7 @@ test('el administrador de la Matriz solicita un límite nuevo y queda pendiente 
   await expect(filas).toHaveCount(4)
   await expect(filas.nth(1)).toContainText('Retiro')
   await expect(filas.nth(1)).toContainText('Vigente')
-  await expect(filas.nth(2)).toContainText('Global · Grupo 3')
+  await expect(filas.nth(2)).toContainText(/Global · Grupo 3 · \S+/)
   await expect(filas.nth(2)).toContainText('Programado')
   await expect(filas.nth(3)).toContainText('Finalizado')
   await expect(filas.nth(3).getByRole('button')).toHaveCount(0)
@@ -97,6 +102,7 @@ test('el administrador de la Matriz solicita un límite nuevo y queda pendiente 
   await dialogo.getByLabel('Tipo de transacción').selectOption('Retiro')
   await dialogo.getByLabel('Canal').selectOption('2')
   await dialogo.getByLabel('Alcance').selectOption('002')
+  await dialogo.getByLabel('Grupo de usuarios (opcional)').selectOption('3')
   await dialogo.getByLabel('Pide aprobación desde').fill('800')
   await dialogo.getByLabel('Máximo por operación').fill('500')
   await dialogo.getByLabel('Vigente desde').fill('2027-01-01')
@@ -112,7 +118,7 @@ test('el administrador de la Matriz solicita un límite nuevo y queda pendiente 
     metodo: 'POST',
     recurso: '/parametros/limites-operacion',
     body: {
-      codigoTipoTransaccion: 'Retiro', idCanal: 2, grupoId: null, idAgencia: '002',
+      codigoTipoTransaccion: 'Retiro', idCanal: 2, grupoId: 3, idAgencia: '002',
       montoRequiereAprobacion: '800.00', montoMaximoOperacion: '1500.00', montoMaximoDiario: null,
       vigenciaDesde: '2027-01-01', vigenciaHasta: null,
     },
@@ -159,6 +165,30 @@ test('un rechazo del backend se explica y deja corregir', async ({ page }) => {
   await dialogo.getByRole('button', { name: 'Solicitar aprobación' }).click()
   await expect(dialogo.getByText('Ya hay otro límite activo para el mismo tipo, canal y alcance en esas fechas.')).toBeVisible()
   await expect(dialogo.getByRole('button', { name: 'Solicitar aprobación' })).toBeEnabled()
+})
+
+test('sin grupos configurados, o si no se pueden consultar, el alta sigue sin grupo y lo explica', async ({ page }) => {
+  const { escrituras } = await preparar(page, { roles: ['ADMIN'], grupos: [] })
+  await page.goto('/parametros/limites-operacion')
+  await page.getByRole('button', { name: 'Nuevo límite' }).click()
+  let dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
+  await expect(dialogo.getByLabel('Grupo de usuarios (opcional)')).toBeDisabled()
+  await expect(dialogo.getByText('La institución no tiene grupos configurados.')).toBeVisible()
+  await dialogo.getByLabel('Tipo de transacción').selectOption('Retiro')
+  await dialogo.getByLabel('Canal').selectOption('1')
+  await dialogo.getByLabel('Máximo diario').fill('900')
+  await dialogo.getByLabel('Vigente desde').fill('2026-12-20')
+  await dialogo.getByRole('button', { name: 'Solicitar aprobación' }).click()
+  await expect(dialogo).toBeHidden()
+  expect(escrituras).toEqual([expect.objectContaining({ body: expect.objectContaining({ grupoId: null, idAgencia: null }) })])
+
+  await page.unrouteAll()
+  await preparar(page, { roles: ['ADMIN'], grupos: 'falla' })
+  await page.reload()
+  await page.getByRole('button', { name: 'Nuevo límite' }).click()
+  dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
+  await expect(dialogo.getByText(/^No pudimos consultar los grupos/)).toBeVisible()
+  await expect(dialogo.getByLabel('Grupo de usuarios (opcional)')).toBeDisabled()
 })
 
 test('el supervisor consulta sin escribir y el administrador fuera de la Matriz recibe la indicación', async ({ page }) => {
