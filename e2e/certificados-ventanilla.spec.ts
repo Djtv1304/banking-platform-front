@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 
-import { buscarCuenta, comprobante, cuentaQa, respuestaVentanilla } from './ventanilla-simulada'
+import {
+  autorizadosQa, buscarCuenta, comprobante, cuentaQa, rechazoDepositante, respuestaVentanilla, type ReglasDepositante,
+} from './ventanilla-simulada'
 
 const cuenta = { ...cuentaQa, tipoCuenta: 'CERTIFICADO_APORTACION' }
 
@@ -17,13 +19,20 @@ interface Politica {
   requiereAutorizacion?: boolean
   /** Estado de la solicitud 7 tras la primera consulta */
   solicitud?: { estado: string; codigoError?: string }
+  /** Umbral de la declaración de origen de fondos, independiente de `requiereAutorizacion` */
+  reglas?: ReglasDepositante
+  /** La cuenta tiene autorizados vigentes (E6-01) */
+  conAutorizados?: boolean
 }
+
+/** Ningún monto de estas pruebas llega al umbral de origen de fondos, salvo que la prueba lo fije */
+const SIN_DECLARACION: ReglasDepositante = { umbralOrigenFondos: 1_000_000 }
 
 async function simularCaja(
   page: Page,
   certificados: Certificados,
   responder: (envio: number, cuerpo: Record<string, unknown>) => { status: number; json: unknown },
-  { politica, requiereAutorizacion = false, solicitud = { estado: 'Ejecutada' } }: Politica = {},
+  { politica, requiereAutorizacion = false, solicitud = { estado: 'Ejecutada' }, reglas = SIN_DECLARACION, conAutorizados = false }: Politica = {},
 ) {
   const envios: { ruta: string; cuerpo: Record<string, unknown> }[] = []
   const prevalidaciones: Record<string, unknown>[] = []
@@ -45,7 +54,7 @@ async function simularCaja(
       case '/cuentas/501':
         return route.fulfill({ json: { ...cuenta, estado: certificados.estado } })
       case '/cuentas/501/autorizados':
-        return route.fulfill({ json: [] })
+        return route.fulfill({ json: conAutorizados ? autorizadosQa : [] })
       case '/caja/cuentas/501/certificados':
         return route.fulfill({ json: certificados })
       case '/caja/jornadas/55/operaciones/prevalidacion': {
@@ -53,6 +62,8 @@ async function simularCaja(
         prevalidaciones.push(datos)
         // E7-10 · Solo el aporte se prevalida; el pago de la redención no
         if (datos.tipo !== 'Aporte_Certificado') return route.fulfill({ status: 422, json: { code: 'NO_SE_PREVALIDA' } })
+        const rechazo = rechazoDepositante(datos, reglas)
+        if (rechazo) return route.fulfill(rechazo)
         return route.fulfill({ json: {
           tipo: 'Aporte_Certificado', monto: datos.monto, comision: 0, total: datos.monto, requiereAutorizacion,
           activaCuenta: certificados.estado === 'PendienteDeposito', ...(politica && { denominacionesConSerie: politica }),
@@ -62,9 +73,11 @@ async function simularCaja(
         consultas += 1
         return route.fulfill({ json: { idSolicitud: 7, comentario: null, ...(consultas === 1 ? { estado: 'Pendiente' } : solicitud) } })
       case '/caja/jornadas/55/aportes':
-      case '/caja/jornadas/55/retiros':
+      case '/caja/jornadas/55/retiros': {
         envios.push({ ruta: recurso, cuerpo: request.postDataJSON() })
-        return route.fulfill(responder(envios.length, request.postDataJSON()))
+        const rechazo = recurso.endsWith('/aportes') ? rechazoDepositante(request.postDataJSON(), reglas) : null
+        return route.fulfill(rechazo ?? responder(envios.length, request.postDataJSON()))
+      }
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
@@ -325,4 +338,81 @@ test('con el aporte deshabilitado, la prevalidación lo dice sin texto técnico'
   await expect(page.getByText('Los aportes y redenciones en ventanilla no están habilitados por ahora.')).toBeVisible()
   await expect(page.getByText('La funcion no esta disponible.')).toHaveCount(0)
   expect(envios).toHaveLength(0)
+})
+
+/* E7-03 en el aporte · Quien entrega el efectivo y la declaración de origen de fondos */
+
+const resumenAporte = (page: Page) => page.getByRole('region', { name: /aporte$/ })
+
+test('aporte que alcanza el umbral de origen de fondos: exige la declaración y la conserva con series, aprobación y reintento', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(
+    page, sinTope, (envio, cuerpo) => envio === 1 ? aceptada : comprobanteEnElActo(cuerpo, 200),
+    { politica: [12], requiereAutorizacion: true, reglas: { umbralOrigenFondos: 100 } },
+  )
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del aporte').fill('100')
+  await page.locator('#cantidad-d12').fill('1')
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  await expect(page.getByText('El monto exige una declaración de origen de fondos.')).toBeVisible()
+  await expect(page.getByLabel('Declaración de origen de fondos')).toBeFocused()
+  await page.getByLabel('Declaración de origen de fondos').fill('Ahorro de salarios')
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+
+  await expect(resumenAporte(page).getByText('Declaración de origen de fondos')).toBeVisible()
+  await expect(resumenAporte(page).getByText('Ahorro de salarios')).toBeVisible()
+  await expect(page.getByText('El monto requiere aprobación de un supervisor.')).toBeVisible()
+  await series(page, /1 serie$/).fill('ad01')
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Solicitud #7 · Pendiente')).toBeVisible()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByRole('button', { name: 'Consultar aprobación' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+
+  // La prevalidación lleva la declaración pero no las series; el envío y su repetición, las dos y sin cambios
+  expect(prevalidaciones.at(-1)).toMatchObject({ tipo: 'Aporte_Certificado', declaracionOrigenFondos: 'Ahorro de salarios' })
+  expect(prevalidaciones.at(-1)).not.toHaveProperty('piezas')
+  expect(envios).toHaveLength(2)
+  expect(envios[1].cuerpo).toEqual(envios[0].cuerpo)
+  expect(envios[0].cuerpo).toMatchObject({
+    declaracionOrigenFondos: 'Ahorro de salarios',
+    depositante: { rol: 'Titular', idCliente: 8 },
+    piezas: [{ idDenominacion: 12, cantidadDeclarada: 1, series: ['AD01'] }],
+  })
+})
+
+test('aporte de un autorizado vigente con su documento', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, (_envio, cuerpo) => comprobanteEnElActo(cuerpo), { conAutorizados: true })
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del aporte').fill('100')
+  await page.locator('#cantidad-d12').fill('1')
+  await page.getByLabel('Quién entrega el efectivo').selectOption('31')
+  await page.getByLabel('Documento revisado').selectOption('CED')
+  await page.getByLabel('Número de documento').fill('AUT0000031')
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  await expect(resumenAporte(page).getByText('Autorizada QA')).toBeVisible()
+  await expect(resumenAporte(page).getByText('Autorizado · Documento revisado')).toBeVisible()
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+  expect(envios[0].cuerpo.depositante).toEqual({ rol: 'Autorizado', idCliente: 31, tipoDocumento: 'CED', numeroDocumento: 'AUT0000031' })
+  expect(envios[0].cuerpo).not.toHaveProperty('declaracionOrigenFondos')
+})
+
+test('aporte aprobado sin llegar al umbral que luego exige la declaración: Fallida explica qué falta', async ({ page }) => {
+  const { envios } = await simularCaja(
+    page, sinTope, () => aceptada,
+    { requiereAutorizacion: true, solicitud: { estado: 'Fallida', codigoError: 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' } },
+  )
+  // Requiere aprobación sin exigir la declaración: los umbrales son independientes
+  await revisarAporte(page, '100', { 12: 1 })
+  await expect(page.getByText('El monto requiere aprobación de un supervisor.')).toBeVisible()
+  await confirmarAporte(page).click()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByRole('button', { name: 'Consultar aprobación' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByText('Solicitud #7 · Fallida')).toBeVisible()
+  await expect(page.getByText('Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos. El aporte no se registró: haz uno nuevo e incluye la declaración.')).toBeVisible()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  expect(envios).toHaveLength(1)
+  expect(envios[0].cuerpo).not.toHaveProperty('declaracionOrigenFondos')
 })

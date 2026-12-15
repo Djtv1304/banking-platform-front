@@ -17,7 +17,7 @@ export const RETIRO_VACIO: z.input<typeof formulario> = {
   monto: '', cantidades: {}, idPresentante: '', tipoDocumento: '', numeroDocumento: '',
 }
 
-/** Quien puede retirar: el titular y los autorizados vigentes de la cuenta (E6-01) */
+/** El titular o un autorizado vigente de la cuenta (E6-01): quien retira, transfiere o entrega el efectivo */
 export interface Presentante {
   idCliente: number
   nombre: string

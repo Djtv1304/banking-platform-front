@@ -41,3 +41,38 @@ export async function buscarCuenta(page: Page, operacion: 'depósito' | 'retiro'
   await page.getByRole('button', { name: 'Buscar cuenta' }).click()
   await expect(page.getByText(cuentaQa.nombreTitular).first()).toBeVisible()
 }
+
+/** E6-01 · Autorizados de la cuenta QA según su consulta; el backend puede haber revocado alguno después */
+export const autorizadosQa = [
+  { idCuentaAutorizado: 41, idClienteAutorizado: 31, nombreAutorizado: 'Autorizada QA', rol: 'Firmante', fechaInicio: '2026-01-01', fechaFin: null, vigente: true },
+  { idCuentaAutorizado: 42, idClienteAutorizado: 32, nombreAutorizado: 'Revocado QA', rol: 'Firmante', fechaInicio: '2026-01-01', fechaFin: null, vigente: true },
+]
+/** Documento registrado de cada cliente de la cuenta QA */
+export const documentosQa: Record<number, string> = { 8: 'TIT0000008', 31: 'AUT0000031', 32: 'AUT0000032' }
+
+export interface ReglasDepositante {
+  /**
+   * CAJ_MONTO_ORIGEN_FONDOS simulado. Es independiente del umbral de segunda persona, que la prueba decide
+   * con `requiereAutorizacion`: uno puede exigirse sin el otro.
+   */
+  umbralOrigenFondos: number
+  /** Autorizados que el backend considera vigentes al validar */
+  vigentes?: readonly number[]
+}
+
+type Depositante = { rol: 'Titular' | 'Autorizado'; idCliente: number; numeroDocumento?: string } | { rol: 'Tercero' }
+
+/** Lo que valida persona_ventanilla.depositante al prevalidar y al registrar; null si no hay rechazo */
+export function rechazoDepositante(datos: Record<string, unknown>, { umbralOrigenFondos, vigentes = [31] }: ReglasDepositante) {
+  const persona = datos.depositante as Depositante | undefined
+  const rechazo = (code: string) => ({ status: 422, json: { code, detail: `Rechazo simulado ${code}.` } })
+  if (Number(datos.monto) >= umbralOrigenFondos) {
+    if (!persona) return rechazo('DEPOSITANTE_REQUERIDO')
+    if (!datos.declaracionOrigenFondos) return rechazo('DECLARACION_ORIGEN_FONDOS_REQUERIDA')
+  }
+  if (persona?.rol === 'Autorizado' && !vigentes.includes(persona.idCliente)) return rechazo('PERSONA_NO_AUTORIZADA')
+  if (persona && persona.rol !== 'Tercero' && persona.numeroDocumento !== undefined && persona.numeroDocumento !== documentosQa[persona.idCliente]) {
+    return rechazo('DOCUMENTO_NO_COINCIDE')
+  }
+  return null
+}

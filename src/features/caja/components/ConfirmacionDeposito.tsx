@@ -17,6 +17,8 @@ interface Props {
   idJornada: number
   cuenta: Cuenta
   deposito: Deposito
+  /** Nombre de quien entrega el efectivo: titular, autorizado o tercero */
+  quien: string
   /** Prevalidación del depósito o del aporte (E7-10): comisión, autorización, activación y series */
   previsto: PrevalidacionDeposito
   alEditar: () => void
@@ -25,7 +27,7 @@ interface Props {
   alCompletar: (comprobante: ComprobanteDeposito, enviado: Deposito) => void
 }
 
-export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, alEditar, alNuevo, alCompletar }: Props) {
+export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previsto, alEditar, alNuevo, alCompletar }: Props) {
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
   const aporte = esDeCertificados(cuenta)
@@ -44,9 +46,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
   const rechazadas = seriesRechazadas(envio.envio.error, enviado.piezas)
   const editable = !envio.solicitud && !envio.envioIncierto && (envio.envio.isIdle || (envio.envio.isError && rechazadas.size > 0))
   const fallida = mensajeSolicitudFallida(envio.solicitud, operacion)
-  const nombreDepositante = deposito.depositante.rol === 'Tercero'
-    ? deposito.depositante.nombre
-    : cuenta.nombreTitular || 'Titular de la cuenta'
+  const { depositante, declaracionOrigenFondos } = deposito
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-confirmacion">
@@ -61,7 +61,11 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">{aporte ? 'Quién entrega el efectivo' : 'Depositante'}</dt>
-          <dd className="font-semibold text-heading">{nombreDepositante}</dd>
+          <dd className="font-semibold text-heading">{quien}</dd>
+          <dd className="text-sm text-muted-foreground">
+            {depositante.rol}
+            {depositante.tipoDocumento ? ' · Documento revisado' : ' · Sin documento revisado'}
+          </dd>
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Monto del {operacion}</dt>
@@ -71,6 +75,12 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
           <div>
             <dt className="text-sm text-muted-foreground">Comisión</dt>
             <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.comision)}</dd>
+          </div>
+        )}
+        {declaracionOrigenFondos && (
+          <div className="sm:col-span-2">
+            <dt className="text-sm text-muted-foreground">Declaración de origen de fondos</dt>
+            <dd className="whitespace-pre-wrap break-words text-heading">{declaracionOrigenFondos}</dd>
           </div>
         )}
       </dl>

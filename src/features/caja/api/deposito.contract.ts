@@ -2,9 +2,20 @@ import { z } from 'zod'
 
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
 
-type Depositante =
-  | { rol: 'Titular'; idCliente: number }
-  | { rol: 'Tercero'; tipoDocumento: string; numeroDocumento: string; nombre: string }
+/** Documento que el cajero revisó; con el del titular o el autorizado el comprobante impreso muestra el saldo (E7-07) */
+interface DocumentoRevisado {
+  tipoDocumento: string
+  numeroDocumento: string
+}
+
+/**
+ * E7-03 · Quien entrega el efectivo. El titular y el autorizado vigente (E6-01) van por su cliente; el documento
+ * es opcional para el titular y obligatorio para el autorizado. El tercero va con su nombre y documento.
+ */
+export type Depositante =
+  | ({ rol: 'Titular'; idCliente: number } & Partial<DocumentoRevisado>)
+  | ({ rol: 'Autorizado'; idCliente: number } & DocumentoRevisado)
+  | ({ rol: 'Tercero'; nombre: string } & DocumentoRevisado)
 
 export interface DatosDeposito {
   idCuenta: number

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { errorMontoAporte, esDeCertificados, impedimentoAporte, limitesAporte } from '@/features/caja/lib/certificados'
-import { DEPOSITO_VACIO, formularioDepositoSchema } from '@/features/caja/lib/deposito'
+import { depositoInicial, formularioDepositoSchema } from '@/features/caja/lib/deposito'
 
 const primerAporte = { estado: 'PendienteDeposito' as const, minimoPrimerAporte: 20, montoAdicionalPermitido: 80.1, redencionPorPagar: null }
 const activa = { ...primerAporte, estado: 'ACTIVA' as const }
@@ -38,17 +38,18 @@ describe('límites del aporte a certificados', () => {
 
 describe('formulario del aporte', () => {
   const valores = new Map([[1, 20], [2, 50]])
-  const campos = { ...DEPOSITO_VACIO, monto: '100', cantidades: { d2: '2' } }
   const cuenta = { idCuenta: 5, idCliente: 9 }
+  const campos = { ...depositoInicial(cuenta), monto: '100', cantidades: { d2: '2' } }
+  const titular = [{ idCliente: 9, nombre: 'Titular QA' }]
 
   it('aplica el tope solo al aporte', () => {
-    const aporte = formularioDepositoSchema(cuenta, valores, limitesAporte(activa)).safeParse(campos)
+    const aporte = formularioDepositoSchema(cuenta, titular, valores, limitesAporte(activa)).safeParse(campos)
     expect(aporte.error?.issues).toEqual([expect.objectContaining({ path: ['monto'], message: expect.stringMatching(/supera el tope/) })])
-    expect(formularioDepositoSchema(cuenta, valores).safeParse(campos).success).toBe(true)
+    expect(formularioDepositoSchema(cuenta, titular, valores).safeParse(campos).success).toBe(true)
   })
 
   it('arma el mismo cuerpo del depósito', () => {
-    const datos = formularioDepositoSchema(cuenta, valores, limitesAporte(primerAporte)).parse({ ...campos, monto: '20', cantidades: { d1: '1' } })
+    const datos = formularioDepositoSchema(cuenta, titular, valores, limitesAporte(primerAporte)).parse({ ...campos, monto: '20', cantidades: { d1: '1' } })
     expect(datos).toEqual({ idCuenta: 5, monto: 20, desglose: [{ idDenominacion: 1, cantidad: 1 }], depositante: { rol: 'Titular', idCliente: 9 } })
   })
 })
