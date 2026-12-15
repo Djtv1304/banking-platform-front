@@ -7,6 +7,7 @@ import { Tabs } from 'radix-ui'
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
 import { Button, ErrorApi } from '@/shared/ui'
+import { PestanaHistorial } from '@/features/auditoria'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { agregarAutorizado, anularApertura, consultarEventosCuenta, finalizarAutorizado, type RolAutorizado } from '@/features/cuenta/api/apertura.api'
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
@@ -212,6 +213,8 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
           </>
         )}
       </Tabs.Root>
+      {/* Fuera de las pestañas: el servidor ya acota la bitácora por agencia y ADMIN las ve todas */}
+      <PestanaHistorial key={cuenta.idCuenta} tipo="Cuentas.Cuenta" id={cuenta.idCuenta} />
     </>
   )
 }
