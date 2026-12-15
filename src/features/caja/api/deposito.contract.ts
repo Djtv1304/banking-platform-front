@@ -16,7 +16,12 @@ export interface DatosDeposito {
 
 export interface Deposito extends DatosDeposito {
   registroUnico: string
+  /** CAJ-10 · Series de los billetes que las exigen, en el mismo envío. Nunca en la prevalidación */
+  piezas?: SeriesDeposito[]
 }
+
+/** Tope del backend de billetes con serie por denominación (LIMITE_SERIES_SUPERADO) */
+export const MAXIMO_SERIES = 1_000
 
 export interface SeriesDeposito {
   idDenominacion: number
@@ -24,8 +29,11 @@ export interface SeriesDeposito {
   series: string[]
 }
 
+/** Ingresos de efectivo que se prevalidan con el mismo cuerpo: depósito (E7-03) y aporte a certificados (E7-10) */
+export type TipoIngreso = 'Deposito' | 'Aporte_Certificado'
+
 export const prevalidacionDepositoSchema = z.object({
-  tipo: z.literal('Deposito'),
+  tipo: z.enum(['Deposito', 'Aporte_Certificado']),
   monto: z.number().positive(),
   comision: z.number().nonnegative(),
   total: z.number().positive(),
@@ -33,6 +41,9 @@ export const prevalidacionDepositoSchema = z.object({
   activaCuenta: z.boolean(),
   denominacionesConSerie: z.array(z.number().int().positive()).nullish(),
 })
+
+/** Monto que la ventanilla debe devolver a la bóveda por pasar su límite de efectivo */
+export const excedenteLimiteEfectivoSchema = z.number().positive().nullish()
 
 export const comprobanteDepositoSchema = z.object({
   idTransaccion: z.number().int().positive(),
@@ -42,13 +53,25 @@ export const comprobanteDepositoSchema = z.object({
   comision: z.number().nonnegative().nullish(),
   fechaHoraSistema: z.string().nullish(),
   denominacionesConSerie: z.array(z.number().int().positive()).nullish(),
-  excedenteLimiteEfectivo: z.number().positive().nullish(),
+  excedenteLimiteEfectivo: excedenteLimiteEfectivoSchema,
+  /** CAJ-10 · Series registradas en el mismo acto, por denominación */
+  seriesRegistradas: z.array(z.object({
+    idDenominacion: z.number().int().positive(),
+    cantidad: z.number().int().positive(),
+  })).nullish(),
+  /**
+   * CAJ-10 · Denominaciones de `denominacionesConSerie` sin series registradas: vacía en toda operación registrada
+   * en el acto. Ausente con `denominacionesConSerie` es un comprobante anterior, que usa el registro posterior.
+   */
+  seriesPendientes: z.array(z.number().int().positive()).nullish(),
 })
 
 export const solicitudMonetariaSchema = z.object({
   idSolicitud: z.number().int().positive(),
   estado: z.enum(['Pendiente', 'Aprobada', 'Ejecutada', 'Rechazada', 'Cancelada', 'Fallida']),
   comentario: z.string().nullish(),
+  /** Por qué quedó Fallida, p. ej. SERIES_EFECTIVO_NO_COINCIDEN si cambió la política de series */
+  codigoError: z.string().nullish(),
 })
 
 export type ComprobanteDeposito = z.infer<typeof comprobanteDepositoSchema>

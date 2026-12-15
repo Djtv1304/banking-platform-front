@@ -11,3 +11,9 @@ export { CajasFisicasPage, DetalleCajaFisicaPage } from '@/features/caja/pages/C
 export { JornadasCajaPage } from '@/features/caja/pages/JornadasCajaPage'
 export { TransferenciaPage } from '@/features/caja/pages/TransferenciaPage'
 export { CAJA_ROLES } from '@/features/caja/lib/acceso'
+// CAJ-10 · Series de billetes y excedente de efectivo en los ingresos que reutilizan el depósito (E9-09)
+export { SeccionSeries } from '@/features/caja/components/CampoSeriesBilletes'
+export { AvisoExcedente } from '@/features/caja/components/AvisoExcedente'
+export { revisarSeries } from '@/features/caja/lib/deposito'
+export { excedenteLimiteEfectivoSchema } from '@/features/caja/api/deposito.contract'
+export { mensajeErrorSeries, seriesRechazadas } from '@/features/caja/api/caja.api'

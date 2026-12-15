@@ -57,7 +57,7 @@ for (const modalidad of ['ReducirCuota', 'ReducirPlazo'] as const) {
   })
 }
 
-for (const { cuota, conSeries, configuracion = false, depositoApagado = false } of [
+for (const { cuota, conSeries, configuracion = false, depositoApagado = false, excedente = false, rechazoSeries = false, requiereAutorizacion = false } of [
   { cuota: false, conSeries: false },
   { cuota: false, conSeries: true },
   { cuota: true, conSeries: false },
@@ -67,7 +67,13 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
   { cuota: false, conSeries: false, configuracion: true },
   // El cobro en efectivo depende de FUNCION_CAJA_DEPOSITO: apagada, la prevalidación responde 404
   { cuota: true, conSeries: false, depositoApagado: true },
-]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo${conSeries ? ' con series' : ''}${configuracion ? ' y trata CONFIGURACION_INCOMPLETA como definitivo' : ''}${depositoApagado ? ' con el depósito deshabilitado' : ''}`, async ({ page }) => {
+  // CAJ-10 · El cobro que deja la ventanilla sobre su límite avisa la devolución a bóveda, como el depósito
+  { cuota: false, conSeries: true, excedente: true },
+  // CAJ-10 · Si la política cambió desde la prevalidación, el rechazo se explica sin el texto técnico
+  { cuota: true, conSeries: true, rechazoSeries: true },
+  { cuota: true, conSeries: true, requiereAutorizacion: true },
+  { cuota: false, conSeries: false, requiereAutorizacion: true },
+]) test(`reutiliza el desglose de caja para ${cuota ? 'cobrar cuota' : 'cancelar'} en efectivo${conSeries ? ' con series' : ''}${configuracion ? ' y trata CONFIGURACION_INCOMPLETA como definitivo' : ''}${depositoApagado ? ' con el depósito deshabilitado' : ''}${excedente ? ' y avisa el excedente de efectivo' : ''}${rechazoSeries ? ' y explica el rechazo de series' : ''}${requiereAutorizacion ? ' y espera una revisión monetaria' : ''}`, async ({ page }) => {
   const monto = conSeries ? '211.00' : '100.00'
   const valor = conSeries ? 100 : 10
   const cantidad = conSeries ? 2 : 10
@@ -108,7 +114,7 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
       case '/api/v1/caja/jornadas/55/operaciones/prevalidacion':
         if (depositoApagado) return route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE', detail: 'La funcion no esta disponible.' } })
         return route.fulfill({ json: {
-          tipo: 'Deposito', monto: Number(monto), total: Number(monto), comision: 0, requiereAutorizacion: false,
+          tipo: 'Deposito', monto: Number(monto), total: Number(monto), comision: 0, requiereAutorizacion,
           activaCuenta: false, ...(conSeries && { denominacionesConSerie: [2, 7] }),
         } })
       case '/api/v1/creditos/7/certificado-cancelacion':
@@ -125,12 +131,16 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
           ] }),
         })
         claves.push(route.request().headers()['idempotency-key'])
+        if (rechazoSeries) {
+          return route.fulfill({ status: 409, json: { code: 'SERIES_EFECTIVO_NO_COINCIDEN', detail: 'Indique una serie distinta por cada billete que la requiera en el desglose.' } })
+        }
         if (configuracion) {
           return route.fulfill({ status: 503, json: { code: 'CONFIGURACION_INCOMPLETA', detail: 'Falta configurar el tipo de transacción.' } })
         }
         if (conSeries && claves.length === 1) return route.abort()
         return route.fulfill({ status: 201, json: {
           idDepositoEfectivo: 30, idTransaccion: 31, numeroComprobante: 'CAN-EFE', creditoCancelado,
+          ...(excedente && { excedenteLimiteEfectivo: 1500 }),
         } })
       default:
         return route.fulfill({ status: 404 })
@@ -165,6 +175,15 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
     return
   }
   const confirmar = page.getByRole('button', { name: cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo' })
+  if (requiereAutorizacion) {
+    await expect(page.getByRole('alert')).toContainText('El depósito requiere revisión por comisión o autorización monetaria.')
+    await expect(confirmar).toBeDisabled()
+    await expect(page.getByRole('textbox', { name: /serie/ })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Revisar efectivo' })).toBeEnabled()
+    await expect(page.getByText('Comprobante CAN-EFE.')).toHaveCount(0)
+    expect(claves).toHaveLength(0)
+    return
+  }
   const series = page.getByRole('textbox', { name: /2 series$/ })
   if (conSeries) {
     const otraDenominacion = page.getByRole('textbox', { name: /1 serie$/ })
@@ -180,6 +199,17 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
     await otraDenominacion.fill('qa03')
   }
   await confirmar.click()
+  if (rechazoSeries) {
+    await expect(page.getByRole('alert')).toHaveText(
+      'Registra una serie distinta por cada billete que la requiere; la operación no se registró. Pulsa «Revisar efectivo» para revisarla de nuevo.',
+    )
+    await expect(page.getByText(/Indique una serie distinta/)).toHaveCount(0)
+    await expect(page.getByText(/Reintenta el mismo envío/)).toHaveCount(0)
+    await expect(page.getByRole('status')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Revisar efectivo' })).toBeEnabled()
+    expect(claves).toHaveLength(1)
+    return
+  }
   if (configuracion) {
     // Muestra el rechazo, no la recuperación de un envío incierto, y devuelve el control al cajero
     await expect(page.getByRole('alert')).toHaveText('Falta configurar el tipo de transacción.')
@@ -199,7 +229,10 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false } 
     await expect(page.getByRole('button', { name: 'Revisar efectivo' })).toBeDisabled()
     await confirmar.click()
   }
-  await expect(page.getByRole('status')).toContainText('CAN-EFE')
+  await expect(page.getByRole('status').filter({ hasText: 'CAN-EFE' })).toBeVisible()
+  const avisoExcedente = page.getByText(/de excedente a la bóveda/)
+  if (excedente) await expect(avisoExcedente).toHaveText(/^Devuelve \$\s?1\.500,00 de excedente a la bóveda\.$/)
+  else await expect(avisoExcedente).toHaveCount(0)
   await expect(page.getByLabel(/^Identificador de cr/)).toBeEnabled()
   const certificado = page.getByRole('button', { name: 'Descargar certificado de cancelación' })
   if (creditoCancelado) {

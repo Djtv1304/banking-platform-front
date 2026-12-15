@@ -2,12 +2,13 @@ import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import { etiquetaValor } from '@/features/boveda'
-import { mensajeErrorCaja, registrarSeriesDeposito } from '@/features/caja/api/caja.api'
+import { mensajeErrorDeposito, registrarSeriesDeposito } from '@/features/caja/api/caja.api'
+import { AvisoExcedente } from '@/features/caja/components/AvisoExcedente'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { CampoSeriesBilletes } from '@/features/caja/components/CampoSeriesBilletes'
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
-import type { ComprobanteDeposito, DatosDeposito } from '@/features/caja/api/deposito.contract'
-import { leerSeries, MAXIMO_SERIES } from '@/features/caja/lib/deposito'
+import { MAXIMO_SERIES, type ComprobanteDeposito, type Deposito } from '@/features/caja/api/deposito.contract'
+import { leerSeries, seriesPorRegistrar } from '@/features/caja/lib/deposito'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 import { useDenominaciones } from '@/features/catalogos'
 import { Aviso, Button } from '@/shared/ui'
@@ -63,7 +64,7 @@ function RegistroSeries({
       />
       {guardar.isError && (
         <Aviso tono="error">
-          {mensajeErrorCaja(guardar.error, 'registrar las series', `No pudimos confirmar las series. El ${operacion} ya quedó registrado.`)}
+          {mensajeErrorDeposito(guardar.error, 'registrar las series', `No pudimos confirmar las series. El ${operacion} ya quedó registrado.`)}
         </Aviso>
       )}
       {!superaLimite && <Button type="submit" variant="outline" className="w-fit" disabled={guardar.isPending}>
@@ -78,7 +79,7 @@ export function ResultadoDeposito({
 }: {
   comprobante: ComprobanteDeposito
   numeroCuenta: string
-  datos: DatosDeposito
+  datos: Deposito
   /** Aporte a certificados (E7-10) */
   aporte?: boolean
   alNuevo: () => void
@@ -88,7 +89,7 @@ export function ResultadoDeposito({
   const operacion = aporte ? 'aporte' : 'depósito'
   const { data: catalogo } = useDenominaciones()
   const [guardadas, setGuardadas] = useState<ReadonlySet<number>>(new Set())
-  const requeridas = datos.desglose.filter(({ idDenominacion }) => comprobante.denominacionesConSerie?.includes(idDenominacion))
+  const requeridas = seriesPorRegistrar(comprobante, datos)
   const pendientes = requeridas.some(({ idDenominacion }) => !guardadas.has(idDenominacion))
 
   return (
@@ -114,8 +115,15 @@ export function ResultadoDeposito({
           </div>
         )}
       </dl>
-      {comprobante.excedenteLimiteEfectivo && (
-        <Aviso>Devuelve {formatearMonto(comprobante.excedenteLimiteEfectivo)} de excedente a la bóveda.</Aviso>
+      <AvisoExcedente monto={comprobante.excedenteLimiteEfectivo} />
+      {!!comprobante.seriesRegistradas?.length && (
+        <p className="text-sm text-muted-foreground">
+          Series registradas: {comprobante.seriesRegistradas.map(({ idDenominacion, cantidad }) => {
+            const valor = catalogo?.find((denominacion) => denominacion.idDenominacion === idDenominacion)?.valor
+            const etiqueta = valor === undefined ? `Denominación ${idDenominacion}` : etiquetaValor(valor)
+            return `${etiqueta} · ${cantidad}`
+          }).join(', ')}.
+        </p>
       )}
       {requeridas.length > 0 && (
         <section className="grid gap-4 border-t border-border pt-5" aria-labelledby="deposito-series">

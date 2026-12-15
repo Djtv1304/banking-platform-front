@@ -3,7 +3,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 
 import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
-import { mensajeErrorDeposito, prevalidarDeposito } from '@/features/caja/api/caja.api'
+import { mensajeErrorAporte, mensajeErrorDeposito, prevalidarDeposito } from '@/features/caja/api/caja.api'
 import type { DatosDeposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import type { LimitesAporte } from '@/features/caja/lib/certificados'
 import { DEPOSITO_VACIO, formularioDepositoSchema } from '@/features/caja/lib/deposito'
@@ -13,11 +13,13 @@ import type { Cuenta } from '@/features/cuenta'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Input, MontoInput, Textarea } from '@/shared/ui'
 
-type Props = { idJornada: number; cuenta: Cuenta } & (
-  | { aporte?: undefined; alRevisar: (datos: DatosDeposito, prevalidacion: PrevalidacionDeposito) => void }
-  /** E7-10 · El aporte a certificados no tiene prevalidación: pasa directo a confirmar */
-  | { aporte: LimitesAporte; alRevisar: (datos: DatosDeposito) => void }
-)
+interface Props {
+  idJornada: number
+  cuenta: Cuenta
+  /** E7-10 · Límites del aporte a certificados; se prevalida como `Aporte_Certificado` */
+  aporte?: LimitesAporte
+  alRevisar: (datos: DatosDeposito, prevalidacion: PrevalidacionDeposito) => void
+}
 
 export function FormularioDeposito(props: Props) {
   const { idJornada, cuenta } = props
@@ -31,11 +33,10 @@ export function FormularioDeposito(props: Props) {
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
   const total = totalDesglose(armarDesglose(cantidades), valores)
   const revisar = useMutation({
-    mutationFn: (datos: DatosDeposito) => prevalidarDeposito(idJornada, datos),
+    mutationFn: (datos: DatosDeposito) => prevalidarDeposito(idJornada, datos, props.aporte ? 'Aporte_Certificado' : 'Deposito'),
   })
   const errorRevision = revisar.isError ? toApiError(revisar.error) : null
   const enviar = handleSubmit((datos) => {
-    if (props.aporte) return props.alRevisar(datos)
     revisar.mutate(datos, {
       onSuccess: (previsto) => props.alRevisar(datos, previsto),
       onError: (error) => {
@@ -105,7 +106,7 @@ export function FormularioDeposito(props: Props) {
         </div>
       </fieldset>
       {errorRevision && errorRevision.code !== 'DECLARACION_ORIGEN_FONDOS_REQUERIDA' && (
-        <Aviso tono="error">{mensajeErrorDeposito(errorRevision, 'prevalidar el depósito')}</Aviso>
+        <Aviso tono="error">{(props.aporte ? mensajeErrorAporte : mensajeErrorDeposito)(errorRevision, `prevalidar el ${operacion}`)}</Aviso>
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>

@@ -1,12 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { operacionSinConfirmar } from '@/features/caja/api/caja.api'
-import { CampoSeriesBilletes } from '@/features/caja/components/CampoSeriesBilletes'
 import { FormularioDeposito } from '@/features/caja/components/FormularioDeposito'
 import type { DatosDeposito, PrevalidacionDeposito, SeriesDeposito } from '@/features/caja/api/deposito.contract'
 import { CAJA_KEY, useJornadaActual } from '@/features/caja/hooks/useCaja'
-import { leerSeries, MAXIMO_SERIES } from '@/features/caja/lib/deposito'
-import { useDenominaciones } from '@/features/catalogos'
+import {
+  AvisoExcedente, excedenteLimiteEfectivoSchema, mensajeErrorSeries, revisarSeries, SeccionSeries, seriesRechazadas,
+} from '@/features/caja'
 import { useCuenta } from '@/features/cuenta'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
@@ -22,6 +22,8 @@ interface ReciboEfectivo {
   idTransaccion: number
   numeroComprobante: string
   creditoCancelado: boolean
+  /** El cobro dejó la ventanilla sobre su límite de efectivo (CAJ-10, P1) */
+  excedenteLimiteEfectivo?: number | null
 }
 
 export function CancelacionEfectivo({
@@ -38,7 +40,6 @@ export function CancelacionEfectivo({
   const cache = useQueryClient()
   const jornada = useJornadaActual(true)
   const cuentaDestino = useCuenta(Number(cuenta))
-  const { data: catalogo } = useDenominaciones()
   const cancelacion = useMutation({
     mutationFn: async ({ idJornada, datos, piezas }: { idJornada: number; datos: Revision; piezas: SeriesDeposito[] }) => {
       const { deposito, clave } = datos
@@ -73,6 +74,7 @@ export function CancelacionEfectivo({
       {' '}Comprobante {cancelacion.data.numeroComprobante}.
       Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
     </p>
+    <AvisoExcedente monto={excedenteLimiteEfectivoSchema.catch(null).parse(cancelacion.data.excedenteLimiteEfectivo)} />
     {cancelacion.data.creditoCancelado && <Button type="button" className="w-fit"
       disabled={descargandoCertificado} onClick={alDescargarCertificado}>
       Descargar certificado de cancelación
@@ -95,45 +97,25 @@ export function CancelacionEfectivo({
     setRevision({ deposito, previsto, clave: crypto.randomUUID().replaceAll('-', '').slice(0, 24) })
   }} />
 
-  const requeridas = revision.deposito.desglose
-    .filter(({ idDenominacion }) => revision.previsto.denominacionesConSerie?.includes(idDenominacion))
-    .map((pieza) => {
-      const texto = seriesPorDenominacion[pieza.idDenominacion] ?? ''
-      const series = pieza.cantidad <= MAXIMO_SERIES
-        ? leerSeries(texto, pieza.cantidad)?.map(serie => serie.toUpperCase()) : undefined
-      return { pieza, texto, series: series && new Set(series).size === pieza.cantidad ? series : null }
-    })
-  const piezas = requeridas.flatMap(({ pieza, series }) => series
-    ? [{ idDenominacion: pieza.idDenominacion, cantidadDeclarada: pieza.cantidad, series }]
-    : [])
-  const faltanSeries = piezas.length !== requeridas.length
-  const seriesRegistradas = piezas.flatMap(pieza => pieza.series)
-  const seriesRepetidas = new Set(seriesRegistradas).size !== seriesRegistradas.length
+  const series = revisarSeries(revision.deposito.desglose, revision.previsto.denominacionesConSerie, seriesPorDenominacion)
+  const { piezas } = series
   const bloqueado = cancelacion.isPending || envioIncierto
 
   return <div className="grid gap-2">
     <p>Efectivo recibido USD {revision.deposito.monto}. {cuota ? 'Pago' : 'Liquidación'} USD {monto}.</p>
     {errorRevision && <p role="alert">{errorRevision}</p>}
-    {!errorRevision && requeridas.length > 0 && <fieldset className="grid gap-3 rounded-lg border p-4">
-      <legend className="font-semibold">Series de billetes</legend>
-      <p id="pago-efectivo-series-ayuda" className="text-sm text-muted-foreground">Separa las series con espacios o saltos de línea.</p>
-      {requeridas.map(({ pieza, texto, series }) => <CampoSeriesBilletes
-        key={pieza.idDenominacion}
-        id={`pago-efectivo-series-${pieza.idDenominacion}`}
-        pieza={pieza}
-        valor={catalogo?.find(({ idDenominacion }) => idDenominacion === pieza.idDenominacion)?.valor}
-        texto={texto}
-        error={texto.trim().length > 0 && series === null}
-        ayuda="pago-efectivo-series-ayuda"
-        deshabilitado={bloqueado}
-        alCambiar={(entrada) => setSeriesPorDenominacion((actuales) => ({ ...actuales, [pieza.idDenominacion]: entrada }))}
-      />)}
-      {seriesRepetidas && <p role="alert">Una misma serie no puede aparecer en distintas denominaciones.</p>}
-    </fieldset>}
+    {!errorRevision && <SeccionSeries
+      id="pago-efectivo-series"
+      revision={series}
+      deshabilitado={bloqueado}
+      marcadas={seriesRechazadas(cancelacion.error, cancelacion.variables?.piezas)}
+      alCambiar={(idDenominacion, texto) => setSeriesPorDenominacion((actuales) => ({ ...actuales, [idDenominacion]: texto }))}
+    />}
     {cancelacion.isError && <p role="alert">{envioIncierto
       ? 'No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.'
-      : toApiError(cancelacion.error).message}</p>}
-    <Button type="button" disabled={cancelacion.isPending || !!errorRevision || faltanSeries || seriesRepetidas}
+      : mensajeErrorSeries(cancelacion.error, cancelacion.variables?.piezas, 'Pulsa «Revisar efectivo» para revisarla de nuevo.')
+        ?? toApiError(cancelacion.error).message}</p>}
+    <Button type="button" disabled={cancelacion.isPending || !!errorRevision || !series.completas || series.repetidas}
       onClick={() => {
         alBloquearOperacion(true)
         cancelacion.mutate({ idJornada, datos: revision, piezas })

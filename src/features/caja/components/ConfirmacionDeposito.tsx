@@ -1,10 +1,14 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
-import { mensajeErrorAporte, mensajeErrorDeposito, registrarAporte, registrarDeposito } from '@/features/caja/api/caja.api'
+import {
+  mensajeErrorAporte, mensajeErrorDeposito, mensajeSolicitudFallida, registrarAporte, registrarDeposito, seriesRechazadas,
+} from '@/features/caja/api/caja.api'
 import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
+import { SeccionSeries } from '@/features/caja/components/CampoSeriesBilletes'
 import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { esDeCertificados } from '@/features/caja/lib/certificados'
+import { revisarSeries } from '@/features/caja/lib/deposito'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
 import { Aviso } from '@/shared/ui'
@@ -13,11 +17,12 @@ interface Props {
   idJornada: number
   cuenta: Cuenta
   deposito: Deposito
-  /** El aporte a certificados (E7-10) no tiene prevalidación */
-  previsto?: PrevalidacionDeposito
+  /** Prevalidación del depósito o del aporte (E7-10): comisión, autorización, activación y series */
+  previsto: PrevalidacionDeposito
   alEditar: () => void
   alNuevo: () => void
-  alCompletar: (comprobante: ComprobanteDeposito) => void
+  /** Con lo enviado, series incluidas */
+  alCompletar: (comprobante: ComprobanteDeposito, enviado: Deposito) => void
 }
 
 export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, alEditar, alNuevo, alCompletar }: Props) {
@@ -26,9 +31,19 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
   const aporte = esDeCertificados(cuenta)
   const operacion = aporte ? 'aporte' : 'depósito'
   const registrar = aporte ? registrarAporte : registrarDeposito
-  const mensajeError = aporte ? mensajeErrorAporte : mensajeErrorDeposito
-  const activaCuenta = previsto?.activaCuenta ?? cuenta.estado === 'PendienteDeposito'
-  const envio = useEnvioVentanilla(() => registrar(idJornada, deposito), alCompletar)
+  const { activaCuenta } = previsto
+  const [textos, setTextos] = useState<Record<number, string>>({})
+  const series = revisarSeries(deposito.desglose, previsto.denominacionesConSerie, textos)
+  // CAJ-10: las series van en el mismo envío. Cada reintento y la consulta de la aprobación repiten este
+  // cuerpo con su registroUnico, así que las series solo se editan antes del primer envío o tras un 400
+  // que las rechaza (no queda registrado nada).
+  const enviado: Deposito = series.piezas.length > 0 ? { ...deposito, piezas: series.piezas } : deposito
+  const envio = useEnvioVentanilla(() => registrar(idJornada, enviado), (comprobante) => alCompletar(comprobante, enviado))
+  const mensajeError = (error: unknown, que: string, sinConfirmar: string) =>
+    (aporte ? mensajeErrorAporte : mensajeErrorDeposito)(error, que, sinConfirmar, enviado.piezas)
+  const rechazadas = seriesRechazadas(envio.envio.error, enviado.piezas)
+  const editable = !envio.solicitud && !envio.envioIncierto && (envio.envio.isIdle || (envio.envio.isError && rechazadas.size > 0))
+  const fallida = mensajeSolicitudFallida(envio.solicitud, operacion)
   const nombreDepositante = deposito.depositante.rol === 'Tercero'
     ? deposito.depositante.nombre
     : cuenta.nombreTitular || 'Titular de la cuenta'
@@ -50,9 +65,9 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
         </div>
         <div>
           <dt className="text-sm text-muted-foreground">Monto del {operacion}</dt>
-          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto?.total ?? deposito.monto)}</dd>
+          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.total)}</dd>
         </div>
-        {previsto && (
+        {(!aporte || previsto.comision > 0) && (
           <div>
             <dt className="text-sm text-muted-foreground">Comisión</dt>
             <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.comision)}</dd>
@@ -60,8 +75,26 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, previsto, al
         )}
       </dl>
       {activaCuenta && !envio.solicitud && <Aviso>Este {operacion} activa la cuenta.</Aviso>}
-      {previsto?.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
-      <CierreEnvio {...envio} operacion={operacion} mensajeError={mensajeError} alEditar={alEditar} alNuevo={alNuevo} />
+      {previsto.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
+      <SeccionSeries
+        id="deposito-series"
+        revision={series}
+        deshabilitado={!editable}
+        marcadas={rechazadas}
+        alCambiar={(idDenominacion, texto) => {
+          setTextos((actuales) => ({ ...actuales, [idDenominacion]: texto }))
+          if (envio.envio.isError) envio.envio.reset()
+        }}
+      />
+      {fallida && <Aviso tono="error">{fallida}</Aviso>}
+      <CierreEnvio
+        {...envio}
+        operacion={operacion}
+        mensajeError={mensajeError}
+        incompleto={!series.completas || series.repetidas}
+        alEditar={alEditar}
+        alNuevo={alNuevo}
+      />
     </section>
   )
 }

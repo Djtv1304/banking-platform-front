@@ -11,12 +11,32 @@ interface Certificados {
   redencionPorPagar: { idRedencion: number; montoAutorizado: number } | null
 }
 
-async function simularCaja(page: Page, certificados: Certificados, responder: (envio: number) => { status: number; json: unknown }) {
+interface Politica {
+  /** denominacionesConSerie de la prevalidación del aporte (CAJ-10); sin valor, ninguna */
+  politica?: number[]
+  requiereAutorizacion?: boolean
+  /** Estado de la solicitud 7 tras la primera consulta */
+  solicitud?: { estado: string; codigoError?: string }
+}
+
+async function simularCaja(
+  page: Page,
+  certificados: Certificados,
+  responder: (envio: number, cuerpo: Record<string, unknown>) => { status: number; json: unknown },
+  { politica, requiereAutorizacion = false, solicitud = { estado: 'Ejecutada' } }: Politica = {},
+) {
   const envios: { ruta: string; cuerpo: Record<string, unknown> }[] = []
-  const prevalidaciones: unknown[] = []
+  const prevalidaciones: Record<string, unknown>[] = []
+  let consultas = 0
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const recurso = new URL(request.url()).pathname.replace('/api/v1', '')
+    if (recurso === '/catalogos/denominaciones') {
+      return route.fulfill({ json: [
+        { idDenominacion: 12, tipoPieza: 'Billete', valor: 100, descripcion: 'Cien dólares' },
+        { idDenominacion: 2, tipoPieza: 'Billete', valor: 10, descripcion: 'Diez dólares' },
+      ] })
+    }
     const comun = respuestaVentanilla(recurso)
     if (comun) return route.fulfill({ json: comun })
     switch (recurso) {
@@ -28,13 +48,23 @@ async function simularCaja(page: Page, certificados: Certificados, responder: (e
         return route.fulfill({ json: [] })
       case '/caja/cuentas/501/certificados':
         return route.fulfill({ json: certificados })
-      case '/caja/jornadas/55/operaciones/prevalidacion':
-        prevalidaciones.push(request.postDataJSON())
-        return route.fulfill({ status: 422, json: { code: 'NO_SE_PREVALIDA' } })
+      case '/caja/jornadas/55/operaciones/prevalidacion': {
+        const datos = request.postDataJSON()
+        prevalidaciones.push(datos)
+        // E7-10 · Solo el aporte se prevalida; el pago de la redención no
+        if (datos.tipo !== 'Aporte_Certificado') return route.fulfill({ status: 422, json: { code: 'NO_SE_PREVALIDA' } })
+        return route.fulfill({ json: {
+          tipo: 'Aporte_Certificado', monto: datos.monto, comision: 0, total: datos.monto, requiereAutorizacion,
+          activaCuenta: certificados.estado === 'PendienteDeposito', ...(politica && { denominacionesConSerie: politica }),
+        } })
+      }
+      case '/caja/solicitudes/7':
+        consultas += 1
+        return route.fulfill({ json: { idSolicitud: 7, comentario: null, ...(consultas === 1 ? { estado: 'Pendiente' } : solicitud) } })
       case '/caja/jornadas/55/aportes':
       case '/caja/jornadas/55/retiros':
         envios.push({ ruta: recurso, cuerpo: request.postDataJSON() })
-        return route.fulfill(responder(envios.length))
+        return route.fulfill(responder(envios.length, request.postDataJSON()))
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
@@ -77,7 +107,13 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   await page.getByRole('button', { name: 'Confirmar aporte' }).click()
   await expect(page.getByText('Aporte registrado')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nuevo depósito' })).toBeVisible()
-  expect(prevalidaciones).toHaveLength(0)
+  // Cada revisión prevalida el aporte con su tipo, sin registroUnico ni piezas
+  expect(prevalidaciones).toHaveLength(2)
+  for (const prevalidacion of prevalidaciones) {
+    expect(prevalidacion).toMatchObject({ tipo: 'Aporte_Certificado', idCuenta: 501 })
+    expect(prevalidacion).not.toHaveProperty('registroUnico')
+    expect(prevalidacion).not.toHaveProperty('piezas')
+  }
   expect(envios.map(({ ruta }) => ruta)).toEqual(['/caja/jornadas/55/aportes', '/caja/jornadas/55/aportes'])
   expect(envios[1].cuerpo).toMatchObject({ idCuenta: 501, monto: 20, depositante: { rol: 'Titular', idCliente: 8 } })
 })
@@ -123,4 +159,170 @@ test('no deja aportar con una redención por pagar ni retirar sin ella', async (
   await buscarCuenta(page, 'retiro')
   await expect(page.getByText(/no tiene una redención aprobada/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisar pago' })).toHaveCount(0)
+})
+
+// CAJ-10 · El aporte se prevalida como Aporte_Certificado y lleva las series en el mismo envío, como el depósito
+const sinTope: Certificados = { estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 1000, redencionPorPagar: null }
+const aceptada = { status: 202, json: { idSolicitud: 7, estado: 'Pendiente', requiereAprobacion: true } }
+/** Comprobante del backend con registro en el acto: series registradas y ninguna pendiente */
+const comprobanteEnElActo = (cuerpo: Record<string, unknown>, status = 201) => {
+  const piezas = (cuerpo.piezas ?? []) as { idDenominacion: number; series: string[] }[]
+  return { status, json: {
+    ...comprobante, monto: cuerpo.monto, denominacionesConSerie: piezas.map(({ idDenominacion }) => idDenominacion),
+    seriesRegistradas: piezas.map(({ idDenominacion, series }) => ({ idDenominacion, cantidad: series.length })),
+    seriesPendientes: [],
+  } }
+}
+
+async function revisarAporte(page: Page, monto: string, cantidades: Record<number, number>) {
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del aporte').fill(monto)
+  for (const [id, cantidad] of Object.entries(cantidades)) await page.locator(`#cantidad-d${id}`).fill(String(cantidad))
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  await expect(page.getByRole('heading', { name: 'Confirmar aporte' })).toBeVisible()
+}
+
+const confirmarAporte = (page: Page) => page.getByRole('button', { name: 'Confirmar aporte' })
+const series = (page: Page, nombre: RegExp) => page.getByRole('textbox', { name: nombre })
+
+test('aporte con política: pide las series que indica el backend, las envía en el acto y las conserva al reintentar', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(
+    page, sinTope, (_envio, cuerpo) => comprobanteEnElActo(cuerpo, 200), { politica: [12] },
+  )
+  // El primer envío se pierde: la red falla antes de responder; el reintento recibe la repetición (200)
+  await page.route('**/api/v1/caja/jornadas/55/aportes', async (route) => {
+    if (envios.length === 0) {
+      envios.push({ ruta: '/caja/jornadas/55/aportes', cuerpo: route.request().postDataJSON() })
+      return route.abort('failed')
+    }
+    return route.fallback()
+  })
+  await revisarAporte(page, '210', { 12: 2, 2: 1 })
+  expect(prevalidaciones[0]).toMatchObject({ tipo: 'Aporte_Certificado', monto: 210 })
+  expect(prevalidaciones[0]).not.toHaveProperty('piezas')
+  await expect(series(page, /^\$100 · 2 series$/)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /^\$10 · / })).toHaveCount(0)
+  await expect(confirmarAporte(page)).toBeDisabled()
+  await series(page, /2 series$/).fill('ap01 AP01')
+  await expect(page.getByText(/Ingresa 2 series distintas/)).toBeVisible()
+  await expect(confirmarAporte(page)).toBeDisabled()
+  await series(page, /2 series$/).fill('ap01\nap02')
+  await confirmarAporte(page).click()
+
+  await expect(page.getByRole('button', { name: 'Reintentar envío' })).toBeVisible()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await expect(series(page, /2 series$/)).toBeDisabled()
+  await page.getByRole('button', { name: 'Reintentar envío' }).click()
+
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+  expect(envios).toHaveLength(2)
+  expect(envios[1].cuerpo).toEqual(envios[0].cuerpo)
+  expect(envios[0].cuerpo.piezas).toEqual([{ idDenominacion: 12, cantidadDeclarada: 2, series: ['AP01', 'AP02'] }])
+  expect(envios[0].cuerpo.registroUnico).toMatch(/^[A-Za-z0-9]{12}$/)
+  // seriesPendientes vacía: sin registro posterior
+  await expect(page.getByText('Series registradas: $100 · 2.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Guardar series' })).toHaveCount(0)
+})
+
+test('aporte sin política: no pide series ni envía piezas', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, (_envio, cuerpo) => comprobanteEnElActo(cuerpo))
+  await revisarAporte(page, '100', { 12: 1 })
+  await expect(page.getByText('Series de billetes')).toHaveCount(0)
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+  expect(envios[0].cuerpo).not.toHaveProperty('piezas')
+  await expect(page.getByText(/Series registradas/)).toHaveCount(0)
+})
+
+test('aporte con aprobación monetaria: la solicitud lleva las series y la repetición no ofrece registro posterior', async ({ page }) => {
+  const { envios } = await simularCaja(
+    page, sinTope, (envio, cuerpo) => envio === 1 ? aceptada : comprobanteEnElActo(cuerpo, 200),
+    { politica: [12], requiereAutorizacion: true },
+  )
+  await revisarAporte(page, '100', { 12: 1 })
+  await expect(page.getByText('El monto requiere aprobación de un supervisor.')).toBeVisible()
+  await series(page, /1 serie$/).fill('aq01')
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Solicitud #7 · Pendiente')).toBeVisible()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await expect(series(page, /1 serie$/)).toBeDisabled()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByRole('button', { name: 'Consultar aprobación' })).toBeEnabled()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+  expect(envios).toHaveLength(2)
+  expect(envios[1].cuerpo).toEqual(envios[0].cuerpo)
+  expect(envios[0].cuerpo.piezas).toEqual([{ idDenominacion: 12, cantidadDeclarada: 1, series: ['AQ01'] }])
+  await expect(page.getByRole('button', { name: 'Guardar series' })).toHaveCount(0)
+})
+
+test('aporte Fallido porque cambió la política durante la aprobación: sin comprobante y pide uno nuevo', async ({ page }) => {
+  const { envios } = await simularCaja(
+    page, sinTope, () => aceptada,
+    { politica: [12], requiereAutorizacion: true, solicitud: { estado: 'Fallida', codigoError: 'SERIES_EFECTIVO_NO_COINCIDEN' } },
+  )
+  await revisarAporte(page, '100', { 12: 1 })
+  await series(page, /1 serie$/).fill('AR01')
+  await confirmarAporte(page).click()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByRole('button', { name: 'Consultar aprobación' })).toBeEnabled()
+  await page.getByRole('button', { name: 'Consultar aprobación' }).click()
+  await expect(page.getByText('Solicitud #7 · Fallida')).toBeVisible()
+  await expect(page.getByText(/El aporte no se registró: haz uno nuevo/)).toBeVisible()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Nuevo aporte' })).toBeVisible()
+  expect(envios).toHaveLength(1)
+})
+
+test('aporte rechazado por cambio de política en el envío: definitivo, se vuelve a prevalidar con otro registro', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(
+    page, sinTope,
+    (envio, cuerpo) => envio === 1
+      ? { status: 409, json: { status: 409, code: 'SERIES_EFECTIVO_NO_COINCIDEN', detail: 'Indique una serie distinta por cada billete que la requiera en el desglose.' } }
+      : comprobanteEnElActo(cuerpo),
+    { politica: [12] },
+  )
+  await revisarAporte(page, '100', { 12: 1 })
+  await series(page, /1 serie$/).fill('AS01')
+  await confirmarAporte(page).click()
+  await expect(page.getByText(/serie distinta por cada billete que la requiere; la operación no se registró\. Vuelve a editar/)).toBeVisible()
+  await expect(page.getByText(/Indique una serie distinta/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reintentar envío' })).toHaveCount(0)
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Volver a editar' }).click()
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  expect(prevalidaciones).toHaveLength(2)
+  await series(page, /1 serie$/).fill('AS01')
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Aporte registrado')).toBeVisible()
+  expect(envios[1].cuerpo.registroUnico).not.toBe(envios[0].cuerpo.registroUnico)
+})
+
+test('aporte con series antes de aplicar la migración: 422 definitivo y comprensible', async ({ page }) => {
+  const { envios } = await simularCaja(
+    page, sinTope,
+    () => ({ status: 422, json: { status: 422, code: 'SERIES_NO_ADMITIDAS_EN_OPERACION', detail: 'detalle del backend' } }),
+    { politica: [12] },
+  )
+  await revisarAporte(page, '100', { 12: 1 })
+  await series(page, /1 serie$/).fill('AT01')
+  await confirmarAporte(page).click()
+  await expect(page.getByText('Los aportes con billetes que requieren serie aún no están habilitados.')).toBeVisible()
+  await expect(page.getByText('Aporte registrado')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Reintentar envío' })).toHaveCount(0)
+  expect(envios).toHaveLength(1)
+})
+
+test('con el aporte deshabilitado, la prevalidación lo dice sin texto técnico', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/caja/jornadas/55/operaciones/prevalidacion', (route) =>
+    route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE', detail: 'La funcion no esta disponible.' } }))
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del aporte').fill('100')
+  await page.locator('#cantidad-d12').fill('1')
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  await expect(page.getByText('Los aportes y redenciones en ventanilla no están habilitados por ahora.')).toBeVisible()
+  await expect(page.getByText('La funcion no esta disponible.')).toHaveCount(0)
+  expect(envios).toHaveLength(0)
 })
