@@ -4,6 +4,7 @@ import { History, Play, Power } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
 import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
+import { nombreModulo, textoTarea } from '@/features/auditoria/lib/presentacion'
 import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
 import { MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
 import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Paginacion, type TonoInsignia } from '@/shared/ui'
@@ -115,9 +116,9 @@ export function TareasPage() {
                       <tr key={tarea.codigo} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                         <td className="p-2">
                           <div className="font-medium text-heading">{tarea.codigo}</div>
-                          <div className="text-xs text-muted-foreground">{tarea.descripcion}</div>
+                          <div className="text-xs text-muted-foreground">{textoTarea(tarea.descripcion)}</div>
                         </td>
-                        <td className="p-2">{tarea.modulo}</td>
+                        <td className="p-2">{nombreModulo(tarea.modulo)}</td>
                         <td className="p-2">
                           <div>{tarea.programacion}</div>
                           {tarea.ventanaEsperadaMin != null && (
