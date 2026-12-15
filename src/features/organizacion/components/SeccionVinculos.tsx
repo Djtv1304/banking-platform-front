@@ -13,7 +13,7 @@ import {
 import type { DestinoVinculos, ProductoAdmin, Vinculos, VinculosVista } from '@/features/organizacion/api/productos.contract'
 import { useGuardarVinculos, useVinculos } from '@/features/organizacion/hooks/useProductosAdmin'
 import { dinero, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
-import { alternar, comisionesPermitidas, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
+import { alternar, comisionesPermitidas, detalleComision, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
 
 interface SeccionVinculosProps {
   producto: ProductoAdmin
@@ -168,7 +168,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
                   {delProducto && <DelProducto />}
                 </>
               }
-              detalle={`${c.descripcion} · ${c.nombreCanal}`}
+              detalle={detalleComision(c)}
               extra={
                 delProducto && (
                   <div className="ml-7 flex items-center gap-2">

@@ -308,6 +308,10 @@ export const comisionSchema = z.object({
   naturaleza: z.enum(['COMISION', 'RECARGO']).default('COMISION'),
   /** Producto (grupo) al que pertenece; null = catálogo anterior, sirve a todos */
   idGrupoProducto: z.number().nullish(),
+  /** #770 · Código de Transacciones.CategoriaServicio (BASICO, CARGO_MAXIMO…); null en comisiones anteriores */
+  categoria: z.string().nullish(),
+  /** #770 · Código del grupo de producto; null = sirve a todos */
+  grupo: z.string().nullish(),
 })
 
 export const seguroSchema = z.object({

@@ -1,4 +1,4 @@
-import type { Asociacion, Comision, EntradaExoneracion, Exoneracion } from '@/features/catalogos/api/comisiones.api'
+import type { Asociacion, CambioExoneracion, Comision, EntradaExoneracion, Exoneracion } from '@/features/catalogos/api/comisiones.api'
 
 /* E7-05 / E1-12 · Reglas de asociaciones y exoneraciones, sin UI. Repiten las de parametros/service.py para avisar
  * antes de enviar; la decisión es del backend. */
@@ -23,6 +23,8 @@ export function errorAsociacion(entrada: Asociacion, comision: Pick<Comision, 'v
 }
 
 export interface FormularioExoneracion {
+  codigo: string
+  prioridad: string
   idProducto: string
   idSubProducto: string
   tipoCliente: string
@@ -32,7 +34,12 @@ export interface FormularioExoneracion {
   vigenciaHasta: string
 }
 
+/** Sin prioridad propia el backend usa 100 */
+export const PRIORIDAD_EXONERACION = 100
+
 export const exoneracionAFormulario = (regla?: Exoneracion): FormularioExoneracion => ({
+  codigo: regla?.codigo ?? '',
+  prioridad: String(regla?.prioridad ?? PRIORIDAD_EXONERACION),
   idProducto: regla?.idProducto == null ? '' : String(regla.idProducto),
   idSubProducto: regla?.idSubProducto == null ? '' : String(regla.idSubProducto),
   tipoCliente: regla?.tipoCliente ?? '',
@@ -55,6 +62,14 @@ export function leerExoneracion(campos: FormularioExoneracion, idComision: numbe
   if (gratis !== '' && (!/^\d{1,5}$/.test(gratis) || Number(gratis) > 32767)) {
     return { error: 'Las operaciones gratis al mes son un número entero de 0 a 32.767.' }
   }
+  const codigo = campos.codigo.trim().toUpperCase()
+  if (codigo !== '' && !/^[A-Z0-9_-]{1,20}$/.test(codigo)) {
+    return { error: 'El código lleva de 1 a 20 letras, números, guiones o guiones bajos, sin espacios.' }
+  }
+  const prioridad = campos.prioridad.trim()
+  if (!/^\d{1,5}$/.test(prioridad) || Number(prioridad) < 1 || Number(prioridad) > 32767) {
+    return { error: 'La prioridad es un número entero de 1 a 32.767; la de menor número se evalúa primero.' }
+  }
   if (campos.tipoCliente !== '' && campos.tipoCliente !== 'Natural' && campos.tipoCliente !== 'Juridico') {
     return { error: 'Elige el tipo de cliente.' }
   }
@@ -71,14 +86,17 @@ export function leerExoneracion(campos: FormularioExoneracion, idComision: numbe
       vigenciaDesde: campos.vigenciaDesde,
       vigenciaHasta: campos.vigenciaHasta || null,
       estado,
+      codigo: codigo || null,
+      prioridad: Number(prioridad),
     },
   }
 }
 
 /** Solo lo que cambió; el backend rechaza un PATCH vacío */
 export function cambiosExoneracion(actual: Exoneracion, nueva: EntradaExoneracion) {
-  const claves = ['idProducto', 'idSubProducto', 'tipoCliente', 'operacionesGratisMes', 'vigenciaDesde', 'vigenciaHasta', 'estado'] as const
-  const cambios: Partial<EntradaExoneracion> = {}
+  // El código no cambia después del alta (ExoneracionUpdate no lo admite)
+  const claves = ['idProducto', 'idSubProducto', 'tipoCliente', 'operacionesGratisMes', 'vigenciaDesde', 'vigenciaHasta', 'estado', 'prioridad'] as const
+  const cambios: CambioExoneracion = {}
   for (const clave of claves) if (actual[clave] !== nueva[clave]) Object.assign(cambios, { [clave]: nueva[clave] })
   if (actual.porcentajeExonerado.toFixed(2) !== nueva.porcentajeExonerado) cambios.porcentajeExonerado = nueva.porcentajeExonerado
   return cambios

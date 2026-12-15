@@ -14,12 +14,16 @@ const MENSAJES: Record<string, string> = {
   ORIGEN_NO_PERMITIDO: 'La solicitud no llegó por el canal autorizado. Recarga la página e inténtalo otra vez.',
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
   REFERENCIA_INVALIDA: 'Hay un dato que apunta a un registro que no existe (por ejemplo, el país).',
+  // #770 · El alta se revierte entera: no quedó ninguna comisión a medias
+  CONFIGURACION_INCOMPLETA: 'La comisión no se registró: falta la versión inicial de su tarifa en la base de datos (E1-12). Avisa a soporte; no hace falta reintentar hasta que lo corrijan.',
 }
 
 export function mensajeErrorCatalogo(error: ApiError) {
   if (error.code === 'SIN_PERMISO') return 'Solo un administrador puede cambiar los catálogos.'
   // DATOS_INVALIDOS del backend ya dice qué campo falla
   if (error.code === 'DATOS_INVALIDOS' && error.message) return error.message
+  // #770 · Servicio básico con valor, cargo sobre su máximo o porcentaje sobre 100: el backend dice cuál regla aplica
+  if (error.code === 'COMISION_FUERA_DE_NORMA') return error.message || 'La comisión está fuera de norma. Revisa la categoría y el valor.'
   return MENSAJES[error.code] ?? error.message
 }
 
