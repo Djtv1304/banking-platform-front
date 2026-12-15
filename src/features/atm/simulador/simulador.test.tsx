@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 
 import { autenticar, enmascararPan, ErrorCanal, mensajeCanal, nuevoRegistroUnico } from '@/features/atm/simulador/canal'
-import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
+import { accionesPermitidas, hasPermission, PERMISOS } from '@/shared/lib/permisos'
 import { SimuladorAtmPage } from '@/features/atm/simulador/SimuladorAtmPage'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -55,9 +55,10 @@ describe('SimuladorAtmPage', () => {
 
 describe('acceso al simulador', () => {
   it('lo ven quienes operan o administran ATM; el cajero no', () => {
-    expect(hasPermission(['atm-operar'], PERMISOS.atmSimular)).toBe(true)
-    expect(hasPermission(['atm-administrar'], PERMISOS.atmSimular)).toBe(true)
-    expect(hasPermission(['atm-consultar'], PERMISOS.atmSimular)).toBe(false)
-    expect(hasPermission([], PERMISOS.atmSimular)).toBe(false)
+    expect(hasPermission(accionesPermitidas([], ['atm-operar']), PERMISOS.atmSimular)).toBe(true)
+    expect(hasPermission(accionesPermitidas([], ['atm-administrar']), PERMISOS.atmSimular)).toBe(true)
+    expect(hasPermission(accionesPermitidas([], ['atm-consultar']), PERMISOS.atmSimular)).toBe(false)
+    expect(hasPermission(accionesPermitidas([], []), PERMISOS.atmSimular)).toBe(false)
   })
 })
+
