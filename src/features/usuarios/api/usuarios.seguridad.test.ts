@@ -1,6 +1,35 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
-import { cambiarRolUsuario, cambioSinConfirmar, listarUsuarios, mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+import { cambiarRolUsuario, cambioSinConfirmar, crearUsuario, listarUsuarios, mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+
+describe('E1-03 alta de usuario', () => {
+  const datos = {
+    username: 'usuario.qa', nombres: 'Persona', apellidos: 'Sintética',
+    email: 'usuario-qa@example.com', cedula: '1712345675', idAgencia: '001', rol: 'ADMIN' as const,
+  }
+
+  it('distingue alta en aprobación de una invitación enviada', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({
+      status: 202, data: { idSolicitud: 123, estado: 'Pendiente', requiereAprobacion: true },
+    })
+    try {
+      await expect(crearUsuario(datos)).resolves.toEqual({
+        tipo: 'solicitud', solicitud: { idSolicitud: 123, estado: 'Pendiente', requiereAprobacion: true },
+      })
+    } finally {
+      post.mockRestore()
+    }
+  })
+
+  it('rechaza una respuesta 202 que carece de solicitud verificable', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ status: 202, data: {} })
+    try {
+      await expect(crearUsuario(datos)).rejects.toMatchObject({ code: 'creacion_sin_confirmar' })
+    } finally {
+      post.mockRestore()
+    }
+  })
+})
 
 describe('E1-04 respuestas simuladas', () => {
   it('envia los filtros personales y controles tipados solo en el cuerpo', async () => {

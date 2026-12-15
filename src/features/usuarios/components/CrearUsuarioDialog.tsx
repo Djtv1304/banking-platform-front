@@ -15,13 +15,12 @@ import {
   Input,
 } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
-import { mensajeErrorCreacion } from '@/features/usuarios/api/usuarios.api'
+import { mensajeErrorCreacion, type ResultadoAltaUsuario } from '@/features/usuarios/api/usuarios.api'
 import {
   crearUsuarioSchema,
   USUARIO_LIMITES,
   type CrearUsuario,
   type CrearUsuarioInput,
-  type UsuarioCreado,
 } from '@/features/usuarios/api/usuarios.contract'
 import { Campo } from '@/features/usuarios/components/Campo'
 import { ariaCampo, campoClassName, selectClassName } from '@/features/usuarios/lib/campos'
@@ -35,11 +34,11 @@ const CAMPOS = new Set<string>(Object.keys(VACIO))
 interface CrearUsuarioDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreado: (usuario: UsuarioCreado) => void
+  onConfirmado: (resultado: ResultadoAltaUsuario) => void
 }
 
 /** AUT-06 · El usuario recibe una invitación por correo y define su contraseña al aceptarla */
-export function CrearUsuarioDialog({ open, onOpenChange, onCreado }: CrearUsuarioDialogProps) {
+export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
   const creacion = useCrearUsuario()
   const agencias = useAgencias()
   const agenciasActivas = agencias.data.filter((agencia) => agencia.estado === 'A')
@@ -74,12 +73,12 @@ export function CrearUsuarioDialog({ open, onOpenChange, onCreado }: CrearUsuari
   const enviar = handleSubmit(async (datos) => {
     try {
       const idAgencias = [...new Set([datos.idAgencia, ...(varias && agregarMas ? adicionales.filter((id) => id !== datos.idAgencia) : [])])]
-      const usuario = await creacion.mutateAsync({ ...datos, idAgencias })
+      const resultado = await creacion.mutateAsync({ ...datos, idAgencias })
       setAdicionales([])
       setAgregarMas(false)
       reset(VACIO)
       creacion.reset()
-      onCreado(usuario)
+      onConfirmado(resultado)
     } catch (error) {
       // Los errores por campo (409 duplicado, 422 validación) se muestran junto a cada campo
       const e = toApiError(error)
@@ -105,8 +104,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onCreado }: CrearUsuari
         <DialogHeader className="gap-2">
           <DialogTitle className="text-2xl font-bold tracking-tight text-heading">Nuevo usuario</DialogTitle>
           <DialogDescription className="text-base">
-            Le enviaremos una invitación al correo. Definirá su contraseña al aceptarla y su cuenta quedará vinculada en
-            su primer ingreso.
+            Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.
           </DialogDescription>
         </DialogHeader>
 
@@ -252,7 +250,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onCreado }: CrearUsuari
             </Button>
             <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
               {pendiente ? <LoaderCircle className="animate-spin" /> : <MailPlus />}
-              {pendiente ? 'Creando…' : 'Crear e invitar'}
+              {pendiente ? 'Enviando…' : 'Registrar usuario'}
             </Button>
           </DialogFooter>
         </form>
