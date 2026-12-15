@@ -9,6 +9,8 @@ import { z } from 'zod'
  * - ATM14 GET   /solicitudes-efectivo?idATM&estado
  *         POST  /solicitudes-efectivo/{idSolicitud}/confirmacion   (otra persona: doble custodia)
  *         POST  /solicitudes-efectivo/{idSolicitud}/rechazo        { motivo }
+ * - ATM12 GET   /terminales/{idATM}/historial-estados
+ * - ATM07 GET   /terminales/{idATM}/transacciones?desde&hasta&tipo&estado&page&pageSize  (solo lectura, tarjeta enmascarada)
  * - ATM15 POST  /terminales/{idATM}/cuadres       { fechaContable, saldoInicial }
  * - ATM16 PATCH /cuadres/{idCuadreATM}/arqueo     { saldoFinalFisico, conteoMaquina?, observaciones? }
  * - ATM18 PATCH /cuadres/{idCuadreATM}/revision   (CON_DIFERENCIA a EN_REVISION, sin cuerpo)
@@ -24,6 +26,8 @@ export const ATM_ENDPOINTS = {
   terminales: `${BASE}/terminales`,
   estado: (id: number) => `${BASE}/terminales/${id}/estado`,
   gavetas: (id: number) => `${BASE}/terminales/${id}/gavetas`,
+  historialEstados: (id: number) => `${BASE}/terminales/${id}/historial-estados`,
+  transacciones: (id: number) => `${BASE}/terminales/${id}/transacciones`,
   solicitudes: `${BASE}/solicitudes-efectivo`,
   confirmar: (id: number) => `${BASE}/solicitudes-efectivo/${id}/confirmacion`,
   rechazar: (id: number) => `${BASE}/solicitudes-efectivo/${id}/rechazo`,
@@ -46,11 +50,12 @@ export const TIPOS_TERMINAL = ['ATM', 'Kiosco', 'POS'] as const
 export const MAX_GAVETAS = 16
 export const OBSERVACIONES_SOLICITUD_MAX = 300
 
-export const ESTADOS_TERMINAL = ['A', 'I', 'M'] as const
+export const ESTADOS_TERMINAL = ['A', 'I', 'M', 'R'] as const
 export const ETIQUETA_ESTADO_TERMINAL: Record<(typeof ESTADOS_TERMINAL)[number], string> = {
   A: 'Activo',
   I: 'Fuera de servicio',
   M: 'En mantenimiento',
+  R: 'Retirado',
 }
 
 export const terminalSchema = z.object({
@@ -83,6 +88,8 @@ export const gavetaSchema = z.object({
   cantidadActual: z.number().int(),
   monto: z.number().nullable().optional(),
   estado: z.enum(['A', 'I']),
+  minimoPiezas: z.number().int().nullable().optional(),
+  efectivoBajo: z.boolean().optional(),
 })
 export type Gaveta = z.infer<typeof gavetaSchema>
 
@@ -235,3 +242,44 @@ export const paginaPartidasSchema = z.object({
   abiertasPorRed: z.array(z.object({ idRed: z.number().int(), codigoRed: z.string(), porCobrar: montoTexto, porPagar: montoTexto })),
 })
 export type PaginaPartidas = z.infer<typeof paginaPartidasSchema>
+
+export const historialEstadoSchema = z.object({
+  fechaHoraUtc: z.string().nullable().optional(),
+  usuarioId: z.number().int().nullable().optional(),
+  nombreUsuario: z.string().nullable().optional(),
+  anterior: z.enum(ESTADOS_TERMINAL).nullable().optional(),
+  nuevo: z.enum(ESTADOS_TERMINAL),
+  motivo: z.string().nullable().optional(),
+})
+export type HistorialEstado = z.infer<typeof historialEstadoSchema>
+
+export const TIPOS_MOVIMIENTO = ['Retiro', 'Deposito', 'Transferencia_Enviada', 'Transferencia_Recibida', 'Reverso'] as const
+export const ETIQUETA_TIPO_MOVIMIENTO: Record<(typeof TIPOS_MOVIMIENTO)[number], string> = {
+  Retiro: 'Retiro',
+  Deposito: 'Depósito',
+  Transferencia_Enviada: 'Transferencia enviada',
+  Transferencia_Recibida: 'Transferencia recibida',
+  Reverso: 'Reverso',
+}
+
+/** Solo la tarjeta enmascarada (****1234): el servidor nunca envía el número */
+export const movimientoTerminalSchema = z.object({
+  idTransaccion: z.number().int(),
+  numeroComprobante: z.string(),
+  tipoTransaccion: z.string(),
+  tipoOperacion: z.string(),
+  estado: z.string(),
+  monto: z.number(),
+  tarjeta: z.string().nullable().optional(),
+  codigoRespuesta: z.string().nullable().optional(),
+  idTransaccionRelacionada: z.number().int().nullable().optional(),
+  fechaHoraSistema: z.string(),
+})
+export type MovimientoTerminal = z.infer<typeof movimientoTerminalSchema>
+
+export const paginaMovimientosSchema = z.object({
+  items: z.array(movimientoTerminalSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+})

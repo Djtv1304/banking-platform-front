@@ -4,12 +4,13 @@ import { cn } from '@/shared/lib'
 import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
 import { usePermisos } from '@/features/auth'
 import { Cuadres } from '@/features/atm/components/Cuadres'
+import { Movimientos } from '@/features/atm/components/Movimientos'
 import { SolicitudesEfectivo } from '@/features/atm/components/SolicitudesEfectivo'
 import { RedesPago } from '@/features/atm/components/RedesPago'
 import { Terminales } from '@/features/atm/components/Terminales'
 import { accesoAtm } from '@/features/atm/lib/acceso'
 
-type Vista = 'terminales' | 'solicitudes' | 'cuadres' | 'redes'
+type Vista = 'terminales' | 'solicitudes' | 'cuadres' | 'movimientos' | 'redes'
 
 /** Administración de ATM: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
 export function AtmPage() {
@@ -22,6 +23,7 @@ export function AtmPage() {
     ...(acceso.consultar ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
     ...(acceso.consultar ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
     ...(acceso.consultar ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
+    ...(acceso.consultar ? [{ id: 'movimientos' as const, texto: 'Movimientos' }] : []),
     ...(acceso.consultar ? [{ id: 'redes' as const, texto: 'Redes de pago' }] : []),
   ]
   const pedida = busqueda.get('vista')
@@ -47,6 +49,7 @@ export function AtmPage() {
       {vista === 'solicitudes' && <SolicitudesEfectivo puedeOperar={acceso.operar} />}
       {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operar} />}
       {vista === 'redes' && <RedesPago puedeLiquidar={puedeLiquidar} />}
+      {vista === 'movimientos' && <Movimientos />}
     </section>
   )
 }

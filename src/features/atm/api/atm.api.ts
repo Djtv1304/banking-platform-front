@@ -7,6 +7,8 @@ import {
   gavetaSchema,
   liquidacionSchema,
   paginaPartidasSchema,
+  historialEstadoSchema,
+  paginaMovimientosSchema,
   paginaCuadresSchema,
   paginaTerminalesSchema,
   solicitudEfectivoSchema,
@@ -141,4 +143,14 @@ export function mensajeErrorRedes(error: unknown, que: string) {
   if (e.code === 'CUENTA_BANCO_INVALIDA') return 'La cuenta contable del banco no es válida.'
   if (e.code === 'LIQUIDACION_YA_APLICADA') return 'Esta liquidación ya fue aplicada o está pendiente de aprobación.'
   return mensajeErrorAtm(error, que)
+}
+
+export async function listarHistorialEstados(id: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.historialEstados(id), { signal })
+  return validar(historialEstadoSchema.array(), data, status)
+}
+
+export async function listarMovimientosTerminal(id: number, params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.transacciones(id), { params, signal })
+  return validar(paginaMovimientosSchema, data, status)
 }

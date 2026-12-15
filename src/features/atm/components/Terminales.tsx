@@ -7,8 +7,38 @@ import { ESTADOS_TERMINAL, ETIQUETA_ESTADO_TERMINAL, MOTIVO_ESTADO_MAX, type Ter
 import { ConfigurarGaveta } from '@/features/atm/components/ConfigurarGaveta'
 import { FormularioTerminal } from '@/features/atm/components/FormularioTerminal'
 import { SolicitarEfectivo } from '@/features/atm/components/SolicitarEfectivo'
-import { useCambiarEstado, useGavetas, useTerminales } from '@/features/atm/hooks/useAtm'
+import { useCambiarEstado, useGavetas, useHistorialEstados, useTerminales } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
+
+function Historial({ idATM }: { idATM: number }) {
+  const historial = useHistorialEstados(idATM)
+  if (historial.isPending) return <Cargando texto="Cargando el historial…" />
+  if (historial.isError) return <Aviso tono="error">{mensajeErrorAtm(historial.error, 'consultar el historial')}</Aviso>
+  if (historial.data.length === 0) return <Aviso>Este ATM todavía no tiene cambios de estado registrados.</Aviso>
+  return (
+    <table className="w-full text-sm">
+      <caption className="sr-only">Historial de estados del ATM</caption>
+      <thead>
+        <tr className="text-left text-muted-foreground">
+          <th className="py-1 pr-3">Fecha</th>
+          <th className="py-1 pr-3">Cambio</th>
+          <th className="py-1 pr-3">Hecho por</th>
+          <th className="py-1">Motivo</th>
+        </tr>
+      </thead>
+      <tbody>
+        {historial.data.map((h, i) => (
+          <tr key={`${h.fechaHoraUtc ?? ''}-${i}`} className="border-t border-border">
+            <td className="py-1 pr-3">{h.fechaHoraUtc ? new Date(h.fechaHoraUtc.endsWith('Z') ? h.fechaHoraUtc : `${h.fechaHoraUtc}Z`).toLocaleString('es-EC') : '—'}</td>
+            <td className="py-1 pr-3">{h.anterior ? ETIQUETA_ESTADO_TERMINAL[h.anterior] : '—'} → {ETIQUETA_ESTADO_TERMINAL[h.nuevo]}</td>
+            <td className="py-1 pr-3">{h.nombreUsuario ?? (h.usuarioId ? `#${h.usuarioId}` : '—')}</td>
+            <td className="py-1">{h.motivo ?? '—'}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
 
 function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal; puedeSolicitar: boolean; administrar: boolean }) {
   const gavetas = useGavetas(terminal.idATM)
@@ -27,7 +57,8 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
           <th className="py-1 pr-3">Denominación</th>
           <th className="py-1 pr-3">Piezas</th>
           <th className="py-1 pr-3">Capacidad</th>
-          <th className="py-1">Monto</th>
+          <th className="py-1 pr-3">Monto</th>
+          <th className="py-1">Alerta</th>
         </tr>
       </thead>
       <tbody>
@@ -37,7 +68,8 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
             <td className="py-1 pr-3">{formatearMonto(g.valor)}</td>
             <td className="py-1 pr-3 tabular-nums">{g.cantidadActual}</td>
             <td className="py-1 pr-3 tabular-nums">{g.capacidad}</td>
-            <td className="py-1 tabular-nums">{formatearMonto(g.monto)}</td>
+            <td className="py-1 pr-3 tabular-nums">{formatearMonto(g.monto)}</td>
+            <td className="py-1">{g.efectivoBajo ? <span className="font-semibold text-destructive">Efectivo bajo (mínimo {g.minimoPiezas} piezas)</span> : ''}</td>
           </tr>
         ))}
       </tbody>
@@ -66,7 +98,7 @@ function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; pue
             <select
               aria-label={`Estado del ATM ${terminal.codigoATM}`}
               value={terminal.estado}
-              disabled={cambio.isPending}
+              disabled={cambio.isPending || terminal.estado === 'R'}
               onChange={(e) => e.target.value !== terminal.estado && setNuevoEstado(e.target.value)}
               className="h-10 rounded-xl border border-border bg-field px-3 text-sm"
             >
@@ -100,7 +132,13 @@ function Fila({ terminal, puedeCambiar, administrar }: { terminal: Terminal; pue
         motivo={{ obligatorio: true, minimo: 5, maximo: MOTIVO_ESTADO_MAX }}
         onConfirmar={(motivo) => cambio.mutate({ id: terminal.idATM, estado: nuevoEstado as string, motivo }, { onSettled: () => setNuevoEstado(null) })}
       />
-      {abierta && <div className="mt-3"><Gavetas terminal={terminal} puedeSolicitar={puedeCambiar} administrar={administrar} /></div>}
+      {abierta && <div className="mt-3"><Gavetas terminal={terminal} puedeSolicitar={puedeCambiar && terminal.estado !== 'R'} administrar={administrar} /></div>}
+      {abierta && (
+        <div className="mt-3">
+          <h3 className="mb-1 text-sm font-semibold text-heading">Historial de estados</h3>
+          <Historial idATM={terminal.idATM} />
+        </div>
+      )}
     </li>
   )
 }

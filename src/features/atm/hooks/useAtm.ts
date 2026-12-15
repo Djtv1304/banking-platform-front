@@ -16,6 +16,8 @@ import {
   confirmarSolicitudEfectivo,
   listarCuadres,
   listarGavetas,
+  listarHistorialEstados,
+  listarMovimientosTerminal,
   listarSolicitudesEfectivo,
   listarTerminales,
   rechazarSolicitudEfectivo,
@@ -34,6 +36,12 @@ export const useTerminales = (params: Record<string, string>, habilitado: boolea
 
 export const useGavetas = (id: number | null) =>
   useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'gavetas', id], queryFn: ({ signal }) => listarGavetas(id as number, signal), enabled: id !== null })
+
+export const useHistorialEstados = (id: number | null) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'historial-estados', id], queryFn: ({ signal }) => listarHistorialEstados(id as number, signal), enabled: id !== null })
+
+export const useMovimientosTerminal = (id: number | null, params: Record<string, string>) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'movimientos', id, params], queryFn: ({ signal }) => listarMovimientosTerminal(id as number, params, signal), enabled: id !== null, placeholderData: keepPreviousData })
 
 export const useSolicitudesEfectivo = (params: Record<string, string>, habilitado: boolean) =>
   useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'solicitudes', params], queryFn: ({ signal }) => listarSolicitudesEfectivo(params, signal), enabled: habilitado })
