@@ -10,12 +10,11 @@ import { z } from 'zod'
  *   movimientos de cuenta y de caja, comisiones con su impuesto, asientos, persona en ventanilla (documento enmascarado),
  *   aprobación, el reverso que la anuló e impresiones del comprobante. Sin saldos. Fuera del alcance → 404.
  * Roles de los dos: SUPERVISOR, AUDITOR, CONTADOR y ADMIN. El dinero llega como number JSON.
- * - TRX-03 POST /transacciones/{idTransaccion}/reverso { motivo } → 201 con la transacción espejo. Solo SUPERVISOR,
- *   distinto de quien la registró (409 AUTORREVERSO_NO_PERMITIDO) y con la jornada de la operación abierta y sin cuadre
- *   (409 JORNADA_CERRADA o JORNADA_EN_CUADRE). Ya reversada → 409 TRANSACCION_YA_REVERSADA.
- *   La rama feat/e7-08-reverso-transacciones (Eli, sin mergear) lo cambia a 202 { idSolicitud, estado: 'Pendiente' }:
- *   lo piden CAJERO o SUPERVISOR y otra persona lo aprueba en la cola E0-08. El motivo baja a 300 caracteres y las
- *   operaciones en efectivo exigen `desglose` (409 DESGLOSE_REVERSO_INVALIDO). El front acepta las dos respuestas.
+ * - TRX-03 POST /transacciones/{idTransaccion}/reverso. Con E7-08 (#405) la ruta tiene dos caminos:
+ *   - Pago de crédito (E9-09): solo SUPERVISOR, { motivo } de hasta 500 caracteres y sin desglose → 201 con el espejo.
+ *     Es el que se ofrece aquí.
+ *   - Ventanilla (depósito, aporte, retiro y transferencia): CAJERO o SUPERVISOR con `trx-reversar` lo piden con
+ *     { motivo, desglose? } → 202 y otra persona lo aprueba en E0-08. El formulario es `SolicitudReverso` de `features/caja`.
  * Los rechazos sin cuenta (la cuenta pedida no existía) vienen en la misma lista con `idRechazoSinCuenta`.
  */
 
@@ -28,15 +27,14 @@ export const TRANSACCIONES_ENDPOINTS = {
 } as const
 
 export const TRANSACCIONES_ROLES = ['SUPERVISOR', 'AUDITOR', 'CONTADOR', 'ADMIN'] as const
+/** El reverso inmediato del pago de crédito */
 export const REVERSO_ROLES = ['SUPERVISOR'] as const
+export const TIPO_PAGO_CREDITO = 'Pago_Credito'
 
-/** develop admite 500 caracteres y la rama de E7-08, 300 (Transaccion.MotivoReverso): se usa el menor */
-export const MOTIVO_REVERSO_MAX = 300
+/** El pago de crédito conserva su motivo de 500 caracteres (transacciones/router.py, SolicitudReverso) */
+export const MOTIVO_REVERSO_MAX = 500
 export const reversoSchema = z.object({ motivo: z.string().trim().min(1).max(MOTIVO_REVERSO_MAX) })
 export type ReversoBody = z.infer<typeof reversoSchema>
-
-/** 202 de la rama de E7-08: el reverso queda pendiente de aprobación */
-export const reversoSolicitadoSchema = z.object({ idSolicitud: z.number(), estado: z.literal('Pendiente') })
 
 /** Valores de `Transacciones.TipoTransaccion` que hoy registra el backend */
 export const TIPOS_TRANSACCION = [

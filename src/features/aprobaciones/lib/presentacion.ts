@@ -28,3 +28,16 @@ export function valorProgramadoCancelacion(antes: Record<string, unknown>) {
   const fecha = 'vigenciaDesde' in valor && typeof valor.vigenciaDesde === 'string' ? valor.vigenciaDesde : null
   return { valor: valor.valor, fecha }
 }
+
+/** E7-08 · TRX-REVERSAR congela el estado de la original y la jornada de quien pidió el reverso */
+const camposReverso: Record<string, string> = {
+  estado: 'Estado de la transacción',
+  jornadaSolicitante: 'Jornada de caja de quien lo solicita',
+}
+
+export const presentacionReverso = {
+  campo: (clave: string) => camposReverso[clave] ?? nombreCampo(clave),
+}
+
+export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'

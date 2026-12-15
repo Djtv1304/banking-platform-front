@@ -163,6 +163,7 @@ const MENSAJES: Record<string, string> = {
   SIN_ACCESO_AGENCIA: 'Solo puedes consultar las transacciones de tu agencia.',
   TRANSACCION_NO_ENCONTRADA: 'No encontramos esa transacción en tu agencia.',
   TRANSACCION_YA_REVERSADA: 'Esta transacción ya fue reversada.',
+  CANAL_NO_DISPONIBLE: 'El canal para reversar pagos de crédito no está configurado. Avisa al administrador.',
   TRANSACCION_NO_REVERSABLE: 'Esta transacción no se puede reversar.',
   REVERSO_NO_SOPORTADO: 'Este tipo de operación no admite reverso.',
   AUTORREVERSO_NO_PERMITIDO: 'No puedes reversar una operación que registraste tú.',
@@ -170,13 +171,6 @@ const MENSAJES: Record<string, string> = {
   JORNADA_EN_CUADRE: 'La jornada de caja de esta operación ya está en cuadre. Ya no se puede reversar.',
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para reversar transacciones.',
   FUNCION_NO_DISPONIBLE: 'El reverso todavía no está habilitado.',
-  YA_REVERSADA: 'Esta transacción ya fue reversada.',
-  SOLICITUD_YA_PENDIENTE: 'Esta transacción ya tiene un reverso pendiente de aprobación.',
-  SALDO_INSUFICIENTE_REVERSO: 'La cuenta ya no tiene saldo suficiente para reversar esta operación.',
-  JORNADA_REQUERIDA: 'Necesitas una jornada de caja abierta, con dotación y sin cuadre, para reversar esta operación.',
-  DESGLOSE_REVERSO_INVALIDO: 'Una operación en efectivo se reversa desde la ventanilla, indicando los billetes y monedas.',
-  JORNADA_SIN_INVENTARIO: 'Tu jornada de caja no lleva el control de billetes y monedas que exige este reverso.',
-  INVENTARIO_DENOMINACIONES_PENDIENTE: 'El reverso todavía no está habilitado.',
 }
 
 export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 'consultar') {
@@ -186,7 +180,7 @@ export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 
   return apiError.message
 }
 
-/** Solo una operación normal y completada admite reverso; el backend decide lo demás (jornada, autor, tipo) */
+/** Solo una operación normal y completada admite reverso; el backend decide lo demás (jornada, saldo, piezas) */
 export const admiteReverso = (trx: { estado?: string | null; tipoOperacion?: string | null }) =>
   trx.estado === 'Completada' && trx.tipoOperacion === 'Normal'
 

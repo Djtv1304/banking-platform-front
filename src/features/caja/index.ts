@@ -17,3 +17,6 @@ export { AvisoExcedente } from '@/features/caja/components/AvisoExcedente'
 export { revisarSeries } from '@/features/caja/lib/deposito'
 export { excedenteLimiteEfectivoSchema } from '@/features/caja/api/deposito.contract'
 export { mensajeErrorSeries, seriesRechazadas } from '@/features/caja/api/caja.api'
+// E7-08 · Solicitud del reverso de una operación de ventanilla, también desde la consulta de transacciones
+export { SolicitudReverso } from '@/features/caja/components/SolicitudReverso'
+export { efectivoDeTransaccion, puedeSolicitarReverso } from '@/features/caja/lib/reverso'
