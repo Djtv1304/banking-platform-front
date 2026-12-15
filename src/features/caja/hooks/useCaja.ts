@@ -4,6 +4,7 @@ import { ApiError, toApiError } from '@/shared/api'
 import {
   abrirJornada,
   autorizarCuadre,
+  cambiarEstadoCaja,
   cancelarDevolucion,
   cerrarJornada,
   confirmarDevolucion,
@@ -106,6 +107,16 @@ export function useAbrirJornada() {
         void cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'cajas-fisicas'] })
       }
     },
+  })
+}
+
+/** Activar o desactivar una ventanilla (ADMIN). Sin reintento; al terminar se vuelve a pedir la lista de cajas. */
+export function useCambiarEstadoCaja(idCajaFisica: number) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: (cambio: { activa: boolean; motivo?: string }) => cambiarEstadoCaja(idCajaFisica, cambio),
+    retry: false,
+    onSettled: () => cache.invalidateQueries({ queryKey: CAJA_KEY }),
   })
 }
 

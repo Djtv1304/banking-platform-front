@@ -56,7 +56,7 @@ export function AperturaJornada() {
       )
     }
     const activas = cajas.data.filter((caja) => caja.estado !== false)
-    if (activas.length === 0) return <Aviso>No hay ventanillas activas en tu agencia. Pide a tu supervisor que active una.</Aviso>
+    if (activas.length === 0) return <Aviso>No hay ventanillas activas en tu agencia. Pide a un administrador que reactive una.</Aviso>
     return (
       <div className="flex flex-col gap-2.5">
         <Label htmlFor="apertura-ventanilla" className="text-[15px] font-semibold text-heading">

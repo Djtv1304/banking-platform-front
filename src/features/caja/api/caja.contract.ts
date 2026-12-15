@@ -44,6 +44,7 @@ const BASE = '/api/v1/caja'
 export const CAJA_ENDPOINTS = {
   cajasFisicas: `${BASE}/cajas-fisicas`,
   limiteEfectivo: (id: number) => `${BASE}/cajas-fisicas/${id}/limite-efectivo`,
+  estadoCaja: (id: number) => `${BASE}/cajas-fisicas/${id}/estado`,
   cuentaDestino: `${BASE}/cuentas-destino/consulta`,
   transferencias: (id: number) => `${BASE}/jornadas/${id}/transferencias`,
   jornadas: `${BASE}/jornadas`,
@@ -83,6 +84,23 @@ export const cajaFisicaSchema = z.object({
   descripcionEstado: z.string().nullable().optional(),
   limiteEfectivoCaja: z.number().nullable().optional(),
   montoMinimoApertura: z.number().nullish(),
+})
+
+/** PATCH /cajas-fisicas/{id}/estado: el motivo es obligatorio solo al desactivar (mínimo 5, máximo 300 caracteres) */
+export const MOTIVO_ESTADO_CAJA = { minimo: 5, maximo: 300 } as const
+
+export const cambioEstadoCajaSchema = z.strictObject({
+  activa: z.boolean(),
+  motivo: z.string().trim().min(MOTIVO_ESTADO_CAJA.minimo).max(MOTIVO_ESTADO_CAJA.maximo).optional(),
+}).refine((v) => v.activa || v.motivo !== undefined, { message: 'Indica el motivo para desactivar la caja.', path: ['motivo'] })
+export type CambioEstadoCaja = z.infer<typeof cambioEstadoCajaSchema>
+
+export const resultadoEstadoCajaSchema = z.object({
+  idCajaFisica: z.number(),
+  idAgencia: z.string(),
+  codigoCaja: z.string(),
+  activa: z.boolean(),
+  activaAnterior: z.boolean(),
 })
 
 export const ESTADOS_JORNADA = ['ABIERTA', 'CERRADA', 'CANCELADA'] as const
