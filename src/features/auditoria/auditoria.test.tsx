@@ -11,7 +11,7 @@ import { DetalleEvento } from '@/features/auditoria/components/DetalleEvento'
 import { PestanaHistorial } from '@/features/auditoria/components/PestanaHistorial'
 import { IntegridadPage } from '@/features/auditoria/pages/IntegridadPage'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
-import { fechaEcuador, nombreEvento, nombreModulo, textoFechaLocal, textoResultado } from '@/features/auditoria/lib/presentacion'
+import { fechaEcuador, nombreEvento, nombreModulo, textoFechaLocal, textoTarea, textoResultado } from '@/features/auditoria/lib/presentacion'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 // El barril de auth necesita el navegador; aquí solo interesan los roles de la sesión
@@ -179,5 +179,11 @@ describe('nombres legibles de módulos y eventos', () => {
     expect(nombreModulo('nuevo')).toBe('Nuevo')
     expect(nombreEvento('APR_SOLICITUD_CREADA')).toBe('Aprobación · solicitud creada')
     expect(nombreEvento('ABRIR_JORNADA')).toBe('Abrir jornada')
+    expect(nombreModulo('atm')).toBe('ATM')
+    expect(nombreEvento('ATM_CONSULTA')).toBe('ATM · consulta')
+    expect(nombreEvento('ATM_AUTH_FALLIDA')).toBe('ATM · autenticación fallida')
+    expect(nombreEvento('SEG_CONSULTADO')).toBe('Seguridad · consultado')
+    expect(nombreEvento('REP_EJECUCION')).toBe('Reporte · ejecución')
+    expect(textoTarea('Verificacion de integridad de la bitacora')).toBe('Verificación de integridad de la bitácora')
   })
 })
