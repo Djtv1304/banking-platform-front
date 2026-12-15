@@ -5,6 +5,8 @@ import {
   ATM_ENDPOINTS,
   cuadreSchema,
   gavetaSchema,
+  historialEstadoSchema,
+  paginaMovimientosSchema,
   paginaCuadresSchema,
   paginaTerminalesSchema,
   solicitudEfectivoSchema,
@@ -98,4 +100,14 @@ export async function solicitarEfectivo(id: number, tipo: 'Abastecimiento' | 'De
   const url = tipo === 'Descarga' ? ATM_ENDPOINTS.descargas(id) : ATM_ENDPOINTS.abastecimientos(id)
   const { data, status } = await apiClient.post<unknown>(url, cuerpo)
   return validar(solicitudEfectivoSchema, data, status)
+}
+
+export async function listarHistorialEstados(id: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.historialEstados(id), { signal })
+  return validar(historialEstadoSchema.array(), data, status)
+}
+
+export async function listarMovimientosTerminal(id: number, params: Record<string, string>, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.transacciones(id), { params, signal })
+  return validar(paginaMovimientosSchema, data, status)
 }
