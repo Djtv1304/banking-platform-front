@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
 import { descargarCsv } from '@/shared/lib'
-import { buscarEventos, exportarEventos, listarVerificaciones, obtenerOpcionesFiltros, obtenerEvento, verificarIntegridad } from '@/features/auditoria/api/auditoria.api'
+import { buscarEventos, buscarUsuarios, exportarEventos, listarVerificaciones, obtenerOpcionesFiltros, obtenerEvento, verificarIntegridad } from '@/features/auditoria/api/auditoria.api'
 import { detalleEventoSchema, type DetalleEvento as Detalle, type EventoItem } from '@/features/auditoria/api/auditoria.contract'
 import { DetalleEvento } from '@/features/auditoria/components/DetalleEvento'
+import { SelectorUsuario } from '@/features/auditoria/components/SelectorUsuario'
 import { PestanaHistorial } from '@/features/auditoria/components/PestanaHistorial'
 import { IntegridadPage } from '@/features/auditoria/pages/IntegridadPage'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
@@ -185,5 +186,23 @@ describe('nombres legibles de módulos y eventos', () => {
     expect(nombreEvento('SEG_CONSULTADO')).toBe('Seguridad · consultado')
     expect(nombreEvento('REP_EJECUCION')).toBe('Reporte · ejecución')
     expect(textoTarea('Verificacion de integridad de la bitacora')).toBe('Verificación de integridad de la bitácora')
+  })
+})
+
+describe('E8-01 · selector de usuario', () => {
+  it('busca por texto en el cuerpo (nunca en la URL) y valida la respuesta', async () => {
+    const data = { items: [{ id: 7, nombre: 'Ana Pérez', rol: 'CAJERO', agencia: '001' }], page: 1, pageSize: 10, total: 1 }
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data })
+    await expect(buscarUsuarios('ana')).resolves.toEqual(data)
+    expect(post.mock.calls[0][0]).toBe('/api/v1/auditoria/usuarios/busqueda')
+    expect(post.mock.calls[0][1]).toEqual({ q: 'ana', page: 1, pageSize: 10 })
+    post.mockResolvedValue({ data: { ...data, items: [{ id: 'x' }] } })
+    await expect(buscarUsuarios('ana')).rejects.toThrow()
+  })
+  it('se muestra como cuadro de búsqueda, no como número de ID', () => {
+    const html = pintar(<SelectorUsuario id="aud-usuario" onChange={() => undefined} />)
+    expect(html).toContain('role="combobox"')
+    expect(html).toContain('Nombre, correo o documento')
+    expect(html).not.toContain('type="number"')
   })
 })
