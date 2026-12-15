@@ -28,6 +28,8 @@ import {
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
+  cambioEstadoCajaSchema,
+  resultadoEstadoCajaSchema,
   confirmarDevolucionSchema,
   conteoSchema,
   cuadreSchema,
@@ -122,6 +124,13 @@ export async function listarCajasFisicas(signal?: AbortSignal) {
 export async function consultarCajasFisicas(params: { activa?: boolean; idAgencia?: string }, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.cajasFisicas, { params, signal })
   return validar(cajaFisicaSchema.array(), data, status)
+}
+
+/** Activa o desactiva una ventanilla (solo ADMIN). Motivo obligatorio al desactivar. */
+export async function cambiarEstadoCaja(id: number, cambio: { activa: boolean; motivo?: string }) {
+  const cuerpo = cambioEstadoCajaSchema.parse(cambio)
+  const { data, status } = await apiClient.patch<unknown>(CAJA_ENDPOINTS.estadoCaja(id), cuerpo)
+  return validar(resultadoEstadoCajaSchema, data, status)
 }
 
 export async function solicitarLimiteEfectivo(id: number, limiteEfectivoCaja: number) {
@@ -400,6 +409,10 @@ export function operacionSinConfirmar(error: unknown) {
 
 /** Códigos de negocio de la jornada (CAJ-03 a CAJ-12) con un texto que dice qué hacer */
 const MENSAJES_CODIGO: Record<string, string> = {
+  CAJA_CON_JORNADA: 'La ventanilla tiene una jornada abierta. Pide que la cierren antes de desactivarla.',
+  CAJA_CON_EFECTIVO: 'La ventanilla tiene una dotación de efectivo pendiente. Resuélvela antes de desactivarla.',
+  AGENCIA_INACTIVA: 'La agencia está inactiva. Actívala antes de reactivar sus ventanillas.',
+  MOTIVO_REQUERIDO: 'Indica el motivo para desactivar la ventanilla.',
   CAJA_EN_USO: 'Esa ventanilla ya tiene una jornada abierta. Elige otra ventanilla libre.',
   CAJA_INACTIVA: 'Esa ventanilla está inactiva. Elige otra o pide a tu supervisor que la active.',
   CAJA_FISICA_NO_ENCONTRADA: 'La ventanilla elegida ya no existe. Actualiza la lista y elige otra.',
