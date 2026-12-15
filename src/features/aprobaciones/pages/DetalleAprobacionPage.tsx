@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { esLimiteOperacion, esReversoTransaccion, objetivoLimiteOperacion, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionReverso, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -37,14 +37,17 @@ export function DetalleAprobacionPage() {
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
+  const pagoJudicial = esPagoJudicial(s)
   const esLimite = esLimiteOperacion(s)
   const presentacion = esPlantilla ? presentacionSolicitudPlantilla
     : esCancelacionParametro ? presentacionCancelacionParametro
       : esLimiteCaja ? presentacionLimiteEfectivo
         : esReverso ? presentacionReverso
-          : esLimite ? presentacionLimiteOperacion : undefined
+          : pagoJudicial ? presentacionPagoJudicial
+            : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = esCancelacionParametro ? 'Cancelación de un valor programado'
     : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
+      : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo)
       : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
         : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
       : `${esPlantilla ? etiquetaContable(s.tipoObjetivo) : s.tipoObjetivo}: ${s.idObjetivo}`

@@ -7,11 +7,19 @@ import {
   consultarRetenciones, RETENCIONES_TIPO, solicitarLiberacion, solicitarRetencion, type TipoRetencion,
 } from '@/features/cuenta/api/retenciones.api'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
+import { PagoJudicialRetencion } from '@/features/cuenta/components/PagoJudicialRetencion'
+import { admitePagoJudicial } from '@/features/cuenta/lib/pago-judicial'
 
-type Modo = { tipo: 'alta' } | { tipo: 'liberar'; id: number }
+type Modo = { tipo: 'alta' } | { tipo: 'liberar'; id: number } | { tipo: 'pagar'; id: number; monto: number }
 const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 
-export function RetencionesCuenta({ idCuenta, activa }: { idCuenta: number; activa: boolean }) {
+interface Props {
+  idCuenta: number
+  activa: boolean
+  permisos?: readonly string[]
+}
+
+export function RetencionesCuenta({ idCuenta, activa, permisos }: Props) {
   const [modo, setModo] = useState<Modo | null>(null)
   const [aceptada, setAceptada] = useState<number | null>(null)
   const lista = useQuery({
@@ -30,11 +38,13 @@ export function RetencionesCuenta({ idCuenta, activa }: { idCuenta: number; acti
         fechaFin: String(form.get('fecha') ?? '') || null,
       })
     },
-    onSuccess: ({ idSolicitud }) => {
-      setAceptada(idSolicitud)
-      setModo(null)
-    },
+    onSuccess: ({ idSolicitud }) => aceptar(idSolicitud),
   })
+
+  function aceptar(idSolicitud: number) {
+    setAceptada(idSolicitud)
+    setModo(null)
+  }
 
   function abrir(siguiente: Modo | null) {
     enviar.reset()
@@ -54,7 +64,17 @@ export function RetencionesCuenta({ idCuenta, activa }: { idCuenta: number; acti
         {activa && <Button onClick={() => abrir({ tipo: 'alta' })}>Solicitar retención</Button>}
       </div>
       {aceptada !== null && <p role="status">Solicitud #{aceptada} enviada a aprobación.</p>}
-      {modo && (
+      {modo?.tipo === 'pagar' && (
+        <PagoJudicialRetencion
+          key={modo.id}
+          idCuenta={idCuenta}
+          idRetencion={modo.id}
+          monto={dinero.format(modo.monto)}
+          onAceptada={aceptar}
+          onCancelar={() => abrir(null)}
+        />
+      )}
+      {modo && modo.tipo !== 'pagar' && (
         <form key={modo.tipo === 'alta' ? 'alta' : modo.id} className="space-y-4" onSubmit={solicitar}>
           <h3 className="font-semibold">{modo.tipo === 'alta' ? 'Nueva retención' : 'Liberar retención'}</h3>
           {modo.tipo === 'alta' && (
@@ -91,7 +111,12 @@ export function RetencionesCuenta({ idCuenta, activa }: { idCuenta: number; acti
           <p className="text-sm text-muted-foreground">{ret.fechaInicio}{ret.fechaFin ? ` a ${ret.fechaFin}` : ''}{ret.origen === 'Modulo' ? ' · Gestionada por el módulo de origen' : ''}</p>
           {ret.motivoLiberacion && <p>{ret.motivoLiberacion}</p>}
           {ret.estado === 'Activa' && ret.origen === 'Manual' && (
-            <Button variant="outline" onClick={() => abrir({ tipo: 'liberar', id: ret.idRetencion })}>Solicitar liberación</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" onClick={() => abrir({ tipo: 'liberar', id: ret.idRetencion })}>Solicitar liberación</Button>
+              {admitePagoJudicial(ret, permisos) && (
+                <Button variant="outline" onClick={() => abrir({ tipo: 'pagar', id: ret.idRetencion, monto: ret.monto })}>Solicitar pago judicial</Button>
+              )}
+            </div>
           )}
         </article>
       ))}

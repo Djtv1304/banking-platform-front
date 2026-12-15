@@ -1,0 +1,51 @@
+import { toApiError } from '@/shared/api'
+import { PERMISO_PAGO_JUDICIAL, SIN_CONFIRMAR_PAGO_JUDICIAL } from '@/features/cuenta/api/retenciones.api'
+
+/* E7-16 · Reglas del pago por orden judicial sin UI. La decisión es del backend (pago_retencion.py): aquí solo se
+ * ofrece la acción donde tiene sentido y se explican sus rechazos. */
+
+interface RetencionPagable {
+  tipoRetencion: string
+  estado: string
+  origen: string
+}
+
+/** Solo una orden judicial activa y manual; el backend vuelve a validar vigencia, monto y saldo */
+export const admitePagoJudicial = (retencion: RetencionPagable, permisos: readonly string[] | undefined) =>
+  (permisos ?? []).includes(PERMISO_PAGO_JUDICIAL)
+  && retencion.tipoRetencion === 'OrdenJudicial' && retencion.estado === 'Activa' && retencion.origen === 'Manual'
+
+/** La referencia se escribe de nuevo: el backend la compara con el documento de la orden */
+export function errorPagoJudicial(numeroDestino: string, referencia: string) {
+  if (!numeroDestino.trim()) return 'Ingresa el número de la cuenta de destino.'
+  const texto = referencia.trim()
+  if (!texto) return 'Ingresa la referencia de la orden judicial.'
+  return texto.length > 60 ? 'La referencia tiene como máximo 60 caracteres.' : null
+}
+
+const NO_HABILITADO = 'El pago por orden judicial todavía no está habilitado en la institución. No se registró nada.'
+const MENSAJES: Record<string, string> = {
+  PAGO_JUDICIAL_NO_CONFIGURADO: NO_HABILITADO,
+  CONFIGURACION_INCOMPLETA: NO_HABILITADO,
+  OPERACION_NO_CONFIGURADA: NO_HABILITADO,
+  MISMA_CUENTA: 'La cuenta de destino debe ser distinta de la cuenta retenida.',
+  RETENCION_NO_JUDICIAL: 'Solo una retención por orden judicial se paga desde aquí.',
+  REFERENCIA_JUDICIAL_INVALIDA: 'La referencia no coincide con el documento de la orden judicial.',
+  RETENCION_NO_VIGENTE: 'La retención ya no está vigente. Actualiza la lista.',
+  RETENCION_REQUIERE_REVISION: 'El monto retenido no coincide con la orden o con el saldo de la cuenta: requiere revisión antes de pagarse.',
+  DIA_CERRADO: 'El día contable ya está cerrado. Solicita el pago el siguiente día hábil.',
+  SOLICITUD_DESACTUALIZADA: 'La retención cambió mientras se preparaba la solicitud. Actualiza la lista y vuelve a intentarlo.',
+  SOLICITUD_YA_PENDIENTE: 'La retención ya tiene una solicitud pendiente (pago o liberación). Consúltala en Aprobaciones.',
+  RETENCION_NO_ENCONTRADA: 'La retención ya no existe. Actualiza la lista.',
+  AGENCIA_REQUERIDA: 'Elige tu agencia de trabajo antes de solicitar el pago.',
+  [SIN_CONFIRMAR_PAGO_JUDICIAL]: 'No pudimos confirmar si la solicitud quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.',
+}
+
+export function mensajeErrorPagoJudicial(error: unknown) {
+  const e = toApiError(error)
+  if (MENSAJES[e.code]) return MENSAJES[e.code]
+  if (e.status === 403) return 'Tu rol no puede solicitar pagos por orden judicial.'
+  if (e.status === null || e.status >= 500) return MENSAJES[SIN_CONFIRMAR_PAGO_JUDICIAL]
+  // El destino que no admite créditos u otro rechazo trae su detalle
+  return e.message
+}

@@ -1,5 +1,5 @@
 ﻿import { z } from 'zod'
-import { apiClient } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 
 const tiposRetencion = ['OrdenJudicial', 'GarantiaCredito', 'Administrativa'] as const
 export const RETENCIONES_TIPO = {
@@ -43,4 +43,23 @@ export async function solicitarRetencion(cuenta: number, body: {
 export async function solicitarLiberacion(cuenta: number, id: number, motivo: string) {
   const { data } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo })
   return solicitud.parse(data)
+}
+
+/**
+ * E7-16 · Pago interno de una retención por orden judicial (CTASolicitarEjecucionRetencion, backend #771).
+ * Pide `ret-ejecutar` y una agencia activa (la retención y el destino se buscan en ella); otra persona con
+ * `ret-ejecutar:aprobar` lo aprueba en Aprobaciones (RET-EJECUTAR) y lo ejecuta el rol CUMPLIMIENTO con `ret-ejecutar`.
+ * Solo `medio: 'Interna'`.
+ * Sin su configuración contable responde 503 sin efectos.
+ */
+export const PERMISO_PAGO_JUDICIAL = 'ret-ejecutar'
+export const SIN_CONFIRMAR_PAGO_JUDICIAL = 'sin_confirmar'
+
+export async function solicitarPagoJudicial(cuenta: number, id: number, datos: { idCuentaDestino: number; referenciaJudicial: string }) {
+  const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/ejecucion`, { medio: 'Interna', ...datos })
+  const aceptada = aceptadaSchema.safeParse(data)
+  if (status !== 202 || !aceptada.success) {
+    throw new ApiError('No pudimos confirmar si la solicitud quedó registrada.', status, SIN_CONFIRMAR_PAGO_JUDICIAL)
+  }
+  return aceptada.data
 }

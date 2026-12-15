@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { esLimiteOperacion, esReversoTransaccion, objetivoLimiteOperacion, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionReverso } from '@/features/aprobaciones/lib/presentacion'
+import { esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso } from '@/features/aprobaciones/lib/presentacion'
 
 const limite = (valor: string) => presentacionLimiteEfectivo.valor('limiteEfectivoCaja', valor)
 // Intl separa el símbolo con un espacio duro o normal según el motor: se compara sin él
@@ -67,5 +67,19 @@ describe('reverso de transacción (E7-08)', () => {
     expect(esReversoTransaccion({ codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'Transaccion' })).toBe(false)
     expect(presentacionReverso.campo('estado')).toBe('Estado de la transacción')
     expect(presentacionReverso.campo('jornadaSolicitante')).toBe('Jornada de caja de quien lo solicita')
+  })
+})
+
+describe('presentación del pago judicial (E7-16)', () => {
+  it('reconoce RET-EJECUTAR sobre una retención y nombra cuenta y retención', () => {
+    expect(esPagoJudicial({ codigoTransaccion: 'RET-EJECUTAR', tipoObjetivo: 'Retencion' })).toBe(true)
+    expect(esPagoJudicial({ codigoTransaccion: 'CTA-LIBERACION', tipoObjetivo: 'Retencion' })).toBe(false)
+    expect(objetivoPagoJudicial('15:7')).toBe('Pago judicial de la retención 7 de la cuenta 15')
+  })
+
+  it('muestra el monto como moneda y el estado propuesto', () => {
+    expect(presentacionPagoJudicial.campo('monto')).toBe('Monto retenido')
+    expect(sinEspacios(presentacionPagoJudicial.valor('monto', '250.00'))).toBe(sinEspacios(presentacionLimiteEfectivo.valor('limiteEfectivoCaja', '250.00')))
+    expect(presentacionPagoJudicial.valor('estado', 'Ejecutada')).toBe('Pagada por orden judicial')
   })
 })
