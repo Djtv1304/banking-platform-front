@@ -56,3 +56,11 @@ export const resultadoReejecucionSchema = z.object({
   ejecucion: ejecucionTareaSchema.nullable(),
 })
 export type ResultadoReejecucion = z.infer<typeof resultadoReejecucionSchema>
+
+export const resultadoCambioEstadoSchema = z.object({
+  codigo: z.string(),
+  estado: z.enum(['A', 'I']),
+  estadoAnterior: z.enum(['A', 'I']),
+  critica: z.boolean(),
+})
+export type ResultadoCambioEstado = z.infer<typeof resultadoCambioEstadoSchema>

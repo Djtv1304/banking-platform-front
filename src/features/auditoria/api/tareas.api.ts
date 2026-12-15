@@ -1,6 +1,7 @@
 import { apiClient } from '@/shared/api'
 import {
   paginaEjecucionesSchema,
+  resultadoCambioEstadoSchema,
   resultadoReejecucionSchema,
   tareasSchema,
 } from '@/features/auditoria/api/tareas.contract'
@@ -25,4 +26,10 @@ export async function listarEjecucionesTarea(codigo: string, page: number, pageS
 export async function reejecutarTarea(codigo: string, motivo: string) {
   const { data } = await apiClient.post(`${BASE}/${encodeURIComponent(codigo)}/ejecuciones`, { motivo })
   return resultadoReejecucionSchema.parse(data)
+}
+
+/** PATCH /api/v1/sistema/tareas/{codigo}/estado — activar (A) o desactivar (I); motivo y confirmación solo en el body */
+export async function cambiarEstadoTarea(codigo: string, estado: 'A' | 'I', motivo: string, confirmarCritica: boolean) {
+  const { data } = await apiClient.patch(`${BASE}/${encodeURIComponent(codigo)}/estado`, { estado, motivo, confirmarCritica })
+  return resultadoCambioEstadoSchema.parse(data)
 }
