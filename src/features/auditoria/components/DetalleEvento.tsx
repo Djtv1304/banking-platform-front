@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ComparadorCambios, InsigniaEstado } from '@/shared/ui'
 import type { DetalleEvento as DetalleEventoType } from '@/features/auditoria/api/auditoria.contract'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
-import { textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, nombreOperacion, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
 
 function esCambiosAntesDespues(cambios: unknown): cambios is { antes: Record<string, unknown>; despues: Record<string, unknown> } {
   if (!cambios || typeof cambios !== 'object') return false
@@ -26,7 +26,8 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
     <div className="flex flex-col gap-6">
       {/* Encabezado */}
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="text-2xl font-bold text-heading">{evento.codigoEvento ?? `Evento #${evento.id}`}</h2>
+        <h2 className="text-2xl font-bold text-heading" title={evento.codigoEvento ?? undefined}>{evento.codigoEvento ? nombreEvento(evento.codigoEvento) : `Evento #${evento.id}`}</h2>
+        {evento.codigoEvento && <span className="font-mono text-xs text-muted-foreground">{evento.codigoEvento}</span>}
         <InsigniaEstado tono={tonoResultado(evento.resultado)}>{evento.resultado ?? 'Sin resultado'}</InsigniaEstado>
         {evento.severidad && (
           <InsigniaEstado tono={tonoSeveridad(evento.severidad)}>{evento.severidad}</InsigniaEstado>
@@ -82,7 +83,7 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
           <h3 className="text-lg font-semibold text-heading">Aprobación</h3>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Campo etiqueta="Operación">{evento.aprobacion.operacion}</Campo>
+            <Campo etiqueta="Operación">{nombreOperacion(evento.aprobacion.operacion)}</Campo>
             <Campo etiqueta="Estado">{evento.aprobacion.estado}</Campo>
             <Campo etiqueta="Solicitante">
               {evento.aprobacion.solicitante

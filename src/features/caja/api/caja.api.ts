@@ -490,6 +490,7 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
     return escritura ? SIN_CONFIRMAR_JORNADA : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.'
   }
   if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
+  if (/dotaci[oó]n\s+inicial/i.test(e.message)) return 'Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.'
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
 }

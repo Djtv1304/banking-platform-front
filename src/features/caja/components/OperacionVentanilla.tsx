@@ -6,7 +6,7 @@ import { Link } from 'react-router'
 import { CuadriculaDenominaciones, erroresPorDenominacion, type Cantidades } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { SolicitudMonetaria } from '@/features/caja/api/deposito.contract'
-import { useJornadaActual } from '@/features/caja/hooks/useCaja'
+import { useDotaciones, useJornadaActual } from '@/features/caja/hooks/useCaja'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { useDenominaciones } from '@/features/catalogos'
 import { useTiposIdentidad } from '@/features/clientes'
@@ -244,6 +244,17 @@ interface PaginaVentanillaProps {
   children: (idJornada: number) => ReactNode
 }
 
+/** Sin efectivo recibido de la bóveda la jornada no opera: se guía al cajero a pedir la dotación inicial. */
+function AvisoDotacionInicial({ idJornada }: { idJornada: number }) {
+  const dotaciones = useDotaciones(idJornada)
+  if (!dotaciones.isSuccess || dotaciones.data.length > 0) return null
+  return (
+    <Aviso tono="info">
+      Solicita primero la dotación inicial en <Link to="/caja" className="font-medium underline">Mi ventanilla</Link>: la jornada no opera hasta recibir ese efectivo.
+    </Aviso>
+  )
+}
+
 /** Encabezado y jornada abierta del cajero; el flujo se reinicia si cambia la jornada */
 export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentanillaProps) {
   const jornada = useJornadaActual(true)
@@ -262,6 +273,7 @@ export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentani
         </Aviso>
       )}
       {jornada.data === null && <Aviso>{sinJornada}</Aviso>}
+      {jornada.data && <AvisoDotacionInicial idJornada={jornada.data.idJornadaCaja} />}
       {jornada.data && <div key={jornada.data.idJornadaCaja} className="contents">{children(jornada.data.idJornadaCaja)}</div>}
     </div>
   )

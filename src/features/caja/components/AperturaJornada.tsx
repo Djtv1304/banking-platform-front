@@ -24,6 +24,8 @@ export function AperturaJornada() {
   const [observacion, setObservacion] = useState('')
   const [faltaCaja, setFaltaCaja] = useState(false)
 
+  const minimoAgencia = cajas.data?.find((caja) => String(caja.idCajaFisica) === idCaja)?.montoMinimoApertura ?? null
+
   const errorApi = abrir.isError ? toApiError(abrir.error) : null
   const errorObservacion =
     observacion.trim().length > OBSERVACION_MAXIMA
@@ -103,7 +105,7 @@ export function AperturaJornada() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           No tienes una jornada abierta. Elige tu ventanilla para empezar: la jornada abre en {formatearMonto(0)} y el efectivo
-          llega con la dotación de la bóveda.
+          llega con la dotación inicial que pides después de abrirla{minimoAgencia != null && <> (mínimo de tu agencia: {formatearMonto(minimoAgencia)})</>}.
         </p>
       </div>
 

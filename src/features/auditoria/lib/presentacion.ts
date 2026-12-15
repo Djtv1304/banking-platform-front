@@ -46,6 +46,13 @@ const PALABRAS: Record<string, string> = {
   APROBACION: 'aprobación', ACTIVACION: 'activación', DESACTIVACION: 'desactivación', EXPORTACION: 'exportación',
 }
 
+const OPERACIONES: Record<string, string> = { insert: 'Alta', update: 'Modificación', delete: 'Baja' }
+
+/** Operación de una aprobación en español («Insert» → «Alta»); lo desconocido se muestra tal cual. */
+export function nombreOperacion(operacion: string | null): string | null {
+  return operacion == null ? null : (OPERACIONES[operacion.toLowerCase()] ?? operacion)
+}
+
 /** Módulo con su nombre en español; si no está en la lista, el código con la primera letra en mayúscula. */
 export function nombreModulo(modulo: string): string {
   return MODULOS[modulo] ?? modulo.charAt(0).toUpperCase() + modulo.slice(1)

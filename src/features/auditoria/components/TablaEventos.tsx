@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import { InsigniaEstado } from '@/shared/ui'
 import type { EventoItem } from '@/features/auditoria/api/auditoria.contract'
-import { textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
 
 /** Lista de eventos con enlace al detalle (por AuditoriaID, el identificador que acepta la API). */
 export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos: EventoItem[]; titulo: string; conAgencia?: boolean }) {
@@ -23,8 +23,8 @@ export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos:
                 <time dateTime={evento.fechaHoraUtc ?? undefined}>{textoFechaLocal(evento.fechaHoraLocal)}</time>
               </td>
               <td className="p-2">
-                <Link to={`/auditoria/eventos/${evento.id}`} className="font-medium text-link underline">
-                  {evento.codigoEvento ?? `Evento #${evento.id}`}
+                <Link to={`/auditoria/eventos/${evento.id}`} title={evento.codigoEvento ?? undefined} className="font-medium text-link underline">
+                  {evento.codigoEvento ? nombreEvento(evento.codigoEvento) : `Evento #${evento.id}`}
                 </Link>
                 {evento.formatoAnterior && <span className="ml-2 text-xs text-muted-foreground">(formato anterior)</span>}
               </td>

@@ -113,7 +113,7 @@ export function BitacoraPage() {
             <Label htmlFor="aud-codigoEvento">Tipo de evento</Label>
             <select id="aud-codigoEvento" className={SELECT} {...register('codigoEvento')}>
               <option value="">Todos</option>
-              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)} ({c})</option>)}
+              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
