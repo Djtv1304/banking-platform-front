@@ -1,4 +1,4 @@
-import { queryOptions, skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, toApiError } from '@/shared/api'
 import {
@@ -79,13 +79,14 @@ export const useDotaciones = (idJornada: number | null) =>
     enabled: idJornada !== null,
   })
 
-/** CAJ-12 · Primera página ordenada por fecha descendente */
-export const useUltimosMovimientos = (idJornada: number | null) =>
+/** CAJ-12 · Una página de la jornada, ordenada por fecha descendente; al cambiar de página se conserva la anterior */
+export const useUltimosMovimientos = (idJornada: number | null, page = 1) =>
   useQuery({
     ...SIEMPRE_FRESCO,
-    queryKey: [...CAJA_KEY, 'movimientos', idJornada, ULTIMAS_OPERACIONES],
-    queryFn: ({ signal }) => listarUltimosMovimientos(idJornada as number, ULTIMAS_OPERACIONES, signal),
+    queryKey: [...CAJA_KEY, 'movimientos', idJornada, ULTIMAS_OPERACIONES, page],
+    queryFn: ({ signal }) => listarUltimosMovimientos(idJornada as number, ULTIMAS_OPERACIONES, signal, page),
     enabled: idJornada !== null,
+    placeholderData: keepPreviousData,
   })
 
 /**

@@ -35,6 +35,7 @@ export { Paginacion } from '@/shared/ui/paginacion';
 export { ModuloEnPreparacion } from '@/shared/ui/modulo-en-preparacion';
 
 export { ComparadorCambios } from '@/shared/ui/comparador-cambios';
+export { TablaPiezas, type FilaPiezas } from '@/shared/ui/tabla-piezas';
 export { LineaDeTiempo } from '@/shared/ui/linea-de-tiempo';
 export { AvisoRequiereAprobacion } from '@/shared/ui/aviso-requiere-aprobacion';
 export { ErrorApi } from '@/shared/ui/error-api';

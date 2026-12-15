@@ -37,11 +37,16 @@ const pagoCredito = { ...detalleBase, idTransaccion: 94, numeroComprobante: 'SIS
 interface Escenario {
   roles: string[]
   permisos: string[]
+  /** La jornada tiene 11 operaciones: la página 2 trae un depósito más antiguo */
+  conPaginas?: boolean
 }
 
-async function preparar(page: Page, { roles, permisos }: Escenario) {
+const depositoAntiguo = movimiento(0, 89, 'DEPOSITO', 'I', 50)
+
+async function preparar(page: Page, { roles, permisos, conPaginas = false }: Escenario) {
   const solicitudes: { idTransaccion: number; body: unknown }[] = []
   const impresiones: number[] = []
+  const paginas: number[] = []
   await page.route('**/api/v1/**', async (route) => {
     const request = route.request()
     const recurso = new URL(request.url()).pathname.replace('/api/v1', '')
@@ -83,8 +88,12 @@ async function preparar(page: Page, { roles, permisos }: Escenario) {
         return route.fulfill({ json: jornada })
       case '/caja/jornadas/55/dotaciones':
         return route.fulfill({ json: [] })
-      case '/caja/jornadas/55/movimientos':
-        return route.fulfill({ json: { items: movimientos, page: 1, pageSize: 10, total: movimientos.length } })
+      case '/caja/jornadas/55/movimientos': {
+        const pagina = Number(new URL(request.url()).searchParams.get('page'))
+        paginas.push(pagina)
+        if (!conPaginas) return route.fulfill({ json: { items: movimientos, page: 1, pageSize: 10, total: movimientos.length } })
+        return route.fulfill({ json: { items: pagina === 2 ? [depositoAntiguo] : movimientos, page: pagina, pageSize: 10, total: 11 } })
+      }
       case '/transacciones':
         return route.fulfill({ json: { items: [transferencia, pagoCredito], page: 1, pageSize: 20, total: 2 } })
       case '/transacciones/93':
@@ -92,17 +101,24 @@ async function preparar(page: Page, { roles, permisos }: Escenario) {
       case '/transacciones/94':
         return route.fulfill({ json: pagoCredito })
       case '/aprobaciones/71':
+      case '/aprobaciones/72': {
+        // fix/reverso-detalle-aprobador: la 71 trae el detalle; la 72 es anterior al cambio y no lo trae
+        const detalle = recurso.endsWith('/71') ? {
+          motivo: 'Depósito en la cuenta equivocada', tipoTransaccion: 'Deposito', numeroComprobante: 'DEP-QA-90', monto: '25.00',
+          desglose: [{ idDenominacion: 2, valor: '10.00', cantidad: 2 }, { idDenominacion: 3, valor: '5.00', cantidad: 1 }],
+        } : {}
         return route.fulfill({ json: {
-          idSolicitud: 71, codigoTransaccion: 'TRX-REVERSAR', tipoObjetivo: 'Transaccion', idObjetivo: '90', idAgencia: '001',
+          idSolicitud: Number(recurso.split('/').at(-1)), codigoTransaccion: 'TRX-REVERSAR', tipoObjetivo: 'Transaccion', idObjetivo: '90', idAgencia: '001',
           estado: 'Pendiente', fechaSolicitud: '2026-12-15T10:05:00-05:00', solicitante: { sujeto: 'qa', nombre: 'Operador QA', idInterno: 4 },
           resolutor: null, fechaResolucion: null, comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: true,
-          antes: { estado: 'Completada' }, despues: { estado: 'Reversada', jornadaSolicitante: 55 }, eventos: [],
+          antes: { estado: 'Completada' }, despues: { estado: 'Reversada', jornadaSolicitante: 55, ...detalle }, eventos: [],
         } })
+      }
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
   })
-  return { solicitudes, impresiones }
+  return { solicitudes, impresiones, paginas }
 }
 
 const operaciones = (page: Page) => page.getByRole('table', { name: 'Últimas operaciones de la jornada' })
@@ -144,6 +160,19 @@ test('el cajero pide el reverso de un depósito con las piezas que devuelve y lo
   await expect(page.getByText('Reverso de la transacción 90 · Agencia 001')).toBeVisible()
   await expect(page.getByRole('rowheader', { name: /Jornada de caja de quien lo solicita/ })).toBeVisible()
   await expect(page.getByRole('rowheader', { name: /Estado de la transacción/ })).toBeVisible()
+  // Quien aprueba ve qué se reversa, por qué y con qué efectivo
+  await expect(page.getByRole('row', { name: /Motivo del reverso.*Depósito en la cuenta equivocada/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Operación que se reversa.*Depósito/ })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Comprobante original.*DEP-QA-90/ })).toBeVisible()
+  const desglose = page.getByRole('table', { name: 'Desglose del efectivo del reverso' })
+  await expect(desglose.getByRole('row')).toHaveCount(3)
+  await expect(desglose.getByRole('row', { name: /\$10,00\s+2\s+\$20,00/ })).toBeVisible()
+  await expect(page.getByText(/Total del desglose: \$25,00/)).toBeVisible()
+  await expect(page.getByText('Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.')).toHaveCount(0)
+
+  await page.goto('/aprobaciones/72')
+  await expect(page.getByText('Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.')).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Desglose del efectivo del reverso' })).toHaveCount(0)
 
   // Aprobado, el reverso aparece en la jornada con el comprobante del espejo
   await page.goto('/caja')
@@ -151,6 +180,25 @@ test('el cajero pide el reverso de un depósito con las piezas que devuelve y lo
   await operaciones(page).getByRole('button', { name: 'Comprobante de reverso de depósito por −$15,00' }).click()
   await (await popup).close()
   expect(impresiones).toEqual([92])
+})
+
+test('las operaciones más antiguas de la jornada también se pueden reversar', async ({ page }) => {
+  const { solicitudes, paginas } = await preparar(page, { roles: ['CAJERO'], permisos: ['trx-reversar'], conPaginas: true })
+  await page.goto('/caja')
+  await expect(page.getByText('Operaciones 1 a 10 de 11, de la más reciente a la más antigua.')).toBeVisible()
+  await expect(operaciones(page).getByRole('button', { name: 'Reversar depósito por $50,00' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(page.getByText('Operaciones 11 a 11 de 11, de la más reciente a la más antigua.')).toBeVisible()
+  expect(paginas).toContain(2)
+
+  await operaciones(page).getByRole('button', { name: 'Reversar depósito por $50,00' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Solicitar reverso' })
+  await expect(dialogo.getByText('Depósito por $50,00 · Transacción 89')).toBeVisible()
+  await dialogo.getByLabel('Motivo del reverso').fill('Depósito duplicado')
+  await dialogo.locator('#cantidad-d2').fill('5')
+  await dialogo.getByRole('button', { name: 'Solicitar reverso' }).click()
+  await expect(dialogo.getByText('Solicitud #71 pendiente de aprobación.')).toBeVisible()
+  expect(solicitudes).toEqual([{ idTransaccion: 89, body: { motivo: 'Depósito duplicado', desglose: [{ idDenominacion: 2, cantidad: 5 }] } }])
 })
 
 test('un retiro que no admite reverso muestra la causa del backend y deja pedirlo de nuevo', async ({ page }) => {

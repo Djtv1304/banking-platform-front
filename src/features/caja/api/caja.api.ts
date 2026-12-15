@@ -196,9 +196,9 @@ export async function obtenerComprobante(idTransaccion: number) {
   return data
 }
 
-/** CAJ-12 · Últimos movimientos de la jornada, del más reciente al más antiguo */
-export async function listarUltimosMovimientos(idJornada: number, pageSize: number, signal?: AbortSignal) {
-  const params = { page: '1', pageSize: String(pageSize), sort: 'fechaHora,desc' }
+/** CAJ-12 · Movimientos de la jornada por páginas, del más reciente al más antiguo */
+export async function listarUltimosMovimientos(idJornada: number, pageSize: number, signal?: AbortSignal, page = 1) {
+  const params = { page: String(page), pageSize: String(pageSize), sort: 'fechaHora,desc' }
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.movimientos(idJornada), { params, signal })
   return validar(paginaMovimientosCajaSchema, data, status)
 }
