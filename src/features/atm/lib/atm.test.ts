@@ -2,19 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import { cuadreSchema, solicitudEfectivoSchema } from '@/features/atm/api/atm.contract'
 import { accesoAtm, formatearMonto } from '@/features/atm/lib/acceso'
+import { armarAlta, armarEdicion, armarSolicitud } from '@/features/atm/lib/formularios'
 
-describe('acceso a ATM', () => {
+describe('acceso a cajeros', () => {
   it('el cajero de ventanilla no administra terminales ni cuadres', () => {
-    expect(accesoAtm(['CAJERO'])).toEqual({ terminales: false, administrarTerminales: false, pedirEfectivo: false, solicitudes: false, cuadres: false, operarCuadre: false })
+    expect(accesoAtm(['CAJERO'])).toEqual({ terminales: false, solicitudes: false, cuadres: false, operarCuadre: false, administrar: false })
   })
   it('el auditor consulta cuadres pero no los opera', () => {
     const a = accesoAtm(['auditor'])
     expect(a.cuadres).toBe(true)
     expect(a.operarCuadre).toBe(false)
-  })
-  it('solo el administrador da de alta ATM y configura gavetas; el supervisor pide efectivo', () => {
-    expect(accesoAtm(['SUPERVISOR'])).toMatchObject({ administrarTerminales: false, pedirEfectivo: true })
-    expect(accesoAtm(['ADMIN'])).toMatchObject({ administrarTerminales: true, pedirEfectivo: true })
   })
   it('el supervisor opera cuadres y solicitudes', () => {
     expect(accesoAtm(['SUPERVISOR'])).toMatchObject({ terminales: true, solicitudes: true, operarCuadre: true })
@@ -35,5 +32,27 @@ describe('contrato', () => {
   it('da formato de moneda y guion si no hay valor', () => {
     expect(formatearMonto(null)).toBe('—')
     expect(formatearMonto(12.5)).toContain('12,50')
+  })
+})
+
+const ALTA = { codigoATM: 'ATM00001', codigoAdquirente: '12345', tipoTerminal: 'ATM' as const, idCanal: '2', fechaInstalacion: '2026-12-01', idAgencia: '', ubicacion: '  ', numeroSerieATM: '' }
+
+describe('formularios de cajeros (E10-02 y E10-03)', () => {
+  it('solo el administrador da de alta y configura', () => {
+    expect(accesoAtm(['ADMIN']).administrar).toBe(true)
+    expect(accesoAtm(['SUPERVISOR']).administrar).toBe(false)
+  })
+  it('omite los campos opcionales vacíos en el alta', () => {
+    expect(armarAlta(ALTA)).toEqual({ codigoATM: 'ATM00001', codigoAdquirente: '12345', tipoTerminal: 'ATM', idCanal: 2, fechaInstalacion: '2026-12-01' })
+  })
+  it('rechaza códigos con formato inválido', () => {
+    expect(armarAlta({ ...ALTA, codigoATM: 'ATM1' })).toBeNull()
+    expect(armarAlta({ ...ALTA, codigoAdquirente: '123' })).toBeNull()
+    expect(armarEdicion({ ubicacion: '', numeroSerieATM: '', codigoAdquirente: '1' })).toBeNull()
+  })
+  it('la solicitud lleva solo las gavetas con piezas', () => {
+    expect(armarSolicitud('7', { 1: '100', 2: '', 3: '0' }, ' ')).toEqual({ idBoveda: 7, gavetas: [{ numeroGaveta: 1, cantidad: 100 }] })
+    expect(armarSolicitud('', { 1: '100' }, '')).toBeNull()
+    expect(armarSolicitud('7', { 1: '1.5' }, '')).toBeNull()
   })
 })

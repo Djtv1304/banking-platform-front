@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { ArrowLeft, Printer } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
+import { PestanaHistorial } from '@/features/auditoria'
 import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { ETIQUETA_TIPO_TASA, type TipoTasa } from '@/features/catalogos'
@@ -133,6 +134,10 @@ export function FichaSubProductoPage() {
           </Bloque>
         )}
         <CuentasSubproducto idSubProducto={sub.idSubProducto} />
+      </div>
+      {/* La ficha se imprime para el cliente: el historial de auditoría queda fuera del papel */}
+      <div className="print:hidden">
+        <PestanaHistorial tipo="ProductosFinancieros.SubProducto" id={sub.idSubProducto} />
       </div>
     </div>
   )

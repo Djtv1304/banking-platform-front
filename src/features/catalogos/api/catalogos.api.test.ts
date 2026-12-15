@@ -2,6 +2,7 @@ import { AxiosHeaders } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
+import { actualizarRegistroCatalogo, crearRegistroCatalogo, eliminarRegistroCatalogo } from '@/features/catalogos/api/catalogos.api'
 import { getActividadesEconomicas, getCiudades, getPaises, getProductos } from '@/features/catalogos/api/catalogos.api'
 
 const casos = [
@@ -43,4 +44,23 @@ it('CAT-07 envia el cliente junto a los filtros para evaluar elegibilidad', asyn
   const llamada = vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta([]))
   await getProductos('Cuenta', undefined, 42)
   expect(llamada).toHaveBeenCalledWith('/api/v1/catalogos/productos', { params: { tipo: 'Cuenta', idCliente: '42' } })
+})
+
+describe('cambios que esperan aprobación (E1-09)', () => {
+  const aceptada = { idSolicitud: 7, estado: 'Pendiente', requiereAprobacion: true }
+
+  it('un 202 devuelve el número de solicitud en alta, edición y baja', async () => {
+    const respuesta202 = { data: aceptada, status: 202 } as never
+    vi.spyOn(apiClient, 'post').mockResolvedValue(respuesta202)
+    vi.spyOn(apiClient, 'patch').mockResolvedValue(respuesta202)
+    vi.spyOn(apiClient, 'delete').mockResolvedValue(respuesta202)
+    await expect(crearRegistroCatalogo('canales', {})).resolves.toEqual({ idSolicitud: 7 })
+    await expect(actualizarRegistroCatalogo('canales', '1', { estado: 'I' })).resolves.toEqual({ idSolicitud: 7 })
+    await expect(eliminarRegistroCatalogo('denominaciones', '1')).resolves.toEqual({ idSolicitud: 7 })
+  })
+
+  it('un cambio directo no trae solicitud', async () => {
+    vi.spyOn(apiClient, 'patch').mockResolvedValue({ data: { id: '1', estado: 'I' }, status: 200 } as never)
+    await expect(actualizarRegistroCatalogo('seguros', '1', { estado: 'I' })).resolves.toEqual({ idSolicitud: null })
+  })
 })

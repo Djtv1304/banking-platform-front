@@ -19,22 +19,14 @@ vi.mock('@/features/atm/hooks/useAtm', () => ({
   }),
   useGavetas: () => ({ isPending: false, isError: false, data: [] }),
   useCambiarEstado: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
-  useCrearTerminal: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
-  useConfigurarGaveta: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
-  usePedirEfectivo: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
 }))
 
-const html = (rol: string) => renderToStaticMarkup(<Terminales acceso={accesoAtm([rol])} />)
+const html = (rol: string) => renderToStaticMarkup(<Terminales puedeCambiar={accesoAtm([rol]).terminales} administrar={accesoAtm([rol]).administrar} />)
 
 describe('Terminales (ATM)', () => {
   it('«Nuevo ATM» solo aparece para ADMIN', () => {
     expect(html('ADMIN')).toContain('Nuevo ATM')
     expect(html('SUPERVISOR')).not.toContain('Nuevo ATM')
-  })
-  it('«Pedir efectivo» aparece para SUPERVISOR y ADMIN', () => {
-    expect(html('SUPERVISOR')).toContain('Pedir efectivo')
-    expect(html('ADMIN')).toContain('Pedir efectivo')
-    expect(html('CAJERO')).not.toContain('Pedir efectivo')
   })
   it('el cambio de estado exige motivo', () => {
     const salida = html('SUPERVISOR')

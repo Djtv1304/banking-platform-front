@@ -11,9 +11,10 @@ import {
   terminalSchema,
   type AbrirCuadre,
   type Arqueo,
-  type ConfigGaveta,
-  type CrearTerminal,
-  type PedirEfectivo,
+  type GavetaConfig,
+  type NuevaSolicitudEfectivo,
+  type TerminalAlta,
+  type TerminalEdicion,
 } from '@/features/atm/api/atm.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -77,18 +78,24 @@ export async function registrarArqueo(idCuadre: number, cuerpo: Arqueo) {
   return validar(cuadreSchema, data, status)
 }
 
-export async function crearTerminal(cuerpo: CrearTerminal) {
+export async function crearTerminal(cuerpo: TerminalAlta) {
   const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.terminales, cuerpo)
   return validar(terminalSchema, data, status)
 }
 
-export async function configurarGaveta(id: number, numero: number, cuerpo: ConfigGaveta) {
+export async function editarTerminal(id: number, cuerpo: TerminalEdicion) {
+  const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.terminal(id), cuerpo)
+  return validar(terminalSchema, data, status)
+}
+
+export async function configurarGaveta(id: number, numero: number, cuerpo: GavetaConfig) {
   const { data, status } = await apiClient.put<unknown>(ATM_ENDPOINTS.gaveta(id, numero), cuerpo)
   return validar(gavetaSchema.array(), data, status)
 }
 
-export async function pedirEfectivo(id: number, tipo: 'Abastecimiento' | 'Descarga', cuerpo: PedirEfectivo) {
-  const url = tipo === 'Abastecimiento' ? ATM_ENDPOINTS.abastecimientos(id) : ATM_ENDPOINTS.descargas(id)
+/** Queda Pendiente: la confirma otra persona (doble custodia) */
+export async function solicitarEfectivo(id: number, tipo: 'Abastecimiento' | 'Descarga', cuerpo: NuevaSolicitudEfectivo) {
+  const url = tipo === 'Descarga' ? ATM_ENDPOINTS.descargas(id) : ATM_ENDPOINTS.abastecimientos(id)
   const { data, status } = await apiClient.post<unknown>(url, cuerpo)
   return validar(solicitudEfectivoSchema, data, status)
 }

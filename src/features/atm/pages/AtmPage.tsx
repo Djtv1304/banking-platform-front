@@ -38,7 +38,7 @@ export function AtmPage() {
           </button>
         ))}
       </div>
-      {vista === 'terminales' && <Terminales acceso={acceso} />}
+      {vista === 'terminales' && <Terminales puedeCambiar={acceso.terminales} administrar={acceso.administrar} />}
       {vista === 'solicitudes' && <SolicitudesEfectivo />}
       {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operarCuadre} />}
     </section>

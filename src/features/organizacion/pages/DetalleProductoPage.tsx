@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ArrowLeft, Eye, FileText, Link2, Pencil, Plus, SlidersHorizontal, Trash2 } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
+import { PestanaHistorial } from '@/features/auditoria'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { usePuedeFuncion, hasPermission, PERMISOS, usePermisos } from '@/features/auth'
 import {
@@ -229,6 +230,8 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
           </div>
         )}
       </section>
+
+      <PestanaHistorial tipo="ProductosFinancieros.Producto" id={producto.idProducto} />
 
       <VinculosProductoDialog
         producto={producto}
