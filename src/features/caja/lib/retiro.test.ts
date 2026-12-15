@@ -100,6 +100,9 @@ describe('mensajes del retiro', () => {
       .toBe('Quien retira debe ser el titular o un autorizado vigente de la cuenta.')
     expect(mensajeErrorRetiro(errorHttp(422, { code: 'DOCUMENTO_NO_COINCIDE', detail: 'x' }), 'registrar el retiro'))
       .toBe('El documento no corresponde a quien retira. Revisa el tipo y el número.')
+    // El documento es de la persona pero no está vigente: se actualiza en Clientes, con el mensaje del backend
+    expect(mensajeErrorRetiro(errorHttp(422, { code: 'DOCUMENTO_NO_VIGENTE', detail: 'El documento presentado no está vigente. Actualícelo en Clientes.' }), 'registrar el retiro'))
+      .toBe('El documento presentado no está vigente. Actualícelo en Clientes.')
     expect(mensajeErrorRetiro(errorHttp(409, { code: 'EFECTIVO_INSUFICIENTE_EN_CAJA', detail: 'x' }), 'registrar el retiro'))
       .toMatch(/no tiene efectivo suficiente/)
   })

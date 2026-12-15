@@ -4,7 +4,7 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { ApiError } from '@/shared/api'
 import { mensajeErrorAporte, mensajeErrorDeposito, mensajeErrorRedencion, mensajeSolicitudFallida } from '@/features/caja/api/caja.api'
-import { depositoInicial, formularioDepositoSchema, nombreDepositante, RECHAZOS_DEPOSITANTE, TERCERO } from '@/features/caja/lib/deposito'
+import { depositoInicial, formularioDepositoSchema, nombreDepositante, RECHAZOS_DEPOSITANTE, rechazoEnCampo, TERCERO } from '@/features/caja/lib/deposito'
 
 /** E7-03 · Quien entrega el efectivo en un depósito, aporte o cobro: titular, autorizado vigente o tercero */
 const cuenta = { idCuenta: 5, idCliente: 9 }
@@ -67,6 +67,16 @@ describe('rechazos por quien entrega el efectivo', () => {
     expect(RECHAZOS_DEPOSITANTE.DECLARACION_ORIGEN_FONDOS_REQUERIDA.campo).toBe('declaracion')
   })
 
+  it('DOCUMENTO_NO_VIGENTE va al campo del documento con el mensaje del backend, en la revisión y al confirmar', () => {
+    const noVigente = new ApiError('El documento presentado no está vigente. Actualícelo en Clientes.', 422, 'DOCUMENTO_NO_VIGENTE')
+    expect(rechazoEnCampo(noVigente)).toEqual({ campo: 'numeroDocumento', mensaje: noVigente.message })
+    expect(rechazoEnCampo(rechazo('DOCUMENTO_NO_COINCIDE'))).toBe(RECHAZOS_DEPOSITANTE.DOCUMENTO_NO_COINCIDE)
+    expect(rechazoEnCampo(rechazo('FONDOS_INSUFICIENTES'))).toBeUndefined()
+    expect(mensajeErrorDeposito(noVigente, 'registrar el depósito', true)).toBe(noVigente.message)
+    expect(mensajeErrorAporte(noVigente, 'registrar el aporte', true)).toBe(noVigente.message)
+    expect(mensajeErrorRedencion(noVigente, 'pagar la redención', true)).toBe(noVigente.message)
+  })
+
   it.each(Object.keys(RECHAZOS_DEPOSITANTE))('al confirmar %s tiene un mensaje propio en depósito y aporte', (code) => {
     const deposito = mensajeErrorDeposito(rechazo(code), 'registrar el depósito', true)
     expect(deposito).not.toBe('detalle del backend')
@@ -85,6 +95,10 @@ describe('solicitud Fallida por la persona o la declaración', () => {
   it('explica que el monto pasó a exigir la declaración y pide incluirla', () => {
     expect(mensajeSolicitudFallida(fallida('DECLARACION_ORIGEN_FONDOS_REQUERIDA'), 'aporte'))
       .toBe('Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos. El aporte no se registró: haz uno nuevo e incluye la declaración.')
+  })
+
+  it('explica que el documento dejó de estar vigente', () => {
+    expect(mensajeSolicitudFallida(fallida('DOCUMENTO_NO_VIGENTE'), 'depósito')).toMatch(/dejó de estar vigente.*Actualízalo en Clientes\. El depósito no se registró: haz uno nuevo\.$/)
   })
 
   it('explica que el autorizado dejó de estar vigente', () => {
