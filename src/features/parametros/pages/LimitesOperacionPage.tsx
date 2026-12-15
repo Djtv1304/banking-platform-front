@@ -13,6 +13,7 @@ import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasPar
 import { etiquetaAlcance } from '@/features/parametros/lib/alcance'
 import { admiteCambio, estadoVigencia, etiquetaGrupo, mensajeErrorLimite, yaRige, type EstadoVigencia } from '@/features/parametros/lib/limites'
 import { hoyEcuador } from '@/features/parametros/lib/validacion'
+import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, InsigniaEstado, type TonoInsignia } from '@/shared/ui'
 import { formatCurrency } from '@/shared/i18n/formats'
 
@@ -136,6 +137,7 @@ export function LimitesOperacionPage() {
           hoy={hoy}
           tipos={opcionesTipo}
           canales={opcionesCanal}
+          errorCanales={canales.isError ? `No pudimos consultar los canales: ${toApiError(canales.error).message}` : undefined}
           agencias={opcionesAgencia}
           grupos={opcionesGrupo}
           errorGrupos={grupos.isError ? `No pudimos consultar los grupos: ${mensajeErrorLimite(grupos.error, true)}` : undefined}

@@ -21,6 +21,8 @@ interface Props {
   hoy: string
   tipos: readonly Opcion[]
   canales: readonly Opcion[]
+  /** No se pudieron consultar los canales: se dice por qué el selector no tiene opciones */
+  errorCanales?: string
   agencias: readonly Opcion[]
   /** Grupos que publica el backend; vacío si la institución no tiene ninguno */
   grupos: readonly Opcion[]
@@ -48,7 +50,7 @@ function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta:
  * E1-11 · Alta o cambio de un límite operativo. No se aplica al enviar: queda como solicitud PAR-EDITAR que otra
  * persona con `parametros:aprobar` aprueba en Aprobaciones.
  */
-export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, agencias, grupos, errorGrupos, descripcion, onSolicitado }: Props) {
+export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, errorCanales, agencias, grupos, errorGrupos, descripcion, onSolicitado }: Props) {
   const queryClient = useQueryClient()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: limiteAFormulario(limite, hoy),
@@ -92,8 +94,8 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, a
                     {tipos.map((t) => <option key={t.valor} value={t.valor}>{t.texto}</option>)}
                   </select>
                 </Campo>
-                <Campo id="limite-canal" etiqueta="Canal" error={errors.idCanal?.message}>
-                  <select id="limite-canal" className={SELECT} aria-invalid={!!errors.idCanal} aria-describedby={describir('idCanal', 'limite-canal')} {...register('idCanal')}>
+                <Campo id="limite-canal" etiqueta="Canal" error={errors.idCanal?.message ?? errorCanales}>
+                  <select id="limite-canal" className={SELECT} aria-invalid={!!errors.idCanal || !!errorCanales} aria-describedby={errors.idCanal || errorCanales ? 'limite-canal-error' : undefined} {...register('idCanal')}>
                     <option value="">Selecciona</option>
                     {canales.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
                   </select>

@@ -9,9 +9,12 @@ const agencias = [
   { idAgencia: '001', codigo: 'Matriz QA', nombre: 'Matriz QA', estado: 'A', principal: true },
   { idAgencia: '002', codigo: 'Norte QA', nombre: 'Norte QA', estado: 'A', principal: false },
 ]
+/* GET /catalogos/canales con la forma del backend (contract/catalogos.json, `Canal`): activos por nombre y SIS sin
+   modo (ce0df672), como en Azure. Ese nulo dejaba vacío el selector de canales. */
 const canales = [
-  { idCanal: 1, codigoCanal: 'VENT', nombreCanal: 'Ventanilla', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: true, modo: 'Presencial', estado: 'A' },
-  { idCanal: 2, codigoCanal: 'WEB', nombreCanal: 'Banca web', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: false, modo: 'Digital', estado: 'A' },
+  { idCanal: 2, codigoCanal: 'ATM', nombreCanal: 'Cajero automático', requiereTarjeta: true, requierePin: true, requiereTerminal: true, requiereJornadaCaja: false, modo: 'Presencial' },
+  { idCanal: 3, codigoCanal: 'SIS', nombreCanal: 'Procesos internos', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: false, modo: null },
+  { idCanal: 1, codigoCanal: 'VENT', nombreCanal: 'Ventanilla', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: true, modo: 'Presencial' },
 ]
 const limites = [
   { idLimiteOperacion: 7, codigoTipoTransaccion: 'Retiro', idCanal: 1, grupoId: null, idAgencia: '001', montoRequiereAprobacion: '200.00', montoMaximoOperacion: '300.00', montoMaximoDiario: '500.00', vigenciaDesde: '2026-12-01', vigenciaHasta: null, estado: 'A' },
@@ -25,9 +28,11 @@ interface Escenario {
   rechazo?: string
   /** GET /limites-operacion/grupos; 'falla' responde 500 */
   grupos?: { grupoId: number; roles: string[] }[] | 'falla'
+  /** GET /catalogos/canales; 'falla' responde 500 */
+  canalesFallan?: boolean
 }
 
-async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }] }: Escenario) {
+async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }], canalesFallan = false }: Escenario) {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00-05:00'))
   const escrituras: { metodo: string; recurso: string; body: unknown }[] = []
   const consultas: (string | null)[] = []
@@ -43,6 +48,7 @@ async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{
       case '/auth/agencias':
         return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencias[0]], agenciasPermitidas: agencias, requiereSeleccionAgencia: false, alcanceGlobal: roles.includes('ADMIN'), accesoTodasAgencias: roles.includes('ADMIN'), agenciaEsMatriz: matriz } })
       case '/catalogos/canales':
+        if (canalesFallan) return route.fulfill({ status: 500, json: { code: 'ERROR_INTERNO', detail: 'Error del servidor.' } })
         return route.fulfill({ json: canales })
       case '/organizacion/agencias':
         return route.fulfill({ json: agencias.map((a) => ({ ...a, tipoAgencia: a.principal ? 'Matriz' : 'Sucursal' })) })
@@ -189,6 +195,33 @@ test('sin grupos configurados, o si no se pueden consultar, el alta sigue sin gr
   dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
   await expect(dialogo.getByText(/^No pudimos consultar los grupos/)).toBeVisible()
   await expect(dialogo.getByLabel('Grupo de usuarios (opcional)')).toBeDisabled()
+})
+
+test('con el catálogo real de canales, Retiro ofrece VENT y ATM y el grupo se puede elegir', async ({ page }) => {
+  await preparar(page, { roles: ['ADMIN'], grupos: [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }, { grupoId: 5, roles: ['ASESOR'] }] })
+  await page.goto('/parametros/limites-operacion')
+  await page.getByRole('button', { name: 'Nuevo límite' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
+  await dialogo.getByLabel('Tipo de transacción').selectOption('Retiro')
+  const canal = dialogo.getByLabel('Canal')
+  await expect(canal.getByRole('option')).toHaveText(['Selecciona', 'Cajero automático', 'Procesos internos', 'Ventanilla'])
+  await canal.selectOption({ label: 'Ventanilla' })
+  await canal.selectOption({ label: 'Cajero automático' })
+  await expect(canal).toHaveValue('2')
+  const grupo = dialogo.getByLabel('Grupo de usuarios (opcional)')
+  await expect(grupo).toBeEnabled()
+  await expect(grupo.getByRole('option')).toHaveCount(3)
+  await grupo.selectOption('5')
+  await expect(grupo).toHaveValue('5')
+})
+
+test('si el catálogo de canales falla, el diálogo lo dice en lugar de mostrar el selector vacío', async ({ page }) => {
+  await preparar(page, { roles: ['ADMIN'], canalesFallan: true })
+  await page.goto('/parametros/limites-operacion')
+  await page.getByRole('button', { name: 'Nuevo límite' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
+  await expect(dialogo.getByText(/^No pudimos consultar los canales:/)).toBeVisible()
+  await expect(dialogo.getByLabel('Canal')).toHaveAttribute('aria-invalid', 'true')
 })
 
 test('el supervisor consulta sin escribir y el administrador fuera de la Matriz recibe la indicación', async ({ page }) => {
