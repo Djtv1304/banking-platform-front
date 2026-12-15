@@ -4,6 +4,7 @@ import { CLIENTES_ENDPOINTS, clienteSchema } from '@/features/clientes/api/clien
 import type { RegistroClienteData } from '@/features/clientes/schemas/registro-cliente.schema'
 import { codigoCatalogo, codigoCliente } from '@/features/clientes/api/documentos-identidad'
 import { riesgoCreateSchema } from '@/features/clientes/api/riesgo'
+import { rutaAltaTemporal } from '@/features/clientes/api/archivos'
 
 const ESTADO_CIVIL = { SOLTERO: 'Soltero', CASADO: 'Casado', DIVORCIADO: 'Divorciado', VIUDO: 'Viudo', UNION_HECHO: 'Union Libre' } as const
 const TIPO_DIRECCION = { DOMICILIO: 'Domicilio', TRABAJO: 'Trabajo', CORRESPONDENCIA: 'Correspondencia', OTRA: 'Otra' } as const
@@ -67,7 +68,9 @@ export function aClienteCreate(registro: RegistroClienteData) {
 }
 
 /** CLI-02. No reintentar POST automáticamente: una respuesta perdida no prueba rollback. */
-export async function registrarCliente(registro: RegistroClienteData) {
+export async function registrarCliente(registro: RegistroClienteData, temporal?: {
+  tramite: string; adjuntos: string[]; respaldoTutor?: string; respaldosRepresentantes?: Record<number, string>
+}) {
   const empresa = registro.cliente.tipoCliente === 'JURIDICO'
   if (empresa && (!registro.empresa || registro.direcciones.length !== 1 || !registro.direcciones[0].esPrincipal)) {
     throw new ApiError('Completa la representación, el consentimiento y la dirección principal.', 400, 'EMPRESA_INCOMPLETA')
@@ -84,7 +87,13 @@ export async function registrarCliente(registro: RegistroClienteData) {
     },
   } : aClienteCreate(registro)
   if (!empresa && !registro.riesgo) throw new ApiError('Completa la verificación de antecedentes antes de registrar al cliente.', 400, 'RIESGO_REQUERIDO')
-  const { data, status } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.registrar, payload)
+  const { data, status } = temporal
+    ? await apiClient.post<unknown>(`${rutaAltaTemporal}/${temporal.tramite}/confirmacion`, {
+      cliente: payload, adjuntos: temporal.adjuntos,
+      ...(temporal.respaldoTutor ? { respaldoTutor: temporal.respaldoTutor } : {}),
+      ...(temporal.respaldosRepresentantes ? { respaldosRepresentantes: temporal.respaldosRepresentantes } : {}),
+    })
+    : await apiClient.post<unknown>(CLIENTES_ENDPOINTS.registrar, payload)
   const respuesta = clienteRegistradoSchema.safeParse(data)
   const mascara = payload.identificacion.length <= 4
     ? '*'.repeat(payload.identificacion.length)

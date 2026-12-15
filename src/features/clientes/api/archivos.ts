@@ -30,6 +30,25 @@ const listadoSchema = catalogoSchema.extend({ archivos: z.array(archivoSchema) }
 export type ArchivoCliente = z.infer<typeof archivoSchema>
 export const archivosClienteKey = (idCliente: number) => ['clientes', idCliente, 'archivos'] as const
 const ruta = (id: number) => `${CLIENTES_ENDPOINTS.detalle(id)}/archivos`
+export const rutaAltaTemporal = `${CLIENTES_ENDPOINTS.registrar}/alta-temporal`
+
+export async function clasesAltaTemporal(signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(`${rutaAltaTemporal}/clases`, { signal })
+  return catalogoSchema.parse(data)
+}
+
+export async function iniciarAltaTemporal() {
+  const { data } = await apiClient.post<unknown>(rutaAltaTemporal)
+  return z.object({ idTramite: z.uuid() }).parse(data).idTramite
+}
+
+export async function subirAdjuntoAlta(tramite: string, archivo: File, clase: string) {
+  const cuerpo = new FormData()
+  cuerpo.set('archivo', archivo)
+  cuerpo.set('claseDocumento', clase)
+  const { data } = await apiClient.postForm<unknown>(`${rutaAltaTemporal}/${tramite}/archivos`, cuerpo)
+  return z.object({ idAdjunto: z.uuid() }).parse(data).idAdjunto
+}
 
 export async function listarArchivos(id: number, signal?: AbortSignal) {
   const { data } = await apiClient.get<unknown>(ruta(id), { signal })
