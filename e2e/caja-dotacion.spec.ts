@@ -182,6 +182,39 @@ test('un 403 aunque asignadaAMi sea true se informa y vuelve a pedir la lista, s
   await expect(page.getByText(/Entrega confirmada/)).toHaveCount(0)
 })
 
+/** CAJ-03 con E1-04 como única fuente de la asignación (fix/e104-asignacion-caja-institucional) */
+for (const [codigo, detalle, mensaje] of [
+  ['AGENCIA_NO_ACTIVA', 'La agencia de la caja no está activa.', 'No puedes abrir la ventanilla porque su agencia está inactiva. Avisa a tu supervisor.'],
+  ['CAJERO_NO_ASIGNADO_A_AGENCIA', 'La caja no pertenece a su agencia principal vigente.', /no es de tu agencia principal vigente/],
+] as const) {
+  test(`la apertura rechazada con ${codigo} se explica y no abre la jornada`, async ({ page }) => {
+    await preparar(page, ['CAJERO'])
+    const aperturas: unknown[] = []
+    await page.route('**/api/v1/caja/jornadas**', route => {
+      const request = route.request()
+      const recurso = new URL(request.url()).pathname.replace('/api/v1', '')
+      if (recurso === '/caja/jornadas/actual') {
+        return route.fulfill({ status: 404, json: { code: 'SIN_JORNADA_ABIERTA', detail: 'No tiene una jornada abierta.' } })
+      }
+      if (recurso === '/caja/jornadas' && request.method() === 'POST') {
+        aperturas.push(request.postDataJSON())
+        return route.fulfill({ status: 409, json: { code: codigo, detail: detalle } })
+      }
+      return route.fallback()
+    })
+    await page.goto('/caja')
+    const formulario = page.getByRole('form', { name: 'Abrir jornada' })
+    await formulario.getByLabel('Ventanilla').selectOption('18')
+    await formulario.getByRole('button', { name: 'Abrir jornada' }).click()
+    await expect(formulario.getByText(mensaje)).toBeVisible()
+    await expect(formulario.getByText(detalle)).toHaveCount(0)
+    // Un 409 es un rechazo definitivo: no se reintenta solo y la jornada sigue sin abrir
+    expect(aperturas).toHaveLength(1)
+    await expect(formulario.getByRole('button', { name: 'Abrir jornada' })).toBeEnabled()
+    await expect(page.getByRole('button', { name: 'Solicitar dotación' })).toHaveCount(0)
+  })
+}
+
 for (const [serie, tema, width, height] of VISTAS) {
   test(`revisión visual de la dotación en ${serie}`, async ({ page }, info) => {
     await prepararVista(page, tema, width, height)

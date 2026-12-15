@@ -59,4 +59,9 @@ describe('E1-04 respuestas simuladas', () => {
     expect(cambioSinConfirmar(error)).toBe(requiereConsulta)
     expect(mensajeErrorCambio(error)).not.toBe(error.message)
   })
+
+  it('ante otra modificación de asignaciones en curso pide reintentar', () => {
+    const error = new ApiError('Hay un cambio concurrente de agencias.', 409, 'ASIGNACIONES_CAJA_OCUPADAS')
+    expect(mensajeErrorCambio(error)).toMatch(/otra modificación de asignaciones en curso.*vuelve a intentarlo/)
+  })
 })

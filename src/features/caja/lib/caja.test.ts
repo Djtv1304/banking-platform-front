@@ -46,6 +46,8 @@ describe('mensajes de la ventanilla', () => {
     const conflicto = (codigo: string) => new ApiError('detalle del backend', 409, codigo)
     expect(mensajeErrorCaja(conflicto('CAJA_EN_USO'), 'abrir la jornada')).toMatch(/ya tiene una jornada abierta/)
     expect(mensajeErrorCaja(conflicto('CAJA_INACTIVA'), 'abrir la jornada')).toMatch(/inactiva/)
+    expect(mensajeErrorCaja(conflicto('AGENCIA_NO_ACTIVA'), 'abrir la jornada')).toBe('No puedes abrir la ventanilla porque su agencia está inactiva. Avisa a tu supervisor.')
+    expect(mensajeErrorCaja(conflicto('CAJERO_NO_ASIGNADO_A_AGENCIA'), 'abrir la jornada')).toMatch(/agencia principal vigente/)
     expect(mensajeErrorCaja(new ApiError('x', 422, 'CAJA_FISICA_NO_ENCONTRADA'), 'abrir la jornada')).toMatch(/ya no existe/)
     expect(mensajeErrorCaja(new ApiError('x', 404, 'JORNADA_NO_ENCONTRADA'), 'consultar')).toMatch(/No encontramos la jornada/)
     expect(mensajeErrorCaja(new ApiError('x', 403, 'USUARIO_INTERNO_NO_VINCULADO'), 'consultar')).toMatch(/no está habilitado/)

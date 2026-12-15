@@ -1,13 +1,13 @@
 # Caja · Series de billetes en el mismo envío (CAJ-10)
 
-Rama `feat/frontend-caja-series-en-el-acto`, basada en `develop` en `ab73475`. Contrato de referencia: backend `feat/caja-series-en-el-acto` en `4b028b1` (`Backend/docs/CAJ-10-series-en-el-acto.md`, `Backend/contract/caja.json` y `Backend/contract/creditos.json`) y, para el aporte, `feat/caja-prevalidacion-aporte-series` (contrato para el frontend del 2026-12-14: prevalidación `Aporte_Certificado`, `seriesRegistradas` y `seriesPendientes`).
+Rama `feat/frontend-caja-series-en-el-acto`, basada en `develop` en `ab73475`. Contrato de referencia: backend `feat/caja-series-en-el-acto` en `4b028b1` (`Backend/docs/CAJ-10-series-en-el-acto.md`, `Backend/contract/caja.json` y `Backend/contract/creditos.json`) y, para el aporte, `feat/caja-prevalidacion-aporte-series` en `13050b5` (prevalidación `Aporte_Certificado`, `seriesRegistradas` y `seriesPendientes`). La rama también adapta la apertura de la ventanilla a `fix/e104-asignacion-caja-institucional` en `11b1eedb` (ver [Apertura de la ventanilla y asignaciones](#apertura-de-la-ventanilla-y-asignaciones-e1-04)).
 
 ## ⚠️ La política de series no debe activarse todavía
 
 **No activar `CAJ_SERIES_DENOMINACIONES` en ninguna agencia hasta completar, en este orden:**
 
 1. Integrar y desplegar el backend de la prevalidación del aporte (`feat/caja-prevalidacion-aporte-series`).
-   - Hoy son cambios locales sin publicar.
+   - Está publicada en `13050b5`, pero todavía no está integrada en `develop` ni desplegada.
    - Un backend sin ese cambio responde `400 DATOS_INVALIDOS` a `tipo: "Aporte_Certificado"`, así que **este frontend no puede registrar aportes contra un backend anterior**.
    - El backend debe desplegarse antes o junto con el frontend.
 2. Desplegar este frontend.
@@ -64,6 +64,20 @@ Hasta entonces, sin política vigente, ningún ingreso pide series y todo funcio
 | `SERIE_YA_REGISTRADA`, `SERIES_SUPERAN_DESGLOSE`, `DENOMINACION_SIN_SERIE` | Registro posterior sobre una operación que ya tiene sus series |
 
 Todos son rechazos definitivos, no envíos inciertos.
+
+## Apertura de la ventanilla y asignaciones (E1-04)
+
+Con `fix/e104-asignacion-caja-institucional`, la agencia principal vigente de E1-04 es la única fuente de la asignación del cajero. `Caja.CajerosAsignadosAgencia` queda como historia. El frontend no replica esa regla: solo presenta lo que responde el backend.
+
+| Respuesta | Dónde | Mensaje |
+| --- | --- | --- |
+| `409 AGENCIA_NO_ACTIVA` | Abrir jornada | No se puede abrir la ventanilla porque su agencia está inactiva |
+| `409 CAJERO_NO_ASIGNADO_A_AGENCIA` | Abrir jornada | La ventanilla no es de la agencia principal vigente del cajero, o no tiene una asignada. Quien administra los accesos debe revisarla |
+| `409 ASIGNACIONES_CAJA_OCUPADAS` | Altas, traslados y cambios de rol de usuarios; baja de agencias | Hay otra modificación de asignaciones en curso; volver a intentarlo |
+
+- En usuarios, `ASIGNACIONES_CAJA_OCUPADAS` conserva el manejo existente: recarga las asignaciones y habilita el reintento tras consultar el estado.
+- El backend retiró `CORTE_CAJA_PENDIENTE`; su mensaje se eliminó del frontend.
+- Esa rama tampoco tiene migración. Puede desplegarse antes o después de este frontend: con el backend anterior, la apertura sigue respondiendo como hasta ahora.
 
 ## Observaciones del contrato
 
