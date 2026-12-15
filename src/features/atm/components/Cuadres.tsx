@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 
-import { Aviso, Button, Cargando } from '@/shared/ui'
+import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { ESTADOS_CUADRE, OBSERVACIONES_MAX, type Cuadre } from '@/features/atm/api/atm.contract'
-import { useAbrirCuadre, useCodigosAtm, useCuadres, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
+import { ESTADOS_CUADRE, OBSERVACIONES_MAX, RESOLUCION_MAX, RESOLUCION_MIN, type Cuadre } from '@/features/atm/api/atm.contract'
+import { useAbrirCuadre, useCerrarCuadre, useCodigosAtm, useCuadres, useIniciarRevision, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
@@ -39,6 +39,45 @@ function AbrirCuadre({ habilitado }: { habilitado: boolean }) {
   )
 }
 
+function ResolverDiferencia({ cuadre }: { cuadre: Cuadre }) {
+  const revision = useIniciarRevision()
+  const cierre = useCerrarCuadre()
+  const [dialogo, setDialogo] = useState<'revision' | 'cierre' | null>(null)
+  const enRevision = cuadre.estadoCuadre === 'EN_REVISION'
+  const cerrar = () => setDialogo(null)
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      <Button type="button" onClick={() => setDialogo(enRevision ? 'cierre' : 'revision')}>{enRevision ? 'Cerrar con resolución' : 'Iniciar revisión'}</Button>
+      <p className="text-xs text-muted-foreground">{enRevision ? 'El cierre lo hace una persona distinta de quien hizo el arqueo.' : 'Pasa la diferencia a revisión; luego se cierra con una resolución.'}</p>
+      {(revision.isError || cierre.isError) && (
+        <Aviso tono="error" className="w-full">{mensajeErrorAtm(enRevision ? cierre.error : revision.error, enRevision ? 'cerrar el cuadre' : 'iniciar la revisión')}</Aviso>
+      )}
+      <DialogoConfirmacion
+        abierto={dialogo === 'revision'}
+        onAbiertoChange={(a) => !a && cerrar()}
+        titulo="Iniciar la revisión del cuadre"
+        descripcion="El cuadre con diferencia pasará a «EN REVISION». No cambia montos ni asientos."
+        textoConfirmar="Iniciar revisión"
+        procesando={revision.isPending}
+        onConfirmar={() => revision.mutate(cuadre.idCuadreATM, { onSettled: cerrar })}
+      />
+      <DialogoConfirmacion
+        abierto={dialogo === 'cierre'}
+        onAbiertoChange={(a) => !a && cerrar()}
+        titulo="Cerrar el cuadre con resolución"
+        descripcion="Registra cómo se resolvió la diferencia. El cuadre quedará CERRADO y ya no se podrá modificar."
+        textoConfirmar="Cerrar cuadre"
+        destructiva
+        procesando={cierre.isPending}
+        motivo={{ obligatorio: true, minimo: RESOLUCION_MIN, maximo: RESOLUCION_MAX, etiqueta: 'Resolución' }}
+        onConfirmar={(resolucion) => {
+          if (resolucion) cierre.mutate({ id: cuadre.idCuadreATM, resolucion }, { onSettled: cerrar })
+        }}
+      />
+    </div>
+  )
+}
+
 function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: boolean; codigo: string }) {
   const arqueo = useRegistrarArqueo()
   const [fisico, setFisico] = useState('')
@@ -58,8 +97,10 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
         <div><dt className="text-muted-foreground">Diferencia</dt><dd className={`tabular-nums ${cuadre.diferencia ? 'font-semibold text-destructive' : ''}`}>{formatearMonto(cuadre.diferencia)}</dd></div>
       </dl>
       {(cuadre.estadoCuadre === 'CON_DIFERENCIA' || cuadre.estadoCuadre === 'EN_REVISION') && (
-        <p className="mt-2 text-sm text-muted-foreground">Diferencia pendiente de revisión; el backend aún no permite resolverla desde la plataforma.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Diferencia pendiente de resolver.</p>
       )}
+      {puedeOperar && (cuadre.estadoCuadre === 'CON_DIFERENCIA' || cuadre.estadoCuadre === 'EN_REVISION') && <ResolverDiferencia cuadre={cuadre} />}
+      {cuadre.resolucionCierre && <p className="mt-2 text-sm">Resolución: {cuadre.resolucionCierre}</p>}
       {cuadre.observaciones && <p className="mt-2 text-sm">Observaciones: {cuadre.observaciones}</p>}
       {pendiente && puedeOperar && (
         <form

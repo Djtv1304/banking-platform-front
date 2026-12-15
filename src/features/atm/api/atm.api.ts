@@ -78,6 +78,16 @@ export async function registrarArqueo(idCuadre: number, cuerpo: Arqueo) {
   return validar(cuadreSchema, data, status)
 }
 
+export async function iniciarRevisionCuadre(idCuadre: number) {
+  const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.revision(idCuadre))
+  return validar(cuadreSchema, data, status)
+}
+
+export async function cerrarCuadre(idCuadre: number, resolucion: string) {
+  const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.cierre(idCuadre), { resolucion })
+  return validar(cuadreSchema, data, status)
+}
+
 export async function crearTerminal(cuerpo: TerminalAlta) {
   const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.terminales, cuerpo)
   return validar(terminalSchema, data, status)
