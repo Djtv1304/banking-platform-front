@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 
-import { ApiError, apiClient } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import {
   CATALOGOS_ENDPOINTS,
   actividadEconomicaSchema,
@@ -102,14 +102,32 @@ export const getCatalogosAdministrables = () =>
 /** Todas las filas, activas e inactivas */
 export const getRegistrosCatalogo = (clave: string) => getLista(CATALOGOS_ENDPOINTS.registros(clave), registroCatalogoSchema)
 
-/** PATCH (solo ADMIN): solo los campos que cambian, o `estado` */
-export async function actualizarRegistroCatalogo(clave: string, id: string, body: Record<string, ValorCampo>) {
-  const { data, status } = await apiClient.patch<unknown>(CATALOGOS_ENDPOINTS.registro(clave, id), body)
-  const result = registroCatalogoSchema.safeParse(data)
+/** Resultado de un cambio: aplicado, o en la cola de aprobación con su número de solicitud */
+export interface CambioCatalogo {
+  idSolicitud: number | null
+}
+
+/** 202: el cambio espera a otra persona (canales y denominaciones) */
+function enAprobacion(data: unknown, status: number): CambioCatalogo {
+  const result = aceptadaSchema.safeParse(data)
   if (!result.success) {
     throw new ApiError('No pudimos leer la respuesta del servidor. Inténtalo más tarde.', status, 'respuesta_invalida')
   }
-  return result.data
+  return { idSolicitud: result.data.idSolicitud }
+}
+
+function cambioAplicado(data: unknown, status: number): CambioCatalogo {
+  if (status === 202) return enAprobacion(data, status)
+  if (!registroCatalogoSchema.safeParse(data).success) {
+    throw new ApiError('No pudimos leer la respuesta del servidor. Inténtalo más tarde.', status, 'respuesta_invalida')
+  }
+  return { idSolicitud: null }
+}
+
+/** PATCH (solo ADMIN): solo los campos que cambian, o `estado` */
+export async function actualizarRegistroCatalogo(clave: string, id: string, body: Record<string, ValorCampo>) {
+  const { data, status } = await apiClient.patch<unknown>(CATALOGOS_ENDPOINTS.registro(clave, id), body)
+  return cambioAplicado(data, status)
 }
 
 export const getComisiones = () => getLista(CATALOGOS_ENDPOINTS.comisiones, comisionSchema)
@@ -131,14 +149,11 @@ export async function pedirConfirmacion(clave: string) {
 
 export async function crearRegistroCatalogo(clave: string, body: Record<string, ValorCampo>, confirmacion?: Confirmacion) {
   const { data, status } = await apiClient.post<unknown>(CATALOGOS_ENDPOINTS.registros(clave), body, cabecerasConfirmacion(confirmacion))
-  const result = registroCatalogoSchema.safeParse(data)
-  if (!result.success) {
-    throw new ApiError('No pudimos leer la respuesta del servidor. Inténtalo más tarde.', status, 'respuesta_invalida')
-  }
-  return result.data
+  return cambioAplicado(data, status)
 }
 
 /** DELETE (solo ADMIN): 204; si alguien lo usa, 409 ITEM_EN_USO */
 export async function eliminarRegistroCatalogo(clave: string, id: string, confirmacion?: Confirmacion) {
-  await apiClient.delete(CATALOGOS_ENDPOINTS.registro(clave, id), cabecerasConfirmacion(confirmacion))
+  const { data, status } = await apiClient.delete<unknown>(CATALOGOS_ENDPOINTS.registro(clave, id), cabecerasConfirmacion(confirmacion))
+  return status === 202 ? enAprobacion(data, status) : { idSolicitud: null }
 }

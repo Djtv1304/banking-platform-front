@@ -21,7 +21,7 @@ import {
   useEliminarRegistroCatalogo,
   useRegistrosCatalogo,
 } from '@/features/catalogos/hooks/useCatalogos'
-import { mensajeErrorCatalogo } from '@/features/catalogos/lib/mensajes'
+import { mensajeErrorCatalogo, mensajeSolicitud } from '@/features/catalogos/lib/mensajes'
 import { filtrarRegistros, mostrar } from '@/features/catalogos/lib/registro-form'
 
 export interface TablaCatalogoProps {
@@ -86,9 +86,9 @@ export function TablaCatalogo({
     eliminar.mutate(
       { clave: catalogo.clave, id: registro.id, confirmacion },
       {
-        onSuccess: () => {
+        onSuccess: ({ idSolicitud }) => {
           setPorEliminar(null)
-          onConfirmar('Eliminamos el registro.')
+          onConfirmar(idSolicitud === null ? 'Eliminamos el registro.' : mensajeSolicitud(idSolicitud))
         },
         onError: (e) => {
           setPorEliminar(null)
@@ -105,7 +105,14 @@ export function TablaCatalogo({
     actualizar.mutate(
       { clave: catalogo.clave, id: registro.id, body: { estado } },
       {
-        onSuccess: () => onConfirmar(estado === 'A' ? 'Activamos el registro.' : 'Desactivamos el registro: ya no se ofrece en los formularios.'),
+        onSuccess: ({ idSolicitud }) =>
+          onConfirmar(
+            idSolicitud !== null
+              ? mensajeSolicitud(idSolicitud)
+              : estado === 'A'
+                ? 'Activamos el registro.'
+                : 'Desactivamos el registro: ya no se ofrece en los formularios.',
+          ),
         onError: (e) => setError(mensajeErrorCatalogo(toApiError(e))),
       },
     )

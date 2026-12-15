@@ -22,3 +22,8 @@ export function mensajeErrorCatalogo(error: ApiError) {
   if (error.code === 'DATOS_INVALIDOS' && error.message) return error.message
   return MENSAJES[error.code] ?? error.message
 }
+
+/** Aviso tras un cambio que quedó en la cola de aprobación */
+export function mensajeSolicitud(idSolicitud: number) {
+  return `Enviamos la solicitud ${idSolicitud} a aprobación: el cambio rige cuando otra persona la apruebe.`
+}
