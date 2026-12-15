@@ -6,9 +6,9 @@ vi.mock('@/shared/api', async (original) => ({
 }))
 
 import { ApiError, apiClient } from '@/shared/api'
-import { listarLimites, solicitarCambioLimite, solicitarLimite } from '@/features/parametros/api/limites.api'
+import { listarGruposLimite, listarLimites, solicitarCambioLimite, solicitarLimite } from '@/features/parametros/api/limites.api'
 import type { Limite } from '@/features/parametros/api/limites.contract'
-import { admiteCambio, estadoVigencia, formularioLimiteSchema, limiteAFormulario, mensajeErrorLimite } from '@/features/parametros/lib/limites'
+import { admiteCambio, estadoVigencia, etiquetaGrupo, formularioLimiteSchema, limiteAFormulario, mensajeErrorLimite } from '@/features/parametros/lib/limites'
 
 /** E1-11 (#368) · Límites operativos institucionales */
 const HOY = '2026-12-15'
@@ -44,6 +44,12 @@ describe('formulario', () => {
       montoRequiereAprobacion: '5000.00', montoMaximoOperacion: null, montoMaximoDiario: null,
       vigenciaDesde: HOY, vigenciaHasta: null,
     })
+  })
+
+  it('el alta envía el grupo elegido de los que publica el backend', () => {
+    expect(nuevo.parse({ ...alta, grupoId: '3', idAgencia: '002' })).toMatchObject({ grupoId: 3, idAgencia: '002' })
+    expect(errores(nuevo, { ...alta, grupoId: 'x' })).toEqual(['grupoId: Elige un grupo configurado o ninguno.'])
+    expect(limiteAFormulario({ ...limite, grupoId: 3 }).grupoId).toBe('3')
   })
 
   it('pide tipo, canal, al menos un límite y una vigencia desde hoy', () => {
@@ -106,6 +112,20 @@ describe('API', () => {
     const [leido] = await listarLimites('001')
     expect(get).toHaveBeenCalledWith('/api/v1/parametros/limites-operacion', expect.objectContaining({ params: { idAgencia: '001' } }))
     expect(leido).toMatchObject({ montoRequiereAprobacion: 200, montoMaximoOperacion: 300, montoMaximoDiario: null })
+  })
+
+  it('consulta los grupos configurados (E111_GRUPOS_WORKOS)', async () => {
+    get.mockResolvedValue({ status: 200, data: [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }] })
+    await expect(listarGruposLimite()).resolves.toEqual([{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }])
+    expect(get).toHaveBeenCalledWith('/api/v1/parametros/limites-operacion/grupos', expect.anything())
+    get.mockResolvedValue({ status: 200, data: [{ grupoId: 'A', roles: [] }] })
+    await expect(listarGruposLimite()).rejects.toMatchObject({ code: 'respuesta_invalida' })
+  })
+
+  it('nombra el grupo con sus roles y tolera uno que ya no está configurado', () => {
+    const grupos = [{ grupoId: 3, roles: ['CAJERO', 'SUPERVISOR'] }]
+    expect(etiquetaGrupo(3, grupos, (r) => r.toLowerCase())).toBe('Grupo 3 · cajero, supervisor')
+    expect(etiquetaGrupo(9, grupos, (r) => r)).toBe('Grupo 9')
   })
 
   it('el alta y el cambio quedan pendientes de aprobación (202)', async () => {

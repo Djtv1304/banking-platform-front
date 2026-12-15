@@ -2,6 +2,7 @@ import type { z } from 'zod'
 
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import {
+  grupoLimiteSchema,
   LIMITES_ENDPOINTS,
   limiteEntradaSchema,
   limiteParcheSchema,
@@ -22,6 +23,12 @@ function leer<T extends z.ZodType>(schema: T, data: unknown, status: number, cod
 export async function listarLimites(idAgencia: string | null, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(LIMITES_ENDPOINTS.lista, { params: idAgencia ? { idAgencia } : {}, signal })
   return leer(limiteSchema.array(), data, status)
+}
+
+/** E1-11 · Grupos válidos para `grupoId` (E111_GRUPOS_WORKOS); vacío si la institución no tiene ninguno */
+export async function listarGruposLimite(signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(LIMITES_ENDPOINTS.grupos, { signal })
+  return leer(grupoLimiteSchema.array(), data, status)
 }
 
 /** Solo un 202 confirma la solicitud; cualquier otra respuesta obliga a consultar Aprobaciones antes de repetir */

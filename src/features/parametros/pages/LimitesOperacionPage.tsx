@@ -3,16 +3,17 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { ArrowLeft, Gauge } from 'lucide-react'
 
-import { hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
+import { formatRol, hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { useCanales } from '@/features/catalogos'
 import { etiquetaTipo, TIPOS_TRANSACCION } from '@/shared/lib/tipos-transaccion'
-import { listarLimites } from '@/features/parametros/api/limites.api'
+import { listarGruposLimite, listarLimites } from '@/features/parametros/api/limites.api'
 import { LIMITES_ROLES, type Limite } from '@/features/parametros/api/limites.contract'
 import { LimiteDialog, type Opcion } from '@/features/parametros/components/LimiteDialog'
 import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasParametro'
 import { etiquetaAlcance } from '@/features/parametros/lib/alcance'
-import { admiteCambio, estadoVigencia, mensajeErrorLimite, yaRige, type EstadoVigencia } from '@/features/parametros/lib/limites'
+import { admiteCambio, estadoVigencia, etiquetaGrupo, mensajeErrorLimite, yaRige, type EstadoVigencia } from '@/features/parametros/lib/limites'
 import { hoyEcuador } from '@/features/parametros/lib/validacion'
+import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, InsigniaEstado, type TonoInsignia } from '@/shared/ui'
 import { formatCurrency } from '@/shared/i18n/formats'
 
@@ -39,13 +40,20 @@ export function LimitesOperacionPage() {
     retry: false,
   })
 
+  const grupos = useQuery({ queryKey: ['parametros', 'limites', 'grupos'], queryFn: ({ signal }) => listarGruposLimite(signal), retry: false })
+
   const esAdmin = hasAnyRole(roles, LIMITES_ROLES.editar)
   const puedeEditar = esAdmin && contexto.data?.agenciaEsMatriz === true
   const opcionesTipo = useMemo<Opcion[]>(() => TIPOS_TRANSACCION.map((t) => ({ valor: t, texto: etiquetaTipo(t) })), [])
   const opcionesCanal = useMemo<Opcion[]>(() => canales.data.map((c) => ({ valor: String(c.idCanal), texto: c.nombreCanal })), [canales.data])
   const opcionesAgencia = useMemo<Opcion[]>(() => agencias.map((a) => ({ valor: a.idAgencia, texto: `${a.idAgencia} · ${a.codigo}` })), [agencias])
   const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? `Canal ${idCanal}`
-  const alcance = (l: Limite) => [etiquetaAlcance(l.idAgencia, agencias), l.grupoId === null ? null : `Grupo ${l.grupoId}`].filter(Boolean).join(' · ')
+  const gruposConfigurados = useMemo(() => grupos.data ?? [], [grupos.data])
+  const opcionesGrupo = useMemo<Opcion[]>(
+    () => gruposConfigurados.map((g) => ({ valor: String(g.grupoId), texto: etiquetaGrupo(g.grupoId, gruposConfigurados, formatRol) })),
+    [gruposConfigurados],
+  )
+  const alcance = (l: Limite) => [etiquetaAlcance(l.idAgencia, agencias), l.grupoId === null ? null : etiquetaGrupo(l.grupoId, gruposConfigurados, formatRol)].filter(Boolean).join(' · ')
   const describir = (l: Limite) => `${etiquetaTipo(l.codigoTipoTransaccion)} · ${nombreCanal(l.idCanal)} · ${alcance(l)}`
 
   return (
@@ -129,7 +137,10 @@ export function LimitesOperacionPage() {
           hoy={hoy}
           tipos={opcionesTipo}
           canales={opcionesCanal}
+          errorCanales={canales.isError ? `No pudimos consultar los canales: ${toApiError(canales.error).message}` : undefined}
           agencias={opcionesAgencia}
+          grupos={opcionesGrupo}
+          errorGrupos={grupos.isError ? `No pudimos consultar los grupos: ${mensajeErrorLimite(grupos.error, true)}` : undefined}
           onCerrar={() => setDialogo(null)}
           onSolicitado={setSolicitud}
         />

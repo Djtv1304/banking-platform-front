@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { toApiError } from '@/shared/api'
 import { centavosDeTexto } from '@/shared/lib/monto'
 import { SIN_CONFIRMAR_LIMITE } from '@/features/parametros/api/limites.api'
-import type { Limite, LimiteEntrada, LimiteParche } from '@/features/parametros/api/limites.contract'
+import type { GrupoLimite, Limite, LimiteEntrada, LimiteParche } from '@/features/parametros/api/limites.contract'
 
 /* E1-11 · Reglas de los límites operativos, sin UI para probarlas aparte. Repiten las del backend (limites.py)
  * solo para avisar antes de enviar: la decisión sigue siendo del backend al solicitar y al aplicar. */
@@ -11,6 +11,8 @@ import type { Limite, LimiteEntrada, LimiteParche } from '@/features/parametros/
 const formulario = z.object({
   codigoTipoTransaccion: z.string(),
   idCanal: z.string(),
+  /** Vacío: sin grupo */
+  grupoId: z.string(),
   /** Vacío: global */
   idAgencia: z.string(),
   montoRequiereAprobacion: z.string(),
@@ -29,6 +31,7 @@ const montoAFormulario = (monto: number | null) => (monto == null ? '' : monto.t
 export const limiteAFormulario = (limite?: Limite, hoy?: string): FormularioLimite => ({
   codigoTipoTransaccion: limite?.codigoTipoTransaccion ?? '',
   idCanal: limite ? String(limite.idCanal) : '',
+  grupoId: limite?.grupoId == null ? '' : String(limite.grupoId),
   idAgencia: limite?.idAgencia ?? '',
   montoRequiereAprobacion: montoAFormulario(limite?.montoRequiereAprobacion ?? null),
   montoMaximoOperacion: montoAFormulario(limite?.montoMaximoOperacion ?? null),
@@ -66,6 +69,7 @@ export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
       if (!campos.codigoTipoTransaccion) error('codigoTipoTransaccion', 'Elige el tipo de transacción.')
       if (!/^[1-9]\d*$/.test(campos.idCanal)) error('idCanal', 'Elige el canal.')
       if (campos.idAgencia !== '' && !/^\d{3}$/.test(campos.idAgencia)) error('idAgencia', 'Elige la agencia o el alcance global.')
+      if (campos.grupoId !== '' && !/^[1-9]\d*$/.test(campos.grupoId)) error('grupoId', 'Elige un grupo configurado o ninguno.')
     }
 
     const centavos: Record<(typeof CAMPOS_MONTO)[number], number | null> = {
@@ -115,11 +119,17 @@ export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
     return {
       codigoTipoTransaccion: campos.codigoTipoTransaccion,
       idCanal: Number(campos.idCanal),
-      grupoId: null,
+      grupoId: campos.grupoId ? Number(campos.grupoId) : null,
       idAgencia: campos.idAgencia || null,
       ...cambio,
     }
   })
+}
+
+/** «Grupo 3 · Cajero, Supervisor»; un grupo que ya no está configurado se muestra solo con su número */
+export function etiquetaGrupo(grupoId: number, grupos: readonly GrupoLimite[], nombreRol: (rol: string) => string) {
+  const roles = grupos.find((g) => g.grupoId === grupoId)?.roles ?? []
+  return roles.length ? `Grupo ${grupoId} · ${roles.map(nombreRol).join(', ')}` : `Grupo ${grupoId}`
 }
 
 /** Rechazos de limites_api.py y de la cola E0-08 con lo que puede hacer quien solicita */
@@ -133,7 +143,7 @@ const MENSAJES: Record<string, string> = {
   LIMITE_MODIFICADO: 'El límite cambió mientras lo editabas. Actualiza la lista y vuelve a intentarlo.',
   LIMITE_NO_ENCONTRADO: 'El límite ya no existe. Actualiza la lista.',
   REFERENCIA_NO_VALIDA: 'El tipo de transacción, el canal o la agencia ya no son válidos. Actualiza la lista.',
-  GRUPO_NO_CONFIGURADO: 'El grupo del límite no está configurado en la institución.',
+  GRUPO_NO_CONFIGURADO: 'El grupo ya no está configurado en la institución. Vuelve a abrir el formulario y elige otro.',
   CAMBIO_INVALIDO: 'Indica qué quieres cambiar del límite.',
   CONTENIDO_INVALIDO: 'Revisa los montos y las fechas: el límite resultante no es válido.',
   PARAMETRO_OCUPADO: 'Otro cambio de límites se está procesando. Vuelve a intentarlo en un momento.',
