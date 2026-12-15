@@ -116,7 +116,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     // SUPERVISOR, CONTADOR, AUDITOR y ADMIN; la página muestra a cada rol solo lo que puede consultar
     items: [
       { to: '/bovedas', label: 'Bóvedas', Icon: Vault, roles: BOVEDA_ROLES.acceso },
-      { to: '/cajeros', label: 'Cajeros automáticos', Icon: Landmark, roles: ATM_ROLES.acceso },
+      { to: '/atm', label: 'ATM', Icon: Landmark, roles: ATM_ROLES.acceso },
     ],
   },
   {

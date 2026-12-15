@@ -9,13 +9,13 @@ import { accesoAtm } from '@/features/atm/lib/acceso'
 
 type Vista = 'terminales' | 'solicitudes' | 'cuadres'
 
-/** Administración de cajeros automáticos: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
-export function CajerosPage() {
+/** Administración de ATM: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
+export function AtmPage() {
   const roles = useAuthStore((state) => state.user?.roles)
   const acceso = accesoAtm(roles ?? [])
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [
-    ...(acceso.terminales ? [{ id: 'terminales' as const, texto: 'Cajeros y gavetas' }] : []),
+    ...(acceso.terminales ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
     ...(acceso.solicitudes ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
     ...(acceso.cuadres ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
   ]
@@ -23,8 +23,8 @@ export function CajerosPage() {
   const vista = disponibles.find((d) => d.id === pedida)?.id ?? disponibles[0]?.id
   return (
     <section className="flex flex-col gap-5">
-      <h1 className="text-2xl font-bold text-heading">Cajeros automáticos</h1>
-      <div role="tablist" aria-label="Secciones de cajeros" className="inline-flex w-fit gap-1 rounded-2xl border border-border bg-field p-1">
+      <h1 className="text-2xl font-bold text-heading">ATM</h1>
+      <div role="tablist" aria-label="Secciones de ATM" className="inline-flex w-fit gap-1 rounded-2xl border border-border bg-field p-1">
         {disponibles.map((d) => (
           <button
             key={d.id}
@@ -38,7 +38,7 @@ export function CajerosPage() {
           </button>
         ))}
       </div>
-      {vista === 'terminales' && <Terminales puedeCambiar={acceso.terminales} />}
+      {vista === 'terminales' && <Terminales acceso={acceso} />}
       {vista === 'solicitudes' && <SolicitudesEfectivo />}
       {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operarCuadre} />}
     </section>

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { OBSERVACIONES_MAX, type Cuadre } from '@/features/atm/api/atm.contract'
-import { useAbrirCuadre, useCuadres, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
+import { ESTADOS_CUADRE, OBSERVACIONES_MAX, type Cuadre } from '@/features/atm/api/atm.contract'
+import { useAbrirCuadre, useCodigosAtm, useCuadres, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
@@ -21,9 +21,9 @@ function AbrirCuadre({ habilitado }: { habilitado: boolean }) {
   }
   return (
     <form onSubmit={enviar} className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
-      <label className="flex flex-col gap-1 text-sm">Cajero
+      <label className="flex flex-col gap-1 text-sm">ATM
         <select value={idATM} onChange={(e) => setIdATM(e.target.value)} className={campo}>
-          <option value="">Elige un cajero</option>
+          <option value="">Elige un ATM</option>
           {terminales.data?.items.map((t) => <option key={t.idATM} value={t.idATM}>{t.codigoATM}</option>)}
         </select>
       </label>
@@ -39,7 +39,7 @@ function AbrirCuadre({ habilitado }: { habilitado: boolean }) {
   )
 }
 
-function Fila({ cuadre, puedeOperar }: { cuadre: Cuadre; puedeOperar: boolean }) {
+function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: boolean; codigo: string }) {
   const arqueo = useRegistrarArqueo()
   const [fisico, setFisico] = useState('')
   const [obs, setObs] = useState('')
@@ -47,7 +47,7 @@ function Fila({ cuadre, puedeOperar }: { cuadre: Cuadre; puedeOperar: boolean })
   return (
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-semibold text-heading">Cajero {cuadre.idATM} · {cuadre.fechaContable ?? '—'}</p>
+        <p className="font-semibold text-heading">ATM {codigo} · {cuadre.fechaContable ?? '—'}</p>
         <span className="text-sm text-muted-foreground">{cuadre.estadoCuadre.replace('_', ' ')}</span>
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
@@ -55,8 +55,9 @@ function Fila({ cuadre, puedeOperar }: { cuadre: Cuadre; puedeOperar: boolean })
         <div><dt className="text-muted-foreground">Abastecido</dt><dd className="tabular-nums">{formatearMonto(cuadre.totalDepositos)}</dd></div>
         <div><dt className="text-muted-foreground">Retirado</dt><dd className="tabular-nums">{formatearMonto(cuadre.totalRetiros)}</dd></div>
         <div><dt className="text-muted-foreground">Teórico</dt><dd className="tabular-nums">{formatearMonto(cuadre.saldoFinalTeorico)}</dd></div>
-        <div><dt className="text-muted-foreground">Diferencia</dt><dd className="tabular-nums">{formatearMonto(cuadre.diferencia)}</dd></div>
+        <div><dt className="text-muted-foreground">Diferencia</dt><dd className={`tabular-nums ${cuadre.diferencia ? 'font-semibold text-destructive' : ''}`}>{formatearMonto(cuadre.diferencia)}</dd></div>
       </dl>
+      {cuadre.observaciones && <p className="mt-2 text-sm">Observaciones: {cuadre.observaciones}</p>}
       {pendiente && puedeOperar && (
         <form
           className="mt-3 flex flex-wrap items-end gap-3"
@@ -81,19 +82,31 @@ function Fila({ cuadre, puedeOperar }: { cuadre: Cuadre; puedeOperar: boolean })
 }
 
 export function Cuadres({ puedeOperar }: { puedeOperar: boolean }) {
-  const cuadres = useCuadres({ pageSize: '50' }, true)
+  const [estado, setEstado] = useState('')
+  const [idATM, setIdATM] = useState('')
+  const cuadres = useCuadres({ pageSize: '50', ...(estado ? { estado } : {}), ...(idATM ? { idATM } : {}) }, true)
+  const terminales = useTerminales({ pageSize: '100' }, true)
+  const codigoDe = useCodigosAtm()
   return (
     <div className="flex flex-col gap-4">
       {puedeOperar && <AbrirCuadre habilitado />}
+      <div className="flex flex-wrap gap-3">
+        <label className="flex flex-col gap-1 text-sm">ATM
+          <select value={idATM} onChange={(e) => setIdATM(e.target.value)} className={campo}><option value="">Todos</option>{terminales.data?.items.map((t) => <option key={t.idATM} value={t.idATM}>{t.codigoATM}</option>)}</select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">Estado
+          <select value={estado} onChange={(e) => setEstado(e.target.value)} className={campo}><option value="">Todos</option>{ESTADOS_CUADRE.map((e) => <option key={e} value={e}>{e.replace('_', ' ')}</option>)}</select>
+        </label>
+      </div>
       {cuadres.isPending ? (
         <Cargando texto="Cargando los cuadres…" />
       ) : cuadres.isError && !cuadres.data ? (
         <Aviso tono="error">{mensajeErrorAtm(cuadres.error, 'consultar los cuadres')}</Aviso>
       ) : cuadres.data.items.length === 0 ? (
-        <Aviso>Todavía no hay cuadres de cajeros.</Aviso>
+        <Aviso>Todavía no hay cuadres de ATM.</Aviso>
       ) : (
         <ul className="flex flex-col gap-3">
-          {cuadres.data.items.map((c) => <Fila key={c.idCuadreATM} cuadre={c} puedeOperar={puedeOperar} />)}
+          {cuadres.data.items.map((c) => <Fila key={c.idCuadreATM} cuadre={c} puedeOperar={puedeOperar} codigo={codigoDe(c.idATM)} />)}
         </ul>
       )}
     </div>

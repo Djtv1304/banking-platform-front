@@ -11,6 +11,9 @@ import {
   terminalSchema,
   type AbrirCuadre,
   type Arqueo,
+  type ConfigGaveta,
+  type CrearTerminal,
+  type PedirEfectivo,
 } from '@/features/atm/api/atm.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -72,4 +75,20 @@ export async function abrirCuadre(idATM: number, cuerpo: AbrirCuadre) {
 export async function registrarArqueo(idCuadre: number, cuerpo: Arqueo) {
   const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.arqueo(idCuadre), cuerpo)
   return validar(cuadreSchema, data, status)
+}
+
+export async function crearTerminal(cuerpo: CrearTerminal) {
+  const { data, status } = await apiClient.post<unknown>(ATM_ENDPOINTS.terminales, cuerpo)
+  return validar(terminalSchema, data, status)
+}
+
+export async function configurarGaveta(id: number, numero: number, cuerpo: ConfigGaveta) {
+  const { data, status } = await apiClient.put<unknown>(ATM_ENDPOINTS.gaveta(id, numero), cuerpo)
+  return validar(gavetaSchema.array(), data, status)
+}
+
+export async function pedirEfectivo(id: number, tipo: 'Abastecimiento' | 'Descarga', cuerpo: PedirEfectivo) {
+  const url = tipo === 'Abastecimiento' ? ATM_ENDPOINTS.abastecimientos(id) : ATM_ENDPOINTS.descargas(id)
+  const { data, status } = await apiClient.post<unknown>(url, cuerpo)
+  return validar(solicitudEfectivoSchema, data, status)
 }

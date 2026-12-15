@@ -3,14 +3,18 @@ import { describe, expect, it } from 'vitest'
 import { cuadreSchema, solicitudEfectivoSchema } from '@/features/atm/api/atm.contract'
 import { accesoAtm, formatearMonto } from '@/features/atm/lib/acceso'
 
-describe('acceso a cajeros', () => {
+describe('acceso a ATM', () => {
   it('el cajero de ventanilla no administra terminales ni cuadres', () => {
-    expect(accesoAtm(['CAJERO'])).toEqual({ terminales: false, solicitudes: false, cuadres: false, operarCuadre: false })
+    expect(accesoAtm(['CAJERO'])).toEqual({ terminales: false, administrarTerminales: false, pedirEfectivo: false, solicitudes: false, cuadres: false, operarCuadre: false })
   })
   it('el auditor consulta cuadres pero no los opera', () => {
     const a = accesoAtm(['auditor'])
     expect(a.cuadres).toBe(true)
     expect(a.operarCuadre).toBe(false)
+  })
+  it('solo el administrador da de alta ATM y configura gavetas; el supervisor pide efectivo', () => {
+    expect(accesoAtm(['SUPERVISOR'])).toMatchObject({ administrarTerminales: false, pedirEfectivo: true })
+    expect(accesoAtm(['ADMIN'])).toMatchObject({ administrarTerminales: true, pedirEfectivo: true })
   })
   it('el supervisor opera cuadres y solicitudes', () => {
     expect(accesoAtm(['SUPERVISOR'])).toMatchObject({ terminales: true, solicitudes: true, operarCuadre: true })

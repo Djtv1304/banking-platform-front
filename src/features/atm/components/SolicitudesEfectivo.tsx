@@ -2,11 +2,11 @@ import { useState } from 'react'
 
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { MOTIVO_MAX, type SolicitudEfectivo } from '@/features/atm/api/atm.contract'
-import { useConfirmarSolicitud, useRechazarSolicitud, useSolicitudesEfectivo } from '@/features/atm/hooks/useAtm'
+import { ESTADOS_SOLICITUD, MOTIVO_MAX, type SolicitudEfectivo } from '@/features/atm/api/atm.contract'
+import { useCodigosAtm, useConfirmarSolicitud, useRechazarSolicitud, useSolicitudesEfectivo } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
-function Tarjeta({ solicitud }: { solicitud: SolicitudEfectivo }) {
+function Tarjeta({ solicitud, codigo }: { solicitud: SolicitudEfectivo; codigo: string }) {
   const confirmar = useConfirmarSolicitud()
   const rechazar = useRechazarSolicitud()
   const [motivo, setMotivo] = useState('')
@@ -17,7 +17,7 @@ function Tarjeta({ solicitud }: { solicitud: SolicitudEfectivo }) {
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold text-heading">
-          {solicitud.tipo} · cajero {solicitud.idATM} · {formatearMonto(solicitud.monto)}
+          {solicitud.tipo} · ATM {codigo} · {formatearMonto(solicitud.monto)}
         </p>
         <span className="text-sm text-muted-foreground">{solicitud.estado}</span>
       </div>
@@ -58,15 +58,28 @@ function Tarjeta({ solicitud }: { solicitud: SolicitudEfectivo }) {
 }
 
 export function SolicitudesEfectivo() {
-  const solicitudes = useSolicitudesEfectivo({}, true)
+  const [estado, setEstado] = useState('')
+  const solicitudes = useSolicitudesEfectivo(estado ? { estado } : {}, true)
+  const codigoDe = useCodigosAtm()
   if (solicitudes.isPending) return <Cargando texto="Cargando las solicitudes…" />
   if (solicitudes.isError) return <Aviso tono="error">{mensajeErrorAtm(solicitudes.error, 'consultar las solicitudes')}</Aviso>
-  if (solicitudes.data.length === 0) return <Aviso>No hay solicitudes de abastecimiento ni de descarga.</Aviso>
+  // Las pendientes primero y, dentro de cada grupo, las más recientes
+  const ordenadas = [...solicitudes.data].sort((a, b) => Number(b.estado === 'Pendiente') - Number(a.estado === 'Pendiente') || b.fechaSolicitud.localeCompare(a.fechaSolicitud))
   return (
-    <ul className="flex flex-col gap-3">
-      {solicitudes.data.map((s) => (
-        <Tarjeta key={s.idSolicitud} solicitud={s} />
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <label className="flex w-fit flex-col gap-1 text-sm">Estado
+        <select value={estado} onChange={(e) => setEstado(e.target.value)} className="h-10 rounded-xl border border-border bg-field px-3 text-sm">
+          <option value="">Todos</option>
+          {ESTADOS_SOLICITUD.map((e) => <option key={e}>{e}</option>)}
+        </select>
+      </label>
+      {ordenadas.length === 0 ? (
+        <Aviso>No hay solicitudes de abastecimiento ni de descarga{estado ? ` en estado ${estado}` : ''}. Se crean con «Pedir efectivo» en la lista de ATM.</Aviso>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {ordenadas.map((s) => <Tarjeta key={s.idSolicitud} solicitud={s} codigo={codigoDe(s.idATM)} />)}
+        </ul>
+      )}
+    </div>
   )
 }

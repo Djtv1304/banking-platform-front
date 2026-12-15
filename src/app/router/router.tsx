@@ -27,7 +27,7 @@ import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
-import { ATM_ROLES, CajerosPage } from '@/features/atm'
+import { ATM_ROLES, AtmPage } from '@/features/atm'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusquedaClientes } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
@@ -267,7 +267,7 @@ export const router = createBrowserRouter([
           {
             // ATM10 a ATM17: cada pestaña se muestra según el rol exacto
             element: <RequireRoles allowed={ATM_ROLES.acceso} />,
-            children: [{ path: '/cajeros', element: <CajerosPage /> }],
+            children: [{ path: '/atm', element: <AtmPage /> }],
           },
           {
             // BOV-01 a BOV-06: cada bloque y acción de la página se muestra según el rol exacto

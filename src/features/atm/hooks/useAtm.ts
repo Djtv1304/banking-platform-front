@@ -4,15 +4,18 @@ import { ApiError } from '@/shared/api'
 import {
   abrirCuadre,
   cambiarEstadoTerminal,
+  configurarGaveta,
   confirmarSolicitudEfectivo,
+  crearTerminal,
   listarCuadres,
   listarGavetas,
   listarSolicitudesEfectivo,
   listarTerminales,
+  pedirEfectivo,
   rechazarSolicitudEfectivo,
   registrarArqueo,
 } from '@/features/atm/api/atm.api'
-import type { AbrirCuadre, Arqueo } from '@/features/atm/api/atm.contract'
+import type { AbrirCuadre, Arqueo, ConfigGaveta, CrearTerminal, PedirEfectivo } from '@/features/atm/api/atm.contract'
 
 export const ATM_KEY = ['atm'] as const
 
@@ -42,3 +45,13 @@ export const useConfirmarSolicitud = () => useMutacion((id: number) => confirmar
 export const useRechazarSolicitud = () => useMutacion(({ id, motivo }: { id: number; motivo: string }) => rechazarSolicitudEfectivo(id, motivo))
 export const useAbrirCuadre = () => useMutacion(({ idATM, cuerpo }: { idATM: number; cuerpo: AbrirCuadre }) => abrirCuadre(idATM, cuerpo))
 export const useRegistrarArqueo = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: Arqueo }) => registrarArqueo(id, cuerpo))
+export const useCrearTerminal = () => useMutacion((cuerpo: CrearTerminal) => crearTerminal(cuerpo))
+export const useConfigurarGaveta = () => useMutacion(({ id, numero, cuerpo }: { id: number; numero: number; cuerpo: ConfigGaveta }) => configurarGaveta(id, numero, cuerpo))
+export const usePedirEfectivo = () => useMutacion(({ id, tipo, cuerpo }: { id: number; tipo: 'Abastecimiento' | 'Descarga'; cuerpo: PedirEfectivo }) => pedirEfectivo(id, tipo, cuerpo))
+
+/** Código del ATM por id, para no mostrar números internos en solicitudes y cuadres */
+export function useCodigosAtm() {
+  const terminales = useTerminales({ pageSize: '100' }, true)
+  const codigos = new Map((terminales.data?.items ?? []).map((t) => [t.idATM, t.codigoATM] as const))
+  return (id: number) => codigos.get(id) ?? `#${id}`
+}

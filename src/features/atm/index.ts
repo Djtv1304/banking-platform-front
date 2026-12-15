@@ -1,4 +1,4 @@
-// Archivo Barril (Barrel file): API pública del módulo de cajeros automáticos.
+// Archivo Barril (Barrel file): API pública del módulo de ATM.
 
-export { CajerosPage } from '@/features/atm/pages/CajerosPage'
+export { AtmPage } from '@/features/atm/pages/AtmPage'
 export { ATM_ROLES } from '@/features/atm/lib/acceso'
