@@ -1,22 +1,28 @@
 import { useSearchParams } from 'react-router'
 
 import { cn } from '@/shared/lib'
+import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
 import { usePermisos } from '@/features/auth'
 import { Cuadres } from '@/features/atm/components/Cuadres'
 import { SolicitudesEfectivo } from '@/features/atm/components/SolicitudesEfectivo'
+import { RedesPago } from '@/features/atm/components/RedesPago'
 import { Terminales } from '@/features/atm/components/Terminales'
 import { accesoAtm } from '@/features/atm/lib/acceso'
 
-type Vista = 'terminales' | 'solicitudes' | 'cuadres'
+type Vista = 'terminales' | 'solicitudes' | 'cuadres' | 'redes'
 
 /** Administración de ATM: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
 export function AtmPage() {
-  const acceso = accesoAtm(usePermisos())
+  const acciones = usePermisos()
+  const acceso = accesoAtm(acciones)
+  /* El backend autoriza importar y aplicar por rol (CONTADOR, ADMIN, SUPERVISOR), igual que contabilidadEditar */
+  const puedeLiquidar = hasPermission(acciones, PERMISOS.contabilidadEditar)
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [
     ...(acceso.consultar ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
     ...(acceso.consultar ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
     ...(acceso.consultar ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
+    ...(acceso.consultar ? [{ id: 'redes' as const, texto: 'Redes de pago' }] : []),
   ]
   const pedida = busqueda.get('vista')
   const vista = disponibles.find((d) => d.id === pedida)?.id ?? disponibles[0]?.id
@@ -40,6 +46,7 @@ export function AtmPage() {
       {vista === 'terminales' && <Terminales puedeCambiar={acceso.operar} administrar={acceso.administrar} />}
       {vista === 'solicitudes' && <SolicitudesEfectivo puedeOperar={acceso.operar} />}
       {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operar} />}
+      {vista === 'redes' && <RedesPago puedeLiquidar={puedeLiquidar} />}
     </section>
   )
 }

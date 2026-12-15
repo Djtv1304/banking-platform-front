@@ -3,6 +3,9 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ApiError } from '@/shared/api'
 import {
   abrirCuadre,
+  aplicarLiquidacion,
+  importarLiquidacion,
+  listarPartidasRed,
   cerrarCuadre,
   iniciarRevisionCuadre,
   cambiarEstadoTerminal,
@@ -62,3 +65,9 @@ export function useCodigosAtm() {
   const codigos = new Map((terminales.data?.items ?? []).map((t) => [t.idATM, t.codigoATM] as const))
   return (id: number) => codigos.get(id) ?? `#${id}`
 }
+
+export const usePartidasRed = (params: Record<string, string>, habilitado: boolean) =>
+  useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'redes-partidas', params], queryFn: ({ signal }) => listarPartidasRed(params, signal), enabled: habilitado })
+export const useImportarLiquidacion = () =>
+  useMutacion(({ idRed, idCuenta, archivo }: { idRed: number; idCuenta: number; archivo: File }) => importarLiquidacion(idRed, idCuenta, archivo))
+export const useAplicarLiquidacion = () => useMutacion(({ idRed, id }: { idRed: number; id: number }) => aplicarLiquidacion(idRed, id))

@@ -59,3 +59,19 @@ describe('formularios de cajeros (E10-02 y E10-03)', () => {
     expect(armarSolicitud('7', { 1: '1.5' }, '')).toBeNull()
   })
 })
+
+describe('liquidación de redes', () => {
+  it('valida extensión y tamaño del archivo', async () => {
+    const { validarArchivoLiquidacion } = await import('@/features/atm/lib/acceso')
+    expect(validarArchivoLiquidacion({ name: 'a.CSV', size: 10 }, 100)).toBeNull()
+    expect(validarArchivoLiquidacion({ name: 'a.xlsx', size: 10 }, 100)).toMatch(/CSV/)
+    expect(validarArchivoLiquidacion({ name: 'a.csv', size: 101 }, 100)).toMatch(/máximo/)
+    expect(validarArchivoLiquidacion({ name: 'a.csv', size: 0 }, 100)).toMatch(/vacío/)
+  })
+  it('el contrato exige montos con dos decimales', async () => {
+    const { paginaPartidasSchema } = await import('@/features/atm/api/atm.contract')
+    const base = { items: [], page: 1, pageSize: 1, total: 0 }
+    expect(paginaPartidasSchema.safeParse({ ...base, abiertasPorRed: [{ idRed: 1, codigoRed: 'VISA', porCobrar: '1.00', porPagar: '0.00' }] }).success).toBe(true)
+    expect(paginaPartidasSchema.safeParse({ ...base, abiertasPorRed: [{ idRed: 1, codigoRed: 'VISA', porCobrar: 1, porPagar: '0.00' }] }).success).toBe(false)
+  })
+})

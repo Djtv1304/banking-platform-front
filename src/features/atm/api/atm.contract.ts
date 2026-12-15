@@ -36,6 +36,10 @@ export const ATM_ENDPOINTS = {
   gaveta: (id: number, numero: number) => `${BASE}/terminales/${id}/gavetas/${numero}`,
   abastecimientos: (id: number) => `${BASE}/terminales/${id}/abastecimientos`,
   descargas: (id: number) => `${BASE}/terminales/${id}/descargas`,
+  redesLiquidaciones: (idRed: number) => `${BASE}/redes/${idRed}/liquidaciones`,
+  redesLiquidacion: (idRed: number, id: number) => `${BASE}/redes/${idRed}/liquidaciones/${id}`,
+  redesAplicar: (idRed: number, id: number) => `${BASE}/redes/${idRed}/liquidaciones/${id}/aplicar`,
+  redesPartidas: `${BASE}/redes/partidas`,
 } as const
 
 export const TIPOS_TERMINAL = ['ATM', 'Kiosco', 'POS'] as const
@@ -167,3 +171,67 @@ export interface NuevaSolicitudEfectivo {
 }
 
 export const MOTIVO_ESTADO_MAX = 200
+
+/*
+ * Redes de pago (`/api/v1/atm/redes`). Importar y aplicar: CONTADOR, ADMIN y SUPERVISOR; consultar: además AUDITOR.
+ * Los montos llegan como texto con dos decimales. Aplicar queda siempre Pendiente de aprobación (202).
+ */
+export const MAX_BYTES_LIQUIDACION = 1024 * 1024
+export const ETIQUETA_RESULTADO_LINEA = {
+  Emparejada: 'Emparejada',
+  MontoDistinto: 'Monto distinto',
+  YaLiquidada: 'Ya liquidada',
+  SinPartida: 'Sin partida',
+} as const
+
+const montoTexto = z.string().regex(/^-?\d{1,15}\.\d{2}$/)
+
+export const lineaLiquidacionSchema = z.object({
+  numeroFila: z.number().int(),
+  sentido: z.enum(['C', 'P']),
+  referencia: z.string(),
+  monto: montoTexto,
+  fecha: z.string(),
+  resultado: z.enum(['Emparejada', 'MontoDistinto', 'YaLiquidada', 'SinPartida']),
+})
+
+export const liquidacionSchema = z.object({
+  idLiquidacionRed: z.number().int(),
+  idRed: z.number().int(),
+  codigoRed: z.string(),
+  nombreArchivo: z.string(),
+  huellaArchivo: z.string(),
+  idCuentaContableBanco: z.number().int(),
+  estado: z.enum(['Importada', 'Aplicada']),
+  idAsientoContable: z.number().int().nullable().optional(),
+  fechaCarga: z.unknown().optional(),
+  fechaAplicada: z.unknown().optional(),
+  cantidadLineas: z.number().int(),
+  emparejadas: z.number().int(),
+  diferencias: z.number().int(),
+  montoPorCobrar: montoTexto,
+  montoPorPagar: montoTexto,
+  netoBanco: montoTexto,
+  lineas: z.array(lineaLiquidacionSchema),
+})
+export type Liquidacion = z.infer<typeof liquidacionSchema>
+
+export const partidaRedSchema = z.object({
+  idPartidaRed: z.number().int(),
+  idRed: z.number().int(),
+  codigoRed: z.string(),
+  sentido: z.enum(['C', 'P']),
+  referencia: z.string(),
+  monto: montoTexto,
+  fecha: z.string(),
+  estado: z.enum(['Abierta', 'Liquidada']),
+})
+
+export const paginaPartidasSchema = z.object({
+  items: z.array(partidaRedSchema),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  total: z.number().int(),
+  abiertasPorRed: z.array(z.object({ idRed: z.number().int(), codigoRed: z.string(), porCobrar: montoTexto, porPagar: montoTexto })),
+})
+export type PaginaPartidas = z.infer<typeof paginaPartidasSchema>
