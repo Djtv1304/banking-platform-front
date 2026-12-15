@@ -3,12 +3,16 @@ import { useQuery } from '@tanstack/react-query'
 import { obtenerContextoAgencias } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
 
-export function useAgenciasCaja() {
-  const contexto = useQuery({
+/** Contexto de agencias de la sesión: `idAgencia` es la agencia operativa que el backend aplica a la supervisión */
+export const useContextoAgencias = () =>
+  useQuery({
     queryKey: ['auth', 'agencias'],
     queryFn: ({ signal }) => obtenerContextoAgencias(signal),
     retry: false,
   })
+
+export function useAgenciasCaja() {
+  const contexto = useContextoAgencias()
   const alcanceGlobal = contexto.data?.alcanceGlobal === true
   const idAgencia = contexto.data?.idAgencia
   const visibles = contexto.data?.agenciasPermitidas ?? []

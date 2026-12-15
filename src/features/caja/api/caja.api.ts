@@ -246,9 +246,12 @@ export async function solicitarDotacion(idJornada: number, solicitud: SolicitarD
 /** Cuántas jornadas abiertas revisa el supervisor (una por ventanilla de la agencia) */
 export const JORNADAS_ABIERTAS_MAXIMAS = 100
 
-/** CAJ-02 · Jornadas abiertas de la agencia del supervisor (el backend aplica el alcance de agencia) */
-export async function listarJornadasAbiertas(signal?: AbortSignal) {
-  const params = { estado: 'ABIERTA', pageSize: String(JORNADAS_ABIERTAS_MAXIMAS) }
+/**
+ * CAJ-02 · Jornadas abiertas de la agencia operativa. Se pide siempre la agencia: sin ella, un ADMIN recibe las
+ * de todas, pero sus solicitudes, cuadres y devoluciones solo se pueden consultar y resolver en la agencia operativa.
+ */
+export async function listarJornadasAbiertas(idAgencia: string, signal?: AbortSignal) {
+  const params = { estado: 'ABIERTA', idAgencia, pageSize: String(JORNADAS_ABIERTAS_MAXIMAS) }
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.jornadas, { params, signal })
   return validar(paginaJornadasSchema, data, status)
 }

@@ -5,7 +5,7 @@ import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCaja, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
 import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
-import { ErrorBloque } from '@/features/caja/components/Bloques'
+import { estadoVentanillas } from '@/features/caja/components/EstadoVentanillas'
 import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
 import { useConfirmarDotacion, useRechazarDotacion, useSolicitudesPorJornada } from '@/features/caja/hooks/useCaja'
@@ -28,7 +28,8 @@ type Accion = { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
  * se vuelve a pedir.
  */
 export function DotacionesPorConfirmarPage() {
-  const { consulta: jornadas, jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
+  const ventanillas = useVentanillasAbiertas()
+  const { jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = ventanillas
   const solicitudes = useSolicitudesPorJornada(listaJornadas)
   const confirmar = useConfirmarDotacion()
   const rechazar = useRechazarDotacion()
@@ -65,11 +66,8 @@ export function DotacionesPorConfirmarPage() {
   }
 
   const contenido = (() => {
-    if (jornadas.isPending) return <Cargando texto="Buscando las jornadas abiertas…" />
-    if (jornadas.isError) {
-      return <ErrorBloque error={jornadas.error} que="consultar las jornadas de caja" cargando={jornadas.isFetching} reintentar={() => void jornadas.refetch()} />
-    }
-    if (listaJornadas.length === 0) return <Aviso>No hay jornadas de caja abiertas en tu agencia.</Aviso>
+    const estado = estadoVentanillas(ventanillas)
+    if (estado) return estado
     if (cargandoSolicitudes) return <Cargando texto="Cargando las solicitudes…" />
     return (
       <>

@@ -4,7 +4,8 @@ import { Check } from 'lucide-react'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCierre } from '@/features/caja/api/caja.api'
 import type { Cuadre, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
-import { Dato, ErrorBloque } from '@/features/caja/components/Bloques'
+import { Dato } from '@/features/caja/components/Bloques'
+import { estadoVentanillas } from '@/features/caja/components/EstadoVentanillas'
 import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
 import { useAutorizarCuadre, useCierresPorJornada, useConfirmarDevolucion } from '@/features/caja/hooks/useCaja'
@@ -23,7 +24,8 @@ const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el
  * confirme que recibió el efectivo. El backend solo lista las devoluciones asignadas a quien consulta.
  */
 export function CierresPorConfirmarPage() {
-  const { consulta, jornadas, valores, nombreBoveda, ventanilla } = useVentanillasAbiertas()
+  const ventanillas = useVentanillasAbiertas()
+  const { jornadas, valores, nombreBoveda, ventanilla } = ventanillas
   const cierres = useCierresPorJornada(jornadas)
   const autorizar = useAutorizarCuadre()
   const recibir = useConfirmarDevolucion()
@@ -54,11 +56,8 @@ export function CierresPorConfirmarPage() {
   }
 
   const contenido = (() => {
-    if (consulta.isPending) return <Cargando texto="Buscando las jornadas abiertas…" />
-    if (consulta.isError) {
-      return <ErrorBloque error={consulta.error} que="consultar las jornadas de caja" cargando={consulta.isFetching} reintentar={() => void consulta.refetch()} />
-    }
-    if (jornadas.length === 0) return <Aviso>No hay jornadas de caja abiertas en tu agencia.</Aviso>
+    const estado = estadoVentanillas(ventanillas)
+    if (estado) return estado
     if (cierres.some((cierre) => cierre.isPending)) return <Cargando texto="Cargando los cierres…" />
     return (
       <>
