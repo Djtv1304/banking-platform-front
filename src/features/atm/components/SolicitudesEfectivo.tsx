@@ -6,7 +6,7 @@ import { ESTADOS_SOLICITUD, MOTIVO_MAX, type SolicitudEfectivo } from '@/feature
 import { useCodigosAtm, useConfirmarSolicitud, useRechazarSolicitud, useSolicitudesEfectivo } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
-function Tarjeta({ solicitud, codigo }: { solicitud: SolicitudEfectivo; codigo: string }) {
+function Tarjeta({ solicitud, codigo, puedeOperar }: { solicitud: SolicitudEfectivo; codigo: string; puedeOperar: boolean }) {
   const confirmar = useConfirmarSolicitud()
   const rechazar = useRechazarSolicitud()
   const [motivo, setMotivo] = useState('')
@@ -25,7 +25,7 @@ function Tarjeta({ solicitud, codigo }: { solicitud: SolicitudEfectivo; codigo: 
         {solicitud.gavetas.map((g) => `Gaveta ${g.numeroGaveta}: ${g.cantidad} piezas`).join(' · ')}
       </p>
       {solicitud.motivoRechazo && <p className="mt-1 text-sm">Motivo del rechazo: {solicitud.motivoRechazo}</p>}
-      {pendiente && (
+      {pendiente && puedeOperar && (
         <div className="mt-3 flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">La confirma una persona distinta de quien la solicitó (doble custodia).</p>
           {rechazando ? (
@@ -57,7 +57,7 @@ function Tarjeta({ solicitud, codigo }: { solicitud: SolicitudEfectivo; codigo: 
   )
 }
 
-export function SolicitudesEfectivo() {
+export function SolicitudesEfectivo({ puedeOperar }: { puedeOperar: boolean }) {
   const [estado, setEstado] = useState('')
   const solicitudes = useSolicitudesEfectivo(estado ? { estado } : {}, true)
   const codigoDe = useCodigosAtm()
@@ -77,7 +77,7 @@ export function SolicitudesEfectivo() {
         <Aviso>No hay solicitudes de abastecimiento ni de descarga{estado ? ` en estado ${estado}` : ''}. Se crean con «Pedir efectivo» en la lista de ATM.</Aviso>
       ) : (
         <ul className="flex flex-col gap-3">
-          {ordenadas.map((s) => <Tarjeta key={s.idSolicitud} solicitud={s} codigo={codigoDe(s.idATM)} />)}
+          {ordenadas.map((s) => <Tarjeta key={s.idSolicitud} solicitud={s} codigo={codigoDe(s.idATM)} puedeOperar={puedeOperar} />)}
         </ul>
       )}
     </div>

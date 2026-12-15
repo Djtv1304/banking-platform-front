@@ -1,20 +1,22 @@
 import { describe, expect, it } from 'vitest'
 
+import { PERMISOS } from '@/shared/lib/permisos'
 import { cuadreSchema, solicitudEfectivoSchema } from '@/features/atm/api/atm.contract'
 import { accesoAtm, formatearMonto } from '@/features/atm/lib/acceso'
 import { armarAlta, armarEdicion, armarSolicitud } from '@/features/atm/lib/formularios'
 
 describe('acceso a cajeros', () => {
-  it('el cajero de ventanilla no administra terminales ni cuadres', () => {
-    expect(accesoAtm(['CAJERO'])).toEqual({ terminales: false, solicitudes: false, cuadres: false, operarCuadre: false, administrar: false })
+  it('el cajero de ventanilla, sin permisos atm-*, no ve nada', () => {
+    expect(accesoAtm([])).toEqual({ consultar: false, operar: false, administrar: false })
   })
-  it('el auditor consulta cuadres pero no los opera', () => {
-    const a = accesoAtm(['auditor'])
-    expect(a.cuadres).toBe(true)
-    expect(a.operarCuadre).toBe(false)
+  it('el auditor y el contador (atm-consultar) consultan pero no operan', () => {
+    expect(accesoAtm([PERMISOS.atmConsultar])).toEqual({ consultar: true, operar: false, administrar: false })
   })
-  it('el supervisor opera cuadres y solicitudes', () => {
-    expect(accesoAtm(['SUPERVISOR'])).toMatchObject({ terminales: true, solicitudes: true, operarCuadre: true })
+  it('el supervisor (consultar y operar) no administra', () => {
+    expect(accesoAtm([PERMISOS.atmConsultar, PERMISOS.atmOperar])).toEqual({ consultar: true, operar: true, administrar: false })
+  })
+  it('los permisos de otros módulos no abren ATM', () => {
+    expect(accesoAtm([PERMISOS.productosConsultar]).consultar).toBe(false)
   })
 })
 
@@ -38,9 +40,9 @@ describe('contrato', () => {
 const ALTA = { codigoATM: 'ATM00001', codigoAdquirente: '12345', tipoTerminal: 'ATM' as const, idCanal: '2', fechaInstalacion: '2026-12-01', idAgencia: '', ubicacion: '  ', numeroSerieATM: '' }
 
 describe('formularios de cajeros (E10-02 y E10-03)', () => {
-  it('solo el administrador da de alta y configura', () => {
-    expect(accesoAtm(['ADMIN']).administrar).toBe(true)
-    expect(accesoAtm(['SUPERVISOR']).administrar).toBe(false)
+  it('solo con atm-administrar se da de alta y configura', () => {
+    expect(accesoAtm([PERMISOS.atmAdministrar]).administrar).toBe(true)
+    expect(accesoAtm([PERMISOS.atmConsultar, PERMISOS.atmOperar]).administrar).toBe(false)
   })
   it('omite los campos opcionales vacíos en el alta', () => {
     expect(armarAlta(ALTA)).toEqual({ codigoATM: 'ATM00001', codigoAdquirente: '12345', tipoTerminal: 'ATM', idCanal: 2, fechaInstalacion: '2026-12-01' })

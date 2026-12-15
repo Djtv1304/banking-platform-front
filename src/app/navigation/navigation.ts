@@ -4,7 +4,6 @@ import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
-import { ATM_ROLES } from '@/features/atm'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
 import { TRANSACCIONES_ROLES } from '@/features/transacciones'
@@ -116,7 +115,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     // SUPERVISOR, CONTADOR, AUDITOR y ADMIN; la página muestra a cada rol solo lo que puede consultar
     items: [
       { to: '/bovedas', label: 'Bóvedas', Icon: Vault, roles: BOVEDA_ROLES.acceso },
-      { to: '/atm', label: 'ATM', Icon: Landmark, roles: ATM_ROLES.acceso },
+      { to: '/atm', label: 'ATM', Icon: Landmark, permiso: PERMISOS.atmConsultar },
     ],
   },
   {

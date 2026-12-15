@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import { Terminales } from '@/features/atm/components/Terminales'
+import { PERMISOS } from '@/shared/lib/permisos'
 import { accesoAtm } from '@/features/atm/lib/acceso'
 
 vi.mock('@/shared/ui', () => ({
@@ -21,12 +22,30 @@ vi.mock('@/features/atm/hooks/useAtm', () => ({
   useCambiarEstado: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
 }))
 
-const html = (rol: string) => renderToStaticMarkup(<Terminales puedeCambiar={accesoAtm([rol]).terminales} administrar={accesoAtm([rol]).administrar} />)
+const PERMISOS_POR_ROL: Record<string, string[]> = {
+  ADMIN: [PERMISOS.atmConsultar, PERMISOS.atmOperar, PERMISOS.atmAdministrar],
+  SUPERVISOR: [PERMISOS.atmConsultar, PERMISOS.atmOperar],
+  AUDITOR: [PERMISOS.atmConsultar],
+  CAJERO: [],
+}
+const html = (rol: string) => {
+  const acceso = accesoAtm(PERMISOS_POR_ROL[rol])
+  return renderToStaticMarkup(<Terminales puedeCambiar={acceso.operar} administrar={acceso.administrar} />)
+}
 
 describe('Terminales (ATM)', () => {
   it('«Nuevo ATM» solo aparece para ADMIN', () => {
     expect(html('ADMIN')).toContain('Nuevo ATM')
     expect(html('SUPERVISOR')).not.toContain('Nuevo ATM')
+  })
+  it('el cajero de ventanilla sin permisos no ve acciones ni «Nuevo ATM»', () => {
+    const salida = html('CAJERO')
+    expect(salida).not.toContain('Nuevo ATM')
+    expect(salida).not.toContain('<select')
+  })
+  it('el auditor consulta pero no cambia estado', () => {
+    expect(html('AUDITOR')).not.toContain('<select')
+    expect(html('SUPERVISOR')).toContain('<select')
   })
   it('el cambio de estado exige motivo', () => {
     const salida = html('SUPERVISOR')

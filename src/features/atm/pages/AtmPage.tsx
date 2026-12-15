@@ -1,7 +1,7 @@
 import { useSearchParams } from 'react-router'
 
 import { cn } from '@/shared/lib'
-import { useAuthStore } from '@/features/auth'
+import { usePermisos } from '@/features/auth'
 import { Cuadres } from '@/features/atm/components/Cuadres'
 import { SolicitudesEfectivo } from '@/features/atm/components/SolicitudesEfectivo'
 import { Terminales } from '@/features/atm/components/Terminales'
@@ -11,13 +11,12 @@ type Vista = 'terminales' | 'solicitudes' | 'cuadres'
 
 /** Administración de ATM: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
 export function AtmPage() {
-  const roles = useAuthStore((state) => state.user?.roles)
-  const acceso = accesoAtm(roles ?? [])
+  const acceso = accesoAtm(usePermisos())
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [
-    ...(acceso.terminales ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
-    ...(acceso.solicitudes ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
-    ...(acceso.cuadres ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
+    ...(acceso.consultar ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
+    ...(acceso.consultar ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
+    ...(acceso.consultar ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
   ]
   const pedida = busqueda.get('vista')
   const vista = disponibles.find((d) => d.id === pedida)?.id ?? disponibles[0]?.id
@@ -38,9 +37,9 @@ export function AtmPage() {
           </button>
         ))}
       </div>
-      {vista === 'terminales' && <Terminales puedeCambiar={acceso.terminales} administrar={acceso.administrar} />}
-      {vista === 'solicitudes' && <SolicitudesEfectivo />}
-      {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operarCuadre} />}
+      {vista === 'terminales' && <Terminales puedeCambiar={acceso.operar} administrar={acceso.administrar} />}
+      {vista === 'solicitudes' && <SolicitudesEfectivo puedeOperar={acceso.operar} />}
+      {vista === 'cuadres' && <Cuadres puedeOperar={acceso.operar} />}
     </section>
   )
 }
