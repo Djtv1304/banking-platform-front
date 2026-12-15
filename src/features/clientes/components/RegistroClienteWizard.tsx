@@ -10,6 +10,7 @@ import {
   DialogFooter, DialogHeader, DialogTitle,
 } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
+import { usePermisos, usePuedeFuncion } from '@/features/auth'
 import { registrarCliente, reincorporarCliente, errorRegistro, type ClienteRegistrado, type EvaluacionAlta } from '@/features/clientes/api/registro-cliente'
 import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
@@ -73,6 +74,8 @@ export function RegistroClienteWizard({
 }: RegistroClienteWizardProps = {}) {
   const t = useTranslate()
   const localize = useTranslateKnown()
+  const permisos = usePermisos()
+  const puedeAdjuntar = usePuedeFuncion('clientes.archivos.alta', permisos.includes('clientesArchivosGestionar'))
   const [paso, setPaso] = useState(0)
   const [alcanzado, setAlcanzado] = useState(0)
   const [registro, setRegistro] = useState<ClienteRegistrado | null>(null)
@@ -91,7 +94,7 @@ export function RegistroClienteWizard({
   const catalogoAdjuntos = useQuery({
     queryKey: ['clientes', 'clases-alta-temporal'],
     queryFn: ({ signal }) => clasesAltaTemporal(signal),
-    enabled: mostrarAdjuntos,
+    enabled: puedeAdjuntar && mostrarAdjuntos,
     retry: false,
   })
   const cargaAdjunto = useMutation({
@@ -407,7 +410,7 @@ export function RegistroClienteWizard({
         {paso === 3 && <ActividadEconomicaStep form={actividadForm} onBack={() => irA(2)}
           submitLabel={tipoCliente === 'JURIDICO' ? 'Continuar a representación' : 'Continuar a antecedentes'}
           onSubmit={async () => irA(PASO_ANTECEDENTES)} />}
-        {paso === PASO_ANTECEDENTES && !modoReincorporacion && (
+        {paso === PASO_ANTECEDENTES && puedeAdjuntar && !modoReincorporacion && (
           <section className="flex flex-col gap-3" aria-label={t('Documentos de respaldo')}>
             <Button type="button" variant="outline" onClick={() => setMostrarAdjuntos(true)} disabled={mostrarAdjuntos}>
               {t('Adjuntar documentos al alta')}
