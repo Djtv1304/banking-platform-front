@@ -20,6 +20,7 @@ import { useThemeStore } from '@/shared/theme'
 import { useAgencias } from '@/features/catalogos'
 import { InstitucionDocumentTitle, useInstitucion } from '@/shared/institucion'
 import {
+  Aviso,
   Badge,
   Button,
   DropdownMenu,
@@ -48,12 +49,23 @@ function useSidebarCollapsed() {
 }
 
 // Layout exclusivo para usuarios autenticados (lo protege RequireAuth en el router)
+/** Los módulos de caja, ATM y auditoría son en español: encabezado y menú no siguen el idioma del navegador. */
 export function DashboardLayout() {
+  const { pathname } = useLocation()
+  const enEspanol = /^\/(?:caja|atm|auditoria)(?:\/|$)/i.test(pathname)
+  return (
+    <TranslationScope.Provider value={enEspanol ? 'es' : null}>
+      <DashboardLayoutInner />
+    </TranslationScope.Provider>
+  )
+}
+
+function DashboardLayoutInner() {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const { nombre, sitioWeb } = useInstitucion()
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
   const roles = useAuthStore((state) => state.user?.roles)
   const permisos = usePermisos()
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
@@ -205,6 +217,7 @@ export function DashboardLayout() {
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
         <main lang={translatedPage ? undefined : 'es'} className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           <TranslationScope.Provider value={translatedPage ? null : 'es'}>
+            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tiene acceso a esta sección.</Aviso>}
             <Outlet />
           </TranslationScope.Provider>
         </main>

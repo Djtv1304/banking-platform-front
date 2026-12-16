@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { ESTADOS_CUADRE, OBSERVACIONES_MAX, RESOLUCION_MAX, RESOLUCION_MIN, type Cuadre } from '@/features/atm/api/atm.contract'
+import { ESTADOS_CUADRE, ETIQUETA_ESTADO_CUADRE, OBSERVACIONES_MAX, RESOLUCION_MAX, RESOLUCION_MIN, type Cuadre } from '@/features/atm/api/atm.contract'
 import { useAbrirCuadre, useCerrarCuadre, useCodigosAtm, useCuadres, useIniciarRevision, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
@@ -56,7 +56,7 @@ function ResolverDiferencia({ cuadre }: { cuadre: Cuadre }) {
         abierto={dialogo === 'revision'}
         onAbiertoChange={(a) => !a && cerrar()}
         titulo="Iniciar la revisión del cuadre"
-        descripcion="El cuadre con diferencia pasará a «EN REVISION». No cambia montos ni asientos."
+        descripcion="El cuadre con diferencia pasará a «En revisión». No cambia montos ni asientos."
         textoConfirmar="Iniciar revisión"
         procesando={revision.isPending}
         onConfirmar={() => revision.mutate(cuadre.idCuadreATM, { onSettled: cerrar })}
@@ -65,7 +65,7 @@ function ResolverDiferencia({ cuadre }: { cuadre: Cuadre }) {
         abierto={dialogo === 'cierre'}
         onAbiertoChange={(a) => !a && cerrar()}
         titulo="Cerrar el cuadre con resolución"
-        descripcion="Registra cómo se resolvió la diferencia. El cuadre quedará CERRADO y ya no se podrá modificar."
+        descripcion="Registra cómo se resolvió la diferencia. El cuadre quedará «Cerrado» y ya no se podrá modificar."
         textoConfirmar="Cerrar cuadre"
         destructiva
         procesando={cierre.isPending}
@@ -87,7 +87,7 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-semibold text-heading">{codigo} · {cuadre.fechaContable ?? '—'}</p>
-        <span className="text-sm text-muted-foreground">{cuadre.estadoCuadre.replace('_', ' ')}</span>
+        <span className="text-sm text-muted-foreground">{ETIQUETA_ESTADO_CUADRE[cuadre.estadoCuadre]}</span>
       </div>
       <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-5">
         <div><dt className="text-muted-foreground">Inicial</dt><dd className="tabular-nums">{formatearMonto(cuadre.saldoInicial)}</dd></div>
@@ -139,7 +139,7 @@ export function Cuadres({ puedeOperar }: { puedeOperar: boolean }) {
           <select value={idATM} onChange={(e) => setIdATM(e.target.value)} className={campo}><option value="">Todos</option>{terminales.data?.items.map((t) => <option key={t.idATM} value={t.idATM}>{t.codigoATM}</option>)}</select>
         </label>
         <label className="flex flex-col gap-1 text-sm">Estado
-          <select value={estado} onChange={(e) => setEstado(e.target.value)} className={campo}><option value="">Todos</option>{ESTADOS_CUADRE.map((e) => <option key={e} value={e}>{e.replace('_', ' ')}</option>)}</select>
+          <select value={estado} onChange={(e) => setEstado(e.target.value)} className={campo}><option value="">Todos</option>{ESTADOS_CUADRE.map((e) => <option key={e} value={e}>{ETIQUETA_ESTADO_CUADRE[e]}</option>)}</select>
         </label>
       </div>
       {cuadres.isPending ? (

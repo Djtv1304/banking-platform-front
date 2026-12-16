@@ -69,7 +69,7 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
             <td className="py-1 pr-3 tabular-nums">{g.cantidadActual}</td>
             <td className="py-1 pr-3 tabular-nums">{g.capacidad}</td>
             <td className="py-1 pr-3 tabular-nums">{formatearMonto(g.monto)}</td>
-            <td className="py-1">{g.efectivoBajo ? <span className="font-semibold text-destructive">Efectivo bajo (mínimo {g.minimoPiezas} piezas)</span> : ''}</td>
+            <td className="py-1">{g.efectivoBajo ? <span className="font-semibold text-destructive">Efectivo bajo (mínimo {g.minimoPiezas} piezas)</span> : 'Sin alerta'}</td>
           </tr>
         ))}
       </tbody>

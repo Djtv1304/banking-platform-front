@@ -72,14 +72,17 @@ export function RequireMatriz() {
 }
 
 /** Dentro de RequireAuth: la URL directa respeta los mismos roles que el menú. */
+/** Estado de navegación que el layout lee para avisar «No tiene acceso a esta sección». */
+const SIN_ACCESO = { sinAcceso: true } as const
+
 export function RequireRoles({ allowed, sinAcceso, permisoAlternativo }: { allowed: readonly string[]; sinAcceso?: ReactNode; permisoAlternativo?: Permiso }) {
   const roles = useAuthStore((state) => state.user?.roles)
   const permisos = usePermisos()
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
   const { pathname } = useLocation()
   const funciones = funcionesDeRuta(pathname)
-  if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f)) ? <Outlet /> : <Navigate to="/" replace />
-  if (!hasAnyRole(roles ?? [], allowed) && (!permisoAlternativo || !hasPermission(permisos, permisoAlternativo))) return sinAcceso ?? <Navigate to="/" replace />
+  if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f)) ? <Outlet /> : <Navigate to="/" replace state={SIN_ACCESO} />
+  if (!hasAnyRole(roles ?? [], allowed) && (!permisoAlternativo || !hasPermission(permisos, permisoAlternativo))) return sinAcceso ?? <Navigate to="/" replace state={SIN_ACCESO} />
   return <Outlet />
 }
 
@@ -89,7 +92,7 @@ export function RequirePermiso({ permiso }: { permiso: Permiso }) {
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
   const { pathname } = useLocation()
   const funciones = funcionesDeRuta(pathname)
-  if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f)) ? <Outlet /> : <Navigate to="/" replace />
-  if (!hasPermission(permisos, permiso)) return <Navigate to="/" replace />
+  if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f)) ? <Outlet /> : <Navigate to="/" replace state={SIN_ACCESO} />
+  if (!hasPermission(permisos, permiso)) return <Navigate to="/" replace state={SIN_ACCESO} />
   return <Outlet />
 }

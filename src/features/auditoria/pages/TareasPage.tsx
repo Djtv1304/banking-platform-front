@@ -93,7 +93,11 @@ export function TareasPage() {
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold text-heading">Tareas configuradas</h2>
-        {tareas.isPending && <p role="status">Cargando tareas…</p>}
+        {tareas.isPending && (
+          <div role="status" aria-busy="true" aria-label="Cargando tareas" className="flex flex-col gap-2">
+            {[0, 1, 2, 3].map((n) => <div key={n} className="h-10 animate-pulse rounded-lg bg-muted" />)}
+          </div>
+        )}
         {tareas.isError && <ErrorApi error={tareas.error} reintentar={() => void tareas.refetch()} />}
         {tareas.data && (
           tareas.data.length ? (
