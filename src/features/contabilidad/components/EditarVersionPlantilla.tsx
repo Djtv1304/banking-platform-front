@@ -27,15 +27,27 @@ function SelectorCuenta({ cuentas, nombre, valor, cambiar, error }: {
   </select>
 }
 
-export function EditarVersionPlantilla({ plantilla, fecha, alGuardar, cerrar }: {
-  plantilla: PlantillaDetallada; fecha?: string; alGuardar: (id: number) => void; cerrar: () => void
-}) {
+export type AltaPlantilla = { codigo: string; idTipo: number; idConcepto: number }
+type Edicion = { fecha?: string; alGuardar: (id: number) => void; cerrar: () => void }
+  & ({ plantilla: PlantillaDetallada; alta?: never } | { alta: AltaPlantilla; plantilla?: never })
+
+export function EditarVersionPlantilla({ plantilla, alta, fecha, alGuardar, cerrar }: Edicion) {
+  const codigo = alta ? alta.codigo : plantilla.CodigoPlantilla
+  const idTipo = alta ? alta.idTipo : plantilla.IdTipoAsiento
+  const titulo = alta ? 'Preparar primera versión' : 'Preparar nueva versión'
   const auxiliares = useQuery({ queryKey: ['contabilidad', 'plantillas', 'auxiliares'], queryFn: ({ signal }) => consultarAuxiliares(signal), retry: false })
   const cuentas = auxiliares.data ?? []
-  const [lineas, setLineas] = useState(() => prepararLineas(plantilla))
+  const [lineas, setLineas] = useState<LineaPlantilla[]>(() => {
+    if (plantilla) return prepararLineas(plantilla)
+    if (codigo === 'CUENTAS_RETENCION_PAGO') return [
+      { lado: 'DEBITO', origen: 'PRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'RESTRINGIDO' },
+      { lado: 'CREDITO', origen: 'CONTRAPRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'CAPITAL' },
+    ]
+    return [lineaNueva, { ...lineaNueva, lado: 'CREDITO' }]
+  })
   const [errores, setErrores] = useState<Record<string, string>>({})
   const [confirmar, setConfirmar] = useState<DatosVersion | null>(null)
-  const version = useMutation({ mutationFn: (datos: DatosVersion) => crearVersion(plantilla.IdTipoAsiento, datos), retry: false,
+  const version = useMutation({ mutationFn: (datos: DatosVersion) => crearVersion(idTipo, datos), retry: false,
     onSuccess: ({ idPlantillaAsiento }) => alGuardar(idPlantillaAsiento) })
   const simulacion = useMutation({ mutationFn: simularPlantilla, retry: false })
   const ocupado = version.isPending || simulacion.isPending
@@ -75,7 +87,8 @@ export function EditarVersionPlantilla({ plantilla, fecha, alGuardar, cerrar }: 
       setErrores(erroresForm)
       if (!Object.keys(erroresForm).length) {
         version.reset()
-        setConfirmar({ nombre, vigenciaDesde, lineas: lineasLimpias, codigoPlantilla: plantilla.CodigoPlantilla })
+        setConfirmar({ nombre, vigenciaDesde, lineas: lineasLimpias, codigoPlantilla: codigo,
+          ...(alta && { idConceptoContable: alta.idConcepto, soloPrimeraVersion: true }) })
       }
       return
     }
@@ -113,15 +126,15 @@ export function EditarVersionPlantilla({ plantilla, fecha, alGuardar, cerrar }: 
   }
 
   return <section aria-label="Nueva versión de la plantilla" className="space-y-4 rounded-2xl border border-border p-4 sm:p-5">
-    <h3 className="text-lg font-semibold text-heading">Preparar nueva versión</h3>
-    <p className="text-sm text-muted-foreground">La familia {plantilla.CodigoPlantilla} conserva su concepto, origen y tipo de asiento. La nueva versión se enviará a aprobación.</p>
+    <h3 className="text-lg font-semibold text-heading">{titulo}</h3>
+    <p className="text-sm text-muted-foreground">La versión de {codigo} se enviará a aprobación.</p>
     {auxiliares.isPending && <Cargando texto="Cargando cuentas auxiliares…" />}
     {auxiliares.isError && <ErrorPlantilla error={auxiliares.error} reintentar={() => void auxiliares.refetch()} />}
     {auxiliares.data?.length === 0 && <Aviso>No hay cuentas auxiliares activas disponibles para seleccionar.</Aviso>}
     <form noValidate onSubmit={enviar} onChange={() => simulacion.reset()} className="space-y-4">
       <fieldset disabled={ocupado || Boolean(confirmar)} className="grid min-w-0 gap-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>Nombre de la versión<Input name="nombre" maxLength={100} defaultValue={plantilla.Nombre} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
+          <label>Nombre de la versión<Input name="nombre" maxLength={100} defaultValue={plantilla?.Nombre} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
             <MensajeCampo id="error-nombre" mensaje={errores.nombre} /></label>
           <label>Inicio de vigencia<Input name="vigenciaDesde" type="date" aria-invalid={Boolean(errores.vigenciaDesde)} aria-describedby={errores.vigenciaDesde ? 'error-vigencia' : undefined} />
             <MensajeCampo id="error-vigencia" mensaje={errores.vigenciaDesde} /></label>

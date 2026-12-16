@@ -8,6 +8,19 @@ const metadatos = { Origen: 'CAJA', IdTipoAsiento: 3, IdConceptoContable: 1, Cod
   NombreTipoAsiento: 'Retiro', CodigoConcepto: 'RET', ConceptoDetalle: 'Retiro de efectivo' }
 
 describe('versiones de plantillas contables', () => {
+  it('envía el concepto y la guarda de alta inicial del pago judicial', async () => {
+    const entrada: Parameters<typeof crearVersion>[1] = {
+      codigoPlantilla: 'CUENTAS_RETENCION_PAGO', nombre: 'Pago judicial', vigenciaDesde: '2026-12-17',
+      idConceptoContable: 7, soloPrimeraVersion: true,
+      lineas: [
+        { lado: 'DEBITO', origen: 'PRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'RESTRINGIDO' },
+        { lado: 'CREDITO', origen: 'CONTRAPRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'CAPITAL' },
+      ],
+    }
+    vi.mocked(apiClient.post).mockResolvedValueOnce({ status: 202, data: { idPlantillaAsiento: 2, idSolicitud: 9 } })
+    await expect(crearVersion(3, entrada)).resolves.toEqual({ idPlantillaAsiento: 2, idSolicitud: 9 })
+    expect(apiClient.post).toHaveBeenLastCalledWith('/api/v1/contabilidad/tipos-asiento/3/plantillas', entrada)
+  })
   it('acepta los Decimal como texto devueltos por el backend al simular', async () => {
     vi.mocked(apiClient.post).mockResolvedValueOnce({ data: {
       total: '100.50', lineas: [{ cuenta: 1, lado: 'DEBITO', monto: '100.50' }],
