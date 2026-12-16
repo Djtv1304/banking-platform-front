@@ -85,6 +85,20 @@ const MENSAJES: Record<string, string> = {
   ACCESO_EXCLUSIVO_MATRIZ: 'Selecciona la agencia matriz para consultar los libros contables.',
 }
 
+export const MENSAJE_FALTA_ORG_EXPORTAR =
+  'Para exportar, tu usuario necesita el permiso org-exportar en WorkOS. Pídeselo al administrador.'
+
+const MENSAJES_EXPORTACION: Record<string, string> = {
+  REP_FILAS_MAX_CSV: 'Son demasiadas filas para un CSV. Acorta el rango de fechas o agrega filtros.',
+  REP_FILAS_MAX_PDF: 'Son demasiadas filas para un PDF. Acorta el rango de fechas, agrega filtros o exporta a CSV.',
+  SIN_PERMISO: MENSAJE_FALTA_ORG_EXPORTAR,
+}
+
+/** #455 · Errores de la exportación del diario y del mayor; el resto, como en la consulta */
+export function mensajeErrorExportacion(error: ApiError) {
+  return MENSAJES_EXPORTACION[error.code] ?? mensajeErrorLibros(error)
+}
+
 export function mensajeErrorLibros(error: ApiError) {
   if (esNoDisponible(error)) return MENSAJE_LIBROS_NO_DISPONIBLE
   if (MENSAJES[error.code]) return MENSAJES[error.code]

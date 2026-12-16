@@ -7,7 +7,9 @@ import { Aviso, Button, Cargando } from '@/shared/ui'
 import { obtenerContextoAgencias } from '@/features/auth/api/auth.api'
 import { useAgencias } from '@/features/catalogos'
 import { MAYOR_PAGE_SIZE, MAYOR_RANGO_MAX_DIAS } from '@/features/contabilidad/api/libros.contract'
+import { exportarMayor } from '@/features/contabilidad/api/libros.api'
 import { DetalleAsientoDialog } from '@/features/contabilidad/components/DetalleAsientoDialog'
+import { ExportarLibro } from '@/features/contabilidad/components/ExportarLibro'
 import { FiltrosMayor, type ConsultaMayor } from '@/features/contabilidad/components/FiltrosMayor'
 import { ResultadoMayor } from '@/features/contabilidad/components/ResultadoMayor'
 import { useMayorCuenta } from '@/features/contabilidad/hooks/useLibros'
@@ -71,15 +73,20 @@ export function LibroMayorPage() {
     }
     if (mayor.isPending) return <Cargando texto="Consultando el libro mayor…" />
 
+    const { cuenta } = consulta
+    const params = armarParametrosMayor(consulta, page, MAYOR_PAGE_SIZE)
     return (
-      <ResultadoMayor
-        mayor={mayor.data}
-        page={page}
-        ocupado={mayor.isFetching}
-        agencias={nombresAgencia}
-        onCambiarPagina={setPage}
-        onVerAsiento={setSeleccionado}
-      />
+      <div className="flex flex-col gap-4">
+        <ExportarLibro exportar={formato => exportarMayor(cuenta, params, formato)} />
+        <ResultadoMayor
+          mayor={mayor.data}
+          page={page}
+          ocupado={mayor.isFetching}
+          agencias={nombresAgencia}
+          onCambiarPagina={setPage}
+          onVerAsiento={setSeleccionado}
+        />
+      </div>
     )
   })()
 
