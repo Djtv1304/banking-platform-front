@@ -2,7 +2,7 @@ import { ApiError, apiClient } from '@/shared/api'
 import {
   ASIENTOS_ENDPOINTS,
   asientoCreadoSchema,
-  asientoSchema,
+  asientoDetalleSchema,
   paginaAsientosSchema,
   type AsientoManual,
 } from '@/features/contabilidad/api/asientos.contract'
@@ -17,10 +17,10 @@ export async function getAsientos(params: Record<string, string>) {
   return result.data
 }
 
-/** CON-05 · Un asiento con sus líneas; inexistente → 404 ASIENTO_NO_ENCONTRADO */
+/** CON-05 · Un asiento con sus líneas y su trazabilidad; inexistente → 404 ASIENTO_NO_ENCONTRADO */
 export async function getAsiento(idAsiento: number) {
   const { data, status } = await apiClient.get<unknown>(ASIENTOS_ENDPOINTS.asiento(idAsiento))
-  const result = asientoSchema.safeParse(data)
+  const result = asientoDetalleSchema.safeParse(data)
   if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
   return result.data
 }

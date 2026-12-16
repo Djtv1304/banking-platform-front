@@ -15,7 +15,9 @@ import {
   esReverso,
   etiquetaCuenta,
   etiquetaOrigenAsiento,
+  etiquetaUsuarioAsiento,
   formatearFechaAsiento,
+  formatearFechaHoraAsiento,
   hayLineasEnCuentasDeGrupo,
   idsCuentasDeGrupo,
   lineaEnCuentaDeGrupo,
@@ -68,6 +70,23 @@ function Dato({ label, children, className }: { label: string; children: ReactNo
       <dt className="text-xs font-semibold text-muted-foreground uppercase">{label}</dt>
       <dd className="text-sm text-heading">{children}</dd>
     </div>
+  )
+}
+
+/** #456 · Quién y cuándo; null si el backend no trae a nadie (p. ej. la aprobación de un asiento automático) */
+function Responsable({ label, nombre, id, fechaHora }: {
+  label: string
+  nombre: string | null | undefined
+  id: number | null | undefined
+  fechaHora: string | null | undefined
+}) {
+  const usuario = etiquetaUsuarioAsiento(nombre, id)
+  if (!usuario) return null
+  return (
+    <Dato label={label}>
+      <span className="block">{usuario}</span>
+      {fechaHora && <span className="text-xs text-muted-foreground tabular-nums">{formatearFechaHoraAsiento(fechaHora)}</span>}
+    </Dato>
   )
 }
 
@@ -131,9 +150,21 @@ function Detalle({ idAsiento, agencias, onAbrir }: Pick<DetalleAsientoDialogProp
         </Dato>
         <Dato label="Origen">{etiquetaOrigenAsiento(data.origen)}</Dato>
         <Dato label="Agencia">{agencias.get(data.idAgencia) ?? data.idAgencia}</Dato>
+        {data.documentoSoporte && (
+          <Dato label="Documento de soporte">
+            {data.documentoSoporte.tipo} {data.documentoSoporte.numero}
+          </Dato>
+        )}
         <Dato label="Concepto" className="sm:col-span-3">
           {data.concepto}
         </Dato>
+        <Responsable label="Registró" nombre={data.nombreUsuarioRegistro} id={data.idUsuarioRegistro} fechaHora={data.fechaHoraRegistro} />
+        <Responsable
+          label="Aprobó"
+          nombre={data.nombreUsuarioAprobacion}
+          id={data.idUsuarioAprobacion}
+          fechaHora={data.fechaHoraAprobacion}
+        />
       </dl>
 
       {esAsientoAnulado(data.estado) && <Aviso>{MENSAJE_ASIENTO_ANULADO}</Aviso>}
@@ -179,6 +210,7 @@ function Detalle({ idAsiento, agencias, onAbrir }: Pick<DetalleAsientoDialogProp
                 <tr key={linea.idMovimientoContable} className="border-b border-border">
                   <th scope="row" className="px-3 py-3 text-left font-normal text-heading">
                     <span className="block">{etiquetaCuenta(linea.codigoCuenta, nombres.get(linea.idCuentaContable))}</span>
+                    {linea.glosa && <span className="block text-xs text-muted-foreground">{linea.glosa}</span>}
                     {lineaEnCuentaDeGrupo(linea, cuentasDeGrupo) && (
                       <span title={MENSAJE_CUENTA_DE_GRUPO} className="mt-0.5 flex items-center gap-1 text-xs font-medium text-link">
                         <TriangleAlert aria-hidden="true" className="size-3.5" />

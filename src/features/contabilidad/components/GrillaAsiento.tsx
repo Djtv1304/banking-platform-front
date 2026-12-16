@@ -1,6 +1,7 @@
 import { Plus, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 
+import { GLOSA_LINEA_MAXIMO } from '@/features/contabilidad/api/asientos.contract'
 import type { EstadoGrillaAsiento } from '@/features/contabilidad/hooks/useGrillaAsiento'
 import {
   cuentaDeTexto,
@@ -85,12 +86,13 @@ export function GrillaAsiento({ id, grilla, mostrarErrores = false, deshabilitad
       </datalist>
 
       <div className="overflow-x-auto rounded-xl border border-border">
-        <table className="w-full min-w-[40rem] border-collapse text-sm">
-          <caption className="sr-only">Líneas del asiento: cada una con su cuenta y un monto en el debe o en el haber</caption>
+        <table className="w-full min-w-[52rem] border-collapse text-sm">
+          <caption className="sr-only">Líneas del asiento: cada una con su cuenta, una glosa opcional y un monto en el debe o en el haber</caption>
           <thead className="bg-muted/50 text-left text-xs font-semibold text-muted-foreground uppercase">
             <tr>
               <th scope="col" className="w-12 px-2 py-2 text-center">N.º</th>
               <th scope="col" className="px-2 py-2">Cuenta</th>
+              <th scope="col" className="w-64 px-2 py-2">Glosa</th>
               <th scope="col" className="w-40 px-2 py-2 text-right">Debe</th>
               <th scope="col" className="w-40 px-2 py-2 text-right">Haber</th>
               <th scope="col" className="w-12 px-2 py-2">
@@ -121,7 +123,7 @@ export function GrillaAsiento({ id, grilla, mostrarErrores = false, deshabilitad
           </tbody>
           <tfoot className="border-t border-border font-semibold text-heading">
             <tr>
-              <th scope="row" colSpan={2} className="px-2 py-2 text-right">Totales</th>
+              <th scope="row" colSpan={3} className="px-2 py-2 text-right">Totales</th>
               <td className="px-2 py-2 text-right tabular-nums">{formatearDolares(totales.debe)}</td>
               <td className="px-2 py-2 text-right tabular-nums">{formatearDolares(totales.haber)}</td>
               <td />
@@ -224,6 +226,19 @@ function FilaLinea({
         ) : (
           nombreCuenta && <p id={idNombre} className="mt-1 text-xs text-muted-foreground">{nombreCuenta}</p>
         )}
+      </td>
+      <td className={celdaClase}>
+        <Input
+          id={idCelda(idGrilla, linea.clave, 'glosa')}
+          value={linea.glosa}
+          maxLength={GLOSA_LINEA_MAXIMO}
+          autoComplete="off"
+          placeholder="Opcional"
+          aria-label={`Glosa de la línea ${numero}`}
+          disabled={deshabilitada}
+          className={inputClase}
+          onChange={event => onCambiar('glosa', event.target.value)}
+        />
       </td>
       {(['debe', 'haber'] as const).map(campo => (
         <td key={campo} className={celdaClase}>

@@ -8,6 +8,7 @@ import {
   detalleErroresAsiento,
   errorAgencia,
   errorConcepto,
+  errorDocumento,
   esAsientoDeOperacion,
   esBorrador,
   MENSAJE_ASIENTO_DE_OPERACION,
@@ -37,7 +38,35 @@ describe('concepto y agencia', () => {
   })
 
   it('el cuerpo recorta y colapsa los espacios del concepto', () => {
-    expect(cuerpoAsiento('  Ajuste   por  redondeo ', '001', [])).toEqual({ concepto: 'Ajuste por redondeo', idAgencia: '001', lineas: [] })
+    expect(cuerpoAsiento('  Ajuste   por  redondeo ', '001', [])).toEqual({
+      concepto: 'Ajuste por redondeo',
+      idAgencia: '001',
+      documentoSoporte: null,
+      lineas: [],
+    })
+  })
+})
+
+describe('documento de soporte (#456)', () => {
+  it('es opcional, pero si se empieza hay que completar el tipo y el número', () => {
+    expect(errorDocumento({ tipo: '', numero: '' })).toBeUndefined()
+    expect(errorDocumento({ tipo: '  ', numero: ' ' })).toBeUndefined()
+    expect(errorDocumento({ tipo: 'Factura', numero: '001-001-12' })).toBeUndefined()
+    expect(errorDocumento({ tipo: 'Factura', numero: '  ' })).toBe('Escribe el número del documento.')
+    expect(errorDocumento({ tipo: '', numero: '001-001-12' })).toBe('Escribe el tipo de documento, por ejemplo Factura.')
+  })
+
+  it('viaja recortado; vacío va como null (el PUT lo quita del borrador)', () => {
+    expect(cuerpoAsiento('Pago de luz', '001', [], { tipo: ' Factura ', numero: ' 001-001-12 ' }).documentoSoporte).toEqual({
+      tipo: 'Factura',
+      numero: '001-001-12',
+    })
+    expect(cuerpoAsiento('Pago de luz', '001', [], { tipo: ' ', numero: '' }).documentoSoporte).toBeNull()
+  })
+
+  it('los errores del backend sobre el documento se nombran', () => {
+    const error = new ApiError('Datos inválidos', 422, 'VALIDACION', [{ field: 'documentoSoporte.numero', message: 'Muy largo' }])
+    expect(detalleErroresAsiento(error)).toEqual(['Documento de soporte: Muy largo'])
   })
 
   it('sólo BORRADOR es editable, sin importar mayúsculas', () => {
