@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 const ruta = '/contabilidad/plantillas'
 const base = '/api/v1/contabilidad/plantillas'
 const reglas = '/api/v1/contabilidad/reglas-contables'
+const codigoJudicial = 'CUENTAS_RETENCION_PAGO'
 const resumen = {
   IdPlantillaAsiento: 2, CodigoPlantilla: 'DEP', Nombre: 'Depósito de caja', Version: 2, Estado: true,
   Origen: 'CAJA', VigenciaDesde: '2026-11-01', VigenciaHasta: null, CreadoPor: 5, AprobadoPor: 9, FechaAprobacion: '2026-10-31T15:00:00',
@@ -30,7 +31,7 @@ const lineas = [
 ]
 const cuenta = { idCuentaContable: 42, codigoCuenta: '11010101', nombreCuenta: 'Caja auxiliar', estado: 'Activo', esImputable: true, idCuentaSuperior: 11, saldo: 0, naturaleza: 'DEUDORA' }
 
-async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean; planCuentas?: boolean } = {}) {
+async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean; planCuentas?: boolean; altaJudicial?: boolean } = {}) {
   const idAgencia = opciones.enSucursal ? '002' : '001'
   const movimientos = opciones.primas
     ? ['PRIMA_FIJA', 'PRIMA_VARIABLE'].flatMap(base => lineas.map(linea => ({ ...linea, ComponenteImporte: base })))
@@ -114,8 +115,10 @@ async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boo
       return responder([resumen, anterior])
     }
     if (pathname === `${base}/catalogos`) return responder({
-      tiposAsiento: [{ IdTipoAsiento: 3, Codigo: 'DEP', Nombre: 'Depósito', Descripcion: null, EsManual: false, Estado: true }],
-      conceptosContables: [{ IdConceptoContable: 7, CodigoConcepto: 'CAP', ConceptoDetalle: resumen.ConceptoDetalle, Estado: true }],
+      tiposAsiento: [{ IdTipoAsiento: 3, Codigo: 'DEP', Nombre: 'Depósito', Descripcion: null, EsManual: false, Estado: 'A' },
+        ...(opciones.altaJudicial ? [{ IdTipoAsiento: 9, Codigo: codigoJudicial, Nombre: 'Pago judicial', EsManual: false, Estado: 'A' }] : [])],
+      conceptosContables: [{ IdConceptoContable: 7, CodigoConcepto: 'CAP', ConceptoDetalle: resumen.ConceptoDetalle, Estado: 'Activo' },
+        ...(opciones.altaJudicial ? [{ IdConceptoContable: 12, CodigoConcepto: codigoJudicial, ConceptoDetalle: 'Pago judicial', Estado: 'Activo' }] : [])],
     })
     if (pathname === `${base}/3`) return responder({ ...nueva, lineas: movimientos })
     if (pathname === `${base}/2`) return responder({ ...resumen, lineas: movimientos })
@@ -143,16 +146,36 @@ async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boo
         errors: [{ field: 'lineas.0.cuenta', message: 'Field required' }] }, 400)
       return responder({ idPlantillaAsiento: 3, idSolicitud: 20 }, 202)
     }
+    if (pathname.endsWith('/tipos-asiento/9/plantillas') && req.method() === 'POST') {
+      expect(req.postDataJSON()).toEqual({ codigoPlantilla: codigoJudicial, nombre: 'Pago judicial', vigenciaDesde: '2026-11-22',
+        soloPrimeraVersion: true, idConceptoContable: 12, lineas: [
+          { lado: 'DEBITO', origen: 'PRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'RESTRINGIDO' },
+          { lado: 'CREDITO', origen: 'CONTRAPRODUCTO', base: 'PRINCIPAL', cuenta: null, rol: 'CAPITAL' },
+        ] })
+      estado.creaciones++
+      return responder({ idPlantillaAsiento: 3, idSolicitud: 20 }, 202)
+    }
     return responder({ detail: 'Ruta fuera del escenario.' }, 404)
   })
   await page.goto(ruta)
-  await expect(page.getByRole('heading', { name: 'Plantillas contables' })).toBeVisible()
+  if (!opciones.enSucursal) await expect(page.getByRole('heading', { name: 'Plantillas contables' })).toBeVisible()
   return estado
 }
 
+test('crea la primera versión judicial desde el listado y la envía a aprobación', async ({ page }) => {
+  const estado = await simular(page, { altaJudicial: true })
+  await page.getByRole('button', { name: 'Crear plantilla' }).click()
+  await page.getByRole('button', { name: 'Preparar movimientos' }).click()
+  await page.getByLabel('Nombre de la versión').fill('Pago judicial')
+  await page.getByLabel('Inicio de vigencia').fill('2026-11-22')
+  await page.getByRole('button', { name: 'Revisar propuesta' }).click()
+  await page.getByRole('button', { name: 'Confirmar y enviar' }).click()
+  await expect(page.getByText('La nueva versión se registró y se envió a aprobación.')).toBeVisible()
+  expect(estado.creaciones).toBe(1)
+})
+
 test('impide abrir Contabilidad desde una agencia sucursal aunque el rol tenga permiso', async ({ page }) => {
   const estado = await simular(page, { enSucursal: true })
-  await page.goto(ruta)
   await expect(page.getByText('Selecciona la agencia matriz para acceder a esta sección.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Plantillas contables' })).toHaveCount(0)
   expect(estado.evaluaciones).toEqual([])

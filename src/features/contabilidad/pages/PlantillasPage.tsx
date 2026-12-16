@@ -4,14 +4,14 @@ import { Link, useSearchParams } from 'react-router'
 
 import { obtenerContextoAgencias } from '@/features/auth/api/auth.api'
 import { useAgencias } from '@/features/catalogos'
-import { hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
+import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import {
   consultarCatalogosPlantillas, consultarPlantilla, consultarSolicitudPlantilla, listarPlantillas,
   type PlantillaDetallada,
 } from '@/features/contabilidad/api/plantillas.api'
 import { PLANTILLAS_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
 import { consultarReglasContables, type ReglaBoveda, type ReglaContable, type ReglaVersionada } from '@/features/contabilidad/api/reglas-contables.api'
-import { EditarVersionPlantilla } from '@/features/contabilidad/components/EditarVersionPlantilla'
+import { EditarVersionPlantilla, type AltaPlantilla } from '@/features/contabilidad/components/EditarVersionPlantilla'
 import { ErrorPlantilla } from '@/features/contabilidad/components/ErrorPlantilla'
 import { useFechaContableActual } from '@/features/contabilidad/hooks/useFechaContable'
 import { etiquetaContable, etiquetaOrigenCuenta } from '@/features/contabilidad/lib/etiquetas'
@@ -173,11 +173,43 @@ function TablaDesplazable({ etiqueta, children }: { etiqueta: string; children: 
   </div>
 }
 
+function ElegirFamilia({ catalogos, continuar, cancelar }: {
+  catalogos: Catalogos; continuar: (alta: AltaPlantilla) => void; cancelar: () => void
+}) {
+  const judicial = 'CUENTAS_RETENCION_PAGO'
+  const tipos = catalogos.tiposAsiento.filter(t => !t.EsManual && (!t.Estado || t.Estado === 'A'))
+  const conceptos = catalogos.conceptosContables.filter(c => !c.Estado || c.Estado === 'Activo')
+  const tipoJudicial = tipos.find(t => t.Codigo === judicial)
+  const conceptoJudicial = conceptos.find(c => c.CodigoConcepto === judicial)
+  function elegir(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const datos = new FormData(evento.currentTarget)
+    continuar({ codigo: String(datos.get('codigo')).trim(), idTipo: Number(datos.get('tipo')), idConcepto: Number(datos.get('concepto')) })
+  }
+  return <form aria-label="Alta de plantilla" className="grid gap-4 rounded-xl border border-border p-4" onSubmit={elegir}>
+    <h2 className="font-semibold text-heading">Crear plantilla</h2>
+    <label>Código de familia<Input name="codigo" maxLength={50} pattern="[A-Z0-9_]+" required defaultValue={tipoJudicial && conceptoJudicial ? judicial : ''} /></label>
+    <label>Tipo de asiento<select name="tipo" className={claseSelectorPlantilla} required defaultValue={tipoJudicial?.IdTipoAsiento ?? ''}>
+      <option value="">Selecciona un tipo automático</option>
+      {tipos.map(t => <option key={t.IdTipoAsiento} value={t.IdTipoAsiento}>{t.Codigo} · {t.Nombre}</option>)}
+    </select></label>
+    <label>Concepto contable<select name="concepto" className={claseSelectorPlantilla} required defaultValue={conceptoJudicial?.IdConceptoContable ?? ''}>
+      <option value="">Selecciona un concepto activo</option>
+      {conceptos.map(c => <option key={c.IdConceptoContable} value={c.IdConceptoContable}>{c.CodigoConcepto} · {c.ConceptoDetalle}</option>)}
+    </select></label>
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" onClick={cancelar}>Cancelar</Button>
+      <Button type="submit">Preparar movimientos</Button>
+    </div>
+  </form>
+}
+
 export function PlantillasPage() {
-  const permisos = usePermisos()
-  // CONTADOR, ADMIN y SUPERVISOR editan (con-plantilla-editar); el AUDITOR solo consulta
   const editaPorRol = useAuthStore(s => s.user?.roles.some(rol => (PLANTILLAS_ROLES.editar as readonly string[]).includes(rol.trim().toUpperCase())) ?? false)
-  const puedeEditar = hasPermission(permisos, PERMISOS.plantillasEditar) && editaPorRol
+  // E0-08 comprueba además el permiso WorkOS aunque la ruta use el editor de funciones.
+  const permisoSolicitud = useAuthStore(s => s.user?.permisos.includes('con-plantilla-editar') ?? false)
+  const editaPorFuncion = usePuedeFuncion('contabilidad.plantillas.editar', permisoSolicitud)
+  const puedeEditar = editaPorFuncion && permisoSolicitud && editaPorRol
   const cliente = useQueryClient()
   const [filtros, setFiltros] = useState<Filtros>({})
   const [borrador, setBorrador] = useState<Filtros>({})
@@ -188,6 +220,8 @@ export function PlantillasPage() {
   const id = /^[1-9]\d*$/.test(version) && Number(version) <= 2_147_483_647 ? Number(version) : null
   const agenciaSesion = useAuthStore(s => s.user?.idAgencia)
   const [mensaje, setMensaje] = useState('')
+  const [creando, setCreando] = useState(false)
+  const [alta, setAlta] = useState<AltaPlantilla | null>(null)
   const catalogos = useQuery({ queryKey: [...clave, 'catalogos'], queryFn: ({ signal }) => consultarCatalogosPlantillas(signal), retry: false })
   const fecha = useFechaContableActual().data?.fecha
   const contextoAgencias = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
@@ -255,6 +289,8 @@ export function PlantillasPage() {
   }
 
   function guardar(nuevaId: number) {
+    setCreando(false)
+    setAlta(null)
     setId(nuevaId)
     setMensaje('La nueva versión se registró y se envió a aprobación.')
     void cliente.invalidateQueries({ queryKey: clave })
@@ -267,6 +303,9 @@ export function PlantillasPage() {
     </header>
     {mensaje && <Aviso>{mensaje}</Aviso>}
     {id === null && idBoveda === null ? <section className="grid min-w-0 gap-5 rounded-3xl border border-border bg-card p-4 sm:p-6" aria-label="Listado de plantillas">
+      {puedeEditar && catalogos.data && !creando && <Button className="w-fit" onClick={() => setCreando(true)}>Crear plantilla</Button>}
+      {puedeEditar && catalogos.data && creando && !alta && <ElegirFamilia catalogos={catalogos.data} continuar={setAlta} cancelar={() => setCreando(false)} />}
+      {puedeEditar && creando && alta && <EditarVersionPlantilla alta={alta} fecha={fecha} alGuardar={guardar} cerrar={() => setAlta(null)} />}
       <form onSubmit={buscar} className="grid min-w-0 gap-4">
         <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="min-w-0">Buscar por nombre o código<Input type="search" name="q" value={borrador.q ?? ''} onChange={e => cambiarFiltro('q', e.target.value)} maxLength={100} /></label>

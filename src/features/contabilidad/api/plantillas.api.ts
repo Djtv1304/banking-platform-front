@@ -26,7 +26,10 @@ export type LineaPlantilla = {
   lado: z.infer<typeof lado>; origen: z.infer<typeof origen>; base: z.infer<typeof componente>
   cuenta: number | null; rol: string | null
 }
-type Version = { codigoPlantilla: string; nombre: string; vigenciaDesde: string; lineas: LineaPlantilla[] }
+type Version = {
+  codigoPlantilla: string; nombre: string; vigenciaDesde: string; lineas: LineaPlantilla[]
+  idConceptoContable?: number; soloPrimeraVersion?: boolean
+}
 type Simulacion = {
   lineas: LineaPlantilla[]; montos: Record<string, string>; producto: Record<string, number>;
   contraproducto: Record<string, number>; comision: number | null
@@ -48,8 +51,8 @@ export type ResumenPlantilla = z.infer<typeof plantilla>
 export type PlantillaDetallada = z.infer<typeof detalle>
 
 const catalogos = z.object({
-  tiposAsiento: z.array(z.object({ IdTipoAsiento: id, Nombre: z.string(), Codigo: z.string().optional() })),
-  conceptosContables: z.array(z.object({ IdConceptoContable: id, ConceptoDetalle: z.string().nullable(), CodigoConcepto: z.string().optional() })),
+  tiposAsiento: z.array(z.object({ IdTipoAsiento: id, Nombre: z.string(), Codigo: z.string().optional(), EsManual: z.union([z.boolean(), z.number()]).optional(), Estado: z.string().optional() })),
+  conceptosContables: z.array(z.object({ IdConceptoContable: id, ConceptoDetalle: z.string().nullable(), CodigoConcepto: z.string().optional(), Estado: z.string().optional() })),
 })
 const resumenSolicitud = solicitudSchema.pick({
   idSolicitud: true, estado: true, puedeAprobar: true, puedeRechazar: true, puedeCancelar: true,
