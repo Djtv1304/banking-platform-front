@@ -138,6 +138,14 @@ describe('textos de un movimiento', () => {
 })
 
 describe('filaMovimiento', () => {
+  it.each([
+    ['Transferencia_Enviada', 'D', 'Transferencia enviada'],
+    ['Transferencia_Enviada', 'C', 'Transferencia recibida'],
+    ['Transferencia_Recibida', 'C', 'Transferencia recibida'],
+  ] as const)('presenta %s según el movimiento %s', (tipoTransaccion, tipoMovimiento, etiqueta) => {
+    expect(filaMovimiento(movimiento({ tipoTransaccion, tipoMovimiento })).tipo).toBe(etiqueta)
+  })
+
   it('da formato a cada dato de un crédito', () => {
     const fila = filaMovimiento(movimiento())
     expect(fila).toMatchObject({ naturaleza: 'Crédito', esDebito: false, tipo: 'DEPOSITO', comprobante: 'CMP-0001' })

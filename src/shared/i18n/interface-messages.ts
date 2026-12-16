@@ -56,6 +56,7 @@ export const interfaceMessages = {
   "Novedades del sistema": "System updates",
   "Sistema de gestión": "Management system",
   "Ver «{v1}»": "View “{v1}”",
+  "Transferencia enviada": "Transfer sent",
   "Transferencia recibida": "Transfer received",
   "Pago de luz eléctrica": "Electricity bill payment",
   "Saldo disponible": "Available balance",

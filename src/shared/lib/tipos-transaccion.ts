@@ -31,3 +31,11 @@ const TIPOS: Record<string, string> = {
 }
 
 export const etiquetaTipo = (tipo: string | null | undefined) => (tipo ? TIPOS[tipo] ?? tipo.replaceAll('_', ' ') : '—')
+
+export function etiquetaMovimiento(tipo: string, movimiento: string) {
+  if (tipo === 'Transferencia_Enviada' || tipo === 'Transferencia_Recibida') {
+    if (movimiento === 'C') return etiquetaTipo('Transferencia_Recibida')
+    if (movimiento === 'D') return etiquetaTipo('Transferencia_Enviada')
+  }
+  return etiquetaTipo(tipo)
+}

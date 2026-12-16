@@ -1,3 +1,4 @@
+import { etiquetaMovimiento } from '@/shared/lib/tipos-transaccion'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
@@ -247,7 +248,7 @@ export function SimuladorAtmPage() {
               <tbody>
                 {movimientos.map((m) => (
                   <tr key={m.idMovimiento} className="border-t border-slate-600">
-                    <td>{fechaHora(m.fechaHoraSistema)}</td><td>{m.tipoTransaccion}</td>
+                    <td>{fechaHora(m.fechaHoraSistema)}</td><td>{etiquetaMovimiento(m.tipoTransaccion, m.tipoMovimiento)}</td>
                     <td className="text-right">{m.tipoMovimiento === 'D' ? '-' : '+'}{formatearMonto(m.monto)}</td><td className="text-right">{formatearMonto(m.saldoPosterior)}</td>
                   </tr>
                 ))}
