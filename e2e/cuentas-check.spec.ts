@@ -116,3 +116,86 @@ test('muestra los impedimentos del cierre, tramita una lista apta y descarga el 
   await page.getByRole('button', { name: 'Descargar certificado de cierre' }).click()
   expect((await descarga).suggestedFilename()).toBe('certificado-cierre-501.pdf')
 })
+
+test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
+  const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+  const cuenta = { idCuenta: 501, idCliente: 8, idProducto: 1, idAgencia: '001', numeroCuenta: '1000000501', tipoCuenta: 'Ahorro', estado: 'ACTIVA' }
+  const destino = { idCuenta: 777, idCliente: 9, idProducto: 1, idAgencia: '001', numeroCuenta: '1000000777', tipoCuenta: 'Ahorro', estado: 'ACTIVA', nombreTitular: 'Beneficiaria QA' }
+  const retencion = (idRetencion: number, tipoRetencion: string) => ({
+    idRetencion, tipoRetencion, monto: '250.00', motivo: 'Embargo', documentoReferencia: 'OJ-2026-15', origen: 'Manual',
+    fechaInicio: '2026-12-01', fechaFin: null, estado: 'Activa', motivoLiberacion: null,
+  })
+
+  async function escenario(page: import('@playwright/test').Page, permisos: string[], respuestas: { status: number; json: unknown }[]) {
+    const cuerpos: unknown[] = []
+    await page.route('**/api/v1/**', async route => {
+      const request = route.request()
+      switch (new URL(request.url()).pathname.replace('/api/v1', '')) {
+        case '/auth/me':
+          return route.fulfill({ json: { idUsuario: 'user_fixture_pago_judicial', nombre: 'Persona QA', email: 'pago@example.invalid', roles: ['CUMPLIMIENTO'], permisos, idOrganizacion: null, idAgencia: '001' } })
+        case '/auth/agencias':
+          return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false } })
+        case '/catalogos/agencias':
+          return route.fulfill({ json: [agencia] })
+        case '/cuentas/501':
+          return route.fulfill({ json: cuenta })
+        case '/cuentas/501/saldo':
+          return route.fulfill({ json: { idCuenta: 501, saldo: 900, saldoRetenido: 250, saldoDisponible: 650, fechaConsulta: '2026-12-15T12:00:00Z' } })
+        case '/cuentas/501/retenciones':
+          return route.fulfill({ json: [retencion(7, 'OrdenJudicial'), retencion(8, 'Administrativa')] })
+        case '/cuentas/busqueda':
+          expect(request.postDataJSON()).toMatchObject({ numeroCuenta: destino.numeroCuenta })
+          return route.fulfill({ json: { items: [destino], total: 1 } })
+        case '/cuentas/501/retenciones/7/ejecucion':
+          expect(request.method()).toBe('POST')
+          cuerpos.push(request.postDataJSON())
+          return route.fulfill(respuestas.shift() ?? { status: 500, json: { code: 'SIN_RESPUESTA' } })
+        default:
+          return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+      }
+    })
+    await page.goto('/cuentas/501')
+    await page.getByRole('tab', { name: 'Retenciones' }).click()
+    return cuerpos
+  }
+
+  test('verifica el destino, explica el rechazo de la referencia y envía la solicitud a aprobación', async ({ page }) => {
+    const cuerpos = await escenario(page, ['cta-retencion', 'ret-ejecutar'], [
+      { status: 422, json: { code: 'REFERENCIA_JUDICIAL_INVALIDA', detail: 'La referencia no coincide con la orden.' } },
+      { status: 202, json: { idSolicitud: 91, estado: 'Pendiente', requiereAprobacion: true } },
+    ])
+    await expect(page.getByRole('button', { name: 'Solicitar pago judicial' })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Solicitar pago judicial' }).click()
+    await page.getByLabel('Cuenta de destino').fill(destino.numeroCuenta)
+    await page.getByLabel('Referencia de la orden judicial').fill('OJ-OTRA')
+    await page.getByRole('button', { name: 'Verificar cuenta de destino' }).click()
+    await expect(page.getByText('Destino: 1000000777 · Beneficiaria QA')).toBeVisible()
+    await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+    await expect(page.getByText('La referencia no coincide con el documento de la orden judicial.')).toBeVisible()
+    await page.getByLabel('Referencia de la orden judicial').fill('OJ-2026-15')
+    await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+    await expect(page.getByText('Solicitud #91 enviada a aprobación.')).toBeVisible()
+    expect(cuerpos).toEqual([
+      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-OTRA' },
+      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-2026-15' },
+    ])
+  })
+
+  test('avisa que la función no está habilitada mientras el backend responda 503', async ({ page }) => {
+    await escenario(page, ['cta-retencion', 'ret-ejecutar'], [
+      { status: 503, json: { code: 'PAGO_JUDICIAL_NO_CONFIGURADO', detail: 'Falta configurar el pago judicial.' } },
+    ])
+    await page.getByRole('button', { name: 'Solicitar pago judicial' }).click()
+    await page.getByLabel('Cuenta de destino').fill(destino.numeroCuenta)
+    await page.getByLabel('Referencia de la orden judicial').fill('OJ-2026-15')
+    await page.getByRole('button', { name: 'Verificar cuenta de destino' }).click()
+    await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+    await expect(page.getByText(/todavía no está habilitado en la institución/)).toBeVisible()
+  })
+
+  test('sin ret-ejecutar no se ofrece el pago', async ({ page }) => {
+    await escenario(page, ['cta-retencion'], [])
+    await expect(page.getByRole('button', { name: 'Solicitar liberación' })).toHaveCount(2)
+    await expect(page.getByRole('button', { name: 'Solicitar pago judicial' })).toHaveCount(0)
+  })
+})

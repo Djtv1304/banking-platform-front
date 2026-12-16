@@ -115,3 +115,25 @@ export const reversoSinDetalle = (despues: Record<string, unknown>) => !('motivo
 
 export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
   s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'
+
+/** E7-16 · RET-EJECUTAR congela la retención (estado y monto) y propone dejarla Ejecutada; el objetivo es «cuenta:retención» */
+const camposPagoJudicial: Record<string, string> = {
+  estado: 'Estado de la retención',
+  monto: 'Monto retenido',
+}
+const ESTADOS_RETENCION: Record<string, string> = { Activa: 'Activa', Ejecutada: 'Pagada por orden judicial' }
+
+export const presentacionPagoJudicial = {
+  campo: (clave: string) => camposPagoJudicial[clave] ?? nombreCampo(clave),
+  valor: (clave: string, valor: string) => clave === 'monto' && /^\d+(\.\d+)?$/.test(valor)
+    ? formatCurrency('es', Number(valor), 'USD')
+    : clave === 'estado' ? ESTADOS_RETENCION[valor] : undefined,
+}
+
+export const esPagoJudicial = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'RET-EJECUTAR' && s.tipoObjetivo === 'Retencion'
+
+export function objetivoPagoJudicial(idObjetivo: string) {
+  const [cuenta, retencion] = idObjetivo.split(':')
+  return retencion ? `Pago judicial de la retención ${retencion} de la cuenta ${cuenta}` : `Pago judicial de la retención ${idObjetivo}`
+}
