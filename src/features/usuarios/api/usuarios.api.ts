@@ -70,6 +70,8 @@ export async function listarUsuarios(params: Record<string, string>, signal?: Ab
 export async function crearUsuario(usuario: CrearUsuario) {
   const body = crearUsuarioSchema.parse(usuario)
   const { data, status } = await apiClient.post<unknown>(USUARIOS_ENDPOINTS.crear, body)
+  const solicitud = status === 202 ? aceptadaSchema.safeParse(data) : null
+  if (solicitud?.success) return { tipo: 'solicitud' as const, solicitud: solicitud.data }
   const result = usuarioCreadoSchema.safeParse(data)
   if (status !== 201 || !result.success || result.data.username.toLowerCase() !== body.username.toLowerCase()) {
     throw new ApiError(
@@ -78,8 +80,10 @@ export async function crearUsuario(usuario: CrearUsuario) {
       'creacion_sin_confirmar',
     )
   }
-  return result.data
+  return { tipo: 'creado' as const, usuario: result.data }
 }
+
+export type ResultadoAltaUsuario = Awaited<ReturnType<typeof crearUsuario>>
 
 /** Mensaje general de un error de AUT-05 */
 export function mensajeErrorListado(error: unknown) {

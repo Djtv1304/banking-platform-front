@@ -38,7 +38,9 @@ export function useCrearUsuario() {
   return useMutation({
     mutationFn: crearUsuario,
     retry: false,
-    onSuccess: (usuario) => {
+    onSuccess: (resultado) => {
+      if (resultado.tipo !== 'creado') return
+      const { usuario } = resultado
       cache.setQueryData(detalleKey(usuario.idUsuario), usuario)
       return cache.invalidateQueries({ queryKey: LISTA_KEY })
     },

@@ -4,8 +4,8 @@ import { CircleCheck, UserPlus, X } from 'lucide-react'
 
 import { Aviso, Button, Cargando, Paginacion } from '@/shared/ui'
 import { useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
-import { mensajeErrorListado } from '@/features/usuarios/api/usuarios.api'
-import { USUARIOS_ENDPOINTS, type CampoOrden, type UsuarioCreado } from '@/features/usuarios/api/usuarios.contract'
+import { mensajeErrorListado, type ResultadoAltaUsuario } from '@/features/usuarios/api/usuarios.api'
+import { USUARIOS_ENDPOINTS, type CampoOrden } from '@/features/usuarios/api/usuarios.contract'
 import { CrearUsuarioDialog } from '@/features/usuarios/components/CrearUsuarioDialog'
 import { FiltrosUsuarios } from '@/features/usuarios/components/FiltrosUsuarios'
 import { TablaUsuarios } from '@/features/usuarios/components/TablaUsuarios'
@@ -38,7 +38,8 @@ export function UsuariosPage() {
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
   const [creando, setCreando] = useState(false)
-  const [creado, setCreado] = useState<UsuarioCreado | null>(null)
+  const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
+  const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
   const usuarios = useUsuarios(armarParametros(filtros, orden, page), acceso.consulta)
   const aplicados = filtros.q !== '' || filtrosActivos(filtros) > 0
@@ -115,6 +116,11 @@ export function UsuariosPage() {
         )}
       </header>
 
+      {alta?.tipo === 'solicitud' && (
+        <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
+          Solicitud {alta.solicitud.idSolicitud} pendiente de aprobación. La invitación se enviará cuando se apruebe.
+        </div>
+      )}
       {creado && (
         <div
           role="status"
@@ -132,7 +138,7 @@ export function UsuariosPage() {
           </p>
           <button
             type="button"
-            onClick={() => setCreado(null)}
+            onClick={() => setAlta(null)}
             aria-label="Cerrar aviso"
             className="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -153,9 +159,9 @@ export function UsuariosPage() {
         <CrearUsuarioDialog
           open={creando}
           onOpenChange={setCreando}
-          onCreado={(usuario) => {
+          onConfirmado={(resultadoAlta) => {
             setCreando(false)
-            setCreado(usuario)
+            setAlta(resultadoAlta)
           }}
         />
       )}
