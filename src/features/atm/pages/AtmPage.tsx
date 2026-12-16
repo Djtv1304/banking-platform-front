@@ -8,7 +8,7 @@ import { Movimientos } from '@/features/atm/components/Movimientos'
 import { SolicitudesEfectivo } from '@/features/atm/components/SolicitudesEfectivo'
 import { RedesPago } from '@/features/atm/components/RedesPago'
 import { Terminales } from '@/features/atm/components/Terminales'
-import { accesoAtm } from '@/features/atm/lib/acceso'
+import { accesoAtm, simuladorHabilitado } from '@/features/atm/lib/acceso'
 
 type Vista = 'terminales' | 'solicitudes' | 'cuadres' | 'movimientos' | 'redes'
 
@@ -17,7 +17,7 @@ export function AtmPage() {
   const acciones = usePermisos()
   const acceso = accesoAtm(acciones)
   /* El backend autoriza importar y aplicar por rol (CONTADOR, ADMIN, SUPERVISOR), igual que contabilidadEditar */
-  const puedeSimular = hasPermission(acciones, PERMISOS.atmSimular)
+  const puedeSimular = simuladorHabilitado() && hasPermission(acciones, PERMISOS.atmSimular)
   const puedeLiquidar = hasPermission(acciones, PERMISOS.contabilidadEditar)
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [

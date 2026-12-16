@@ -29,6 +29,7 @@ import {
   textoEstadoRegla,
   tonoEstadoAlerta,
 } from '@/features/auditoria/lib/alertas'
+import { nombreEvento, textoFiltro, textoGrupo } from '@/features/auditoria/lib/presentacion'
 import {
   AvisoRequiereAprobacion,
   Badge,
@@ -172,10 +173,10 @@ export function AlertasPage() {
                         <tr key={alerta.idAlerta} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                           <td className="p-2 tabular-nums">#{alerta.idAlerta}</td>
                           <td className="p-2">
-                            <div className="font-medium text-heading">{alerta.nombreRegla ?? alerta.codigoRegla}</div>
-                            {alerta.nombreRegla && <div className="text-xs text-muted-foreground">{alerta.codigoRegla}</div>}
+                            <div className="font-medium text-heading">{alerta.nombreRegla ?? nombreEvento(alerta.codigoRegla)}</div>
+                            <div className="text-xs text-muted-foreground">{alerta.codigoRegla}</div>
                           </td>
-                          <td className="p-2 wrap-break-word">{alerta.valorGrupo || '—'}</td>
+                          <td className="p-2 wrap-break-word">{textoGrupo(alerta.valorGrupo)}</td>
                           <td className="p-2 whitespace-nowrap text-xs">
                             <div>{formatearFechaGuayaquil(alerta.inicioVentanaUtc)}</div>
                             <div className="text-muted-foreground">{formatearFechaGuayaquil(alerta.finVentanaUtc)}</div>
@@ -248,8 +249,8 @@ export function AlertasPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <InsigniaEstado tono={tonoEstadoAlerta(detalle.data.estado)}>{detalle.data.estado}</InsigniaEstado>
-                <span className="font-medium text-heading">{detalle.data.nombreRegla ?? detalle.data.codigoRegla}</span>
-                <span className="text-muted-foreground">· Grupo: {detalle.data.valorGrupo || '—'}</span>
+                <span className="font-medium text-heading">{detalle.data.nombreRegla ?? nombreEvento(detalle.data.codigoRegla)}</span>
+                <span className="text-muted-foreground">· Grupo: {textoGrupo(detalle.data.valorGrupo)}</span>
                 <span className="text-muted-foreground">· Eventos: {detalle.data.cantidadEventos}</span>
               </div>
               {puedeRevisarAlerta(roles, detalle.data) && (
@@ -289,7 +290,7 @@ export function AlertasPage() {
                 <>
                   <div>
                     <dt className="text-xs text-muted-foreground">Revisada por</dt>
-                    <dd>{detalle.data.nombreRevisor ?? (detalle.data.revisadaPor != null ? `Usuario ID ${detalle.data.revisadaPor}` : '—')}</dd>
+                    <dd>{detalle.data.nombreRevisor ?? (detalle.data.revisadaPor != null ? `Usuario #${detalle.data.revisadaPor}` : '—')}</dd>
                   </div>
                   <div>
                     <dt className="text-xs text-muted-foreground">Fecha de revisión</dt>
@@ -340,10 +341,10 @@ export function AlertasPage() {
                         <div className="text-xs text-muted-foreground">{regla.codigo} · {regla.descripcion}</div>
                       </td>
                       <td className="p-2">
-                        <div>{regla.codigoEvento}</div>
+                        <div title={regla.codigoEvento}>{nombreEvento(regla.codigoEvento)}</div>
                         {(regla.filtroResultado || regla.filtroTexto) && (
                           <div className="text-xs text-muted-foreground">
-                            {[regla.filtroResultado, regla.filtroTexto].filter(Boolean).join(' · ')}
+                            {[regla.filtroResultado, regla.filtroTexto && textoFiltro(regla.filtroTexto)].filter(Boolean).join(' · ')}
                           </div>
                         )}
                       </td>

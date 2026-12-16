@@ -5,6 +5,7 @@ import { ShieldCheck } from 'lucide-react'
 import { Button, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
 import { listarVerificaciones, verificarIntegridad } from '@/features/auditoria/api/auditoria.api'
 import { fechaEcuador, textoResultado } from '@/features/auditoria/lib/presentacion'
+import { formatearFechaGuayaquil } from '@/features/auditoria/lib/alertas'
 
 const PAGE_SIZE = 20
 const CLAVE = ['auditoria', 'verificaciones'] as const
@@ -80,18 +81,18 @@ export function IntegridadPage() {
                   <caption className="sr-only">Verificaciones de integridad de la bitácora</caption>
                   <thead>
                     <tr className="border-b border-border">
-                      {['Fecha (UTC)', 'Secuencias', 'Resultado', 'Ejecutada por'].map((t) => <th key={t} scope="col" className="p-2">{t}</th>)}
+                      {['Fecha (hora de Ecuador)', 'Secuencias', 'Resultado', 'Ejecutada por'].map((t) => <th key={t} scope="col" className="p-2">{t}</th>)}
                     </tr>
                   </thead>
                   <tbody>
                     {lista.data.items.map((v) => (
                       <tr key={v.idVerificacion} className="border-b border-border">
-                        <td className="p-2"><time dateTime={v.fechaUtc}>{v.fechaUtc.slice(0, 19).replace('T', ' ')}</time></td>
+                        <td className="p-2"><time dateTime={v.fechaUtc}>{formatearFechaGuayaquil(v.fechaUtc)}</time></td>
                         <td className="p-2">{v.secuenciaDesde}–{v.secuenciaHasta}</td>
                         <td className="p-2">
                           <InsigniaEstado tono={v.resultado === 'Integra' ? 'exito' : 'peligro'}>{textoResultado(v)}</InsigniaEstado>
                         </td>
-                        <td className="p-2">{v.ejecutadaPor == null ? 'Tarea nocturna' : `Usuario ID ${v.ejecutadaPor}`}</td>
+                        <td className="p-2">{v.ejecutadaPor == null ? 'Tarea nocturna' : `Usuario #${v.ejecutadaPor}`}</td>
                       </tr>
                     ))}
                   </tbody>

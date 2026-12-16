@@ -4,7 +4,7 @@ import { History, Play, Power } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
 import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
-import { nombreModulo, textoTarea } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, nombreModulo, textoTarea } from '@/features/auditoria/lib/presentacion'
 import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
 import { MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
 import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Paginacion, type TonoInsignia } from '@/shared/ui'
@@ -86,7 +86,7 @@ export function TareasPage() {
       {reejecutar.isError && <ErrorApi error={reejecutar.error} />}
       {reejecutar.data && (
         <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">
-          Reejecución de <strong>{reejecutar.data.codigo}</strong>: {reejecutar.data.resultado} (procesados:{' '}
+          Reejecución de <strong>{nombreEvento(reejecutar.data.codigo)}</strong>: {reejecutar.data.resultado} (procesados:{' '}
           {reejecutar.data.procesados}, modificados: {reejecutar.data.modificados}, errores: {reejecutar.data.errores}).
         </p>
       )}
@@ -106,7 +106,7 @@ export function TareasPage() {
                 <caption className="sr-only">Tareas programadas del sistema</caption>
                 <thead>
                   <tr className="border-b border-border">
-                    {['Tarea', 'Módulo', 'Programación', 'Estado', 'Última ejecución (UTC)', 'Resultado', 'Acciones'].map((titulo) => (
+                    {['Tarea', 'Módulo', 'Programación', 'Estado', 'Última ejecución (hora de Ecuador)', 'Resultado', 'Acciones'].map((titulo) => (
                       <th key={titulo} scope="col" className="p-2">{titulo}</th>
                     ))}
                   </tr>
@@ -119,8 +119,8 @@ export function TareasPage() {
                     return (
                       <tr key={tarea.codigo} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                         <td className="p-2">
-                          <div className="font-medium text-heading">{tarea.codigo}</div>
-                          <div className="text-xs text-muted-foreground">{textoTarea(tarea.descripcion)}</div>
+                          <div className="font-medium text-heading">{nombreEvento(tarea.codigo)}</div>
+                          <div className="text-xs text-muted-foreground">{textoTarea(tarea.descripcion)} · <span title="Código interno">{tarea.codigo}</span></div>
                         </td>
                         <td className="p-2">{nombreModulo(tarea.modulo)}</td>
                         <td className="p-2">
@@ -148,7 +148,7 @@ export function TareasPage() {
                           {ultima?.resultado ? (
                             <div className="flex flex-col items-start gap-1">
                               <InsigniaEstado tono={tonoEstadoTarea(ultima.resultado)}>{ultima.resultado}</InsigniaEstado>
-                              {ultima.codigoError && <span className="text-xs text-destructive">{ultima.codigoError}</span>}
+                              {ultima.codigoError && <span className="text-xs text-destructive" title={ultima.codigoError}>{nombreEvento(ultima.codigoError)}</span>}
                             </div>
                           ) : (
                             <InsigniaEstado tono="neutro">Sin ejecuciones</InsigniaEstado>
@@ -213,7 +213,7 @@ export function TareasPage() {
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold text-heading">
-          {tareaSeleccionada ? `Historial de ejecuciones: ${tareaSeleccionada}` : 'Historial de ejecuciones'}
+          {tareaSeleccionada ? `Historial de ejecuciones: ${nombreEvento(tareaSeleccionada)}` : 'Historial de ejecuciones'}
         </h2>
         {!tareaSeleccionada && (
           <p className="text-sm text-muted-foreground">Selecciona una tarea para consultar su historial de ejecuciones.</p>
@@ -230,7 +230,7 @@ export function TareasPage() {
                   <caption className="sr-only">Historial de ejecuciones de {tareaSeleccionada}</caption>
                   <thead>
                     <tr className="border-b border-border">
-                      {['ID', 'Inicio (UTC)', 'Fin (UTC)', 'Duración', 'Resultado', 'Procesados / Modificados', 'Ejecutada por', 'Motivo'].map((titulo) => (
+                      {['ID', 'Inicio (hora de Ecuador)', 'Fin (hora de Ecuador)', 'Duración', 'Resultado', 'Procesados / Modificados', 'Ejecutada por', 'Motivo'].map((titulo) => (
                         <th key={titulo} scope="col" className="p-2">{titulo}</th>
                       ))}
                     </tr>
@@ -246,7 +246,7 @@ export function TareasPage() {
                           {ej.resultado ? (
                             <div className="flex flex-col items-start gap-1">
                               <InsigniaEstado tono={tonoEstadoTarea(ej.resultado)}>{ej.resultado}</InsigniaEstado>
-                              {ej.codigoError && <span className="text-xs text-destructive">{ej.codigoError}</span>}
+                              {ej.codigoError && <span className="text-xs text-destructive" title={ej.codigoError}>{nombreEvento(ej.codigoError)}</span>}
                             </div>
                           ) : (
                             <InsigniaEstado tono="neutro">Sin resultado</InsigniaEstado>

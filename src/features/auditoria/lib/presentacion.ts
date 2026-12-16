@@ -35,31 +35,87 @@ const MODULOS: Record<string, string> = {
   clientes: 'Clientes', contabilidad: 'Contabilidad', creditos: 'Créditos', cuentas: 'Cuentas', general: 'General', organizacion: 'Organización',
   parametros: 'Parámetros', productos: 'Productos', reportes: 'Reportes', seguridad: 'Seguridad', sistema: 'Sistema', tarjetas: 'Tarjetas', transacciones: 'Transacciones',
 }
-const SIGLAS: Record<string, string> = { APR: 'Aprobación', ATM: 'ATM', REP: 'Reporte', SEG: 'Seguridad', SIS: 'Sistema', AUD: 'Auditoría', CLI: 'Cliente', CTA: 'Cuenta', TAR: 'Tarjeta', CAJ: 'Caja', PRD: 'Producto', CRE: 'Crédito', CON: 'Contabilidad' }
+const SIGLAS: Record<string, string> = {
+  APR: 'Aprobación', ATM: 'ATM', REP: 'Reporte', SEG: 'Seguridad', SIS: 'Sistema', AUD: 'Auditoría', CLI: 'Cliente', CTA: 'Cuenta', TAR: 'Tarjeta',
+  CAJ: 'Caja', PRD: 'Producto', CRE: 'Crédito', CON: 'Contabilidad', APO: 'Aportes', PAR: 'Parámetros', ORG: 'Organización', TIB: 'Interbancaria',
+  TRX: 'Transacción', USR: 'Usuario',
+}
 
 /** Palabras de códigos de evento que en español llevan acento (o sigla); solo presentación. */
 const PALABRAS: Record<string, string> = {
-  EJECUCION: 'ejecución', AUTENTICACION: 'autenticación', AUTH: 'autenticación', CONSULTA: 'consulta', PIN: 'PIN',
-  CAMBIO: 'cambio', FALLIDA: 'fallida', BLOQUEO: 'bloqueo', RETIRO: 'retiro', CUADRE: 'cuadre', DEPOSITO: 'depósito',
-  TRANSACCION: 'transacción', SESION: 'sesión', CONFIGURACION: 'configuración', VERIFICACION: 'verificación',
-  INTEGRIDAD: 'integridad', CREACION: 'creación', MODIFICACION: 'modificación', ELIMINACION: 'eliminación',
-  APROBACION: 'aprobación', ACTIVACION: 'activación', DESACTIVACION: 'desactivación', EXPORTACION: 'exportación',
+  EJECUCION: 'ejecución', AUTENTICACION: 'autenticación', AUTH: 'autenticación', PIN: 'PIN', ATM: 'ATM', AUD: 'auditoría', APR: 'aprobación', CON: 'contabilidad', CRE: 'crédito',
+  DEPOSITO: 'depósito', TRANSACCION: 'transacción', SESION: 'sesión', CONFIGURACION: 'configuración', VERIFICACION: 'verificación', CREACION: 'creación',
+  MODIFICACION: 'modificación', ELIMINACION: 'eliminación', APROBACION: 'aprobación', ACTIVACION: 'activación', DESACTIVACION: 'desactivación',
+  EXPORTACION: 'exportación', LIMITE: 'límite', OPERACION: 'operación', AUTOMATICO: 'automático', SITUACION: 'situación', BURO: 'buró',
+  LEIDO: 'leído', DEVOLUCION: 'devolución', DOTACION: 'dotación', COMISION: 'comisión', REFINANCIACION: 'refinanciación',
+  CALIFICACION: 'calificación', DEBITO: 'débito', CANCELACION: 'cancelación', DECISION: 'decisión', RECUPERACION: 'recuperación',
+  CONCILIACION: 'conciliación', NUMERACION: 'numeración', PROGRAMACION: 'programación', RESTRICCION: 'restricción', CONDICION: 'condición', CATALOGO: 'catálogo',
+  MAYORIA: 'mayoría', REEVALUACION: 'reevaluación', RELACION: 'relación', INACTIVACION: 'inactivación', ANULACION: 'anulación', REACTIVACION: 'reactivación',
+  LIBERACION: 'liberación', RETENCION: 'retención', RETENCIONES: 'retenciones', REDENCION: 'redención', LIQUIDACION: 'liquidación', ASIGNACION: 'asignación',
+  RAFAGA: 'ráfaga', BOVEDA: 'bóveda', EVALUACION: 'evaluación', HUERFANOS: 'huérfanos', BITACORA: 'bitácora', DEPOSITOS: 'depósitos', CATALOGOS: 'catálogos',
+  PESTANAS: 'pestañas', FUNCION: 'función', AUTOAPROBACION: 'autoaprobación', LIMITES: 'límites', DIA: 'día', INTERES: 'interés', DEPURACION: 'depuración',
+  NOTIFICACION: 'notificación', GENERACION: 'generación', TRANSITO: 'tránsito', APROBACIONES: 'aprobaciones', INACTIVIDAD: 'inactividad',
 }
 
-const OPERACIONES: Record<string, string> = { insert: 'Alta', update: 'Modificación', delete: 'Baja' }
+const OPERACIONES: Record<string, string> = {
+  insert: 'Alta', crear: 'Alta', alta: 'Alta', update: 'Modificación', actualizar: 'Modificación', editar: 'Modificación', delete: 'Baja', eliminar: 'Baja',
+  cancelar: 'Cancelación', vincular: 'Vinculación', desvincular: 'Desvinculación', aprobar: 'Aprobación', rechazar: 'Rechazo', activar: 'Activación', desactivar: 'Desactivación',
+  condicion: 'Condición', programar: 'Programación', registrar: 'Registro', anular: 'Anulación', reversar: 'Reverso', consultar: 'Consulta', exportar: 'Exportación',
+}
 
-/** Operación de una aprobación en español («Insert» → «Alta»); lo desconocido se muestra tal cual. */
+/** Operación de una aprobación en español («Insert» → «Alta»); «PAR-EDITAR» → «Parámetros · modificación». Lo desconocido se muestra tal cual. */
 export function nombreOperacion(operacion: string | null): string | null {
-  return operacion == null ? null : (OPERACIONES[operacion.toLowerCase()] ?? operacion)
+  if (operacion == null) return null
+  const directa = OPERACIONES[operacion.toLowerCase()]
+  if (directa) return directa
+  const partes = operacion.split(/[-_]/)
+  if (partes.length < 2) return operacion
+  const sigla = SIGLAS[partes[0].toUpperCase()]
+  if (!sigla) return operacion
+  const resto = partes.slice(1).map((p) => OPERACIONES[p.toLowerCase()]?.toLowerCase() ?? PALABRAS[p.toUpperCase()] ?? p.toLowerCase()).join(' ')
+  return `${sigla} · ${resto}`
 }
-
 /** Módulo con su nombre en español; si no está en la lista, el código con la primera letra en mayúscula. */
 export function nombreModulo(modulo: string): string {
   return MODULOS[modulo] ?? modulo.charAt(0).toUpperCase() + modulo.slice(1)
 }
 
+const EXACTOS: Record<string, string> = {
+  ACCESOS_DENEGADOS_USUARIO: 'Accesos denegados por usuario', ACCESO_DENEGADO: 'Acceso denegado', GLOBAL: 'Global', ATM06_RECUPERACION: 'ATM · recuperación',
+  AUTOAPROBACION_INTENTO: 'Intento de autoaprobación', E303_AZURE_APROBADA: 'Azure aprobada', LOGIN_FALLIDO_ORIGEN: 'Inicio de sesión fallido por origen',
+  REVERSOS_CAJERO_DIA: 'Reversos de cajero en el día', RAFAGA_RECHAZOS_LIMITE: 'Ráfaga de rechazos por límite', TAREA_O_RELEVO_ATRASADO: 'Tarea o relevo atrasado',
+  CLI_ARCHIVOS_HUERFANOS: 'Cliente · archivos huérfanos', APR_AUD_RELEVO: 'Aprobación · relevo de auditoría',
+  TAREA_ERROR: 'Error al ejecutar la tarea', INTEGRIDAD_BITACORA_ROTA: 'Integridad de la bitácora rota', PROCESO_VENCIMIENTO: 'Proceso de vencimiento',
+}
+
+/** Valores internos (en_revision, CON_DIFERENCIA, workos) en palabras; solo presentación. */
+export function textoValor(valor: string): string {
+  const palabras = valor.replace(/_/g, ' ').toLowerCase().replace(/\bworkos\b/g, 'WorkOS').replace(/\brevision\b/g, 'revisión').replace(/\bsesion\b/g, 'sesión')
+  return palabras.charAt(0).toUpperCase() + palabras.slice(1)
+}
+
+/** Descripciones de la bitácora con claves crudas: «en_revision cuadre: 6» → «En revisión cuadre: 6»; quita el prefijo «AUT-01». */
+export function textoDescripcion(descripcion: string | null): string | null {
+  if (descripcion == null) return null
+  const sinCodigo = descripcion.replace(/^[A-Z]{2,4}-\d+\s+/, '')
+  const humana = /_/.test(sinCodigo) || /^[a-z]+ [a-z]+(:|$)/.test(sinCodigo) || sinCodigo !== descripcion ? textoValor(sinCodigo) : sinCodigo
+  return humana.replace(/\bworkos\b/gi, 'WorkOS').replace(/\bfiltro:/g, 'filtro:')
+}
+
+/** Valor de agrupación de una alerta: «GLOBAL» sin agrupar; usuarios e IP se muestran tal cual. */
+export function textoGrupo(valor: string | null): string {
+  return !valor ? '—' : valor === 'GLOBAL' ? 'Global' : valor
+}
+
+/** Filtro de regla «estado=CON_DIFERENCIA» → «estado: con diferencia». */
+export function textoFiltro(filtro: string): string {
+  const [clave, ...valor] = filtro.split('=')
+  return valor.length ? `${clave}: ${textoValor(valor.join('=')).toLowerCase()}` : filtro
+}
+
 /** APR_SOLICITUD_CREADA → «Aprobación · solicitud creada». El código original se conserva aparte. */
 export function nombreEvento(codigo: string): string {
+  if (EXACTOS[codigo]) return EXACTOS[codigo]
   const [primera, ...resto] = codigo.split('_')
   const sigla = SIGLAS[primera]
   const palabras = (sigla ? resto : [primera, ...resto]).map((p) => PALABRAS[p] ?? p.toLowerCase()).join(' ')

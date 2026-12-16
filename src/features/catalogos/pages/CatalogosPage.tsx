@@ -42,7 +42,7 @@ export function CatalogosPage() {
         <div>
           <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Catálogos</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Datos externos a la organización que usan los formularios de la app. Nada se borra: se desactiva.
+            Datos externos a la organización que usan los formularios de la app. Lo que ya está en uso no se borra: se desactiva. Solo se puede eliminar un registro que nadie usa, y únicamente en los catálogos que lo permiten.
           </p>
         </div>
         {!esAdmin && (

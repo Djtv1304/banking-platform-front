@@ -1,4 +1,4 @@
-import { create } from 'zustand'
+﻿import { create } from 'zustand'
 
 export type Language = 'es' | 'en'
 export type LanguagePreference = 'system' | Language
@@ -29,9 +29,9 @@ function browserLanguages() {
 function savedPreference(): LanguagePreference {
   try {
     const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY)
-    return isLanguage(saved) ? saved : 'system'
+    return isLanguage(saved) ? saved : 'es'
   } catch {
-    return 'system'
+    return 'es'
   }
 }
 
