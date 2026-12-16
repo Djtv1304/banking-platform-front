@@ -75,10 +75,6 @@ export function useResolverAprobacion(id: number, operacion?: string) {
     if (operacion === 'TAR-SOLICITAR') {
       await client.invalidateQueries({ queryKey: ['tarjetas'] })
     }
-    // E7-14 y E7-15: TIB-MONETARIA, TIB-ORDEN, TIB-LOTE y TIB-RESOLUCION se aplican después; se releen órdenes y lotes
-    if (operacion?.startsWith('TIB-')) {
-      await client.invalidateQueries({ queryKey: ['interbancarias'] })
-    }
     if (resultado?.estado === 'Ejecutada' || (error && accion === 'aprobar')) {
       await Promise.all([
         client.invalidateQueries({ queryKey: ['organizacion', 'agencias'] }),
