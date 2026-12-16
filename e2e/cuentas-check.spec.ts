@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { createHash } from 'node:crypto'
 
 test('busca cuentas y autorizados sin enviar números o cédulas en URLs', async ({ page }) => {
   const numeroCuenta = '1000000501'
@@ -123,8 +124,16 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
   const destino = { idCuenta: 777, idCliente: 9, idProducto: 1, idAgencia: '001', numeroCuenta: '1000000777', tipoCuenta: 'Ahorro', estado: 'ACTIVA', nombreTitular: 'Beneficiaria QA' }
   const retencion = (idRetencion: number, tipoRetencion: string) => ({
     idRetencion, tipoRetencion, monto: '250.00', motivo: 'Embargo', documentoReferencia: 'OJ-2026-15', origen: 'Manual',
+    montoPagado: '25.00', remanente: '225.00', pendienteOrden: '225.00',
     fechaInicio: '2026-12-01', fechaFin: null, estado: 'Activa', motivoLiberacion: null,
   })
+  const documento = 'PDF ficticio de prueba judicial'
+  const evidenciaSha256 = createHash('sha256').update(documento).digest('hex')
+  const archivo = {
+    nombreOriginal: 'instruccion.pdf', tipoContenido: 'application/pdf', tamanoBytes: 31,
+    estadoAnalisis: 'Limpio', version: 1, reemplazado: false, idArchivoAnterior: null,
+    fechaSubida: '2026-12-15T12:00:00Z',
+  }
 
   async function escenario(page: import('@playwright/test').Page, permisos: string[], respuestas: { status: number; json: unknown }[]) {
     const cuerpos: unknown[] = []
@@ -132,7 +141,7 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
       const request = route.request()
       switch (new URL(request.url()).pathname.replace('/api/v1', '')) {
         case '/auth/me':
-          return route.fulfill({ json: { idUsuario: 'user_fixture_pago_judicial', nombre: 'Persona QA', email: 'pago@example.invalid', roles: ['CUMPLIMIENTO'], permisos, idOrganizacion: null, idAgencia: '001' } })
+          return route.fulfill({ json: { idUsuario: 'user_fixture_pago_judicial', nombre: 'Persona QA', email: 'pago@example.invalid', roles: ['CUMPLIMIENTO'], permisos: [...permisos, 'cli-archivo-ver'], idOrganizacion: null, idAgencia: '001' } })
         case '/auth/agencias':
           return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false } })
         case '/catalogos/agencias':
@@ -143,6 +152,14 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
           return route.fulfill({ json: { idCuenta: 501, saldo: 900, saldoRetenido: 250, saldoDisponible: 650, fechaConsulta: '2026-12-15T12:00:00Z' } })
         case '/cuentas/501/retenciones':
           return route.fulfill({ json: [retencion(7, 'OrdenJudicial'), retencion(8, 'Administrativa')] })
+        case '/clientes/8/archivos':
+          return route.fulfill({ json: { clases: [], maxBytes: 1000, archivos: [
+            { ...archivo, idArchivo: 5, claseDocumento: 'ORDEN_PAGO_JUDICIAL' },
+            { ...archivo, idArchivo: 6, claseDocumento: 'LEVANTAMIENTO_JUDICIAL', nombreOriginal: 'levantamiento.pdf' },
+          ] } })
+        case '/clientes/8/archivos/5/contenido':
+        case '/clientes/8/archivos/6/contenido':
+          return route.fulfill({ contentType: 'application/pdf', headers: { 'content-disposition': 'attachment; filename="judicial.pdf"' }, body: documento })
         case '/cuentas/busqueda':
           expect(request.postDataJSON()).toMatchObject({ numeroCuenta: destino.numeroCuenta })
           return route.fulfill({ json: { items: [destino], total: 1 } })
@@ -150,6 +167,9 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
           expect(request.method()).toBe('POST')
           cuerpos.push(request.postDataJSON())
           return route.fulfill(respuestas.shift() ?? { status: 500, json: { code: 'SIN_RESPUESTA' } })
+        case '/cuentas/501/retenciones/7/liberacion':
+          cuerpos.push(request.postDataJSON())
+          return route.fulfill({ status: 202, json: { idSolicitud: 92 } })
         default:
           return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
       }
@@ -170,14 +190,17 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
     await page.getByLabel('Referencia de la orden judicial').fill('OJ-OTRA')
     await page.getByRole('button', { name: 'Verificar cuenta de destino' }).click()
     await expect(page.getByText('Destino: 1000000777 · Beneficiaria QA')).toBeVisible()
+    await page.getByLabel('Monto del abono (USD)').fill('40.25')
+    await page.getByLabel('ID del beneficiario indicado en la orden').fill('9')
+    await page.getByLabel('Instrucción de pago judicial').selectOption('5')
     await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
     await expect(page.getByText('La referencia no coincide con el documento de la orden judicial.')).toBeVisible()
     await page.getByLabel('Referencia de la orden judicial').fill('OJ-2026-15')
     await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
     await expect(page.getByText('Solicitud #91 enviada a aprobación.')).toBeVisible()
     expect(cuerpos).toEqual([
-      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-OTRA' },
-      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-2026-15' },
+      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-OTRA', monto: '40.25', idClienteBeneficiario: 9, evidenciaSha256 },
+      { medio: 'Interna', idCuentaDestino: 777, referenciaJudicial: 'OJ-2026-15', monto: '40.25', idClienteBeneficiario: 9, evidenciaSha256 },
     ])
   })
 
@@ -189,6 +212,9 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
     await page.getByLabel('Cuenta de destino').fill(destino.numeroCuenta)
     await page.getByLabel('Referencia de la orden judicial').fill('OJ-2026-15')
     await page.getByRole('button', { name: 'Verificar cuenta de destino' }).click()
+    await page.getByLabel('Monto del abono (USD)').fill('10')
+    await page.getByLabel('ID del beneficiario indicado en la orden').fill('9')
+    await page.getByLabel('Instrucción de pago judicial').selectOption('5')
     await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
     await expect(page.getByText(/todavía no está habilitado en la institución/)).toBeVisible()
   })
@@ -197,5 +223,17 @@ test.describe('E7-16 · pago por orden judicial desde las retenciones', () => {
     await escenario(page, ['cta-retencion'], [])
     await expect(page.getByRole('button', { name: 'Solicitar liberación' })).toHaveCount(2)
     await expect(page.getByRole('button', { name: 'Solicitar pago judicial' })).toHaveCount(0)
+  })
+
+  test('el levantamiento judicial exige y envía la huella de su clase documental', async ({ page }) => {
+    const cuerpos = await escenario(page, ['cta-retencion'], [])
+    await page.getByRole('article').filter({ hasText: 'Orden judicial' }).getByRole('button', { name: 'Solicitar liberación' }).click()
+    await page.getByLabel('Motivo').fill('Orden de levantamiento verificada')
+    const enviar = page.getByRole('button', { name: 'Enviar a aprobación' })
+    await expect(enviar).toBeDisabled()
+    await page.getByLabel('Levantamiento judicial').selectOption('6')
+    await enviar.click()
+    await expect(page.getByText('Solicitud #92 enviada a aprobación.')).toBeVisible()
+    expect(cuerpos).toEqual([{ motivo: 'Orden de levantamiento verificada', evidenciaSha256 }])
   })
 })

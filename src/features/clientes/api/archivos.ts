@@ -82,7 +82,7 @@ export async function subirArchivo(
   return archivoSchema.parse(data)
 }
 
-export async function leerArchivo(id: number, archivo: ArchivoCliente, signal: AbortSignal) {
+export async function leerArchivo(id: number, archivo: ArchivoCliente, signal?: AbortSignal) {
   const { data, headers } = await apiClient.get<Blob>(`${ruta(id)}/${archivo.idArchivo}/contenido`, {
     responseType: 'blob',
     signal,

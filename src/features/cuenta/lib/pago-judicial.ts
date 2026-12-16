@@ -1,5 +1,6 @@
 import { toApiError } from '@/shared/api'
 import { PERMISO_PAGO_JUDICIAL, SIN_CONFIRMAR_PAGO_JUDICIAL } from '@/features/cuenta/api/retenciones.api'
+import { leerArchivo, type ArchivoCliente } from '@/features/clientes/api/archivos'
 
 /* E7-16 · Reglas del pago por orden judicial sin UI. La decisión es del backend (pago_retencion.py): aquí solo se
  * ofrece la acción donde tiene sentido y se explican sus rechazos. */
@@ -23,6 +24,12 @@ export function errorPagoJudicial(numeroDestino: string, referencia: string) {
   return texto.length > 60 ? 'La referencia tiene como máximo 60 caracteres.' : null
 }
 
+export async function huellaEvidenciaJudicial(idCliente: number, archivo: ArchivoCliente) {
+  const { blob } = await leerArchivo(idCliente, archivo)
+  const hash = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+  return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
 const NO_HABILITADO = 'El pago por orden judicial todavía no está habilitado en la institución. No se registró nada.'
 const MENSAJES: Record<string, string> = {
   PAGO_JUDICIAL_NO_CONFIGURADO: NO_HABILITADO,
@@ -31,6 +38,8 @@ const MENSAJES: Record<string, string> = {
   MISMA_CUENTA: 'La cuenta de destino debe ser distinta de la cuenta retenida.',
   RETENCION_NO_JUDICIAL: 'Solo una retención por orden judicial se paga desde aquí.',
   REFERENCIA_JUDICIAL_INVALIDA: 'La referencia no coincide con el documento de la orden judicial.',
+  BENEFICIARIO_INVALIDO: 'El beneficiario indicado no es titular de la cuenta de destino.',
+  EVIDENCIA_INVALIDA: 'Selecciona una instrucción distinta, vigente y limpia del titular.',
   RETENCION_NO_VIGENTE: 'La retención ya no está vigente. Actualiza la lista.',
   RETENCION_REQUIERE_REVISION: 'El monto retenido no coincide con la orden o con el saldo de la cuenta: requiere revisión antes de pagarse.',
   DIA_CERRADO: 'El día contable ya está cerrado. Solicita el pago el siguiente día hábil.',

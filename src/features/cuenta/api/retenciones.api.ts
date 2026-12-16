@@ -13,6 +13,9 @@ const esquemaRetencion = z.object({
   idRetencion: z.number(),
   tipoRetencion: z.enum(tiposRetencion),
   monto: z.coerce.number(),
+  montoPagado: z.coerce.number(),
+  remanente: z.coerce.number(),
+  pendienteOrden: z.coerce.number(),
   motivo: z.string(),
   documentoReferencia: z.string(),
   origen: z.enum(['Manual', 'Modulo']),
@@ -40,22 +43,24 @@ export async function solicitarRetencion(cuenta: number, body: {
   return solicitud.parse(data)
 }
 
-export async function solicitarLiberacion(cuenta: number, id: number, motivo: string) {
-  const { data } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo })
+export async function solicitarLiberacion(cuenta: number, id: number, motivo: string, evidenciaSha256?: string) {
+  const { data } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo, evidenciaSha256 })
   return solicitud.parse(data)
 }
 
 /**
  * E7-16 · Pago interno de una retención por orden judicial (CTASolicitarEjecucionRetencion, backend #771).
- * Pide `ret-ejecutar` y una agencia activa (la retención y el destino se buscan en ella); otra persona con
- * `ret-ejecutar:aprobar` lo aprueba en Aprobaciones (RET-EJECUTAR) y lo ejecuta el rol CUMPLIMIENTO con `ret-ejecutar`.
+ * Cumplimiento solicita con `ret-ejecutar` y otra persona resuelve `RET-EJECUTAR`
+ * con `ret-ejecutar:aprobar` en el alcance de la retención.
  * Solo `medio: 'Interna'`.
  * Sin su configuración contable responde 503 sin efectos.
  */
 export const PERMISO_PAGO_JUDICIAL = 'ret-ejecutar'
 export const SIN_CONFIRMAR_PAGO_JUDICIAL = 'sin_confirmar'
 
-export async function solicitarPagoJudicial(cuenta: number, id: number, datos: { idCuentaDestino: number; referenciaJudicial: string }) {
+export async function solicitarPagoJudicial(cuenta: number, id: number, datos: {
+  idCuentaDestino: number; referenciaJudicial: string; monto: string; idClienteBeneficiario: number; evidenciaSha256: string
+}) {
   const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/ejecucion`, { medio: 'Interna', ...datos })
   const aceptada = aceptadaSchema.safeParse(data)
   if (status !== 202 || !aceptada.success) {
