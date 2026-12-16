@@ -261,7 +261,9 @@ function AvisoDotacionInicial({ idJornada }: { idJornada: number }) {
 
 /** Encabezado y jornada abierta del cajero; el flujo se reinicia si cambia la jornada */
 export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentanillaProps) {
+  const agencia = useAuthStore(s => s.user?.idAgencia)
   const jornada = useJornadaActual(true)
+  const abierta = jornada.data?.estado === 'ABIERTA' && jornada.data.idAgencia === agencia ? jornada.data : null
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
@@ -276,9 +278,9 @@ export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentani
           <Button variant="outline" size="sm" className="w-fit" onClick={() => void jornada.refetch()}>Reintentar</Button>
         </Aviso>
       )}
-      {jornada.data === null && <Aviso>{sinJornada}</Aviso>}
-      {jornada.data && <AvisoDotacionInicial idJornada={jornada.data.idJornadaCaja} />}
-      {jornada.data && <div key={jornada.data.idJornadaCaja} className="contents">{children(jornada.data.idJornadaCaja)}</div>}
+      {jornada.data !== undefined && !abierta && <Aviso>{sinJornada}</Aviso>}
+      {abierta && <AvisoDotacionInicial idJornada={abierta.idJornadaCaja} />}
+      {abierta && <div key={abierta.idJornadaCaja} className="contents">{children(abierta.idJornadaCaja)}</div>}
     </div>
   )
 }

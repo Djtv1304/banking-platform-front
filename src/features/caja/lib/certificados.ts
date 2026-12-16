@@ -16,6 +16,7 @@ export const limitesAporte = ({ estado, minimoPrimerAporte, montoAdicionalPermit
 /** Por qué la cuenta no puede recibir un aporte ahora; `null` si puede */
 export function impedimentoAporte(certificados: CertificadosVentanilla): string | null {
   if (certificados.redencionPorPagar) return 'Esta cuenta tiene una redención por pagar y no recibe aportes.'
+  if (!['ACTIVA', 'Activa', 'PendienteDeposito'].includes(certificados.estado)) return 'El estado de esta cuenta impide recibir aportes.'
   if (certificados.montoAdicionalPermitido === null) {
     return 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.'
   }

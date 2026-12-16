@@ -4,7 +4,7 @@ import { z } from 'zod'
  * E7-10 · GET /caja/cuentas/{idCuenta}/certificados (solo CAJERO, en su agencia): lo que la ventanilla
  * necesita para recibir un aporte o pagar una redención, sin la liquidación ni las deudas.
  * El aporte va a POST /caja/jornadas/{idJornada}/aportes con el cuerpo del depósito; la redención se paga
- * con el retiro más `idRedencion`. Ninguno de los dos tiene prevalidación: el back responde al registrar.
+ * con el retiro más `idRedencion`. Solo el aporte se prevalida, como Aporte_Certificado.
  */
 export const certificadosVentanillaSchema = z.object({
   estado: z.string(),

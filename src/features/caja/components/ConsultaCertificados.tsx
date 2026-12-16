@@ -11,7 +11,7 @@ export function ConsultaCertificados({ idCuenta, children }: {
   children: (certificados: CertificadosVentanilla) => ReactNode
 }) {
   const certificados = useCertificadosVentanilla(idCuenta)
-  if (certificados.data) return children(certificados.data)
+  if (certificados.isSuccess) return children(certificados.data)
   if (certificados.isPending) return <Cargando texto="Consultando los certificados…" />
   return (
     <Aviso tono="error">

@@ -68,7 +68,9 @@ function validar<T extends z.ZodType>(schema: T, data: unknown, status: number, 
 /** E7-03 y E7-10 · Prevalida un depósito o un aporte sin registroUnico ni piezas: informa qué billetes exigen serie */
 export async function prevalidarDeposito(idJornada: number, deposito: DatosDeposito, tipo: TipoIngreso = 'Deposito') {
   const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.prevalidacion(idJornada), { ...deposito, tipo })
-  return validar(prevalidacionDepositoSchema, data, status)
+  const previsto = validar(prevalidacionDepositoSchema, data, status)
+  if (previsto.tipo !== tipo || previsto.monto !== deposito.monto) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
+  return previsto
 }
 
 /** Registra una operación de efectivo: 201 (o 200 si se repite) trae el comprobante y 202 la solicitud de aprobación */
@@ -673,8 +675,11 @@ export function mensajeErrorRetiro(error: unknown, que: string, escritura: boole
 
 const MENSAJES_CERTIFICADOS: Record<string, string> = {
   CUENTA_NO_ENCONTRADA: 'No encontramos esta cuenta de certificados en tu agencia.',
-  FUNCION_NO_DISPONIBLE: 'Los aportes y redenciones en ventanilla no están habilitados por ahora.',
+  FUNCION_NO_DISPONIBLE: 'Los aportes en ventanilla no están habilitados por ahora.',
   // Aporte
+  CUPO_CANAL_NO_CONFIGURADO: 'El producto de la cuenta no tiene cupo configurado para ventanilla.',
+  LIMITE_INSTITUCIONAL_EXCEDIDO: 'El aporte supera el límite institucional permitido.',
+  DOTACION_INICIAL_PENDIENTE: 'La jornada necesita una dotación inicial antes de recibir aportes.',
   TOPE_APORTES_EXCEDIDO: 'El aporte supera el tope de la cuenta.',
   MONTO_BAJO_APERTURA: 'El primer aporte no alcanza el mínimo de la cuenta.',
   CUENTA_SIN_APORTES: 'La cuenta no admite aportes. Revisa su estado, el del cliente y si tiene una redención.',
@@ -703,6 +708,7 @@ export const mensajeErrorAporte = (error: unknown, que: string, escritura: boole
 
 /** Mensaje de un error del pago de una redención (E7-10): lo demás es igual al retiro */
 export function mensajeErrorRedencion(error: unknown, que: string, escritura: boolean | string = false) {
+  if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return 'El pago de redenciones en ventanilla no está habilitado por ahora.'
   // En el aporte este código habla de quien entrega el efectivo; en el pago, de quien cobra
   if (toApiError(error).code === 'PERSONA_NO_AUTORIZADA') return 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.'
   return mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)

@@ -34,7 +34,7 @@ export function respuestaVentanilla(recurso: string): unknown {
 }
 
 /** Busca la cuenta desde la ventanilla, como lo hace el cajero */
-export async function buscarCuenta(page: Page, operacion: 'depósito' | 'retiro', interagencia = false) {
+export async function buscarCuenta(page: Page, operacion: 'depósito' | 'retiro' | 'aporte', interagencia = false) {
   await page.goto('/caja')
   await page.getByRole('link', { name: `Registrar ${operacion}` }).click()
   await page.getByLabel('Número de cuenta').fill(cuentaQa.numeroCuenta)
