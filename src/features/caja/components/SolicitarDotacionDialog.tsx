@@ -127,7 +127,7 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
               <SelectorBoveda id="dot-boveda" label="Bóveda que entrega" error={errors.idBoveda?.message} registro={register('idBoveda')} consulta={bovedas} />
               <SelectorSupervisor
                 id="dot-autorizador"
-                label="Supervisor que confirma"
+                label="Autorizador que confirma"
                 error={errors.autorizadoPor?.message}
                 registro={register('autorizadoPor')}
                 consulta={autorizadores}

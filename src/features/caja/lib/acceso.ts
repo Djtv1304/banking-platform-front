@@ -9,8 +9,8 @@ export const CAJA_ROLES = {
   jornadas: ['SUPERVISOR', 'CONTADOR', 'AUDITOR'],
   /** CAJ-03, CAJ-04, CAJ-08 y CAJ-12 sobre la jornada propia */
   ventanilla: ['CAJERO'],
-  /** E7-02 · El supervisor de la agencia confirma o rechaza las dotaciones que piden los cajeros */
-  confirmarDotacion: ['SUPERVISOR'],
+  /** E7-02 · El supervisor o el administrador confirma o rechaza las dotaciones que piden los cajeros */
+  confirmarDotacion: ['SUPERVISOR', 'ADMIN'],
   /** E7-09 · CAJ-15 y CAJ-17: autoriza la diferencia del conteo y confirma el efectivo devuelto */
   confirmarCierre: ['SUPERVISOR'],
   /** E7-12 · Fin de día de la agencia (solo consulta) */

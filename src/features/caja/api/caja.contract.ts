@@ -13,11 +13,11 @@ import { z } from 'zod'
  * efectivo en la mano. `POST /jornadas/{id}/dotaciones` ya responde 410.
  * - GET  /jornadas/{idJornada}/autorizadores-dotacion       (CAJERO) supervisores que pueden confirmar
  * - POST /jornadas/{idJornada}/solicitudes-dotacion → 202    (CAJERO, con cabecera Idempotency-Key)
- * - GET  /jornadas/{idJornada}/solicitudes-dotacion          (CAJERO, SUPERVISOR) las 100 más recientes
+ * - GET  /jornadas/{idJornada}/solicitudes-dotacion          (CAJERO, SUPERVISOR, ADMIN) las 100 más recientes
  * - GET  /api/v1/boveda/bovedas?idAgencia                    bóvedas de la agencia con sus piezas
- * - CAJ-02 GET /jornadas?estado=ABIERTA&pageSize              (SUPERVISOR) jornadas abiertas de su agencia
- * - POST /solicitudes-dotacion/{idSolicitud}/confirmacion → 201 (200 si ya estaba) (SUPERVISOR asignado)
- * - POST /solicitudes-dotacion/{idSolicitud}/rechazo { motivo }                  (SUPERVISOR asignado)
+ * - CAJ-02 GET /jornadas?estado=ABIERTA&pageSize              (SUPERVISOR, ADMIN) jornadas abiertas de su agencia
+ * - POST /solicitudes-dotacion/{idSolicitud}/confirmacion → 201 (200 si ya estaba) (SUPERVISOR o ADMIN asignado)
+ * - POST /solicitudes-dotacion/{idSolicitud}/rechazo { motivo }                  (SUPERVISOR o ADMIN asignado)
  *
  * Cuadre y cierre (E7-09). El back solo admite este orden: conteo → autorización si hay diferencia →
  * devolución de todo lo contado → cierre. Un movimiento después del conteo da 409 CUADRE_DESACTUALIZADO al

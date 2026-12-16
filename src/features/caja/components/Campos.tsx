@@ -88,10 +88,10 @@ export function SelectorSupervisor({ consulta, ...props }: SelectorProps<Autoriz
     <CampoSelector
       {...props}
       consulta={consulta}
-      que="consultar los supervisores"
+      que="consultar los autorizadores"
       opciones={opciones}
-      elegir="Elige el supervisor"
-      ninguno="Sin supervisores activos en tu agencia"
+      elegir="Elige el autorizador"
+      ninguno="Sin supervisores ni administradores activos en tu agencia"
     />
   )
 }
