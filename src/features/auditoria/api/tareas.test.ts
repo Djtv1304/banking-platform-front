@@ -4,7 +4,7 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 import { apiClient } from '@/shared/api'
 import { hasAnyRole } from '@/features/auth'
-import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
+import { cambiarEstadoTarea, cambiarHorarioTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
 import {
   esquemaMotivoTarea,
   paginaEjecucionesSchema,
@@ -12,7 +12,7 @@ import {
   TAREAS_ROLES,
   tareasSchema,
 } from '@/features/auditoria/api/tareas.contract'
-import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
+import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeEditarHorarioTarea, puedeReejecutarTarea, validarHorarioTarea } from '@/features/auditoria/lib/tareas'
 
 const EJECUCION_BASE = {
   idEjecucion: 42,
@@ -179,5 +179,36 @@ describe('Activar/desactivar tareas', () => {
     expect(esTareaCritica('CRE_X')).toBe(false)
     expect(etiquetaEstadoTarea('I')).toBe('Inactiva')
     expect(etiquetaEstadoTarea('A')).toBe('Activa')
+  })
+})
+
+describe('Horario editable de tareas', () => {
+  it('valida hora HH:MM en diarias y minutos dentro de la ventana en periódicas', () => {
+    const diaria = { tipoHorario: 'diaria', ventanaEsperadaMin: 1440 } as const
+    expect(validarHorarioTarea(diaria, '03:30')).toEqual({ horario: { hora: '03:30' } })
+    expect(validarHorarioTarea(diaria, '24:00')).toHaveProperty('error')
+    expect(validarHorarioTarea(diaria, '7:5')).toHaveProperty('error')
+    const periodica = { tipoHorario: 'intervalo', ventanaEsperadaMin: 10 } as const
+    expect(validarHorarioTarea(periodica, '5')).toEqual({ horario: { intervaloSegundos: 300 } })
+    expect(validarHorarioTarea(periodica, '11')).toHaveProperty('error')
+    expect(validarHorarioTarea(periodica, '0')).toHaveProperty('error')
+    expect(validarHorarioTarea(periodica, 'abc')).toHaveProperty('error')
+  })
+
+  it('solo ADMIN edita y solo si la tarea es planificable', () => {
+    expect(puedeEditarHorarioTarea(['ADMIN'], { tipoHorario: 'diaria' })).toBe(true)
+    expect(puedeEditarHorarioTarea(['ADMIN'], { tipoHorario: null })).toBe(false)
+    expect(puedeEditarHorarioTarea(['AUDITOR'], { tipoHorario: 'diaria' })).toBe(false)
+  })
+
+  it('envía el horario con motivo y confirmación en el body', async () => {
+    const spy = vi.spyOn(apiClient, 'patch').mockResolvedValueOnce({
+      data: { codigo: 'TAR_VENCER', programacion: 'diaria a las 03:30 (Ecuador)', hora: '03:30', intervaloSegundos: null, critica: false },
+    })
+    const r = await cambiarHorarioTarea('TAR_VENCER', { hora: '03:30' }, 'Fuera del horario pico', false)
+    expect(spy).toHaveBeenCalledWith('/api/v1/sistema/tareas/TAR_VENCER/horario', {
+      hora: '03:30', motivo: 'Fuera del horario pico', confirmarCritica: false,
+    })
+    expect(r.hora).toBe('03:30')
   })
 })
