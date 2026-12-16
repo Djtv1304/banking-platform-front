@@ -3,6 +3,7 @@ import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'r
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Link } from 'react-router'
 
+import { useAuthStore } from '@/features/auth'
 import { CuadriculaDenominaciones, erroresPorDenominacion, type Cantidades } from '@/features/boveda'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { SolicitudMonetaria } from '@/features/caja/api/deposito.contract'
@@ -129,14 +130,17 @@ interface BusquedaCuentaProps {
   children: (cuenta: Cuenta) => ReactNode
 }
 
-/** Busca la cuenta por su número exacto y muestra titular, tipo y estado */
+/** Busca la cuenta por su número exacto en toda la cooperativa */
 export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaProps) {
   const [numero, setNumero] = useState('')
   const [filtro, setFiltro] = useState('')
+  const agenciaActiva = useAuthStore((state) => state.user?.idAgencia)
   const busqueda = useBuscarCuentas({ numeroCuenta: filtro, pageSize: '2' }, !!filtro)
-  const idCuenta = busqueda.data?.items.length === 1 ? busqueda.data.items[0].idCuenta : null
-  const detalle = useCuenta(idCuenta)
-  const cuenta = filtro ? detalle.data : undefined
+  const resumen = busqueda.data?.items.length === 1 ? busqueda.data.items[0] : undefined
+  const esLocal = resumen !== undefined && resumen.idAgencia === agenciaActiva
+  // CTA-03 está limitado por agencia; CTA-02 ya entrega los datos para operar entre agencias.
+  const detalle = useCuenta(esLocal ? resumen.idCuenta : null)
+  const cuenta = filtro ? (esLocal ? detalle.data : resumen) : undefined
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -169,14 +173,14 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
         </form>
         {filtro && (busqueda.isFetching || detalle.isFetching) && <Cargando texto="Buscando la cuenta…" />}
         {filtro && busqueda.isError && <Aviso tono="error">{mensajeErrorCaja(busqueda.error, 'buscar la cuenta')}</Aviso>}
-        {filtro && idCuenta && detalle.isError && <Aviso tono="error">{mensajeErrorCaja(detalle.error, 'consultar la cuenta')}</Aviso>}
+        {filtro && esLocal && detalle.isError && <Aviso tono="error">{mensajeErrorCaja(detalle.error, 'consultar la cuenta')}</Aviso>}
         {filtro && busqueda.isSuccess && busqueda.data.items.length === 0 && <Aviso>No se encontró una cuenta con ese número.</Aviso>}
         {filtro && busqueda.isSuccess && busqueda.data.items.length > 1 && <Aviso tono="error">Hay más de una coincidencia. Verifica el número de cuenta.</Aviso>}
         {cuenta && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
             <div>
-              <p className="font-semibold text-heading">{cuenta.nombreTitular || 'Titular sin nombre disponible'}</p>
-              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {etiquetaTipoCuenta(cuenta.tipoCuenta)}</p>
+              {cuenta.nombreTitular && <p className="font-semibold text-heading">{cuenta.nombreTitular}</p>}
+              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {etiquetaTipoCuenta(cuenta.tipoCuenta)} · Agencia {cuenta.idAgencia}</p>
             </div>
             <EstadoCuentaBadge estado={cuenta.estado} />
           </div>

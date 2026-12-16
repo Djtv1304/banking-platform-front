@@ -39,7 +39,7 @@ export const interfaceMessages = {
   "Visita nuestro Centro de ayuda": "Visit our Help Center",
   "Verificando agencia...": "Checking branch…",
   "Agencia operativa:": "Operating branch:",
-  "Selección requerida": "Selection required",
+  "Ninguna elegida": "None selected",
   "Seleccionar agencia operativa": "Select operating branch",
   "Elige una agencia": "Choose a branch",
   "Cambiar": "Change",

@@ -164,7 +164,7 @@ describe('presentacion del alcance de agencias', () => {
     const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SelectorAgencia)))
     expect(html.includes('<select')).toBe(selector)
     if (todas) expect(html).toContain('Acceso a todas las agencias')
-    expect(html).toContain(idAgencia ? `Agencia operativa: Agencia ${Number(idAgencia)}` : 'Selección requerida')
+    expect(html).toContain(idAgencia ? `Agencia operativa: Agencia ${Number(idAgencia)}` : 'Ninguna elegida')
     client.clear()
   })
 })
@@ -200,18 +200,11 @@ describe('pestañas por rol (SEG07)', () => {
   })
 })
 
-describe('E7-14 y E7-15 · Interbancarias en el menú', () => {
-  const rutas = (roles: string[], permisos: string[]) =>
-    getVisibleSections(getAccessProfile(roles), roles, permisos).flatMap((s) => s.items.map((i) => i.to)).filter((r) => r.startsWith('/interbancarias'))
-
-  it('sin capacidades tib- de WorkOS no aparece, ni siquiera para ADMIN', () => {
-    expect(rutas(['ADMIN'], [])).toEqual([])
-  })
-
-  it('cada sección aparece con su propia capacidad', () => {
-    expect(rutas(['SUPERVISOR'], [PERMISOS.interbancariasEnviadasConsultar])).toEqual(['/interbancarias/enviadas'])
-    expect(rutas(['CONTADOR'], [PERMISOS.interbancariasRecibidasConsultar])).toEqual(['/interbancarias/recibidas'])
-  })
+it('retira los accesos interbancarios incluso si la sesión conserva permisos históricos', () => {
+  const roles = ['ADMIN', 'SUPERVISOR']
+  const secciones = getVisibleSections(getAccessProfile(roles), roles, ['tib-orden-crear', 'tib-recibidas:aprobar'])
+  const rutas = secciones.flatMap(seccion => seccion.items.map(item => item.to))
+  expect(rutas.some(ruta => ruta.startsWith('/interbancarias'))).toBe(false)
 })
 
 describe('ATM en el menú', () => {
