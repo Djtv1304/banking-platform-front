@@ -144,6 +144,17 @@ it('agrupa los segmentos de crédito en el orden del catálogo', () => {
 })
 
 describe('pestañas por grupo', () => {
+  it('separa certificados incluso sin grupo histórico', () => {
+    const apo = { ...grupo(7, 'Cuenta'), codigo: 'APO' }
+    const productos = [
+      producto(1, 'APO001', 'Certificado', { tipoProducto: 'Cuenta', idGrupoProducto: 7 }),
+      producto(2, 'ANT', 'Anterior', { tipoProducto: 'Cuenta', codigoTipoProducto: 'CERTIFICADO_APORTACION' }),
+      producto(3, 'AHO', 'Ahorros', { tipoProducto: 'Cuenta' }),
+    ]
+    expect(subproductosDelGrupo(productos, apo)).toEqual(productos.slice(0, 2))
+    expect(subproductosDelGrupo(productos, CUENTAS)).toEqual([productos[2]])
+  })
+
   it('cada pestaña lista los subproductos de su grupo (o, sin grupo, de su naturaleza)', () => {
     const productos = [
       producto(1, 'CHI', 'Hipotecarios', { idGrupoProducto: 3 }),

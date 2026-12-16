@@ -121,7 +121,7 @@ export const valoresEdicion = (producto: ProductoAdmin): ProductoFormInput => ({
   codigoProducto: producto.codigoProducto,
   nombreProducto: producto.nombreProducto,
   descripcion: producto.descripcion ?? '',
-  tipoCuenta: producto.tipoCuenta ?? '',
+  tipoCuenta: producto.codigoTipoProducto === CODIGO_TIPO_CERTIFICADO ? CODIGO_TIPO_CERTIFICADO : producto.tipoCuenta ?? '',
   montoAperturaMinimo: producto.montoAperturaMinimo != null ? String(producto.montoAperturaMinimo) : '',
   segmentoCredito: producto.segmentoCredito ?? '',
   idRed: producto.idRed != null ? String(producto.idRed) : '',
@@ -307,9 +307,12 @@ export const rutaGrupo = (codigoGrupo: string | null | undefined) =>
   codigoGrupo ? `/productos?grupo=${encodeURIComponent(codigoGrupo)}` : '/productos'
 
 /** Subproductos del grupo (por id; los anteriores a los grupos, por su naturaleza) */
-export function subproductosDelGrupo(productos: readonly ProductoAdmin[], grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'>, estado = 'todos') {
+export function subproductosDelGrupo(productos: readonly ProductoAdmin[], grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'> & { codigo?: string }, estado = 'todos') {
   return productos.filter((p) => {
-    const delGrupo = p.idGrupoProducto != null ? p.idGrupoProducto === grupo.idGrupoProducto : p.tipoProducto === grupo.naturaleza
+    const certificado = p.codigoTipoProducto === CODIGO_TIPO_CERTIFICADO || p.tipoCuenta === CODIGO_TIPO_CERTIFICADO
+    const delGrupo = p.idGrupoProducto != null
+      ? p.idGrupoProducto === grupo.idGrupoProducto
+      : p.tipoProducto === grupo.naturaleza && certificado === (grupo.codigo === 'APO')
     const estadoProducto = p.estadoCatalogo ?? (p.estado === 'A' ? 'Activo' : 'Suspendido')
     return delGrupo && (estado === 'todos' || estadoProducto === estado || p.subproductos.some((s) => (s.estadoCatalogo ?? (s.estado === 'A' ? 'Activo' : 'Suspendido')) === estado))
   })
