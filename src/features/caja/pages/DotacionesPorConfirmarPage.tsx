@@ -16,7 +16,8 @@ import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/feat
 const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza la lista y revisa antes de volver a intentarlo.'
 
 type Accion =
-  | { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
+  | { tipo: 'confirmar'; solicitud: SolicitudDotacion }
+  | { tipo: 'rechazar'; solicitud: SolicitudDotacion }
   | { tipo: 'recibir'; idJornada: number; devolucion: SolicitudDevolucion }
 
 const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el efectivo' : formatearMonto(monto))
@@ -195,7 +196,7 @@ export function DotacionesPorConfirmarPage() {
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
         titulo="Confirmar entrega"
         descripcion={
-          accion
+          accion?.tipo === 'confirmar'
             ? `Confirmas que entregaste ${formatearMonto(accion.solicitud.monto)} a ${ventanilla(accion.solicitud.idJornada)}. El efectivo sale de la bóveda y entra a la ventanilla.`
             : ''
         }
@@ -207,7 +208,7 @@ export function DotacionesPorConfirmarPage() {
         abierto={accion?.tipo === 'rechazar'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
         titulo="Rechazar dotación"
-        descripcion={accion ? `El cajero de ${ventanilla(accion.solicitud.idJornada)} verá el motivo y podrá pedir otra.` : ''}
+        descripcion={accion?.tipo === 'rechazar' ? `El cajero de ${ventanilla(accion.solicitud.idJornada)} verá el motivo y podrá pedir otra.` : ''}
         textoConfirmar="Rechazar"
         destructiva
         motivo={{ obligatorio: true, minimo: 5 }}
