@@ -7,7 +7,7 @@ import { toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
-/** La seleccion solo cambia despues de confirmacion del BFF. */
+/** La seleccion solo cambia despues de confirmacion del BFF. Recarga la pagina actual con la cache limpia: no vuelve a Inicio. */
 export function SelectorAgencia() {
   const t = useTranslate()
   const [elegida, setElegida] = useState<string | null>(null)
@@ -16,20 +16,20 @@ export function SelectorAgencia() {
   const inicial = useRef(agenciaSesion)
   useEffect(() => {
     if (inicial.current !== agenciaSesion && inicial.current !== undefined) {
-      void cache.cancelQueries().then(() => { cache.clear(); window.location.assign('/') })
+      void cache.cancelQueries().then(() => { cache.clear(); window.location.reload() })
     }
   }, [agenciaSesion, cache])
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   useEffect(() => escuchar((mensaje) => {
     if (mensaje.tipo === 'agencia-cambiada') {
-      void cache.cancelQueries().then(() => { cache.clear(); window.location.assign('/') })
+      void cache.cancelQueries().then(() => { cache.clear(); window.location.reload() })
     }
   }), [cache])
   const cambio = useMutation({ mutationFn: (id: string | null) => seleccionarAgencia(id), retry: false, onSuccess: async () => {
     publicar({ tipo: "agencia-cambiada" })
     await cache.cancelQueries()
     cache.clear()
-    window.location.assign('/')
+    window.location.reload()
   } })
   useEffect(() => {
     if (!contexto.data) return

@@ -20,7 +20,7 @@ import {
   piezasInsuficientes,
   type DotacionForm,
 } from '@/features/caja/lib/dotacion'
-import { etiquetaTipoDotacion, formatearMonto } from '@/features/caja/lib/formato'
+import { etiquetaTipoDotacion, formatearMonto, jornadaSuperoCorte } from '@/features/caja/lib/formato'
 
 const SIN_CONFIRMAR_SOLICITUD = 'No pudimos confirmar si la solicitud se envió. Vuelve a enviarla: si ya llegó, no se duplica.'
 
@@ -115,6 +115,11 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
         </DialogHeader>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
+          {jornadaSuperoCorte(jornada) && (
+            <div className="mb-6">
+              <Aviso tono="error">La jornada superó su corte contable. Debe cerrarla antes de pedir efectivo.</Aviso>
+            </div>
+          )}
           <form
             id="form-dotacion"
             onSubmit={(event) => void handleSubmit(enviar)(event)}

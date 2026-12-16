@@ -6,6 +6,7 @@ import { armarDesglose, formatearCantidad, leerCantidad, nuevaClaveIdempotencia,
 import {
   DENOMINACIONES_MAXIMAS,
   PIEZAS_MAXIMAS,
+  type AutorizadorDotacion,
   type BovedaDotacion,
   type PiezaDotacion,
   type SolicitarDotacion,
@@ -143,3 +144,13 @@ export function motivoSinAcciones(solicitud: Pick<SolicitudDotacion, 'asignadaAM
 /** Solo las bóvedas activas (estado «A») pueden entregar o recibir efectivo */
 export const bovedasActivas = (bovedas: readonly BovedaDotacion[] | undefined) =>
   (bovedas ?? []).filter((item) => item.estado.trim().toUpperCase() === 'A')
+
+const ROL_AUTORIZADOR: Record<string, string> = { ADMIN: 'Administrador', SUPERVISOR: 'Supervisor' }
+
+/** «Ana Pérez · Supervisor»; si aun así hay homónimos con el mismo rol, se añade el n.º de usuario */
+export function etiquetaAutorizador(item: Pick<AutorizadorDotacion, 'idUsuario' | 'nombreCompleto' | 'rol'>, lista: readonly Pick<AutorizadorDotacion, 'nombreCompleto' | 'rol'>[]) {
+  const rol = item.rol ? (ROL_AUTORIZADOR[item.rol] ?? item.rol) : null
+  const base = rol ? `${item.nombreCompleto} · ${rol}` : item.nombreCompleto
+  const repetido = lista.filter((otro) => otro.nombreCompleto === item.nombreCompleto && (otro.rol ?? null) === (item.rol ?? null)).length > 1
+  return repetido ? `${base} (n.º ${item.idUsuario})` : base
+}

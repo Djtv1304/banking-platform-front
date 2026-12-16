@@ -91,7 +91,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/caja/jornadas', label: 'Jornadas de caja', Icon: CalendarDays, roles: CAJA_ROLES.jornadas },
       // E7-02: jornada propia del CAJERO (CAJ-03 y CAJ-04)
       { to: '/caja', label: 'Mi ventanilla', Icon: Store, roles: CAJA_ROLES.ventanilla },
-      { to: '/caja/dotaciones', label: 'Dotaciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
+      { to: '/caja/dotaciones', label: 'Dotaciones y devoluciones por confirmar', Icon: Banknote, roles: CAJA_ROLES.confirmarDotacion },
       { to: '/caja/cierres', label: 'Cierres por confirmar', Icon: ClipboardCheck, roles: CAJA_ROLES.confirmarCierre },
       { to: '/caja/fin-de-dia', label: 'Fin de día', Icon: CalendarCheck, roles: CAJA_ROLES.finDeDia },
       // Catálogo interno de caja: lo consultan los roles de catálogos; editarlo pide su permiso
