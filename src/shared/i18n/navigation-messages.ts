@@ -33,7 +33,7 @@ export const navigation = {
   "Solicitar tarjeta": "Request card",
   "Caja": "Teller operations",
   "Mi ventanilla": "My teller station",
-  "Dotaciones por confirmar": "Cash allocations awaiting confirmation",
+  "Dotaciones y devoluciones por confirmar": "Cash allocations and returns awaiting confirmation",
   "Cierres por confirmar": "Closures awaiting confirmation",
   "Tipos de movimiento": "Transaction types",
   "Tesorería": "Treasury",

@@ -181,6 +181,16 @@ export const opcionesJornadasAbiertas = (idAgencia: string | null) =>
 export const useJornadasAbiertas = (idAgencia: string | null) => useQuery(opcionesJornadasAbiertas(idAgencia))
 
 /** Las solicitudes de cada jornada abierta: el backend no tiene una consulta por agencia */
+/** Devoluciones de caja a bóveda que cada jornada asignó a quien consulta (el backend filtra por sesión) */
+export const useDevolucionesPorJornada = (jornadas: readonly Jornada[]) =>
+  useQueries({
+    queries: jornadas.map((jornada) => ({
+      ...SIEMPRE_FRESCO,
+      queryKey: [...CAJA_KEY, 'devoluciones-por-recibir', jornada.idJornadaCaja],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => ({ idJornada: jornada.idJornadaCaja, solicitudes: await listarSolicitudesDevolucion(jornada.idJornadaCaja, signal) }),
+    })),
+  })
+
 export const useSolicitudesPorJornada = (jornadas: readonly Jornada[]) =>
   useQueries({
     queries: jornadas.map((jornada) => ({

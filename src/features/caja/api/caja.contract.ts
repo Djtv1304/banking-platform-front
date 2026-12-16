@@ -169,6 +169,8 @@ export const PIEZAS_MAXIMAS = 100_000
 export const autorizadorDotacionSchema = z.object({
   idUsuario: z.number(),
   nombreCompleto: z.string(),
+  /** ADMIN o SUPERVISOR: distingue homónimos en el selector (un backend anterior no lo envía) */
+  rol: z.string().nullable().optional(),
 })
 
 export const piezaDotacionSchema = z.object({

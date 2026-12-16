@@ -3,19 +3,23 @@ import { Check, X } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
-import { mensajeErrorCaja, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
-import type { SolicitudDotacion } from '@/features/caja/api/caja.contract'
+import { mensajeErrorCaja, mensajeErrorCierre, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
+import type { SolicitudDevolucion, SolicitudDotacion } from '@/features/caja/api/caja.contract'
 import { estadoVentanillas } from '@/features/caja/components/EstadoVentanillas'
 import { EncabezadoBandeja, type ResultadoBandeja } from '@/features/caja/components/EncabezadoBandeja'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
-import { useConfirmarDotacion, useRechazarDotacion, useSolicitudesPorJornada } from '@/features/caja/hooks/useCaja'
+import { useConfirmarDevolucion, useConfirmarDotacion, useDevolucionesPorJornada, useRechazarDotacion, useSolicitudesPorJornada } from '@/features/caja/hooks/useCaja'
 import { useVentanillasAbiertas } from '@/features/caja/hooks/useVentanillasAbiertas'
 import { motivoSinAcciones, pendientesPorConfirmar, TEXTO_SIN_ACCIONES, type SinAcciones } from '@/features/caja/lib/dotacion'
 import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
 const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza la lista y revisa antes de volver a intentarlo.'
 
-type Accion = { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
+type Accion =
+  | { tipo: 'confirmar' | 'rechazar'; solicitud: SolicitudDotacion }
+  | { tipo: 'recibir'; idJornada: number; devolucion: SolicitudDevolucion }
+
+const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el efectivo' : formatearMonto(monto))
 
 /**
  * E7-02 paso 2 · El supervisor ve las dotaciones que piden los cajeros de su agencia y confirma la
@@ -33,6 +37,8 @@ export function DotacionesPorConfirmarPage() {
   const solicitudes = useSolicitudesPorJornada(listaJornadas)
   const confirmar = useConfirmarDotacion()
   const rechazar = useRechazarDotacion()
+  const devolucionesPorJornada = useDevolucionesPorJornada(listaJornadas)
+  const recibir = useConfirmarDevolucion()
   const [accion, setAccion] = useState<Accion | null>(null)
   const [resultado, setResultado] = useState<ResultadoBandeja | null>(null)
   const [ajenas, setAjenas] = useState<ReadonlyMap<number, SinAcciones>>(new Map())
@@ -40,10 +46,23 @@ export function DotacionesPorConfirmarPage() {
   const pendientes = pendientesPorConfirmar(solicitudes.map((consulta) => consulta.data))
   const fallidas = solicitudes.filter((consulta) => consulta.isError)
   const cargandoSolicitudes = solicitudes.some((consulta) => consulta.isPending)
-  const procesando = confirmar.isPending || rechazar.isPending
+  const devoluciones = devolucionesPorJornada.flatMap((consulta) => (consulta.data?.solicitudes ?? []).map((devolucion) => ({ idJornada: consulta.data!.idJornada, devolucion })))
+  const devolucionesFallidas = devolucionesPorJornada.filter((consulta) => consulta.isError)
+  const procesando = confirmar.isPending || rechazar.isPending || recibir.isPending
 
   const resolver = async (motivo?: string) => {
     if (!accion) return
+    if (accion.tipo === 'recibir') {
+      try {
+        const registrada = await recibir.mutateAsync({ idJornada: accion.idJornada, solicitud: accion.devolucion })
+        const alerta = registrada.superaLimiteMaximo ? ' La bóveda superó su límite máximo.' : ''
+        setResultado({ tono: 'info', texto: `Recibiste ${montoDevolucion(accion.devolucion)} de ${ventanilla(accion.idJornada)}.${alerta}` })
+      } catch (error) {
+        setResultado({ tono: 'error', texto: mensajeErrorCierre(error, 'recibir devoluciones', SIN_CONFIRMAR) })
+      }
+      setAccion(null)
+      return
+    }
     const { solicitud } = accion
     try {
       if (accion.tipo === 'confirmar') {
@@ -77,10 +96,34 @@ export function DotacionesPorConfirmarPage() {
             {mensajeErrorCaja(fallidas[0].error, 'consultar las solicitudes de dotación')}
           </Aviso>
         )}
-        {pendientes.length === 0 ? (
-          fallidas.length < listaJornadas.length && <Aviso>No hay dotaciones por confirmar.</Aviso>
-        ) : (
+        {devolucionesFallidas.length > 0 && (
+          <Aviso tono="error">
+            No pudimos cargar las devoluciones de {devolucionesFallidas.length === 1 ? 'una ventanilla' : `${devolucionesFallidas.length} ventanillas`}.{' '}
+            {mensajeErrorCierre(devolucionesFallidas[0].error, 'consultar las devoluciones de caja')}
+          </Aviso>
+        )}
+        {pendientes.length + devoluciones.length === 0 && fallidas.length < listaJornadas.length && <Aviso>No hay dotaciones ni devoluciones por confirmar.</Aviso>}
+        {pendientes.length + devoluciones.length > 0 && (
           <ul className="flex flex-col gap-4">
+            {devoluciones.map(({ idJornada, devolucion }) => (
+              <li key={devolucion.clave} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-semibold text-heading">
+                      {ventanilla(idJornada)} · {montoDevolucion(devolucion)}
+                    </h2>
+                    <p className="text-sm text-muted-foreground">Entra a {nombreBoveda(devolucion.datos.idBovedaDestino)}</p>
+                  </div>
+                  <InsigniaEstado tono="advertencia">{devolucion.datos.idCuadreCaja == null ? 'Devolución parcial' : 'Devolución al cuadre'}</InsigniaEstado>
+                </div>
+                <TablaPiezas titulo="Piezas devueltas" desglose={devolucion.datos.desglose} valores={valores} />
+                {devolucion.datos.observacion && <p className="text-sm text-muted-foreground">Observación: {devolucion.datos.observacion}</p>}
+                <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'recibir', idJornada, devolucion })} className="w-fit">
+                  <Check />
+                  Confirmar que lo recibí
+                </Button>
+              </li>
+            ))}
             {pendientes.map((solicitud) => {
               const sinAcciones = motivoSinAcciones(solicitud, ajenas.get(solicitud.idSolicitud))
               return (
@@ -127,13 +170,26 @@ export function DotacionesPorConfirmarPage() {
   return (
     <div className="flex flex-col gap-8">
       <EncabezadoBandeja
-        titulo="Dotaciones por confirmar"
-        descripcion="Efectivo que piden los cajeros de tu agencia. Confírmalo cuando lo entregues en la ventanilla. Solo puedes resolver las que el cajero te asignó."
+        titulo="Dotaciones y devoluciones por confirmar"
+        descripcion="Efectivo que piden los cajeros de tu agencia (confírmalo cuando lo entregues) y el que devuelven a la bóveda al cuadrar (confírmalo cuando lo recibas). Solo puedes resolver lo que el cajero te asignó."
         resultado={resultado}
         onActualizar={() => setResultado(null)}
       />
       {contenido}
 
+      <DialogoConfirmacion
+        abierto={accion?.tipo === 'recibir'}
+        onAbiertoChange={(abierto) => !abierto && setAccion(null)}
+        titulo="Confirmar devolución"
+        descripcion={
+          accion?.tipo === 'recibir'
+            ? `Confirmas que recibiste ${montoDevolucion(accion.devolucion)} de ${ventanilla(accion.idJornada)}. El efectivo sale de la ventanilla y entra a la bóveda.`
+            : ''
+        }
+        textoConfirmar="Confirmar que lo recibí"
+        onConfirmar={() => resolver()}
+        procesando={recibir.isPending}
+      />
       <DialogoConfirmacion
         abierto={accion?.tipo === 'confirmar'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}

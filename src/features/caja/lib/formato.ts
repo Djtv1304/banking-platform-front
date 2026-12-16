@@ -22,6 +22,14 @@ export function formatearFechaHora(iso: string) {
   return Number.isNaN(fecha.getTime()) ? iso : FECHA_HORA.format(fecha)
 }
 
+const DIA_ECUADOR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' })
+
+/** La jornada se abrió otro día contable: el backend rechaza operarla hasta que se cierre (JORNADA_FUERA_DE_CORTE) */
+export function jornadaSuperoCorte(jornada: Pick<Jornada, 'fechaHoraApertura' | 'estado'>, ahora = new Date()) {
+  const apertura = new Date(jornada.fechaHoraApertura)
+  return jornada.estado === 'ABIERTA' && !Number.isNaN(apertura.getTime()) && DIA_ECUADOR.format(apertura) !== DIA_ECUADOR.format(ahora)
+}
+
 export const ESTADO_JORNADA: Record<Jornada['estado'], { texto: string; tono: TonoInsignia }> = {
   ABIERTA: { texto: 'Abierta', tono: 'exito' },
   CERRADA: { texto: 'Cerrada', tono: 'neutro' },

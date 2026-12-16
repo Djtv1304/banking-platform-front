@@ -3,6 +3,7 @@ import type { UseFormRegisterReturn } from 'react-hook-form'
 
 import { Label } from '@/shared/ui'
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { etiquetaAutorizador } from '@/features/caja/lib/dotacion'
 import type { AutorizadorDotacion, BovedaDotacion } from '@/features/caja/api/caja.contract'
 import { bovedasActivas } from '@/features/caja/lib/dotacion'
 
@@ -83,7 +84,8 @@ export function SelectorBoveda({ consulta, ...props }: SelectorProps<BovedaDotac
 }
 
 export function SelectorSupervisor({ consulta, ...props }: SelectorProps<AutorizadorDotacion>) {
-  const opciones = (consulta.data ?? []).map((item) => ({ valor: String(item.idUsuario), texto: item.nombreCompleto }))
+  const lista = consulta.data ?? []
+  const opciones = lista.map((item) => ({ valor: String(item.idUsuario), texto: etiquetaAutorizador(item, lista) }))
   return (
     <CampoSelector
       {...props}
