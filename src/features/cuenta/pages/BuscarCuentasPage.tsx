@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/features/auth'
+import { puedeConsultarDetalle } from '@/features/cuenta/lib/alcance'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -76,6 +78,7 @@ export function BuscarCuentasPage() {
 }
 
 function TablaCuentas({ cuentas }: { cuentas: Cuenta[] }) {
+  const usuario = useAuthStore(state => state.user)
   const nombres = useNombresCuenta()
 
   return (
@@ -105,12 +108,15 @@ function TablaCuentas({ cuentas }: { cuentas: Cuenta[] }) {
             // Toda la fila abre el detalle: el enlace del número la cubre con su ::after
             <tr key={cuenta.idCuenta} className="relative border-b border-border transition-colors hover:bg-muted/60">
               <td className="px-3 py-3">
-                <Link
+                {puedeConsultarDetalle(usuario, cuenta.idAgencia) ? <Link
                   to={`/cuentas/${cuenta.idCuenta}`}
                   className="font-semibold text-link outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
                 >
                   {cuenta.numeroCuenta}
-                </Link>
+                </Link> : <>
+                  {cuenta.numeroCuenta}
+                  <span className="block text-xs text-muted-foreground">Detalle restringido por agencia</span>
+                </>}
               </td>
               <td className="px-3 py-3 text-heading">{cuenta.tipoCuenta}</td>
               <td className="px-3 py-3 text-heading">{nombres.producto(cuenta.idProducto)}</td>

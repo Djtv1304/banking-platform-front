@@ -40,7 +40,7 @@ export function DetalleCuentaPage() {
     if (idCuenta === null || (cuenta.isError && toApiError(cuenta.error).status === 404)) {
       return (
         <SinDetalle>
-          <Aviso>No existe una cuenta con ese ID.</Aviso>
+          <Aviso>Cuenta inexistente o fuera de tu alcance de consulta.</Aviso>
         </SinDetalle>
       )
     }
