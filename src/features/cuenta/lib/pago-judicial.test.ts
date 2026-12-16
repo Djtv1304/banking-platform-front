@@ -6,12 +6,15 @@ const orden = { tipoRetencion: 'OrdenJudicial', estado: 'Activa', origen: 'Manua
 
 describe('admitePagoJudicial', () => {
   it('solo ofrece el pago de una orden judicial activa y manual a quien tiene ret-ejecutar', () => {
-    expect(admitePagoJudicial(orden, ['cta-retencion', 'ret-ejecutar'])).toBe(true)
-    expect(admitePagoJudicial(orden, ['cta-retencion'])).toBe(false)
-    expect(admitePagoJudicial(orden, undefined)).toBe(false)
-    expect(admitePagoJudicial({ ...orden, tipoRetencion: 'Administrativa' }, ['ret-ejecutar'])).toBe(false)
-    expect(admitePagoJudicial({ ...orden, estado: 'Liberada' }, ['ret-ejecutar'])).toBe(false)
-    expect(admitePagoJudicial({ ...orden, origen: 'Modulo' }, ['ret-ejecutar'])).toBe(false)
+    const conRemanente = { ...orden, remanente: '40.00' }
+    expect(admitePagoJudicial(conRemanente, ['cta-retencion', 'ret-ejecutar'], true)).toBe(true)
+    expect(admitePagoJudicial(conRemanente, ['ret-ejecutar'], false)).toBe(false)
+    expect(admitePagoJudicial(conRemanente, ['cta-retencion'], true)).toBe(false)
+    expect(admitePagoJudicial(conRemanente, undefined, true)).toBe(false)
+    expect(admitePagoJudicial({ ...conRemanente, remanente: '0.00' }, ['ret-ejecutar'], true)).toBe(false)
+    expect(admitePagoJudicial({ ...conRemanente, tipoRetencion: 'Administrativa' }, ['ret-ejecutar'], true)).toBe(false)
+    expect(admitePagoJudicial({ ...conRemanente, estado: 'Liberada' }, ['ret-ejecutar'], true)).toBe(false)
+    expect(admitePagoJudicial({ ...conRemanente, origen: 'Modulo' }, ['ret-ejecutar'], true)).toBe(false)
   })
 })
 

@@ -6,15 +6,21 @@ import { leerArchivo, type ArchivoCliente } from '@/features/clientes/api/archiv
  * ofrece la acción donde tiene sentido y se explican sus rechazos. */
 
 interface RetencionPagable {
+  remanente: string
   tipoRetencion: string
   estado: string
   origen: string
 }
 
 /** Solo una orden judicial activa y manual; el backend vuelve a validar vigencia, monto y saldo */
-export const admitePagoJudicial = (retencion: RetencionPagable, permisos: readonly string[] | undefined) =>
-  (permisos ?? []).includes(PERMISO_PAGO_JUDICIAL)
+export const admitePagoJudicial = (retencion: RetencionPagable, permisos: readonly string[] | undefined, cumplimiento: boolean) =>
+  cumplimiento && centavosJudiciales(retencion.remanente) > 0n && (permisos ?? []).includes(PERMISO_PAGO_JUDICIAL)
   && retencion.tipoRetencion === 'OrdenJudicial' && retencion.estado === 'Activa' && retencion.origen === 'Manual'
+
+export function centavosJudiciales(importe: string) {
+  const [entero, fraccion = ''] = importe.split('.')
+  return BigInt(entero + fraccion.padEnd(2, '0'))
+}
 
 /** La referencia se escribe de nuevo: el backend la compara con el documento de la orden */
 export function errorPagoJudicial(numeroDestino: string, referencia: string) {
@@ -31,7 +37,16 @@ export async function huellaEvidenciaJudicial(idCliente: number, archivo: Archiv
 }
 
 const NO_HABILITADO = 'El pago por orden judicial todavía no está habilitado en la institución. No se registró nada.'
+const NO_CONFIGURADO = ['PAGO_JUDICIAL_NO_CONFIGURADO', 'CONFIGURACION_INCOMPLETA', 'OPERACION_NO_CONFIGURADA']
+
+export function solicitudJudicialPorRevisar(error: unknown) {
+  const { code, status } = toApiError(error)
+  if (NO_CONFIGURADO.includes(code)) return false
+  return code === SIN_CONFIRMAR_PAGO_JUDICIAL || code === 'SOLICITUD_YA_PENDIENTE' || status === null || status >= 500
+}
+
 const MENSAJES: Record<string, string> = {
+  PAGO_JUDICIAL_NO_DISPONIBLE: 'El pago no está disponible. Consulta Aprobaciones antes de volver a intentarlo.',
   PAGO_JUDICIAL_NO_CONFIGURADO: NO_HABILITADO,
   CONFIGURACION_INCOMPLETA: NO_HABILITADO,
   OPERACION_NO_CONFIGURADA: NO_HABILITADO,

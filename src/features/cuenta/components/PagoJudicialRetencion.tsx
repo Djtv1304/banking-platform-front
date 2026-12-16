@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { Link } from 'react-router'
 
 import { Button, Input, Label } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
@@ -8,7 +9,7 @@ import { solicitarPagoJudicial } from '@/features/cuenta/api/retenciones.api'
 import type { ArchivoCliente } from '@/features/clientes/api/archivos'
 import { Aviso } from '@/features/cuenta/components/Aviso'
 import { EvidenciaJudicial } from '@/features/cuenta/components/EvidenciaJudicial'
-import { errorPagoJudicial, huellaEvidenciaJudicial, mensajeErrorPagoJudicial } from '@/features/cuenta/lib/pago-judicial'
+import { centavosJudiciales, errorPagoJudicial, huellaEvidenciaJudicial, mensajeErrorPagoJudicial, solicitudJudicialPorRevisar } from '@/features/cuenta/lib/pago-judicial'
 
 interface Destino {
   idCuenta: number
@@ -22,12 +23,13 @@ interface Props {
   idCliente: number
   idRetencion: number
   monto: string
+  remanente: string
   onAceptada: (idSolicitud: number) => void
   onCancelar: () => void
 }
 
 /** E7-16 · Primero se identifica la cuenta de destino para confirmar el titular; luego se envía a aprobación */
-export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto, onAceptada, onCancelar }: Props) {
+export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto, remanente, onAceptada, onCancelar }: Props) {
   const [numero, setNumero] = useState('')
   const [referencia, setReferencia] = useState('')
   const [invalido, setInvalido] = useState<string | null>(null)
@@ -54,6 +56,7 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
       }),
     onSuccess: ({ idSolicitud }) => onAceptada(idSolicitud),
   })
+  const porRevisar = enviar.isError && solicitudJudicialPorRevisar(enviar.error)
 
   function cambiarNumero(valor: string) {
     setNumero(valor)
@@ -64,7 +67,7 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
 
   function solicitar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (buscar.isPending || enviar.isPending) return
+    if (buscar.isPending || enviar.isPending || porRevisar) return
     const problema = errorPagoJudicial(numero, referencia)
     setInvalido(problema)
     if (problema) return
@@ -76,6 +79,10 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
     const titular = Number(beneficiario)
     if (!/^\d{1,16}(?:\.\d{1,2})?$/.test(importe) || Number(importe) <= 0) {
       setInvalido('Ingresa un abono mayor que cero con hasta dos decimales.')
+      return
+    }
+    if (centavosJudiciales(importe) > centavosJudiciales(remanente)) {
+      setInvalido('El abono supera el remanente retenido.')
       return
     }
     if (!/^\d+$/.test(beneficiario) || titular !== destino.idCliente) {
@@ -95,31 +102,34 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
       <p className="text-sm text-muted-foreground">
         Remanente retenido: {monto}. El abono se ejecuta después de la aprobación.
       </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
-          <Label htmlFor="pago-destino">Cuenta de destino</Label>
-          <Input id="pago-destino" value={numero} maxLength={20} disabled={buscar.isPending || enviar.isPending} onChange={e => cambiarNumero(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="pago-referencia">Referencia de la orden judicial</Label>
-          <Input id="pago-referencia" value={referencia} maxLength={60} disabled={enviar.isPending} onChange={e => { setReferencia(e.target.value); enviar.reset() }} />
-        </div>
-      </div>
-      {destino && (
-        <>
-          <p role="status">Destino: {destino.numeroCuenta}{destino.nombreTitular ? ` · ${destino.nombreTitular}` : ''} · Cliente {destino.idCliente}</p>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label>Monto del abono (USD)<Input inputMode="decimal" maxLength={19} value={abono} onChange={e => setAbono(e.target.value)} /></label>
-            <label>ID del beneficiario indicado en la orden<Input inputMode="numeric" maxLength={10} value={beneficiario} onChange={e => setBeneficiario(e.target.value)} /></label>
+      <fieldset disabled={enviar.isPending || porRevisar} className="space-y-4">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="pago-destino">Cuenta de destino</Label>
+            <Input id="pago-destino" value={numero} maxLength={20} disabled={buscar.isPending} onChange={e => cambiarNumero(e.target.value)} />
           </div>
-          <EvidenciaJudicial idCliente={idCliente} clase="ORDEN_PAGO_JUDICIAL" seleccion={evidencia} elegir={setEvidencia} />
-        </>
-      )}
+          <div>
+            <Label htmlFor="pago-referencia">Referencia de la orden judicial</Label>
+            <Input id="pago-referencia" value={referencia} maxLength={60} onChange={e => { setReferencia(e.target.value); enviar.reset() }} />
+          </div>
+        </div>
+        {destino && (
+          <>
+            <p role="status">Destino: {destino.numeroCuenta}{destino.nombreTitular ? ` · ${destino.nombreTitular}` : ''} · Cliente {destino.idCliente}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label>Monto del abono (USD)<Input inputMode="decimal" maxLength={19} value={abono} onChange={e => setAbono(e.target.value)} /></label>
+              <label>ID del beneficiario indicado en la orden<Input inputMode="numeric" maxLength={10} value={beneficiario} onChange={e => setBeneficiario(e.target.value)} /></label>
+            </div>
+            <EvidenciaJudicial idCliente={idCliente} clase="ORDEN_PAGO_JUDICIAL" seleccion={evidencia} elegir={setEvidencia} />
+          </>
+        )}
+      </fieldset>
       {invalido && <Aviso tono="error">{invalido}</Aviso>}
       {buscar.isError && <Aviso tono="error">{toApiError(buscar.error).message}</Aviso>}
       {enviar.isError && <Aviso tono="error">{mensajeErrorPagoJudicial(enviar.error)}</Aviso>}
+      {porRevisar && <Link className="underline" to="/aprobaciones">Consultar solicitudes antes de reintentar</Link>}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" disabled={buscar.isPending || enviar.isPending}>
+        <Button type="submit" disabled={buscar.isPending || enviar.isPending || porRevisar}>
           {destino ? 'Enviar a aprobación' : 'Verificar cuenta de destino'}
         </Button>
         <Button type="button" variant="outline" disabled={enviar.isPending} onClick={onCancelar}>Cancelar</Button>

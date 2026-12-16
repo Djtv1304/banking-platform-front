@@ -9,13 +9,15 @@ export const RETENCIONES_TIPO = {
 } as const
 
 export type TipoRetencion = typeof tiposRetencion[number]
+const importe = z.string().regex(/^\d+(?:\.\d{1,2})?$/)
 const esquemaRetencion = z.object({
   idRetencion: z.number(),
   tipoRetencion: z.enum(tiposRetencion),
-  monto: z.coerce.number(),
-  montoPagado: z.coerce.number(),
-  remanente: z.coerce.number(),
-  pendienteOrden: z.coerce.number(),
+  monto: importe,
+  montoSolicitado: importe,
+  montoPagado: importe,
+  remanente: importe,
+  pendienteOrden: importe,
   motivo: z.string(),
   documentoReferencia: z.string(),
   origen: z.enum(['Manual', 'Modulo']),
@@ -24,7 +26,6 @@ const esquemaRetencion = z.object({
   estado: z.string(),
   motivoLiberacion: z.string().nullable(),
 })
-const solicitud = z.object({ idSolicitud: z.number() })
 const ruta = (cuenta: number) => `/api/v1/cuentas/${cuenta}/retenciones`
 
 export async function consultarRetenciones(cuenta: number) {
@@ -39,13 +40,13 @@ export async function solicitarRetencion(cuenta: number, body: {
   documentoReferencia: string
   fechaFin: string | null
 }) {
-  const { data } = await apiClient.post<unknown>(ruta(cuenta), body)
-  return solicitud.parse(data)
+  const { data, status } = await apiClient.post<unknown>(ruta(cuenta), body)
+  return confirmarSolicitud(status, data)
 }
 
 export async function solicitarLiberacion(cuenta: number, id: number, motivo: string, evidenciaSha256?: string) {
-  const { data } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo, evidenciaSha256 })
-  return solicitud.parse(data)
+  const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo, evidenciaSha256 })
+  return confirmarSolicitud(status, data)
 }
 
 /**
@@ -62,6 +63,10 @@ export async function solicitarPagoJudicial(cuenta: number, id: number, datos: {
   idCuentaDestino: number; referenciaJudicial: string; monto: string; idClienteBeneficiario: number; evidenciaSha256: string
 }) {
   const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/ejecucion`, { medio: 'Interna', ...datos })
+  return confirmarSolicitud(status, data)
+}
+
+function confirmarSolicitud(status: number, data: unknown) {
   const aceptada = aceptadaSchema.safeParse(data)
   if (status !== 202 || !aceptada.success) {
     throw new ApiError('No pudimos confirmar si la solicitud quedó registrada.', status, SIN_CONFIRMAR_PAGO_JUDICIAL)
