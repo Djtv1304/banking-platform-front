@@ -49,12 +49,13 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
   const puedeEditar = usePuedeFuncion('usuarios.administrar', hasPermission(usePermisos(), PERMISOS.usuariosEditar))
   const [destino, setDestino] = useState<EstadoUsuario | null>(null)
   const tono = tonoEstado(usuario.estado)
+  const invitado = usuario.estado === 'Invitado'
   const bloqueo = tono === 'bloqueado' ? usuario.bloqueo : null
   const ultimo = usuario.ultimoAcceso ? haceCuanto(usuario.ultimoAcceso) : null
 
   // Activo → desactivar o bloquear · Inactivo → activar o bloquear · Bloqueado → desbloquear o desactivar
   const acciones: { destino: EstadoUsuario; label: string; Icon: typeof Power; peligro: boolean }[] = [
-    ...(tono !== 'activo'
+    ...(tono !== 'activo' && !invitado
       ? [{ destino: 'Activo' as const, label: tono === 'bloqueado' ? 'Desbloquear' : 'Activar', Icon: tono === 'bloqueado' ? LockKeyholeOpen : Power, peligro: false }]
       : []),
     ...(tono !== 'inactivo' ? [{ destino: 'Inactivo' as const, label: 'Desactivar', Icon: PowerOff, peligro: true }] : []),
@@ -72,7 +73,9 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
             <span aria-hidden className={cn('size-2.5 rounded-full', PUNTO[tono])} />
             {usuario.estado}
           </p>
-          <p className="text-sm text-muted-foreground">{resumenEstado(tono, usuario.vinculado)}</p>
+          <p className="text-sm text-muted-foreground">
+            {invitado ? 'La cuenta se activará con el primer ingreso válido.' : resumenEstado(tono, usuario.vinculado)}
+          </p>
         </div>
 
         {bloqueo && (
