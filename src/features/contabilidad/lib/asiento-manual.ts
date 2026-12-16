@@ -22,11 +22,35 @@ export function errorConcepto(concepto: string): string | undefined {
 
 export const errorAgencia = (idAgencia: string) => (idAgencia ? undefined : 'Elige la agencia del asiento.')
 
-export const cuerpoAsiento = (concepto: string, idAgencia: string, lineas: LineaAsientoPropuesta[]): AsientoManual => ({
-  concepto: concepto.trim().replace(/\s+/g, ' '),
-  idAgencia,
-  lineas,
-})
+/** #456 · Lo escrito en los dos campos del documento de soporte */
+export interface DocumentoBorrador {
+  tipo: string
+  numero: string
+}
+
+/** El documento es opcional, pero si se empieza hay que completar el tipo y el número */
+export function errorDocumento({ tipo, numero }: DocumentoBorrador): string | undefined {
+  const conTipo = tipo.trim() !== ''
+  const conNumero = numero.trim() !== ''
+  if (conTipo === conNumero) return undefined
+  return conTipo ? 'Escribe el número del documento.' : 'Escribe el tipo de documento, por ejemplo Factura.'
+}
+
+export const cuerpoAsiento = (
+  concepto: string,
+  idAgencia: string,
+  lineas: LineaAsientoPropuesta[],
+  documento: DocumentoBorrador = { tipo: '', numero: '' },
+): AsientoManual => {
+  const tipo = documento.tipo.trim()
+  const numero = documento.numero.trim()
+  return {
+    concepto: concepto.trim().replace(/\s+/g, ' '),
+    idAgencia,
+    documentoSoporte: tipo && numero ? { tipo, numero } : null,
+    lineas,
+  }
+}
 
 /** `/contabilidad/asientos/nuevo` o `/contabilidad/asientos/:idAsiento/editar`; `undefined` = id inválido */
 export function idDeRuta(parametro: string | undefined): number | null | undefined {
@@ -113,6 +137,7 @@ export function detalleErroresAsiento(error: ApiError): string[] {
     const linea = /^lineas\[(\d+)\]/.exec(field)
     if (linea) return `Línea ${Number(linea[1]) + 1}: ${message}`
     if (field === 'concepto') return `Concepto: ${message}`
+    if (field.startsWith('documentoSoporte')) return `Documento de soporte: ${message}`
     return message
   })
 }
