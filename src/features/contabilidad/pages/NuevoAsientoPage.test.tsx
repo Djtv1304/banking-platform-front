@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Asiento } from '@/features/contabilidad/api/asientos.contract'
+import type { AsientoDetalle } from '@/features/contabilidad/api/asientos.contract'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { idDeRuta } from '@/features/contabilidad/lib/asiento-manual'
 import { NuevoAsientoPage } from '@/features/contabilidad/pages/NuevoAsientoPage'
@@ -14,7 +14,7 @@ const cuenta = (id: number, codigo: string): CuentaContable => ({
   idCuentaSuperior: null, esImputable: true, saldo: 0, estado: 'Activo',
 })
 
-const borrador = (extra: Partial<Asiento> = {}): Asiento => ({
+const borrador = (extra: Partial<AsientoDetalle> = {}): AsientoDetalle => ({
   idAsientoContable: 41, numeroAsiento: 'AS-000041', fechaAsiento: '2026-11-23', idTipoAsiento: 9, origen: 'MANUAL',
   concepto: 'Provisión de intereses', totalDebito: 10, totalCredito: 10, estado: 'BORRADOR', idAsientoReversion: null,
   idAgencia: '002', detalle: [], ...extra,
@@ -105,6 +105,25 @@ describe('NuevoAsientoPage (E4-04)', () => {
     const pagina = html('/contabilidad/asientos/41/editar')
     expect(pagina).toContain('Editar borrador de asiento')
     expect(pagina).toContain('Provisión de intereses')
+  })
+
+  it('al editar carga el documento de soporte y la glosa de cada línea (#456)', () => {
+    estado.asiento = {
+      isPending: false,
+      isError: false,
+      data: borrador({
+        documentoSoporte: { tipo: 'Factura', numero: '001-001-000012345' },
+        detalle: [
+          { idMovimientoContable: 1, idCuentaContable: 2, codigoCuenta: '110105', tipoMovimiento: 'DEBITO', monto: 10, idTransaccion: null, idAgencia: '002', glosa: 'Intereses de noviembre' },
+          { idMovimientoContable: 2, idCuentaContable: 3, codigoCuenta: '210135', tipoMovimiento: 'CREDITO', monto: 10, idTransaccion: null, idAgencia: '002' },
+        ],
+      }),
+    }
+    const pagina = html('/contabilidad/asientos/41/editar')
+    expect(pagina).toContain('Documento de soporte')
+    expect(pagina).toMatch(/id="asiento-documento-tipo"[^>]*value="Factura"/)
+    expect(pagina).toMatch(/id="asiento-documento-numero"[^>]*value="001-001-000012345"/)
+    expect(pagina).toContain('value="Intereses de noviembre"')
   })
 
   it('tras guardar desde «nuevo» el formulario remontado conserva el aviso de borrador guardado', () => {

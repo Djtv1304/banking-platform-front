@@ -16,7 +16,9 @@ import {
   etiquetaOrigenAsiento,
   etiquetaTexto,
   filtrosAsientosIniciales,
+  etiquetaUsuarioAsiento,
   formatearFechaAsiento,
+  formatearFechaHoraAsiento,
   hayLineasEnCuentasDeGrupo,
   idsCuentasDeGrupo,
   lineaEnCuentaDeGrupo,
@@ -148,6 +150,20 @@ describe('presentación', () => {
     expect(formatearFechaAsiento('2026-01-05')).toBe('05/01/2026')
     expect(formatearFechaAsiento('texto')).toBe('texto')
   })
+
+describe('trazabilidad (#456)', () => {
+  it('la fecha y hora de Ecuador se muestra tal cual llega, sin correrla por la zona', () => {
+    expect(formatearFechaHoraAsiento('2026-12-15T17:30:12.123')).toBe('15/12/2026 17:30')
+    expect(formatearFechaHoraAsiento('2026-12-15 08:05:00')).toBe('15/12/2026 08:05')
+    expect(formatearFechaHoraAsiento('2026-12-15')).toBe('15/12/2026')
+  })
+
+  it('nombra al usuario; sin nombre, por su id; sin nadie, null', () => {
+    expect(etiquetaUsuarioAsiento(' Ana Pérez ', 7)).toBe('Ana Pérez')
+    expect(etiquetaUsuarioAsiento(null, 7)).toBe('Usuario n.º 7')
+    expect(etiquetaUsuarioAsiento(undefined, null)).toBeNull()
+  })
+})
 
   it('muestra el nombre de la cuenta solo si el plan ya lo trae', () => {
     expect(etiquetaCuenta('110105', 'Caja general')).toBe('110105 · Caja general')

@@ -43,9 +43,10 @@ describe('GrillaAsiento', () => {
 
   it('cada control tiene nombre accesible por línea y la tabla, su leyenda', () => {
     const html = render()
-    for (const nombre of ['Cuenta de la línea 1', 'Debe de la línea 1', 'Haber de la línea 2']) expect(html).toContain(`aria-label="${nombre}"`)
+    for (const nombre of ['Cuenta de la línea 1', 'Glosa de la línea 1', 'Debe de la línea 1', 'Haber de la línea 2']) expect(html).toContain(`aria-label="${nombre}"`)
     expect(html).toContain('<caption class="sr-only">')
     expect(html).toMatch(/<th scope="col"[^>]*>Debe<\/th>/)
+    expect(html).toMatch(/<input[^>]*maxLength="200"[^>]*aria-label="Glosa de la línea 1"/)
   })
 
   it('el cuadre se anuncia con role=status y aria-live', () => {

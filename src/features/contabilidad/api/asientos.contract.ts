@@ -45,10 +45,23 @@ export const ASIENTOS_ENDPOINTS = {
 export const CONCEPTO_ASIENTO_MAXIMO = 200
 export const CONCEPTO_ASIENTO_MINIMO = 5
 
+/** #456 · Topes del backend (`GlosaLinea` y `DocumentoSoporte` en schemas.py) */
+export const GLOSA_LINEA_MAXIMO = 200
+export const DOCUMENTO_TIPO_MAXIMO = 40
+export const DOCUMENTO_NUMERO_MAXIMO = 60
+
+/** #456 · Documento que respalda el asiento manual, p. ej. Factura 001-001-000012345 (tipo libre, sin catálogo) */
+export interface DocumentoSoporte {
+  tipo: string
+  numero: string
+}
+
+/** PUT reemplaza todo: si no trae `documentoSoporte` o la `glosa` de una línea, el backend los quita */
 export interface AsientoManual {
   concepto: string
   idAgencia: string
-  lineas: { idCuentaContable: number; tipoMovimiento: 'DEBITO' | 'CREDITO'; monto: number }[]
+  documentoSoporte?: DocumentoSoporte | null
+  lineas: { idCuentaContable: number; tipoMovimiento: 'DEBITO' | 'CREDITO'; monto: number; glosa?: string }[]
 }
 
 export const asientoCreadoSchema = z.object({ idAsientoContable: z.number() })
@@ -91,6 +104,8 @@ export const movimientoAsientoSchema = z.object({
   monto: z.number(),
   idTransaccion: z.number().nullable(),
   idAgencia: z.string().nullable(),
+  /** #456 · Sólo en los asientos manuales; null si no se escribió */
+  glosa: z.string().nullish(),
 })
 
 export const asientoSchema = z.object({
@@ -113,6 +128,22 @@ export const asientoSchema = z.object({
   detalle: z.array(movimientoAsientoSchema),
 })
 
+const documentoSoporteSchema = z.object({ tipo: z.string(), numero: z.string() })
+
+/**
+ * CON-05 · El asiento con su trazabilidad (#456). Las fechas llegan en hora de Ecuador, sin zona.
+ * La aprobación va en null en los automáticos y en los manuales sin contabilizar.
+ */
+export const asientoDetalleSchema = asientoSchema.extend({
+  idUsuarioRegistro: z.number().nullish(),
+  nombreUsuarioRegistro: z.string().nullish(),
+  fechaHoraRegistro: z.string().nullish(),
+  idUsuarioAprobacion: z.number().nullish(),
+  nombreUsuarioAprobacion: z.string().nullish(),
+  fechaHoraAprobacion: z.string().nullish(),
+  documentoSoporte: documentoSoporteSchema.nullish(),
+})
+
 export const paginaAsientosSchema = z.object({
   items: z.array(asientoSchema),
   page: z.number(),
@@ -126,4 +157,5 @@ export const paginaAsientosSchema = z.object({
 
 export type MovimientoAsiento = z.infer<typeof movimientoAsientoSchema>
 export type Asiento = z.infer<typeof asientoSchema>
+export type AsientoDetalle = z.infer<typeof asientoDetalleSchema>
 export type PaginaAsientos = z.infer<typeof paginaAsientosSchema>

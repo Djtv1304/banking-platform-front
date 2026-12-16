@@ -4,8 +4,12 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 
 import { obtenerContextoAgencias } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
-import type { Asiento } from '@/features/contabilidad/api/asientos.contract'
-import { CONCEPTO_ASIENTO_MAXIMO } from '@/features/contabilidad/api/asientos.contract'
+import type { AsientoDetalle } from '@/features/contabilidad/api/asientos.contract'
+import {
+  CONCEPTO_ASIENTO_MAXIMO,
+  DOCUMENTO_NUMERO_MAXIMO,
+  DOCUMENTO_TIPO_MAXIMO,
+} from '@/features/contabilidad/api/asientos.contract'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { GrillaAsiento } from '@/features/contabilidad/components/GrillaAsiento'
 import { useAsiento } from '@/features/contabilidad/hooks/useAsientos'
@@ -17,6 +21,7 @@ import {
   detalleErroresAsiento,
   errorAgencia,
   errorConcepto,
+  errorDocumento,
   esBorrador,
   idDeRuta,
   mensajeErrorAsientoManual,
@@ -26,7 +31,7 @@ import { indiceDeCuentas, lineasDeAsiento, lineasParaBorrador, lineasParaEnviar 
 import { mensajeErrorPlanCuentas } from '@/features/contabilidad/lib/mensajes'
 import { toApiError, type ApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
-import { Aviso, Button, Cargando, Label, Textarea } from '@/shared/ui'
+import { Aviso, Button, Cargando, Input, Label, Textarea } from '@/shared/ui'
 
 const tarjeta = 'rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8'
 
@@ -110,7 +115,7 @@ function AsientoEnviado({ pendiente }: { pendiente: boolean }) {
   )
 }
 
-function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?: Asiento }) {
+function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?: AsientoDetalle }) {
   const navigate = useNavigate()
   // Al guardar desde «nuevo» la ruta cambia y el formulario se monta de nuevo: el aviso llega por la navegación
   const guardadoAlNavegar = guardadoDeNavegacion(useLocation().state)
@@ -119,6 +124,10 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
   const [idAsiento, setIdAsiento] = useState<number | null>(asiento?.idAsientoContable ?? null)
   const [concepto, setConcepto] = useState(asiento?.concepto ?? '')
   const [agenciaElegida, setAgenciaElegida] = useState(asiento?.idAgencia ?? '')
+  const [documento, setDocumento] = useState({
+    tipo: asiento?.documentoSoporte?.tipo ?? '',
+    numero: asiento?.documentoSoporte?.numero ?? '',
+  })
   const [intentado, setIntentado] = useState(false)
   const [resultado, setResultado] = useState<Resultado | null>(() => (guardadoAlNavegar ? { tipo: 'guardado' } : null))
   const guardar = useGuardarAsiento()
@@ -135,12 +144,13 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
 
   const fallaConcepto = errorConcepto(concepto)
   const fallaAgencia = errorAgencia(idAgencia)
+  const fallaDocumento = errorDocumento(documento)
   const ocupado = guardar.isPending || enviar.isPending
-  const motivoNoEnviar = fallaConcepto ?? fallaAgencia ?? grilla.resumen.motivoNoEnviar
+  const motivoNoEnviar = fallaConcepto ?? fallaAgencia ?? fallaDocumento ?? grilla.resumen.motivoNoEnviar
   const puedeEnviar = !motivoNoEnviar && !ocupado
 
   const guardarBorrador = async (lineas: NonNullable<ReturnType<typeof lineasParaBorrador>>, navegar = true) => {
-    const id = await guardar.mutateAsync({ idAsiento, asiento: cuerpoAsiento(concepto, idAgencia, lineas) })
+    const id = await guardar.mutateAsync({ idAsiento, asiento: cuerpoAsiento(concepto, idAgencia, lineas, documento) })
     if (idAsiento === null) {
       setIdAsiento(id)
       if (!navegar) return id
@@ -152,7 +162,7 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
   const alGuardar = async () => {
     setIntentado(true)
     const lineas = lineasParaBorrador(grilla.lineas, grilla.indice)
-    if (fallaConcepto || fallaAgencia || !lineas) return
+    if (fallaConcepto || fallaAgencia || fallaDocumento || !lineas) return
     try {
       await guardarBorrador(lineas)
       setResultado({ tipo: 'guardado' })
@@ -179,6 +189,7 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
   const idAgenciaCampo = 'asiento-agencia'
   const verConcepto = intentado && fallaConcepto
   const verAgencia = intentado && fallaAgencia
+  const verDocumento = intentado && fallaDocumento
 
   return (
     <form className="flex flex-col gap-6" noValidate onSubmit={event => event.preventDefault()} aria-label="Asiento manual">
@@ -230,6 +241,41 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
             </p>
           )}
         </div>
+        <fieldset
+          className="flex flex-col gap-2 md:col-span-2"
+          aria-describedby={verDocumento ? 'asiento-documento-error' : undefined}
+        >
+          <legend className="mb-2 text-sm font-semibold text-heading">
+            Documento de soporte <span className="font-normal text-muted-foreground">(opcional)</span>
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
+            <Input
+              id="asiento-documento-tipo"
+              value={documento.tipo}
+              maxLength={DOCUMENTO_TIPO_MAXIMO}
+              autoComplete="off"
+              placeholder="Tipo, p. ej. Factura"
+              aria-label="Tipo de documento"
+              aria-invalid={verDocumento && !documento.tipo.trim() ? true : undefined}
+              disabled={ocupado}
+              className="h-11 rounded-xl border-border bg-field text-base md:text-base dark:bg-field"
+              onChange={event => setDocumento(d => ({ ...d, tipo: event.target.value }))}
+            />
+            <Input
+              id="asiento-documento-numero"
+              value={documento.numero}
+              maxLength={DOCUMENTO_NUMERO_MAXIMO}
+              autoComplete="off"
+              placeholder="Número, p. ej. 001-001-000012345"
+              aria-label="Número del documento"
+              aria-invalid={verDocumento && !documento.numero.trim() ? true : undefined}
+              disabled={ocupado}
+              className="h-11 rounded-xl border-border bg-field text-base md:text-base dark:bg-field"
+              onChange={event => setDocumento(d => ({ ...d, numero: event.target.value }))}
+            />
+          </div>
+          {verDocumento && <p id="asiento-documento-error" className="text-sm text-destructive">{fallaDocumento}</p>}
+        </fieldset>
       </section>
 
       <section className={tarjeta} aria-labelledby="asiento-lineas">
