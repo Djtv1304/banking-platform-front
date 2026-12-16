@@ -15,7 +15,7 @@ const comprobanteSIS = {
   principal: '2500.00', solca: '12.50', neto: '2487.50',
 }
 
-test('confirma el desembolso y muestra el comprobante devuelto por SIS', async ({ page }) => {
+test('abre la bandeja desde Desembolsos y confirma la operación con comprobante SIS', async ({ page }) => {
   let pagos = 0
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url())
@@ -43,6 +43,10 @@ test('confirma el desembolso y muestra el comprobante devuelto por SIS', async (
   })
   await simularSesionCredito(page, supervisor, agencia)
   await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Hola, Supervisor' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Solicitudes aprobadas pendientes de desembolso' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Desembolsos', exact: true }).click()
+  await expect(page).toHaveURL(/\/creditos\/desembolsos$/)
   await page.getByRole('button', { name: /SOL-QA-7.*Cliente QA/ }).click()
   await expect(page.getByText('Pagaré firmado')).toBeVisible()
   await expect(page.getByText('USD 2487.50')).toBeVisible()
