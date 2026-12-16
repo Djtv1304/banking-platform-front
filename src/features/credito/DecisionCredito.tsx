@@ -5,7 +5,7 @@ import { useAuthStore } from '@/features/auth'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
 import { apiClient } from '@/shared/api'
-import { Button, Input } from '@/shared/ui'
+import { Aviso, Button, Input } from '@/shared/ui'
 
 const base = '/api/v1/creditos/solicitudes'
 
@@ -16,7 +16,11 @@ type Resultado = {
   confirmacionPendiente: boolean
   inicioVigencia: string | null
 }
-type VersionPlan = { versionPlan: number; fechaPlan: string; tamano: number }
+type VersionPlan = {
+  versionPlan: number
+  fechaPlan: string
+  modoDescarga?: 'ARCHIVADO' | 'GENERADO' | 'NO_DISPONIBLE'
+}
 
 export function DecisionCredito({ id }: { id: number }) {
   const cache = useQueryClient()
@@ -128,11 +132,17 @@ export function PlanesCredito({ id }: { id: number }) {
     <h4 className="font-semibold">Plan de amortización</h4>
     {planes.isError && <p role="alert">No se pudieron consultar las versiones del plan.</p>}
     {planes.data?.length === 0 && <p>Sin versiones de plan disponibles.</p>}
+    {planes.data?.some(plan => plan.modoDescarga === 'GENERADO') && (
+      <Aviso>Descarga y guarda una copia del PDF. Las versiones generadas al descargar no se almacenan.</Aviso>
+    )}
     <ul className="list-disc pl-5">{planes.data?.map(plan =>
-      <li key={plan.versionPlan}><a className="underline"
-        href={base + '/' + id + '/planes/' + plan.versionPlan}>
-        Descargar versión {plan.versionPlan}
-      </a> · {plan.fechaPlan}
+      <li key={plan.versionPlan}>
+        {plan.modoDescarga === 'NO_DISPONIBLE'
+          ? <span>Versión {plan.versionPlan} (PDF no disponible)</span>
+          : <a className="underline" href={base + '/' + id + '/planes/' + plan.versionPlan}>
+              {plan.modoDescarga === 'GENERADO' ? 'Generar y descargar' : 'Descargar'} versión {plan.versionPlan}
+            </a>}
+        {' · '}{plan.fechaPlan}
         {puedeRegistrar && import.meta.env.VITE_E907_INSTRUMENTOS_DEMO === '1' &&
           <InstrumentosDemo key={id + '-' + plan.versionPlan} raiz={base + '/' + id + '/planes/' + plan.versionPlan} />}
       </li>,
