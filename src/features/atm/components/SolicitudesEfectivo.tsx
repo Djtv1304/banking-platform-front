@@ -6,6 +6,9 @@ import { ESTADOS_SOLICITUD, MOTIVO_MAX, type SolicitudEfectivo } from '@/feature
 import { useCodigosAtm, useConfirmarSolicitud, useRechazarSolicitud, useSolicitudesEfectivo } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
+/** El servidor ya envía la hora de Ecuador, sin zona */
+const fechaHora = (v?: string | null) => (v ? v.replace('T', ' ').slice(0, 16) : '—')
+
 function Tarjeta({ solicitud, codigo, puedeOperar }: { solicitud: SolicitudEfectivo; codigo: string; puedeOperar: boolean }) {
   const confirmar = useConfirmarSolicitud()
   const rechazar = useRechazarSolicitud()
@@ -19,10 +22,14 @@ function Tarjeta({ solicitud, codigo, puedeOperar }: { solicitud: SolicitudEfect
         <p className="font-semibold text-heading">
           {solicitud.tipo} · {codigo} · {formatearMonto(solicitud.monto)}
         </p>
-        <span className="text-sm text-muted-foreground">{solicitud.estado}</span>
+        <span className="text-sm text-muted-foreground">{solicitud.estado} · N.º {solicitud.idSolicitud}</span>
       </div>
       <p className="mt-1 text-sm text-muted-foreground">
         {solicitud.gavetas.map((g) => `Gaveta ${g.numeroGaveta}: ${g.cantidad} piezas`).join(' · ')}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Solicitó: {solicitud.solicitadoPorNombre ?? `#${solicitud.solicitadoPor}`} · {fechaHora(solicitud.fechaSolicitud)}
+        {solicitud.resueltoPor != null && ` · ${solicitud.estado === 'Rechazada' ? 'Rechazó' : 'Confirmó'}: ${solicitud.resueltoPorNombre ?? `#${solicitud.resueltoPor}`} · ${fechaHora(solicitud.fechaResolucion)}`}
       </p>
       {solicitud.motivoRechazo && <p className="mt-1 text-sm">Motivo del rechazo: {solicitud.motivoRechazo}</p>}
       {pendiente && puedeOperar && (
