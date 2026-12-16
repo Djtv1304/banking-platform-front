@@ -146,6 +146,7 @@ const mensajesCambio: Record<string, string> = {
   USUARIO_PENDIENTE_DE_VINCULO: 'La cuenta debe completar su v\u00ednculo antes del cambio.',
   NIVEL_INSUFICIENTE: 'Tu nivel de autorizaci\u00f3n es insuficiente para estos roles.',
   ROLES_INCOMPATIBLES: 'La pol\u00edtica institucional impide combinar los roles seleccionados.',
+  ROLES_DESINCRONIZADOS: 'Los roles del usuario no coinciden con la pol\u00edtica institucional. Consulta sus roles vigentes antes de volver a intentar.',
   CORREO_REQUIERE_CAMBIO_SEPARADO: 'Guarda el correo en una solicitud separada.',
   POLITICA_ROLES_NO_CONFIGURADA: 'La pol\u00edtica institucional de roles no est\u00e1 configurada.',
   OPERACION_NO_CONFIGURADA: 'La operaci\u00f3n a\u00fan no est\u00e1 configurada.',
