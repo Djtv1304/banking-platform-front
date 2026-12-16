@@ -28,8 +28,8 @@ const CLAVE_PRODUCTOS = ['organizacion', 'productos'] as const
 /** El catálogo de productos activos (apertura de cuentas, tarjetas) también cambia al guardar */
 const CLAVE_CATALOGO = ['catalogos', 'productos'] as const
 
-export function useTiposProducto() {
-  return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'tipos'], queryFn: listarTiposProducto })
+export function useTiposProducto(habilitado = true) {
+  return useQuery({ queryKey: [...CLAVE_PRODUCTOS, 'tipos'], queryFn: listarTiposProducto, enabled: habilitado })
 }
 
 /** Las pestañas de Productos; se refrescan al editar «Tipos de productos» */

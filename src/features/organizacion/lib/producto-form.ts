@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
 import type { TipoTasa } from '@/features/catalogos'
+import { CODIGO_TIPO_CERTIFICADO, tipoCuentaSchema } from '@/features/organizacion/api/productos.contract'
 import type {
   GrupoProducto,
   ProductoAdmin,
@@ -87,7 +88,7 @@ export function productoFormSchema(naturaleza: TipoProductoAdmin) {
   return camposProducto.superRefine((valor, ctx) => {
     const falta = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
     if (naturaleza === 'Cuenta') {
-      if (!['Ahorro', 'Corriente'].includes(valor.tipoCuenta)) falta('tipoCuenta', 'Elige el tipo de cuenta.')
+      if (!tipoCuentaSchema.safeParse(valor.tipoCuenta).success) falta('tipoCuenta', 'Elige el tipo de cuenta.')
       if (valor.montoAperturaMinimo !== '' && !/^\d{1,13}(\.\d{1,2})?$/.test(valor.montoAperturaMinimo)) {
         falta('montoAperturaMinimo', 'Usa un monto en dólares, con hasta 2 decimales.')
       }
@@ -129,7 +130,9 @@ export const valoresEdicion = (producto: ProductoAdmin): ProductoFormInput => ({
 })
 
 /** Solo los campos de la naturaleza del grupo: el backend rechaza los que no aplican */
-export function payloadCrear(datos: ProductoFormData, grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'>): ProductoCreate {
+export function payloadCrear(
+  datos: ProductoFormData, grupo: Pick<GrupoProducto, 'idGrupoProducto' | 'naturaleza'>, idTipoCertificado?: number,
+): ProductoCreate {
   const tipo = grupo.naturaleza
   const body: ProductoCreate = {
     idGrupoProducto: grupo.idGrupoProducto,
@@ -140,7 +143,8 @@ export function payloadCrear(datos: ProductoFormData, grupo: Pick<GrupoProducto,
   }
   if (datos.descripcion) body.descripcion = datos.descripcion
   if (tipo === 'Cuenta') {
-    body.tipoCuenta = datos.tipoCuenta as ProductoCreate['tipoCuenta']
+    if (datos.tipoCuenta === CODIGO_TIPO_CERTIFICADO) body.idTipoProducto = idTipoCertificado
+    else body.tipoCuenta = datos.tipoCuenta as ProductoCreate['tipoCuenta']
     if (datos.montoAperturaMinimo) body.montoAperturaMinimo = Number(datos.montoAperturaMinimo)
   }
   if (tipo === 'Credito') body.segmentoCredito = datos.segmentoCredito as SegmentoCredito

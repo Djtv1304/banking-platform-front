@@ -25,13 +25,15 @@ import {
   SelectValue,
 } from '@/shared/ui'
 import { useRedes } from '@/features/catalogos'
+import { etiquetaTipoCuenta } from '@/features/cuenta/lib/formato'
 import {
+  CODIGO_TIPO_CERTIFICADO,
   type GrupoProducto,
   type ProductoAdmin,
   type TipoProductoAdmin,
 } from '@/features/organizacion/api/productos.contract'
 import { CampoAgencia as Campo, inputClassName, selectClassName } from '@/features/organizacion/components/CampoAgencia'
-import { useActualizarProducto, useCrearProducto, useSegmentosCredito } from '@/features/organizacion/hooks/useProductosAdmin'
+import { useActualizarProducto, useCrearProducto, useSegmentosCredito, useTiposProducto } from '@/features/organizacion/hooks/useProductosAdmin'
 import { a11yCampo } from '@/features/organizacion/lib/agencias'
 import {
   campoDelError,
@@ -112,6 +114,8 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   const [sinCambios, setSinCambios] = useState(false)
   const redes = useRedes()
   const segmentos = useSegmentosCredito(naturaleza === 'Credito')
+  const tipos = useTiposProducto(naturaleza === 'Cuenta' && !editando)
+  const idTipoCertificado = tipos.data?.find(t => t.codigo === CODIGO_TIPO_CERTIFICADO)?.idTipoProducto
   const crear = useCrearProducto()
   const actualizar = useActualizarProducto()
   const mutacion = editando ? actualizar : crear
@@ -138,7 +142,11 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   const guardar = (datos: ProductoFormData) => {
     setSinCambios(false)
     if (modo.tipo === 'crear') {
-      crear.mutate(payloadCrear(datos, modo.grupo), {
+      if (datos.tipoCuenta === CODIGO_TIPO_CERTIFICADO && idTipoCertificado === undefined) {
+        setError('tipoCuenta', { message: 'El tipo de certificado de aportación no está disponible en el catálogo.' })
+        return
+      }
+      crear.mutate(payloadCrear(datos, modo.grupo, idTipoCertificado), {
         onSuccess: (p) => onGuardado(`Creamos ${p.nombreProducto} en Borrador. Ahora agrega sus modelos comerciales.`),
         onError: alFallar,
       })
@@ -233,6 +241,8 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
               [
                 { valor: 'Ahorro', texto: 'Ahorro' },
                 { valor: 'Corriente', texto: 'Corriente' },
+                ...(idTipoCertificado !== undefined || inicial.tipoCuenta === CODIGO_TIPO_CERTIFICADO
+                  ? [{ valor: CODIGO_TIPO_CERTIFICADO, texto: etiquetaTipoCuenta(CODIGO_TIPO_CERTIFICADO) }] : []),
               ],
               { deshabilitado: editando },
             )}

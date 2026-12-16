@@ -1,8 +1,6 @@
 import type { CertificadosVentanilla } from '@/features/caja/api/certificados.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
-import type { Cuenta } from '@/features/cuenta'
-
-export const esDeCertificados = ({ tipoCuenta }: Pick<Cuenta, 'tipoCuenta'>) => tipoCuenta === 'CERTIFICADO_APORTACION'
+export { esDeCertificados } from '@/features/cuenta/lib/formato'
 
 export interface LimitesAporte {
   /** Solo en el primer aporte */

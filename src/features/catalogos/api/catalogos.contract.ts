@@ -127,6 +127,7 @@ export const productoSchema = z.object({
   idRed: z.number().nullable(),
   /** Solo Cuenta */
   tipoCuenta: z.string().nullable(),
+  codigoTipoProducto: z.string().nullish(),
   permiteOperacionesPresenciales: z.boolean(),
   /** Subproductos activos; TAR-01 pide `idSubProducto` (define el BIN de la tarjeta) */
   subproductos: z.array(subProductoSchema),

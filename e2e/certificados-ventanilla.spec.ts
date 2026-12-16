@@ -4,7 +4,7 @@ import {
   autorizadosQa, buscarCuenta, comprobante, cuentaQa, rechazoDepositante, respuestaVentanilla, type ReglasDepositante,
 } from './ventanilla-simulada'
 
-const cuenta = { ...cuentaQa, tipoCuenta: 'CERTIFICADO_APORTACION' }
+const cuenta = { ...cuentaQa, tipoCuenta: 'CERTIFICADO_APORTACION', codigoTipoProducto: 'CERTIFICADO_APORTACION' }
 
 interface Certificados {
   estado: string

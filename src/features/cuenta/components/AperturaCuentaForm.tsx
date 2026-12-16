@@ -26,7 +26,7 @@ import { ConfirmarAperturaDialog } from '@/features/cuenta/components/ConfirmarA
 import { CuentaAbierta } from '@/features/cuenta/components/CuentaAbierta'
 import { useAbrirCuenta } from '@/features/cuenta/hooks/useAperturaCuenta'
 import { campoErrorApertura, mensajeErrorApertura, type CampoApertura } from '@/features/cuenta/lib/apertura'
-import { etiquetaAgencia, etiquetaTipoCuenta, formatearMonto } from '@/features/cuenta/lib/formato'
+import { esDeCertificados, etiquetaAgencia, formatearMonto } from '@/features/cuenta/lib/formato'
 import {
   aCuentaCreate,
   aperturaVacia,
@@ -253,8 +253,8 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
                   {sub.producto.nombreProducto} · {sub.nombreSubProducto}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {sub.producto.tipoCuenta === 'CERTIFICADO_APORTACION'
-                    ? etiquetaTipoCuenta(sub.producto.tipoCuenta)
+                  {esDeCertificados(sub.producto)
+                    ? 'Certificados de aportación'
                     : sub.producto.tipoCuenta && `Cuenta ${sub.producto.tipoCuenta.toLowerCase()}`}
                 </span>
               </span>

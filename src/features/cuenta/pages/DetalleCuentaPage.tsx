@@ -22,7 +22,7 @@ import { useAutorizadosCuenta, useCuenta, useIdCliente, useNombresCuenta, useSal
 import { usePermisosCupos } from '@/features/cuenta/hooks/useCupos'
 import { leerIdCuenta } from '@/features/cuenta/lib/filtros'
 import { puedeVerEstadoCuenta } from '@/features/cuenta/lib/permisos'
-import { etiquetaTipoCuenta, formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
+import { esDeCertificados, etiquetaTipoCuenta, formatearFechaConsulta, formatearMonto } from '@/features/cuenta/lib/formato'
 import { MovimientosCuenta } from '@/features/cuenta/pages/MovimientosCuentaPage'
 import { RetencionesCuenta } from '@/features/cuenta/components/RetencionesCuenta'
 
@@ -94,7 +94,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const asesor = usuario?.roles.includes('ASESOR') ?? false
   const cumplimiento = usuario?.roles.includes('CUMPLIMIENTO') ?? false
   const admin = usuario?.roles.includes('ADMIN') ?? false
-  const certificados = cuenta.tipoCuenta === 'CERTIFICADO_APORTACION'
+  const certificados = esDeCertificados(cuenta)
   const puedeConsultarCierre = usePuedeFuncion('cuentas.cierre.consultar', asesor || supervisor || admin || cumplimiento)
   const puedeConsultarCuenta = usePuedeFuncion('cuentas.consultar', asesor || supervisor || admin || cumplimiento || usuario?.roles.includes('CAJERO') === true)
   const puedeSolicitarCierre = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)

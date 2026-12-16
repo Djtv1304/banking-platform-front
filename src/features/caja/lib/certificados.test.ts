@@ -11,6 +11,8 @@ const activa = { ...primerAporte, estado: 'ACTIVA' as const }
 describe('límites del aporte a certificados', () => {
   it('reconoce solo las cuentas de certificados', () => {
     expect(esDeCertificados({ tipoCuenta: 'CERTIFICADO_APORTACION' })).toBe(true)
+    expect(esDeCertificados({ codigoTipoProducto: 'CERTIFICADO_APORTACION', tipoCuenta: 'Ahorro' })).toBe(true)
+    expect(esDeCertificados({ codigoTipoProducto: 'CUENTA_AHORRO', tipoCuenta: 'CERTIFICADO_APORTACION' })).toBe(false)
     expect(esDeCertificados({ tipoCuenta: 'AHORRO' } as never)).toBe(false)
   })
 
