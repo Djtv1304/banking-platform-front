@@ -27,7 +27,7 @@ import { CATALOGOS_ROLES, CatalogosPage } from '@/features/catalogos'
 import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
-import { AtmPage } from '@/features/atm'
+import { AtmPage, SimuladorAtmPage } from '@/features/atm'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusquedaClientes } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
@@ -55,6 +55,11 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
+      {
+        // Simulador de ATM: pantalla de cajero fuera del layout administrativo
+        element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
+        children: [{ path: '/atm-simulador', element: <SimuladorAtmPage /> }],
+      },
       {
         element: <DashboardLayout />,
         children: [
