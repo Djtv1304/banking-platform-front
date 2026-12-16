@@ -93,7 +93,10 @@ export function validarFiltros(
       errores[filtro.nombre] = 'Este campo es obligatorio.'
       continue
     }
-    if (valor === '') continue
+    if (valor === '') {
+      if (filtro.tipo === 'fecha' && (filtro.nombre === 'desde' || filtro.nombre === 'hasta')) errores[filtro.nombre] = `Indica la fecha «${filtro.etiqueta}» para generar la vista previa.`
+      continue
+    }
 
     if (filtro.tipo === 'fecha' && !esFechaValida(valor)) {
       errores[filtro.nombre] = 'Ingresa una fecha válida.'

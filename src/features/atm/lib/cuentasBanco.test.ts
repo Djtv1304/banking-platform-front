@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { ESTADOS_CUADRE, ETIQUETA_ESTADO_CUADRE } from '@/features/atm/api/atm.contract'
-import { cuentasBanco } from '@/features/atm/lib/acceso'
+import { cuentasBanco, simuladorHabilitado } from '@/features/atm/lib/acceso'
 import { nombreOperacion } from '@/features/auditoria/lib/presentacion'
 
 const cuenta = (id: number, codigo: string, nombre: string, extra: Partial<CuentaContable> = {}): CuentaContable => ({
@@ -12,12 +12,12 @@ const cuenta = (id: number, codigo: string, nombre: string, extra: Partial<Cuent
 
 describe('cuentasBanco', () => {
   const plan = [
-    cuenta(3, '1.1.02', 'Bancos'), cuenta(1, '1.1.01', 'Caja'),
-    cuenta(2, '2.1.01', 'Depósitos', { naturaleza: 'ACREEDORA', tipoCuenta: 'PASIVO' }),
-    cuenta(4, '1.1', 'Disponible', { esImputable: false }), cuenta(5, '1.1.09', 'Vieja', { estado: 'Inactivo' }),
+    cuenta(3, '11030105', 'Bancos'), cuenta(1, '11010105', 'Caja'),
+    cuenta(2, '21010105', 'Depósitos', { naturaleza: 'ACREEDORA', tipoCuenta: 'PASIVO' }),
+    cuenta(4, '11', 'Disponible', { esImputable: false }), cuenta(6, '18010105', 'Terrenos'), cuenta(7, '16909005', 'Por cobrar a redes'), cuenta(5, '11030999', 'Vieja', { estado: 'Inactivo' }),
   ]
-  it('ofrece solo cuentas de movimiento deudoras activas, ordenadas por código', () => {
-    expect(cuentasBanco(plan, '', '').map((c) => c.codigoCuenta)).toEqual(['1.1.01', '1.1.02'])
+  it('ofrece solo fondos disponibles y por cobrar a redes (sin activos fijos), activas y de movimiento, por código', () => {
+    expect(cuentasBanco(plan, '', '').map((c) => c.codigoCuenta)).toEqual(['11010105', '11030105', '16909005'])
   })
   it('filtra por texto y conserva la cuenta elegida', () => {
     expect(cuentasBanco(plan, 'banc', '').map((c) => c.idCuentaContable)).toEqual([3])
@@ -33,5 +33,12 @@ describe('etiquetas en español', () => {
   it('traduce la operación de aprobación', () => {
     expect(nombreOperacion('Insert')).toBe('Alta')
     expect(nombreOperacion(null)).toBeNull()
+  })
+})
+
+describe('simulador ATM', () => {
+  it('solo existe en desarrollo, no en el build desplegado', () => {
+    expect(simuladorHabilitado(false)).toBe(false)
+    expect(simuladorHabilitado(true)).toBe(true)
   })
 })

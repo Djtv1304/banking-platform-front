@@ -217,8 +217,8 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
                         <Button variant="ghost" size="sm" onClick={() => sub.estadoCatalogo === 'Borrador' ? setParametrizar(sub) : navegar(`/productos/subproductos/${sub.idSubProducto}/condiciones`)} aria-label={`Parámetros de ${sub.codigoSubProducto}`}>
                           <SlidersHorizontal />
                           Parámetros
-                        </Button>
-                        {(producto.tipoProducto === 'Cuenta' || producto.tipoProducto === 'Inversion') && <Button asChild variant="ghost" size="sm"><Link to={`/productos/subproductos/${sub.idSubProducto}/numeracion`} aria-label={`Numeracion de ${sub.codigoSubProducto}`}>Numeracion</Link></Button>}
+                        </Button>{' '}
+                        {(producto.tipoProducto === 'Cuenta' || producto.tipoProducto === 'Inversion') && <Button asChild variant="ghost" size="sm"><Link to={`/productos/subproductos/${sub.idSubProducto}/numeracion`} aria-label={`Numeración de ${sub.codigoSubProducto}`}>Numeración</Link></Button>}
                         <EstadoProductoAcciones ruta={PRODUCTOS_ENDPOINTS.subproducto(sub.idSubProducto)}
                           estado={sub.estadoCatalogo ?? (sub.estado === 'A' ? 'Activo' : 'Suspendido')}
                           puedeSolicitar={puedeSolicitarEstado} />

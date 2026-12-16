@@ -1,5 +1,6 @@
 import { cn } from '@/shared/lib'
 import { EstadoPantalla, Paginacion } from '@/shared/ui'
+import { nombreOperacion } from '@/features/auditoria/lib/presentacion'
 import type { ColumnaCatalogo, VistaReporte } from '@/features/reportes/api/reportes.contract'
 
 interface VistaPreviaReporteProps {
@@ -14,7 +15,23 @@ interface VistaPreviaReporteProps {
   onReintentar?: () => void
 }
 
-function formatearCelda(valor: unknown, tipo: ColumnaCatalogo['tipo']): string {
+const FECHA_HORA_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
+const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/
+const COLUMNAS_OPERACION = ['operacion', 'operación', 'codigoOperacion']
+
+/** Fechas ISO a formato local de Ecuador; códigos de operación a su etiqueta. Solo presentación. */
+function formatearTexto(valor: string, clave: string): string {
+  const dia = SOLO_FECHA.exec(valor)
+  if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`
+  if (FECHA_HORA_ISO.test(valor)) {
+    const iso = /(Z|[+-]\d{2}:?\d{2})$/.test(valor) ? valor : `${valor}Z`
+    const fecha = new Date(iso)
+    if (!Number.isNaN(fecha.getTime())) return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium' })
+  }
+  return COLUMNAS_OPERACION.includes(clave) ? (nombreOperacion(valor) ?? valor) : valor
+}
+
+function formatearCelda(valor: unknown, tipo: ColumnaCatalogo['tipo'], clave = ''): string {
   if (valor === null || valor === undefined || valor === '') return '—'
   if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
   if (typeof valor === 'number') {
@@ -24,7 +41,7 @@ function formatearCelda(valor: unknown, tipo: ColumnaCatalogo['tipo']): string {
         : String(valor)
       : '—'
   }
-  if (typeof valor === 'string') return valor
+  if (typeof valor === 'string') return formatearTexto(valor, clave)
   return String(valor)
 }
 
@@ -91,7 +108,7 @@ export function VistaPreviaReporte({
                       col.tipo === 'numero' && 'text-right tabular-nums',
                     )}
                   >
-                    {formatearCelda(fila[col.clave], col.tipo)}
+                    {formatearCelda(fila[col.clave], col.tipo, col.clave)}
                   </td>
                 ))}
               </tr>

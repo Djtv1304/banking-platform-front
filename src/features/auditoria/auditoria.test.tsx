@@ -12,7 +12,7 @@ import { SelectorUsuario } from '@/features/auditoria/components/SelectorUsuario
 import { PestanaHistorial } from '@/features/auditoria/components/PestanaHistorial'
 import { IntegridadPage } from '@/features/auditoria/pages/IntegridadPage'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
-import { fechaEcuador, nombreEvento, nombreModulo, textoFechaLocal, textoTarea, textoResultado } from '@/features/auditoria/lib/presentacion'
+import { fechaEcuador, nombreEvento, nombreModulo, nombreOperacion, textoDescripcion, textoFechaLocal, textoFiltro, textoGrupo, textoTarea, textoResultado } from '@/features/auditoria/lib/presentacion'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 // El barril de auth necesita el navegador; aquí solo interesan los roles de la sesión
@@ -204,5 +204,30 @@ describe('E8-01 · selector de usuario', () => {
     expect(html).toContain('role="combobox"')
     expect(html).toContain('Nombre, correo o documento')
     expect(html).not.toContain('type="number"')
+  })
+})
+
+describe('etiquetas en español (pulido 2)', () => {
+  it('nombra con tildes los códigos de evento conocidos', () => {
+    expect(nombreEvento('CAJ_LIMITE_EFECTIVO_ACTUALIZADO')).toBe('Caja · límite efectivo actualizado')
+    expect(nombreEvento('APR_OPERACION_EJECUTADA')).toBe('Aprobación · operación ejecutada')
+    expect(nombreEvento('CON_ASIENTO_AUTOMATICO')).toBe('Contabilidad · asiento automático')
+    expect(nombreEvento('CRE_SITUACION')).toBe('Crédito · situación')
+    expect(nombreEvento('CRE_BURO_CONSULTADO')).toBe('Crédito · buró consultado')
+    expect(nombreEvento('CRE_DATO_FINANCIERO_LEIDO')).toBe('Crédito · dato financiero leído')
+    expect(nombreEvento('REGISTRAR_DEVOLUCION')).toBe('Registrar devolución')
+    expect(nombreEvento('SOLICITAR_DOTACION')).toBe('Solicitar dotación')
+    expect(nombreEvento('TRX_COMPROBANTE_IMPRESO')).toBe('Transacción · comprobante impreso')
+    expect(nombreEvento('USR_CONSULTADO')).toBe('Usuario · consultado')
+    expect(nombreEvento('ACCESOS_DENEGADOS_USUARIO')).toBe('Accesos denegados por usuario')
+    expect(nombreEvento('TAREA_ERROR')).toBe('Error al ejecutar la tarea')
+    expect(nombreEvento('CLI_ARCHIVOS_HUERFANOS')).toBe('Cliente · archivos huérfanos')
+  })
+  it('traduce operaciones y humaniza descripciones y filtros', () => {
+    for (const [crudo, esperado] of [['Insert', 'Alta'], ['Crear', 'Alta'], ['Actualizar', 'Modificación'], ['Vincular', 'Vinculación'], ['PAR-EDITAR', 'Parámetros · modificación'], ['PRD-CONDICION', 'Producto · condición'], ['PAR-CANCELAR', 'Parámetros · cancelación']]) expect(nombreOperacion(crudo)).toBe(esperado)
+    expect(textoDescripcion('en_revision cuadre: 6')).toBe('En revisión cuadre: 6')
+    expect(textoDescripcion('AUT-01 Inicio de sesión workos')).toBe('Inicio de sesión WorkOS')
+    expect(textoFiltro('estado=CON_DIFERENCIA')).toBe('estado: con diferencia')
+    expect(textoGrupo('GLOBAL')).toBe('Global')
   })
 })

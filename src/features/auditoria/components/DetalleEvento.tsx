@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { ComparadorCambios, InsigniaEstado } from '@/shared/ui'
 import type { DetalleEvento as DetalleEventoType } from '@/features/auditoria/api/auditoria.contract'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
-import { nombreEvento, nombreOperacion, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, textoDescripcion, nombreOperacion, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
 
 function esCambiosAntesDespues(cambios: unknown): cambios is { antes: Record<string, unknown>; despues: Record<string, unknown> } {
   if (!cambios || typeof cambios !== 'object') return false
@@ -56,7 +56,7 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
           <Campo etiqueta="ID de objetivo">{evento.idObjetivo}</Campo>
           <Campo etiqueta="ID de traza">{evento.correlacion}</Campo>
           <Campo etiqueta="Módulo">{evento.modulo}</Campo>
-          <Campo etiqueta="Descripción">{evento.descripcion}</Campo>
+          <Campo etiqueta="Descripción">{textoDescripcion(evento.descripcion)}</Campo>
         </dl>
       </section>
 

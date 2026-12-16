@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 
 import { InsigniaEstado } from '@/shared/ui'
 import type { EventoItem } from '@/features/auditoria/api/auditoria.contract'
-import { nombreEvento, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, textoDescripcion, textoFechaLocal, tonoResultado, tonoSeveridad } from '@/features/auditoria/lib/presentacion'
 
 /** Lista de eventos con enlace al detalle (por AuditoriaID, el identificador que acepta la API). */
 export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos: EventoItem[]; titulo: string; conAgencia?: boolean }) {
@@ -36,7 +36,7 @@ export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos:
               <td className="p-2">
                 <InsigniaEstado tono={tonoResultado(evento.resultado)}>{evento.resultado ?? '—'}</InsigniaEstado>
               </td>
-              <td className="p-2 wrap-break-word">{evento.descripcion ?? '—'}</td>
+              <td className="p-2 wrap-break-word">{textoDescripcion(evento.descripcion) ?? '—'}</td>
             </tr>
           ))}
         </tbody>
