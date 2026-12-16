@@ -11,8 +11,10 @@ import { useAgencias } from '@/features/catalogos'
 import type { CampoOrdenAsiento } from '@/features/contabilidad/api/asientos.contract'
 import { CifraLibro } from '@/features/contabilidad/components/CamposLibros'
 import { DetalleAsientoDialog } from '@/features/contabilidad/components/DetalleAsientoDialog'
+import { ExportarLibro } from '@/features/contabilidad/components/ExportarLibro'
 import { FiltrosAsientos } from '@/features/contabilidad/components/FiltrosAsientos'
 import { TablaAsientos } from '@/features/contabilidad/components/TablaAsientos'
+import { exportarDiario } from '@/features/contabilidad/api/libros.api'
 import { useAsientos } from '@/features/contabilidad/hooks/useAsientos'
 import {
   alternarOrden,
@@ -49,7 +51,8 @@ export function AsientosPage() {
   const bloquearAgencia = !contexto.data?.alcanceGlobal && !contexto.data?.accesoTodasAgencias
   const agenciaFija = bloquearAgencia ? contexto.data?.idAgencia ?? '' : undefined
   const efectivos = bloquearAgencia ? { ...filtros, idAgencia: agenciaFija ?? '' } : contexto.data?.alcanceGlobal ? filtros : { ...filtros, idAgencia: filtros.idAgencia || contexto.data?.idAgencia || '' }
-  const asientos = useAsientos(armarParametrosAsientos(efectivos, page, orden))
+  const consultaAsientos = armarParametrosAsientos(efectivos, page, orden)
+  const asientos = useAsientos(consultaAsientos)
 
   const agencias = useAgencias()
   const nombresAgencia = useMemo(
@@ -90,7 +93,13 @@ export function AsientosPage() {
             <CifraLibro titulo="Total débito" valor={totalDebitoPeriodo} />
             <CifraLibro titulo="Total crédito" valor={totalCreditoPeriodo} />
           </dl>
-          <p className="text-sm text-muted-foreground">Sin los asientos anulados; incluye borradores y pendientes de aprobación.</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <p className="text-sm text-muted-foreground">Sin los asientos anulados; incluye borradores y pendientes de aprobación.</p>
+            <ExportarLibro
+              exportar={formato => exportarDiario(consultaAsientos, formato)}
+              nota="El archivo lleva sólo los asientos contabilizados y reversados."
+            />
+          </div>
         </div>
         <TablaAsientos asientos={items} orden={orden} agencias={nombresAgencia} onOrdenar={ordenar} onSeleccionar={setSeleccionado} />
         <Paginacion

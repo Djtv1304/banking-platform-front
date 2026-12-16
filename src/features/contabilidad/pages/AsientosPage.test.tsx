@@ -31,15 +31,20 @@ const estado = vi.hoisted(() => ({
   puedeRegistrar: false,
   plan: { data: [{ idCuentaContable: 42, codigoCuenta: '110105', nombreCuenta: 'Efectivo', esImputable: true }], isError: false } as Record<string, unknown>,
   params: {} as Record<string, string>,
+  permisos: ['organizacionExportar'] as string[],
 }))
 
 vi.mock('@/features/auth', () => ({
   hasAnyRole: () => false,
   useAuthStore: () => [],
   usePuedeFuncion: () => estado.puedeRegistrar,
+  usePermisos: () => estado.permisos,
 }))
 
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: estado.contexto }) }))
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: () => ({ data: estado.contexto }),
+  useMutation: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
+}))
 
 vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsientos: (params: Record<string, string>) => { estado.params = params; return estado.asientos }, useAsiento: () => ({ isPending: true }) }))
 vi.mock('@/features/contabilidad/hooks/usePlanCuentas', () => ({ usePlanCuentas: () => estado.plan }))
@@ -78,6 +83,7 @@ const pagina = (items: Asiento[], total = items.length) => ({
 })
 
 beforeEach(() => {
+  estado.permisos = ['organizacionExportar']
   estado.contexto = { idAgencia: "001", alcanceGlobal: false, accesoTodasAgencias: false }
   estado.asientos = pagina([asiento(1), asiento(2, { estado: 'REVERSADO' }), asiento(3, { idAsientoReversion: 2 }), asiento(4, { estado: 'ANULADO' })])
 })
@@ -90,6 +96,21 @@ describe('AsientosPage', () => {
     expect(estado.params).not.toHaveProperty('fecha')
     expect(salida).toContain('id="desde-asientos"')
     expect(salida).toContain('id="hasta-asientos"')
+  })
+
+  it('exporta el diario en CSV y PDF y avisa que sólo van los contabilizados y reversados (#455)', () => {
+    const salida = html()
+    expect(salida).toMatch(/<button[^>]*>.*Exportar CSV<\/button>/)
+    expect(salida).toMatch(/<button[^>]*>.*Exportar PDF<\/button>/)
+    expect(salida).not.toMatch(/<button[^>]*disabled=""[^>]*>.*Exportar CSV/)
+    expect(salida).toContain('sólo los asientos contabilizados y reversados')
+  })
+
+  it('sin org-exportar los botones quedan deshabilitados y dicen qué pedir', () => {
+    estado.permisos = []
+    const salida = html()
+    expect(salida).toMatch(/<button[^>]*disabled=""[^>]*>.*Exportar CSV/)
+    expect(salida).toContain('necesita el permiso org-exportar')
   })
 
   it('ofrece día, mes español y año sin depender del formato del navegador', () => {

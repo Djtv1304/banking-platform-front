@@ -11,6 +11,7 @@ import {
   rangoDeUrl,
   sangriaNivel,
   diasDelRango,
+  mensajeErrorExportacion,
   mensajeErrorLibros,
   rangoMesActual,
   resumenPaginacionMayor,
@@ -92,5 +93,18 @@ describe('balance de comprobación', () => {
     expect(agenciaDeLibro('002', { bloquearAgencia: true, agenciaFija: '001' })).toBe('001')
     expect(agenciaDeLibro('', { permitirTodas: true })).toBe('')
     expect(agenciaDeLibro('', { permitirTodas: false, agenciaInicial: '001' })).toBe('001')
+  })
+})
+
+describe('mensajeErrorExportacion (#455)', () => {
+  it('explica el tope de filas según el formato y el permiso que falta', () => {
+    expect(mensajeErrorExportacion(new ApiError('x', 422, 'REP_FILAS_MAX_CSV'))).toMatch(/demasiadas filas para un CSV/)
+    expect(mensajeErrorExportacion(new ApiError('x', 422, 'REP_FILAS_MAX_PDF'))).toMatch(/exporta a CSV/)
+    expect(mensajeErrorExportacion(new ApiError('x', 403, 'SIN_PERMISO'))).toMatch(/org-exportar/)
+  })
+
+  it('lo demás se dice igual que en la consulta', () => {
+    expect(mensajeErrorExportacion(new ApiError('x', 400, 'RANGO_EXCEDIDO'))).toMatch(/demasiado largo/)
+    expect(mensajeErrorExportacion(new ApiError('x', 403, 'ACCESO_EXCLUSIVO_MATRIZ'))).toMatch(/matriz/)
   })
 })

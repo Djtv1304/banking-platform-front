@@ -23,7 +23,13 @@ const BASE = '/api/v1/contabilidad'
 export const LIBROS_ENDPOINTS = {
   mayor: (idCuentaContable: number) => `${BASE}/cuentas-contables/${idCuentaContable}/mayor`,
   balance: `${BASE}/balance-comprobacion`,
+  /** #455 · Mismos filtros que CON-04, sin paginación ni orden */
+  diarioExport: `${BASE}/asientos/export`,
+  mayorExport: (idCuentaContable: number) => `${BASE}/cuentas-contables/${idCuentaContable}/mayor/export`,
 } as const
+
+export const FORMATOS_LIBRO = ['csv', 'pdf'] as const
+export type FormatoLibro = (typeof FORMATOS_LIBRO)[number]
 
 export const MAYOR_RANGO_MAX_DIAS = 93
 export const MAYOR_PAGE_SIZE = 50
