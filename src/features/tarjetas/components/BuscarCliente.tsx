@@ -5,10 +5,8 @@ import { cn } from '@/shared/lib'
 import { Badge, Button, Input } from '@/shared/ui'
 import type { Cliente } from '@/features/tarjetas/api/tarjetas.contract'
 import { fieldClassName, FieldError } from '@/features/tarjetas/components/form-fields'
+import { errorDocumento, limpiarDocumento, TIPOS, type TipoDocumento } from '@/features/tarjetas/lib/documento'
 import { a11y, nombreCliente } from '@/features/tarjetas/lib/formulario'
-
-/** Cédula (10 dígitos) o RUC (13 dígitos) */
-const IDENTIFICACION_REGEX = /^(\d{10}|\d{13})$/
 
 interface BuscarClienteProps {
   /** Identificación ya buscada (`undefined` antes de la primera búsqueda) */
@@ -31,13 +29,15 @@ export function BuscarCliente({
   avisoInactivo = 'El cliente no está activo. Revisa su situación antes de solicitar una tarjeta.',
 }: BuscarClienteProps) {
   const [texto, setTexto] = useState('')
+  const [tipo, setTipo] = useState<TipoDocumento>('C')
   const [errorTexto, setErrorTexto] = useState<string>()
 
   const buscar = (event: FormEvent) => {
     event.preventDefault()
     const valor = texto.trim()
-    if (!IDENTIFICACION_REGEX.test(valor)) {
-      setErrorTexto('Ingresa una cédula de 10 dígitos o un RUC de 13 dígitos.')
+    const mensaje = errorDocumento(tipo, valor)
+    if (mensaje) {
+      setErrorTexto(mensaje)
       return
     }
     setErrorTexto(undefined)
@@ -53,15 +53,31 @@ export function BuscarCliente({
           Identificación del cliente
         </label>
         <div className="flex flex-col gap-3 sm:flex-row">
+          <select
+            aria-label="Tipo de documento"
+            value={tipo}
+            onChange={(event) => {
+              setTipo(event.target.value as TipoDocumento)
+              setTexto('')
+              setErrorTexto(undefined)
+            }}
+            className={cn(fieldClassName, 'sm:w-40')}
+          >
+            {(Object.keys(TIPOS) as TipoDocumento[]).map((clave) => (
+              <option key={clave} value={clave}>
+                {TIPOS[clave].etiqueta}
+              </option>
+            ))}
+          </select>
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground" />
             <Input
               id="identificacion"
-              inputMode="numeric"
+              inputMode={tipo === 'P' ? 'text' : 'numeric'}
               autoComplete="off"
               value={texto}
-              onChange={(event) => setTexto(event.target.value.replace(/\D/g, '').slice(0, 13))}
-              placeholder="Cédula o RUC"
+              onChange={(event) => setTexto(limpiarDocumento(tipo, event.target.value))}
+              placeholder={TIPOS[tipo].placeholder}
               className={cn(fieldClassName, 'pl-12')}
               {...a11y('identificacion', errorTexto)}
             />
