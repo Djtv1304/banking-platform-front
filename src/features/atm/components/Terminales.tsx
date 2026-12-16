@@ -7,8 +7,9 @@ import { ESTADOS_TERMINAL, ETIQUETA_ESTADO_TERMINAL, MOTIVO_ESTADO_MAX, type Ter
 import { ConfigurarGaveta } from '@/features/atm/components/ConfigurarGaveta'
 import { FormularioTerminal } from '@/features/atm/components/FormularioTerminal'
 import { SolicitarEfectivo } from '@/features/atm/components/SolicitarEfectivo'
-import { useCambiarEstado, useGavetas, useHistorialEstados, useTerminales } from '@/features/atm/hooks/useAtm'
+import { useCambiarEstado, useGavetas, useHistorialEstados, useSolicitudesEfectivo, useTerminales } from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
+import { piezasEnDescargaPendiente } from '@/features/atm/lib/formularios'
 
 function Historial({ idATM }: { idATM: number }) {
   const historial = useHistorialEstados(idATM)
@@ -42,6 +43,8 @@ function Historial({ idATM }: { idATM: number }) {
 
 function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal; puedeSolicitar: boolean; administrar: boolean }) {
   const gavetas = useGavetas(terminal.idATM)
+  const pendientes = useSolicitudesEfectivo({ idATM: String(terminal.idATM), estado: 'Pendiente' }, true)
+  const enDescarga = piezasEnDescargaPendiente(pendientes.data ?? [])
   if (gavetas.isPending) return <Cargando texto="Cargando las gavetas…" />
   if (gavetas.isError) return <Aviso tono="error">{mensajeErrorAtm(gavetas.error, 'consultar las gavetas')}</Aviso>
   return (
@@ -68,15 +71,18 @@ function Gavetas({ terminal, puedeSolicitar, administrar }: { terminal: Terminal
             <td className="py-1 pr-3">{formatearMonto(g.valor)}</td>
             <td className="py-1 pr-3 tabular-nums">{g.cantidadActual}</td>
             <td className="py-1 pr-3 tabular-nums">{g.capacidad}</td>
-            <td className="py-1 pr-3 tabular-nums">{formatearMonto(g.monto)}</td>
-            <td className="py-1">{g.efectivoBajo ? <span className="font-semibold text-destructive">Efectivo bajo (mínimo {g.minimoPiezas} piezas)</span> : 'Sin alerta'}</td>
+            <td className="py-1 pr-3 tabular-nums">
+              {formatearMonto(g.monto)}
+              {enDescarga.has(g.numeroGaveta) && <span className="block text-xs font-semibold text-amber-300">Descarga pendiente de confirmación: {formatearMonto((g.valor ?? 0) * (enDescarga.get(g.numeroGaveta) ?? 0))}</span>}
+            </td>
+            <td className="py-1">{g.efectivoBajo && (terminal.estado === 'A' || terminal.estado === 'M') ? <span className="font-semibold text-destructive">Efectivo bajo (mínimo {g.minimoPiezas} piezas)</span> : 'Sin alerta'}</td>
           </tr>
         ))}
       </tbody>
     </table>
       )}
       {administrar && <ConfigurarGaveta idATM={terminal.idATM} gavetas={gavetas.data} />}
-      {puedeSolicitar && gavetas.data.some((g) => g.estado === 'A') && <SolicitarEfectivo terminal={terminal} gavetas={gavetas.data} />}
+      {puedeSolicitar && gavetas.data.some((g) => g.estado === 'A') && <SolicitarEfectivo terminal={terminal} gavetas={gavetas.data} enDescarga={enDescarga} />}
     </div>
   )
 }

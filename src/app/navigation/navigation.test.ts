@@ -164,7 +164,7 @@ describe('presentacion del alcance de agencias', () => {
     const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(SelectorAgencia)))
     expect(html.includes('<select')).toBe(selector)
     if (todas) expect(html).toContain('Acceso a todas las agencias')
-    expect(html).toContain(idAgencia ? `Agencia operativa: Agencia ${Number(idAgencia)}` : 'Selección requerida')
+    expect(html).toContain(idAgencia ? `Agencia operativa: Agencia ${Number(idAgencia)}` : 'Ninguna elegida')
     client.clear()
   })
 })

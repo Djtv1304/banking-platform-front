@@ -48,7 +48,7 @@ export function SelectorAgencia() {
   const mostrarSelector = data.agenciasPermitidas.length > 1 || (!actual && data.agenciasPermitidas.length === 1)
   return <div className="flex flex-wrap items-center gap-2 text-xs">
     {accesoTotal && <span>{t('Acceso a todas las agencias')}</span>}
-    <span>{t('Agencia operativa:') + ' '}{actual?.codigo ?? t('Selección requerida')}</span>
+    <span>{t('Agencia operativa:') + ' '}{actual?.codigo ?? t('Ninguna elegida')}</span>
     {mostrarSelector && <>
       <select aria-label={t('Seleccionar agencia operativa')} className="max-w-48 rounded-lg border border-border bg-card p-2" value={elegida ?? data.idAgencia ?? ''} disabled={cambio.isPending} onChange={(e) => setElegida(e.target.value)}>
         <option value="" disabled>{t('Elige una agencia')}</option>
