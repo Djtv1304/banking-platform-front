@@ -47,7 +47,8 @@ describe('comprobante de ventanilla (E7-07)', () => {
     vi.useFakeTimers()
     const pestana = { closed: false, opener: {}, location: { href: '' } } as unknown as Window
     mostrarPdf(pdf, pestana, 'comprobante-41.pdf')
-    expect(pestana.location.href).toBe('blob:comprobante')
+    expect(pestana.location.href).toBe('blob:comprobante#zoom=page-width')
+    expect(URL.createObjectURL).toHaveBeenCalledWith(pdf)
     expect(pestana.opener).toBeNull()
     vi.runAllTimers()
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:comprobante')

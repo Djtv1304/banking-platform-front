@@ -1,3 +1,4 @@
+import { etiquetaMovimiento } from '@/shared/lib/tipos-transaccion'
 import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
@@ -89,7 +90,7 @@ export function filaMovimiento(movimiento: Movimiento) {
   return {
     id: movimiento.idMovimiento,
     fecha: textoFechaContable(movimiento.fechaContable),
-    tipo: movimiento.tipoTransaccion,
+    tipo: etiquetaMovimiento(movimiento.tipoTransaccion, movimiento.tipoMovimiento),
     naturaleza: textoNaturaleza(movimiento.tipoMovimiento),
     esDebito: movimiento.tipoMovimiento === 'D',
     monto: formatearMonto(movimiento.monto),

@@ -76,7 +76,7 @@ function Formulario({
     formState: { errors },
   } = useForm<SubProductoFormInput, unknown, SubProductoFormData>({
     resolver: zodResolver(subProductoFormSchema(producto.tipoProducto, exigirPrefijo)),
-    defaultValues: { codigoSubProducto: '', nombreSubProducto: '' },
+    defaultValues: { codigoSubProducto: producto.codigoProducto === 'APO001' && !producto.subproductos.length ? 'APO001-STD' : '', nombreSubProducto: '' },
   })
   const error = crear.error ? toApiError(crear.error) : null
   const ayuda = exigirPrefijo

@@ -110,12 +110,19 @@ interface FormularioProductoProps {
 function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: FormularioProductoProps) {
   const editando = modo.tipo === 'editar'
   const enBorrador = !editando || modo.producto.estadoCatalogo === 'Borrador'
-  const [inicial] = useState(() => (modo.tipo === 'editar' ? valoresEdicion(modo.producto) : VALORES_NUEVO))
+  const aportaciones = !editando && modo.grupo.codigo === 'APO'
+  const [inicial] = useState(() => (modo.tipo === 'editar' ? valoresEdicion(modo.producto) : aportaciones ? { ...VALORES_NUEVO, codigoProducto: 'APO001' } : VALORES_NUEVO))
   const [sinCambios, setSinCambios] = useState(false)
   const redes = useRedes()
   const segmentos = useSegmentosCredito(naturaleza === 'Credito')
-  const tipos = useTiposProducto(naturaleza === 'Cuenta' && !editando)
-  const idTipoCertificado = tipos.data?.find(t => t.codigo === CODIGO_TIPO_CERTIFICADO)?.idTipoProducto
+  const tipos = useTiposProducto(naturaleza === 'Cuenta' && !editando ? modo.grupo.idGrupoProducto : undefined)
+  const idTipoCertificado = aportaciones
+    ? tipos.data?.find(t => t.codigo === CODIGO_TIPO_CERTIFICADO && t.tipoProducto === 'Cuenta')?.idTipoProducto
+    : undefined
+  const opcionesCuenta = editando ? [inicial.tipoCuenta].filter(Boolean) : aportaciones
+    ? (idTipoCertificado === undefined ? [] : [CODIGO_TIPO_CERTIFICADO])
+    : ['Ahorro', 'Corriente'].filter(valor => tipos.data?.some(t =>
+      t.tipoProducto === 'Cuenta' && t.codigo !== CODIGO_TIPO_CERTIFICADO && t.tipoCuenta === valor))
   const crear = useCrearProducto()
   const actualizar = useActualizarProducto()
   const mutacion = editando ? actualizar : crear
@@ -142,8 +149,8 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   const guardar = (datos: ProductoFormData) => {
     setSinCambios(false)
     if (modo.tipo === 'crear') {
-      if (datos.tipoCuenta === CODIGO_TIPO_CERTIFICADO && idTipoCertificado === undefined) {
-        setError('tipoCuenta', { message: 'El tipo de certificado de aportación no está disponible en el catálogo.' })
+      if (naturaleza === 'Cuenta' && !opcionesCuenta.includes(datos.tipoCuenta)) {
+        setError('tipoCuenta', { message: 'El tipo de cuenta no está disponible en el catálogo.' })
         return
       }
       crear.mutate(payloadCrear(datos, modo.grupo, idTipoCertificado), {
@@ -238,14 +245,11 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
               'producto-tipo-cuenta',
               'tipoCuenta',
               'Tipo de cuenta',
-              [
-                { valor: 'Ahorro', texto: 'Ahorro' },
-                { valor: 'Corriente', texto: 'Corriente' },
-                ...(idTipoCertificado !== undefined || inicial.tipoCuenta === CODIGO_TIPO_CERTIFICADO
-                  ? [{ valor: CODIGO_TIPO_CERTIFICADO, texto: etiquetaTipoCuenta(CODIGO_TIPO_CERTIFICADO) }] : []),
-              ],
+              opcionesCuenta.map(valor => ({ valor, texto: valor === CODIGO_TIPO_CERTIFICADO ? etiquetaTipoCuenta(valor) : valor })),
               { deshabilitado: editando },
             )}
+            {!editando && tipos.isError && <p role="alert">{mensajeErrorProducto(toApiError(tipos.error))}</p>}
+            {!editando && tipos.isSuccess && !opcionesCuenta.length && <p role="alert">No hay tipos disponibles para este grupo.</p>}
             <Campo id="producto-monto" label="Monto mínimo de apertura (USD)" error={errors.montoAperturaMinimo?.message} ayuda="Vacío = 0. Cada modelo fija el suyo.">
               <Input
                 id="producto-monto"

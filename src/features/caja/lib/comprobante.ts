@@ -10,7 +10,8 @@ export function mostrarPdf(pdf: Blob, pestana: Window | null, nombre: string) {
   const url = URL.createObjectURL(pdf)
   if (pestana && !pestana.closed) {
     pestana.opener = null
-    pestana.location.href = url
+    // Ajustar solo la vista. El visor conserva el tamaño de página y la escala de impresión del PDF.
+    pestana.location.href = url + '#zoom=page-width'
   } else {
     const enlace = document.createElement('a')
     enlace.href = url

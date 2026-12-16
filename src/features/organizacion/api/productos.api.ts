@@ -109,8 +109,8 @@ export async function obtenerFicha(idSubProducto: number, imprimible = false) {
   return validar(fichaSubProductoSchema, data, status)
 }
 
-export async function listarTiposProducto() {
-  const { data, status } = await apiClient.get<unknown>(PRODUCTOS_ENDPOINTS.tipos)
+export async function listarTiposProducto(idGrupoProducto: number) {
+  const { data, status } = await apiClient.get<unknown>(PRODUCTOS_ENDPOINTS.tipos, { params: { idGrupoProducto } })
   return validar(tipoProductoInfoSchema.array(), data, status)
 }
 
