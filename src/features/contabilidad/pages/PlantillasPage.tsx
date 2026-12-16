@@ -302,10 +302,13 @@ export function PlantillasPage() {
       <p className="mt-2 text-muted-foreground">Consulta las reglas que generan movimientos contables y revisa sus versiones y solicitudes de aprobación.</p>
     </header>
     {mensaje && <Aviso>{mensaje}</Aviso>}
-    {id === null && idBoveda === null ? <section className="grid min-w-0 gap-5 rounded-3xl border border-border bg-card p-4 sm:p-6" aria-label="Listado de plantillas">
-      {puedeEditar && catalogos.data && !creando && <Button className="w-fit" onClick={() => setCreando(true)}>Crear plantilla</Button>}
-      {puedeEditar && catalogos.data && creando && !alta && <ElegirFamilia catalogos={catalogos.data} continuar={setAlta} cancelar={() => setCreando(false)} />}
-      {puedeEditar && creando && alta && <EditarVersionPlantilla alta={alta} fecha={fecha} alGuardar={guardar} cerrar={() => setAlta(null)} />}
+    {id === null && idBoveda === null && creando && puedeEditar && catalogos.data ? <section className="grid min-w-0 gap-5 rounded-3xl border border-border bg-card p-4 sm:p-6" aria-label="Crear plantilla">
+      <Button variant="outline" className="w-fit" onClick={() => { setCreando(false); setAlta(null) }}>Volver al listado</Button>
+      {alta
+        ? <EditarVersionPlantilla alta={alta} fecha={fecha} alGuardar={guardar} cerrar={() => setAlta(null)} />
+        : <ElegirFamilia catalogos={catalogos.data} continuar={setAlta} cancelar={() => setCreando(false)} />}
+    </section> : id === null && idBoveda === null ? <section className="grid min-w-0 gap-5 rounded-3xl border border-border bg-card p-4 sm:p-6" aria-label="Listado de plantillas">
+      {puedeEditar && catalogos.data && <Button className="w-fit" onClick={() => setCreando(true)}>Crear plantilla</Button>}
       <form onSubmit={buscar} className="grid min-w-0 gap-4">
         <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="min-w-0">Buscar por nombre o código<Input type="search" name="q" value={borrador.q ?? ''} onChange={e => cambiarFiltro('q', e.target.value)} maxLength={100} /></label>
