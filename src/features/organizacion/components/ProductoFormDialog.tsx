@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from '@/shared/ui'
 import { useRedes } from '@/features/catalogos'
+import { etiquetaTipoCuenta } from '@/features/cuenta/lib/formato'
 import {
   CODIGO_TIPO_CERTIFICADO,
   type GrupoProducto,
@@ -241,7 +242,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
                 { valor: 'Ahorro', texto: 'Ahorro' },
                 { valor: 'Corriente', texto: 'Corriente' },
                 ...(idTipoCertificado !== undefined || inicial.tipoCuenta === CODIGO_TIPO_CERTIFICADO
-                  ? [{ valor: CODIGO_TIPO_CERTIFICADO, texto: 'Certificado de aportación' }] : []),
+                  ? [{ valor: CODIGO_TIPO_CERTIFICADO, texto: etiquetaTipoCuenta(CODIGO_TIPO_CERTIFICADO) }] : []),
               ],
               { deshabilitado: editando },
             )}
