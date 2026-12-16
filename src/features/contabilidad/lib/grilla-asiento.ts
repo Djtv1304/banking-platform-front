@@ -15,14 +15,16 @@ export interface LineaBorrador {
   cuenta: string
   debe: string
   haber: string
+  /** #456 · Descripción opcional de la línea */
+  glosa: string
 }
 
-export type CampoLinea = 'cuenta' | 'debe' | 'haber'
+export type CampoLinea = 'cuenta' | 'debe' | 'haber' | 'glosa'
 
 export const MINIMO_LINEAS = 2
 
 let secuencia = 0
-export const lineaVacia = (): LineaBorrador => ({ clave: `linea-${++secuencia}`, cuenta: '', debe: '', haber: '' })
+export const lineaVacia = (): LineaBorrador => ({ clave: `linea-${++secuencia}`, cuenta: '', debe: '', haber: '', glosa: '' })
 export const grillaInicial = (): LineaBorrador[] => Array.from({ length: MINIMO_LINEAS }, lineaVacia)
 
 export type AccionGrilla =
@@ -106,7 +108,8 @@ export const MENSAJES_GRILLA = {
   montoCero: 'El monto debe ser mayor que cero.',
 } as const
 
-export const esLineaVacia = (linea: LineaBorrador) => !linea.cuenta.trim() && !linea.debe.trim() && !linea.haber.trim()
+export const esLineaVacia = (linea: LineaBorrador) =>
+  !linea.cuenta.trim() && !linea.debe.trim() && !linea.haber.trim() && !linea.glosa.trim()
 
 function errorCuenta(texto: string, indice: IndiceCuentas): string | undefined {
   const codigo = codigoDeTexto(texto)
@@ -221,7 +224,12 @@ export interface LineaAsientoPropuesta {
   tipoMovimiento: 'DEBITO' | 'CREDITO'
   /** Dólares con dos decimales */
   monto: number
+  /** #456 · Sólo si se escribió */
+  glosa?: string
 }
+
+/** Espacios repetidos fuera; vacía = sin glosa */
+const glosaLimpia = (glosa: string) => glosa.trim().replace(/\s+/g, ' ')
 
 function aPropuesta(lineas: readonly LineaBorrador[], indice: IndiceCuentas): LineaAsientoPropuesta[] {
   return lineas
@@ -229,10 +237,12 @@ function aPropuesta(lineas: readonly LineaBorrador[], indice: IndiceCuentas): Li
     .map(l => {
       const cuenta = cuentaDeTexto(l.cuenta, indice)!
       const enDebe = l.debe.trim() !== ''
+      const glosa = glosaLimpia(l.glosa)
       return {
         idCuentaContable: cuenta.idCuentaContable,
         tipoMovimiento: enDebe ? 'DEBITO' : 'CREDITO',
         monto: dolaresDeCentavos(centavosDeTexto(enDebe ? l.debe : l.haber)!),
+        ...(glosa && { glosa }),
       }
     })
 }
@@ -253,7 +263,7 @@ export function lineasParaBorrador(lineas: readonly LineaBorrador[], indice: Ind
 
 /** Al revés: las líneas de un borrador guardado, para seguir editándolo */
 export function lineasDeAsiento(
-  detalle: readonly { codigoCuenta: string; tipoMovimiento: string; monto: number }[],
+  detalle: readonly { codigoCuenta: string; tipoMovimiento: string; monto: number; glosa?: string | null }[],
   indice: IndiceCuentas,
 ): LineaBorrador[] {
   return detalle.map(m => {
@@ -265,6 +275,7 @@ export function lineasDeAsiento(
       cuenta: cuenta ? opcionCuenta(cuenta) : m.codigoCuenta,
       debe: enDebe ? monto : '',
       haber: enDebe ? '' : monto,
+      glosa: m.glosa ?? '',
     }
   })
 }

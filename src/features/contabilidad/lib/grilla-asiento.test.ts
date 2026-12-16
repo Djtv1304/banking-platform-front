@@ -243,6 +243,36 @@ describe('lineasDeAsiento', () => {
   })
 })
 
+describe('glosa por línea (#456)', () => {
+  const conGlosa = (l: LineaBorrador, glosa: string): LineaBorrador => ({ ...l, glosa })
+
+  it('viaja recortada y sólo si se escribió', () => {
+    const lineas = [conGlosa(linea('110105', '5'), '  Intereses   de noviembre '), conGlosa(linea('210135', '', '5'), '   ')]
+    expect(lineasParaEnviar(lineas, INDICE)).toEqual([
+      { idCuentaContable: 2, tipoMovimiento: 'DEBITO', monto: 5, glosa: 'Intereses de noviembre' },
+      { idCuentaContable: 3, tipoMovimiento: 'CREDITO', monto: 5 },
+    ])
+  })
+
+  it('una línea con sólo la glosa no es vacía: pide la cuenta y el monto', () => {
+    const errores = erroresDeLinea(conGlosa(lineaVacia(), 'Pago de luz'), INDICE)
+    expect(errores.cuenta).toBeDefined()
+    expect(errores.monto).toBeDefined()
+  })
+
+  it('un borrador guardado recupera su glosa', () => {
+    const [primera, segunda] = lineasDeAsiento(
+      [
+        { codigoCuenta: '110105', tipoMovimiento: 'DEBITO', monto: 5, glosa: 'Intereses' },
+        { codigoCuenta: '210135', tipoMovimiento: 'CREDITO', monto: 5, glosa: null },
+      ],
+      INDICE,
+    )
+    expect(primera.glosa).toBe('Intereses')
+    expect(segunda.glosa).toBe('')
+  })
+})
+
 describe('lineasParaBorrador (E4-04)', () => {
   it('guarda un borrador que todavía no cuadra, sin las líneas vacías', () => {
     const lineas = [linea('110105', '100'), lineaVacia(), linea('210135', '', '40')]
