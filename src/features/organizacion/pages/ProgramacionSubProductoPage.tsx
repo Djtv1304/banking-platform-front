@@ -11,6 +11,7 @@ import { obtenerFicha, obtenerCupos } from '@/features/organizacion/api/producto
 import type { ClaseConjunto, VigenciasProducto } from '@/features/organizacion/api/programacion.contract'
 import { LineaVigencias, type EventoVigencia } from '@/features/organizacion/components/LineaVigencias'
 import { HistorialSolicitudesProducto } from '@/features/organizacion/components/HistorialSolicitudesProducto'
+import { AvisoCanalSinCupo } from '@/features/organizacion/components/AvisoCanalSinCupo'
 import { ProgramacionForm } from '@/features/organizacion/components/ProgramacionForm'
 import type { CupoCanal } from '@/features/organizacion/api/productos.contract'
 
@@ -61,6 +62,7 @@ function ProgramacionConVigencias() {
     <section role="tabpanel" aria-label={NOMBRES[tab]} className="min-w-0 rounded-3xl border border-border bg-card p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{NOMBRES[tab]}</h2>{puede && <Button className="h-auto min-h-9 whitespace-normal py-2" disabled={pendientes.length > 0 || (tab === 'cupos' && !canales.isSuccess)} onClick={() => { programar.reset(); setFormulario(true) }}>Programar nuevo conjunto</Button>}</div>
       {canales.isError && tab === 'cupos' && <Aviso tono="error">{toApiError(canales.error).message}</Aviso>}
+      {tab === 'cupos' && canales.data && <div className="mb-4 flex flex-col gap-2"><AvisoCanalSinCupo canales={canales.data} idSubProducto={id} enlazar={false} /></div>}
       <h3 className="mb-3 font-semibold">Vigente</h3>{actuales.length ? <LineaVigencias eventos={actuales} dobleColumna={tab === 'condiciones'} /> : <p className="text-muted-foreground">No hay un conjunto vigente para este tipo.</p>}
       {tab === 'restricciones' && puede && pendientes.length === 0 && actuales.map(v => <Button key={v.id} variant="outline" className="mt-3" onClick={() => cancelar(v.id, v.titulo, 'fin')}>Programar fin: {v.titulo}</Button>)}
       <h3 className="mb-3 mt-7 font-semibold">Programados</h3>{futuros.length ? <LineaVigencias eventos={futuros} acciones={puede && pendientes.length === 0 ? v => {

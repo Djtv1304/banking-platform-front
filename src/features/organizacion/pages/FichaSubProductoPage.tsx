@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Printer } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
@@ -8,6 +9,9 @@ import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { ETIQUETA_TIPO_TASA, type TipoTasa } from '@/features/catalogos'
 import { CuentasSubproducto } from '@/features/contabilidad'
+import { obtenerCupos } from '@/features/organizacion/api/productos.api'
+import { AvisoCanalSinCupo } from '@/features/organizacion/components/AvisoCanalSinCupo'
+import { rutaCuposCanal } from '@/features/organizacion/lib/cupos-canal'
 import { useFichaSubProducto, useImprimirFicha } from '@/features/organizacion/hooks/useProductosAdmin'
 import { dinero, ETIQUETA_TIPO, mensajeErrorProducto, porcentaje, rutaProducto } from '@/features/organizacion/lib/producto-form'
 
@@ -27,6 +31,7 @@ export function FichaSubProductoPage() {
   const { idSubProducto } = useParams()
   const ficha = useFichaSubProducto(Number(idSubProducto))
   const imprimir = useImprimirFicha(Number(idSubProducto))
+  const canales = useQuery({ queryKey: ['productos', 'cupos', Number(idSubProducto)], queryFn: () => obtenerCupos(Number(idSubProducto)), enabled: ficha.data !== undefined && ficha.data.producto.tipoProducto !== 'Credito' })
   const puedeImprimir = hasPermission(usePermisos(), PERMISOS.productosExportar)
 
   if (ficha.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(ficha.error))}</Aviso>
@@ -118,6 +123,7 @@ export function FichaSubProductoPage() {
             ))}
           </Bloque>
         ) : (
+          <>
           <Bloque titulo="Cupos por canal" vacio={cupos.length === 0}>
             {cupos.map((c) => (
               <li key={c.idCanal}>
@@ -126,6 +132,11 @@ export function FichaSubProductoPage() {
               </li>
             ))}
           </Bloque>
+          <div className="flex flex-col gap-2 print:hidden">
+            {canales.data && <AvisoCanalSinCupo canales={canales.data} idSubProducto={sub.idSubProducto} />}
+            <Link to={rutaCuposCanal(sub.idSubProducto)} className="text-sm text-primary underline">Configurar cupos por canal</Link>
+          </div>
+          </>
         )}
         {restricciones && (
           <Bloque titulo="Restricciones" vacio={restricciones.saldoMinimo == null && restricciones.diasSinRetiros == null}>
