@@ -1,3 +1,5 @@
+import { descargarArchivo } from '@/shared/lib/descarga'
+
 /** Valor de una celda del CSV: los números van sin comillas; null y undefined quedan vacíos */
 export type ValorCsv = string | number | null | undefined
 
@@ -38,14 +40,5 @@ const BOM = '﻿'
 /** Descarga el texto como archivo `.csv` en UTF-8 con BOM, para que Excel respete los acentos */
 export function descargarCsv(nombreArchivo: string, texto: string): void {
   const blob = new Blob([BOM, texto], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = nombreArchivo.endsWith('.csv') ? nombreArchivo : `${nombreArchivo}.csv`
-  enlace.rel = 'noopener'
-  document.body.append(enlace)
-  enlace.click()
-  enlace.remove()
-  // Se revoca después: hacerlo en el mismo turno del click puede cortar la descarga en algunos navegadores
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  descargarArchivo(nombreArchivo.endsWith('.csv') ? nombreArchivo : `${nombreArchivo}.csv`, blob)
 }
