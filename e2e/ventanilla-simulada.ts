@@ -58,12 +58,14 @@ export interface ReglasDepositante {
   umbralOrigenFondos: number
   /** Autorizados que el backend considera vigentes al validar */
   vigentes?: readonly number[]
+  /** Clientes cuyo documento coincide pero Clientes no da por vigente (vencido, sin país, tipo inactivo) */
+  documentosNoVigentes?: readonly number[]
 }
 
 type Depositante = { rol: 'Titular' | 'Autorizado'; idCliente: number; numeroDocumento?: string } | { rol: 'Tercero' }
 
 /** Lo que valida persona_ventanilla.depositante al prevalidar y al registrar; null si no hay rechazo */
-export function rechazoDepositante(datos: Record<string, unknown>, { umbralOrigenFondos, vigentes = [31] }: ReglasDepositante) {
+export function rechazoDepositante(datos: Record<string, unknown>, { umbralOrigenFondos, vigentes = [31], documentosNoVigentes = [] }: ReglasDepositante) {
   const persona = datos.depositante as Depositante | undefined
   const rechazo = (code: string) => ({ status: 422, json: { code, detail: `Rechazo simulado ${code}.` } })
   if (Number(datos.monto) >= umbralOrigenFondos) {
@@ -73,6 +75,9 @@ export function rechazoDepositante(datos: Record<string, unknown>, { umbralOrige
   if (persona?.rol === 'Autorizado' && !vigentes.includes(persona.idCliente)) return rechazo('PERSONA_NO_AUTORIZADA')
   if (persona && persona.rol !== 'Tercero' && persona.numeroDocumento !== undefined && persona.numeroDocumento !== documentosQa[persona.idCliente]) {
     return rechazo('DOCUMENTO_NO_COINCIDE')
+  }
+  if (persona && persona.rol !== 'Tercero' && persona.numeroDocumento !== undefined && documentosNoVigentes.includes(persona.idCliente)) {
+    return { status: 422, json: { code: 'DOCUMENTO_NO_VIGENTE', detail: 'El documento presentado no está vigente. Actualícelo en Clientes.' } }
   }
   return null
 }

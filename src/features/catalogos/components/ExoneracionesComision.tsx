@@ -8,6 +8,7 @@ import { useProductos } from '@/features/catalogos/hooks/useCatalogos'
 import {
   alcanceExoneracion, cambiosExoneracion, exoneracionAFormulario, leerExoneracion, reglaYaEmpezo, type FormularioExoneracion,
 } from '@/features/catalogos/lib/comisiones'
+import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, ErrorApi, Input, InsigniaEstado } from '@/shared/ui'
 
 const SELECT = 'block w-full rounded-lg border border-border bg-field p-2'
@@ -57,13 +58,14 @@ export function ExoneracionesComision({ comision, puedeEditar, hoy }: { comision
           {reglas.data.map((r) => (
             <li key={r.idExoneracion} className="space-y-2 rounded-xl border border-border p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-medium">{alcanceExoneracion(r, nombres)}</span>
+                <span className="font-medium">{r.codigo ? `${r.codigo} · ` : ''}{alcanceExoneracion(r, nombres)}</span>
                 <InsigniaEstado tono={r.estado === 'A' ? 'exito' : 'neutro'}>{r.estado === 'A' ? 'Activa' : 'Inactiva'}</InsigniaEstado>
               </div>
               <p className="text-sm">
                 Exonera el {r.porcentajeExonerado.toFixed(2)} %
                 {r.operacionesGratisMes !== null && ` · ${r.operacionesGratisMes} operaciones gratis al mes`}
               </p>
+              <p className="text-sm">Prioridad {r.prioridad}</p>
               <p className="text-sm text-muted-foreground">Desde {r.vigenciaDesde}{r.vigenciaHasta ? ` hasta antes del ${r.vigenciaHasta}` : ''}</p>
               {puedeEditar && editando === null && (
                 <div className="flex flex-wrap gap-2">
@@ -118,6 +120,10 @@ function FormularioRegla({ comision, regla, hoy, productos, onCancelar, onGuarda
       if (resultado === null) setProblema('La regla ya tiene esos valores.')
       else onGuardada(regla ? 'Regla actualizada.' : 'Regla registrada.')
     },
+    // El código repetido se corrige en su campo; el resto lo explica ErrorApi con el detalle del backend
+    onError: (error) => {
+      if (toApiError(error).code === 'EXONERACION_CODIGO_DUPLICADO') setProblema('Ya existe otra regla con ese código. Usa otro o déjalo vacío.')
+    },
   })
   const subproductos = productos.find((p) => String(p.idProducto) === campos.idProducto)?.subproductos ?? []
   const cambiar = (campo: keyof FormularioExoneracion) => (valor: string) =>
@@ -160,7 +166,17 @@ function FormularioRegla({ comision, regla, hoy, productos, onCancelar, onGuarda
         <label className="block text-sm">Operaciones gratis al mes (opcional)
           <Input inputMode="numeric" value={campos.operacionesGratisMes} onChange={(e) => cambiar('operacionesGratisMes')(e.target.value)} />
         </label>
-        <span aria-hidden className="hidden sm:block" />
+        <label className="block text-sm">Prioridad
+          <Input inputMode="numeric" aria-describedby="prioridad-ayuda" value={campos.prioridad} onChange={(e) => cambiar('prioridad')(e.target.value)} />
+          <span id="prioridad-ayuda" className="text-xs text-muted-foreground">De 1 a 32.767. Se evalúa primero la de menor número.</span>
+        </label>
+        {regla ? (
+          <p className="text-sm">Código: {regla.codigo ?? 'Sin código'}<span className="block text-xs text-muted-foreground">No cambia después del alta.</span></p>
+        ) : (
+          <label className="block text-sm">Código (opcional)
+            <Input maxLength={20} value={campos.codigo} onChange={(e) => cambiar('codigo')(e.target.value.toUpperCase())} />
+          </label>
+        )}
         <label className="block text-sm">Desde
           <Input type="date" min={hoy} value={campos.vigenciaDesde} onChange={(e) => cambiar('vigenciaDesde')(e.target.value)} />
         </label>
@@ -169,7 +185,7 @@ function FormularioRegla({ comision, regla, hoy, productos, onCancelar, onGuarda
         </label>
       </div>
       {problema && <Aviso tono="error">{problema}</Aviso>}
-      {guardar.isError && <ErrorApi error={guardar.error} />}
+      {guardar.isError && toApiError(guardar.error).code !== 'EXONERACION_CODIGO_DUPLICADO' && <ErrorApi error={guardar.error} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={guardar.isPending}>{guardar.isPending ? 'Guardando…' : 'Guardar regla'}</Button>
         <Button type="button" variant="outline" onClick={onCancelar}>Cancelar</Button>

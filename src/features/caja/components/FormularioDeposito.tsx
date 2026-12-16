@@ -7,7 +7,7 @@ import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/bove
 import { mensajeErrorAporte, mensajeErrorDeposito, prevalidarDeposito } from '@/features/caja/api/caja.api'
 import type { DatosDeposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import type { LimitesAporte } from '@/features/caja/lib/certificados'
-import { depositoInicial, formularioDepositoSchema, nombreDepositante, RECHAZOS_DEPOSITANTE, TERCERO } from '@/features/caja/lib/deposito'
+import { depositoInicial, formularioDepositoSchema, nombreDepositante, rechazoEnCampo, TERCERO } from '@/features/caja/lib/deposito'
 import type { Presentante } from '@/features/caja/lib/retiro'
 import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { ConPresentantes, OpcionesPresentantes } from '@/features/caja/components/PresentantesCuenta'
@@ -54,16 +54,16 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
   })
   const errorRevision = revisar.isError ? toApiError(revisar.error) : null
   // Lo que se corrige en un campo se muestra junto a él y no también como aviso general
-  const rechazoEnCampo = errorRevision ? RECHAZOS_DEPOSITANTE[errorRevision.code] : undefined
+  const rechazoCampo = errorRevision ? rechazoEnCampo(errorRevision) : undefined
   // El foco va al campo cuando el formulario deja de estar deshabilitado por la prevalidación
   useEffect(() => {
-    if (rechazoEnCampo && !revisar.isPending) setFocus(rechazoEnCampo.campo)
-  }, [rechazoEnCampo, revisar.isPending, setFocus])
+    if (rechazoCampo && !revisar.isPending) setFocus(rechazoCampo.campo)
+  }, [rechazoCampo, revisar.isPending, setFocus])
   const enviar = handleSubmit((datos) => {
     revisar.mutate(datos, {
       onSuccess: (previsto) => props.alRevisar(datos, previsto, nombreDepositante(datos.depositante, presentantes)),
       onError: (error) => {
-        const rechazo = RECHAZOS_DEPOSITANTE[toApiError(error).code]
+        const rechazo = rechazoEnCampo(toApiError(error))
         if (rechazo) setError(rechazo.campo, { message: rechazo.mensaje })
       },
     })
@@ -135,7 +135,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
           />
         </div>
       </fieldset>
-      {errorRevision && !rechazoEnCampo && (
+      {errorRevision && !rechazoCampo && (
         <Aviso tono="error">{(props.aporte ? mensajeErrorAporte : mensajeErrorDeposito)(errorRevision, `prevalidar el ${operacion}`)}</Aviso>
       )}
       <div className="flex justify-end">

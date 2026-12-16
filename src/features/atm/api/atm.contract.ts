@@ -110,6 +110,14 @@ export const solicitudEfectivoSchema = z.object({
 export type SolicitudEfectivo = z.infer<typeof solicitudEfectivoSchema>
 
 export const ESTADOS_CUADRE = ['PENDIENTE_ARQUEO', 'CUADRADO', 'CON_DIFERENCIA', 'EN_REVISION', 'CERRADO', 'ANULADO'] as const
+export const ETIQUETA_ESTADO_CUADRE: Record<(typeof ESTADOS_CUADRE)[number], string> = {
+  PENDIENTE_ARQUEO: 'Pendiente de arqueo',
+  CUADRADO: 'Cuadrado',
+  CON_DIFERENCIA: 'Con diferencia',
+  EN_REVISION: 'En revisión',
+  CERRADO: 'Cerrado',
+  ANULADO: 'Anulado',
+}
 export const cuadreSchema = z.object({
   idCuadreATM: z.number().int(),
   idATM: z.number().int(),

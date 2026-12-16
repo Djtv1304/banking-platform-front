@@ -9,8 +9,9 @@ import { z } from 'zod'
  *   Escriben ADMIN desde la Matriz operativa (exigir_matriz). Otra persona con `parametros:aprobar` lo aprueba en E0-08
  *   (PAR-EDITAR, objetivo LimiteOperacion). Al aplicar se revalidan versión y vigencia.
  * - Alcance: tipo de transacción + canal + grupo (opcional) + agencia (opcional, null = global). Precedencia al operar:
- *   agencia > grupo > global (usp_AutorizarOperacion). Los grupos válidos salen de E111_GRUPOS_WORKOS, configuración
- *   del servidor que ninguna ruta publica: la pantalla los muestra pero no los ofrece al crear.
+ *   agencia > grupo > global (usp_AutorizarOperacion). Los grupos válidos salen de E111_GRUPOS_WORKOS y los publica
+ *   GET /parametros/limites-operacion/grupos → [{ grupoId, roles }] (mismos lectores; [] si no hay ninguno). Un grupo
+ *   fuera de esa lista responde 422 GRUPO_NO_CONFIGURADO. El código del backend lo define entero (limites.GrupoLimite).
  * - Montos Decimal positivos con dos decimales; llegan como texto JSON. Al menos uno de los tres; el umbral de
  *   aprobación no supera el máximo por operación; vigenciaHasta ≥ vigenciaDesde ≥ hoy.
  * - Un límite que ya rige solo se sustituye con otra vigencia: la nueva vigenciaDesde debe ser futura y estar dentro
@@ -18,7 +19,7 @@ import { z } from 'zod'
  */
 
 const BASE = '/api/v1/parametros/limites-operacion'
-export const LIMITES_ENDPOINTS = { lista: BASE, limite: (id: number) => `${BASE}/${id}` } as const
+export const LIMITES_ENDPOINTS = { lista: BASE, grupos: `${BASE}/grupos`, limite: (id: number) => `${BASE}/${id}` } as const
 
 /** Leen la consulta; escribe solo ADMIN desde la Matriz */
 export const LIMITES_ROLES = { consultar: ['ADMIN', 'SUPERVISOR', 'ASESOR'], editar: ['ADMIN'] } as const
@@ -46,7 +47,7 @@ const montoTexto = z.string().regex(/^\d{1,16}\.\d{2}$/).nullable()
 export const limiteEntradaSchema = z.object({
   codigoTipoTransaccion: z.string().min(1).max(30),
   idCanal: z.number().int().positive(),
-  grupoId: z.null(),
+  grupoId: z.number().int().positive().nullable(),
   idAgencia: z.string().regex(/^\d{3}$/).nullable(),
   montoRequiereAprobacion: montoTexto,
   montoMaximoOperacion: montoTexto,
@@ -55,6 +56,10 @@ export const limiteEntradaSchema = z.object({
   vigenciaHasta: z.iso.date().nullable(),
 }).strict()
 export type LimiteEntrada = z.infer<typeof limiteEntradaSchema>
+
+/** Grupo que acepta `grupoId`: los roles de WorkOS que lo tienen */
+export const grupoLimiteSchema = z.object({ grupoId: z.number().int().positive(), roles: z.array(z.string()) })
+export type GrupoLimite = z.infer<typeof grupoLimiteSchema>
 
 export const limiteParcheSchema = limiteEntradaSchema.pick({
   montoRequiereAprobacion: true,

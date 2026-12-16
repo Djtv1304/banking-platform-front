@@ -7,6 +7,7 @@ import {
 import { errorMontoAporte, type LimitesAporte } from '@/features/caja/lib/certificados'
 import { NUMERO_DOCUMENTO, TIPO_DOCUMENTO, validarDesglose } from '@/features/caja/lib/efectivo'
 import type { Presentante } from '@/features/caja/lib/retiro'
+import type { ApiError } from '@/shared/api'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
 
 const formulario = z.object({
@@ -102,6 +103,15 @@ export const RECHAZOS_DEPOSITANTE: Record<string, { campo: 'persona' | 'tipoDocu
   DOCUMENTO_NO_VERIFICADO: { campo: 'numeroDocumento', mensaje: 'Ingresa el documento que revisaste.' },
   DOCUMENTO_NO_COINCIDE: { campo: 'numeroDocumento', mensaje: 'El documento no corresponde a esta persona. Revisa el tipo y el número.' },
   TIPO_DOCUMENTO_NO_VALIDO: { campo: 'tipoDocumento', mensaje: 'Este tipo de documento ya no es válido.' },
+}
+
+/**
+ * El rechazo que se corrige en un campo, o undefined. DOCUMENTO_NO_VIGENTE no se corrige aquí: el documento es de la
+ * persona pero Clientes no lo da por vigente; se muestra el mensaje del backend («…Actualícelo en Clientes»).
+ */
+export function rechazoEnCampo({ code, message }: Pick<ApiError, 'code' | 'message'>) {
+  if (code === 'DOCUMENTO_NO_VIGENTE') return { campo: 'numeroDocumento' as const, mensaje: message }
+  return RECHAZOS_DEPOSITANTE[code]
 }
 
 /**

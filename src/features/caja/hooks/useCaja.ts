@@ -1,9 +1,10 @@
-import { queryOptions, skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, skipToken, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { ApiError, toApiError } from '@/shared/api'
 import {
   abrirJornada,
   autorizarCuadre,
+  cambiarEstadoCaja,
   cancelarDevolucion,
   cerrarJornada,
   confirmarDevolucion,
@@ -79,13 +80,14 @@ export const useDotaciones = (idJornada: number | null) =>
     enabled: idJornada !== null,
   })
 
-/** CAJ-12 · Primera página ordenada por fecha descendente */
-export const useUltimosMovimientos = (idJornada: number | null) =>
+/** CAJ-12 · Una página de la jornada, ordenada por fecha descendente; al cambiar de página se conserva la anterior */
+export const useUltimosMovimientos = (idJornada: number | null, page = 1) =>
   useQuery({
     ...SIEMPRE_FRESCO,
-    queryKey: [...CAJA_KEY, 'movimientos', idJornada, ULTIMAS_OPERACIONES],
-    queryFn: ({ signal }) => listarUltimosMovimientos(idJornada as number, ULTIMAS_OPERACIONES, signal),
+    queryKey: [...CAJA_KEY, 'movimientos', idJornada, ULTIMAS_OPERACIONES, page],
+    queryFn: ({ signal }) => listarUltimosMovimientos(idJornada as number, ULTIMAS_OPERACIONES, signal, page),
     enabled: idJornada !== null,
+    placeholderData: keepPreviousData,
   })
 
 /**
@@ -106,6 +108,16 @@ export function useAbrirJornada() {
         void cache.invalidateQueries({ queryKey: [...CAJA_KEY, 'cajas-fisicas'] })
       }
     },
+  })
+}
+
+/** Activar o desactivar una ventanilla (ADMIN). Sin reintento; al terminar se vuelve a pedir la lista de cajas. */
+export function useCambiarEstadoCaja(idCajaFisica: number) {
+  const cache = useQueryClient()
+  return useMutation({
+    mutationFn: (cambio: { activa: boolean; motivo?: string }) => cambiarEstadoCaja(idCajaFisica, cambio),
+    retry: false,
+    onSettled: () => cache.invalidateQueries({ queryKey: CAJA_KEY }),
   })
 }
 

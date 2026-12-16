@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { Gauge, Search, SlidersHorizontal } from 'lucide-react'
 import { hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { LIMITES_ROLES } from '@/features/parametros/api/limites.contract'
-import { Aviso, Cargando, Input, Paginacion, ErrorApi } from '@/shared/ui'
+import { Aviso, Button, Cargando, Input, Paginacion, ErrorApi } from '@/shared/ui'
 import { listarParametros } from '@/features/parametros/api/parametros.api'
 import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasParametro'
 import { agenciaConsultada, etiquetaAlcance } from '@/features/parametros/lib/alcance'
@@ -28,7 +28,7 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
   const filtrar = (cambiar: (valor: string) => void, valor: string) => { cambiar(valor); setPage(1) }
   const seleccionClase = 'rounded-lg border border-border bg-field px-3 py-2 text-sm'
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-    <header><h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><SlidersHorizontal />Parametros</h1><p className="mt-2 text-muted-foreground">Valores de negocio, programaciones e historial. Las condiciones pasadas se conservan.</p>{!auditoria && hasAnyRole(usuario?.roles ?? [], LIMITES_ROLES.consultar) && <Link className="mt-3 inline-block font-semibold text-primary underline underline-offset-4" to="/parametros/limites-operacion">Límites operativos por transacción y canal</Link>}</header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><SlidersHorizontal />Parametros</h1><p className="mt-2 text-muted-foreground">Valores de negocio, programaciones e historial. Las condiciones pasadas se conservan.</p></div>{!auditoria && hasAnyRole(usuario?.roles ?? [], LIMITES_ROLES.consultar) && <Button asChild variant="outline"><Link to="/parametros/limites-operacion"><Gauge aria-hidden />Límites operativos por transacción y canal</Link></Button>}</header>
     <section className="rounded-3xl border border-border bg-card p-6">
       <form className="mb-6 flex flex-wrap items-end gap-4" onSubmit={e => e.preventDefault()}>
         <label className="flex min-w-60 flex-1 flex-col gap-2 text-sm"><span className="flex items-center gap-2"><Search size={16} />Buscar parametro</span><Input value={buscar} onChange={e => filtrar(setBuscar, e.target.value)} placeholder="Clave o descripcion" /></label>

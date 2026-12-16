@@ -1,4 +1,6 @@
-import { Aviso, Cargando, InsigniaEstado } from '@/shared/ui'
+import { useState } from 'react'
+
+import { Aviso, Cargando, InsigniaEstado, Paginacion } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
 import { useTiposMovimientoCaja } from '@/features/catalogos'
 import type { CajaFisica, Jornada, MovimientoCaja } from '@/features/caja/api/caja.contract'
@@ -28,7 +30,8 @@ import { efectivoDeMovimiento, puedeSolicitarReverso } from '@/features/caja/lib
  */
 export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFisica | null }) {
   const dotaciones = useDotaciones(jornada.idJornadaCaja)
-  const movimientos = useUltimosMovimientos(jornada.idJornadaCaja)
+  const [pagina, setPagina] = useState(1)
+  const movimientos = useUltimosMovimientos(jornada.idJornadaCaja, pagina)
   const tipos = useTiposMovimientoCaja()
   const estado = ESTADO_JORNADA[jornada.estado]
   const usuario = useAuthStore((s) => s.user)
@@ -95,7 +98,7 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
         )}
       </Bloque>
 
-      <Bloque id="jornada-operaciones" titulo="Últimas operaciones">
+      <Bloque id="jornada-operaciones" titulo="Operaciones de la jornada">
         {movimientos.isPending ? (
           <Cargando texto="Cargando las operaciones…" />
         ) : movimientos.isError ? (
@@ -148,9 +151,13 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
               </table>
             </div>
             {movimientos.data.total > ULTIMAS_OPERACIONES && (
-              <p className="text-sm text-muted-foreground">
-                Se muestran las {ULTIMAS_OPERACIONES} más recientes de {movimientos.data.total}.
-              </p>
+              <Paginacion
+                resumen={`Operaciones ${(pagina - 1) * ULTIMAS_OPERACIONES + 1} a ${Math.min(pagina * ULTIMAS_OPERACIONES, movimientos.data.total)} de ${movimientos.data.total}, de la más reciente a la más antigua.`}
+                page={pagina}
+                totalPaginas={Math.ceil(movimientos.data.total / ULTIMAS_OPERACIONES)}
+                ocupado={movimientos.isFetching}
+                onCambiar={setPagina}
+              />
             )}
           </>
         )}

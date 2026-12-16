@@ -158,6 +158,20 @@ test('deposita un autorizado vigente con su documento y un autorizado revocado s
   expect(envios[0].depositante).toEqual({ rol: 'Autorizado', idCliente: 31, tipoDocumento: 'CED', numeroDocumento: 'AUT0000031' })
 })
 
+test('un documento que coincide pero no está vigente se marca en su campo con el mensaje del backend', async ({ page }) => {
+  const { envios } = await simularCaja(page, false, { umbralOrigenFondos: 1000, documentosNoVigentes: [31] })
+  await buscarCuenta(page, 'depósito')
+  await page.getByLabel('Monto del depósito').fill('20')
+  await page.locator('#cantidad-d2').fill('2')
+  await quien(page).selectOption('31')
+  await page.getByLabel('Documento revisado').selectOption('CED')
+  await page.getByLabel('Número de documento').fill('AUT0000031')
+  await pulsarRevisar(page)
+  await expect(page.getByText('El documento presentado no está vigente. Actualícelo en Clientes.')).toHaveCount(1)
+  await expect(page.getByLabel('Número de documento')).toBeFocused()
+  expect(envios).toHaveLength(0)
+})
+
 test('exige la declaración por su propio umbral aunque no haga falta aprobación, y el titular puede identificarse', async ({ page }) => {
   const { envios, prevalidaciones } = await simularCaja(page, false, { umbralOrigenFondos: 20 })
   await buscarCuenta(page, 'depósito')

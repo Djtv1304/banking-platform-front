@@ -1,5 +1,8 @@
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
+import { z } from 'zod'
+
 import { formatCurrency } from '@/shared/i18n/formats'
+import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { nombreCampo } from '@/shared/ui/comparador-cambios'
 export function responsable(s: Solicitud['solicitante']) { return `${s.nombre ?? s.sujeto}${s.idInterno != null ? `(${s.idInterno})` : ''}` }
 
@@ -62,15 +65,53 @@ export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo:
   return [nuevo ? 'Nuevo límite operativo' : 'Cambio de límite operativo', tipo, canal, alcance].filter(Boolean).join(' · ')
 }
 
-/** E7-08 · TRX-REVERSAR congela el estado de la original y la jornada de quien pidió el reverso */
+/**
+ * E7-08 · TRX-REVERSAR congela el estado de la original y la jornada de quien pidió el reverso. Desde
+ * fix/reverso-detalle-aprobador, `despues` trae además el motivo, la operación original, su comprobante, el monto y
+ * el desglose; las solicitudes anteriores no los traen. No incluye datos del cliente.
+ */
+const MONTO = /^\d+(\.\d+)?$/
 const camposReverso: Record<string, string> = {
   estado: 'Estado de la transacción',
   jornadaSolicitante: 'Jornada de caja de quien lo solicita',
+  motivo: 'Motivo del reverso',
+  tipoTransaccion: 'Operación que se reversa',
+  numeroComprobante: 'Comprobante original',
+  monto: 'Monto',
 }
 
 export const presentacionReverso = {
   campo: (clave: string) => camposReverso[clave] ?? nombreCampo(clave),
+  valor: (clave: string, valor: string) => {
+    if (clave === 'tipoTransaccion') return etiquetaTipo(valor)
+    return clave === 'monto' && MONTO.test(valor) ? formatCurrency('es', Number(valor), 'USD') : undefined
+  },
 }
+
+const piezaReverso = z.object({ idDenominacion: z.number().int(), valor: z.string().regex(MONTO), cantidad: z.number().int().positive() })
+
+/**
+ * El desglose del reverso listo para mostrar, y el `despues` sin él (va en su propia tabla); null si la solicitud no
+ * trae desglose (transferencia o solicitud anterior). Un desglose que no se puede leer no se oculta: queda en el
+ * comparador tal como llegó.
+ */
+export function desgloseReverso(despues: Record<string, unknown>) {
+  const leido = z.array(piezaReverso).min(1).safeParse(despues.desglose)
+  if (!leido.success) return null
+  const resto = Object.fromEntries(Object.entries(despues).filter(([clave]) => clave !== 'desglose'))
+  const centavos = (valor: string) => Math.round(Number(valor) * 100)
+  const filas = leido.data.map(({ idDenominacion, valor, cantidad }) => ({
+    clave: idDenominacion,
+    denominacion: formatCurrency('es', Number(valor), 'USD'),
+    piezas: String(cantidad),
+    subtotal: formatCurrency('es', (centavos(valor) * cantidad) / 100, 'USD'),
+  }))
+  const total = leido.data.reduce((suma, { valor, cantidad }) => suma + centavos(valor) * cantidad, 0) / 100
+  return { filas, total: formatCurrency('es', total, 'USD'), resto }
+}
+
+/** Las solicitudes de reverso creadas antes del cambio no traen el motivo */
+export const reversoSinDetalle = (despues: Record<string, unknown>) => !('motivo' in despues)
 
 export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
   s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'

@@ -11,7 +11,7 @@ const asociacion = { idComision: 4, idCanal: 2, codigoTipoTransaccion: 'Retiro',
 
 const regla: Exoneracion = {
   idExoneracion: 9, idComision: 4, idProducto: 1, idSubProducto: 3, tipoCliente: 'Natural',
-  operacionesGratisMes: 2, porcentajeExonerado: 50, vigenciaDesde: '2027-01-01', vigenciaHasta: null, estado: 'A',
+  operacionesGratisMes: 2, porcentajeExonerado: 50, vigenciaDesde: '2027-01-01', vigenciaHasta: null, estado: 'A', codigo: 'JOVEN-NAT', prioridad: 10,
 }
 
 describe('errorAsociacion', () => {
@@ -39,7 +39,7 @@ describe('leerExoneracion', () => {
     expect(leerExoneracion(campos, 4, HOY)).toEqual({
       regla: {
         idComision: 4, idProducto: null, idSubProducto: null, tipoCliente: null, operacionesGratisMes: null,
-        porcentajeExonerado: '25.50', vigenciaDesde: HOY, vigenciaHasta: null, estado: 'A',
+        porcentajeExonerado: '25.50', vigenciaDesde: HOY, vigenciaHasta: null, estado: 'A', codigo: null, prioridad: 100,
       },
     })
   })
@@ -52,9 +52,19 @@ describe('leerExoneracion', () => {
     [{ vigenciaDesde: '2026-12-01' }, /antes de hoy/],
     [{ vigenciaDesde: '' }, /desde cuándo/],
     [{ vigenciaHasta: HOY }, /posterior/],
+    [{ codigo: 'CON ESPACIO' }, /sin espacios/],
+    [{ codigo: 'A'.repeat(21) }, /de 1 a 20/],
+    [{ prioridad: '0' }, /de 1 a 32.767/],
+    [{ prioridad: '32768' }, /de 1 a 32.767/],
+    [{ prioridad: '' }, /de 1 a 32.767/],
   ])('rechaza %o', (cambio, mensaje) => {
     const leida = leerExoneracion({ ...campos, ...cambio }, 4, HOY)
     expect('error' in leida && leida.error).toMatch(mensaje)
+  })
+
+  it('envía el código en mayúsculas y la prioridad elegida', () => {
+    const leida = leerExoneracion({ ...campos, codigo: 'joven_nat', prioridad: '5' }, 4, HOY)
+    expect('regla' in leida && [leida.regla.codigo, leida.regla.prioridad]).toEqual(['JOVEN_NAT', 5])
   })
 
   it('conserva el estado de la regla que se edita', () => {
@@ -67,6 +77,11 @@ describe('cambiosExoneracion', () => {
   it('envía solo lo que cambió', () => {
     const leida = leerExoneracion({ ...exoneracionAFormulario(regla), operacionesGratisMes: '' }, 4, HOY)
     expect('regla' in leida && cambiosExoneracion(regla, leida.regla)).toEqual({ operacionesGratisMes: null })
+  })
+
+  it('cambia la prioridad pero nunca reenvía el código', () => {
+    const leida = leerExoneracion({ ...exoneracionAFormulario(regla), prioridad: '20', codigo: 'OTRO' }, 4, HOY)
+    expect('regla' in leida && cambiosExoneracion(regla, leida.regla)).toEqual({ prioridad: 20 })
   })
 
   it('no ve cambio en el porcentaje con el mismo valor', () => {

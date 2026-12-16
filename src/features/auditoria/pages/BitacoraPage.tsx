@@ -7,6 +7,7 @@ import { Download } from 'lucide-react'
 import { Button, ErrorApi, Input, Label, Paginacion } from '@/shared/ui'
 import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { buscarEventos, exportarEventos, obtenerOpcionesFiltros } from '@/features/auditoria/api/auditoria.api'
+import { SelectorUsuario } from '@/features/auditoria/components/SelectorUsuario'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
 import type { OpcionCatalogo } from '@/features/auditoria/api/auditoria.contract'
 import { aFiltros, consultaOpciones, DEPENDIENTES, esquemaFiltros, type CampoFiltro, type Filtros, type FormularioFiltros } from '@/features/auditoria/lib/filtros'
@@ -18,8 +19,8 @@ const MAX_FILAS_EXPORTACION = 1000
 
 type CampoLista = 'agencia' | 'tipoObjetivo' | 'idObjetivo' | 'canal'
 // `lista`: se elige entre lo que existe en el rango; `sugerencias`: además admite escribir; el resto se escribe
-const CAMPOS: ({ nombre: CampoFiltro; etiqueta: string; tipo?: string; sugerencias?: boolean; lista?: never } | { nombre: CampoLista; etiqueta: string; lista: true })[] = [
-  { nombre: 'usuario', etiqueta: 'Usuario (ID interno)', tipo: 'number' },
+const CAMPOS: ({ nombre: CampoFiltro; etiqueta: string; tipo?: string; sugerencias?: boolean; lista?: never; selector?: boolean } | { nombre: CampoLista; etiqueta: string; lista: true; selector?: never })[] = [
+  { nombre: 'usuario', etiqueta: 'Usuario', selector: true },
   { nombre: 'agencia', etiqueta: 'Agencia', lista: true },
   { nombre: 'tipoObjetivo', etiqueta: 'Tipo de objetivo', lista: true },
   { nombre: 'idObjetivo', etiqueta: 'ID del objetivo', lista: true },
@@ -113,7 +114,7 @@ export function BitacoraPage() {
             <Label htmlFor="aud-codigoEvento">Tipo de evento</Label>
             <select id="aud-codigoEvento" className={SELECT} {...register('codigoEvento')}>
               <option value="">Todos</option>
-              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)} ({c})</option>)}
+              {codigos.map((c) => <option key={c} value={c}>{nombreEvento(c)}</option>)}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
@@ -127,7 +128,9 @@ export function BitacoraPage() {
           {CAMPOS.map((campo) => (
             <div key={campo.nombre} className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={`aud-${campo.nombre}`}>{campo.etiqueta}</Label>
-              {campo.lista ? (
+              {campo.selector ? (
+                <SelectorUsuario id={`aud-${campo.nombre}`} onChange={(id) => setValue('usuario', id)} />
+              ) : campo.lista ? (
                 <select id={`aud-${campo.nombre}`} className={SELECT} disabled={campo.nombre === 'idObjetivo' && !tipoObjetivo} {...registrarCampo(campo.nombre)}>
                   <option value="">
                     {campo.nombre === 'idObjetivo' && !tipoObjetivo ? 'Elige primero el tipo' : opciones.isFetching && !opciones.data ? 'Cargando…' : 'Todos'}

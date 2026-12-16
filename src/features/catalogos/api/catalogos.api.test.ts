@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
 import { actualizarRegistroCatalogo, crearRegistroCatalogo, eliminarRegistroCatalogo } from '@/features/catalogos/api/catalogos.api'
-import { getActividadesEconomicas, getCiudades, getPaises, getProductos } from '@/features/catalogos/api/catalogos.api'
+import { getActividadesEconomicas, getCanales, getCiudades, getPaises, getProductos } from '@/features/catalogos/api/catalogos.api'
 
 const casos = [
   { nombre: 'países', obtener: getPaises, ruta: '/api/v1/catalogos/paises', datos: [{ codigoPais: 'ECU', codigoNumerico: '218', nombrePais: 'Ecuador' }] },
@@ -13,6 +13,30 @@ const casos = [
 const respuesta = (data: unknown) => ({ data, status: 200, statusText: 'OK', headers: {}, config: { headers: new AxiosHeaders() } })
 
 afterEach(() => vi.restoreAllMocks())
+
+/*
+ * Respuesta de GET /catalogos/canales tal como la publica el backend (Backend/contract/catalogos.json, `Canal`, y
+ * test_catalogos_canales_sql_local.py contra SQL Server): activos por nombre, y SIS sin modo desde ce0df672.
+ * En Azure, SIS hacía fallar el contrato y el selector de canales de Límites operativos quedaba vacío.
+ */
+const CANALES_BACKEND = [
+  { idCanal: 2, codigoCanal: 'ATM', nombreCanal: 'Cajero automático', requiereTarjeta: true, requierePin: true, requiereTerminal: true, requiereJornadaCaja: false, modo: 'Presencial' },
+  { idCanal: 3, codigoCanal: 'SIS', nombreCanal: 'Procesos internos', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: false, modo: null },
+  { idCanal: 1, codigoCanal: 'VENT', nombreCanal: 'Ventanilla', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: true, modo: 'Presencial' },
+]
+
+describe('catálogo de canales', () => {
+  it('acepta la respuesta real del backend, con SIS sin modo, y conserva todos los canales', async () => {
+    const llamada = vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta(CANALES_BACKEND))
+    await expect(getCanales()).resolves.toEqual(CANALES_BACKEND)
+    expect(llamada.mock.calls[0][0]).toBe('/api/v1/catalogos/canales')
+  })
+
+  it('sigue rechazando un modo fuera de los tres valores del contrato', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta([{ ...CANALES_BACKEND[0], modo: 'Remoto' }]))
+    await expect(getCanales()).rejects.toMatchObject({ code: 'respuesta_invalida' })
+  })
+})
 
 describe.each(casos)('catálogo de $nombre', ({ obtener, ruta, datos }) => {
   it('consulta su ruta y valida el contrato JSON', async () => {

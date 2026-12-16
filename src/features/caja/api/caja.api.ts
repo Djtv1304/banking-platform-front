@@ -28,6 +28,8 @@ import {
   bovedaDotacionSchema,
   CAJA_ENDPOINTS,
   cajaFisicaSchema,
+  cambioEstadoCajaSchema,
+  resultadoEstadoCajaSchema,
   confirmarDevolucionSchema,
   conteoSchema,
   cuadreSchema,
@@ -124,6 +126,13 @@ export async function consultarCajasFisicas(params: { activa?: boolean; idAgenci
   return validar(cajaFisicaSchema.array(), data, status)
 }
 
+/** Activa o desactiva una ventanilla (solo ADMIN). Motivo obligatorio al desactivar. */
+export async function cambiarEstadoCaja(id: number, cambio: { activa: boolean; motivo?: string }) {
+  const cuerpo = cambioEstadoCajaSchema.parse(cambio)
+  const { data, status } = await apiClient.patch<unknown>(CAJA_ENDPOINTS.estadoCaja(id), cuerpo)
+  return validar(resultadoEstadoCajaSchema, data, status)
+}
+
 export async function solicitarLimiteEfectivo(id: number, limiteEfectivoCaja: number) {
   const { data, status } = await apiClient.put<unknown>(CAJA_ENDPOINTS.limiteEfectivo(id), { limiteEfectivoCaja })
   if (status !== 202) throw new ApiError('No pudimos confirmar la solicitud. Consulta Aprobaciones antes de repetir.', status, SIN_CONFIRMAR)
@@ -196,9 +205,9 @@ export async function obtenerComprobante(idTransaccion: number) {
   return data
 }
 
-/** CAJ-12 · Últimos movimientos de la jornada, del más reciente al más antiguo */
-export async function listarUltimosMovimientos(idJornada: number, pageSize: number, signal?: AbortSignal) {
-  const params = { page: '1', pageSize: String(pageSize), sort: 'fechaHora,desc' }
+/** CAJ-12 · Movimientos de la jornada por páginas, del más reciente al más antiguo */
+export async function listarUltimosMovimientos(idJornada: number, pageSize: number, signal?: AbortSignal, page = 1) {
+  const params = { page: String(page), pageSize: String(pageSize), sort: 'fechaHora,desc' }
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.movimientos(idJornada), { params, signal })
   return validar(paginaMovimientosCajaSchema, data, status)
 }
@@ -400,6 +409,10 @@ export function operacionSinConfirmar(error: unknown) {
 
 /** Códigos de negocio de la jornada (CAJ-03 a CAJ-12) con un texto que dice qué hacer */
 const MENSAJES_CODIGO: Record<string, string> = {
+  CAJA_CON_JORNADA: 'La ventanilla tiene una jornada abierta. Pide que la cierren antes de desactivarla.',
+  CAJA_CON_EFECTIVO: 'La ventanilla tiene una dotación de efectivo pendiente. Resuélvela antes de desactivarla.',
+  AGENCIA_INACTIVA: 'La agencia está inactiva. Actívala antes de reactivar sus ventanillas.',
+  MOTIVO_REQUERIDO: 'Indica el motivo para desactivar la ventanilla.',
   CAJA_EN_USO: 'Esa ventanilla ya tiene una jornada abierta. Elige otra ventanilla libre.',
   CAJA_INACTIVA: 'Esa ventanilla está inactiva. Elige otra o pide a tu supervisor que la active.',
   CAJA_FISICA_NO_ENCONTRADA: 'La ventanilla elegida ya no existe. Actualiza la lista y elige otra.',
@@ -490,6 +503,7 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
     return escritura ? SIN_CONFIRMAR_JORNADA : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.'
   }
   if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
+  if (/dotaci[oó]n\s+inicial/i.test(e.message)) return 'Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.'
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
 }
@@ -620,6 +634,7 @@ const CAUSAS_FALLIDA: Record<string, string> = {
   SERIES_EFECTIVO_NO_COINCIDEN: 'Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud.',
   DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos.',
   PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.',
+  DOCUMENTO_NO_VIGENTE: 'El documento de quien entrega el efectivo dejó de estar vigente mientras se aprobaba la solicitud. Actualízalo en Clientes.',
 }
 
 /**

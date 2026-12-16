@@ -24,6 +24,8 @@ export function AperturaJornada() {
   const [observacion, setObservacion] = useState('')
   const [faltaCaja, setFaltaCaja] = useState(false)
 
+  const minimoAgencia = cajas.data?.find((caja) => String(caja.idCajaFisica) === idCaja)?.montoMinimoApertura ?? null
+
   const errorApi = abrir.isError ? toApiError(abrir.error) : null
   const errorObservacion =
     observacion.trim().length > OBSERVACION_MAXIMA
@@ -56,7 +58,7 @@ export function AperturaJornada() {
       )
     }
     const activas = cajas.data.filter((caja) => caja.estado !== false)
-    if (activas.length === 0) return <Aviso>No hay ventanillas activas en tu agencia. Pide a tu supervisor que active una.</Aviso>
+    if (activas.length === 0) return <Aviso>No hay ventanillas activas en tu agencia. Pide a un administrador que reactive una.</Aviso>
     return (
       <div className="flex flex-col gap-2.5">
         <Label htmlFor="apertura-ventanilla" className="text-[15px] font-semibold text-heading">
@@ -103,7 +105,7 @@ export function AperturaJornada() {
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           No tienes una jornada abierta. Elige tu ventanilla para empezar: la jornada abre en {formatearMonto(0)} y el efectivo
-          llega con la dotación de la bóveda.
+          llega con la dotación inicial que pides después de abrirla{minimoAgencia != null && <> (mínimo de tu agencia: {formatearMonto(minimoAgencia)})</>}.
         </p>
       </div>
 

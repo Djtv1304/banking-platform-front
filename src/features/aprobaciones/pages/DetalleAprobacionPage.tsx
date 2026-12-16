@@ -8,9 +8,9 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso, responsable, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
-import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label } from '@/shared/ui'
+import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
 import { toApiError } from '@/shared/api'
 import { ErrorApi } from '@/shared/ui/error-api'
@@ -37,6 +37,7 @@ export function DetalleAprobacionPage() {
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
+  const efectivoReverso = esReverso ? desgloseReverso(s.despues) : null
   const pagoJudicial = esPagoJudicial(s)
   const esLimite = esLimiteOperacion(s)
   const presentacion = esPlantilla ? presentacionSolicitudPlantilla
@@ -99,7 +100,7 @@ export function DetalleAprobacionPage() {
     {mensaje && <Aviso>{mensaje}</Aviso>}
     {s.estado === 'Aprobada' && <Aviso>El cambio está pendiente de aplicación.</Aviso>}
     {s.codigoError && <Aviso tono="error">No se pudo completar la solicitud ({s.codigoError}).</Aviso>}
-    {s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label="Cambio propuesto"><h2 className="text-lg font-semibold">Cambios solicitados</h2><ComparadorCambios antes={s.antes} despues={s.despues} presentacion={presentacion} /></section>}
+    {s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label="Cambio propuesto"><h2 className="text-lg font-semibold">Cambios solicitados</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>}
     <div className="flex flex-wrap gap-3">{!bloqueado && s.puedeAprobar && <Button onClick={() => abrir('aprobar')}>Aprobar</Button>}{!bloqueado && s.puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>Rechazar</Button>}{!bloqueado && s.puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>Cancelar solicitud</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Actualizar estado</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">Historial</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: e.estadoNuevo, fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : 'Sistema', comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? etiquetas[accion] : 'Resolver solicitud'}</DialogTitle><DialogDescription>{accion === 'aprobar' ? 'Revisa los cambios antes de aprobar.' : accion === 'rechazar' ? (esTarjeta ? 'Indica el motivo. Se anulará la solicitud de tarjeta.' : 'Indica el motivo del rechazo.') : 'El cambio solicitado quedará sin efecto.'}</DialogDescription></DialogHeader>
@@ -108,4 +109,13 @@ export function DetalleAprobacionPage() {
         {verificar && <Button type="button" variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Consultar estado de la solicitud</Button>}<DialogFooter><Button type="button" variant="outline" disabled={resolver.isPending} onClick={() => setAccion(null)}>Volver</Button><Button type="submit" disabled={resolver.isPending || bloqueado || !permitido}>{resolver.isPending ? 'Procesando...' : accion ? etiquetas[accion] : 'Confirmar'}</Button></DialogFooter></form>
     </DialogContent></Dialog>
   </section>
+}
+
+/** E7-08 · Billetes y monedas que mueve el reverso en ventanilla, como los declaró quien lo solicita */
+function EfectivoReverso({ filas, total }: { filas: FilaPiezas[]; total: string }) {
+  return <div className="space-y-2">
+    <h3 className="font-semibold">Desglose del efectivo</h3>
+    <TablaPiezas titulo="Desglose del efectivo del reverso" filas={filas} />
+    <p className="text-sm">Total del desglose: <span className="font-medium tabular-nums">{total}</span></p>
+  </div>
 }

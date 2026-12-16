@@ -1,3 +1,4 @@
+import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { hasPermission, PERMISOS } from '@/shared/lib/permisos'
 
 /* Acceso a la administración de ATM según los permisos atm-* de WorkOS. El servidor vuelve a validar cada operación. */
@@ -27,3 +28,21 @@ export function validarArchivoLiquidacion(archivo: { name: string; size: number 
 }
 
 export const formatearTexto = (monto: string) => `$ ${monto}`
+
+const MAX_CUENTAS_VISIBLES = 40
+
+/**
+ * El contrato del plan no marca cuáles son cuentas bancarias: se ofrecen solo las de movimiento (imputables y activas),
+ * de naturaleza deudora y tipo ACTIVO (una cuenta en el banco es un activo), ordenadas por código y acotadas por la
+ * búsqueda; la cuenta ya elegida se conserva siempre para no perder la selección.
+ */
+export function cuentasBanco(plan: CuentaContable[], busqueda: string, elegida: string) {
+  const q = busqueda.trim().toLowerCase()
+  const lista = plan
+    .filter((c) => c.esImputable && c.estado === 'Activo' && c.naturaleza.toUpperCase() === 'DEUDORA' && (c.tipoCuenta ?? 'ACTIVO').toUpperCase() === 'ACTIVO')
+    .filter((c) => !q || c.codigoCuenta.toLowerCase().includes(q) || c.nombreCuenta.toLowerCase().includes(q))
+    .sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta, 'es', { numeric: true }))
+  const visibles = lista.slice(0, MAX_CUENTAS_VISIBLES)
+  const actual = plan.find((c) => String(c.idCuentaContable) === elegida)
+  return actual && !visibles.includes(actual) ? [actual, ...visibles] : visibles
+}

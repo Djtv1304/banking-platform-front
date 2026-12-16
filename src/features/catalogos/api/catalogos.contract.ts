@@ -148,7 +148,8 @@ export const canalSchema = z.object({
   requierePin: z.boolean(),
   requiereTerminal: z.boolean(),
   requiereJornadaCaja: z.boolean(),
-  modo: z.enum(['Digital', 'Presencial', 'Ambos']),
+  /** null en SIS, el canal de los procesos internos (E7-01): el backend lo publica así desde ce0df672 */
+  modo: z.enum(['Digital', 'Presencial', 'Ambos']).nullable(),
 })
 
 /** CAT-09 · Solo activos. Tasa, plazo y montos no van aquí: se piden con CRE-01 */
@@ -307,6 +308,10 @@ export const comisionSchema = z.object({
   naturaleza: z.enum(['COMISION', 'RECARGO']).default('COMISION'),
   /** Producto (grupo) al que pertenece; null = catálogo anterior, sirve a todos */
   idGrupoProducto: z.number().nullish(),
+  /** #770 · Código de Transacciones.CategoriaServicio (BASICO, CARGO_MAXIMO…); null en comisiones anteriores */
+  categoria: z.string().nullish(),
+  /** #770 · Código del grupo de producto; null = sirve a todos */
+  grupo: z.string().nullish(),
 })
 
 export const seguroSchema = z.object({

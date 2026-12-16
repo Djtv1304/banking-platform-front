@@ -7,7 +7,7 @@ import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import { mensajeErrorRedes } from '@/features/atm/api/atm.api'
 import { ETIQUETA_RESULTADO_LINEA, MAX_BYTES_LIQUIDACION, type Liquidacion } from '@/features/atm/api/atm.contract'
 import { useAplicarLiquidacion, useImportarLiquidacion, usePartidasRed } from '@/features/atm/hooks/useAtm'
-import { formatearTexto, validarArchivoLiquidacion } from '@/features/atm/lib/acceso'
+import { cuentasBanco, formatearTexto, validarArchivoLiquidacion } from '@/features/atm/lib/acceso'
 
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
 const REDES_PERMITIDAS = ['VISA', 'MASTERCARD', 'DINERS', 'AMEX', 'DISCOVER']
@@ -77,7 +77,8 @@ function Importar({ onImportada }: { onImportada: (l: Liquidacion) => void }) {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [errorLocal, setErrorLocal] = useState<string | null>(null)
   const redesLista = useMemo(() => (redes.data ?? []).filter((r) => REDES_PERMITIDAS.includes(r.codigoRed.toUpperCase())), [redes.data])
-  const cuentas = useMemo(() => (plan.data ?? []).filter((c) => c.esImputable && c.estado === 'Activo'), [plan.data])
+  const [busquedaCuenta, setBusquedaCuenta] = useState('')
+  const cuentas = useMemo(() => cuentasBanco(plan.data ?? [], busquedaCuenta, idCuenta), [plan.data, busquedaCuenta, idCuenta])
   const valido = idRed !== '' && idCuenta !== '' && archivo !== null && errorLocal === null
   const bloqueos = importar.isError ? toApiError(importar.error).bloqueos : []
   return (
@@ -93,6 +94,9 @@ function Importar({ onImportada }: { onImportada: (l: Liquidacion) => void }) {
           <option value="">Elige una red</option>
           {redesLista.map((r) => <option key={r.idRed} value={r.idRed}>{r.codigoRed}</option>)}
         </select>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">Buscar cuenta del banco
+        <input type="search" value={busquedaCuenta} onChange={(e) => setBusquedaCuenta(e.target.value)} placeholder="Código o nombre, p. ej. Bancos" className={`${campo} max-w-48`} />
       </label>
       <label className="flex flex-col gap-1 text-sm">Cuenta contable del banco
         <select value={idCuenta} onChange={(e) => setIdCuenta(e.target.value)} className={`${campo} max-w-72`}>

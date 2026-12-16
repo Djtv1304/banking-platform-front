@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso, reversoSinDetalle } from '@/features/aprobaciones/lib/presentacion'
 
 const limite = (valor: string) => presentacionLimiteEfectivo.valor('limiteEfectivoCaja', valor)
 // Intl separa el símbolo con un espacio duro o normal según el motor: se compara sin él
@@ -67,6 +67,34 @@ describe('reverso de transacción (E7-08)', () => {
     expect(esReversoTransaccion({ codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'Transaccion' })).toBe(false)
     expect(presentacionReverso.campo('estado')).toBe('Estado de la transacción')
     expect(presentacionReverso.campo('jornadaSolicitante')).toBe('Jornada de caja de quien lo solicita')
+  })
+
+  it('muestra al aprobador el motivo, la operación original y el monto en dólares', () => {
+    expect(presentacionReverso.campo('motivo')).toBe('Motivo del reverso')
+    expect(presentacionReverso.valor('tipoTransaccion', 'Deposito')).toBe('Depósito')
+    expect(presentacionReverso.valor('monto', '60.00')?.replace(/\s/g, '')).toBe('$60,00')
+    expect(presentacionReverso.valor('motivo', 'Error de digitación')).toBeUndefined()
+  })
+
+  it('separa el desglose para su tabla y suma en centavos', () => {
+    const despues = { estado: 'Reversada', motivo: 'Error', monto: '60.30', desglose: [
+      { idDenominacion: 2, valor: '20.00', cantidad: 3 },
+      { idDenominacion: 9, valor: '0.10', cantidad: 3 },
+    ] }
+    const leido = desgloseReverso(despues)
+    expect(leido?.resto).toEqual({ estado: 'Reversada', motivo: 'Error', monto: '60.30' })
+    expect(leido?.filas.map((f) => [f.denominacion, f.piezas, f.subtotal].map((t) => t.replace(/\s/g, '')))).toEqual([
+      ['$20,00', '3', '$60,00'], ['$0,10', '3', '$0,30'],
+    ])
+    expect(leido?.total.replace(/\s/g, '')).toBe('$60,30')
+  })
+
+  it('tolera la transferencia sin desglose y las solicitudes anteriores al detalle', () => {
+    expect(desgloseReverso({ estado: 'Reversada', motivo: 'Error', desglose: null })).toBeNull()
+    // Un desglose que no se puede leer queda en el comparador tal como llegó
+    expect(desgloseReverso({ desglose: [{ idDenominacion: 2 }] })).toBeNull()
+    expect(reversoSinDetalle({ estado: 'Reversada', jornadaSolicitante: 4 })).toBe(true)
+    expect(reversoSinDetalle({ estado: 'Reversada', motivo: 'Error' })).toBe(false)
   })
 })
 

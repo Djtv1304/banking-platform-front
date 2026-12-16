@@ -9,10 +9,12 @@ import type { CajaFisica } from '@/features/caja/api/caja.contract'
 import { EncabezadoConsultaCaja, FiltroAgencia } from '@/features/caja/components/ConsultaCaja'
 import { LimiteEfectivoDialog } from '@/features/caja/components/LimiteEfectivoDialog'
 import { SelectCampo } from '@/features/caja/components/OperacionVentanilla'
-import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
+import { CAJA_KEY, useCambiarEstadoCaja } from '@/features/caja/hooks/useCaja'
 import { useAgenciasCaja } from '@/features/caja/hooks/useAgenciasCaja'
 import { formatearMonto } from '@/features/caja/lib/formato'
-import { Aviso, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { MOTIVO_ESTADO_CAJA } from '@/features/caja/api/caja.contract'
+import { Aviso, Button, Cargando, DialogoConfirmacion, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 
 const RUTA = '/caja/cajas-fisicas'
 const POR_PAGINA = 20
@@ -98,6 +100,31 @@ export function CajasFisicasPage() {
   </div>
 }
 
+function CambiarEstadoCaja({ caja, agencia }: { caja: CajaFisica; agencia: string }) {
+  const [abierto, setAbierto] = useState(false)
+  const cambio = useCambiarEstadoCaja(caja.idCajaFisica)
+  const activa = caja.estado === true
+  const nombre = caja.codigoCaja ? `la caja ${caja.codigoCaja}` : 'la caja'
+  const cerrar = (valor: boolean) => { setAbierto(valor); if (!valor) cambio.reset() }
+  return <>
+    <Button className="w-fit" variant={activa ? 'outline' : 'default'} onClick={() => setAbierto(true)}>{activa ? 'Desactivar caja' : 'Activar caja'}</Button>
+    {cambio.isError && <Aviso tono="error">{mensajeErrorCaja(cambio.error, 'cambiar el estado de la caja', true)}</Aviso>}
+    <DialogoConfirmacion
+      abierto={abierto}
+      onAbiertoChange={cerrar}
+      titulo={activa ? 'Desactivar caja' : 'Activar caja'}
+      descripcion={activa
+        ? `Desactivarás ${nombre} de ${agencia}: no podrá abrirse una jornada hasta reactivarla. Queda registrado en auditoría.`
+        : `Activarás ${nombre} de ${agencia}: volverá a estar disponible para abrir jornadas. Queda registrado en auditoría.`}
+      textoConfirmar={activa ? 'Desactivar' : 'Activar'}
+      destructiva={activa}
+      procesando={cambio.isPending}
+      motivo={activa ? { obligatorio: true, ...MOTIVO_ESTADO_CAJA, etiqueta: 'Motivo de la desactivación' } : undefined}
+      onConfirmar={motivo => cambio.mutateAsync({ activa: !activa, ...(motivo ? { motivo } : {}) }).then(() => cerrar(false), () => setAbierto(false))}
+    />
+  </>
+}
+
 export function DetalleCajaFisicaPage() {
   const { idCajaFisica } = useParams()
   const [busqueda] = useSearchParams()
@@ -123,7 +150,7 @@ export function DetalleCajaFisicaPage() {
           <div><dt className="text-sm text-muted-foreground">Límite máximo vigente</dt><dd className="font-semibold tabular-nums">{importe(caja.limiteEfectivoCaja, 'Sin límite configurado')}</dd></div>
           <div><dt className="text-sm text-muted-foreground">Dotación mínima de apertura</dt><dd className="font-semibold tabular-nums">{importe(caja.montoMinimoApertura, caja.montoMinimoApertura === null ? 'No se exige' : 'Sin información disponible')}</dd></div>
         </dl>
-        {puedeSolicitar && <Button className="w-fit" onClick={() => setDialogo(true)}>Solicitar cambio de límite</Button>}
+        {puedeSolicitar && <div className="flex flex-wrap gap-2"><Button className="w-fit" onClick={() => setDialogo(true)}>Solicitar cambio de límite</Button><CambiarEstadoCaja caja={caja} agencia={agencias.nombreAgencia(caja.idAgencia)} /></div>}
       </section>
       {puedeSolicitar && dialogo && <LimiteEfectivoDialog caja={caja} agencia={agencias.nombreAgencia(caja.idAgencia)} alCerrar={() => setDialogo(false)} />}
     </>}
