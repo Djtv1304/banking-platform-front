@@ -47,6 +47,7 @@ export const cuentaSchema = z.object({
   idProducto: z.number(),
   idAgencia: z.string(),
   tipoCuenta: tipoCuentaSchema,
+  codigoTipoProducto: z.string().nullish(),
   estado: estadoCuentaSchema,
   nombreTitular: z.string().nullish(),
   motivoEstado: z.string().nullish(),

@@ -58,6 +58,17 @@ describe('formulario de subproducto (Ahorros, Débito, Hipotecarios…)', () => 
     })
   })
 
+  it('conserva el tipo de cuenta de certificados en el alta de APO001', () => {
+    const datos = productoFormSchema('Cuenta').parse({
+      ...cuenta, codigoProducto: 'apo001', nombreProducto: 'Certificado de aportación', tipoCuenta: 'CERTIFICADO_APORTACION',
+    })
+    const solicitud = payloadCrear(datos, CUENTAS, 37)
+    expect(solicitud).toMatchObject({
+      idGrupoProducto: 1, codigoProducto: 'APO001', tipoProducto: 'Cuenta', idTipoProducto: 37,
+    })
+    expect(solicitud).not.toHaveProperty('tipoCuenta')
+  })
+
   it('el código admite guiones', () => {
     expect(productoFormSchema('Cuenta').parse({ ...cuenta, codigoProducto: 'cta-aho' }).codigoProducto).toBe('CTA-AHO')
   })

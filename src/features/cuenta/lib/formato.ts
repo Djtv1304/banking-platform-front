@@ -1,5 +1,5 @@
 import type { Agencia } from '@/features/catalogos'
-import type { TipoCuenta } from '@/features/organizacion/api/productos.contract'
+import { CODIGO_TIPO_CERTIFICADO, type TipoCuenta } from '@/features/organizacion/api/productos.contract'
 import { ESTADOS_CUENTA, type EstadoCuenta } from '@/features/cuenta/api/cuentas.contract'
 
 /* Cómo se muestran los datos de una cuenta (sin UI, para poder probarlo aparte) */
@@ -29,7 +29,11 @@ const ETIQUETAS_ESTADO: Record<EstadoCuenta, string> = {
 export const etiquetaEstado = (estado: EstadoCuenta) => ETIQUETAS_ESTADO[estado]
 
 export const etiquetaTipoCuenta = (tipo: TipoCuenta) =>
-  tipo === 'CERTIFICADO_APORTACION' ? 'Certificados de aportación' : tipo
+  tipo === CODIGO_TIPO_CERTIFICADO ? 'Certificados de aportación' : tipo
+
+export const esDeCertificados = ({ codigoTipoProducto, tipoCuenta }: {
+  codigoTipoProducto?: string | null; tipoCuenta?: string | null
+}) => (codigoTipoProducto ?? tipoCuenta) === CODIGO_TIPO_CERTIFICADO
 
 export const OPCIONES_ESTADO = ESTADOS_CUENTA.map((estado) => ({ value: estado, label: etiquetaEstado(estado) }))
 

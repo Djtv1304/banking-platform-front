@@ -50,7 +50,8 @@ export const grupoProductoSchema = z.object({
 export const estadoProductoSchema = z.enum(['A', 'I'])
 export const estadoCatalogoSchema = z.enum(['Borrador', 'Activo', 'Suspendido', 'Retirado'])
 export const tipoClientePermitidoSchema = z.enum(['Natural', 'Juridico', 'Ambos'])
-export const tipoCuentaSchema = z.enum(['Ahorro', 'Corriente', 'CERTIFICADO_APORTACION'])
+export const CODIGO_TIPO_CERTIFICADO = 'CERTIFICADO_APORTACION'
+export const tipoCuentaSchema = z.enum(['Ahorro', 'Corriente', CODIGO_TIPO_CERTIFICADO])
 export const tipoProductoInfoSchema = z.object({ idTipoProducto: z.number(), codigo: z.string(), nombre: z.string(), tipoProducto: tipoProductoSchema, tipoCuenta: tipoCuentaSchema.nullish() })
 
 export const subProductoAdminSchema = z.object({
@@ -80,6 +81,7 @@ export const productoAdminSchema = z.object({
   descripcion: z.string().nullish(),
   tipoProducto: tipoProductoSchema,
   idTipoProducto: z.number().nullish(),
+  codigoTipoProducto: z.string().nullish(),
   tipoCuenta: tipoCuentaSchema.nullish(),
   montoAperturaMinimo: z.number().nullish(),
   idTipoCredito: z.number().nullish(),
