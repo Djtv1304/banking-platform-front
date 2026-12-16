@@ -5,7 +5,7 @@ import {
 } from './ventanilla-simulada'
 
 /** `requiereAutorizacion` es la segunda persona; `reglas.umbralOrigenFondos`, la declaración: son independientes */
-async function simularCaja(page: Page, requiereAutorizacion: boolean, reglas: ReglasDepositante) {
+async function simularCaja(page: Page, requiereAutorizacion: boolean, reglas: ReglasDepositante, interagencia = false) {
   const envios: Record<string, unknown>[] = []
   const prevalidaciones: Record<string, unknown>[] = []
   const series: unknown[] = []
@@ -20,10 +20,13 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean, reglas: Re
     switch (recurso) {
       case '/cuentas/busqueda':
         expect(request.postDataJSON().numeroCuenta).toBe(cuenta.numeroCuenta)
-        return route.fulfill({ json: { items: [{ ...cuenta, estado }], total: 1 } })
+        expect(request.postDataJSON()).not.toHaveProperty('idAgencia')
+        return route.fulfill({ json: { items: [{ ...cuenta, estado, ...(interagencia && { idAgencia: '002', nombreTitular: undefined }) }], total: 1, page: 1, pageSize: 2 } })
       case '/cuentas/501':
+        expect(interagencia).toBe(false)
         return route.fulfill({ json: { ...cuenta, estado: envios.length ? 'ACTIVA' : estado } })
       case '/cuentas/501/autorizados':
+        if (interagencia) return route.fulfill({ status: 404, json: { code: 'CUENTA_NO_ENCONTRADA' } })
         return route.fulfill({ json: autorizadosQa })
       case '/caja/jornadas/55/operaciones/prevalidacion': {
         const datos = request.postDataJSON()
@@ -62,9 +65,9 @@ async function simularCaja(page: Page, requiereAutorizacion: boolean, reglas: Re
   return { envios, series, prevalidaciones }
 }
 
-test('valida el mínimo de apertura y reintenta el primer depósito con el mismo registro', async ({ page }) => {
-  const { envios } = await simularCaja(page, false, { umbralOrigenFondos: 1000 })
-  await buscarCuenta(page, 'depósito')
+test('valida el mínimo de apertura y reintenta el depósito interagencia con el mismo registro', async ({ page }) => {
+  const { envios } = await simularCaja(page, false, { umbralOrigenFondos: 1000 }, true)
+  await buscarCuenta(page, 'depósito', true)
   await page.getByLabel('Monto del depósito').fill('20')
   await page.locator('#cantidad-d2').fill('1')
   await page.getByRole('button', { name: 'Revisar depósito' }).click()
@@ -83,6 +86,7 @@ test('valida el mínimo de apertura y reintenta el primer depósito con el mismo
   await page.getByRole('button', { name: 'Reintentar envío' }).click()
   await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
   expect(envios).toHaveLength(2)
+  expect(envios[0].idCuenta).toBe(cuenta.idCuenta)
   expect(envios[0].registroUnico).toMatch(/^[A-Za-z0-9]{12}$/)
   expect(envios[0].depositante).toEqual({ rol: 'Titular', idCliente: 8 })
 })
@@ -458,11 +462,12 @@ async function simularRetiro(page: Page, envios: ({ status: number; json: unknow
     if (comun) return route.fulfill({ json: comun })
     switch (recurso) {
       case '/cuentas/busqueda':
-        return route.fulfill({ json: { items: [{ ...cuenta, estado: 'ACTIVA' }], total: 1 } })
+        expect(request.postDataJSON()).not.toHaveProperty('idAgencia')
+        return route.fulfill({ json: { items: [{ ...cuenta, estado: 'ACTIVA', idAgencia: '002', nombreTitular: undefined }], total: 1, page: 1, pageSize: 2 } })
       case '/cuentas/501':
-        return route.fulfill({ json: { ...cuenta, estado: 'ACTIVA' } })
+        throw new Error('El retiro interagencia debe usar el resumen de la búsqueda')
       case '/cuentas/501/autorizados':
-        return route.fulfill({ json: [] })
+        return route.fulfill({ status: 404, json: { code: 'CUENTA_NO_ENCONTRADA' } })
       case '/caja/jornadas/55/operaciones/prevalidacion': {
         const datos = request.postDataJSON()
         expect(datos).toMatchObject({ tipo: 'Retiro', monto: 20 })
@@ -487,7 +492,7 @@ async function simularRetiro(page: Page, envios: ({ status: number; json: unknow
 }
 
 async function revisarRetiro(page: Page) {
-  await buscarCuenta(page, 'retiro')
+  await buscarCuenta(page, 'retiro', true)
   await page.getByLabel('Documento revisado').selectOption('CED')
   await page.getByLabel('Número de documento').fill('TEST000123')
   await page.getByLabel('Monto del retiro').fill('20')
@@ -495,7 +500,7 @@ async function revisarRetiro(page: Page) {
   await page.getByRole('button', { name: 'Revisar retiro' }).click()
 }
 
-test('retiro: confirma sin pedir series y reintenta un envío incierto con el mismo cuerpo', async ({ page }) => {
+test('retiro interagencia: confirma sin pedir series y reintenta un envío incierto con el mismo cuerpo', async ({ page }) => {
   const cuerpos = await simularRetiro(page, ['abortar'])
   await revisarRetiro(page)
   await expect(page.getByText('Series de billetes')).toHaveCount(0)
@@ -507,6 +512,7 @@ test('retiro: confirma sin pedir series y reintenta un envío incierto con el mi
   await expect(page.getByText('Retiro registrado')).toBeVisible()
   expect(cuerpos).toHaveLength(2)
   expect(cuerpos[1]).toEqual(cuerpos[0])
+  expect(cuerpos[0].idCuenta).toBe(cuenta.idCuenta)
   expect(cuerpos[0]).not.toHaveProperty('piezas')
 })
 

@@ -14,7 +14,6 @@ const PERMITIDOS: Record<string, string> = {
   'src/features/auth/lib/cierre-pendiente.ts': 'motivo del cierre y ruta sin query ni hash (ver cierre-pendiente.test.ts)',
   'src/features/aprobaciones/components/NotificacionesAprobaciones.tsx': 'ids de aprobación leídos ("<idSolicitud>:<estado>"), por id de usuario',
   'src/features/caja/lib/cuadre.ts': 'borrador del conteo de la ventanilla: piezas por denominación ("d<id>": "<cantidad>"), por id de jornada, y si la devolución de un cuadre se envió ("enviada"), solo en la pestaña',
-  'src/features/interbancarias/lib/idempotencia.ts': 'Idempotency-Key aleatoria ("tib-<uuid>") y su fecha, indexadas por organización, usuario, agencia, operación y huella SHA-256 del cuerpo; caduca a las 12 h y se borra al cerrar sesión o cambiar de usuario; sin importes, cuentas ni nombres',
   'src/shared/i18n/language-store.ts': 'preferencia de idioma del navegador ("system", "es" o "en"), sin identificador de usuario',
 }
 
@@ -37,7 +36,7 @@ describe('almacenamiento del navegador (ASVS 14.3.3)', () => {
     const escrituras = usan.flatMap((f) =>
       readFileSync(f, 'utf8').split('\n').filter((l) => /\.setItem\(/.test(l)).map((l) => `${f}: ${l.trim()}`),
     )
-    expect(escrituras).toHaveLength(7)
+    expect(escrituras).toHaveLength(6)
     for (const linea of escrituras) {
       expect(linea).not.toMatch(/token|bearer|jwt|refresh|cedula|identificacion|email|correo|nombre|telefono|password/i)
     }

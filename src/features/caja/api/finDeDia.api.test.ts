@@ -22,7 +22,6 @@ const respuesta = {
   puntos: [
     { codigo: 'JORNADAS_CERRADAS', nombre: 'Jornadas cerradas', estado: 'FALLIDO', cantidad: 2, detalle: '2 jornada(s) abiertas.', pendientes: [{ tipo: 'JORNADA', id: 11, enlace: '/api/v1/caja/jornadas/11' }, { tipo: 'JORNADA', id: 12, enlace: '/api/v1/caja/jornadas/12' }] },
     { codigo: 'BOVEDA_CUADRADA', nombre: 'Saldo de bóveda igual a sus denominaciones', estado: 'OK', cantidad: 0, detalle: 'El saldo actual de cada bóveda coincide con sus denominaciones.', pendientes: [] },
-    { codigo: 'INTERBANCARIAS_ENVIADAS', nombre: 'Órdenes interbancarias procesadas', estado: 'NO_DISPONIBLE', cantidad: null, detalle: 'Disponible cuando existan las transferencias interbancarias (E7-14).', pendientes: [] },
   ],
 }
 
@@ -31,7 +30,7 @@ describe('fin de día de la agencia (E7-12)', () => {
     get.mockResolvedValue({ data: respuesta, status: 200 })
     const finDeDia = await obtenerFinDeDia('001')
     expect(get).toHaveBeenCalledWith('/api/v1/caja/agencias/001/fin-de-dia', { params: undefined, signal: undefined })
-    expect(finDeDia.puntos.map((punto) => punto.estado)).toEqual(['FALLIDO', 'OK', 'NO_DISPONIBLE'])
+    expect(finDeDia.puntos.map((punto) => punto.estado)).toEqual(['FALLIDO', 'OK'])
   })
 
   it('con fecha la manda en la consulta', async () => {

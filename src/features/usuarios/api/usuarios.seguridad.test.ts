@@ -81,6 +81,7 @@ describe('E1-04 respuestas simuladas', () => {
     [503, 'POLITICA_ROLES_NO_CONFIGURADA', false],
     [503, 'OPERACION_NO_CONFIGURADA', false],
     [403, 'SIN_PERMISO', false],
+    [409, 'ROLES_DESINCRONIZADOS', false],
     [422, 'ROLES_INCOMPATIBLES', false],
     [422, 'NIVEL_INSUFICIENTE', false],
   ] as const)('maneja %s %s', (status, code, requiereConsulta) => {
