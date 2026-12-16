@@ -98,6 +98,46 @@ describe('DetalleAsientoDialog', () => {
     expect(salida).not.toContain('no cuadra')
   })
 
+  it('un asiento manual aprobado muestra quién lo registró y aprobó, su documento y la glosa (#456)', () => {
+    estado.asiento = {
+      isPending: false,
+      isError: false,
+      data: {
+        ...ASIENTO,
+        origen: 'MANUAL',
+        detalle: [{ ...linea(1, 10, '110105', 'DEBITO', 100), glosa: 'Intereses de noviembre' }, linea(2, 20, '210135', 'CREDITO', 100)],
+        idUsuarioRegistro: 4,
+        nombreUsuarioRegistro: 'Ana Pérez',
+        fechaHoraRegistro: '2026-12-15T09:15:00',
+        idUsuarioAprobacion: 9,
+        nombreUsuarioAprobacion: null,
+        fechaHoraAprobacion: '2026-12-15T11:40:30',
+        documentoSoporte: { tipo: 'Factura', numero: '001-001-000012345' },
+      },
+    }
+    const salida = html()
+    expect(salida).toContain('Registró')
+    expect(salida).toContain('Ana Pérez')
+    expect(salida).toContain('15/12/2026 09:15')
+    expect(salida).toContain('Aprobó')
+    expect(salida).toContain('Usuario n.º 9')
+    expect(salida).toContain('15/12/2026 11:40')
+    expect(salida).toContain('Factura 001-001-000012345')
+    expect(salida).toContain('Intereses de noviembre')
+  })
+
+  it('sin aprobación ni documento no muestra esos datos vacíos', () => {
+    estado.asiento = {
+      isPending: false,
+      isError: false,
+      data: { ...ASIENTO, idUsuarioRegistro: 4, nombreUsuarioRegistro: 'Ana Pérez', fechaHoraRegistro: '2026-12-15T09:15:00', idUsuarioAprobacion: null },
+    }
+    const salida = html()
+    expect(salida).toContain('Registró')
+    expect(salida).not.toContain('Aprobó')
+    expect(salida).not.toContain('Documento de soporte')
+  })
+
   it('si el plan de cuentas no está disponible muestra solo el código', () => {
     estado.plan = { data: undefined, isError: true }
     const salida = html()

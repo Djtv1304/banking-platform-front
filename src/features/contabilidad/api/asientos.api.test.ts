@@ -12,8 +12,9 @@ vi.mock('@/shared/api', async importOriginal => ({
 const asiento: AsientoManual = {
   concepto: 'Provisión de intereses',
   idAgencia: '001',
+  documentoSoporte: { tipo: 'Factura', numero: '001-001-000012345' },
   lineas: [
-    { idCuentaContable: 2, tipoMovimiento: 'DEBITO', monto: 10.5 },
+    { idCuentaContable: 2, tipoMovimiento: 'DEBITO', monto: 10.5, glosa: 'Intereses de noviembre' },
     { idCuentaContable: 3, tipoMovimiento: 'CREDITO', monto: 10.5 },
   ],
 }

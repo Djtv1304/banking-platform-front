@@ -141,6 +141,18 @@ export function formatearFechaAsiento(iso: string) {
   return partes ? `${partes[3]}/${partes[2]}/${partes[1]}` : iso
 }
 
+/** «2026-12-15T17:30:12» (hora de Ecuador, sin zona) → «15/12/2026 17:30», también sin pasar por Date */
+export function formatearFechaHoraAsiento(valor: string) {
+  const partes = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(valor)
+  return partes ? `${partes[3]}/${partes[2]}/${partes[1]} ${partes[4]}:${partes[5]}` : formatearFechaAsiento(valor)
+}
+
+/** #456 · Quién registró o aprobó: el nombre si el backend lo trae; si no, el id */
+export function etiquetaUsuarioAsiento(nombre: string | null | undefined, id: number | null | undefined) {
+  if (nombre?.trim()) return nombre.trim()
+  return id == null ? null : `Usuario n.º ${id}`
+}
+
 /** «PENDIENTE_APROBACION» → «Pendiente aprobación»; un valor nuevo se muestra legible igual */
 export const etiquetaTexto = (valor: string) => valor.trim() ? etiquetaContable(valor) : '—'
 
