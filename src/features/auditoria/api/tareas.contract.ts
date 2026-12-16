@@ -35,6 +35,10 @@ export const tareaSchema = z.object({
   ventanaEsperadaMin: z.number().int().nullable(),
   enCurso: z.boolean(),
   ultimaEjecucion: ejecucionTareaSchema.nullable(),
+  /** Horario vigente (hora de Ecuador); null = la tarea no admite editar su horario */
+  tipoHorario: z.enum(['intervalo', 'diaria', 'anual']).nullable().default(null),
+  hora: z.string().nullable().default(null),
+  intervaloSegundos: z.number().int().nullable().default(null),
 })
 export type TareaSistema = z.infer<typeof tareaSchema>
 export const tareasSchema = z.array(tareaSchema)
@@ -64,3 +68,12 @@ export const resultadoCambioEstadoSchema = z.object({
   critica: z.boolean(),
 })
 export type ResultadoCambioEstado = z.infer<typeof resultadoCambioEstadoSchema>
+
+export const resultadoCambioHorarioSchema = z.object({
+  codigo: z.string(),
+  programacion: z.string(),
+  hora: z.string().nullable(),
+  intervaloSegundos: z.number().int().nullable(),
+  critica: z.boolean(),
+})
+export type ResultadoCambioHorario = z.infer<typeof resultadoCambioHorarioSchema>

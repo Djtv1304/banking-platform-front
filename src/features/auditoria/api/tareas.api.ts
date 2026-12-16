@@ -2,6 +2,7 @@ import { apiClient } from '@/shared/api'
 import {
   paginaEjecucionesSchema,
   resultadoCambioEstadoSchema,
+  resultadoCambioHorarioSchema,
   resultadoReejecucionSchema,
   tareasSchema,
 } from '@/features/auditoria/api/tareas.contract'
@@ -32,4 +33,15 @@ export async function reejecutarTarea(codigo: string, motivo: string) {
 export async function cambiarEstadoTarea(codigo: string, estado: 'A' | 'I', motivo: string, confirmarCritica: boolean) {
   const { data } = await apiClient.patch(`${BASE}/${encodeURIComponent(codigo)}/estado`, { estado, motivo, confirmarCritica })
   return resultadoCambioEstadoSchema.parse(data)
+}
+
+/** PATCH /api/v1/sistema/tareas/{codigo}/horario — `hora` (HH:MM) en diarias/anual o `intervaloSegundos` en periódicas */
+export async function cambiarHorarioTarea(
+  codigo: string,
+  horario: { hora: string } | { intervaloSegundos: number },
+  motivo: string,
+  confirmarCritica: boolean,
+) {
+  const { data } = await apiClient.patch(`${BASE}/${encodeURIComponent(codigo)}/horario`, { ...horario, motivo, confirmarCritica })
+  return resultadoCambioHorarioSchema.parse(data)
 }

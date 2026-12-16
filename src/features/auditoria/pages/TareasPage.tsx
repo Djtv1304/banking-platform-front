@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { History, Play, Power } from 'lucide-react'
+import { Clock, History, Play, Power } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
-import { cambiarEstadoTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
+import { cambiarEstadoTarea, cambiarHorarioTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
 import { nombreEvento, nombreModulo, textoTarea } from '@/features/auditoria/lib/presentacion'
-import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeReejecutarTarea } from '@/features/auditoria/lib/tareas'
-import { MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
-import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Paginacion, type TonoInsignia } from '@/shared/ui'
+import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeEditarHorarioTarea, puedeReejecutarTarea, validarHorarioTarea } from '@/features/auditoria/lib/tareas'
+import { esquemaMotivoTarea, MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
+import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Input, Label, Paginacion, type TonoInsignia } from '@/shared/ui'
 
 const PAGE_SIZE = 15
 const CLAVE_TAREAS = ['sistema', 'tareas'] as const
@@ -34,6 +34,11 @@ export function TareasPage() {
   const [page, setPage] = useState(1)
   const [tareaReejecutar, setTareaReejecutar] = useState<TareaSistema | null>(null)
   const [tareaEstado, setTareaEstado] = useState<TareaSistema | null>(null)
+
+  const [tareaHorario, setTareaHorario] = useState<TareaSistema | null>(null)
+  const [valorHorario, setValorHorario] = useState('')
+  const [motivoHorario, setMotivoHorario] = useState('')
+  const [errorHorario, setErrorHorario] = useState<string | null>(null)
 
   const tareas = useQuery({
     queryKey: CLAVE_TAREAS,
@@ -71,6 +76,33 @@ export function TareasPage() {
     },
   })
 
+  const cambiarHorario = useMutation({
+    mutationFn: ({ tarea, horario, motivo }: { tarea: TareaSistema; horario: { hora: string } | { intervaloSegundos: number }; motivo: string }) =>
+      cambiarHorarioTarea(tarea.codigo, horario, motivo, esTareaCritica(tarea.codigo)),
+    onSuccess: () => {
+      setTareaHorario(null)
+      void cliente.invalidateQueries({ queryKey: CLAVE_TAREAS })
+    },
+  })
+
+  function abrirHorario(tarea: TareaSistema) {
+    cambiarHorario.reset()
+    setErrorHorario(null)
+    setMotivoHorario('')
+    setValorHorario(tarea.tipoHorario === 'intervalo' ? String(Math.round((tarea.intervaloSegundos ?? 60) / 60)) : (tarea.hora ?? ''))
+    setTareaHorario(tarea)
+  }
+
+  function guardarHorario() {
+    if (!tareaHorario) return
+    const validado = validarHorarioTarea(tareaHorario, valorHorario)
+    if ('error' in validado) return setErrorHorario(validado.error)
+    const motivo = esquemaMotivoTarea.safeParse({ motivo: motivoHorario })
+    if (!motivo.success) return setErrorHorario(motivo.error.issues[0].message)
+    setErrorHorario(null)
+    cambiarHorario.mutate({ tarea: tareaHorario, horario: validado.horario, motivo: motivo.data.motivo })
+  }
+
   const totalPaginas = historial.data ? Math.max(1, Math.ceil(historial.data.total / PAGE_SIZE)) : 1
 
   return (
@@ -83,6 +115,7 @@ export function TareasPage() {
       </div>
 
       {cambiarEstado.isError && <ErrorApi error={cambiarEstado.error} />}
+      {cambiarHorario.isError && <ErrorApi error={cambiarHorario.error} />}
       {reejecutar.isError && <ErrorApi error={reejecutar.error} />}
       {reejecutar.data && (
         <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">
@@ -115,7 +148,7 @@ export function TareasPage() {
                   {tareas.data.map((tarea) => {
                     const seleccionada = tareaSeleccionada === tarea.codigo
                     const ultima = tarea.ultimaEjecucion
-                    const bloqueada = tarea.enCurso || reejecutar.isPending || cambiarEstado.isPending
+                    const bloqueada = tarea.enCurso || reejecutar.isPending || cambiarEstado.isPending || cambiarHorario.isPending
                     return (
                       <tr key={tarea.codigo} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                         <td className="p-2">
@@ -183,6 +216,12 @@ export function TareasPage() {
                                 {tarea.estado === 'A' ? 'Desactivar' : 'Activar'}
                               </Button>
                             )}
+                            {puedeEditarHorarioTarea(roles, tarea) && (
+                              <Button type="button" variant="outline" size="sm" disabled={bloqueada} onClick={() => abrirHorario(tarea)}>
+                                <Clock className="size-4" />
+                                Editar horario
+                              </Button>
+                            )}
                             {puedeReejecutarTarea(roles, tarea) && (
                               <Button
                                 type="button"
@@ -210,6 +249,29 @@ export function TareasPage() {
           )
         )}
       </section>
+
+      {tareaHorario && (
+        <section aria-labelledby="titulo-horario" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
+          <h2 id="titulo-horario" className="text-xl font-semibold text-heading">Editar horario: {nombreEvento(tareaHorario.codigo)}</h2>
+          <p className="text-sm text-muted-foreground">
+            Hora de Ecuador. El cambio se aplica en el siguiente ciclo del planificador (máximo 1 minuto) y queda auditado.
+            {esTareaCritica(tareaHorario.codigo) && ' Es una tarea crítica de seguridad: al guardar acepta el cambio.'}
+          </p>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="valor-horario">{tareaHorario.tipoHorario === 'intervalo' ? 'Cada cuántos minutos' : 'Hora de ejecución (HH:MM)'}</Label>
+              <Input id="valor-horario" value={valorHorario} onChange={(e) => setValorHorario(e.target.value)} inputMode={tareaHorario.tipoHorario === 'intervalo' ? 'numeric' : 'text'} className="w-40" />
+            </div>
+            <div className="flex min-w-64 flex-1 flex-col gap-1.5">
+              <Label htmlFor="motivo-horario">Motivo del cambio</Label>
+              <Input id="motivo-horario" value={motivoHorario} onChange={(e) => setMotivoHorario(e.target.value)} maxLength={MOTIVO_TAREA.maximo} />
+            </div>
+            <Button type="button" onClick={guardarHorario} disabled={cambiarHorario.isPending}>{cambiarHorario.isPending ? 'Guardando…' : 'Guardar horario'}</Button>
+            <Button type="button" variant="outline" onClick={() => setTareaHorario(null)} disabled={cambiarHorario.isPending}>Cancelar</Button>
+          </div>
+          {errorHorario && <p role="alert" className="text-sm text-destructive">{errorHorario}</p>}
+        </section>
+      )}
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold text-heading">
