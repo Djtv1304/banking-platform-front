@@ -4,6 +4,38 @@ import { simularSesionCredito } from './sesion-credito'
 const agencia = { idAgencia: '002', codigo: 'QA', nombre: 'Agencia QA', estado: 'A', principal: true }
 const supervisor = { idUsuario: 'supervisor-qa', nombre: 'Supervisor QA', email: 'sup@example.invalid', roles: ['SUPERVISOR'], permisos: ['cre-documento:validar'] }
 
+test('la solicitud aprobada permite descargar un PDF generado al momento y avisa que debe guardarse', async ({ page }) => {
+  const raiz = '/api/v1/creditos/solicitudes'
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === raiz) return route.fulfill({ json: [
+      { idSolicitud: 24, numeroSolicitud: 'QA-0024', estado: 'REVISION_MANUAL', cuotaReferencial: '10' },
+      { idSolicitud: 25, numeroSolicitud: 'QA-0025', estado: 'APROBADA', cuotaReferencial: '10' },
+    ] })
+    if (path === raiz + '/25/planes') return route.fulfill({ json: [
+      { versionPlan: 2, fechaPlan: '2026-12-16', modoDescarga: 'GENERADO' },
+      { versionPlan: 1, fechaPlan: '2026-12-01', modoDescarga: 'NO_DISPONIBLE' },
+    ] })
+    if (path === raiz + '/25/planes/2') return route.fulfill({
+      contentType: 'application/pdf',
+      headers: { 'Content-Disposition': 'attachment; filename="plan-25-v2.pdf"' },
+      body: '%PDF-1.4\n%%EOF',
+    })
+    if (path.endsWith('/historial')) return route.fulfill({ json: [] })
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, { ...supervisor, roles: ['ASESOR'], permisos: [] }, agencia)
+  await page.goto('/creditos/solicitudes/1')
+  await page.getByRole('button', { name: /QA-0024/ }).click()
+  await expect(page.getByRole('heading', { name: 'Plan de amortización' })).toHaveCount(0)
+  await page.getByRole('button', { name: /QA-0025/ }).click()
+  await expect(page.getByText('Descarga y guarda una copia del PDF.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Versión 1 (PDF no disponible)')).toBeVisible()
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('link', { name: 'Generar y descargar versión 2' }).click()
+  expect((await descarga).suggestedFilename()).toBe('plan-25-v2.pdf')
+})
+
 test('el asesor genera y descarga ambos borradores de la versión aprobada', async ({ page }) => {
   const raiz = '/api/v1/creditos/solicitudes'
   const solicitudes: string[] = []

@@ -10,7 +10,7 @@ export const certificadosVentanillaSchema = z.object({
   estado: z.string(),
   /** Aplica mientras la cuenta está `PendienteDeposito` */
   minimoPrimerAporte: z.number().nonnegative(),
-  /** `null` cuando no hay capital social al cierre: el aporte se rechazaría */
+  /** Tope calculado por el backend; `null` cuando no hay capital social contable disponible. */
   montoAdicionalPermitido: z.number().nonnegative().nullable(),
   redencionPorPagar: z.object({
     idRedencion: z.number().int().positive(),

@@ -13,6 +13,8 @@ import { tipoCuentaSchema } from '@/features/organizacion/api/productos.contract
  * Roles: ASESOR, CAJERO, SUPERVISOR y ADMIN. Los filtros de CTA-02 son de igualdad exacta e
  * `idAgencia` debe tener exactamente 3 caracteres (otro largo → 400). El dinero llega como
  * number JSON. Los esquemas solo describen los campos que usa la pantalla; zod descarta el resto.
+ * En ventanilla, `numeroCuenta` sin `idAgencia` busca en toda la cooperativa y devuelve
+ * la agencia de origen. El detalle CTA-03 conserva su alcance por agencia.
  */
 
 const BASE = '/api/v1'

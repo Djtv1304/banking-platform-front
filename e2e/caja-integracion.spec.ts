@@ -11,7 +11,7 @@ const cajas = [
   { idCajaFisica: 19, idAgencia: '002', codigoCaja: 'VEN-02', estado: false, limiteEfectivoCaja: null, montoMinimoApertura: null },
 ]
 const jornada = { idJornadaCaja: 55, idUsuario: 4, idCajaFisica: 18, idAgencia: '001', estado: 'ABIERTA', fechaHoraApertura: '2026-12-12T08:30:00-05:00', fechaHoraCierre: null, dineroInicial: 200 }
-const cuenta = { idCuenta: 501, numeroCuenta: '0010000501', idCliente: 8, idProducto: 1, idAgencia: '001', tipoCuenta: 'Ahorro', nombreTitular: 'Titular de prueba', estado: 'ACTIVA' }
+const cuenta = { idCuenta: 501, numeroCuenta: '0020000501', idCliente: 8, idProducto: 1, idAgencia: '002', tipoCuenta: 'Ahorro', estado: 'ACTIVA' }
 const documento = {
   codigo: 'CED', nombre: 'Cédula', algoritmo: 'EC_CEDULA', patronCaracteres: 'DIGITOS', longitudMinima: 10,
   longitudMaxima: 10, aplicaNatural: true, aplicaJuridico: false, digitoVerificadorBloquea: true, requierePais: false,
@@ -114,11 +114,12 @@ async function preparar(page: Page, escenario: Escenario = {}) {
       }
       case '/cuentas/busqueda':
         expect(request.postDataJSON().numeroCuenta).toBe(cuenta.numeroCuenta)
-        return route.fulfill({ json: { items: [cuenta], total: 1 } })
+        expect(request.postDataJSON()).not.toHaveProperty('idAgencia')
+        return route.fulfill({ json: { items: [cuenta], total: 1, page: 1, pageSize: 2 } })
       case '/cuentas/501':
-        return route.fulfill({ json: cuenta })
+        throw new Error('La transferencia interagencia debe usar el resumen de la búsqueda')
       case '/cuentas/501/autorizados':
-        return route.fulfill({ json: [] })
+        return route.fulfill({ status: 404, json: { code: 'CUENTA_NO_ENCONTRADA' } })
       case '/caja/cuentas-destino/consulta':
         expect(request.postDataJSON()).toEqual({ numeroCuentaDestino: '0010000602' })
         return route.fulfill({ json: { titularEnmascarado: 'A*** P***' } })
@@ -233,6 +234,7 @@ async function revisarTransferencia(page: Page) {
   await page.getByRole('link', { name: 'Registrar transferencia' }).click()
   await page.getByLabel('Número de cuenta', { exact: true }).fill(cuenta.numeroCuenta)
   await page.getByRole('button', { name: 'Buscar cuenta' }).click()
+  await expect(page.getByText(/Agencia 002/)).toBeVisible()
   await page.getByLabel('Número de cuenta de destino').fill(cuenta.numeroCuenta)
   await expect(page.getByRole('button', { name: 'Consultar cuenta' })).toBeDisabled()
   await page.getByLabel('Número de cuenta de destino').fill('0010000602')
@@ -268,7 +270,7 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
     if (transferencia === 'inmediata') await captura(page, info, 'transferencia-comprobante')
     await page.getByRole('button', { name: 'Imprimir comprobante' }).click()
     await expect.poll(escenario.impresiones).toBe(1)
-    expect(escenario.escrituras[0]).toMatchObject({ monto: 20, numeroCuentaDestino: '0010000602', registroUnico: expect.stringMatching(/^[A-Za-z0-9]{12}$/) })
+    expect(escenario.escrituras[0]).toMatchObject({ idCuenta: cuenta.idCuenta, monto: 20, numeroCuentaDestino: '0010000602', registroUnico: expect.stringMatching(/^[A-Za-z0-9]{12}$/) })
     expect(escenario.escrituras[0]).not.toHaveProperty('desglose')
     if (transferencia !== 'inmediata') expect(escenario.escrituras[1]).toEqual(escenario.escrituras[0])
   })

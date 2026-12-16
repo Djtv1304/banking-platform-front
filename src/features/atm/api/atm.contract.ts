@@ -53,7 +53,7 @@ export const OBSERVACIONES_SOLICITUD_MAX = 300
 export const ESTADOS_TERMINAL = ['A', 'I', 'M', 'R'] as const
 export const ETIQUETA_ESTADO_TERMINAL: Record<(typeof ESTADOS_TERMINAL)[number], string> = {
   A: 'Activo',
-  I: 'Fuera de servicio',
+  I: 'Inactivo (fuera de servicio)',
   M: 'En mantenimiento',
   R: 'Retirado',
 }
@@ -104,7 +104,11 @@ export const solicitudEfectivoSchema = z.object({
   gavetas: z.array(z.object({ numeroGaveta: z.number().int(), cantidad: z.number().int() })),
   observaciones: z.string().nullable().optional(),
   solicitadoPor: z.number().int(),
+  solicitadoPorNombre: z.string().nullable().optional(),
   fechaSolicitud: z.string(),
+  resueltoPor: z.number().int().nullable().optional(),
+  resueltoPorNombre: z.string().nullable().optional(),
+  fechaResolucion: z.string().nullable().optional(),
   motivoRechazo: z.string().nullable().optional(),
 })
 export type SolicitudEfectivo = z.infer<typeof solicitudEfectivoSchema>

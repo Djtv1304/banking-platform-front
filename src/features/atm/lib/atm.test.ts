@@ -75,3 +75,22 @@ describe('liquidación de redes', () => {
     expect(paginaPartidasSchema.safeParse({ ...base, abiertasPorRed: [{ idRed: 1, codigoRed: 'VISA', porCobrar: 1, porPagar: '0.00' }] }).success).toBe(false)
   })
 })
+
+describe('piezasEnDescargaPendiente', () => {
+  const base = { idATM: 1, idBoveda: 1, monto: 10, solicitadoPor: 1, fechaSolicitud: '2026-12-16T10:00:00' }
+  it('suma solo las descargas pendientes por gaveta', async () => {
+    const { piezasEnDescargaPendiente } = await import('@/features/atm/lib/formularios')
+    const piezas = piezasEnDescargaPendiente([
+      { ...base, idSolicitud: 1, tipo: 'Descarga', estado: 'Pendiente', gavetas: [{ numeroGaveta: 1, cantidad: 3 }] },
+      { ...base, idSolicitud: 2, tipo: 'Descarga', estado: 'Pendiente', gavetas: [{ numeroGaveta: 1, cantidad: 2 }, { numeroGaveta: 2, cantidad: 1 }] },
+      { ...base, idSolicitud: 3, tipo: 'Descarga', estado: 'Confirmada', gavetas: [{ numeroGaveta: 1, cantidad: 9 }] },
+      { ...base, idSolicitud: 4, tipo: 'Abastecimiento', estado: 'Pendiente', gavetas: [{ numeroGaveta: 1, cantidad: 9 }] },
+    ])
+    expect(piezas.get(1)).toBe(5)
+    expect(piezas.get(2)).toBe(1)
+  })
+  it('el estado I se muestra como inactivo (fuera de servicio)', async () => {
+    const { ETIQUETA_ESTADO_TERMINAL } = await import('@/features/atm/api/atm.contract')
+    expect(ETIQUETA_ESTADO_TERMINAL.I).toBe('Inactivo (fuera de servicio)')
+  })
+})

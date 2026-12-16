@@ -678,7 +678,7 @@ const MENSAJES_CERTIFICADOS: Record<string, string> = {
   TOPE_APORTES_EXCEDIDO: 'El aporte supera el tope de la cuenta.',
   MONTO_BAJO_APERTURA: 'El primer aporte no alcanza el mínimo de la cuenta.',
   CUENTA_SIN_APORTES: 'La cuenta no admite aportes. Revisa su estado, el del cliente y si tiene una redención.',
-  CAPITAL_SOCIAL_NO_DISPONIBLE: 'No se puede calcular el tope de aportes: falta el capital social al cierre. Avisa a contabilidad.',
+  CAPITAL_SOCIAL_NO_DISPONIBLE: 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.',
   // Pago de la redención
   MONTO_REDENCION_DISTINTO: 'El monto autorizado de la redención cambió. Vuelve a editar para ver el vigente.',
   REDENCION_NO_COINCIDE: 'La redención aprobada de la cuenta cambió. Vuelve a editar para ver la vigente.',

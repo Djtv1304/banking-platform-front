@@ -1,5 +1,5 @@
 /* Arman los cuerpos de E10-02 y E10-03 a partir de lo escrito; null = falta algo o no es válido. */
-import type { NuevaSolicitudEfectivo, TerminalAlta, TerminalEdicion } from '@/features/atm/api/atm.contract'
+import type { NuevaSolicitudEfectivo, SolicitudEfectivo, TerminalAlta, TerminalEdicion } from '@/features/atm/api/atm.contract'
 
 const CODIGO_ATM = /^[A-Za-z0-9]{8}$/
 const CODIGO_ADQUIRENTE = /^(\d{11}|[A-Za-z0-9]{5})$/
@@ -23,6 +23,16 @@ export function armarAlta(f: FormularioAlta): TerminalAlta | null {
     ...(ubicacion ? { ubicacion } : {}),
     ...(serie ? { numeroSerieATM: serie } : {}),
   }
+}
+
+/** Piezas por número de gaveta ya pedidas en descargas pendientes de confirmación */
+export function piezasEnDescargaPendiente(solicitudes: SolicitudEfectivo[]): Map<number, number> {
+  const piezas = new Map<number, number>()
+  for (const s of solicitudes) {
+    if (s.tipo !== 'Descarga' || s.estado !== 'Pendiente') continue
+    for (const g of s.gavetas) piezas.set(g.numeroGaveta, (piezas.get(g.numeroGaveta) ?? 0) + g.cantidad)
+  }
+  return piezas
 }
 
 export function armarEdicion(f: FormularioEdicion): TerminalEdicion | null {

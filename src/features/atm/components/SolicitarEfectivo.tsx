@@ -13,7 +13,7 @@ const etiqueta = 'flex flex-col gap-1 text-sm'
 const SIN_FILTROS: Record<string, string> = {}
 
 /** Pide abastecer o descargar el ATM; queda pendiente hasta que otra persona confirme */
-export function SolicitarEfectivo({ terminal, gavetas }: { terminal: Terminal; gavetas: Gaveta[] }) {
+export function SolicitarEfectivo({ terminal, gavetas, enDescarga }: { terminal: Terminal; gavetas: Gaveta[]; enDescarga: Map<number, number> }) {
   const bovedas = useBovedas(SIN_FILTROS, true)
   const solicitar = useSolicitarEfectivo()
   const [tipo, setTipo] = useState<'Abastecimiento' | 'Descarga'>('Abastecimiento')
@@ -22,9 +22,13 @@ export function SolicitarEfectivo({ terminal, gavetas }: { terminal: Terminal; g
   const [observaciones, setObservaciones] = useState('')
   const propias = (bovedas.data ?? []).filter((b) => !terminal.idAgencia || b.idAgencia === terminal.idAgencia)
   const cuerpo = armarSolicitud(idBoveda, piezas, observaciones)
+  const excedidas = tipo === 'Descarga' ? gavetas.filter((g) => g.estado === 'A' && Number(piezas[g.numeroGaveta] || 0) > g.cantidadActual - (enDescarga.get(g.numeroGaveta) ?? 0)) : []
+  const excede = excedidas.length > 0
   const enviar = (e: FormEvent) => {
     e.preventDefault()
-    if (cuerpo) solicitar.mutate({ id: terminal.idATM, tipo, cuerpo }, { onSuccess: () => setPiezas({}) })
+    if (cuerpo && !excede) {
+      solicitar.mutate({ id: terminal.idATM, tipo, cuerpo }, { onSuccess: () => { setPiezas({}); setObservaciones(''); setIdBoveda('') } })
+    }
   }
   return (
     <form onSubmit={enviar} className="flex flex-wrap items-end gap-3" aria-label="Solicitar efectivo">
@@ -54,8 +58,9 @@ export function SolicitarEfectivo({ terminal, gavetas }: { terminal: Terminal; g
       <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">Observaciones
         <input value={observaciones} maxLength={OBSERVACIONES_SOLICITUD_MAX} onChange={(e) => setObservaciones(e.target.value)} className={campo} />
       </label>
-      <Button type="submit" disabled={!cuerpo || solicitar.isPending}>{solicitar.isPending ? 'Enviando…' : 'Enviar solicitud'}</Button>
-      {solicitar.isSuccess && <Aviso className="w-full">Solicitud registrada. Debe confirmarla otra persona en «Solicitudes de efectivo».</Aviso>}
+      <Button type="submit" disabled={!cuerpo || excede || solicitar.isPending}>{solicitar.isPending ? 'Enviando…' : 'Enviar solicitud'}</Button>
+      {excede && <Aviso tono="error" className="w-full">{excedidas.map((g) => `Gaveta ${g.numeroGaveta}: solo hay ${g.cantidadActual - (enDescarga.get(g.numeroGaveta) ?? 0)} piezas sin comprometer en descargas pendientes.`).join(' ')}</Aviso>}
+      {solicitar.isSuccess && <Aviso className="w-full">Solicitud n.º {solicitar.data.idSolicitud} registrada. Debe confirmarla otra persona en «Solicitudes de efectivo».</Aviso>}
       {bovedas.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(bovedas.error, 'consultar las bóvedas')}</Aviso>}
       {solicitar.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(solicitar.error, 'solicitar el efectivo')}</Aviso>}
     </form>

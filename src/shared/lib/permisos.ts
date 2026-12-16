@@ -42,22 +42,12 @@ const ESCRITURAS = {
   cajaAutorizar: { roles: ['SUPERVISOR'] },
   bovedaOperar: { roles: ['SUPERVISOR', 'ADMIN'] },
   bovedaArqueo: { roles: ['SUPERVISOR', 'AUDITOR', 'ADMIN'] },
-  // E7-14 y E7-15: capacidades de WorkOS que exige el backend (interbancarias/ordenes.py, lotes.py y recepcion.py).
-  // Sin concesión por defecto en ningún rol: las asigna Seguridad en WorkOS.
-  interbancariasCrear: { permiso: 'tib-orden-crear' },
-  interbancariasAprobarMonetaria: { permiso: 'tib-monetaria:aprobar' },
-  interbancariasAprobarOrden: { permiso: 'tib-orden:aprobar' },
-  interbancariasOperarLote: { permiso: 'tib-lote-operar' },
-  interbancariasEnviadasConsultar: { algunPermiso: ['tib-orden-crear', 'tib-monetaria:aprobar', 'tib-orden:aprobar', 'tib-lote-operar'] },
-  interbancariasRecibidasPreparar: { permiso: 'tib-recibidas-preparar' },
-  interbancariasRecibidasAprobar: { permiso: 'tib-recibidas:aprobar' },
   // ATM: capacidades de WorkOS atm-* (ADMIN las tres; SUPERVISOR consultar y operar; CONTADOR y AUDITOR consultar)
   atmConsultar: { permiso: 'atm-consultar' },
   atmOperar: { permiso: 'atm-operar' },
   atmAdministrar: { permiso: 'atm-administrar' },
   // Simulador de ATM: personal que opera o administra terminales (SUPERVISOR y ADMIN)
   atmSimular: { algunPermiso: ['atm-operar', 'atm-administrar'] },
-  interbancariasRecibidasConsultar: { algunPermiso: ['tib-recibidas-preparar', 'tib-recibidas:aprobar'] },
 } as const satisfies Record<string, Regla>
 
 export type Permiso = keyof typeof ESCRITURAS
