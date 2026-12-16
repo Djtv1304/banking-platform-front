@@ -145,7 +145,7 @@ export function ResultadoDeposito({
       )}
       <div className="flex flex-wrap items-start justify-end gap-3">
         <BotonComprobante idTransaccion={comprobante.idTransaccion} />
-        <Button onClick={alNuevo} disabled={pendientes}>Nuevo depósito</Button>
+        <Button onClick={alNuevo} disabled={pendientes}>Nuevo {operacion}</Button>
       </div>
     </section>
   )

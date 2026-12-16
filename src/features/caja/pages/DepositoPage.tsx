@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
+import { useAuthStore } from '@/features/auth'
 
 import type { ComprobanteDeposito, DatosDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import { ConfirmacionDeposito } from '@/features/caja/components/ConfirmacionDeposito'
@@ -7,12 +9,12 @@ import { ConsultaCertificados } from '@/features/caja/components/ConsultaCertifi
 import { FormularioDeposito } from '@/features/caja/components/FormularioDeposito'
 import { BusquedaCuenta, PaginaVentanilla } from '@/features/caja/components/OperacionVentanilla'
 import { ResultadoDeposito } from '@/features/caja/components/ResultadoDeposito'
-import { CAJA_KEY, CERTIFICADOS_KEY } from '@/features/caja/hooks/useCaja'
+import { CAJA_KEY, CERTIFICADOS_KEY, useDotaciones } from '@/features/caja/hooks/useCaja'
 import { esDeCertificados, impedimentoAporte, limitesAporte } from '@/features/caja/lib/certificados'
 import { nuevoRegistroUnico } from '@/features/caja/lib/efectivo'
 import type { Cuenta } from '@/features/cuenta'
 import { formatearMonto } from '@/features/caja/lib/formato'
-import { Aviso } from '@/shared/ui'
+import { Aviso, Cargando } from '@/shared/ui'
 
 interface Revision {
   cuenta: Cuenta
@@ -21,9 +23,17 @@ interface Revision {
   previsto: PrevalidacionDeposito
 }
 
-const noAdmiteDepositos = (cuenta: Cuenta) => esDeCertificados(cuenta)
-  ? cuenta.estado !== 'ACTIVA' && cuenta.estado !== 'PendienteDeposito'
-  : cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada'
+function impedimentoCuenta(cuenta: Cuenta, aporte: boolean, agencia?: string | null) {
+  if (aporte) {
+    if (!esDeCertificados(cuenta)) return 'Elige una cuenta de certificados de aportación.'
+    if (cuenta.idAgencia !== agencia) return 'Solo puedes registrar aportes en cuentas de tu agencia.'
+    if (cuenta.estado !== 'ACTIVA' && cuenta.estado !== 'PendienteDeposito') return 'El estado de esta cuenta impide recibir aportes.'
+  } else {
+    if (esDeCertificados(cuenta)) return <>Para esta cuenta usa <Link className="underline" to="/caja/aportes">Registrar aporte</Link>.</>
+    if (cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada') return 'El estado de esta cuenta impide recibir depósitos.'
+  }
+  return null
+}
 
 /** E7-10 · El aporte no pasa del tope individual y el primero cubre el mínimo */
 function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
@@ -59,7 +69,9 @@ function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
   )
 }
 
-function FlujoDeposito({ idJornada }: { idJornada: number }) {
+function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boolean }) {
+  const agencia = useAuthStore(s => s.user?.idAgencia)
+  const dotaciones = useDotaciones(aporte ? idJornada : null)
   const cache = useQueryClient()
   const [busqueda, setBusqueda] = useState(0)
   const [revision, setRevision] = useState<Revision>()
@@ -87,21 +99,26 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
     void cache.invalidateQueries({ queryKey: ['cuentas'] })
   }
 
+  if (aporte && !revision) {
+    if (dotaciones.isPending) return <Cargando texto="Verificando la dotación inicial…" />
+    if (dotaciones.isError) return <Aviso tono="error">No se pudo verificar la dotación inicial. <button className="underline" onClick={() => void dotaciones.refetch()}>Reintentar</button></Aviso>
+    if (!dotaciones.data.some(d => d.tipoDotacion === 'INICIAL' && (d.idJornadaCaja == null || d.idJornadaCaja === idJornada))) return <Aviso>Para registrar aportes necesitas recibir la dotación inicial de la jornada.</Aviso>
+  }
+
   return (
     <>
       <div hidden={!!revision}>
         <BusquedaCuenta
           key={busqueda}
           id="deposito"
-          titulo="Cuenta de destino"
-          avisos={(cuenta) => (
-            <>
-              {cuenta.estado === 'PendienteDeposito' && !esDeCertificados(cuenta) && <Aviso>El depósito activará la cuenta si alcanza el mínimo de apertura.</Aviso>}
-              {noAdmiteDepositos(cuenta) && <Aviso tono="error">El estado de esta cuenta impide recibir {esDeCertificados(cuenta) ? 'aportes' : 'depósitos'}.</Aviso>}
-            </>
-          )}
+          titulo={aporte ? 'Cuenta de certificados de aportación' : 'Cuenta de destino'}
+          avisos={(cuenta) => {
+            const motivo = impedimentoCuenta(cuenta, aporte, agencia)
+            if (motivo) return <Aviso tono="error">{motivo}</Aviso>
+            return !aporte && cuenta.estado === 'PendienteDeposito' && <Aviso>El depósito activará la cuenta si alcanza el mínimo de apertura.</Aviso>
+          }}
         >
-          {(cuenta) => !noAdmiteDepositos(cuenta) && (esDeCertificados(cuenta) ? (
+          {(cuenta) => !impedimentoCuenta(cuenta, aporte, agencia) && (aporte ? (
             <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)} />
           ) : (
             <FormularioDeposito
@@ -138,10 +155,10 @@ function FlujoDeposito({ idJornada }: { idJornada: number }) {
   )
 }
 
-export function DepositoPage() {
+export function DepositoPage({ aporte = false }: { aporte?: boolean }) {
   return (
-    <PaginaVentanilla titulo="Registrar depósito" sinJornada="Abre una jornada en Mi ventanilla para registrar depósitos.">
-      {(idJornada) => <FlujoDeposito idJornada={idJornada} />}
+    <PaginaVentanilla titulo={aporte ? 'Registrar aporte' : 'Registrar depósito'} sinJornada={aporte ? 'Abre una jornada en Mi ventanilla para registrar aportes.' : 'Abre una jornada en Mi ventanilla para registrar depósitos.'}>
+      {(idJornada) => <FlujoDeposito key={aporte ? 'aporte' : 'deposito'} aporte={aporte} idJornada={idJornada} />}
     </PaginaVentanilla>
   )
 }

@@ -1,15 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
-import type { RedencionPorPagar } from '@/features/caja/api/certificados.contract'
 import type { ComprobanteRetiro, DatosRetiro, PrevalidacionRetiro, Retiro } from '@/features/caja/api/retiro.contract'
 import { ConfirmacionRetiro } from '@/features/caja/components/ConfirmacionRetiro'
-import { ConsultaCertificados } from '@/features/caja/components/ConsultaCertificados'
 import { FormularioRetiro } from '@/features/caja/components/FormularioRetiro'
 import { BusquedaCuenta, PaginaVentanilla } from '@/features/caja/components/OperacionVentanilla'
 import { ConPresentantes } from '@/features/caja/components/PresentantesCuenta'
 import { ResultadoRetiro } from '@/features/caja/components/ResultadoRetiro'
-import { CAJA_KEY, CERTIFICADOS_KEY } from '@/features/caja/hooks/useCaja'
+import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
 import { esDeCertificados } from '@/features/caja/lib/certificados'
 import { nuevoRegistroUnico } from '@/features/caja/lib/efectivo'
 import type { Cuenta } from '@/features/cuenta'
@@ -25,21 +23,18 @@ interface Revision {
 interface DatosDelRetiroProps {
   idJornada: number
   cuenta: Cuenta
-  /** E7-10 · Paga la redención aprobada en lugar de un retiro */
-  redencion?: RedencionPorPagar
   alRevisar: (datos: DatosRetiro, presentante: string, previsto?: PrevalidacionRetiro) => void
 }
 
 /** Quién puede retirar sale de los autorizados vigentes; si no se pueden consultar, solo el titular */
-function DatosDelRetiro({ idJornada, cuenta, redencion, alRevisar }: DatosDelRetiroProps) {
+function DatosDelRetiro({ idJornada, cuenta, alRevisar }: DatosDelRetiroProps) {
   return (
-    <ConPresentantes cuenta={cuenta} sinAutorizados={`No pudimos consultar los autorizados de la cuenta. Por ahora solo puede ${redencion ? 'cobrar' : 'retirar'} el titular.`}>
+    <ConPresentantes cuenta={cuenta} sinAutorizados="No pudimos consultar los autorizados de la cuenta. Por ahora solo puede retirar el titular.">
       {(presentantes) => (
         <FormularioRetiro
           idJornada={idJornada}
           idCuenta={cuenta.idCuenta}
           presentantes={presentantes}
-          redencion={redencion}
           alRevisar={(datos, previsto) => {
             const nombre = presentantes.find(({ idCliente }) => idCliente === datos.idClientePresentante)?.nombre ?? ''
             alRevisar(datos, nombre, previsto)
@@ -47,19 +42,6 @@ function DatosDelRetiro({ idJornada, cuenta, redencion, alRevisar }: DatosDelRet
         />
       )}
     </ConPresentantes>
-  )
-}
-
-/** E7-10 · De una cuenta de certificados solo sale el pago de su redención aprobada */
-function DatosDeLaRedencion(props: Omit<DatosDelRetiroProps, 'redencion'>) {
-  return (
-    <ConsultaCertificados idCuenta={props.cuenta.idCuenta}>
-      {({ redencionPorPagar }) => redencionPorPagar ? (
-        <DatosDelRetiro key={`${redencionPorPagar.idRedencion}-${redencionPorPagar.montoAutorizado}`} {...props} redencion={redencionPorPagar} />
-      ) : (
-        <Aviso tono="error">Esta cuenta de certificados no tiene una redención aprobada por pagar.</Aviso>
-      )}
-    </ConsultaCertificados>
   )
 }
 
@@ -77,7 +59,6 @@ function FlujoRetiro({ idJornada }: { idJornada: number }) {
 
   function editar() {
     setRevision(undefined)
-    void cache.invalidateQueries({ queryKey: CERTIFICADOS_KEY })
   }
 
   function completar(resultado: ComprobanteRetiro) {
@@ -93,13 +74,15 @@ function FlujoRetiro({ idJornada }: { idJornada: number }) {
           key={busqueda}
           id="retiro"
           titulo="Cuenta de origen"
-          avisos={(cuenta) => cuenta.estado !== 'ACTIVA' && <Aviso tono="error">El estado de esta cuenta impide retiros.</Aviso>}
+          avisos={(cuenta) => esDeCertificados(cuenta)
+            ? <Aviso>El pago de redenciones en ventanilla no está habilitado por ahora.</Aviso>
+            : cuenta.estado !== 'ACTIVA' && <Aviso tono="error">El estado de esta cuenta impide retiros.</Aviso>}
         >
           {(cuenta) => {
-            if (cuenta.estado !== 'ACTIVA') return null
-            const Datos = esDeCertificados(cuenta) ? DatosDeLaRedencion : DatosDelRetiro
+            // CAJ11 no prevalida FUNCION_CAJA_PAGO_REDENCION. Un saldo por pagar no habilita la operación.
+            if (esDeCertificados(cuenta) || cuenta.estado !== 'ACTIVA') return null
             return (
-              <Datos
+              <DatosDelRetiro
                 key={cuenta.idCuenta}
                 idJornada={idJornada}
                 cuenta={cuenta}

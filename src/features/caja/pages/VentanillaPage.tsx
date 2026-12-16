@@ -1,5 +1,5 @@
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
-import { ArrowRightLeft, Banknote, HandCoins, RefreshCw } from 'lucide-react'
+import { ArrowRightLeft, Banknote, Coins, HandCoins, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
@@ -13,6 +13,7 @@ import { CAJA_KEY, useCajasFisicas, useJornadaActual } from '@/features/caja/hoo
 
 /** E7-02 · Inicio de ventanilla del cajero: abre su jornada o ve la que tiene abierta */
 export function VentanillaPage() {
+  const usuario = useAuthStore(s => s.user)
   const puedeTransferir = useAuthStore(s => s.user?.permisos.includes(PERMISO_TRANSFERIR))
   const jornada = useJornadaActual(true)
   const cache = useQueryClient()
@@ -54,6 +55,9 @@ export function VentanillaPage() {
               Actualizar
             </Button>
             <Button asChild><Link to="/caja/depositos"><Banknote aria-hidden /> Registrar depósito</Link></Button>
+            {jornada.data.estado === 'ABIERTA' && usuario?.roles.includes('CAJERO') && usuario.idAgencia === jornada.data.idAgencia && (
+              <Button asChild><Link to="/caja/aportes"><Coins aria-hidden /> Registrar aporte</Link></Button>
+            )}
             <Button asChild><Link to="/caja/retiros"><HandCoins aria-hidden /> Registrar retiro</Link></Button>
             {puedeTransferir && <Button asChild><Link to="/caja/transferencias"><ArrowRightLeft aria-hidden /> Registrar transferencia</Link></Button>}
           </div>

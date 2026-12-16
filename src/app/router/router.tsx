@@ -293,6 +293,7 @@ export const router = createBrowserRouter([
             children: [
               { path: '/caja', element: <VentanillaPage /> },
               { path: '/caja/depositos', element: <DepositoPage /> },
+              { path: '/caja/aportes', element: <DepositoPage aporte /> },
               { path: '/caja/retiros', element: <RetiroPage /> },
               { path: '/caja/transferencias', element: <TransferenciaPage /> },
             ],

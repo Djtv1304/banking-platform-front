@@ -49,6 +49,8 @@ async function simularCaja(
     const comun = respuestaVentanilla(recurso)
     if (comun) return route.fulfill({ json: comun })
     switch (recurso) {
+      case '/caja/jornadas/55/dotaciones':
+        return route.fulfill({ json: [{ idDotacionCaja: 1, idJornadaCaja: 55, tipoDotacion: 'INICIAL' }] })
       case '/cuentas/busqueda':
         return route.fulfill({ json: { items: [{ ...cuenta, estado: certificados.estado }], total: 1 } })
       case '/cuentas/501':
@@ -93,7 +95,7 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
       ? { status: 422, json: { code: 'TOPE_APORTES_EXCEDIDO', bloqueos: ['Monto permitido: USD 20.00'] } }
       : { status: 201, json: comprobante },
   )
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await expect(page.getByText('Puede aportar hasta')).toBeVisible()
   await page.getByLabel('Monto del aporte').fill('90')
   await page.locator('#cantidad-d2').fill('9')
@@ -119,7 +121,8 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
   await page.getByRole('button', { name: 'Confirmar aporte' }).click()
   await expect(page.getByText('Aporte registrado')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Nuevo depósito' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Nuevo aporte' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toBeVisible()
   // Cada revisión prevalida el aporte con su tipo, sin registroUnico ni piezas
   expect(prevalidaciones).toHaveLength(2)
   for (const prevalidacion of prevalidaciones) {
@@ -131,46 +134,28 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   expect(envios[1].cuerpo).toMatchObject({ idCuenta: 501, monto: 20, depositante: { rol: 'Titular', idCliente: 8 } })
 })
 
-test('paga la redención por el monto autorizado y toma el vigente si cambió', async ({ page }) => {
-  const certificados: Certificados = { estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 0, redencionPorPagar: { idRedencion: 12, montoAutorizado: 30 } }
-  const { envios, prevalidaciones } = await simularCaja(page, certificados, (envio) => {
-    if (envio > 1) return { status: 201, json: comprobante }
-    certificados.redencionPorPagar = { idRedencion: 12, montoAutorizado: 20 }
-    return { status: 422, json: { code: 'MONTO_REDENCION_DISTINTO' } }
-  })
+test('no paga una redención aprobada mientras la función está apagada', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(page, {
+    estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 0,
+    redencionPorPagar: { idRedencion: 12, montoAutorizado: 20 },
+  }, () => ({ status: 500, json: {} }))
   await buscarCuenta(page, 'retiro')
-  await expect(page.getByText('Monto autorizado')).toBeVisible()
-  await expect(page.locator('#retiro-monto')).toHaveCount(0)
-  const llenar = async (billetes: string) => {
-    await expect(page.getByLabel('Quién cobra')).toHaveValue('8')
-    await page.getByLabel('Documento revisado').selectOption('CED')
-    await page.getByLabel('Número de documento').fill('TEST000123')
-    await page.locator('#cantidad-d2').fill(billetes)
-    await page.getByRole('button', { name: 'Revisar pago' }).click()
-    await page.getByRole('button', { name: 'Confirmar pago de redención' }).click()
-  }
-  await llenar('3')
-  await expect(page.getByText(/El monto autorizado de la redención cambió/)).toBeVisible()
-  await page.getByRole('button', { name: 'Volver a editar' }).click()
-  await expect(page.locator('dd', { hasText: '$20,00' })).toBeVisible()
-  await llenar('2')
-  await expect(page.getByText('Pago de redención registrado')).toBeVisible()
+  await expect(page.getByText(/pago de redenciones en ventanilla no está habilitado/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /Revisar pago|Revisar retiro/ })).toHaveCount(0)
   expect(prevalidaciones).toHaveLength(0)
-  expect(envios).toHaveLength(2)
-  expect(envios[1].ruta).toBe('/caja/jornadas/55/retiros')
-  expect(envios[1].cuerpo).toMatchObject({ idCuenta: 501, monto: 20, idRedencion: 12, idClientePresentante: 8 })
+  expect(envios).toHaveLength(0)
 })
 
 test('no deja aportar con una redención por pagar ni retirar sin ella', async ({ page }) => {
   const certificados: Certificados = { estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 0, redencionPorPagar: { idRedencion: 12, montoAutorizado: 20 } }
   await simularCaja(page, certificados, () => ({ status: 500, json: {} }))
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await expect(page.getByText(/tiene una redención por pagar/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisar aporte' })).toHaveCount(0)
 
   certificados.redencionPorPagar = null
   await buscarCuenta(page, 'retiro')
-  await expect(page.getByText(/no tiene una redención aprobada/)).toBeVisible()
+  await expect(page.getByText(/pago de redenciones en ventanilla no está habilitado/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisar pago' })).toHaveCount(0)
 })
 
@@ -188,7 +173,7 @@ const comprobanteEnElActo = (cuerpo: Record<string, unknown>, status = 201) => {
 }
 
 async function revisarAporte(page: Page, monto: string, cantidades: Record<number, number>) {
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await page.getByLabel('Monto del aporte').fill(monto)
   for (const [id, cantidad] of Object.entries(cantidades)) await page.locator(`#cantidad-d${id}`).fill(String(cantidad))
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
@@ -331,11 +316,11 @@ test('con el aporte deshabilitado, la prevalidación lo dice sin texto técnico'
   const { envios } = await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
   await page.route('**/api/v1/caja/jornadas/55/operaciones/prevalidacion', (route) =>
     route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE', detail: 'La funcion no esta disponible.' } }))
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await page.getByLabel('Monto del aporte').fill('100')
   await page.locator('#cantidad-d12').fill('1')
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
-  await expect(page.getByText('Los aportes y redenciones en ventanilla no están habilitados por ahora.')).toBeVisible()
+  await expect(page.getByText('Los aportes en ventanilla no están habilitados por ahora.')).toBeVisible()
   await expect(page.getByText('La funcion no esta disponible.')).toHaveCount(0)
   expect(envios).toHaveLength(0)
 })
@@ -349,7 +334,7 @@ test('aporte que alcanza el umbral de origen de fondos: exige la declaración y 
     page, sinTope, (envio, cuerpo) => envio === 1 ? aceptada : comprobanteEnElActo(cuerpo, 200),
     { politica: [12], requiereAutorizacion: true, reglas: { umbralOrigenFondos: 100 } },
   )
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await page.getByLabel('Monto del aporte').fill('100')
   await page.locator('#cantidad-d12').fill('1')
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
@@ -383,7 +368,7 @@ test('aporte que alcanza el umbral de origen de fondos: exige la declaración y 
 
 test('aporte de un autorizado vigente con su documento', async ({ page }) => {
   const { envios } = await simularCaja(page, sinTope, (_envio, cuerpo) => comprobanteEnElActo(cuerpo), { conAutorizados: true })
-  await buscarCuenta(page, 'depósito')
+  await buscarCuenta(page, 'aporte')
   await page.getByLabel('Monto del aporte').fill('100')
   await page.locator('#cantidad-d12').fill('1')
   await page.getByLabel('Quién entrega el efectivo').selectOption('31')
@@ -415,4 +400,66 @@ test('aporte aprobado sin llegar al umbral que luego exige la declaración: Fall
   await expect(page.getByText('Aporte registrado')).toHaveCount(0)
   expect(envios).toHaveLength(1)
   expect(envios[0].cuerpo).not.toHaveProperty('declaracionOrigenFondos')
+})
+
+
+test('sin dotación inicial no habilita la búsqueda de aportes', async ({ page }) => {
+  await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/caja/jornadas/55/dotaciones', route => route.fulfill({ json: [] }))
+  await page.goto('/caja/aportes')
+  await expect(page.getByText(/Para registrar aportes necesitas/)).toBeVisible()
+  await expect(page.getByLabel('Número de cuenta')).toHaveCount(0)
+})
+
+test('una cuenta de otra agencia no admite aportes aunque aparezca en la búsqueda', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/cuentas/busqueda', route => route.fulfill({
+    json: { items: [{ ...cuenta, estado: 'ACTIVA', idAgencia: '002' }], total: 1 },
+  }))
+  await buscarCuenta(page, 'aporte', true)
+  await expect(page.getByText(/Solo puedes registrar aportes en cuentas de tu agencia/)).toBeVisible()
+  await expect(page.getByLabel('Monto del aporte')).toHaveCount(0)
+  expect(envios).toHaveLength(0)
+})
+
+test('depósito dirige a la operación especializada para certificados', async ({ page }) => {
+  await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await buscarCuenta(page, 'depósito')
+  await expect(page.getByRole('link', { name: 'Registrar aporte' })).toHaveAttribute('href', '/caja/aportes')
+  await expect(page.getByRole('button', { name: /Revisar/ })).toHaveCount(0)
+})
+
+test('un cupo de ventanilla sin configurar bloquea la confirmación', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/caja/jornadas/55/operaciones/prevalidacion', route =>
+    route.fulfill({ status: 422, json: { code: 'CUPO_CANAL_NO_CONFIGURADO' } }))
+  await buscarCuenta(page, 'aporte')
+  await page.getByLabel('Monto del aporte').fill('100')
+  await page.locator('#cantidad-d12').fill('1')
+  await page.getByRole('button', { name: 'Revisar aporte' }).click()
+  await expect(page.getByText(/no tiene cupo configurado para ventanilla/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirmar aporte' })).toHaveCount(0)
+  expect(envios).toHaveLength(0)
+})
+
+test('sin jornada abierta no ofrece aportes ni permite acceder por URL', async ({ page }) => {
+  await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/caja/jornadas/actual', route => route.fulfill({
+    status: 404, json: { code: 'SIN_JORNADA_ABIERTA' },
+  }))
+  await page.goto('/caja')
+  await expect(page.getByRole('heading', { name: 'Mi ventanilla' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Registrar aporte' })).toHaveCount(0)
+  await page.goto('/caja/aportes')
+  await expect(page.getByText('Abre una jornada en Mi ventanilla para registrar aportes.')).toBeVisible()
+  await expect(page.getByLabel('Número de cuenta')).toHaveCount(0)
+})
+
+test('una cuenta de ahorro no admite un aporte', async ({ page }) => {
+  const { envios } = await simularCaja(page, sinTope, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/cuentas/501', route => route.fulfill({ json: { ...cuentaQa, estado: 'ACTIVA' } }))
+  await buscarCuenta(page, 'aporte')
+  await expect(page.getByText('Elige una cuenta de certificados de aportación.')).toBeVisible()
+  await expect(page.getByLabel('Monto del aporte')).toHaveCount(0)
+  expect(envios).toHaveLength(0)
 })
