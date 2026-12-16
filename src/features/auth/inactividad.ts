@@ -10,11 +10,11 @@ import { escuchar, publicar } from '@/features/auth/lib/canal-sesion'
  * Nada de peticiones en segundo plano: contarían como actividad y la sesión nunca se cerraría.
  * La sesión solo se renueva (POST /auth/refresh) cuando el usuario interactúa con la página y la
  * última renovación conocida tiene más de RENOVAR_TRAS_MS. Así el reloj local sigue al del servidor:
- * se avisa al minuto 13 desde la última renovación y se cierra al 15, nunca después que WorkOS.
+ * se avisa al minuto 14 desde la última renovación y se cierra al 15, nunca después que WorkOS.
  */
 
-/** Aviso con cuenta regresiva antes del cierre (minuto 13) */
-export const AVISO_ANTES_MS = 2 * 60_000
+/** Aviso con cuenta regresiva antes del cierre (minuto 14) */
+export const AVISO_ANTES_MS = 60_000
 /** Con actividad, renovar si la última renovación tiene más de esto */
 const RENOVAR_TRAS_MS = 2 * 60_000
 /** Tras un fallo de red no reintentar en cada movimiento del ratón */

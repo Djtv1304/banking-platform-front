@@ -35,7 +35,7 @@ function CuentaRegresiva({ venceEn }: { venceEn: number }) {
   )
 }
 
-/** Aviso al minuto 13 sin actividad: «Seguir conectado» renueva la sesión (POST /auth/refresh). */
+/** Aviso al minuto 14 sin actividad: «Seguir conectado» renueva la sesión (POST /auth/refresh). */
 export function AvisoInactividad() {
   const t = useTranslate()
   const venceEn = useInactividad((state) => state.venceEn)

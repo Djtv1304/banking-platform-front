@@ -112,7 +112,7 @@ async function expirarPorInactividad() {
 
 /**
  * Sincroniza la sesión sin peticiones en segundo plano:
- * - con sesión, vigila la inactividad (aviso al minuto 13 y cierre al 15);
+ * - con sesión, vigila la inactividad (aviso al minuto 14 y cierre al 15);
  * - escucha a las demás pestañas: un cierre en una cierra todas, y un login en una hace entrar a
  *   las que estaban en /login (sin volver a WorkOS, que reemplazaría la sesión recién creada).
  */

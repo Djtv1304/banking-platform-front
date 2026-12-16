@@ -29,10 +29,12 @@ describe('control de inactividad', () => {
 
   it('sin interacción no hace peticiones: avisa y luego cierra, nunca después que WorkOS', async () => {
     // Al empezar se supone que la última renovación fue hace 5 min (un access token)
-    await vi.advanceTimersByTimeAsync(8 * MIN)
+    await vi.advanceTimersByTimeAsync(9 * MIN - 1_000)
+    expect(useInactividad.getState().venceEn).toBeNull()
+    await vi.advanceTimersByTimeAsync(1_000)
     expect(useInactividad.getState().venceEn).not.toBeNull()
     expect(alExpirar).not.toHaveBeenCalled()
-    await vi.advanceTimersByTimeAsync(2 * MIN)
+    await vi.advanceTimersByTimeAsync(MIN)
     expect(alExpirar).toHaveBeenCalledOnce()
     expect(useInactividad.getState().venceEn).toBeNull()
     expect(api.refresh).not.toHaveBeenCalled()
@@ -46,15 +48,15 @@ describe('control de inactividad', () => {
     await vi.advanceTimersByTimeAsync(MIN)
     interactuar()
     expect(api.refresh).toHaveBeenCalledOnce()
-    // Aviso a los 13 min desde la renovación
-    await vi.advanceTimersByTimeAsync(11 * MIN)
+    // Aviso a los 14 min desde la renovación
+    await vi.advanceTimersByTimeAsync(12 * MIN)
     expect(useInactividad.getState().venceEn).toBeNull()
     await vi.advanceTimersByTimeAsync(MIN)
     expect(useInactividad.getState().venceEn).not.toBeNull()
   })
 
   it('con el aviso visible mover el ratón no basta; «Seguir conectado» renueva y lo oculta', async () => {
-    await vi.advanceTimersByTimeAsync(8 * MIN)
+    await vi.advanceTimersByTimeAsync(9 * MIN)
     interactuar()
     expect(api.refresh).not.toHaveBeenCalled()
     await seguirConectado()
@@ -70,7 +72,7 @@ describe('control de inactividad', () => {
       idOrganizacion: 'org_demo', roles: ['ADMIN'], permisos: [], idAgencia: '001',
     })
     const antes = useAuthStore.getState()
-    await vi.advanceTimersByTimeAsync(8 * MIN)
+    await vi.advanceTimersByTimeAsync(9 * MIN)
     expect(useInactividad.getState().venceEn).not.toBeNull()
     // Se muestra el diálogo, pero la sesión, el usuario y la caché siguen intactos
     expect(useAuthStore.getState()).toBe(antes)
@@ -81,7 +83,7 @@ describe('control de inactividad', () => {
   })
 
   it('si la renovación falla por red, el aviso sigue y lo indica', async () => {
-    await vi.advanceTimersByTimeAsync(8 * MIN)
+    await vi.advanceTimersByTimeAsync(9 * MIN)
     api.refresh.mockRejectedValue(new Error('sin red'))
     await seguirConectado()
     expect(useInactividad.getState().fallo).toBe(true)
@@ -105,7 +107,7 @@ describe('control de inactividad', () => {
   })
 
   it('con el aviso visible mover el ratón no cuenta como actividad, y al detener se apaga', async () => {
-    await vi.advanceTimersByTimeAsync(8 * MIN)
+    await vi.advanceTimersByTimeAsync(9 * MIN)
     expect(useInactividad.getState().venceEn).not.toBeNull()
     interactuar()
     expect(useInactividad.getState().activo).toBe(false)

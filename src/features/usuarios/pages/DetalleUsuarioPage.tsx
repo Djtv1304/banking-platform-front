@@ -10,6 +10,7 @@ import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { AccesoUsuario } from '@/features/usuarios/components/detalle/AccesoUsuario'
 import { DatosPersonales } from '@/features/usuarios/components/detalle/DatosPersonales'
 import { RolYAgencia } from '@/features/usuarios/components/detalle/RolYAgencia'
+import { SesionesUsuarioPanel } from '@/features/usuarios/components/detalle/SesionesUsuarioPanel'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import { SeguimientoCambioUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
 import { useUsuario } from '@/features/usuarios/hooks/useUsuarios'
@@ -67,6 +68,8 @@ export function DetalleUsuarioPage() {
 
 function FichaUsuario({ usuario, esPropio, actualizando }: { usuario: UsuarioDetalle; esPropio: boolean; actualizando: boolean }) {
   const [aviso, setAviso] = useState<string | null>(null)
+  const puedeCerrarSesiones = useAuthStore((state) => state.user?.roles.includes('ADMIN')
+    && state.user.permisos.includes('seg-sesion-cerrar'))
   const tono = tonoEstado(usuario.estado)
 
   return (
@@ -120,6 +123,7 @@ function FichaUsuario({ usuario, esPropio, actualizando }: { usuario: UsuarioDet
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
           <RolYAgencia usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
+          {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={setAviso} />}
         </div>
         <div className="lg:sticky lg:top-0">
           <AccesoUsuario usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
