@@ -102,7 +102,7 @@ async function abrirSolicitud(page: Page) {
   const dialogo = page.getByRole('dialog', { name: 'Solicitar dotación' })
   await expect(dialogo).toBeVisible()
   await dialogo.getByLabel('Bóveda que entrega').selectOption('4')
-  await dialogo.getByLabel('Supervisor que confirma').selectOption('9')
+  await dialogo.getByLabel('Autorizador que confirma').selectOption('9')
   return dialogo
 }
 

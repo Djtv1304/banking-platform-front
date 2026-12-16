@@ -78,7 +78,7 @@ export const dotacionFormSchema = (tipoDotacion: TipoDotacion) =>
     .superRefine((valor, ctx) => {
       if (idElegido(valor.idBoveda) === null) ctx.addIssue({ code: 'custom', path: ['idBoveda'], message: 'Elige la bóveda que entrega el efectivo.' })
       if (idElegido(valor.autorizadoPor) === null) {
-        ctx.addIssue({ code: 'custom', path: ['autorizadoPor'], message: 'Elige el supervisor que confirmará la entrega.' })
+        ctx.addIssue({ code: 'custom', path: ['autorizadoPor'], message: 'Elige el autorizador que confirmará la entrega.' })
       }
       validarPiezas(valor.cantidades, ctx, 'Ingresa cuántas piezas de cada denominación necesitas.')
     })
