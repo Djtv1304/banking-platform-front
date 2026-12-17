@@ -14,6 +14,8 @@ const SECCIONES = [
 export function permiteSeccion(ruta: string, accesos: MeResponse['accesosSecciones']): boolean {
   if (!accesos) return true
   const pathname = ruta.split(/[?#]/)[0]
+  // E2-01 está fuera del editor de secciones. Exige su permiso WorkOS y agencia matriz.
+  if (/^\/contabilidad\/cortes-e201\/?$/i.test(pathname)) return true
   const seccion = SECCIONES.find((p) => pathname === p || pathname.startsWith(p + '/'))
   return !seccion || accesos.habilitadas.includes(seccion)
 }
