@@ -16,11 +16,14 @@ export function EvidenciaJudicial({ idCliente, clase, seleccion, elegir }: {
     queryKey: archivosClienteKey(idCliente),
     queryFn: ({ signal }) => listarArchivos(idCliente, signal),
   })
-  const archivos = resultado.data?.archivos.filter(a =>
-    a.claseDocumento === clase && a.estadoAnalisis === 'Limpio' && !a.reemplazado,
-  ) ?? []
   if (resultado.isPending) return <Cargando texto="Consultando evidencia del titular…" />
   if (resultado.isError) return <Aviso tono="error">{toApiError(resultado.error).message}</Aviso>
+  if (!resultado.data.clases.some(c => c.codigo === clase)) {
+    return <Aviso>Esta clase documental todavía no está habilitada.</Aviso>
+  }
+  const archivos = resultado.data.archivos.filter(a =>
+    a.claseDocumento === clase && a.estadoAnalisis === 'Limpio' && !a.reemplazado && a.modoDescarga !== 'NO_DISPONIBLE',
+  )
   if (!archivos.length) return <Aviso>No hay evidencia vigente y limpia de esta clase en los archivos del titular.</Aviso>
   return <div>
     <Label htmlFor={id}>{clase === 'ORDEN_PAGO_JUDICIAL' ? 'Instrucción de pago judicial' : 'Levantamiento judicial'}</Label>

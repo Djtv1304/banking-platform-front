@@ -188,7 +188,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
           </Tabs.Content>
         )}
         <Tabs.Content value="movimientos"><MovimientosCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
-        {puedeRetener && <Tabs.Content value="retenciones"><RetencionesCuenta key={cuenta.idCuenta} idCuenta={cuenta.idCuenta} idCliente={cuenta.idCliente} activa={cuenta.estado === 'ACTIVA'} cumplimiento={cumplimiento} permisos={usuario?.permisos} /></Tabs.Content>}
+        {puedeRetener && <Tabs.Content value="retenciones"><RetencionesCuenta key={cuenta.idCuenta} idCuenta={cuenta.idCuenta} idCliente={cuenta.idCliente} estadoCuenta={cuenta.estado} puedeGestionarRetencion={admin || supervisor || cumplimiento} cumplimiento={cumplimiento} permisos={usuario?.permisos} /></Tabs.Content>}
         {verIntereses && <Tabs.Content value="intereses"><InteresesCuenta idCuenta={cuenta.idCuenta} agencia={cuenta.idAgencia} /></Tabs.Content>}
         {verCierre && (
           <Tabs.Content value="cierre">

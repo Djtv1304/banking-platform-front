@@ -11,7 +11,7 @@ export const RETENCIONES_TIPO = {
 export type TipoRetencion = typeof tiposRetencion[number]
 const importe = z.string().regex(/^\d+(?:\.\d{1,2})?$/)
 const esquemaRetencion = z.object({
-  idRetencion: z.number(),
+  idRetencion: z.number().int().positive(),
   tipoRetencion: z.enum(tiposRetencion),
   monto: importe,
   montoSolicitado: importe,
@@ -23,7 +23,8 @@ const esquemaRetencion = z.object({
   origen: z.enum(['Manual', 'Modulo']),
   fechaInicio: z.string(),
   fechaFin: z.string().nullable(),
-  estado: z.string(),
+  estado: z.enum(['Pendiente', 'Activa', 'Liberada', 'Ejecutada', 'Rechazada', 'Cancelada']),
+  idSolicitud: z.number().int().positive().nullable(),
   motivoLiberacion: z.string().nullable(),
 })
 const ruta = (cuenta: number) => `/api/v1/cuentas/${cuenta}/retenciones`

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import { Button, Input, Label } from '@/shared/ui'
+import { useAuthStore } from '@/features/auth'
 import { toApiError } from '@/shared/api'
 import { buscarCuentas } from '@/features/cuenta/api/cuentas.api'
 import { solicitarPagoJudicial } from '@/features/cuenta/api/retenciones.api'
@@ -15,6 +16,7 @@ interface Destino {
   idCuenta: number
   numeroCuenta: string
   idCliente: number
+  idAgencia: string
   nombreTitular?: string | null
 }
 
@@ -30,6 +32,7 @@ interface Props {
 
 /** E7-16 · Primero se identifica la cuenta de destino para confirmar el titular; luego se envía a aprobación */
 export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto, remanente, onAceptada, onCancelar }: Props) {
+  const agencia = useAuthStore(s => s.user?.idAgencia)
   const [numero, setNumero] = useState('')
   const [referencia, setReferencia] = useState('')
   const [invalido, setInvalido] = useState<string | null>(null)
@@ -44,8 +47,10 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
       return items.find(cuenta => cuenta.numeroCuenta === numeroCuenta) ?? null
     },
     onSuccess: cuenta => {
+      if (!cuenta) return setInvalido('No encontramos una cuenta con ese número.')
+      if (cuenta.idCuenta === idCuenta) return setInvalido('La cuenta de destino debe ser distinta de la cuenta retenida.')
+      if (cuenta.idAgencia !== agencia) return setInvalido('La cuenta de destino debe pertenecer a la agencia operativa.')
       setDestino(cuenta)
-      if (!cuenta) setInvalido('No encontramos una cuenta con ese número.')
     },
   })
   const enviar = useMutation({
@@ -100,7 +105,7 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
     <form className="space-y-4" onSubmit={solicitar} noValidate>
       <h3 className="font-semibold">Pago por orden judicial</h3>
       <p className="text-sm text-muted-foreground">
-        Remanente retenido: {monto}. El abono se ejecuta después de la aprobación.
+        Remanente retenido: {monto}. Cada abono requiere una instrucción de pago distinta y se ejecuta después de la aprobación.
       </p>
       <fieldset disabled={enviar.isPending || porRevisar} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">

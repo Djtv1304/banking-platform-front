@@ -1,4 +1,4 @@
-import { PERMISOS, useAuthStore, usePuedeFuncion, usePermisos } from '@/features/auth'
+import { CUENTAS_ROLES, PERMISOS, hasAnyRole, useAuthStore, usePuedeFuncion, usePermisos } from '@/features/auth'
 import { etiquetaContable, presentacionSolicitudPlantilla } from '@/features/contabilidad/lib/etiquetas'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -12,7 +12,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -34,7 +34,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const detalle = useDetalleAprobacion(id)
   const esCorte = detalle.data?.codigoTransaccion === CODIGO_CORTE
   const contextoCorte = useContextoCorte(esCorte)
-  const sujeto = useAuthStore(s => s.user?.idUsuario)
+  const usuario = useAuthStore(s => s.user)
   const clave = useClaveAprobaciones()
   const puedeRevisarCorte = permisos.includes(PERMISOS.corteAprobar)
   const puedeGestionarCorte = contextoCorte.esMatriz && permisos.includes(PERMISOS.corteAcceder)
@@ -66,7 +66,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const puedeAprobar = s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
-  const puedeRevocar = esCorte && puedeRevisarCorte && s.estado === 'Aprobada' && Boolean(sujeto) && s.solicitante.sujeto !== sujeto
+  const puedeRevocar = esCorte && puedeRevisarCorte && s.estado === 'Aprobada' && Boolean(usuario?.idUsuario) && s.solicitante.sujeto !== usuario?.idUsuario
   const esPlantilla = s.codigoTransaccion === 'CON-PLANTILLA' || s.tipoObjetivo === 'PlantillaAsiento'
   const esCancelacionParametro = s.codigoTransaccion === 'PAR-CANCELAR' && s.tipoObjetivo === 'Parametro'
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
@@ -74,16 +74,25 @@ function DetalleAprobacion({ id }: { id: number }) {
   const esReverso = esReversoTransaccion(s)
   const efectivoReverso = esReverso ? desgloseReverso(s.despues) : null
   const pagoJudicial = esPagoJudicial(s)
+  const levantamientoJudicial = s.codigoTransaccion === 'CTA-LIBERACION' && s.tipoObjetivo === 'Retencion'
+    && typeof s.despues.evidenciaSha256 === 'string'
+  const cuentaJudicial = (pagoJudicial || levantamientoJudicial) ? /^([1-9]\d*):[1-9]\d*$/.exec(s.idObjetivo)?.[1] : undefined
+  const mismaAgencia = Boolean(s.idAgencia && usuario?.idAgencia === s.idAgencia)
+  const revisarOrden = pagoJudicial
+    ? 'Coteja la autoridad, la referencia, el beneficiario, la cuenta y el importe con la instrucción del expediente.'
+    : 'Coteja la autenticidad y el alcance de la orden de levantamiento con el expediente.'
   const esLimite = esLimiteOperacion(s)
   const presentacion = esPlantilla ? presentacionSolicitudPlantilla
     : esCancelacionParametro ? presentacionCancelacionParametro
       : esLimiteCaja ? presentacionLimiteEfectivo
         : esReverso ? presentacionReverso
-          : pagoJudicial ? presentacionPagoJudicial
+          : levantamientoJudicial ? presentacionLevantamientoJudicial
+            : pagoJudicial ? presentacionPagoJudicial
             : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = esCorte ? 'Corte y reclasificación contable'
     : esCancelacionParametro ? 'Cancelación de un valor programado'
     : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
+      : levantamientoJudicial ? 'Levantamiento de retención judicial'
       : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo)
       : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
         : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
@@ -136,6 +145,11 @@ function DetalleAprobacion({ id }: { id: number }) {
     {esPlantilla && puedeConsultarPlantilla && /^[1-9]\d*$/.test(s.idObjetivo) &&
       <Button asChild variant="outline"><Link to={'/contabilidad/plantillas?version=' + s.idObjetivo}>Consultar movimientos de la versión</Link></Button>}
     {esTarjeta && <Button asChild variant="outline"><Link to={`/tarjetas/${s.idObjetivo}`}>Consultar tarjeta {s.idObjetivo}</Link></Button>}
+    {cuentaJudicial && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.consultar) &&
+      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial}>Consultar cuenta de origen</Link></Button>}
+    {pagoJudicial && cuentaJudicial && s.estado === 'Ejecutada' && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.movimientos) &&
+      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial + '/movimientos?tipo=Ejecucion_Retencion'}>Consultar movimientos y comprobantes</Link></Button>}
+    {puedeAprobar && (pagoJudicial || levantamientoJudicial) && <Aviso>{revisarOrden}</Aviso>}
     {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{mensaje}</Aviso>}
     {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{estadosCorte[s.estado]}</Aviso>}
     {!esCorte && s.estado === 'Aprobada' && <Aviso>El cambio está pendiente de aplicación.</Aviso>}
@@ -151,7 +165,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     {(!esCorte || !puedeRevisarCorte) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label="Cambio propuesto"><h2 className="text-lg font-semibold">Cambios solicitados</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>Aprobar</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>Rechazar</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>Cancelar solicitud</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>Revocar corte</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Actualizar estado</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">Historial</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: e.estadoNuevo, fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : 'Sistema', comentario: e.comentario }))} /></section>
-    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? etiquetas[accion] : 'Resolver solicitud'}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : 'Revisa los cambios antes de aprobar.') : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'rechazar' ? (esTarjeta ? 'Indica el motivo. Se anulará la solicitud de tarjeta.' : 'Indica el motivo del rechazo.') : 'El cambio solicitado quedará sin efecto.'}</DialogDescription></DialogHeader>
+    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? etiquetas[accion] : 'Resolver solicitud'}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : pagoJudicial || levantamientoJudicial ? revisarOrden : 'Revisa los cambios antes de aprobar.') : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'rechazar' ? (esTarjeta ? 'Indica el motivo. Se anulará la solicitud de tarjeta.' : 'Indica el motivo del rechazo.') : 'El cambio solicitado quedará sin efecto.'}</DialogDescription></DialogHeader>
       <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">Comentario{accion && comentarioObligatorio(accion, esCorte) ? ' obligatorio' : ' opcional'}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{form.formState.errors.comentario.message}</p>}</div>
         {resolver.isError && <ErrorApi error={resolver.error} />}
         {verificar && <Button type="button" variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Consultar estado de la solicitud</Button>}<DialogFooter><Button type="button" variant="outline" disabled={resolver.isPending} onClick={() => setAccion(null)}>Volver</Button><Button type="submit" disabled={resolver.isPending || bloqueado || !permitido}>{resolver.isPending ? 'Procesando...' : accion ? etiquetas[accion] : 'Confirmar'}</Button></DialogFooter></form>

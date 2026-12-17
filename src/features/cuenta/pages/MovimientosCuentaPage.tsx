@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { ArrowLeft, ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
@@ -26,6 +26,8 @@ export function MovimientosCuentaPage() {
   // Un id no numérico o ≤ 0 no llega a la API: se trata igual que una cuenta inexistente
   const idCuenta = leerIdCuenta(param)
   const cuenta = useCuenta(idCuenta)
+  const [parametros] = useSearchParams()
+  const pagoJudicial = parametros.get('tipo') === 'Ejecucion_Retencion'
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -42,14 +44,17 @@ export function MovimientosCuentaPage() {
           Débitos y créditos de la cuenta por fecha contable. Un reverso aparece como un movimiento más.
         </p>
       </header>
-      <MovimientosCuenta key={idCuenta} idCuenta={idCuenta} />
+      <MovimientosCuenta key={idCuenta} idCuenta={idCuenta} pagoJudicial={pagoJudicial} />
     </div>
   )
 }
 
-export function MovimientosCuenta({ idCuenta }: { idCuenta: number | null }) {
+export function MovimientosCuenta({ idCuenta, pagoJudicial = false }: { idCuenta: number | null; pagoJudicial?: boolean }) {
   // «Hoy» se fija al abrir la pantalla; los filtros quedan en memoria, no en la URL
-  const [inicial] = useState(() => filtrosMovimientosIniciales())
+  const [inicial] = useState(() => {
+    const filtros = filtrosMovimientosIniciales()
+    return pagoJudicial ? { ...filtros, tipoTransaccion: 'Ejecucion_Retencion' } : filtros
+  })
   const [filtros, setFiltros] = useState<Filtros>(inicial)
   const [page, setPage] = useState(1)
   const movimientos = useMovimientos(idCuenta, armarParametrosMovimientos(filtros, page))

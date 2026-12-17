@@ -122,12 +122,14 @@ const camposPagoJudicial: Record<string, string> = {
   monto: 'Monto del abono',
   remanente: 'Remanente retenido',
   montoPagado: 'Acumulado pagado',
+  montoLiberado: 'Importe por liberar',
+  referenciaJudicial: 'Referencia de la orden judicial',
   pendienteOrden: 'Pendiente de la orden',
   idCuentaDestino: 'Cuenta de destino (ID)',
   idClienteBeneficiario: 'Beneficiario (ID)',
   evidenciaSha256: 'Huella SHA-256 de la instrucción',
 }
-const importesPagoJudicial = ['monto', 'remanente', 'montoPagado', 'pendienteOrden']
+const importesPagoJudicial = ['monto', 'remanente', 'montoPagado', 'montoLiberado', 'pendienteOrden']
 const ESTADOS_RETENCION: Record<string, string> = { Activa: 'Activa', Ejecutada: 'Pagada por orden judicial' }
 
 export const presentacionPagoJudicial = {
@@ -135,6 +137,11 @@ export const presentacionPagoJudicial = {
   valor: (clave: string, valor: string) => importesPagoJudicial.includes(clave) && /^\d+(\.\d+)?$/.test(valor)
     ? formatCurrency('es', Number(valor), 'USD')
     : clave === 'estado' ? ESTADOS_RETENCION[valor] : undefined,
+}
+
+export const presentacionLevantamientoJudicial = {
+  ...presentacionPagoJudicial,
+  campo: (clave: string) => clave === 'evidenciaSha256' ? 'Huella SHA-256 del levantamiento' : presentacionPagoJudicial.campo(clave),
 }
 
 export const esPagoJudicial = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
