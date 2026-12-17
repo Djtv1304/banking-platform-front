@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { canAccess, getAccessProfile } from '@/features/auth/lib/access'
+import { canAccess, CREDITOS_ROLES, getAccessProfile, hasAnyRole } from '@/features/auth/lib/access'
 
 describe('getAccessProfile', () => {
   it('reconoce al admin sin importar mayúsculas ni espacios (el backend manda ADMIN)', () => {
@@ -39,5 +39,14 @@ describe('canAccess', () => {
   it('el admin siempre accede', () => {
     expect(canAccess('admin', ['staff'])).toBe(true)
     expect(canAccess('admin', ['cliente'])).toBe(true)
+  })
+})
+
+describe('CREDITOS_ROLES', () => {
+  it('el administrador puede desembolsar y validar evidencias, igual que el supervisor', () => {
+    expect(hasAnyRole(['ADMIN'], CREDITOS_ROLES.desembolso)).toBe(true)
+    expect(hasAnyRole(['ADMIN'], CREDITOS_ROLES.validarEvidencia)).toBe(true)
+    expect(hasAnyRole(['SUPERVISOR'], CREDITOS_ROLES.desembolso)).toBe(true)
+    expect(hasAnyRole(['CAJERO'], CREDITOS_ROLES.desembolso)).toBe(false)
   })
 })

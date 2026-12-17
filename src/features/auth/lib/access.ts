@@ -37,10 +37,10 @@ export const TARJETAS_ROLES = {
 export const CREDITOS_ROLES = {
   modulo: ['ASESOR', 'ADMIN', 'APROBADOR_CREDITO', 'SUPERVISOR', 'CAJERO', 'CONTADOR', 'AUDITOR'],
   revision: ['APROBADOR_CREDITO'],
-  desembolso: ['SUPERVISOR'],
+  desembolso: ['SUPERVISOR', 'ADMIN'],
   consultar: ['ASESOR', 'ADMIN'],
   pagarCuota: ['CAJERO'],
-  validarEvidencia: ['SUPERVISOR'],
+  validarEvidencia: ['SUPERVISOR', 'ADMIN'],
   seguimiento: ['AUDITOR', 'CONTADOR', 'ADMIN'],
 } as const
 
