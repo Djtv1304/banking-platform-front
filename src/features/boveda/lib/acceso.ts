@@ -11,19 +11,19 @@ export const BOVEDA_ROLES = {
   /** BOV-03 */
   movimientos: ['SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
   /** BOV-05 */
-  registrarArqueo: ['SUPERVISOR'],
+  registrarArqueo: ['SUPERVISOR', 'ADMIN'],
   aprobarArqueo: ['SUPERVISOR', 'ADMIN'],
-  resolverNovedad: ['SUPERVISOR'],
+  resolverNovedad: ['SUPERVISOR', 'ADMIN'],
   /** BOV-07 */
   arqueos: ['SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
   /** SMV-01 */
-  solicitarMovimiento: ['CAJERO', 'SUPERVISOR'],
+  solicitarMovimiento: ['CAJERO', 'SUPERVISOR', 'ADMIN'],
   /** SMV-02 y SMV-03 */
   solicitudes: ['CAJERO', 'SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
   /** SMV-04 y SMV-05 */
-  resolverSolicitud: ['SUPERVISOR'],
+  resolverSolicitud: ['SUPERVISOR', 'ADMIN'],
   /** SMV-06 */
-  cancelarSolicitud: ['CAJERO', 'SUPERVISOR'],
+  cancelarSolicitud: ['CAJERO', 'SUPERVISOR', 'ADMIN'],
   /** Menú y rutas: cualquiera que tenga al menos una operación */
   acceso: ['CAJERO', 'SUPERVISOR', 'CONTADOR', 'AUDITOR', 'ADMIN'],
 } as const satisfies Record<string, readonly string[]>

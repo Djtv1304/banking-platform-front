@@ -114,7 +114,7 @@ describe('accesoBoveda', () => {
       cancelarSolicitud: false,
     })
     expect(Object.values(accesoBoveda(['SUPERVISOR'])).every(Boolean)).toBe(true)
-    expect(accesoBoveda(['ADMIN'])).toMatchObject({ listar: true, resolverSolicitud: false, registrarArqueo: false })
+    expect(Object.values(accesoBoveda(['ADMIN'])).every(Boolean)).toBe(true)
     expect(accesoBoveda(['CAJERO'])).toMatchObject({
       listar: true, consultar: true, solicitarMovimiento: true, cancelarSolicitud: true,
       resolverSolicitud: false, registrarArqueo: false, resolverNovedad: false,
