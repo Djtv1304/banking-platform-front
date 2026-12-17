@@ -11,6 +11,17 @@ import { ROLES_USUARIO } from '@/features/usuarios'
 const opciones = (rol: string) => getRoleNavigation(rol).flatMap((s) => s.opciones.map((o) => o.titulo))
 
 describe('vista de roles y menú comparten la configuración', () => {
+  it('muestra el corte institucional solo con permiso de corte y en matriz', () => {
+    const ruta = '/contabilidad/cortes-e201'
+    const opcionesCorte = (acciones: string[], matriz: boolean) => getVisibleSections(
+      getAccessProfile(['CONTADOR']), ['CONTADOR'], acciones, undefined, { version: 'a'.repeat(64), habilitadas: [] }, { matriz },
+    ).flatMap(s => s.items.map(i => i.to))
+    expect(opcionesCorte([PERMISOS.corteAcceder], true)).toContain(ruta)
+    expect(opcionesCorte([PERMISOS.corteAcceder], false)).not.toContain(ruta)
+    expect(opcionesCorte([], true)).not.toContain(ruta)
+    expect(getPestanasConfigurables().map(p => p.to)).not.toContain(ruta)
+  })
+
   it('reserva Contabilidad y Auditoría a la agencia operativa matriz', () => {
     const roles = ['ADMIN']
     const consultar = (matriz: boolean) => getVisibleSections(getAccessProfile(roles), roles, [], undefined, undefined, { matriz }).flatMap(section => section.items.map(item => item.to))
