@@ -6,16 +6,17 @@ import { clientProfileMessages } from '@/shared/i18n/client-profile-messages'
 import { clientContactMessages } from '@/shared/i18n/client-contact-messages'
 import { clientErrorMessages } from '@/shared/i18n/client-error-messages'
 import { securityMessages } from '@/shared/i18n/security-messages'
+import { productListMessages } from '@/shared/i18n/product-list-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
   navigation, interfaceMessages, registrationMessages,
-  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages,
+  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages, productListMessages,
 ] as const
 
 export const english = {
   ...navigation, ...interfaceMessages, ...registrationMessages,
-  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages,
+  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages, ...productListMessages,
 } as const
 
 export type Message = keyof typeof english
