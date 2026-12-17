@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { useAuthStore } from '@/features/auth'
+import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
+import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import {
   buscarHistorialAprobaciones,
   obtenerAccesos,
@@ -21,6 +22,20 @@ import { invalidarComisiones, OPERACION_TARIFA_COMISION } from '@/features/catal
 export function useClaveAprobaciones() {
   const user = useAuthStore((s) => s.user)
   return ['aprobaciones', user?.idUsuario ?? '', user?.idAgencia ?? 'global'] as const
+}
+
+export function useContextoCorte(habilitado: boolean) {
+  const agencia = useAuthStore(s => s.user?.idAgencia)
+  const contexto = useQuery({
+    queryKey: ['auth', 'agencias'],
+    queryFn: ({ signal }) => obtenerContextoAgencias(signal),
+    enabled: habilitado,
+    retry: false,
+  })
+  return {
+    pendiente: contexto.isPending,
+    esMatriz: Boolean(agencia && contexto.data?.idAgencia === agencia && contexto.data.agenciaEsMatriz && !contexto.isError),
+  }
 }
 
 export function useAccesosAprobaciones() {
@@ -63,7 +78,12 @@ export function useDetalleAprobacion(id: number) {
 
 export function useResolverAprobacion(id: number, operacion?: string) {
   const client = useQueryClient()
-  return useMutation({ retry: false, mutationFn: (datos: { accion: Accion; comentario: string }) => resolverSolicitud(id, datos.accion, datos.comentario), onSettled: async (resultado, error, { accion }) => {
+  return useMutation({ retry: false, mutationFn: (datos: { accion: Accion; comentario: string; hashPlan?: string }) => {
+    if (operacion === CODIGO_CORTE && datos.accion === 'aprobar' && !datos.hashPlan) {
+      throw new Error('Consulta el manifiesto antes de aprobar el corte.')
+    }
+    return resolverSolicitud(id, datos.accion, datos.comentario, datos.hashPlan)
+  }, onSettled: async (resultado, error, { accion }) => {
     // Tambien un 409 o una caida despues del commit exige releer el estado real.
     await client.invalidateQueries({ queryKey: ['aprobaciones'] })
     if (operacion === OPERACION_TARIFA_COMISION && accion === 'aprobar') {

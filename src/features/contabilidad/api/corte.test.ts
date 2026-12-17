@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { accionesPermitidas, PERMISOS } from '@/shared/lib/permisos'
 import {
-  aprobacionSchema, auxiliares, diferencias, leerPlan, leerRecibo, manifiestoSchema,
+  auxiliares, diferencias, leerPlan, manifiestoSchema, solicitudCorteSchema,
 } from '@/features/contabilidad/api/corte.contract'
 
 const id = 'f6678574-6493-4677-8760-cb8ce37df240'
@@ -15,13 +15,18 @@ const datos = {
     LineasSinMapeo: 0, EsEnsayo: false, Evidencia: 'Conciliación' },
 }
 const respuesta = {
-  IdPlan: id, HashPlan: 'FA'.repeat(32), IdSolicitud: null,
-  Contenido: JSON.stringify({ ...datos, IdPlan: id, Alcance: 'EFECTIVO_AHORRO', PreparadoPor: 96 }),
+  idPlan: id, hashPlan: 'FA'.repeat(32), versionObjetivo: 'AQID',
+  contenido: JSON.stringify({ ...datos, IdPlan: id, Alcance: 'EFECTIVO_AHORRO', PreparadoPor: 96 }),
 }
 
 describe('E2-01 · permisos de la sesión', () => {
   it('no otorga acceso por rol ni por una función contable distinta', () => {
     expect(accionesPermitidas(['ADMIN', 'CONTADOR'], [], ['contabilidad.cuentas.editar'])).not.toContain(PERMISOS.corteAcceder)
+  })
+  it('exige CONTADOR incluso si ADMIN tiene los permisos de corte', () => {
+    const permisos = ['con-reclasificacion-preparar', 'con-reclasificacion-aprobar']
+    expect(accionesPermitidas(['ADMIN'], permisos)).not.toContain(PERMISOS.corteAcceder)
+    expect(accionesPermitidas(['ADMIN', 'CONTADOR'], permisos)).toContain(PERMISOS.corteAcceder)
   })
   it.each([
     ['con-reclasificacion-preparar', PERMISOS.cortePreparar, PERMISOS.corteAprobar],
@@ -54,25 +59,24 @@ describe('E2-01 · manifiesto institucional', () => {
   })
 })
 
-describe('E2-01 · aprobación y evidencia', () => {
-  it('valida el comentario y el hash sin aceptar un aprobador enviado por el navegador', () => {
-    const firma = { hashPlan: respuesta.HashPlan, comentario: 'Revisado' }
-    expect(aprobacionSchema.parse(firma)).toEqual(firma)
-    for (const cambio of [{ comentario: ' ' }, { comentario: 'a'.repeat(501) }, { hashPlan: 'x'.repeat(64) }, { AprobadoPor: 10 }]) {
-      expect(aprobacionSchema.safeParse({ ...firma, ...cambio }).success).toBe(false)
-    }
+
+describe('E2-01 · solicitud y manifiesto congelado', () => {
+  it('acepta una solicitud central que ya tiene una decisión', () => {
+    const solicitud = { idPlan: id, hashPlan: respuesta.hashPlan, versionObjetivo: respuesta.versionObjetivo, idSolicitud: 42, estado: 'Aprobada', requiereAprobacion: false }
+    expect(solicitudCorteSchema.parse(solicitud)).toEqual(solicitud)
+    expect(solicitudCorteSchema.safeParse({ ...solicitud, idSolicitud: -42 }).success).toBe(false)
   })
-  it('rechaza un plan ajeno al ID consultado y contenido ilegible', () => {
+
+  it('conserva el texto y la huella del servidor al leer el manifiesto', () => {
+    const plan = leerPlan(respuesta, id)
+    expect(plan.contenido).toBe(respuesta.contenido)
+    expect(plan.hashPlan).toBe(respuesta.hashPlan)
+    expect(plan.manifiesto).toMatchObject(datos)
+  })
+
+  it('rechaza un plan ajeno al ID consultado, contenido ilegible y un hash inválido', () => {
     expect(() => leerPlan(respuesta, datos.IdCorte)).toThrow()
-    expect(() => leerPlan({ ...respuesta, Contenido: 'incompleto' })).toThrow()
-  })
-  it('conserva el signo y vincula el recibo al contenido y hash revisados', () => {
-    const revisado = leerPlan(respuesta, id)
-    const recibo = { ...respuesta, IdSolicitud: -42 }
-    expect(leerRecibo(recibo, revisado).IdSolicitud).toBe(-42)
-    for (const cambio of [{ IdSolicitud: null }, { IdSolicitud: 42 }, { IdSolicitud: 0 }, { HashPlan: 'b'.repeat(64) },
-      { Contenido: respuesta.Contenido + ' ' }, { IdPlan: datos.IdCorte }]) {
-      expect(() => leerRecibo({ ...recibo, ...cambio }, revisado)).toThrow()
-    }
+    expect(() => leerPlan({ ...respuesta, contenido: 'incompleto' }, id)).toThrow()
+    expect(() => leerPlan({ ...respuesta, hashPlan: 'X'.repeat(64) }, id)).toThrow()
   })
 })

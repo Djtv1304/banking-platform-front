@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { Manifiesto, PlanCorte } from '@/features/contabilidad/api/corte.contract'
-import { Aviso, Button } from '@/shared/ui'
+import { Button } from '@/shared/ui'
 
 const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 const usd = (n: number) => dinero.format(n)
@@ -11,30 +11,27 @@ function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
 }
 
 function descargar(plan: PlanCorte) {
-  const { IdPlan, Contenido, HashPlan, IdSolicitud } = plan
+  const { idPlan, contenido, hashPlan, versionObjetivo } = plan
   const enlace = document.createElement('a')
-  enlace.href = URL.createObjectURL(new Blob([JSON.stringify({ IdPlan, Contenido, HashPlan, IdSolicitud }, null, 2)], { type: 'application/json' }))
-  enlace.download = (IdSolicitud === null ? 'plan-' : 'recibo-') + IdPlan + '.json'
+  enlace.href = URL.createObjectURL(new Blob([JSON.stringify({ idPlan, contenido, hashPlan, versionObjetivo }, null, 2)], { type: 'application/json' }))
+  enlace.download = 'plan-' + idPlan + '.json'
   enlace.click()
   setTimeout(() => URL.revokeObjectURL(enlace.href), 60000)
 }
 
 export function IdentificacionPlan({ plan }: { plan: PlanCorte }) {
-  const recibo = plan.IdSolicitud !== null
   return <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 className="text-lg font-semibold">{recibo ? 'Recibo de aprobación' : 'Plan institucional'}</h2>
-      <Button variant="outline" onClick={() => descargar(plan)}><Download /> Descargar {recibo ? 'recibo' : 'plan'}</Button>
+      <h2 className="text-lg font-semibold">Plan institucional</h2>
+      <Button variant="outline" onClick={() => descargar(plan)}><Download /> Descargar manifiesto</Button>
     </div>
-    {recibo && <Aviso>Conserva el recibo y su signo negativo para SSMS. La aprobación no ejecutó el corte.</Aviso>}
     <dl className="grid gap-4 sm:grid-cols-2">
-      {recibo && <Dato nombre="IdSolicitud"><strong className="text-2xl">{plan.IdSolicitud}</strong></Dato>}
-      <Dato nombre="ID del plan"><code className="select-all">{plan.IdPlan}</code></Dato>
-      <Dato nombre="Preparador institucional">{plan.contenido.PreparadoPor}</Dato>
-      <div className="sm:col-span-2"><Dato nombre="Hash del plan (SHA-256)"><code className="break-all select-all">{plan.HashPlan}</code></Dato></div>
+      <Dato nombre="ID del plan"><code className="select-all">{plan.idPlan}</code></Dato>
+      <Dato nombre="Preparador institucional">{plan.manifiesto.PreparadoPor}</Dato>
+      <div className="sm:col-span-2"><Dato nombre="Hash del plan (SHA-256)"><code className="break-all select-all">{plan.hashPlan}</code></Dato></div>
     </dl>
     <details><summary className="cursor-pointer font-medium">Manifiesto original (JSON)</summary>
-      <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">{plan.Contenido}</pre>
+      <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">{plan.contenido}</pre>
     </details>
   </section>
 }

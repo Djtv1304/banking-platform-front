@@ -1,7 +1,7 @@
 import { apiClient, toApiError } from '@/shared/api'
 import {
-  aprobacionSchema, diferencias, identificador, leerPlan, leerRecibo, manifiestoSchema,
-  type Manifiesto, type PlanCorte,
+  diferencias, identificador, leerPlan, manifiestoSchema, solicitudCorteSchema,
+  type Manifiesto,
 } from '@/features/contabilidad/api/corte.contract'
 
 const ruta = '/api/v1/contabilidad/cortes-e201'
@@ -10,39 +10,25 @@ export async function prepararCorte(entrada: Manifiesto) {
   const plan = manifiestoSchema.parse(entrada)
   if (diferencias(plan).length) throw new Error('Conciliación pendiente.')
   const { data } = await apiClient.post<unknown>(ruta, plan)
-  return leerPlan(data)
+  return solicitudCorteSchema.parse(data)
 }
 
-export async function consultarCorte(id: string) {
+export async function consultarCorte(id: string, signal?: AbortSignal) {
   const uuid = identificador.parse(id)
-  const { data } = await apiClient.get<unknown>(ruta + '/' + uuid)
+  const { data } = await apiClient.get<unknown>(ruta + '/' + uuid, { signal })
   return leerPlan(data, uuid)
 }
 
-export async function aprobarCorte(plan: PlanCorte, comentario: string) {
-  if (plan.IdSolicitud !== null || diferencias(plan.contenido).length) throw new Error('Plan no aprobable.')
-  const body = aprobacionSchema.parse({ hashPlan: plan.HashPlan, comentario })
-  const { data } = await apiClient.post<unknown>(ruta + '/' + plan.IdPlan + '/aprobaciones', body)
-  return leerRecibo(data, plan)
-}
+export const mensajeMatrizCorte = 'Selecciona una agencia Matriz activa para acceder al corte contable.'
 
-const mensajes: Record<string, string> = {
-  PLAN_NO_ENCONTRADO: 'No se encontró el plan. Verifica su identificador.',
-  AUTOAPROBACION_PROHIBIDA: 'El preparador no puede aprobar su propio plan. Debe revisarlo otra persona.',
-  PLAN_NO_APROBABLE: 'El hash no coincide o el plan ya está aprobado. Verifica el recibo antes de continuar.',
-  OBJETIVO_CAMBIO: 'El objetivo cambió desde la preparación. Solicita un plan actualizado.',
-  VINCULO_PREPARADOR_CAMBIO: 'Cambió la vinculación institucional del preparador. Solicita una nueva revisión.',
-  CORTE_NO_CONFIGURADO: 'El servicio de corte no está configurado. Comunícate con el administrador.',
-  USUARIO_INTERNO_NO_VINCULADO: 'Tu sesión no tiene un vínculo institucional activo y único.',
-  ORGANIZACION_NO_AUTORIZADA: 'La sesión no pertenece a la institución autorizada.',
-  PERMISO_CORTE_REQUERIDO: 'Falta la habilitación institucional para esta operación o el comentario.',
-}
 export function errorCorte(error: unknown, escritura: boolean) {
   const e = toApiError(error)
-  if (Object.hasOwn(mensajes, e.code)) return mensajes[e.code]
+  if (e.code === 'ACCESO_EXCLUSIVO_MATRIZ') return mensajeMatrizCorte
+  if (e.code === 'PLAN_NO_ENCONTRADO') return 'No se encontró el manifiesto del corte.'
+  if (e.code === 'PLAN_NO_APROBABLE') return 'Ya existe un plan con ese UUID y otros datos. Usa un UUID nuevo para corregirlo.'
   if (e.status === 403) return 'No tienes permiso para esta operación.'
-  if (e.status === 422) return 'El servidor rechazó los datos. Revisa el manifiesto y el comentario.'
+  if (e.status === 422) return 'El servidor rechazó los datos. Revisa el manifiesto.'
   return escritura
-    ? 'No se pudo confirmar el resultado. Verifica el registro institucional antes de repetir la operación.'
-    : 'No se pudo verificar el plan. Comprueba el ID y el manifiesto con el preparador.'
+    ? 'No se pudo confirmar la preparación. Reintenta con el mismo manifiesto y UUID para recuperar la solicitud.'
+    : 'No se pudo verificar el manifiesto del corte.'
 }
