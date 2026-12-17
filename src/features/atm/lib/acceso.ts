@@ -27,9 +27,6 @@ export function validarArchivoLiquidacion(archivo: { name: string; size: number 
   return null
 }
 
-/** El simulador usa un HSM simulado: solo existe (botón y ruta) en desarrollo, nunca en el build desplegado. */
-export const simuladorHabilitado = (dev: boolean = import.meta.env.DEV) => dev
-
 export const formatearTexto = (monto: string) => `$ ${monto}`
 
 const MAX_CUENTAS_VISIBLES = 40

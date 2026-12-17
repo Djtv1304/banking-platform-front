@@ -28,7 +28,6 @@ import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
 import { AtmPage, SimuladorAtmPage } from '@/features/atm'
-import { simuladorHabilitado } from '@/features/atm/lib/acceso'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusquedaClientes } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
@@ -56,11 +55,12 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
-      // Simulador de ATM (HSM simulado): solo en desarrollo; en el build desplegado la ruta no existe
-      ...(simuladorHabilitado() ? [{
+      // Simulador de ATM (HSM simulado): el permiso atm-simular lo acota a quien deba probarlo; el servidor
+      // además rechaza estas rutas fuera de app_env=development (ver noDev en SimuladorAtmPage).
+      {
         element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
         children: [{ path: '/atm-simulador', element: <SimuladorAtmPage /> }],
-      }] : []),
+      },
       {
         element: <DashboardLayout />,
         children: [
