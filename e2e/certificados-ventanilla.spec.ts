@@ -49,6 +49,8 @@ async function simularCaja(
     const comun = respuestaVentanilla(recurso)
     if (comun) return route.fulfill({ json: comun })
     switch (recurso) {
+      case '/transacciones/90/comprobante':
+        return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4' })
       case '/caja/jornadas/55/dotaciones':
         return route.fulfill({ json: [{ idDotacionCaja: 1, idJornadaCaja: 55, tipoDotacion: 'INICIAL' }] })
       case '/cuentas/busqueda':
@@ -134,15 +136,127 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   expect(envios[1].cuerpo).toMatchObject({ idCuenta: 501, monto: 20, depositante: { rol: 'Titular', idCliente: 8 } })
 })
 
-test('no paga una redención aprobada mientras la función está apagada', async ({ page }) => {
-  const { envios, prevalidaciones } = await simularCaja(page, {
-    estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 0,
-    redencionPorPagar: { idRedencion: 12, montoAutorizado: 20 },
-  }, () => ({ status: 500, json: {} }))
+const redencionPendiente: Certificados = {
+  estado: 'ACTIVA', minimoPrimerAporte: 20, montoAdicionalPermitido: 0,
+  redencionPorPagar: { idRedencion: 12, montoAutorizado: 20 },
+}
+
+async function revisarRedencion(page: Page, autorizado = false) {
   await buscarCuenta(page, 'retiro')
+  await expect(page.getByText('Monto autorizado')).toBeVisible()
+  await expect(page.getByLabel('Monto del retiro')).toHaveCount(0)
+  if (autorizado) await page.getByLabel('Quién cobra').selectOption('31')
+  await page.getByLabel('Documento revisado').selectOption('CED')
+  await page.getByLabel('Número de documento').fill(autorizado ? 'AUT0000031' : 'TIT0000008')
+  await page.locator('#cantidad-d2').fill('1')
+  await page.getByRole('button', { name: 'Revisar pago' }).click()
+  await expect(page.getByText(/El total del desglose debe coincidir/)).toBeVisible()
+  await page.locator('#cantidad-d2').fill('2')
+  await page.getByRole('button', { name: 'Revisar pago' }).click()
+  await expect(page.getByRole('heading', { name: 'Confirmar pago de redención' })).toBeVisible()
+}
+
+test('respeta la bandera apagada al confirmar sin reintentar ni emitir comprobante', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(page, redencionPendiente,
+    () => ({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE' } }),
+  )
+  await revisarRedencion(page)
+  const confirmar = page.getByRole('button', { name: 'Confirmar pago de redención' })
+  await confirmar.click()
   await expect(page.getByText(/pago de redenciones en ventanilla no está habilitado/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /Revisar pago|Revisar retiro/ })).toHaveCount(0)
+  await expect(confirmar).toBeDisabled()
+  await expect(page.getByRole('button', { name: /Imprimir comprobante|Reintentar envío/ })).toHaveCount(0)
   expect(prevalidaciones).toHaveLength(0)
+  expect(envios).toHaveLength(1)
+})
+
+test('paga el importe autorizado con el documento del presentante y muestra el comprobante', async ({ page }) => {
+  const { envios, prevalidaciones } = await simularCaja(page,
+    { ...redencionPendiente, estado: 'INACTIVA' }, () => ({ status: 201, json: comprobante }), { conAutorizados: true },
+  )
+  await page.route('**/api/v1/auth/me', route => route.fulfill({
+    json: { ...respuestaVentanilla('/auth/me') as object, permisos: ['trx-comprobante'] },
+  }))
+  await revisarRedencion(page, true)
+  await page.getByRole('button', { name: 'Confirmar pago de redención' }).click()
+  await expect(page.getByRole('heading', { name: 'Pago de redención registrado' })).toBeVisible()
+  await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
+  const pdf = page.waitForResponse(response => response.url().endsWith('/transacciones/90/comprobante'))
+  await page.getByRole('button', { name: 'Imprimir comprobante' }).click()
+  expect((await pdf).headers()['content-type']).toContain('application/pdf')
+  expect(prevalidaciones).toHaveLength(0)
+  expect(envios).toHaveLength(1)
+  expect(envios[0]).toMatchObject({ ruta: '/caja/jornadas/55/retiros', cuerpo: {
+    idCuenta: 501, idRedencion: 12, monto: 20, desglose: [{ idDenominacion: 2, cantidad: 2 }],
+    idClientePresentante: 31, tipoDocumentoVerificado: 'CED', numeroDocumentoVerificado: 'AUT0000031',
+    registroUnico: expect.stringMatching(/^[A-Za-z0-9]{12}$/),
+  } })
+})
+
+test('consulta la aprobación monetaria y recupera el comprobante con el mismo registro', async ({ page }) => {
+  const { envios } = await simularCaja(page, redencionPendiente,
+    envio => envio === 1 ? aceptada : { status: 200, json: comprobante },
+  )
+  await revisarRedencion(page)
+  await page.getByRole('button', { name: 'Confirmar pago de redención' }).click()
+  await expect(page.getByText('Solicitud #7 · Pendiente')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toHaveCount(0)
+  const consultar = page.getByRole('button', { name: 'Consultar aprobación' })
+  await consultar.click()
+  await expect(consultar).toBeEnabled()
+  expect(envios).toHaveLength(1)
+  await consultar.click()
+  await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toHaveCount(0)
+  expect(envios).toHaveLength(2)
+  expect(envios[1]).toEqual(envios[0])
+})
+
+test('si la bandera se apaga durante la aprobación explica la falla y no entrega comprobante', async ({ page }) => {
+  const { envios } = await simularCaja(page, redencionPendiente, () => aceptada, {
+    solicitud: { estado: 'Fallida', codigoError: 'FUNCION_NO_DISPONIBLE' },
+  })
+  await revisarRedencion(page)
+  await page.getByRole('button', { name: 'Confirmar pago de redención' }).click()
+  const consultar = page.getByRole('button', { name: 'Consultar aprobación' })
+  await consultar.click()
+  await expect(consultar).toBeEnabled()
+  await consultar.click()
+  await expect(page.getByText('Solicitud #7 · Fallida')).toBeVisible()
+  await expect(page.getByText(/pago de redenciones en ventanilla no está habilitado/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toHaveCount(0)
+  expect(envios).toHaveLength(1)
+})
+
+test('al perderse la respuesta reintenta la misma redención de forma idempotente', async ({ page }) => {
+  const { envios } = await simularCaja(page, redencionPendiente, () => ({ status: 200, json: comprobante }))
+  await page.route('**/api/v1/caja/jornadas/55/retiros', async route => {
+    if (envios.length === 0) {
+      envios.push({ ruta: '/caja/jornadas/55/retiros', cuerpo: route.request().postDataJSON() })
+      return route.abort('failed')
+    }
+    return route.fallback()
+  })
+  await revisarRedencion(page)
+  await page.getByRole('button', { name: 'Confirmar pago de redención' }).click()
+  await page.getByRole('button', { name: 'Reintentar envío' }).click()
+  await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toHaveCount(0)
+  expect(envios).toHaveLength(2)
+  expect(envios[1]).toEqual(envios[0])
+})
+
+test('sin dotación inicial ni agencia de la cuenta no ofrece el pago de redención', async ({ page }) => {
+  const { envios } = await simularCaja(page, redencionPendiente, () => ({ status: 500, json: {} }))
+  await page.route('**/api/v1/caja/jornadas/55/dotaciones', route => route.fulfill({ json: [] }))
+  await buscarCuenta(page, 'retiro')
+  await expect(page.getByText(/Para pagar la redención necesitas recibir la dotación inicial/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Revisar pago' })).toHaveCount(0)
+  await page.route('**/api/v1/cuentas/busqueda', route => route.fulfill({
+    json: { items: [{ ...cuenta, estado: 'ACTIVA', idAgencia: '002' }], total: 1 },
+  }))
+  await buscarCuenta(page, 'retiro', true)
+  await expect(page.getByText('Solo puedes pagar redenciones de certificados de tu agencia.')).toBeVisible()
   expect(envios).toHaveLength(0)
 })
 
@@ -155,7 +269,7 @@ test('no deja aportar con una redención por pagar ni retirar sin ella', async (
 
   certificados.redencionPorPagar = null
   await buscarCuenta(page, 'retiro')
-  await expect(page.getByText(/pago de redenciones en ventanilla no está habilitado/)).toBeVisible()
+  await expect(page.getByText('Esta cuenta no tiene una redención autorizada por pagar.')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Revisar pago' })).toHaveCount(0)
 })
 
