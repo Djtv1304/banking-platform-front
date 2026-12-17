@@ -1,6 +1,6 @@
-import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
-import { Controller, useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch, type FieldError } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
 import { useCiudades, usePaises, useTiposDireccion } from '@/features/catalogos'
@@ -20,7 +20,13 @@ interface Props {
 }
 
 export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancelar }: Props) {
-  const t = useTranslateKnown()
+  const t = useTranslate()
+  const traducirValidacion = useTranslateKnown()
+  const mensajeValidacionTipo = (error?: FieldError) => {
+    if (error?.type === 'too_small') return t('Selecciona el tipo de dirección')
+    if (error?.type === 'too_big') return t('Máximo 20 caracteres.')
+    return error?.message ? traducirValidacion(error.message) : undefined
+  }
   const form = useForm<Valores>({ resolver: zodResolver(direccion ? direccionEdicionSchema : direccionFormSchema), defaultValues: direccion ? valoresEdicion(direccion) : valoresDireccion() })
   const { register, control, setValue, setError, clearErrors, handleSubmit, formState: { errors } } = form
   const [codigoPais, idCiudad] = useWatch({ control, name: ['codigoPais', 'idCiudad'] })
@@ -65,19 +71,19 @@ export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancel
     <form onSubmit={guardar} noValidate className="flex flex-col gap-5">
       <fieldset disabled={pendiente} className="grid min-w-0 gap-5 sm:grid-cols-2">
         <Controller control={control} name="tipoDireccion" render={({ field, fieldState }) => (
-          <Field id={id('tipo')} label={t("Tipo de dirección")} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined}>
+          <Field id={id('tipo')} label={t("Tipo de dirección")} error={mensajeValidacionTipo(fieldState.error)}>
             <SelectField id={id('tipo')} value={field.value} onChange={field.onChange} onBlur={field.onBlur}
-              options={opcionesTipo} placeholder={t("Selecciona el tipo")} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined}
+              options={opcionesTipo} placeholder={t("Selecciona el tipo")} error={mensajeValidacionTipo(fieldState.error)}
               disabled={tipos.isPending || tipos.isError || !opcionesTipo.length} descriptionId={id('estado-tipos')} />
             <EstadoCatalogo id={id('estado-tipos')} nombre="tipos de dirección" consulta={{ ...tipos, data: opcionesTipo }} />
           </Field>
         )} />
         <Controller control={control} name="codigoPais" render={({ field, fieldState }) => (
-          <Field id={id('pais')} label={t("País")} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined}>
+          <Field id={id('pais')} label={t("País")} error={fieldState.error?.message ? traducirValidacion(fieldState.error.message) : undefined}>
             <SelectField id={id('pais')} value={paisValido ? field.value : ''} onBlur={field.onBlur}
               onChange={(valor) => { field.onChange(valor); setProvincia(''); setValue('idCiudad', '', { shouldDirty: true }); clearErrors('idCiudad') }}
               options={paises.data.map((p) => ({ value: p.codigoPais, label: p.nombrePais }))} placeholder={t("Selecciona el país")}
-              disabled={paises.isError || !paises.data.length} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined} descriptionId={id('estado-paises')} />
+              disabled={paises.isError || !paises.data.length} error={fieldState.error?.message ? traducirValidacion(fieldState.error.message) : undefined} descriptionId={id('estado-paises')} />
             <EstadoCatalogo id={id('estado-paises')} nombre="países" consulta={paises} />
           </Field>
         )} />
@@ -89,23 +95,23 @@ export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancel
             : <p id={id('estado-ciudades')} className="text-sm text-muted-foreground">{t("Selecciona primero un país disponible.")}</p>}
         </Field>
         <Controller control={control} name="idCiudad" render={({ field, fieldState }) => (
-          <Field id={id('ciudad')} label={t("Ciudad")} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined}>
+          <Field id={id('ciudad')} label={t("Ciudad")} error={fieldState.error?.message ? traducirValidacion(fieldState.error.message) : undefined}>
             <SelectField id={id('ciudad')} value={ciudad?.provincia === provincia ? field.value : ''}
               onChange={(valor) => setValue('idCiudad', valor, { shouldDirty: true, shouldTouch: true, shouldValidate: true })} onBlur={field.onBlur}
               options={ciudades.data.filter((c) => c.provincia === provincia).map((c) => ({ value: String(c.idCiudad), label: c.nombre }))}
-              placeholder={t("Selecciona la ciudad")} disabled={!provincia || ciudades.isError} error={fieldState.error?.message ? t(fieldState.error?.message) : undefined} />
+              placeholder={t("Selecciona la ciudad")} disabled={!provincia || ciudades.isError} error={fieldState.error?.message ? traducirValidacion(fieldState.error.message) : undefined} />
           </Field>
         )} />
-        <Field id={id('calle')} label={t("Calle y número")} error={errors.calleDireccion?.message ? t(errors.calleDireccion?.message) : undefined} className="sm:col-span-2">
+        <Field id={id('calle')} label={t("Calle y número")} error={errors.calleDireccion?.message ? traducirValidacion(errors.calleDireccion?.message) : undefined} className="sm:col-span-2">
           <Input id={id('calle')} className={fieldClassName} maxLength={250} placeholder={mascara(direccion?.calleDireccion)} {...register('calleDireccion')} {...a11y(id('calle'), errors.calleDireccion?.message)} />
         </Field>
-        <Field id={id('referencia')} label={t("Referencia")} error={errors.referenciaUbicacion?.message ? t(errors.referenciaUbicacion?.message) : undefined} className="sm:col-span-2">
+        <Field id={id('referencia')} label={t("Referencia")} error={errors.referenciaUbicacion?.message ? traducirValidacion(errors.referenciaUbicacion?.message) : undefined} className="sm:col-span-2">
           <Input id={id('referencia')} className={fieldClassName} maxLength={250} placeholder={mascara(direccion?.referenciaUbicacion)} {...register('referenciaUbicacion')} {...a11y(id('referencia'), errors.referenciaUbicacion?.message)} />
         </Field>
-        <Field id={id('sector')} label={t("Sector")} optional error={errors.sector?.message ? t(errors.sector?.message) : undefined}>
+        <Field id={id('sector')} label={t("Sector")} optional error={errors.sector?.message ? traducirValidacion(errors.sector?.message) : undefined}>
           <Input id={id('sector')} className={fieldClassName} maxLength={50} placeholder={mascara(direccion?.sector)} {...register('sector')} {...a11y(id('sector'), errors.sector?.message)} />
         </Field>
-        <Field id={id('postal')} label={t("Código postal")} optional error={errors.codigoPostal?.message ? t(errors.codigoPostal?.message) : undefined}>
+        <Field id={id('postal')} label={t("Código postal")} optional error={errors.codigoPostal?.message ? traducirValidacion(errors.codigoPostal?.message) : undefined}>
           <Input id={id('postal')} className={fieldClassName} inputMode="numeric" maxLength={6} {...register('codigoPostal')} {...a11y(id('postal'), errors.codigoPostal?.message)} />
         </Field>
         <Controller control={control} name="esPrincipal" render={({ field }) => (

@@ -1,3 +1,6 @@
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
+
 const etiquetas: Readonly<Record<string, string>> = {
   // Familias del manifiesto E4-03
   RET_EFECTIVO_CAJA: 'Retiro en efectivo en ventanilla',
@@ -167,22 +170,38 @@ const camposSolicitud: Readonly<Record<string, string>> = {
   idcuentacontable: 'Identificador de la cuenta contable',
 }
 
+/** Traduce solo etiquetas elegidas por código, nunca descripciones suministradas por usuarios. */
+function etiquetaSolicitud(texto: string, language: Language) {
+  return isMessage(texto) ? translate(language, texto) : texto
+}
+
 export const presentacionSolicitudPlantilla = {
-  campo(clave: string) {
+  campo(clave: string, language?: Language) {
     const normalizada = clave.toLowerCase()
-    return Object.hasOwn(camposSolicitud, normalizada) ? camposSolicitud[normalizada] : etiquetaContable(clave)
+    if (!Object.hasOwn(camposSolicitud, normalizada)) {
+      if (language === undefined) return etiquetaContable(clave)
+      const codigo = clave.trim().toLocaleUpperCase('es')
+      return Object.hasOwn(etiquetas, codigo) ? etiquetaSolicitud(etiquetas[codigo], language) : clave
+    }
+    return language === undefined ? camposSolicitud[normalizada] : etiquetaSolicitud(camposSolicitud[normalizada], language)
   },
-  valor(clave: string, valor: string, datos: Record<string, unknown>) {
+  valor(clave: string, valor: string, datos: Record<string, unknown>, language?: Language) {
     const campo = clave.toLowerCase()
     if (campo === 'origencuenta' || (campo === 'origen' && ['base', 'lado'].some(c => Object.hasOwn(datos, c)))) {
-      return etiquetaOrigenCuenta(valor)
+      if (language === undefined) return etiquetaOrigenCuenta(valor)
+      return Object.hasOwn(origenCuenta, valor) ? etiquetaSolicitud(origenCuenta[valor], language) : valor
     }
     if (campo === 'codigoplantilla') {
       const nombre = datos.nombre ?? datos.Nombre
-      return etiquetaContable(valor, typeof nombre === 'string' ? nombre : undefined)
+      if (language === undefined) return etiquetaContable(valor, typeof nombre === 'string' ? nombre : undefined)
+      const codigo = valor.trim().toLocaleUpperCase('es')
+      if (typeof nombre === 'string' && nombre.trim() && (/\s/.test(nombre.trim()) || nombre.trim().toLocaleUpperCase('es') !== codigo) && !/^[A-Z0-9]+(?:[_-][A-Z0-9]+)+$/.test(nombre.trim())) return nombre.trim()
+      return Object.hasOwn(etiquetas, codigo) ? etiquetaSolicitud(etiquetas[codigo], language) : valor
     }
     if (['lado', 'tipomovimiento', 'base', 'componenteimporte', 'rol', 'codigorol', 'origen', 'estado', 'codigotipoasiento', 'codigoconcepto'].includes(campo)) {
-      return etiquetaContable(valor)
+      if (language === undefined) return etiquetaContable(valor)
+      const codigo = valor.trim().toLocaleUpperCase('es')
+      return Object.hasOwn(etiquetas, codigo) ? etiquetaSolicitud(etiquetas[codigo], language) : valor
     }
     return undefined
   },

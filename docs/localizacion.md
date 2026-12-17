@@ -1,0 +1,27 @@
+# Localización ES/EN
+
+La interfaz usa el catálogo de `src/shared/i18n` y el estado de idioma existente. El selector permite Español y English; la elección explícita se guarda en `localStorage` cuando está disponible. Antes de elegir, se usa el primer idioma admitido del navegador y, si no hay coincidencia, español. El estado cambia sin recargar; la cobertura por ruta debe verificarse en la [matriz](localizacion-matriz.md).
+
+Los textos propiedad del frontend se traducen con claves explícitas y parámetros para valores variables. No traduzcas texto libre, nombres ni descripciones ingresadas por usuarios mediante coincidencias arbitrarias. Los valores base solo pueden localizarse cuando exista evidencia de su código estable y del valor original de cada campo; conserva las personalizaciones. Sin información de procedencia, un valor reingresado idéntico al original no puede distinguirse de la semilla.
+
+Usa `Intl` y los formatos existentes para fechas y números según idioma, cuidando que formatos financieros y moneda respeten su significado. Maneja errores mediante códigos documentados cuando sea viable, con un mensaje alternativo seguro; no supongas que cualquier mensaje externo es una clave de traducción. Documentos generados por backend y mensajes de proveedores externos dependen de sus respectivas implementaciones y contratos; no se demuestra su traducción por cambiar el frontend.
+
+El selector sigue como orientación las guías [USWDS para dos idiomas](https://designsystem.digital.gov/patterns/select-a-language/two-languages/), [pruebas de accesibilidad USWDS](https://designsystem.digital.gov/components/language-selector/accessibility-tests/) y [W3C sobre navegación de idioma](https://www.w3.org/International/questions/qa-navigation-select). Las fuentes orientan el diseño; no certifican este componente. Verifica teclado, foco, contraste, zoom y lector de pantalla en el contexto real. La elección inicial del navegador es una aproximación y siempre puede corregirse manualmente; [W3C explica los límites de la negociación y la persistencia de la elección](https://www.w3.org/International/questions/qa-when-lang-neg).
+
+La matriz distingue implementación de verificación y debe actualizarse con escenario, rol, diálogos, datos simulados y resultado. No retirar restricciones de idioma para páginas sin cobertura comprobada. Las pruebas simuladas no acreditan integración real con WorkOS ni servicios externos.
+
+## Auditoría y pruebas locales
+
+La matriz conserva un inventario histórico orientativo; no certifica cobertura. La prueba language.test.ts comprueba integridad del catálogo y resolución de preferencia.
+
+Los escenarios de localización de este corte usan E104_SIMULADO=1, Vite y Chrome con API interceptadas. No equivalen a una demo persistente ni a una integración real. Consulta el informe del PR para los resultados del conjunto integrado.
+
+## Corte validado preparado para revisión
+
+El alcance de la rama y su integración se documentan en [localizacion-pr.md](localizacion-pr.md). Los informes individuales y la matriz conservan evidencia histórica; no sustituyen las comprobaciones del conjunto integrado.
+
+Las pruebas de los bloques cerrados se reutilizan en e2e/localizacion-*.spec.ts. Para ejecutarlas con Vite y Chrome, usa E104_SIMULADO=1 y selecciona los escenarios del bloque. Todas las API de esos escenarios se interceptan y las escrituras de negocio se responden en memoria o se bloquean. No conectan con WorkOS o el backend real.
+
+No se ofrece una URL de demo persistente. Las referencias anteriores a la sesión de demo de Productos/Canales no se aplican a esta rama: Productos queda fuera y su PR #242 se conserva sin cambios.
+
+La validación de integración usa los comandos del repositorio: npm run typecheck, npm run lint -- --max-warnings=0, npm test y npm run build. Se ejecutan una vez sobre el conjunto final y se repiten solo los checks afectados por una corrección.

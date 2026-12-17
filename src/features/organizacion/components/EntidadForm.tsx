@@ -15,21 +15,24 @@ import {
   FechaInput,
   Label,
 } from '@/shared/ui'
+import type { Message } from '@/shared/i18n/catalog'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { Entidad, EntidadPatch } from '@/features/organizacion/api/entidad'
 import { mensajeErrorEntidad } from '@/features/organizacion/api/entidad'
 import {
   cambiosEntidad,
   entidadFormSchema,
+  mensajeValidacionEntidad,
   valoresEntidad,
   valoresEntidadInicial,
   type EntidadForm as Valores,
 } from '@/features/organizacion/lib/entidad-form'
 
 const grupos: {
-  titulo: string
+  titulo: Message
   campos: {
     key: keyof Valores
-    label: string
+    label: Message | 'RUC'
     max?: number
     type?: string
     opcional?: boolean
@@ -88,6 +91,9 @@ type Props = PropsComunes & (
 )
 
 export function EntidadForm(props: Props) {
+  const t = useTranslate()
+  const language = useLanguage()
+
   const { pendiente, error, cancelar } = props
   const creando = props.modo === 'creacion'
   const valoresIniciales = props.modo === 'creacion'
@@ -136,26 +142,27 @@ export function EntidadForm(props: Props) {
         onSubmit={enviar}
         noValidate
         className="flex flex-col gap-8"
-        aria-label={creando ? 'Crear cooperativa' : 'Editar datos de la cooperativa'}
+        aria-label={creando ? t('Crear cooperativa') : t('Editar datos de la cooperativa')}
         aria-busy={pendiente}
       >
         <p className="text-sm text-muted-foreground">
           {creando
-            ? 'Los campos sin la indicación «opcional» son obligatorios. Solo puede registrarse una cooperativa.'
-            : 'Los campos sin la indicación «opcional» son obligatorios. El estado y los datos del registro se conservan.'}
+            ? t('Los campos sin la indicación «opcional» son obligatorios. Solo puede registrarse una cooperativa.')
+            : t('Los campos sin la indicación «opcional» son obligatorios. El estado y los datos del registro se conservan.')}
         </p>
         <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-8">
           {grupos.map((grupo) => (
             <section
               key={grupo.titulo}
-              aria-label={grupo.titulo}
+              aria-label={t(grupo.titulo)}
               className="flex flex-col gap-5"
             >
               <h3 className="border-b border-border pb-3 text-lg font-semibold text-heading">
-                {grupo.titulo}
+                {t(grupo.titulo)}
               </h3>
               <div className="grid gap-5 sm:grid-cols-2">
                 {grupo.campos.map(({ key, label, max, type, opcional }) => {
+                  const etiqueta = label === 'RUC' ? label : t(label)
                   const id = `entidad-${key}`
                   if (key === 'fechaConstitucion') {
                     return (
@@ -165,14 +172,14 @@ export function EntidadForm(props: Props) {
                           control={control}
                           render={({ field }) => (
                             <FechaInput
-                              id={id} label={label} value={field.value} onChange={field.onChange}
+                              id={id} label={etiqueta} value={field.value} onChange={field.onChange}
                               onBlur={field.onBlur} inputRef={field.ref} required
                               invalid={!!errors[key]} errorId={errors[key] ? `${id}-error` : undefined}
                               inputClassName={clase}
                             />
                           )}
                         />
-                        {errors[key] && <p id={`${id}-error`} className="text-sm text-destructive">{errors[key]?.message}</p>}
+                        {errors[key] && <p id={`${id}-error`} className="text-sm text-destructive">{mensajeValidacionEntidad(errors[key]?.message, language)}</p>}
                       </div>
                     )
                   }
@@ -181,8 +188,8 @@ export function EntidadForm(props: Props) {
                   return (
                     <div key={key} className="flex flex-col gap-2.5">
                       <Label htmlFor={id} className="text-[15px] font-semibold text-heading">
-                        {label}
-                        {opcional && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+                        {etiqueta}
+                        {opcional && <span className="font-normal text-muted-foreground"> {t('(opcional)')}</span>}
                       </Label>
                       {key === 'segmento' ? (
                         <select
@@ -192,9 +199,9 @@ export function EntidadForm(props: Props) {
                           aria-invalid={!!errors[key]}
                           aria-describedby={errors[key] ? `${id}-error` : undefined}
                         >
-                          <option value="">Sin especificar</option>
+                          <option value="">{t('Sin especificar')}</option>
                           {[1, 2, 3, 4, 5].map((n) => (
-                            <option key={n} value={String(n)}>Segmento {n}</option>
+                            <option key={n} value={String(n)}>{t('Segmento {n}', { n })}</option>
                           ))}
                         </select>
                       ) : (
@@ -217,7 +224,7 @@ export function EntidadForm(props: Props) {
                       )}
                       {errors[key] && (
                         <p id={`${id}-error`} className="text-sm text-destructive">
-                          {errors[key]?.message}
+                          {mensajeValidacionEntidad(errors[key]?.message, language)}
                         </p>
                       )}
                     </div>
@@ -233,7 +240,7 @@ export function EntidadForm(props: Props) {
             role="alert"
             className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
           >
-            {mensajeErrorEntidad(error, true)}
+            {mensajeErrorEntidad(error, true, language)}
           </p>
         )}
         <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">
@@ -244,7 +251,7 @@ export function EntidadForm(props: Props) {
             disabled={pendiente}
             onClick={() => isDirty ? setDescartar(true) : cancelar()}
           >
-            Cancelar
+            {t('Cancelar')}
           </Button>
           <Button
             type="submit"
@@ -252,7 +259,7 @@ export function EntidadForm(props: Props) {
             disabled={pendiente || (!creando && !isDirty)}
           >
             {pendiente ? <LoaderCircle className="animate-spin" /> : <Save />}
-            {pendiente ? (creando ? 'Creando…' : 'Guardando…') : (creando ? 'Crear cooperativa' : 'Guardar cambios')}
+            {pendiente ? (creando ? t('Creando…') : t('Guardando…')) : (creando ? t('Crear cooperativa') : t('Guardar cambios'))}
           </Button>
         </div>
       </form>
@@ -266,13 +273,13 @@ export function EntidadForm(props: Props) {
           }
         }}
       >
-        <DialogContent>
+        <DialogContent showLanguageMenu>
           <DialogHeader>
-            <DialogTitle>¿Descartar los cambios?</DialogTitle>
+            <DialogTitle>{t('¿Descartar los cambios?')}</DialogTitle>
             <DialogDescription>
               {pendiente
-                ? 'El guardado está en curso. Espera a que termine antes de salir.'
-                : 'Tienes cambios sin guardar. Si sales, perderás este borrador.'}
+                ? t('El guardado está en curso. Espera a que termine antes de salir.')
+                : t('Tienes cambios sin guardar. Si sales, perderás este borrador.')}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap justify-end gap-3">
@@ -284,7 +291,7 @@ export function EntidadForm(props: Props) {
                 if (blocker.state === 'blocked') blocker.reset()
               }}
             >
-              Seguir editando
+              {t('Seguir editando')}
             </Button>
             <Button
               size="form"
@@ -296,7 +303,7 @@ export function EntidadForm(props: Props) {
                 else cancelar()
               }}
             >
-              Descartar cambios
+              {t('Descartar cambios')}
             </Button>
           </div>
         </DialogContent>

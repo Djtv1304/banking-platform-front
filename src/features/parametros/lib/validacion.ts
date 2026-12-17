@@ -10,7 +10,22 @@ function escala(valor: string): bigint {
   const [entero, decimal = ''] = valor.replace(/^-/, '').split('.')
   return signo * (BigInt(entero) * 10_000n + BigInt(decimal.padEnd(4, '0')))
 }
-export function validarValor(p: Pick<Parametro, 'tipoDato' | 'minimo' | 'maximo'>, entrada: EntradaValor, hoy = hoyEcuador()): string | null {
+const mensajesValidacion = [
+  'La fecha no puede ser anterior a hoy.',
+  'Ingrese un numero valido para el tipo; hasta cuatro decimales.',
+  'El valor esta fuera del rango permitido.',
+  'Seleccione verdadero o falso.',
+  'Ingrese una hora HH:MM valida.',
+  'Ingrese una lista JSON de textos.',
+] as const
+
+type MensajeValidacion = typeof mensajesValidacion[number]
+
+export function esMensajeValidacion(mensaje: string | undefined): mensaje is MensajeValidacion {
+  return mensajesValidacion.some(conocido => conocido === mensaje)
+}
+
+export function validarValor(p: Pick<Parametro, 'tipoDato' | 'minimo' | 'maximo'>, entrada: EntradaValor, hoy = hoyEcuador()): MensajeValidacion | null {
   if (entrada.vigenciaDesde < hoy) return 'La fecha no puede ser anterior a hoy.'
   const v = entrada.valor
   const numerico = p.tipoDato === 'Entero' || p.tipoDato === 'Decimal'

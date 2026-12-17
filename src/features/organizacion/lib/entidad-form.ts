@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 
 import { entidadCreateSchema, type Entidad, type EntidadCreate, type EntidadPatch } from '@/features/organizacion/api/entidad'
 
@@ -39,6 +41,14 @@ export const entidadFormSchema = z.object({
 })
 
 export type EntidadForm = z.infer<typeof entidadFormSchema>
+
+/** Localiza mensajes propios de la validación del formulario. */
+export function mensajeValidacionEntidad(message: string | undefined, language: Language) {
+  if (!message) return undefined
+  const max = /^Usa hasta (\d+) caracteres\.$/.exec(message)
+  if (max) return translate(language, 'Usa hasta {max} caracteres.', { max: max[1] })
+  return isMessage(message) ? translate(language, message) : message
+}
 
 /** Tipo de organización predeterminado confirmado en EntidadCreate. */
 export function valoresEntidadInicial(): EntidadForm {
@@ -105,11 +115,11 @@ export function cambiosEntidad(original: Entidad, formulario: EntidadForm): Enti
   return cambios as EntidadPatch
 }
 
-export function fechaEntidad(valor: string) {
+export function fechaEntidad(valor: string, language: Language = 'es') {
   if (/^\d{4}-\d{2}-\d{2}$/.test(valor)) return valor.split('-').reverse().join('/')
-  if (!/(Z|[+-]\d{2}:\d{2})$/.test(valor)) return `${valor.replace('T', ' ')} (sin zona informada)`
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(valor)) return translate(language, '{fecha} (sin zona informada)', { fecha: valor.replace('T', ' ') })
 
-  return new Intl.DateTimeFormat('es-EC', {
+  return new Intl.DateTimeFormat(language === 'es' ? 'es-EC' : 'en-EC', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'America/Guayaquil',

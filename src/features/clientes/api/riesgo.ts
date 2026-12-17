@@ -134,9 +134,9 @@ export function accesoRiesgo(roles: readonly string[], permisos: readonly string
   }
 }
 
-export function fechaRiesgoVisible(fecha: string) {
-  if (!/(Z|[+-]\d{2}:\d{2})$/.test(fecha)) return `${fecha.replace('T', ' ')} (sin zona informada)`
-  return `${new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(new Date(fecha))} (Ecuador)`
+export function fechaRiesgoVisible(fecha: string, idioma: 'es' | 'en' = 'es') {
+  if (!/(Z|[+-]\d{2}:\d{2})$/.test(fecha)) return `${fecha.replace('T', ' ')} ${idioma === 'en' ? '(time zone not provided)' : '(sin zona informada)'}`
+  return `${new Intl.DateTimeFormat(idioma === 'en' ? 'en-US' : 'es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(new Date(fecha))} (Ecuador)`
 }
 
 /** Formatea la validez de la evaluación vigente: "Vigente hasta dd/mm/aaaa" o "Vencida" */
@@ -153,11 +153,19 @@ export function validezEvaluacion(vigenteHasta: string | null | undefined, fecha
 }
 
 /** Formatea una fecha YYYY-MM-DD en dd/mm/aaaa para columnas o "—" si es nula */
-export function formatearFechaVigencia(fecha: string | null | undefined): string {
+export function formatearFechaVigencia(fecha: string | null | undefined, idioma: 'es' | 'en' = 'es'): string {
   if (!fecha) return '—'
   const partes = fecha.slice(0, 10).split('-')
   if (partes.length !== 3) return fecha
   const [año, mes, dia] = partes
+  if (idioma === 'en') {
+    const calendario = new Date(fecha.slice(0, 10) + 'T00:00:00Z')
+    if (!Number.isNaN(calendario.getTime())) {
+      return new Intl.DateTimeFormat('en-US', {
+        year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'UTC',
+      }).format(calendario)
+    }
+  }
   return `${dia}/${mes}/${año}`
 }
 

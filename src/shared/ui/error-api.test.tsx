@@ -2,8 +2,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { AxiosError, AxiosHeaders } from 'axios'
 import { describe, expect, it } from 'vitest'
 
-import { toApiError } from '@/shared/api'
+import { ApiError, toApiError } from '@/shared/api'
 import { ErrorApi } from '@/shared/ui/error-api'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 
 function errorAxios(status: number, data: unknown, cabeceras: Record<string, string> = {}) {
   const config = { headers: new AxiosHeaders() }
@@ -27,5 +28,14 @@ describe('código de soporte (E0-13)', () => {
     const error = errorAxios(500, { title: 'Error', traceId: '<script>alert(1)</script>' })
     expect(toApiError(error).traceId).toBeUndefined()
     expect(renderToStaticMarkup(<ErrorApi error={error} />)).not.toContain('Código de soporte')
+  })
+})
+
+
+describe('localización de errores', () => {
+  it('conserva texto del servidor aunque coincida con una clave conocida', () => {
+    const html = renderToStaticMarkup(<TranslationScope.Provider value="en"><ErrorApi error={new ApiError('Aprobaciones', 400, 'CODIGO_DESCONOCIDO')} /></TranslationScope.Provider>)
+    expect(html).toContain('Aprobaciones')
+    expect(html).not.toContain('Approvals')
   })
 })

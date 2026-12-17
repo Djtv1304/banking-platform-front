@@ -7,11 +7,13 @@ import { formatearFecha, nombreVisible } from '@/features/clientes/lib/consulta'
 import { agregarFirmante, finalizarFirmante, listarFirmantes, type Firmante } from '@/features/clientes/api/firmantes'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
-import { useTranslate } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
 type Edicion = 'alta' | Firmante
 export type PersonaRelacionada = { id: number; nombre: string }
 
+const personaRequerida = new Error('Selecciona una persona.')
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 
 export function SelectorPersona({ titular, elegir, etiqueta }: {
@@ -51,6 +53,9 @@ export function SelectorPersona({ titular, elegir, etiqueta }: {
 function Formulario({ id, edicion, disparador, cerrar, guardado }: {
   id: number; edicion: Edicion; disparador: RefObject<HTMLButtonElement | null>; cerrar: () => void; guardado: () => void
 }) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const [persona, elegir] = useState<PersonaRelacionada | null>(null)
   const [alcance, setAlcance] = useState('')
   const [fecha, setFecha] = useState('')
@@ -59,63 +64,68 @@ function Formulario({ id, edicion, disparador, cerrar, guardado }: {
   const mutacion = useMutation({
     mutationFn: async () => {
       if (edicion !== 'alta') return finalizarFirmante(id, edicion.idRelacion, fecha, respaldo.trim())
-      if (!persona) throw new Error('Selecciona una persona.')
+      if (!persona) throw personaRequerida
       await agregarFirmante(id, { idClienteRelacionado: persona.id, alcance: alcance.trim(), fechaInicio: fecha, respaldo: respaldo.trim() })
     }, onSuccess: guardado, retry: false,
   })
   const listo = (!alta || (persona && alcance.trim())) && respaldo.trim() && z.iso.date().safeParse(fecha).success
-  return <DialogoFicha titulo={alta ? 'Agregar firmante' : `Finalizar vínculo de ${edicion.nombre}`}
-    descripcion={alta ? 'Selecciona a la persona e indica qué puede firmar.' : edicion.alcance ?? 'Alcance sin registrar'}
+  return <DialogoFicha showLanguageMenu titulo={alta ? t('Agregar firmante') : t('Finalizar vínculo de {name}', { name: edicion.nombre })}
+    descripcion={alta ? t('Selecciona a la persona e indica qué puede firmar.') : edicion.alcance ?? t('Alcance sin registrar')}
     disparador={disparador} cerrar={cerrar} ocupado={mutacion.isPending}>
     <form onSubmit={e => { e.preventDefault(); if (listo && !mutacion.isPending) mutacion.mutate() }}>
       <fieldset disabled={mutacion.isPending} className="grid min-w-0 gap-5">
         {alta && <>
           <SelectorPersona titular={id} elegir={elegir} />
-          <Field id="firmante-alcance" label="¿Qué puede firmar?">
+          <Field id="firmante-alcance" label={t('¿Qué puede firmar?')}>
             <Input id="firmante-alcance" className={fieldClassName} value={alcance} maxLength={250} onChange={e => setAlcance(e.target.value)} />
           </Field>
         </>}
-        <FechaInput id="fecha-firma" label={alta ? 'Puede firmar desde' : 'Deja de firmar desde'} value={fecha}
+        <FechaInput id="fecha-firma" label={alta ? t('Puede firmar desde') : t('Deja de firmar desde')} value={fecha}
           onChange={setFecha} onBlur={() => {}} inputClassName={fieldClassName} required
           accion={alta && <Button type="button" variant="outline" size="form" className="w-full sm:w-auto"
-            onClick={() => setFecha(fechaEcuador.format(new Date()))}>Usar fecha de hoy</Button>} />
-        <Field id="firmante-respaldo" label={alta ? 'Documento que autoriza la firma' : 'Documento que respalda el fin'}>
+            onClick={() => setFecha(fechaEcuador.format(new Date()))}>{t('Usar fecha de hoy')}</Button>} />
+        <Field id="firmante-respaldo" label={alta ? t('Documento que autoriza la firma') : t('Documento que respalda el fin')}>
           <Input id="firmante-respaldo" className={fieldClassName} value={respaldo} maxLength={250}
-            placeholder="Referencia o descripción del documento" onChange={e => setRespaldo(e.target.value)} />
+            placeholder={t('Referencia o descripción del documento')} onChange={e => setRespaldo(e.target.value)} />
         </Field>
-        {listo && <p>{alta ? persona?.nombre : edicion.nombre} {alta ? 'podrá firmar' : 'dejará de firmar'} desde el {formatearFecha(fecha)}.</p>}
-        {mutacion.isError && <p role="alert">{mutacion.error.message}</p>}
-        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><Button type="button" variant="outline" onClick={cerrar}>Cancelar</Button><Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? 'Confirmar vínculo' : 'Confirmar fin'}</Button></div>
+        {listo && <p>{alta
+          ? t('{name} podrá firmar desde el {date}.', { name: persona?.nombre ?? '', date: fechaVisible(fecha) })
+          : t('{name} dejará de firmar desde el {date}.', { name: edicion.nombre, date: fechaVisible(fecha) })}</p>}
+        {mutacion.isError && <p role="alert">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}</p>}
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><Button type="button" variant="outline" onClick={cerrar}>{t('Cancelar')}</Button><Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? t('Confirmar vínculo') : t('Confirmar fin')}</Button></div>
       </fieldset>
     </form>
   </DialogoFicha>
 }
 
 export function FirmantesCliente({ id, editable }: { id: number; editable: boolean }) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const cache = useQueryClient()
   const key = ['clientes', id, 'firmantes']
   const consulta = useQuery({ queryKey: key, queryFn: ({ signal }) => listarFirmantes(id, signal) })
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const disparador = useRef<HTMLButtonElement>(null)
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useState<'' | 'Firmante agregado.' | 'Vínculo finalizado.'>('')
   const abrir = (valor: Edicion, boton: HTMLButtonElement) => {
     disparador.current = boton
     setAviso('')
     setEdicion(valor)
   }
   return <div className="grid gap-3">
-    {consulta.isPending ? <p role="status">Cargando firmantes…</p> : consulta.isError ? <p role="alert">No pudimos consultar los firmantes. <Button variant="outline" onClick={() => void consulta.refetch()}>Reintentar</Button></p> : <>
-      <h3 className="font-semibold">Historial de firmantes</h3>
-      {consulta.data.length === 0 && <p>No hay firmantes registrados.</p>}
+    {consulta.isPending ? <p role="status">{t('Cargando firmantes…')}</p> : consulta.isError ? <p role="alert">{t('No pudimos consultar los firmantes.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p> : <>
+      <h3 className="font-semibold">{t('Historial de firmantes')}</h3>
+      {consulta.data.length === 0 && <p>{t('No hay firmantes registrados.')}</p>}
       {consulta.data.map(f => <article key={f.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
-        <strong>{f.nombre} · {f.fechaFin ? 'Finalizado' : 'Vigente'}</strong>
-        <p>{f.alcance ?? 'Alcance sin registrar'}</p><p>Desde el {formatearFecha(f.fechaInicio)} · Respaldo: {f.respaldoAlta ?? 'Sin referencia registrada'}</p>
-        {f.fechaFin && <p>Dejó de firmar el {formatearFecha(f.fechaFin)} · {f.respaldoFin ?? 'Sin referencia registrada'}</p>}
-        {editable && !f.fechaFin && <Button className="justify-self-start" variant="outline" onClick={e => abrir(f, e.currentTarget)}>Finalizar vínculo</Button>}
+        <strong>{f.nombre} · {f.fechaFin ? t('Finalizado') : t('Vigente')}</strong>
+        <p>{f.alcance ?? t('Alcance sin registrar')}</p><p>{t('Desde el {date} · Respaldo: {document}', { date: fechaVisible(f.fechaInicio), document: f.respaldoAlta ?? t('Sin referencia registrada') })}</p>
+        {f.fechaFin && <p>{t('Dejó de firmar el {date} · {document}', { date: fechaVisible(f.fechaFin), document: f.respaldoFin ?? t('Sin referencia registrada') })}</p>}
+        {editable && !f.fechaFin && <Button className="justify-self-start" variant="outline" onClick={e => abrir(f, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
-      {editable && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>Agregar firmante</Button>}
+      {editable && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar firmante')}</Button>}
     </>}
-    {aviso && <p role="status">{aviso}</p>}
+    {aviso && <p role="status">{t(aviso)}</p>}
     {editable && edicion && <Formulario id={id} edicion={edicion} disparador={disparador} cerrar={() => setEdicion(null)} guardado={() => {
       setAviso(edicion === 'alta' ? 'Firmante agregado.' : 'Vínculo finalizado.')
       setEdicion(null)

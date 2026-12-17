@@ -26,6 +26,7 @@ import {
   ORDENES,
   TIPO_CLIENTE_LABEL,
   totalPaginas,
+  esEstadoCliente,
   varianteEstado,
 } from '@/features/clientes/lib/consulta'
 
@@ -327,7 +328,7 @@ function Resultados({ pagina, cambiando, onCambiarPagina, onAbrir, solicitudes, 
                   <td className="px-5 py-4 text-muted-foreground tabular-nums">{cliente.identificacion}</td>
                   <td className="px-5 py-4 text-muted-foreground">{localize(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</td>
                   <td className="px-5 py-4">
-                    <Badge variant={varianteEstado(cliente.estado)}>{localize(cliente.estado)}</Badge>
+                    <Badge variant={varianteEstado(cliente.estado)}>{esEstadoCliente(cliente.estado) ? localize(cliente.estado) : cliente.estado}</Badge>
                   </td>
                   <td className="px-5 py-4 text-right">
                     <ChevronRight aria-hidden className="ml-auto size-4 text-muted-foreground" />

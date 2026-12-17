@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, LockKeyhole, RefreshCw, RotateCcw, Save, Search, ShieldCheck, Users } from 'lucide-react'
 import { formatRol, useAuthStore } from '@/features/auth'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { nombreFuncion } from '@/features/seguridad/lib/nombres-funciones'
+import { nombreModulo, coincideBusquedaFuncion, motivoProteccionBase, nombreFuncion } from '@/features/seguridad/lib/nombres-funciones'
+import { errorAcceso } from '@/features/seguridad/lib/error-acceso'
 import { errorMotivoAcceso } from '@/features/seguridad/lib/motivo-acceso'
 import { Aviso, Badge, Button, Cargando, Checkbox, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@/shared/ui'
 import { useEditorFunciones } from '@/features/seguridad/hooks/useEditorFunciones'
@@ -14,7 +15,7 @@ export function FuncionesRolPage() {
   const idioma = useLanguage()
   const t = useTranslate()
   const localize = useTranslateKnown()
-  const rolVisible = (codigo: string) => localize(formatRol(codigo))
+  const rolVisible = (codigo: string) => ['ADMIN', 'ASESOR', 'CAJERO', 'SUPERVISOR', 'APROBADOR_CREDITO', 'CONTADOR', 'AUDITOR', 'CUMPLIMIENTO'].includes(codigo) ? localize(formatRol(codigo)) : formatRol(codigo)
   const esAdmin = useAuthStore((s) => s.user?.roles.includes('ADMIN') ?? false)
   const editor = useEditorFunciones(esAdmin)
   const [rol, setRol] = useState('ASESOR')
@@ -34,9 +35,9 @@ export function FuncionesRolPage() {
     const funcion = config.funciones.find((item) => item.nombre === nombre)
     return funcion ? nombreVisible(funcion.id) : nombre
   }
+  const moduloVisible = (modulo: string) => nombreModulo(config.funciones, modulo, localize)
   const funciones = config.funciones.filter((f) => {
-    const texto = `${nombreFuncion(f.id, f.nombre, idioma)} ${localize(f.modulo)} ${f.nombre} ${f.modulo}`.toLocaleLowerCase(idioma)
-    return texto.includes(busqueda.trim().toLocaleLowerCase(idioma))
+    return coincideBusquedaFuncion(f, moduloVisible(f.modulo), idioma, busqueda)
       && (!soloCambios || Object.hasOwn(editor.borrador, claveFuncion(f.id, seleccionado)))
   })
   const modulos = [...new Set(funciones.map((f) => f.modulo))]
@@ -64,7 +65,7 @@ export function FuncionesRolPage() {
       </header>
       {!config.activa && <Aviso>{t("Se mantienen las reglas de acceso anteriores. Puedes preparar cambios, pero guardarlos no activa esta personalización.")}</Aviso>}
       {editor.mensaje && <div role="status"><Aviso>{localize(editor.mensaje)}</Aviso></div>}
-      {(editor.error || editor.consulta.isError) && <Aviso tono="error">{editor.error ? localize(editor.error) : t("No pudimos actualizar la configuración. Conservamos tu borrador.")}</Aviso>}
+      {(editor.error || editor.consulta.isError) && <Aviso tono="error">{editor.error ? errorAcceso(editor.error, t) : t("No pudimos actualizar la configuración. Conservamos tu borrador.")}</Aviso>}
       {editor.incierto && <Aviso>{t("Antes de volver a guardar, verifica qué quedó registrado. Conservaremos tu selección y motivo.")}<Button variant="outline" className="ml-2 h-11 rounded-xl" onClick={() => void editor.actualizar()} disabled={editor.ocupado}>{t("Verificar guardado")}</Button></Aviso>}
 
       {editor.conflictos.length > 0 && (
@@ -114,7 +115,7 @@ export function FuncionesRolPage() {
             <div className="sticky top-0 z-10 flex items-center justify-between border-b border-border bg-card px-5 py-3 text-sm font-semibold text-heading"><span>{t("Función · {rol}", { rol: rolVisible(seleccionado) })}</span><span>{t("Acceso")}</span></div>
             {!funciones.length && <p className="p-8 text-center text-muted-foreground">{t("No hay funciones con estos filtros. Tu borrador se conserva.")}</p>}
             {modulos.map((modulo) => <div key={modulo}>
-              <h3 className="border-y border-border bg-muted/60 px-5 py-2.5 text-xs font-bold tracking-wide text-muted-foreground uppercase">{localize(modulo)}</h3>
+              <h3 className="border-y border-border bg-muted/60 px-5 py-2.5 text-xs font-bold tracking-wide text-muted-foreground uppercase">{moduloVisible(modulo)}</h3>
               {funciones.filter((f) => f.modulo === modulo).map((f) => {
                 const clave = claveFuncion(f.id, seleccionado)
                 const marcado = valorSeleccionado(config, editor.borrador, f, seleccionado)
@@ -123,7 +124,7 @@ export function FuncionesRolPage() {
                 return <div key={f.id} className={`flex items-center justify-between gap-4 border-b border-border/60 px-5 py-4 ${cambiado ? marcado ? 'bg-emerald-500/5' : 'bg-destructive/5' : 'hover:bg-muted/30'}`}>
                   <div className="min-w-0">
                     <p className="flex items-center gap-2 break-words font-medium text-heading">{!f.delegable && <LockKeyhole className="size-4 shrink-0 text-muted-foreground" />}{nombreVisible(f.id)}</p>
-                    {!f.delegable && f.motivoProteccion && <p className="mt-1 text-xs text-muted-foreground">{localize(f.motivoProteccion)}</p>}
+                    {!f.delegable && f.motivoProteccion && <p className="mt-1 text-xs text-muted-foreground">{motivoProteccionBase(f.id, f.motivoProteccion) ? t('La asignación inicial de esta función está protegida.') : f.motivoProteccion}</p>}
                     {f.dependencias.length > 0 && <p className="mt-1 text-xs text-muted-foreground">{t("Requiere: {funciones}.", { funciones: f.dependencias.map(nombreVisible).join(', ') })}</p>}
                     {cambiado ? <span className={`mt-1 inline-flex items-center gap-1 text-xs font-semibold ${marcado ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive'}`}>{marcado ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" />}{editor.borrador[clave] === null ? t("Volverá al valor inicial") : marcado ? t("Se concederá") : t("Se retirará")}</span>
                       : <span className="mt-1 block text-xs text-muted-foreground">{ajuste(config, f.id, seleccionado) === null ? t("Valor inicial") : t("Personalizado")}</span>}
@@ -157,7 +158,7 @@ export function FuncionesRolPage() {
       </section>
 
       <Dialog open={confirmacion !== null} onOpenChange={(open) => { if (!open && !editor.ocupado) setConfirmacion(null) }}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent showLanguageMenu className="sm:max-w-xl">
           <DialogHeader><DialogTitle>{confirmacion === 'guardar' ? t("Confirmar cambios de acceso") : confirmacion === 'restablecer' ? t("Valores iniciales de {rol}", { rol: rolVisible(seleccionado) }) : t("Descartar el borrador")}</DialogTitle>
             <DialogDescription>{confirmacion === 'guardar' ? t("Estos son los cambios que se guardarán. Revisa el rol y la función antes de confirmar.") : confirmacion === 'restablecer' ? t("Solo se prepararán los valores iniciales de este rol. No se guardarán automáticamente ni se cambiarán otros roles.") : t("Se perderán los cambios locales y el motivo. La configuración guardada permanecerá igual.")}</DialogDescription></DialogHeader>
           {confirmacion === 'guardar' && <><ul className="max-h-64 space-y-2 overflow-y-auto">{editor.cambios.map((c) => <li key={claveFuncion(c.funcion, c.rol)} className="rounded-lg border border-border p-3 text-sm"><strong>{rolVisible(c.rol)}</strong> · {nombreVisible(c.funcion)}<span className="mt-1 block text-muted-foreground">{valorTexto(c.permitido)}</span></li>)}</ul><p className="text-sm"><strong>{t("Motivo:")}</strong> {editor.motivo}</p></>}

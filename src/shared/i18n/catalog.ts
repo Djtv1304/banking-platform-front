@@ -1,3 +1,21 @@
+import { validatedDependencyMessages } from '@/shared/i18n/validated-dependency-messages'
+import { clientesEstadoLocalizationMessages } from '@/shared/i18n/clientes-estado-localization-messages'
+import { clientesRelacionesLocalizationMessages } from '@/shared/i18n/clientes-relaciones-localization-messages'
+import { clientesArchivosLocalizationMessages } from '@/shared/i18n/clientes-archivos-localization-messages'
+import { clientesCorreosLocalizationMessages } from '@/shared/i18n/clientes-correos-localization-messages'
+import { clientesDireccionesLocalizationMessages } from '@/shared/i18n/clientes-direcciones-localization-messages'
+import { clientesRiesgoLocalizationMessages } from '@/shared/i18n/clientes-riesgo-localization-messages'
+import { clientesConsultaLocalizationMessages } from '@/shared/i18n/clientes-consulta-localization-messages'
+import { aprobacionesLocalizationMessages } from '@/shared/i18n/aprobaciones-localization-messages'
+import { parametrosLocalizationMessages } from '@/shared/i18n/parametros-localization-messages'
+import { directoriosLocalizationMessages } from '@/shared/i18n/directorios-localization-messages'
+import { entidadLocalizationMessages } from '@/shared/i18n/entidad-localization-messages'
+import { agenciasLocalizationMessages } from '@/shared/i18n/agencias-localization-messages'
+import { usuariosLocalizationMessages } from '@/shared/i18n/usuarios-localization-messages'
+import { adminWaveMessages } from '@/shared/i18n/wave-admin-messages'
+import { catalogLocalizationMessages } from '@/shared/i18n/catalog-localization-messages'
+import { commonLocalizationMessages } from '@/shared/i18n/common-localization-messages'
+import { adminLocalizationMessages } from '@/shared/i18n/admin-localization-messages'
 import { navigation } from '@/shared/i18n/navigation-messages'
 import { interfaceMessages } from '@/shared/i18n/interface-messages'
 import { registrationMessages } from '@/shared/i18n/registration-messages'
@@ -9,13 +27,41 @@ import { securityMessages } from '@/shared/i18n/security-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
-  navigation, interfaceMessages, registrationMessages,
-  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages,
+  validatedDependencyMessages,
+  clientesEstadoLocalizationMessages,
+  clientesRelacionesLocalizationMessages,
+  clientesArchivosLocalizationMessages,
+  clientesCorreosLocalizationMessages,
+  clientesDireccionesLocalizationMessages,
+  clientesRiesgoLocalizationMessages,
+  clientesConsultaLocalizationMessages,
+  aprobacionesLocalizationMessages,
+  parametrosLocalizationMessages,
+  directoriosLocalizationMessages,
+  entidadLocalizationMessages,
+  agenciasLocalizationMessages,
+  usuariosLocalizationMessages,
+  adminWaveMessages, navigation, interfaceMessages, registrationMessages,
+  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages, adminLocalizationMessages, commonLocalizationMessages, catalogLocalizationMessages,
 ] as const
 
 export const english = {
-  ...navigation, ...interfaceMessages, ...registrationMessages,
-  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages,
+  ...validatedDependencyMessages,
+  ...clientesEstadoLocalizationMessages,
+  ...clientesRelacionesLocalizationMessages,
+  ...clientesArchivosLocalizationMessages,
+  ...clientesCorreosLocalizationMessages,
+  ...clientesDireccionesLocalizationMessages,
+  ...clientesRiesgoLocalizationMessages,
+  ...clientesConsultaLocalizationMessages,
+  ...aprobacionesLocalizationMessages,
+  ...parametrosLocalizationMessages,
+  ...directoriosLocalizationMessages,
+  ...entidadLocalizationMessages,
+  ...agenciasLocalizationMessages,
+  ...usuariosLocalizationMessages,
+  ...adminWaveMessages, ...navigation, ...interfaceMessages, ...registrationMessages,
+  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages, ...adminLocalizationMessages, ...commonLocalizationMessages, ...catalogLocalizationMessages,
 } as const
 
 export type Message = keyof typeof english

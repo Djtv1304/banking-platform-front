@@ -1,5 +1,7 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { formatCurrency } from '@/shared/i18n/formats'
 import { CUENTAS_ROLES, PERMISOS, hasAnyRole, useAuthStore, usePuedeFuncion, usePermisos } from '@/features/auth'
-import { etiquetaContable, presentacionSolicitudPlantilla } from '@/features/contabilidad/lib/etiquetas'
+import { presentacionSolicitudPlantilla } from '@/features/contabilidad/lib/etiquetas'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { consultarCorte, errorCorte, mensajeMatrizCorte } from '@/features/contabilidad/api/corte.api'
@@ -12,7 +14,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteEfectivo, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -29,6 +31,9 @@ export function DetalleAprobacionPage() {
 }
 
 function DetalleAprobacion({ id }: { id: number }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const translateKnown = useTranslateKnown()
   const permisos = usePermisos()
   const puedeConsultarPlantilla = usePuedeFuncion('contabilidad.plantillas.consultar', permisos.includes(PERMISOS.plantillasEditar))
   const detalle = useDetalleAprobacion(id)
@@ -48,15 +53,15 @@ function DetalleAprobacion({ id }: { id: number }) {
   })
   const resolver = useResolverAprobacion(id, detalle.data?.codigoTransaccion)
   const [accion, setAccion] = useState<Accion | null>(null)
-  const [mensaje, setMensaje] = useState('')
+  const [mensaje, setMensaje] = useState<string | { tipo: 'aplicado' | 'estado' | 'recuperacion' | 'rechazo'; estado?: import('@/features/aprobaciones/api/aprobaciones.contract').Solicitud['estado'] } | null>(null)
   const [verificar, setVerificar] = useState<'estado' | 'recuperacion' | null>(null)
   const form = useForm<{ comentario: string }>({ resolver: zodResolver(comentarioSchema(accion ?? 'aprobar', esCorte)), defaultValues: { comentario: '' } })
-  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">El número de solicitud no es válido.</Aviso>
-  if (detalle.isPending) return <Cargando texto="Cargando solicitud..." />
+  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t('El número de solicitud no es válido.')}</Aviso>
+  if (detalle.isPending) return <Cargando texto={t('Cargando solicitud...')} />
   const errorMatriz = [detalle.error, plan.error, resolver.error].some(error =>
     error && toApiError(error).code === 'ACCESO_EXCLUSIVO_MATRIZ')
-  if (errorMatriz) return <Aviso tono="error">{mensajeMatrizCorte}</Aviso>
-  if (detalle.isError) return <ErrorApi error={detalle.error} reintentar={() => void detalle.refetch()} />
+  if (errorMatriz) return <Aviso tono="error">{translateKnown(mensajeMatrizCorte)}</Aviso>
+  if (detalle.isError) return <ErrorApi error={detalle.error} mensaje={t('No se pudo consultar la solicitud.')} reintentar={() => void detalle.refetch()} />
   const s = detalle.data
   if (esCorte && contextoCorte.pendiente) return <Cargando texto="Verificando agencia operativa..." />
   if (esCorte && !contextoCorte.esMatriz) return <Aviso tono="error">{mensajeMatrizCorte}</Aviso>
@@ -82,21 +87,31 @@ function DetalleAprobacion({ id }: { id: number }) {
     ? 'Coteja la autoridad, la referencia, el beneficiario, la cuenta y el importe con la instrucción del expediente.'
     : 'Coteja la autenticidad y el alcance de la orden de levantamiento con el expediente.'
   const esLimite = esLimiteOperacion(s)
-  const presentacion = esPlantilla ? presentacionSolicitudPlantilla
-    : esCancelacionParametro ? presentacionCancelacionParametro
-      : esLimiteCaja ? presentacionLimiteEfectivo
-        : esReverso ? presentacionReverso
-          : levantamientoJudicial ? presentacionLevantamientoJudicial
-            : pagoJudicial ? presentacionPagoJudicial
-            : esLimite ? presentacionLimiteOperacion : undefined
+  const presentacionParametro = {
+    campo: (clave: string) => {
+      const etiquetas = { cancelado: 'Valor programado', anterior: 'Valor anterior', estado: 'Estado', vigenciaHasta: 'Fin de vigencia', limiteEfectivoCaja: 'Límite máximo de efectivo' } as const
+      return Object.hasOwn(etiquetas, clave) ? t(etiquetas[clave as keyof typeof etiquetas]) : presentacionCancelacionParametro.campo(clave)
+    },
+    valor: (clave: string, valor: string) => {
+      if (clave === 'estado' && valor === 'A') return t('Activo')
+      if (clave === 'estado' && valor === 'C') return t('Cancelado')
+      if (esLimiteCaja && clave === 'limiteEfectivoCaja' && /^\d+(\.\d+)?$/.test(valor)) return formatCurrency(language, Number(valor), 'USD')
+      return undefined
+    },
+  }
+  const presentacion = esPlantilla ? {
+    campo: (clave: string) => presentacionSolicitudPlantilla.campo(clave, language),
+    valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
+  }
+    : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = esCorte ? 'Corte y reclasificación contable'
-    : esCancelacionParametro ? 'Cancelación de un valor programado'
+    : esCancelacionParametro ? t('Cancelación de un valor programado')
     : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
       : levantamientoJudicial ? 'Levantamiento de retención judicial'
       : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo)
       : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
-        : esLimiteCaja ? `Cambio de límite de efectivo${typeof s.antes.codigoCaja === 'string' ? ` · Caja ${s.antes.codigoCaja}` : ''}`
-      : `${esPlantilla ? etiquetaContable(s.tipoObjetivo) : s.tipoObjetivo}: ${s.idObjetivo}`
+        : esLimiteCaja ? (typeof s.antes.codigoCaja === 'string' ? t('Cambio de límite de efectivo · Caja {codigo}', { codigo: s.antes.codigoCaja }) : t('Cambio de límite de efectivo'))
+          : `${etiquetaObjetivo(s.tipoObjetivo, t)}: ${s.idObjetivo}`
   const esTarjeta = s.codigoTransaccion === 'TAR-SOLICITAR' && s.tipoObjetivo === 'Tarjeta' && /^[1-9]\d*$/.test(s.idObjetivo)
   const permitido = accion === 'aprobar' ? puedeAprobar : accion === 'rechazar' ? puedeRechazar : accion === 'revocar' ? puedeRevocar : puedeCancelar
   const bloqueado = Boolean(verificar) || s.estado !== (accion === 'revocar' ? 'Aprobada' : 'Pendiente')
@@ -105,7 +120,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!resultado.isError && resultado.data &&
       (verificar !== 'recuperacion' || resultado.data.estado !== 'Pendiente')) {
       setVerificar(null)
-      if (verificar === 'recuperacion') setMensaje('')
+      if (verificar === 'recuperacion') setMensaje(null)
     }
   }
   function abrir(nueva: Accion) { resolver.reset(); form.reset(); setAccion(nueva) }
@@ -113,19 +128,19 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!accion || !permitido || bloqueado || resolver.isPending) return
     try {
       const resultado = await resolver.mutateAsync({ accion, comentario, hashPlan: esCorte && accion === 'aprobar' ? manifiesto?.hashPlan : undefined })
-      setMensaje(esCorte ? '' : resultado.estado === 'Ejecutada' ? 'Se aplicó el cambio.' : `La solicitud quedó ${resultado.estado.toLowerCase()}.`)
+      setMensaje(esCorte ? null : resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)
       if (code === 'APROBACION_PENDIENTE_RECUPERACION') {
         setVerificar('recuperacion')
-        setMensaje('La aprobaci\u00f3n est\u00e1 en recuperaci\u00f3n. Consulta el estado de esta misma solicitud.')
+        setMensaje({ tipo: 'recuperacion' })
         setAccion(null)
       } else if (accion === 'revocar' && status === 409) {
         setMensaje(toApiError(error).message)
         setAccion(null)
       } else if (code === 'RECHAZO_PENDIENTE_RECUPERACION') {
-        setMensaje('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.')
+        setMensaje({ tipo: 'rechazo' })
         setAccion(null)
       } else if (status === null || status >= 500 || code === 'RESPUESTA_APROBACION_INVALIDA') {
         setVerificar('estado')
@@ -133,42 +148,46 @@ function DetalleAprobacion({ id }: { id: number }) {
     }
   })
   return <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
-    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to="/aprobaciones"><ArrowLeft aria-hidden /> Volver a aprobaciones</Link></Button>
-    <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">Solicitud #{s.idSolicitud}</h1><Badge variant="outline">{s.estado}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? `Agencia ${s.idAgencia}` : 'Alcance institucional'}</p><p className="mt-1 text-sm">Solicitante: {responsable(s.solicitante)}</p>{s.resolutor && <p className="text-sm">Responsable de la decisión: {responsable(s.resolutor)}</p>}</header>
+    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to="/aprobaciones"><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link></Button>
+    <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}</header>
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
-      <div className="min-w-0"><dt className="text-sm text-muted-foreground">Parámetro</dt><dd className="break-words font-medium">{s.idObjetivo}</dd></div>
-      <div className="min-w-0"><dt className="text-sm text-muted-foreground">Valor programado</dt><dd className="break-words font-medium">{valorCancelacion.valor}</dd></div>
-      {valorCancelacion.fecha && <div><dt className="text-sm text-muted-foreground">Programado desde</dt><dd><time dateTime={valorCancelacion.fecha}>{valorCancelacion.fecha}</time></dd></div>}
+      <div className="min-w-0"><dt className="text-sm text-muted-foreground">{t("Parámetro")}</dt><dd className="break-words font-medium">{s.idObjetivo}</dd></div>
+      <div className="min-w-0"><dt className="text-sm text-muted-foreground">{t("Valor programado")}</dt><dd className="break-words font-medium">{valorCancelacion.valor}</dd></div>
+      {valorCancelacion.fecha && <div><dt className="text-sm text-muted-foreground">{t("Programado desde")}</dt><dd><time dateTime={valorCancelacion.fecha}>{valorCancelacion.fecha}</time></dd></div>}
     </dl>}
     {s.codigoTransaccion === 'SEG-USUARIO-ROLES' && /^[1-9]\d*$/.test(s.idObjetivo) &&
-      <Button asChild variant="outline"><Link to={'/usuarios/' + s.idObjetivo}>Consultar ficha del usuario</Link></Button>}
+      <Button asChild variant="outline"><Link to={'/usuarios/' + s.idObjetivo}>{t("Consultar ficha del usuario")}</Link></Button>}
     {esPlantilla && puedeConsultarPlantilla && /^[1-9]\d*$/.test(s.idObjetivo) &&
-      <Button asChild variant="outline"><Link to={'/contabilidad/plantillas?version=' + s.idObjetivo}>Consultar movimientos de la versión</Link></Button>}
-    {esTarjeta && <Button asChild variant="outline"><Link to={`/tarjetas/${s.idObjetivo}`}>Consultar tarjeta {s.idObjetivo}</Link></Button>}
+      <Button asChild variant="outline"><Link to={'/contabilidad/plantillas?version=' + s.idObjetivo}>{t('Consultar movimientos de la versión')}</Link></Button>}
+    {esTarjeta && <Button asChild variant="outline"><Link to={`/tarjetas/${s.idObjetivo}`}>{t('Consultar tarjeta {id}', { id: s.idObjetivo })}</Link></Button>}
     {cuentaJudicial && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.consultar) &&
       <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial}>Consultar cuenta de origen</Link></Button>}
     {pagoJudicial && cuentaJudicial && s.estado === 'Ejecutada' && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.movimientos) &&
       <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial + '/movimientos?tipo=Ejecucion_Retencion'}>Consultar movimientos y comprobantes</Link></Button>}
     {puedeAprobar && (pagoJudicial || levantamientoJudicial) && <Aviso>{revisarOrden}</Aviso>}
-    {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{mensaje}</Aviso>}
-    {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{estadosCorte[s.estado]}</Aviso>}
-    {!esCorte && s.estado === 'Aprobada' && <Aviso>El cambio está pendiente de aplicación.</Aviso>}
+    {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
+    {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{translateKnown(estadosCorte[s.estado])}</Aviso>}
+    {!esCorte && s.estado === 'Aprobada' && <Aviso>{t('El cambio está pendiente de aplicación.')}</Aviso>}
     {s.codigoError && <Aviso tono="error">{esCorte && s.codigoError === 'CORTE_REVOCADO'
       ? 'El corte fue revocado (CORTE_REVOCADO).'
-      : esCorte ? 'Código de la solicitud: ' + s.codigoError : 'No se pudo completar la solicitud (' + s.codigoError + ').'}</Aviso>}
+      : esCorte ? 'Código de la solicitud: ' + s.codigoError : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
     {esCorte && puedeRevisarCorte && <>
       {plan.isPending && <Cargando texto="Cargando manifiesto del corte..." />}
       {plan.isError && <Aviso tono="error">{errorCorte(plan.error, false)} <Button variant="outline" onClick={() => void plan.refetch()}>Reintentar consulta</Button></Aviso>}
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeRevisarCorte) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label="Cambio propuesto"><h2 className="text-lg font-semibold">Cambios solicitados</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
-    <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>Aprobar</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>Rechazar</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>Cancelar solicitud</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>Revocar corte</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Actualizar estado</Button></div>
-    <section className="space-y-4"><h2 className="text-lg font-semibold">Historial</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: e.estadoNuevo, fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : 'Sistema', comentario: e.comentario }))} /></section>
-    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? etiquetas[accion] : 'Resolver solicitud'}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : pagoJudicial || levantamientoJudicial ? revisarOrden : 'Revisa los cambios antes de aprobar.') : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'rechazar' ? (esTarjeta ? 'Indica el motivo. Se anulará la solicitud de tarjeta.' : 'Indica el motivo del rechazo.') : 'El cambio solicitado quedará sin efecto.'}</DialogDescription></DialogHeader>
-      <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">Comentario{accion && comentarioObligatorio(accion, esCorte) ? ' obligatorio' : ' opcional'}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{form.formState.errors.comentario.message}</p>}</div>
-        {resolver.isError && <ErrorApi error={resolver.error} />}
-        {verificar && <Button type="button" variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>Consultar estado de la solicitud</Button>}<DialogFooter><Button type="button" variant="outline" disabled={resolver.isPending} onClick={() => setAccion(null)}>Volver</Button><Button type="submit" disabled={resolver.isPending || bloqueado || !permitido}>{resolver.isPending ? 'Procesando...' : accion ? etiquetas[accion] : 'Confirmar'}</Button></DialogFooter></form>
+    {(!esCorte || !puedeRevisarCorte) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
+    <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
+    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent showLanguageMenu><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
+      <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">{accion && comentarioObligatorio(accion, esCorte) ? t('Comentario obligatorio') : t('Comentario opcional')}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{translateKnown(form.formState.errors.comentario.message ?? '')}</p>}</div>
+        {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
+          ? t('Consulta la solicitud para confirmar el resultado.')
+          : toApiError(resolver.error).code === 'SOLICITUD_DESACTUALIZADA'
+            ? t('El objetivo cambió desde que se creó la solicitud.')
+            : t('No se pudo completar la acción.')} />}
+        {verificar && <Button type="button" variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Consultar estado de la solicitud')}</Button>}<DialogFooter><Button type="button" variant="outline" disabled={resolver.isPending} onClick={() => setAccion(null)}>{t('Volver')}</Button><Button type="submit" disabled={resolver.isPending || bloqueado || !permitido}>{resolver.isPending ? t('Procesando...') : accion ? translateKnown(etiquetas[accion]) : t('Confirmar')}</Button></DialogFooter></form>
     </DialogContent></Dialog>
   </section>
 }

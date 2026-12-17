@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { Button } from "@/shared/ui/button"
 import { XIcon } from "lucide-react"
 import { useLanguage, useTranslate } from "@/shared/i18n/use-translate"
+import { LanguageMenu } from "@/shared/ui/language-menu"
 
 function Dialog({
   ...props
@@ -50,9 +51,12 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  showLanguageMenu = false,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
+  /** Opt in only after the dialog itself supports both languages. */
+  showLanguageMenu?: boolean
 }) {
   const language = useLanguage()
   const t = useTranslate()
@@ -68,6 +72,7 @@ function DialogContent({
         )}
         {...props}
       >
+        {showLanguageMenu && <div className="flex justify-end pr-9"><LanguageMenu /></div>}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>

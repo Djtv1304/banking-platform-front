@@ -176,6 +176,10 @@ export function mensajeErrorAgencia(error: ApiError) {
   return MENSAJES[error.code] ?? error.message
 }
 
+export function mensajeErrorAgenciaLocalizado(error: ApiError, traducir: (s: string) => string) {
+  return error.status === 403 || Object.hasOwn(MENSAJES, error.code) ? traducir(mensajeErrorAgencia(error)) : error.message
+}
+
 /** Campo del formulario al que apunta un error del backend, para mostrarlo junto a él */
 const CAMPO_DEL_ERROR: Record<string, CampoAgencia> = {
   CODIGO_DUPLICADO: 'codigo',

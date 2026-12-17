@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Building2, CircleAlert, LoaderCircle, Pencil, Plus } from 'lucide-react'
 
 import { hasAnyRole, usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import type { Message } from '@/shared/i18n/catalog'
 import { Button } from '@/shared/ui'
 import {
   accesoEntidad,
@@ -21,6 +23,8 @@ import { useCrearEntidad } from '@/features/organizacion/hooks/useCrearEntidad'
 import { datosCrearEntidad, fechaEntidad, type EntidadForm as Valores } from '@/features/organizacion/lib/entidad-form'
 
 export function DatosCooperativaPage() {
+  const t = useTranslate()
+  const language = useLanguage()
   const roles = useAuthStore((store) => store.user?.roles)
   const anterior = accesoEntidad(roles ?? [], usePermisos())
   const acceso = { consulta: usePuedeFuncion('entidad.consultar', anterior.consulta), edicion: usePuedeFuncion('entidad.editar', anterior.edicion) }
@@ -29,7 +33,7 @@ export function DatosCooperativaPage() {
   const [baseEdicion, setBaseEdicion] = useState<Entidad | null>(null)
   const editando = baseEdicion !== null
   const [creando, setCreando] = useState(false)
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useState<Message | null>(null)
   const consulta = useEntidad(acceso.consulta, editando || creando)
   const edicion = useActualizarEntidad()
   const alta = useCrearEntidad()
@@ -60,14 +64,14 @@ export function DatosCooperativaPage() {
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">
-            Datos de la cooperativa
+            {t('Datos de la cooperativa')}
           </h1>
           <p className="mt-2 text-base text-muted-foreground">
-            Consulta la información institucional y mantén actualizados sus datos.
+            {t('Consulta la información institucional y mantén actualizados sus datos.')}
           </p>
         </div>
         {acceso.consulta && hasAnyRole(roles ?? [], PARAMETROS_ROLES) && (
-          <Button asChild variant="outline"><Link to="/parametros">Parámetros</Link></Button>
+          <Button asChild variant="outline"><Link to="/parametros">{t('Parámetros')}</Link></Button>
         )}
         {acceso.edicion && consulta.isSuccess && consulta.data && !editando && !creando && (
           <Button
@@ -75,25 +79,25 @@ export function DatosCooperativaPage() {
             onClick={() => {
               void cache.cancelQueries({ queryKey: ENTIDAD_KEY })
               edicion.reset()
-              setAviso('')
+              setAviso(null)
               setBaseEdicion(consulta.data!)
             }}
           >
             <Pencil />
-            Editar datos
+            {t('Editar datos')}
           </Button>
         )}
       </header>
 
       {!acceso.consulta ? (
         <p role="alert" className="rounded-2xl border border-border bg-card p-6">
-          No tienes permiso para consultar los datos de la cooperativa.
+          {t('No tienes permiso para consultar los datos de la cooperativa.')}
         </p>
       ) : creando && puedeCrear ? (
         <section className="rounded-2xl border border-border bg-card p-5 sm:p-8">
-          <h2 className="mb-2 text-xl font-semibold text-heading">Crear cooperativa</h2>
+          <h2 className="mb-2 text-xl font-semibold text-heading">{t('Crear cooperativa')}</h2>
           <p className="mb-6 text-sm text-muted-foreground">
-            Registra la información institucional. Este paso se realiza una sola vez.
+            {t('Registra la información institucional. Este paso se realiza una sola vez.')}
           </p>
           <EntidadForm
             modo="creacion"
@@ -109,7 +113,7 @@ export function DatosCooperativaPage() {
           className="flex items-center gap-2 rounded-2xl border border-border bg-card p-6 text-muted-foreground"
         >
           <LoaderCircle className="size-5 animate-spin" />
-          Cargando datos de la cooperativa…
+          {t('Cargando datos de la cooperativa…')}
         </p>
       ) : !editando && consulta.isError ? (
         <section
@@ -118,41 +122,41 @@ export function DatosCooperativaPage() {
         >
           <Building2 className="size-8 text-muted-foreground" />
           <h2 className="text-xl font-semibold text-heading">
-            {sinEntidad ? 'Configura tu cooperativa' : 'No pudimos cargar los datos'}
+            {sinEntidad ? t('Configura tu cooperativa') : t('No pudimos cargar los datos')}
           </h2>
           <p className="text-sm text-muted-foreground">
             {sinEntidad
               ? (puedeCrear
-                ? 'Todavía no se ha registrado la información institucional. Crea la cooperativa para consultar y actualizar sus datos.'
-                : 'Todavía no se ha registrado la cooperativa. Solicita a un administrador que complete la configuración inicial.')
-              : mensajeErrorEntidad(consulta.error)}
+                ? t('Todavía no se ha registrado la información institucional. Crea la cooperativa para consultar y actualizar sus datos.')
+                : t('Todavía no se ha registrado la cooperativa. Solicita a un administrador que complete la configuración inicial.'))
+              : mensajeErrorEntidad(consulta.error, false, language)}
           </p>
           {sinEntidad ? puedeCrear && (
             <Button
               className="min-h-11 rounded-xl"
-              onClick={() => { alta.reset(); setAviso(''); setCreando(true) }}
+              onClick={() => { alta.reset(); setAviso(null); setCreando(true) }}
             >
-              <Plus />Crear cooperativa
+              <Plus />{t('Crear cooperativa')}
             </Button>
           ) : <Button
             variant="outline"
             disabled={consulta.isFetching}
             onClick={() => void consulta.refetch()}
           >
-            Reintentar
+            {t('Reintentar')}
           </Button>}
         </section>
       ) : consulta.data && (
         <>
           {aviso && (
             <p role="status" className="rounded-xl border border-border bg-muted p-4 text-sm text-heading">
-              {aviso}
+              {t(aviso)}
             </p>
           )}
           {editando && acceso.edicion ? (
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-8">
               <h2 className="mb-5 text-xl font-semibold text-heading">
-                Editar información institucional
+                {t('Editar información institucional')}
               </h2>
               <EntidadForm
                 entidad={baseEdicion ?? consulta.data}
@@ -189,17 +193,20 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
 }
 
 function Dato({ label, valor }: { label: string; valor?: string | number | null }) {
+  const t = useTranslate()
   return (
     <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="mt-1 break-words text-base font-medium text-heading">
-        {valor === null || valor === undefined || valor === '' ? 'Sin especificar' : valor}
+        {valor === null || valor === undefined || valor === '' ? t('Sin especificar') : valor}
       </dd>
     </div>
   )
 }
 
 function FichaEntidad({ entidad: e }: { entidad: Entidad }) {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <>
       <EncabezadoEntidad entidad={e} />
@@ -209,37 +216,37 @@ function FichaEntidad({ entidad: e }: { entidad: Entidad }) {
           className="flex items-center gap-2 rounded-xl border border-border bg-muted p-4 text-sm"
         >
           <CircleAlert className="size-5 shrink-0" />
-          La cooperativa figura como inactiva en el registro institucional.
+          {t('La cooperativa figura como inactiva en el registro institucional.')}
         </p>
       )}
-      <Bloque titulo="Identificación institucional">
+      <Bloque titulo={t('Identificación institucional')}>
         <Dato label="RUC" valor={e.ruc} />
-        <Dato label="Razón social" valor={e.razonSocial} />
-        <Dato label="Nombre comercial" valor={e.nombreComercial} />
-        <Dato label="Tipo de organización" valor={e.tipoOrganizacion} />
+        <Dato label={t('Razón social')} valor={e.razonSocial} />
+        <Dato label={t('Nombre comercial')} valor={e.nombreComercial} />
+        <Dato label={t('Tipo de organización')} valor={e.tipoOrganizacion} />
       </Bloque>
-      <Bloque titulo="Información institucional">
-        <Dato label="Segmento" valor={e.segmento} />
-        <Dato label="Número de resolución SEPS" valor={e.numeroResolucionSeps} />
-        <Dato label="Fecha de constitución" valor={fechaEntidad(e.fechaConstitucion)} />
+      <Bloque titulo={t('Información institucional')}>
+        <Dato label={t('Segmento')} valor={e.segmento} />
+        <Dato label={t('Número de resolución SEPS')} valor={e.numeroResolucionSeps} />
+        <Dato label={t('Fecha de constitución')} valor={fechaEntidad(e.fechaConstitucion, language)} />
       </Bloque>
-      <Bloque titulo="Representación legal">
-        <Dato label="Representante legal" valor={e.representanteLegal} />
-        <Dato label="Identificación del representante" valor={e.identificacionRepresentante} />
+      <Bloque titulo={t('Representación legal')}>
+        <Dato label={t('Representante legal')} valor={e.representanteLegal} />
+        <Dato label={t('Identificación del representante')} valor={e.identificacionRepresentante} />
       </Bloque>
-      <Bloque titulo="Contacto">
-        <Dato label="Teléfono" valor={e.telefono} />
-        <Dato label="Correo electrónico" valor={e.email} />
-        <Dato label="Sitio web" valor={e.sitioWeb} />
+      <Bloque titulo={t('Contacto')}>
+        <Dato label={t('Teléfono')} valor={e.telefono} />
+        <Dato label={t('Correo electrónico')} valor={e.email} />
+        <Dato label={t('Sitio web')} valor={e.sitioWeb} />
       </Bloque>
       <section
-        aria-label="Información del registro"
+        aria-label={t('Información del registro')}
         className="rounded-2xl border border-border bg-card p-5 sm:p-6"
       >
-        <h2 className="mb-5 text-lg font-semibold text-heading">Información del registro</h2>
+        <h2 className="mb-5 text-lg font-semibold text-heading">{t('Información del registro')}</h2>
         <dl className="grid gap-5 sm:grid-cols-2">
-          <Dato label="Fecha de registro" valor={fechaEntidad(e.fechaRegistro)} />
-          <Dato label="Último modificador" valor={`Usuario interno #${e.modificadoPor}`} />
+          <Dato label={t('Fecha de registro')} valor={fechaEntidad(e.fechaRegistro, language)} />
+          <Dato label={t('Último modificador')} valor={t('Usuario interno #{id}', { id: e.modificadoPor })} />
         </dl>
       </section>
     </>

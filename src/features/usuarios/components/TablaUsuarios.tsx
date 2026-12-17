@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
 
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
 import { formatRol } from '@/features/auth'
@@ -8,6 +9,7 @@ import { useAgencias } from '@/features/catalogos'
 import type { CampoOrden, UsuarioResumen } from '@/features/usuarios/api/usuarios.contract'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import type { Orden } from '@/features/usuarios/lib/filtros'
+import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { formatearFecha } from '@/features/usuarios/lib/formato'
 
 const COLUMNAS: { label: string; campo?: CampoOrden }[] = [
@@ -31,6 +33,9 @@ interface TablaUsuariosProps {
 }
 
 export function TablaUsuarios({ usuarios, orden, ocupado, onOrdenar }: TablaUsuariosProps) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
+  const language = useLanguage()
   const { data: agencias } = useAgencias()
   const nombreAgencia = (idAgencia: string) => {
     const agencia = agencias.find((item) => item.idAgencia === idAgencia)
@@ -40,7 +45,7 @@ export function TablaUsuarios({ usuarios, orden, ocupado, onOrdenar }: TablaUsua
   return (
     <div className="overflow-x-auto">
       <table className={cn('w-full min-w-[960px] text-left text-sm transition-opacity', ocupado && 'opacity-60')}>
-        <caption className="sr-only">Usuarios internos. Las columnas con flecha se pueden ordenar.</caption>
+        <caption className="sr-only">{t('Usuarios internos. Las columnas con flecha se pueden ordenar.')}</caption>
         <thead className="border-b border-border text-muted-foreground">
           <tr>
             {COLUMNAS.map(({ label, campo }) => {
@@ -63,11 +68,11 @@ export function TablaUsuarios({ usuarios, orden, ocupado, onOrdenar }: TablaUsua
                         activa && 'text-heading',
                       )}
                     >
-                      {label}
+                      {tKnown(label)}
                       <Icono aria-hidden className={cn('size-3.5', !activa && 'opacity-50')} />
                     </button>
                   ) : (
-                    label
+                    tKnown(label)
                   )}
                 </th>
               )
@@ -96,25 +101,25 @@ export function TablaUsuarios({ usuarios, orden, ocupado, onOrdenar }: TablaUsua
                 {usuario.roles?.length || usuario.rol ? (
                   <div className="flex flex-wrap gap-1">
                     {(usuario.roles?.length ? usuario.roles : usuario.rol ? [usuario.rol] : []).map(rol => (
-                      <Badge key={rol} className="h-6 bg-info/30 px-2.5 text-foreground">{formatRol(rol)}</Badge>
+                      <Badge key={rol} className="h-6 bg-info/30 px-2.5 text-foreground">{ROLES_USUARIO.some(r => r === rol) ? tKnown(formatRol(rol)) : rol}</Badge>
                     ))}
                   </div>
                 ) : (
-                  <span className="text-muted-foreground">Sin rol</span>
+                  <span className="text-muted-foreground">{t('Sin rol')}</span>
                 )}
               </td>
               <td className="px-3 py-3 whitespace-nowrap text-heading">
-                {usuario.idAgencia ? nombreAgencia(usuario.idAgencia) : <span className="text-muted-foreground">Sin agencia</span>}
+                {usuario.idAgencia ? nombreAgencia(usuario.idAgencia) : <span className="text-muted-foreground">{t('Sin agencia')}</span>}
               </td>
               <td className="px-3 py-3">
                 <div className="flex flex-col items-start gap-1">
                   <EstadoUsuarioBadge estado={usuario.estado} />
                   {!usuario.vinculado && (
-                    <span className="text-xs whitespace-nowrap text-muted-foreground">Aún no ingresa</span>
+                    <span className="text-xs whitespace-nowrap text-muted-foreground">{t('Aún no ingresa')}</span>
                   )}
                 </div>
               </td>
-              <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{formatearFecha(usuario.fechaCreacion)}</td>
+              <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{formatearFecha(usuario.fechaCreacion, language)}</td>
             </tr>
           ))}
         </tbody>

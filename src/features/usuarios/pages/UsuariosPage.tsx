@@ -1,7 +1,9 @@
+import { toApiError } from '@/shared/api'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { CircleCheck, UserPlus, X } from 'lucide-react'
 
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Paginacion } from '@/shared/ui'
 import { useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { mensajeErrorListado, type ResultadoAltaUsuario } from '@/features/usuarios/api/usuarios.api'
@@ -17,7 +19,6 @@ import {
   filtrosActivos,
   filtrosDesdeRol,
   ORDEN_INICIAL,
-  resumenPaginacion,
   siguienteOrden,
   totalPaginas,
   type FiltrosUsuarios as Filtros,
@@ -28,6 +29,12 @@ import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCs
 
 /** AUT-05 y AUT-06 · Usuarios internos: búsqueda, filtros, orden, paginación y alta con invitación */
 export function UsuariosPage() {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
+  const errorListado = (error: unknown) => {
+    const normalizado = toApiError(error)
+    return [403, 429, 503].includes(normalizado.status ?? 0) ? tKnown(mensajeErrorListado(normalizado)) : normalizado.message
+  }
   const roles = useAuthStore((state) => state.user?.roles)
   const anterior = accesoUsuarios(roles ?? [], usePermisos())
   const acceso = { consulta: usePuedeFuncion('usuarios.consultar', anterior.consulta), creacion: usePuedeFuncion('usuarios.administrar', anterior.creacion) }
@@ -62,20 +69,20 @@ export function UsuariosPage() {
   if (!acceso.consulta) {
     return (
       <div className="mx-auto w-full max-w-6xl">
-        <Aviso tono="error">No tienes permiso para gestionar usuarios. Se requiere el rol ADMIN.</Aviso>
+        <Aviso tono="error">{t('No tienes permiso para gestionar usuarios. Se requiere el rol ADMIN.')}</Aviso>
       </div>
     )
   }
 
   const resultado = (() => {
-    if (usuarios.isError && !usuarios.data) return <Aviso tono="error">{mensajeErrorListado(usuarios.error)}</Aviso>
-    if (usuarios.isPending) return <Cargando texto="Cargando usuarios…" />
+    if (usuarios.isError && !usuarios.data) return <Aviso tono="error">{errorListado(usuarios.error)}</Aviso>
+    if (usuarios.isPending) return <Cargando texto={t('Cargando usuarios…')} />
     if (usuarios.data.items.length === 0) {
       return (
         <Aviso>
-          {aplicados
+          {t(aplicados
             ? 'Ningún usuario coincide con la búsqueda o los filtros. Prueba con otros valores o usa «Limpiar».'
-            : 'Todavía no hay usuarios internos registrados.'}
+            : 'Todavía no hay usuarios internos registrados.')}
         </Aviso>
       )
     }
@@ -83,11 +90,11 @@ export function UsuariosPage() {
     const { items, total, pageSize } = usuarios.data
     return (
       <div className="flex flex-col gap-4">
-        {usuarios.isError && <Aviso tono="error">{mensajeErrorListado(usuarios.error)}</Aviso>}
-        <div className="self-end"><ExportarCsvButton ruta={USUARIOS_ENDPOINTS.listar} metodo="POST" parametros={filtrosUsuariosEnCuerpo(armarParametros(filtros, orden, page))} archivo="usuarios.csv" etiqueta="Exportar página CSV" /></div>
+        {usuarios.isError && <Aviso tono="error">{errorListado(usuarios.error)}</Aviso>}
+        <div className="self-end"><ExportarCsvButton ruta={USUARIOS_ENDPOINTS.listar} metodo="POST" parametros={filtrosUsuariosEnCuerpo(armarParametros(filtros, orden, page))} archivo="usuarios.csv" etiqueta={t('Exportar página CSV')} /></div>
         <TablaUsuarios usuarios={items} orden={orden} ocupado={usuarios.isFetching} onOrdenar={ordenar} />
         <Paginacion
-          resumen={resumenPaginacion(page, total, pageSize)}
+          resumen={t(total === 1 ? 'Página {pagina} de {paginas} · {total} usuario' : 'Página {pagina} de {paginas} · {total} usuarios', { pagina: page, paginas: totalPaginas(total, pageSize), total })}
           page={page}
           totalPaginas={totalPaginas(total, pageSize)}
           ocupado={usuarios.isFetching}
@@ -102,23 +109,23 @@ export function UsuariosPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">
-            Usuarios del sistema
+            {t('Usuarios del sistema')}
           </h1>
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-            Crea los usuarios del personal y asígnales el rol y la agencia con los que operarán.
+            {t('Crea los usuarios del personal y asígnales el rol y la agencia con los que operarán.')}
           </p>
         </div>
         {acceso.creacion && (
           <Button onClick={() => setCreando(true)} className="h-[52px] rounded-xl px-6 text-base font-semibold">
             <UserPlus />
-            Nuevo usuario
+            {t('Nuevo usuario')}
           </Button>
         )}
       </header>
 
       {alta?.tipo === 'solicitud' && (
         <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
-          Solicitud {alta.solicitud.idSolicitud} pendiente de aprobación. La invitación se enviará cuando se apruebe.
+          {t('Solicitud {id} pendiente de aprobación. La invitación se enviará cuando se apruebe.', { id: alta.solicitud.idSolicitud })}
         </div>
       )}
       {creado && (
@@ -128,18 +135,17 @@ export function UsuariosPage() {
         >
           <CircleCheck className="mt-0.5 size-5 shrink-0 text-link" />
           <p className="flex-1">
-            <span className="font-semibold text-heading">{nombreCompleto(creado)}</span> ya tiene usuario{' '}
-            <span className="font-semibold text-heading">{creado.username}</span>. Enviamos la invitación a{' '}
-            <span className="font-semibold text-heading">{creado.email}</span>; podrá ingresar cuando la acepte y defina su
-            contraseña.{' '}
+            <span className="font-semibold text-heading">{nombreCompleto(creado)}</span>{' '}{t('ya tiene usuario')}{' '}
+            <span className="font-semibold text-heading">{creado.username}</span>. {t('Enviamos la invitación a')}{' '}
+            <span className="font-semibold text-heading">{creado.email}</span>; {t('podrá ingresar cuando la acepte y defina su contraseña.')}{' '}
             <Link to={`/usuarios/${creado.idUsuario}`} className="font-semibold text-link underline-offset-4 hover:underline">
-              Ver su ficha
+              {t('Ver su ficha')}
             </Link>
           </p>
           <button
             type="button"
             onClick={() => setAlta(null)}
-            aria-label="Cerrar aviso"
+            aria-label={t('Cerrar aviso')}
             className="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-4" />
@@ -151,7 +157,7 @@ export function UsuariosPage() {
         <FiltrosUsuarios buscando={usuarios.isFetching} aplicados={aplicados} onBuscar={buscar} iniciales={filtros} />
       </section>
 
-      <section aria-label="Usuarios" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+      <section aria-label={t('Usuarios')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
         {resultado}
       </section>
 

@@ -2,6 +2,8 @@ import type { ComponentProps, ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/shared/api'
+import type { Language } from '@/shared/i18n/language-store'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import * as api from '@/features/clientes/api/correos'
 import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
 
@@ -77,11 +79,15 @@ const correos = [
 ]
 const clienteBase = { idCliente: 42, email: 'principal@ejemplo.com', emailVerificado: false, estado: 'Activo' }
 
-function render(cliente = clienteBase, puedeGestionar = true) {
+function render(cliente = clienteBase, puedeGestionar = true, idioma: Language = 'es') {
   h.indice = 0
   h.botones.clear()
   h.inputs.clear()
-  return renderToStaticMarkup(<CorreosCliente cliente={cliente} puedeGestionar={puedeGestionar} />)
+  return renderToStaticMarkup(
+    <TranslationScope.Provider value={idioma}>
+      <CorreosCliente cliente={cliente} puedeGestionar={puedeGestionar} />
+    </TranslationScope.Provider>,
+  )
 }
 const clic = (nombre: string) => {
   const manejador = h.botones.get(nombre)
@@ -210,10 +216,37 @@ describe('E5-04 CorreosCliente', () => {
     expect(api.verificarCorreoSecundario).toHaveBeenCalledWith(42, 5)
   })
 
+  it('alterna el idioma de confirmación, validación y aviso sin perder el borrador ni el correo elegido', () => {
+    render()
+    escribir('correo-nuevo-42', 'correo incompleto')
+    escribir('etiqueta-nueva-42', 'Etiqueta propia ñ')
+    render()
+    clic('Agregar correo')
+    clic('Marcar como verificado el correo trabajo@ejemplo.com')
+    expect(render()).toContain('El sistema no envía correos.')
+    const ingles = render(clienteBase, true, 'en')
+    expect(ingles).toContain('The system does not send emails.')
+    expect(ingles).toContain('Review the information: the email must have a valid format')
+    expect(ingles).toContain('value="correo incompleto"')
+    expect(ingles).toContain('value="Etiqueta propia ñ"')
+    expect(ingles).toContain('>Trabajo<')
+    expect(ingles).toContain('aria-label="Remove email casa@ejemplo.com"')
+    expect(mutacion('agregar').mutate).not.toHaveBeenCalled()
+    expect(mutacion('verificar').mutate).not.toHaveBeenCalled()
+
+    clic('Confirm verification')
+    expect(mutacion('verificar').mutate).toHaveBeenCalledWith(5, expect.anything())
+    render()
+    exito('verificar')
+    expect(render()).toContain('Correo secundario marcado como verificado por el personal.')
+    expect(render(clienteBase, true, 'en')).toContain('Secondary email marked as verified by staff.')
+  })
+
   it('muestra el error de una acción, como el límite de correos', () => {
     render()
     mutacion('quitar').error = new ApiError('El cliente alcanzó el máximo de correos secundarios.', 422, 'LIMITE_EMAILS_SECUNDARIOS')
     expect(render()).toContain('El cliente alcanzó el máximo de correos secundarios.')
+    expect(render(clienteBase, true, 'en')).toContain('The client has reached the maximum number of secondary emails.')
   })
 
   it('no muestra el botón de verificar si el principal ya está verificado', () => {

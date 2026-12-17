@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { ApiError, apiClient, toApiError } from '@/shared/api'
 import { esCedulaValida, hasPermission, PERMISOS } from '@/shared/lib'
 import { esRucValido } from '@/features/clientes/lib/identificacion'
@@ -122,11 +124,19 @@ export function accesoEntidad(roles: readonly string[], permisos: readonly strin
   }
 }
 
-export function mensajeErrorEntidad(error: unknown, guardando = false) {
-  const e = toApiError(error)
-  if (e.status === 403) return 'No tienes permiso para realizar esta acción sobre la cooperativa.'
-  if (guardando && (e.status === null || e.status >= 500 || e.code === 'respuesta_invalida')) {
-    return 'No pudimos confirmar el guardado. Tu borrador se conserva; puedes reintentar los mismos cambios.'
+export function mensajeErrorEntidad(error: unknown, guardando = false, language: Language = 'es') {
+  if (error instanceof z.ZodError) {
+    const message = error.issues[0]?.message
+    return message && isMessage(message)
+      ? translate(language, message)
+      : translate(language, 'Revisa los datos de la cooperativa e inténtalo de nuevo.')
   }
+
+  const e = toApiError(error)
+  if (e.status === 403) return translate(language, 'No tienes permiso para realizar esta acción sobre la cooperativa.')
+  if (guardando && (e.status === null || e.status >= 500 || e.code === 'respuesta_invalida')) {
+    return translate(language, 'No pudimos confirmar el guardado. Tu borrador se conserva; puedes reintentar los mismos cambios.')
+  }
+  if (e.code === 'respuesta_invalida') return translate(language, 'No pudimos confirmar los datos de la cooperativa recibidos del servidor.')
   return e.message
 }

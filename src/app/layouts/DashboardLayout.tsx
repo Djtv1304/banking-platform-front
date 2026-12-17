@@ -33,7 +33,7 @@ import {
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
-import { LanguageSubmenu } from '@/shared/ui/language-menu'
+import { LanguageMenu } from '@/shared/ui/language-menu'
 
 const SIDEBAR_STORAGE_KEY = 'enquocoop-sidebar-collapsed'
 
@@ -84,7 +84,7 @@ function DashboardLayoutInner() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
-  const translatedPage = pathname === '/' || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/pestanas)\/?$/i.test(pathname)
+    const translatedPage = /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -197,6 +197,7 @@ function DashboardLayoutInner() {
           )}
 
           <div className="ml-auto flex items-center gap-1">
+            <LanguageMenu />
             <EstadoActualizacionAccesos />
             <Button
               variant="ghost"
@@ -322,7 +323,6 @@ function UserMenu() {
           {t('Tema')}
           <span className="ml-auto text-xs text-muted-foreground">{isDark ? t('Oscuro') : t('Claro')}</span>
         </DropdownMenuItem>
-        <LanguageSubmenu />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           variant="destructive"

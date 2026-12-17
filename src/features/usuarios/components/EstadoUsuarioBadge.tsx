@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
 import { tonoEstado, type TonoEstado } from '@/features/usuarios/lib/formato'
@@ -10,5 +11,7 @@ const ESTILOS: Record<TonoEstado, string> = {
 }
 
 export function EstadoUsuarioBadge({ estado, className }: { estado: string; className?: string }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstado(estado)], className)}>{estado}</Badge>
+  const t = useTranslate()
+  const texto = estado === 'Activo' ? t('Activo') : estado === 'Inactivo' ? t('Inactivo') : estado === 'Bloqueado' ? t('Bloqueado') : estado
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstado(estado)], className)}>{texto}</Badge>
 }

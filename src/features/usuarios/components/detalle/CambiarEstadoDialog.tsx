@@ -1,3 +1,6 @@
+import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
+import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
 import type { FormEvent } from 'react'
 import type { z } from 'zod'
@@ -8,7 +11,7 @@ import { LoaderCircle } from 'lucide-react'
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input } from '@/shared/ui'
-import { mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+import { useMensajeErrorCambio } from '@/features/usuarios/lib/useMensajeErrorCambio'
 import {
   BLOQUEO_LIMITES,
   cambioEstadoSchema,
@@ -34,46 +37,41 @@ interface Texto {
   descripcion: string
   boton: string
   enCurso: string
-  hecho: (nombre: string) => string
   peligro: boolean
 }
 
-function texto(destino: EstadoUsuario, desdeBloqueado: boolean, nombre: string): Texto {
+function texto(destino: EstadoUsuario, desdeBloqueado: boolean, nombre: string, traducir: ReturnType<typeof useTranslate>): Texto {
   if (destino === 'Bloqueado') {
     return {
-      titulo: 'Bloquear usuario',
-      descripcion: `${nombre} saldrá de inmediato de todas sus sesiones y no podrá ingresar. Úsalo ante un riesgo de seguridad: el motivo queda registrado en su ficha.`,
-      boton: 'Bloquear usuario',
-      enCurso: 'Bloqueando…',
-      hecho: (n) => `Bloqueamos a ${n} y cerramos sus sesiones abiertas.`,
+      titulo: traducir("Bloquear usuario"),
+      descripcion: traducir("{nombre} saldrá de inmediato de todas sus sesiones y no podrá ingresar. Úsalo ante un riesgo de seguridad: el motivo queda registrado en su ficha.", { nombre }),
+      boton: traducir("Bloquear usuario"),
+      enCurso: traducir("Bloqueando…"),
       peligro: true,
     }
   }
   if (destino === 'Inactivo') {
     return {
-      titulo: 'Desactivar usuario',
-      descripcion: `${nombre} saldrá de todas sus sesiones y no podrá ingresar hasta que lo actives de nuevo. Úsalo cuando deje de operar por un tiempo o de forma definitiva.`,
-      boton: 'Desactivar usuario',
-      enCurso: 'Desactivando…',
-      hecho: (n) => `Desactivamos a ${n} y cerramos sus sesiones abiertas.`,
+      titulo: traducir("Desactivar usuario"),
+      descripcion: traducir("{nombre} saldrá de todas sus sesiones y no podrá ingresar hasta que lo actives de nuevo. Úsalo cuando deje de operar por un tiempo o de forma definitiva.", { nombre }),
+      boton: traducir("Desactivar usuario"),
+      enCurso: traducir("Desactivando…"),
       peligro: true,
     }
   }
   return desdeBloqueado
     ? {
-        titulo: 'Desbloquear usuario',
-        descripcion: `${nombre} podrá volver a ingresar al sistema con su usuario de siempre. Confirma que el motivo del bloqueo ya se resolvió.`,
-        boton: 'Desbloquear',
-        enCurso: 'Desbloqueando…',
-        hecho: (n) => `Desbloqueamos a ${n}. Ya puede volver a ingresar.`,
+        titulo: traducir("Desbloquear usuario"),
+        descripcion: traducir("{nombre} podrá volver a ingresar al sistema con su usuario de siempre. Confirma que el motivo del bloqueo ya se resolvió.", { nombre }),
+        boton: traducir("Desbloquear"),
+        enCurso: traducir("Desbloqueando…"),
         peligro: false,
       }
     : {
-        titulo: 'Activar usuario',
-        descripcion: `${nombre} podrá volver a ingresar al sistema con su usuario de siempre.`,
-        boton: 'Activar usuario',
-        enCurso: 'Activando…',
-        hecho: (n) => `Activamos a ${n}. Ya puede volver a ingresar.`,
+        titulo: traducir("Activar usuario"),
+        descripcion: traducir("{nombre} podrá volver a ingresar al sistema con su usuario de siempre.", { nombre }),
+        boton: traducir("Activar usuario"),
+        enCurso: traducir("Activando…"),
         peligro: false,
       }
 }
@@ -83,11 +81,14 @@ interface CambiarEstadoDialogProps {
   /** Estado al que se quiere llevar al usuario; null = cerrado */
   destino: EstadoUsuario | null
   onCerrar: () => void
-  onGuardado: (mensaje: string) => void
+  onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** AUT-08 · `{ estado }` y, al bloquear, `motivo` y `observaciones`. Bloquear o desactivar corta sus sesiones */
 export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: CambiarEstadoDialogProps) {
+  const traducir = useTranslate()
+  const localize = useMensajeValidacion()
+  const mensajeErrorCambio = useMensajeErrorCambio()
   const edicion = useEditarUsuario(usuario.idUsuario)
   const {
     register,
@@ -102,7 +103,11 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
   })
   const pendiente = edicion.isPending
   const nombre = nombreCompleto(usuario)
-  const t = destino ? texto(destino, tonoEstado(usuario.estado) === 'bloqueado', nombre) : null
+  const t = destino ? texto(destino, tonoEstado(usuario.estado) === 'bloqueado', nombre, traducir) : null
+  const errorCampo = (campo: 'motivo' | 'observaciones') => {
+    const issue = errors[campo]
+    return issue?.message && issue.type !== 'server' ? localize(issue.message) : issue?.message
+  }
   const bloqueando = destino === 'Bloqueado'
 
   const cerrar = () => {
@@ -118,11 +123,15 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
       await edicion.mutateAsync(cambio)
       reset(BLOQUEO_VACIO)
       edicion.reset()
-      onGuardado(t.hecho(nombre))
+      const mensaje = destino === 'Bloqueado' ? 'Bloqueamos a {nombre} y cerramos sus sesiones abiertas.'
+        : destino === 'Inactivo' ? 'Desactivamos a {nombre} y cerramos sus sesiones abiertas.'
+        : tonoEstado(usuario.estado) === 'bloqueado' ? 'Desbloqueamos a {nombre}. Ya puede volver a ingresar.'
+        : 'Activamos a {nombre}. Ya puede volver a ingresar.'
+      onGuardado({ mensaje, valores: { nombre } })
     } catch (error) {
       for (const { field, message } of toApiError(error).fields) {
         const campo = nombreCampo(field)
-        if (campo === 'motivo' || campo === 'observaciones') setError(campo, { message }, { shouldFocus: true })
+        if (campo === 'motivo' || campo === 'observaciones') setError(campo, { type: 'server', message }, { shouldFocus: true })
       }
     }
   }
@@ -136,6 +145,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
   return (
     <Dialog open={destino !== null} onOpenChange={(abierto) => !abierto && cerrar()}>
       <DialogContent
+        showLanguageMenu
         showCloseButton={!pendiente}
         onInteractOutside={(event) => {
           if (pendiente || bloqueando) event.preventDefault()
@@ -151,22 +161,22 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
 
             {bloqueando && (
               <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-5">
-                <Campo id="bloqueo-motivo" label="Motivo" error={errors.motivo?.message}>
+                <Campo id="bloqueo-motivo" label={traducir('Motivo')} error={errorCampo('motivo')}>
                   <Input
                     id="bloqueo-motivo"
                     autoComplete="off"
                     maxLength={BLOQUEO_LIMITES.motivo}
-                    placeholder="Ej.: accesos fuera de horario"
+                    placeholder={traducir('Ej.: accesos fuera de horario')}
                     className={campoClassName}
-                    {...ariaCampo('bloqueo-motivo', errors.motivo?.message)}
+                    {...ariaCampo('bloqueo-motivo', errorCampo('motivo'))}
                     {...register('motivo')}
                   />
                 </Campo>
                 <Campo
                   id="bloqueo-observaciones"
-                  label="Observaciones (opcional)"
-                  error={errors.observaciones?.message}
-                  ayuda="Detalles que ayuden a quien revise el bloqueo después."
+                  label={traducir('Observaciones (opcional)')}
+                  error={errorCampo('observaciones')}
+                  ayuda={traducir('Detalles que ayuden a quien revise el bloqueo después.')}
                 >
                   <textarea
                     id="bloqueo-observaciones"
@@ -178,8 +188,8 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
                     )}
                     {...ariaCampo(
                       'bloqueo-observaciones',
-                      errors.observaciones?.message,
-                      'Detalles que ayuden a quien revise el bloqueo después.',
+                      errorCampo('observaciones'),
+                      traducir('Detalles que ayuden a quien revise el bloqueo después.'),
                     )}
                     {...register('observaciones')}
                   />
@@ -192,7 +202,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
 
             <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
               <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
-                Cancelar
+                {traducir('Cancelar')}
               </Button>
               <Button
                 type="submit"

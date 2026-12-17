@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import { switchLanguage } from './helpers/idioma-simulado'
+
+test.use({ locale: 'es-EC' })
+const motivo = 'Borrador exacto ñ / 123'
+const csv = 'idSolicitud,estado\n77,Rechazada\n'
+async function aprobaciones(page: Page, modo: 'bandeja' | 'rechazar' | 'aprobar' | 'cancelar' | 'auditor' = 'bandeja') {
+  await page.addInitScript(() => localStorage.setItem('enquocoop-language', 'es'))
+  const queries: URL[] = [], reads: { path: string; url: string; body: Record<string, unknown> }[] = [], writes: { path: string; body: unknown }[] = [], blocked: string[] = [], documents: string[] = []
+  let estado = modo === 'bandeja' ? 'Rechazada' : 'Pendiente'
+  const actor = { sujeto: 'qa-solicitante', nombre: 'Nombre propio Activo', idInterno: 7 }
+  const solicitud = () => ({ idSolicitud: 77, codigoTransaccion: 'QA-OPERACION', tipoObjetivo: 'Objeto personalizado QA', idObjetivo: 'COD-QA', idAgencia: '002', estado, fechaSolicitud: '2026-12-16T10:00:00-05:00', solicitante: actor, resolutor: estado === 'Pendiente' ? null : actor, fechaResolucion: estado === 'Pendiente' ? null : '2026-12-16T11:00:00-05:00', comentario: estado === 'Pendiente' ? null : motivo, codigoError: null, puedeAprobar: estado === 'Pendiente' && modo === 'aprobar', puedeRechazar: estado === 'Pendiente' && modo === 'rechazar', puedeCancelar: estado === 'Pendiente' && modo === 'cancelar' })
+  page.on('request', req => { if (req.isNavigationRequest() && req.resourceType() === 'document' && req.frame() === page.mainFrame()) documents.push(req.url()) })
+  await page.route('**/*', route => {
+    const req = route.request()
+    if (new URL(req.url()).origin === 'http://127.0.0.1:5176' && ['GET', 'HEAD'].includes(req.method())) return route.continue()
+    blocked.push(req.method() + ' ' + req.url()); return route.abort()
+  })
+  await page.route('**/api/v1/**', async route => {
+    const req = route.request(), url = new URL(req.url()), path = url.pathname
+    if (path === '/api/v1/auth/refresh' && req.method() === 'POST') return route.fulfill({ status: 204 })
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: { idUsuario: 'qa-aprobaciones', nombre: 'Personal QA', email: 'qa@example.invalid', roles: [modo === 'auditor' ? 'AUDITOR' : 'ADMIN'], permisos: modo === 'auditor' ? [] : ['org-exportar'], idOrganizacion: null, idAgencia: '001' } })
+    if (path === '/api/v1/auth/agencias') {
+      const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+      return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, agenciaEsMatriz: true } })
+    }
+    if (path === '/api/v1/aprobaciones/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 1, diasResaltar: 12 } })
+    if (path === '/api/v1/aprobaciones/notificaciones') return route.fulfill({ json: { items: [], total: 0 } })
+    if (path === '/api/v1/aprobaciones/historial/busqueda' && req.method() === 'POST') {
+      const body = req.postDataJSON(); reads.push({ path, url: req.url(), body })
+      return route.fulfill({ json: { items: [{ ...solicitud(), aprobador: actor, antiguedadDias: 5, vencida: false, resultadoEjecucion: 'Resultado externo Activo', comentario: 'Comentario propio ñ' }], total: 41, page: body.page, pageSize: 20, diasAlerta: 12 } })
+    }
+    if (path === '/api/v1/aprobaciones/indicadores' && req.method() === 'POST') {
+      const body = req.postDataJSON(); reads.push({ path, url: req.url(), body })
+      return route.fulfill({ json: { anio: body.anio, mes: body.mes, agencia: body.agencia ?? null, total: 3, porOperacion: [{ codigoTransaccion: 'QA-OPERACION', total: 3, aprobadas: 1, rechazadas: 1, pendientes: 1, canceladas: 0 }], porcentajeAprobadas: 33.3, porcentajeRechazadas: 33.3, medianaResolucionHoras: 1.5, resueltasPorRelevo: 0 } })
+    }
+    if (req.method() === 'POST' && path === `/api/v1/aprobaciones/77/${modo}` && ['aprobar', 'rechazar', 'cancelar'].includes(modo)) {
+      writes.push({ path, body: req.postDataJSON() }); estado = modo === 'aprobar' ? 'Ejecutada' : modo === 'rechazar' ? 'Rechazada' : 'Cancelada'
+      return route.fulfill({ json: { idSolicitud: 77, estado } })
+    }
+    if (req.method() !== 'GET') { blocked.push(req.method() + ' ' + path); return route.fulfill({ status: 405, json: { code: 'ESCRITURA_BLOQUEADA' } }) }
+    if (path === '/api/v1/aprobaciones') {
+      queries.push(url)
+      if (url.searchParams.get('formato') === 'csv') return route.fulfill({ contentType: 'text/csv; charset=utf-8', body: csv })
+      return route.fulfill({ json: { items: [solicitud()], total: 25, page: Number(url.searchParams.get('page') || 1), pageSize: 20, pendientesParaMi: 1, diasResaltar: 12 } })
+    }
+    if (path === '/api/v1/aprobaciones/77') return route.fulfill({ json: { ...solicitud(), antes: { nota: 'Activo' }, despues: { nota: 'Guardar' }, eventos: [{ estadoAnterior: null, estadoNuevo: 'Pendiente', responsable: actor, comentario: 'Comentario propio ñ', fechaEvento: '2026-12-16T10:00:00-05:00' }] } })
+    return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+  })
+  return { queries, reads, writes, blocked, documents }
+}
+
+test('bandeja conserva estado, página, CSV y solicitud elegida ES EN ES', async ({ page }) => {
+  const api = await aprobaciones(page)
+  await page.goto('/aprobaciones')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Resueltas', exact: true }).click()
+  await main.getByRole('combobox', { name: /^Estado del historial/ }).selectOption('Rechazada')
+  await main.getByRole('button', { name: 'Siguiente', exact: true }).click()
+  await expect.poll(() => api.queries.at(-1)?.searchParams.get('page')).toBe('2')
+  await switchLanguage(page, 'en')
+  await expect(main.getByRole('heading', { name: 'Approvals', exact: true })).toBeVisible()
+  await expect(main.getByRole('combobox', { name: /^History status/ })).toHaveValue('Rechazada')
+  await expect(main.getByRole('button', { name: 'Resolved', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  await expect(main.getByRole('button', { name: 'Next', exact: true })).toBeDisabled()
+  const downloading = page.waitForEvent('download')
+  await main.getByRole('button', { name: 'Export page as CSV', exact: true }).click()
+  const download = await downloading
+  expect(download.suggestedFilename()).toBe('aprobaciones.csv')
+  expect(await readFile((await download.path())!, 'utf8')).toBe(csv)
+  expect(api.queries.at(-1)?.searchParams.get('estado')).toBe('Rechazada')
+  expect(api.queries.at(-1)?.searchParams.get('bandeja')).toBe('resueltas')
+  expect(api.queries.at(-1)?.searchParams.get('page')).toBe('2')
+  await switchLanguage(page, 'es')
+  await main.getByRole('link', { name: '#77', exact: true }).click()
+  await switchLanguage(page, 'en')
+  await expect(page).toHaveURL(/\/aprobaciones\/77$/)
+  await expect(main.getByRole('heading', { name: 'Request #77', exact: true })).toBeVisible()
+  await expect(main.getByText('Guardar', { exact: true })).toBeVisible()
+  await expect(main.getByText('Activo', { exact: true })).toBeVisible()
+  await switchLanguage(page, 'es')
+  expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
+})
+
+for (const accion of ['rechazar', 'aprobar', 'cancelar'] as const) test(`diálogo ${accion} conserva motivo y solicitud, con permisos intactos`, async ({ page }, testInfo) => {
+  const api = await aprobaciones(page, accion)
+  await page.goto('/aprobaciones/77')
+  const main = page.getByRole('main')
+  const es = { rechazar: 'Rechazar', aprobar: 'Aprobar', cancelar: 'Cancelar solicitud' }[accion]
+  const en = { rechazar: 'Reject', aprobar: 'Approve', cancelar: 'Cancel request' }[accion]
+  await main.getByRole('button', { name: es, exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  if (accion === 'rechazar') {
+    await dialog.getByRole('button', { name: es, exact: true }).click()
+    await expect(dialog.getByRole('alert')).toHaveText('Escribe el motivo del rechazo.')
+    await switchLanguage(page, 'en')
+    await expect(dialog.getByRole('alert')).toHaveText('Enter the reason for rejection.')
+    await switchLanguage(page, 'es')
+    await expect(dialog.getByRole('alert')).toHaveText('Escribe el motivo del rechazo.')
+  }
+  await dialog.locator('#comentario-aprobacion').fill(motivo)
+  await switchLanguage(page, 'en')
+  await expect(dialog.getByRole('heading', { name: en, exact: true })).toBeVisible()
+  await expect(dialog.locator('#comentario-aprobacion')).toHaveValue(motivo)
+  await expect(page).toHaveURL(/\/aprobaciones\/77$/)
+  if (accion === 'rechazar') await page.screenshot({ path: testInfo.outputPath('rechazo-english.png'), fullPage: true })
+  await switchLanguage(page, 'es')
+  await expect(dialog.locator('#comentario-aprobacion')).toHaveValue(motivo)
+  await switchLanguage(page, 'en')
+  await dialog.getByRole('button', { name: en, exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  const estadoEn = { rechazar: 'Rejected', aprobar: 'Executed', cancelar: 'Cancelled' }[accion]
+  await expect(main.locator('header').getByText(estadoEn, { exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: en, exact: true })).toHaveCount(0)
+  await switchLanguage(page, 'es')
+  await expect(main.getByRole('heading', { name: 'Solicitud #77', exact: true })).toBeVisible()
+  expect(api.writes).toEqual([{ path: `/api/v1/aprobaciones/77/${accion}`, body: { comentario: motivo } }])
+  expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
+})
+
+test('historial conserva filtros aplicados y borrador, página e indicadores sin escritura', async ({ page }) => {
+  const api = await aprobaciones(page, 'auditor')
+  await page.goto('/aprobaciones')
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Historial', exact: true }).click()
+  await main.locator('#hist-estado').selectOption('Rechazada')
+  await main.locator('#hist-operacion').fill('QA-OPERACION')
+  await main.locator('#hist-agencia').fill('002')
+  await main.locator('#hist-solicitante').fill('17')
+  await main.locator('#hist-aprobador').fill('23')
+  await main.locator('#hist-desde').fill('2026-12-01')
+  await main.locator('#hist-hasta').fill('2026-12-16')
+  await main.getByRole('button', { name: 'Buscar', exact: true }).click()
+  await expect.poll(() => api.reads.filter(r => r.path.endsWith('/historial/busqueda')).at(-1)?.body.operacion).toBe('QA-OPERACION')
+  await main.getByRole('button', { name: 'Siguiente', exact: true }).click()
+  await expect.poll(() => api.reads.filter(r => r.path.endsWith('/historial/busqueda')).at(-1)?.body.page).toBe(2)
+  await main.locator('#hist-operacion').fill('Borrador propio ñ')
+  await main.locator('#ind-mes').selectOption('12')
+  await main.locator('#ind-anio').fill('2026')
+  await main.locator('#ind-agencia').fill('002')
+  await main.getByRole('button', { name: 'Consultar indicadores', exact: true }).click()
+  await expect.poll(() => api.reads.filter(r => r.path.endsWith('/indicadores')).at(-1)?.body.agencia).toBe('002')
+  await switchLanguage(page, 'en')
+  await expect(main.locator('#hist-operacion')).toHaveValue('Borrador propio ñ')
+  await expect(main.locator('#hist-estado')).toHaveValue('Rechazada')
+  await expect(main.locator('#hist-agencia')).toHaveValue('002')
+  await expect(main.locator('#ind-mes option:checked')).toHaveText('December')
+  await expect(main.getByRole('button', { name: /Approve|Reject|Cancel request/ })).toHaveCount(0)
+  await switchLanguage(page, 'es')
+  await expect(main.locator('#ind-mes option:checked')).toHaveText('Diciembre')
+  await expect(main.locator('#hist-operacion')).toHaveValue('Borrador propio ñ')
+  const consulta = api.reads.filter(r => r.path.endsWith('/historial/busqueda')).at(-1)!
+  expect(consulta.body).toMatchObject({ estado: 'Rechazada', operacion: 'QA-OPERACION', agencia: '002', solicitante: 17, aprobador: 23, page: 2, pageSize: 20 })
+  expect(new URL(consulta.url).search).toBe('')
+  expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
+})

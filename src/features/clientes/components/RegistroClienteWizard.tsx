@@ -24,6 +24,7 @@ import { ActividadEconomicaStep } from '@/features/clientes/components/steps/Act
 import { EvaluacionRiesgoForm } from '@/features/clientes/components/EvaluacionRiesgoForm'
 import { ConsentimientoEmpresa, type AltaEmpresa } from '@/features/clientes/components/ConsentimientoEmpresa'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
+import { mensajeErrorReincorporacion } from '@/features/clientes/lib/estado-presentacion'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
   ACTIVIDAD_VACIA,
@@ -142,6 +143,9 @@ export function RegistroClienteWizard({
     },
   })
 
+  const mensajeReincorporacion = reincorporacion.error
+    ? mensajeErrorReincorporacion(reincorporacion.error, localize)
+    : null
   const errorActivo = guardado.error ?? errorExterno
   const errorGuardado = errorActivo ? toApiError(errorActivo) : null
   const esClienteEliminado = errorGuardado?.code === 'CLIENTE_ELIMINADO'
@@ -473,7 +477,7 @@ export function RegistroClienteWizard({
               </p>
             </div>
             <EvaluacionRiesgoForm alta reincorporacion={modoReincorporacion} nombre={nombreBorrador} ocupado={enviando}
-              error={modoReincorporacion && reincorporacion.error ? new Error(errorRegistro(reincorporacion.error)) : null}
+              error={modoReincorporacion && mensajeReincorporacion !== null ? new Error(mensajeReincorporacion) : null}
               guardar={registrarConAntecedentes} cancelar={() => irA(3)} />
           </div>
         )}
@@ -503,7 +507,7 @@ export function RegistroClienteWizard({
             </Aviso>
             {reincorporacion.isError && (
               <div className="mt-4">
-                <Aviso tono="error">{localize(errorRegistro(reincorporacion.error))}</Aviso>
+                <Aviso tono="error">{mensajeReincorporacion}</Aviso>
               </div>
             )}
           </div>

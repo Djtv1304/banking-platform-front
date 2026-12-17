@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
 import { AvisoRequiereAprobacion } from '@/shared/ui/aviso-requiere-aprobacion'
 import { LineaDeTiempo } from '@/shared/ui/linea-de-tiempo'
@@ -45,5 +46,16 @@ describe('componentes reutilizables de aprobaciones', () => {
     expect(html.toLowerCase()).toContain('datetime="2026-11-18t12:00:00z"')
     expect(html).toContain('Responsable QA(12)')
     expect(html).toContain('Cambio confirmado')
+  })
+})
+
+
+describe('comparador en inglés', () => {
+  it('traduce etiquetas propias y conserva valores de usuario aunque coincidan con una clave', () => {
+    const html = renderToStaticMarkup(<TranslationScope.Provider value="en"><ComparadorCambios antes={{ descripcion: 'Antes propio' }} despues={{ descripcion: 'Aprobaciones' }} /></TranslationScope.Provider>)
+    expect(html).toContain('Description')
+    expect(html).toContain('Before')
+    expect(html).toContain('Aprobaciones')
+    expect(html).not.toContain('Approvals')
   })
 })

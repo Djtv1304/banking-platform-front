@@ -1,3 +1,4 @@
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
 import type { EstadoAgencia } from '@/features/organizacion/api/agencias.contract'
@@ -11,5 +12,6 @@ const ESTILOS: Record<EstadoAgencia, string> = {
 }
 
 export function EstadoAgenciaBadge({ estado }: { estado: EstadoAgencia }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{ETIQUETA_ESTADO[estado]}</Badge>
+  const tKnown = useTranslateKnown()
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{tKnown(ETIQUETA_ESTADO[estado])}</Badge>
 }

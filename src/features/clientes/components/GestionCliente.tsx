@@ -1,5 +1,4 @@
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
-import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LanguageMenu } from '@/shared/ui/language-menu'
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -23,6 +22,7 @@ import { EditarClienteForm } from '@/features/clientes/components/EditarClienteF
 import { EstadoClienteForm } from '@/features/clientes/components/EstadoClienteForm'
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
 import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
+import { esEstadoCliente } from '@/features/clientes/lib/consulta'
 import { accionEstado, estadosPermitidos } from '@/features/clientes/lib/gestion-clientes'
 
 /*
@@ -90,6 +90,7 @@ export function GestionCliente({ cliente, children, ref }: {
     onSuccess: estadoCambiado,
   })
   const ocupado = edicion.isPending || estado.isPending
+  const estadoVisible = esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado
   const opcionesEstado = permitidos.estado ? estadosPermitidos(cliente.estado) : []
   const disponible = (p: Panel) => (p === 'edicion' ? permitidos.edicion : p === 'estado' ? opcionesEstado.length > 0 : permitidos.historial)
   const activa = panel !== null && disponible(panel) ? panel : null
@@ -147,7 +148,7 @@ export function GestionCliente({ cliente, children, ref }: {
         <section aria-label={t('Cambiar estado del cliente')}
           className="flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card px-4 py-3">
           <p className="mr-2 text-sm text-muted-foreground">
-            {t('Estado actual:')} <span className="font-semibold text-heading">{t(cliente.estado)}</span>
+            {t('Estado actual:')} <span className="font-semibold text-heading">{estadoVisible}</span>
           </p>
           {opcionesEstado.map((opcion) => {
             const { etiqueta, destructiva } = accionEstado(cliente.estado, opcion)
@@ -165,7 +166,7 @@ export function GestionCliente({ cliente, children, ref }: {
       {permitidos.edicionBloqueada && <p className="text-sm text-muted-foreground">{t('El cliente está bloqueado: sus datos no se pueden editar hasta desbloquearlo.')}</p>}
       {cliente.motivoEstado && (
         <p className="text-sm text-muted-foreground">
-          {t('Estado:')} <span className="font-semibold text-heading">{t(cliente.estado)}</span> · {t('Motivo:')} {cliente.motivoEstado}
+          {t('Estado:')} <span className="font-semibold text-heading">{estadoVisible}</span> · {t('Motivo:')} {cliente.motivoEstado}
         </p>
       )}
       {!activa && resultado}
@@ -175,20 +176,20 @@ export function GestionCliente({ cliente, children, ref }: {
           onInteractOutside={evento => evento.preventDefault()}
           onCloseAutoFocus={evento => { evento.preventDefault(); disparador.current?.focus() }}>
           <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-14 sm:px-6 sm:pr-14">
-            <DialogTitle>{activa === 'edicion' ? t(titulo) : <span lang="es">{titulo}</span>}</DialogTitle>
+            <DialogTitle>{t(titulo)}</DialogTitle>
             <DialogDescription>{t('Ficha del cliente #{id}').replace('{id}', String(cliente.idCliente))}</DialogDescription>
-            {activa === 'edicion' && <div className="self-start"><LanguageMenu /></div>}
+            <div className="self-start"><LanguageMenu /></div>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 sm:px-6">
             {resultado}
             {activa === 'edicion' && <EditarClienteForm cliente={cliente} ocupado={ocupado} error={edicion.error}
               onBorrador={setHayBorrador}
               guardar={async (cambios) => { setAviso(''); setSolicitud(null); await edicion.mutateAsync(cambios) }} />}
-            {activa === 'estado' && <TranslationScope.Provider value="es"><div lang="es"><EstadoClienteForm key={destino ?? 'libre'} estadoActual={cliente.estado}
+            {activa === 'estado' && <EstadoClienteForm key={destino ?? 'libre'} estadoActual={cliente.estado}
               opciones={opcionesEstado} ocupado={ocupado} error={estado.error} onBorrador={setHayBorrador}
               valoresIniciales={destino ? { destino } : undefined}
-              guardar={async (nuevo, motivo) => { setAviso(''); setSolicitud(null); await estado.mutateAsync({ destino: nuevo, motivo }) }} /></div></TranslationScope.Provider>}
-            {activa === 'historial' && <TranslationScope.Provider value="es"><div lang="es"><HistorialCliente id={cliente.idCliente} /></div></TranslationScope.Provider>}
+              guardar={async (nuevo, motivo) => { setAviso(''); setSolicitud(null); await estado.mutateAsync({ destino: nuevo, motivo }) }} />}
+            {activa === 'historial' && <HistorialCliente id={cliente.idCliente} />}
           </div>
         </DialogContent>}
       </Dialog>

@@ -1,9 +1,23 @@
+import type { Message } from '@/shared/i18n/catalog'
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { z } from 'zod'
 
 import { formatCurrency } from '@/shared/i18n/formats'
 import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { nombreCampo } from '@/shared/ui/comparador-cambios'
+const tiposObjetivo = {
+  PlantillaAsiento: 'Versión de plantilla contable',
+  SubProducto: 'Modelo comercial',
+  CajaFisica: 'Caja física',
+  Parametro: 'Parámetro',
+  Tarjeta: 'Tarjeta',
+  Usuario: 'Usuario',
+} as const satisfies Record<string, Message>
+
+export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
+  return Object.hasOwn(tiposObjetivo, codigo) ? t(tiposObjetivo[codigo as keyof typeof tiposObjetivo]) : codigo
+}
+
 export function responsable(s: Solicitud['solicitante']) { return `${s.nombre ?? s.sujeto}${s.idInterno != null ? `(${s.idInterno})` : ''}` }
 
 const camposParametro: Record<string, string> = {

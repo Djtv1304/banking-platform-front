@@ -1,3 +1,4 @@
+import type { Language } from '@/shared/i18n/language-store'
 import { formatRol } from '@/features/auth'
 import type { Agencia } from '@/features/catalogos'
 import { ESTADOS_USUARIO, ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
@@ -45,23 +46,23 @@ export function leerFecha(valor: string) {
 }
 
 /** «09 nov 2026»; si no es una fecha válida se muestra tal cual */
-export function formatearFecha(valor: string) {
+export function formatearFecha(valor: string, language: Language = 'es') {
   const fecha = leerFecha(valor)
-  return fecha ? FECHA.format(fecha) : valor
+  return fecha ? (language === 'es' ? FECHA : new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric' })).format(fecha) : valor
 }
 
 /** «12 nov 2026, 18:34» en la hora local del navegador */
-export function formatearFechaHora(valor: string) {
+export function formatearFechaHora(valor: string, language: Language = 'es') {
   const fecha = leerFecha(valor)
-  return fecha ? FECHA_HORA.format(fecha) : valor
+  return fecha ? (language === 'es' ? FECHA_HORA : new Intl.DateTimeFormat('en-US', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })).format(fecha) : valor
 }
 
 /** «hace 3 días», «hace 2 h»… para el último ingreso; null si la fecha no es válida */
-export function haceCuanto(valor: string, ahora = new Date()) {
+export function haceCuanto(valor: string, ahora = new Date(), language: Language = 'es') {
   const fecha = leerFecha(valor)
   if (!fecha) return null
   const minutos = Math.round((ahora.getTime() - fecha.getTime()) / 60_000)
-  const rtf = new Intl.RelativeTimeFormat('es', { numeric: 'auto' })
+  const rtf = new Intl.RelativeTimeFormat(language, { numeric: 'auto' })
   if (Math.abs(minutos) < 60) return rtf.format(-minutos, 'minute')
   const horas = Math.round(minutos / 60)
   if (Math.abs(horas) < 24) return rtf.format(-horas, 'hour')

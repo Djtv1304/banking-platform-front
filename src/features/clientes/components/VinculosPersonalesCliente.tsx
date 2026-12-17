@@ -10,8 +10,11 @@ import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
 import { formatearFecha } from '@/features/clientes/lib/consulta'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
-const ETIQUETAS: Record<TipoVinculoPersonal, string> = { Conyuge: 'Cónyuge', Referencia: 'Referencia' }
+const ETIQUETAS = { Conyuge: 'Cónyuge', Referencia: 'Referencia' } as const
+const personaRequerida = new Error('Selecciona una persona.')
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 type Edicion = 'alta' | VinculoPersonal
 
@@ -23,6 +26,9 @@ function FormularioVinculo({ id, edicion, admiteConyuge, disparador, cerrar, gua
   cerrar: () => void
   guardado: () => void
 }) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const [tipo, setTipo] = useState<TipoVinculoPersonal>(admiteConyuge ? 'Conyuge' : 'Referencia')
   const [persona, setPersona] = useState<PersonaRelacionada | null>(null)
   const [fecha, setFecha] = useState('')
@@ -34,44 +40,44 @@ function FormularioVinculo({ id, edicion, admiteConyuge, disparador, cerrar, gua
   const mutacion = useMutation({
     mutationFn: async () => {
       if (edicion !== 'alta') return finalizarVinculoPersonal(id, edicion.idRelacion, fecha)
-      if (!persona) throw new Error('Selecciona una persona.')
+      if (!persona) throw personaRequerida
       await agregarVinculoPersonal(id, { tipo, idClienteRelacionado: persona.id, fechaInicio: fecha })
     },
     onSuccess: guardado,
     retry: false,
   })
 
-  return <DialogoFicha
-    titulo={alta ? 'Agregar vínculo' : `Finalizar vínculo de ${edicion.nombre}`}
-    descripcion={alta ? 'Selecciona el tipo de vínculo y la persona relacionada.' : `El vínculo de ${ETIQUETAS[edicion.tipo].toLowerCase()} quedará en el historial.`}
+  return <DialogoFicha showLanguageMenu
+    titulo={alta ? t('Agregar vínculo') : t('Finalizar vínculo de {name}', { name: edicion.nombre })}
+    descripcion={alta ? t('Selecciona el tipo de vínculo y la persona relacionada.') : t('El vínculo de {type} quedará en el historial.', { type: t(ETIQUETAS[edicion.tipo]).toLowerCase() })}
     disparador={disparador} cerrar={cerrar} ocupado={mutacion.isPending}
   >
     <form onSubmit={e => { e.preventDefault(); if (listo && !mutacion.isPending) mutacion.mutate() }}>
       <fieldset disabled={mutacion.isPending} className="grid min-w-0 gap-5">
         {alta && <>
-          <Field id={`${campo}-tipo`} label="Tipo de vínculo">
+          <Field id={`${campo}-tipo`} label={t('Tipo de vínculo')}>
             <select id={`${campo}-tipo`} className={`${fieldClassName} w-full border dark:scheme-dark`} value={tipo}
               onChange={e => setTipo(e.target.value === 'Referencia' ? 'Referencia' : 'Conyuge')}>
-              {admiteConyuge && <option value="Conyuge">Cónyuge</option>}
-              <option value="Referencia">Referencia</option>
+              {admiteConyuge && <option value="Conyuge">{t('Cónyuge')}</option>}
+              <option value="Referencia">{t('Referencia')}</option>
             </select>
           </Field>
-          <SelectorPersona titular={id} elegir={setPersona} etiqueta="Persona relacionada" />
+          <SelectorPersona titular={id} elegir={setPersona} etiqueta={t('Persona relacionada')} />
         </>}
-        <FechaInput id={`${campo}-fecha`} label={alta ? 'Vigente desde' : 'Finaliza desde'} value={fecha}
+        <FechaInput id={`${campo}-fecha`} label={alta ? t('Vigente desde') : t('Finaliza desde')} value={fecha}
           onChange={setFecha} onBlur={() => {}} inputClassName={fieldClassName} required
           accion={<Button type="button" variant="outline" size="form" className="w-full sm:w-auto"
-            onClick={() => setFecha(hoy)}>Usar fecha de hoy</Button>} />
+            onClick={() => setFecha(hoy)}>{t('Usar fecha de hoy')}</Button>} />
         {fecha && !fechaValida && <p role="alert" className="text-destructive">
-          {alta ? 'Ingresa una fecha válida hasta hoy.' : 'Ingresa una fecha entre el inicio del vínculo y hoy.'}
+          {alta ? t('Ingresa una fecha válida hasta hoy.') : t('Ingresa una fecha entre el inicio del vínculo y hoy.')}
         </p>}
         {listo && <p>{alta
-          ? `${persona?.nombre} figurará como ${ETIQUETAS[tipo].toLowerCase()} desde el ${formatearFecha(fecha)}.`
-          : `${edicion.nombre} dejará de figurar como ${ETIQUETAS[edicion.tipo].toLowerCase()} desde el ${formatearFecha(fecha)}.`}</p>}
-        {mutacion.isError && <p role="alert" className="text-destructive">{mutacion.error.message}</p>}
+          ? t('{name} figurará como {type} desde el {date}.', { name: persona?.nombre ?? '', type: t(ETIQUETAS[tipo]).toLowerCase(), date: fechaVisible(fecha) })
+          : t('{name} dejará de figurar como {type} desde el {date}.', { name: edicion.nombre, type: t(ETIQUETAS[edicion.tipo]).toLowerCase(), date: fechaVisible(fecha) })}</p>}
+        {mutacion.isError && <p role="alert" className="text-destructive">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}</p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-          <Button type="button" variant="outline" onClick={cerrar}>Cancelar</Button>
-          <Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? 'Confirmar vínculo' : 'Confirmar fin'}</Button>
+          <Button type="button" variant="outline" onClick={cerrar}>{t('Cancelar')}</Button>
+          <Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? t('Confirmar vínculo') : t('Confirmar fin')}</Button>
         </div>
       </fieldset>
     </form>
@@ -81,11 +87,14 @@ function FormularioVinculo({ id, edicion, admiteConyuge, disparador, cerrar, gua
 export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   id: number; editable: boolean; admiteConyuge: boolean
 }) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const cache = useQueryClient()
   const queryKey = ['clientes', id, 'vinculos-personales']
   const consulta = useQuery({ queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal) })
   const [edicion, setEdicion] = useState<Edicion | null>(null)
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useState<'' | 'Vínculo agregado.' | 'Vínculo finalizado.'>('')
   const disparador = useRef<HTMLButtonElement>(null)
 
   const abrir = (valor: Edicion, boton: HTMLButtonElement) => {
@@ -95,21 +104,21 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   }
 
   return <div className="grid gap-3">
-    <h3 className="font-semibold">{admiteConyuge ? 'Cónyuge y referencias' : 'Referencias'}</h3>
-    {consulta.isPending ? <p role="status">Cargando vínculos…</p> : consulta.isError ? <p role="alert">
-      No pudimos consultar los vínculos. <Button variant="outline" onClick={() => void consulta.refetch()}>Reintentar</Button>
+    <h3 className="font-semibold">{admiteConyuge ? t('Cónyuge y referencias') : t('Referencias')}</h3>
+    {consulta.isPending ? <p role="status">{t('Cargando vínculos…')}</p> : consulta.isError ? <p role="alert">
+      {t('No pudimos consultar los vínculos.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button>
     </p> : <>
-      {consulta.data.length === 0 && <p>{admiteConyuge ? 'No hay cónyuge ni referencias registrados.' : 'No hay referencias registradas.'}</p>}
+      {consulta.data.length === 0 && <p>{admiteConyuge ? t('No hay cónyuge ni referencias registrados.') : t('No hay referencias registradas.')}</p>}
       {consulta.data.map(vinculo => <article key={vinculo.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
-        <strong>{vinculo.nombre} · {ETIQUETAS[vinculo.tipo]}</strong>
-        <p>{vinculo.fechaFin ? 'Finalizado' : 'Vigente'} · Desde el {formatearFecha(vinculo.fechaInicio)}</p>
-        {vinculo.fechaFin && <p>Finalizó el {formatearFecha(vinculo.fechaFin)}</p>}
+        <strong>{vinculo.nombre} · {t(ETIQUETAS[vinculo.tipo])}</strong>
+        <p>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')} · {t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}</p>
+        {vinculo.fechaFin && <p>{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</p>}
         {editable && !vinculo.fechaFin && <Button className="justify-self-start" variant="outline"
-          onClick={e => abrir(vinculo, e.currentTarget)}>Finalizar vínculo</Button>}
+          onClick={e => abrir(vinculo, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
-      {editable && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>Agregar vínculo</Button>}
+      {editable && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar vínculo')}</Button>}
     </>}
-    {aviso && <p role="status">{aviso}</p>}
+    {aviso && <p role="status">{t(aviso)}</p>}
     {editable && edicion && <FormularioVinculo id={id} edicion={edicion} admiteConyuge={admiteConyuge} disparador={disparador}
       cerrar={() => setEdicion(null)} guardado={() => {
         setAviso(edicion === 'alta' ? 'Vínculo agregado.' : 'Vínculo finalizado.')

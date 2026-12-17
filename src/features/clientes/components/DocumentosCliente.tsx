@@ -1,4 +1,6 @@
-import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import type { Message } from '@/shared/i18n/catalog'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -15,18 +17,24 @@ import { Field, SelectField, fieldClassName } from '@/features/clientes/componen
 import { formatearFecha } from '@/features/clientes/lib/consulta'
 
 type Accion = 'AGREGAR' | 'RENOVAR' | 'ANULAR' | 'MARCAR_ERROR' | 'PRINCIPAL' | 'CORREGIR'
-const ESTADO: Record<string, string> = {
+const ESTADO: Readonly<Partial<Record<string, Message>>> = {
   VIGENTE: 'Vigente', VENCIDO: 'Vencido', ANULADO: 'Anulado',
   POR_COMPLETAR: 'Datos por completar', POR_CORREGIR: 'Identificación por corregir',
 }
-const TITULO: Record<Accion, string> = {
+const TITULO: Record<Accion, Message> = {
   AGREGAR: 'Agregar documento', RENOVAR: 'Renovar o completar datos', ANULAR: 'Anular registro',
   MARCAR_ERROR: 'Marcar identificación por corregir', PRINCIPAL: 'Solicitar como principal',
   CORREGIR: 'Solicitar corrección del principal',
 }
 
+function nombreEstadoDocumento(estado: string, t: (mensaje: Message) => string) {
+  const nombre = Object.hasOwn(ESTADO, estado) ? ESTADO[estado] : undefined
+  return nombre ? t(nombre) : estado
+}
+
 export function DocumentosCliente({ idCliente, editar }: { idCliente: number; editar: boolean }) {
-  const t = useTranslateKnown()
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
   const consulta = useDocumentosCliente(idCliente)
   const tipos = useTiposIdentidad()
   const paises = usePaises()
@@ -107,7 +115,7 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
             </div>
             <div className="flex flex-wrap gap-2">
               {documento.principal && <Badge variant="default">{t("Principal")}</Badge>}
-              <Badge variant="outline">{t(ESTADO[documento.estado] ?? documento.estado)}</Badge>
+              <Badge variant="outline">{nombreEstadoDocumento(documento.estado, t)}</Badge>
               {!documento.tipoActivo && <Badge variant="secondary">{t("Tipo inactivo")}</Badge>}
             </div>
           </div>
@@ -119,7 +127,7 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
               {documento.fechaVencimiento && (
                 <div className="space-y-1">
                   <dt className="text-muted-foreground">{t("Vencimiento")}</dt>
-                  <dd><time dateTime={documento.fechaVencimiento}>{formatearFecha(documento.fechaVencimiento)}</time></dd>
+                  <dd><time dateTime={documento.fechaVencimiento}>{formatearFecha(documento.fechaVencimiento, locale)}</time></dd>
                 </div>
               )}
             </dl>
@@ -147,6 +155,7 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
       {editar && seleccion && (
         <Dialog open onOpenChange={abierto => { if (!abierto && !guardar.isPending) setSeleccion(undefined) }}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 md:max-w-2xl sm:p-6"
+            showLanguageMenu
             showCloseButton={!guardar.isPending}
             onInteractOutside={evento => evento.preventDefault()}
             onCloseAutoFocus={evento => {

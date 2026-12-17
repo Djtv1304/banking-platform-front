@@ -1,4 +1,12 @@
 export const securityMessages = {
+  "Cajas físicas": "Cash drawers",
+  "Jornadas de caja": "Cash sessions",
+  "Fin de día": "End of day",
+  "Consultar transacciones": "Find transactions",
+  "Interbancarias": "Interbank transfers",
+  "Enviadas": "Sent",
+  "Recibidas": "Received",
+  "Tipos y conceptos": "Types and concepts",
   "La asignación inicial de esta función está protegida.": "The default assignment for this function is protected.",
   "Esta función administrativa no se puede delegar ni retirar.": "This administrative function cannot be delegated or revoked.",
   "El rol Auditor es de solo lectura en Tarjetas.": "The Auditor role has read-only access to Cards.",

@@ -1,4 +1,4 @@
-import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { LoaderCircle, MapPin, Plus, Star } from 'lucide-react'
 import { Badge, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui'
@@ -19,7 +19,7 @@ type Confirmacion = { accion: 'principal' | 'baja'; direccion: DireccionGestion 
 const CAMPOS_DIRECCIONES = ['direcciones'] as const
 
 export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
-  const t = useTranslateKnown()
+  const t = useTranslate()
   const mensajeError = useMensajeErrorCliente()
   const { consulta, alta, edicion, baja, pendiente } = useDirecciones(idCliente)
   const { data: tipos } = useTiposDireccion()
@@ -27,7 +27,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
   const [formulario, setFormulario] = useState<DireccionGestion | 'nueva' | null>(null)
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null)
   const [error, setError] = useState<{ causa: unknown; mensajeAlternativo: Message } | null>(null)
-  const [mensaje, setMensaje] = useState<string | null>(null)
+  const [mensaje, setMensaje] = useState<Message | null>(null)
   const puedeVerSensible = usePuedeVerSensible()
   const revelacion = useRevelacion(idCliente, CAMPOS_DIRECCIONES)
   const completas = revelacion.estado.fase === 'visible' ? revelacion.estado.datos?.direcciones ?? [] : []
@@ -73,7 +73,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">{activas.length} {activas.length === 1 ? t("dirección activa") : t("direcciones activas")}</p>
+        <p className="text-sm text-muted-foreground">{t(activas.length === 1 ? '{cantidad} dirección activa' : '{cantidad} direcciones activas', { cantidad: activas.length })}</p>
         {!soloLectura && <Button type="button" disabled={bloqueado || !consulta.data} onClick={() => abrir('nueva')}><Plus className="size-4" />{t("Agregar dirección")}</Button>}
       </div>
       {mensaje && <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm text-heading">{t(mensaje)}</p>}
@@ -99,7 +99,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
         <ul className="mt-4 flex flex-col gap-3">{inactivas.map((direccion) => <DireccionCard key={direccion.idDireccion} direccion={visible(direccion)} nombreTipo={nombreTipo(direccion.tipoDireccion)} bloqueado />)}</ul>
       </details>}
       <Dialog open={formulario !== null} onOpenChange={(open) => { if (!open && !pendiente) setFormulario(null) }}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!pendiente}>
+        <DialogContent showLanguageMenu className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!pendiente}>
           <DialogHeader>
             <DialogTitle>{formulario === 'nueva' ? t("Agregar dirección") : t("Editar dirección")}</DialogTitle>
             <DialogDescription>{t("Completa los datos de ubicación del cliente. Los campos marcados como opcionales pueden quedar vacíos.")}</DialogDescription>
@@ -109,7 +109,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
         </DialogContent>
       </Dialog>
       <Dialog open={confirmacion !== null} onOpenChange={(open) => { if (!open && !pendiente) setConfirmacion(null) }}>
-        <DialogContent showCloseButton={!pendiente}>
+        <DialogContent showLanguageMenu showCloseButton={!pendiente}>
           <DialogHeader>
             <DialogTitle>{confirmacion?.accion === 'principal' ? t("Cambiar dirección principal") : t("Eliminar dirección")}</DialogTitle>
             <DialogDescription>{confirmacion?.accion === 'principal' ? t("Esta dirección será la principal. La anterior seguirá activa, pero dejará de ser principal.") : t("La dirección dejará de aparecer entre las activas. Su registro se conservará.")}</DialogDescription>
@@ -131,7 +131,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
 function DireccionCard({ direccion, nombreTipo, bloqueado, onEditar, onAccion }: {
   direccion: DireccionGestion; nombreTipo: string; bloqueado: boolean; onEditar?: () => void; onAccion?: (accion: 'principal' | 'baja') => void
 }) {
-  const t = useTranslateKnown()
+  const t = useTranslate()
   const acciones = accionesDireccion(direccion)
   return <li className="flex gap-4 rounded-xl border border-border bg-field px-4 py-3">
     <MapPin aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
@@ -146,9 +146,9 @@ function DireccionCard({ direccion, nombreTipo, bloqueado, onEditar, onAccion }:
       <p className="break-words text-sm text-muted-foreground">{t('Referencia')}: {direccion.referenciaUbicacion}</p>
       {direccion.codigoPostal && <p className="text-sm text-muted-foreground">{t('Código postal')}: {direccion.codigoPostal}</p>}
       {onEditar && <div className="flex flex-wrap gap-2 pt-1">
-        {acciones.editar && <Button type="button" variant="outline" size="sm" disabled={bloqueado} onClick={onEditar} aria-label={`${t('Editar dirección')} ${direccion.calleDireccion}`}>{t("Editar")}</Button>}
-        {acciones.principal && <Button type="button" variant="outline" size="sm" disabled={bloqueado} onClick={() => onAccion?.('principal')} aria-label={`${t('Hacer principal la dirección')} ${direccion.calleDireccion}`}>{t("Hacer principal")}</Button>}
-        {acciones.baja && <Button type="button" variant="ghost" size="sm" disabled={bloqueado} onClick={() => onAccion?.('baja')} aria-label={`${t('Eliminar dirección')} ${direccion.calleDireccion}`}>{t("Eliminar dirección")}</Button>}
+        {acciones.editar && <Button type="button" variant="outline" size="sm" disabled={bloqueado} onClick={onEditar} aria-label={t('Editar dirección {direccion}', { direccion: direccion.calleDireccion })}>{t("Editar")}</Button>}
+        {acciones.principal && <Button type="button" variant="outline" size="sm" disabled={bloqueado} onClick={() => onAccion?.('principal')} aria-label={t('Hacer principal la dirección {direccion}', { direccion: direccion.calleDireccion })}>{t("Hacer principal")}</Button>}
+        {acciones.baja && <Button type="button" variant="ghost" size="sm" disabled={bloqueado} onClick={() => onAccion?.('baja')} aria-label={t('Eliminar dirección {direccion}', { direccion: direccion.calleDireccion })}>{t("Eliminar dirección")}</Button>}
       </div>}
       {onEditar && direccion.esPrincipal && <p className="text-xs text-muted-foreground">{t("Para eliminarla, elige primero otra dirección principal.")}</p>}
     </div>

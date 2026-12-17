@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Eye, Pencil, Plus, Power, Search, Trash2 } from 'lucide-react'
 
-import { toApiError } from '@/shared/api'
+import { toApiError, type ApiError } from '@/shared/api'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { descriptorCatalogo, valorCatalogo } from '@/features/catalogos/lib/descriptor'
 import { cn } from '@/shared/lib'
 import { Aviso, Badge, Button, Cargando, Input } from '@/shared/ui'
 import { usePuedeFuncion, hasAnyRole, useAuthStore } from '@/features/auth'
@@ -21,13 +23,15 @@ import {
   useEliminarRegistroCatalogo,
   useRegistrosCatalogo,
 } from '@/features/catalogos/hooks/useCatalogos'
-import { mensajeErrorCatalogo, mensajeSolicitud } from '@/features/catalogos/lib/mensajes'
+import { mensajeErrorCatalogoLocalizado } from '@/features/catalogos/lib/mensajes'
 import { filtrarRegistros, mostrar } from '@/features/catalogos/lib/registro-form'
+
+export type ConfirmacionCatalogo = { tipo: 'solicitud'; id: number } | string | { tipo: 'tasa'; tasa: import('@/features/catalogos/api/catalogos.contract').TasaInteres } | { tipo: 'registro'; accion: 'alta' | 'edicion'; clave: string; nombre: string }
 
 export interface TablaCatalogoProps {
   catalogo: CatalogoAdministrable
   esAdmin: boolean
-  onConfirmar: (mensaje: string | null) => void
+  onConfirmar: (mensaje: ConfirmacionCatalogo | null) => void
   /** Solo las filas que cumplen (p. ej. las comisiones del producto de la pestaña) */
   filtrar?: (registro: RegistroCatalogo) => boolean
   /** Valores que el alta toma sin preguntar (p. ej. el producto de la pestaña); no se muestran */
@@ -51,6 +55,9 @@ export function TablaCatalogo({
   tiposTasa,
   embebido = false,
 }: TablaCatalogoProps) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const tKnown = useTranslateKnown()
   const puedeCrear = usePuedeFuncion('catalogos.crear', esAdmin)
   const puedeEditar = usePuedeFuncion('catalogos.editar', esAdmin)
   const puedeEliminar = usePuedeFuncion('catalogos.eliminar', esAdmin)
@@ -73,7 +80,7 @@ export function TablaCatalogo({
 
   // Catálogos sensibles: primero el código de confirmación
   const [pidiendoCodigo, setPidiendoCodigo] = useState<RegistroCatalogo | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<ApiError | null>(null)
 
   const confirmarEliminar = (registro: RegistroCatalogo, confirmacion?: Confirmacion) => {
     if (catalogo.requiereConfirmacion && !confirmacion) {
@@ -88,11 +95,11 @@ export function TablaCatalogo({
       {
         onSuccess: ({ idSolicitud }) => {
           setPorEliminar(null)
-          onConfirmar(idSolicitud === null ? 'Eliminamos el registro.' : mensajeSolicitud(idSolicitud))
+          onConfirmar(idSolicitud === null ? 'Eliminamos el registro.' : { tipo: 'solicitud', id: idSolicitud })
         },
         onError: (e) => {
           setPorEliminar(null)
-          setError(mensajeErrorCatalogo(toApiError(e)))
+          setError(toApiError(e))
         },
       },
     )
@@ -105,45 +112,38 @@ export function TablaCatalogo({
     actualizar.mutate(
       { clave: catalogo.clave, id: registro.id, body: { estado } },
       {
-        onSuccess: ({ idSolicitud }) =>
-          onConfirmar(
-            idSolicitud !== null
-              ? mensajeSolicitud(idSolicitud)
-              : estado === 'A'
-                ? 'Activamos el registro.'
-                : 'Desactivamos el registro: ya no se ofrece en los formularios.',
-          ),
-        onError: (e) => setError(mensajeErrorCatalogo(toApiError(e))),
+        onSuccess: ({ idSolicitud }) => onConfirmar(idSolicitud !== null ? { tipo: 'solicitud', id: idSolicitud } : estado === 'A' ? 'Activamos el registro.' : 'Desactivamos el registro: ya no se ofrece en los formularios.'),
+        onError: (e) => setError(toApiError(e)),
       },
     )
   }
 
-  const guardado = (mensaje: string) => {
+  const guardado = (mensaje: ConfirmacionCatalogo) => {
     setEditando(null)
     setCreando(false)
     onConfirmar(mensaje)
   }
 
   const contenido = (() => {
-    if (registros.isError) return <Aviso tono="error">{mensajeErrorCatalogo(toApiError(registros.error))}</Aviso>
-    if (registros.isPending) return <Cargando texto="Cargando registros…" />
+    if (registros.isError) return <Aviso tono="error">{mensajeErrorCatalogoLocalizado(toApiError(registros.error), tKnown)}</Aviso>
+    if (registros.isPending) return <Cargando texto={t('Cargando registros…')} />
     const propios = filtrar ? registros.data.filter(filtrar) : registros.data
-    if (propios.length === 0) return <Aviso>Todavía no hay registros.</Aviso>
+    if (propios.length === 0) return <Aviso>{t('Todavía no hay registros.')}</Aviso>
     const visibles = filtrarRegistros(propios, busqueda)
-    if (visibles.length === 0) return <Aviso>Ningún registro coincide con «{busqueda.trim()}».</Aviso>
+    if (visibles.length === 0) return <Aviso>{t('Ningún registro coincide con «{busqueda}».', { busqueda: busqueda.trim() })}</Aviso>
     return (
       <div className="overflow-x-auto">
         <table className="w-full min-w-[640px] text-left text-sm">
-          <caption className="sr-only">{catalogo.nombre}</caption>
+          <caption className="sr-only">{descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre)}</caption>
           <thead className="border-b border-border text-muted-foreground">
             <tr>
               {campos.map((c) => (
                 <th key={c.nombre} scope="col" className="px-3 py-2 font-medium">
-                  {c.etiqueta}
+                  {descriptorCatalogo(language, catalogo.clave, 'campos', c.etiqueta, c.nombre)}
                 </th>
               ))}
-              <th scope="col" className="px-3 py-2 font-medium">Estado</th>
-              {mostrarAcciones && <th scope="col" className="px-3 py-2 text-right font-medium">Acciones</th>}
+              <th scope="col" className="px-3 py-2 font-medium">{t('Estado')}</th>
+              {mostrarAcciones && <th scope="col" className="px-3 py-2 text-right font-medium">{t('Acciones')}</th>}
             </tr>
           </thead>
           <tbody>
@@ -151,20 +151,20 @@ export function TablaCatalogo({
               <tr key={r.id} className="border-b border-border last:border-0">
                 {campos.map((c) => (
                   <td key={c.nombre} className="px-3 py-2 text-heading">
-                    {mostrar(c, r[c.nombre])}
+                    {valorCatalogo(language, catalogo.clave, c.nombre, mostrar(c, r[c.nombre], language))}
                   </td>
                 ))}
                 <td className="px-3 py-2">
                   <Badge className={cn('h-6 px-2.5', r.estado === 'A' ? 'bg-primary/15 text-foreground' : 'bg-muted text-muted-foreground')}>
-                    {r.estado === 'A' ? 'Activo' : 'Inactivo'}
+                    {t(r.estado === 'A' ? 'Activo' : 'Inactivo')}
                   </Badge>
                 </td>
                 {mostrarAcciones && (
                   <td className="px-3 py-2 text-right whitespace-nowrap">
                     {(esComision || puedeEditar) && (
-                      <Button variant="ghost" size="sm" onClick={() => setEditando(r)} aria-label={`${esComision && !editaComision ? 'Consultar' : 'Editar'} registro ${r.id}`}>
+                      <Button variant="ghost" size="sm" onClick={() => setEditando(r)} aria-label={t(esComision && !editaComision ? 'Consultar registro {id}' : 'Editar registro {id}', { id: r.id })}>
                         {esComision && !editaComision ? <Eye /> : <Pencil />}
-                        {esComision && !editaComision ? 'Consultar' : 'Editar'}
+                        {t(esComision && !editaComision ? 'Consultar' : 'Editar')}
                       </Button>
                     )}
                     {!esComision && puedeEliminar && (
@@ -173,10 +173,10 @@ export function TablaCatalogo({
                         size="sm"
                         disabled={actualizar.isPending}
                         onClick={() => cambiarEstado(r)}
-                        aria-label={`${r.estado === 'A' ? 'Desactivar' : 'Activar'} registro ${r.id}`}
+                        aria-label={t(r.estado === 'A' ? 'Desactivar registro {id}' : 'Activar registro {id}', { id: r.id })}
                       >
                         <Power />
-                        {r.estado === 'A' ? 'Desactivar' : 'Activar'}
+                        {t(r.estado === 'A' ? 'Desactivar' : 'Activar')}
                       </Button>
                     )}
                     {!esComision && catalogo.permiteEliminar &&
@@ -187,18 +187,18 @@ export function TablaCatalogo({
                             size="sm"
                             disabled={eliminar.isPending}
                             onClick={() => confirmarEliminar(r)}
-                            aria-label={`Confirmar eliminar registro ${r.id}`}
+                            aria-label={t('Confirmar eliminar registro {id}', { id: r.id })}
                           >
-                            Sí, eliminar
+                            {t('Sí, eliminar')}
                           </Button>
                           <Button variant="ghost" size="sm" onClick={() => setPorEliminar(null)}>
-                            No
+                            {t('No')}
                           </Button>
                         </span>
                       ) : (
-                        <Button variant="ghost" size="sm" onClick={() => setPorEliminar(r.id)} aria-label={`Eliminar registro ${r.id}`}>
+                        <Button variant="ghost" size="sm" onClick={() => setPorEliminar(r.id)} aria-label={t('Eliminar registro {id}', { id: r.id })}>
                           <Trash2 />
-                          Eliminar
+                          {t('Eliminar')}
                         </Button>
                       ))}
                   </td>
@@ -221,19 +221,19 @@ export function TablaCatalogo({
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 id={`titulo-catalogo-${catalogo.clave}`} className="text-lg font-semibold text-heading">{catalogo.nombre}</h2>
-          <p className="text-sm text-muted-foreground">{catalogo.descripcion}</p>
+          <h2 id={`titulo-catalogo-${catalogo.clave}`} className="text-lg font-semibold text-heading">{descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre)}</h2>
+          <p className="text-sm text-muted-foreground">{descriptorCatalogo(language, catalogo.clave, 'descripcion', catalogo.descripcion)}</p>
         </div>
         {puedeCrear && catalogo.permiteCrear && (
           <Button onClick={() => setCreando(true)}>
             <Plus />
-            Nueva tasa
+            {t('Nueva tasa')}
           </Button>
         )}
         {puedeCrear && permiteAlta && (
           <Button onClick={() => setNuevo({ id: '', estado: 'A', ...fijos })}>
             <Plus />
-            Nuevo
+            {t('Nuevo')}
           </Button>
         )}
       </div>
@@ -243,13 +243,13 @@ export function TablaCatalogo({
           type="search"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
-          placeholder={`Buscar en ${catalogo.nombre.toLowerCase()}`}
-          aria-label={`Buscar en ${catalogo.nombre}`}
+          placeholder={t('Buscar en {nombre}', { nombre: descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre).toLowerCase() })}
+          aria-label={t('Buscar en {nombre}', { nombre: descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre) })}
           maxLength={100}
           className="h-11 rounded-xl pl-9"
         />
       </div>
-      {error && <Aviso tono="error">{error}</Aviso>}
+      {error && <Aviso tono="error">{mensajeErrorCatalogoLocalizado(error, tKnown)}</Aviso>}
       {contenido}
       {consultaComision && editando && (
         <ComisionDialog id={Number(editando.id)} puedeEditar={editaComision} onCerrar={() => setEditando(null)} />
@@ -260,7 +260,7 @@ export function TablaCatalogo({
           <ConfirmacionDialog
             clave={catalogo.clave}
             abierto={pidiendoCodigo !== null}
-            accion={`Eliminar en ${catalogo.nombre.toLowerCase()}`}
+            accion={t('Eliminar en {nombre}', { nombre: descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre).toLowerCase() })}
             onCancelar={() => {
               setPidiendoCodigo(null)
               setPorEliminar(null)
@@ -280,7 +280,7 @@ export function TablaCatalogo({
               }}
             />
           )}
-          {catalogo.permiteCrear && <NuevaTasaDialog abierto={creando} tipos={tiposTasa} onCerrar={() => setCreando(false)} onGuardado={guardado} />}
+          {catalogo.permiteCrear && <NuevaTasaDialog abierto={creando} tipos={tiposTasa} onCerrar={() => setCreando(false)} onGuardado={(tasa) => { setCreando(false); onConfirmar({ tipo: 'tasa', tasa }) }} />}
         </>
       )}
     </section>

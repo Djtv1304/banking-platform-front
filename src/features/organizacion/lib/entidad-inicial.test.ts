@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { entidadFormSchema, valoresEntidadInicial } from '@/features/organizacion/lib/entidad-form'
+import { entidadFormSchema, mensajeValidacionEntidad, valoresEntidadInicial } from '@/features/organizacion/lib/entidad-form'
 
 describe('Borrador de configuración inicial de la cooperativa', () => {
   it('empieza vacío, sin asignar datos institucionales ni identificadores administrados por backend', () => {
@@ -16,5 +16,21 @@ describe('Borrador de configuración inicial de la cooperativa', () => {
     const anterior = valoresEntidadInicial()
     anterior.razonSocial = 'Borrador anterior'
     expect(valoresEntidadInicial().razonSocial).toBe('')
+  })
+})
+
+describe('Localización de la validación de la cooperativa', () => {
+  it('localiza el límite emitido por Zod con su cantidad exacta', () => {
+    const result = entidadFormSchema.safeParse({ ...valoresEntidadInicial(), razonSocial: 'a'.repeat(251) })
+    const message = result.error?.issues.find(issue => issue.path[0] === 'razonSocial')?.message
+    expect(mensajeValidacionEntidad(message, 'es')).toBe('Usa hasta 250 caracteres.')
+    expect(mensajeValidacionEntidad(message, 'en')).toBe('Use up to 250 characters.')
+  })
+
+  it('traduce errores fijos de Zod y conserva mensajes desconocidos', () => {
+    const result = entidadFormSchema.safeParse(valoresEntidadInicial())
+    const message = result.error?.issues.find(issue => issue.path[0] === 'razonSocial')?.message
+    expect(mensajeValidacionEntidad(message, 'en')).toBe('Complete this field.')
+    expect(mensajeValidacionEntidad('Mensaje desconocido.', 'en')).toBe('Mensaje desconocido.')
   })
 })

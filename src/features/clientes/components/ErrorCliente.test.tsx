@@ -16,6 +16,14 @@ describe('orientación para errores de clientes', () => {
     expect(vista).toContain('Support code')
   })
 
+  it('conserva un error externo aunque su texto coincida con una etiqueta del catálogo', () => {
+    const error = new ApiError('Activo', 409, 'QA_EXTERNO')
+    const vista = renderToStaticMarkup(
+      <TranslationScope.Provider value="en"><ErrorCliente error={error} /></TranslationScope.Provider>,
+    )
+    expect(vista).toContain('>Activo<')
+  })
+
   it('conserva la indicación del servidor cuando el código no se reconoce', () => {
     const error = new ApiError('Selecciona la agencia del responsable.', 409, 'QA_CODE')
     const vista = renderToStaticMarkup(

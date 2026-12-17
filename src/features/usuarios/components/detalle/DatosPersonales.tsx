@@ -1,3 +1,6 @@
+import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
+import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { usePuedeFuncion, usePermisos, hasPermission, PERMISOS } from '@/features/auth'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
@@ -6,7 +9,7 @@ import { LoaderCircle, Lock, Pencil } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
-import { mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+import { useMensajeErrorCambio } from '@/features/usuarios/lib/useMensajeErrorCambio'
 import {
   editarDatosSchema,
   USUARIO_LIMITES,
@@ -38,23 +41,24 @@ function cambios(usuario: UsuarioDetalle, datos: EditarDatos) {
 
 interface DatosPersonalesProps {
   usuario: UsuarioDetalle
-  onGuardado: (mensaje: string) => void
+  onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** Nombres, apellidos y correo se editan aquí; usuario y cédula identifican a la persona y no cambian */
 export function DatosPersonales({ usuario, onGuardado }: DatosPersonalesProps) {
+  const t = useTranslate()
   const puedeEditar = usePuedeFuncion('usuarios.administrar', hasPermission(usePermisos(), PERMISOS.usuariosEditar))
   const [editando, setEditando] = useState(false)
 
   return (
     <Bloque
       id="datos-personales"
-      titulo="Datos personales"
+      titulo={t('Datos personales')}
       accion={
         puedeEditar && !editando && (
           <Button variant="outline" size="lg" onClick={() => setEditando(true)} className="rounded-lg px-3">
             <Pencil />
-            Editar
+            {t('Editar')}
           </Button>
         )
       }
@@ -70,13 +74,13 @@ export function DatosPersonales({ usuario, onGuardado }: DatosPersonalesProps) {
         />
       ) : (
         <dl className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
-          <Dato label="Nombres">{usuario.nombres}</Dato>
-          <Dato label="Apellidos">{usuario.apellidos}</Dato>
-          <Dato label="Correo electrónico" nota="Correo de su cuenta de acceso.">
+          <Dato label={t('Nombres')}>{usuario.nombres}</Dato>
+          <Dato label={t('Apellidos')}>{usuario.apellidos}</Dato>
+          <Dato label={t('Correo electrónico')} nota={t('Correo de su cuenta de acceso.')}>
             {usuario.email}
           </Dato>
-          <Dato label="Cédula">{usuario.cedula || 'Sin registrar'}</Dato>
-          <Dato label="Usuario">{usuario.username}</Dato>
+          <Dato label={t('Cédula')}>{usuario.cedula || t('Sin registrar')}</Dato>
+          <Dato label={t('Usuario')}>{usuario.username}</Dato>
         </dl>
       )}
     </Bloque>
@@ -90,8 +94,11 @@ function FormularioDatos({
 }: {
   usuario: UsuarioDetalle
   onCancelar: () => void
-  onGuardado: (mensaje: string) => void
+  onGuardado: (mensaje: AvisoUsuario) => void
 }) {
+  const t = useTranslate()
+  const localize = useMensajeValidacion()
+  const mensajeErrorCambio = useMensajeErrorCambio()
   const edicion = useEditarUsuario(usuario.idUsuario)
   const {
     register,
@@ -104,7 +111,10 @@ function FormularioDatos({
     shouldFocusError: true,
   })
   const pendiente = edicion.isPending
-  const error = (campo: keyof EditarDatosInput) => errors[campo]?.message
+  const error = (campo: keyof EditarDatosInput) => {
+    const issue = errors[campo]
+    return issue?.message && issue.type !== 'server' ? localize(issue.message) : issue?.message
+  }
 
   const enviar = handleSubmit(async (datos) => {
     if (edicion.bloqueado) return
@@ -121,19 +131,19 @@ function FormularioDatos({
         if (Object.keys(perfil).length) await edicion.mutateAsync(perfil)
         await edicion.mutateAsync({ email })
       }
-      onGuardado('Guardamos los datos personales.')
+      onGuardado({ mensaje: 'Guardamos los datos personales.' })
     } catch (e) {
       for (const { field, message } of toApiError(e).fields) {
         const campo = nombreCampo(field)
-        if (campo in valores(usuario)) setError(campo as keyof EditarDatosInput, { message }, { shouldFocus: true })
+        if (campo in valores(usuario)) setError(campo as keyof EditarDatosInput, { type: 'server', message }, { shouldFocus: true })
       }
     }
   })
 
   return (
-    <form onSubmit={enviar} noValidate aria-label="Editar datos personales" aria-busy={pendiente} className="flex flex-col gap-6">
+    <form onSubmit={enviar} noValidate aria-label={t('Editar datos personales')} aria-busy={pendiente} className="flex flex-col gap-6">
       <fieldset disabled={pendiente} className="grid min-w-0 gap-5 sm:grid-cols-2">
-        <Campo id="editar-nombres" label="Nombres" error={error('nombres')}>
+        <Campo id="editar-nombres" label={t('Nombres')} error={error('nombres')}>
           <Input
             id="editar-nombres"
             autoComplete="off"
@@ -143,7 +153,7 @@ function FormularioDatos({
             {...register('nombres')}
           />
         </Campo>
-        <Campo id="editar-apellidos" label="Apellidos" error={error('apellidos')}>
+        <Campo id="editar-apellidos" label={t('Apellidos')} error={error('apellidos')}>
           <Input
             id="editar-apellidos"
             autoComplete="off"
@@ -156,9 +166,9 @@ function FormularioDatos({
         <div className="sm:col-span-2">
           <Campo
             id="editar-email"
-            label="Correo electrónico"
+            label={t('Correo electrónico')}
             error={error('email')}
-            ayuda="Revisa que sea correcto: es el correo de su cuenta de acceso."
+            ayuda={t('Revisa que sea correcto: es el correo de su cuenta de acceso.')}
           >
             <Input
               id="editar-email"
@@ -166,7 +176,7 @@ function FormularioDatos({
               autoComplete="off"
               maxLength={USUARIO_LIMITES.email}
               className={campoClassName}
-              {...ariaCampo('editar-email', error('email'), 'Revisa que sea correcto: es el correo de su cuenta de acceso.')}
+              {...ariaCampo('editar-email', error('email'), t('Revisa que sea correcto: es el correo de su cuenta de acceso.'))}
               {...register('email')}
             />
           </Campo>
@@ -175,18 +185,18 @@ function FormularioDatos({
 
       <p className="flex items-center gap-2 text-sm text-muted-foreground">
         <Lock aria-hidden className="size-4 shrink-0" />
-        El usuario ({usuario.username}) y la cédula identifican a la persona y no se pueden cambiar.
+        {t('El usuario ({usuario}) y la cédula identifican a la persona y no se pueden cambiar.', { usuario: usuario.username })}
       </p>
 
         {edicion.isError && !edicion.bloqueado && <ErrorAccion>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
 
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" disabled={pendiente} onClick={onCancelar} className="min-h-11 rounded-xl px-6">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button type="submit" disabled={pendiente || edicion.bloqueado || !isDirty} className="min-h-11 rounded-xl px-6 font-semibold">
           {pendiente && <LoaderCircle className="animate-spin" />}
-          {pendiente ? 'Guardando…' : 'Guardar cambios'}
+          {pendiente ? t('Guardando…') : t('Guardar cambios')}
         </Button>
       </div>
     </form>

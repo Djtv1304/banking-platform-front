@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { useActividadReciente } from '@/features/auth'
 import { obtenerBandeja } from '@/features/aprobaciones/api/aprobaciones.api'
 import { useAccesosAprobaciones, useClaveAprobaciones } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { responsable } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaObjetivo, responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Badge } from '@/shared/ui'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
@@ -70,7 +70,7 @@ export function PendientesInicio() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">
-                    {t('Solicitud #{id}', { id: s.idSolicitud })} · {s.tipoObjetivo} {s.idObjetivo}
+                    {t('Solicitud #{id}', { id: s.idSolicitud })} · {etiquetaObjetivo(s.tipoObjetivo, t)} {s.idObjetivo}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {responsable(s.solicitante)} · <time dateTime={s.fechaSolicitud}>{fecha(s.fechaSolicitud, language)}</time>
