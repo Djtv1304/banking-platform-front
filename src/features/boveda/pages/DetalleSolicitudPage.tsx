@@ -94,7 +94,7 @@ export function DetalleSolicitudPage() {
     const contraparte = nombreBoveda(datos.idBovedaContraparte, lista)
     const pendiente = solicitudPendiente(datos)
     const agenciaOperativa = contexto.data?.idAgencia ?? null
-    const enOrigen = agenciaOperativa !== null && datos.idAgencia === agenciaOperativa
+    const enOrigen = (roles ?? []).includes('ADMIN') || (agenciaOperativa !== null && datos.idAgencia === agenciaOperativa)
     const puedeResolver = pendiente && acceso.resolverSolicitud && enOrigen
     const puedeCancelar = pendiente && acceso.cancelarSolicitud && enOrigen
     const puedeAnular = datos.estado === 'APROBADO' && acceso.resolverSolicitud && enOrigen

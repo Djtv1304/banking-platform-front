@@ -81,7 +81,7 @@ export function DetalleBovedaPage() {
   const inexistente = idBoveda === null || (boveda.isError && esBovedaInexistente(boveda.error))
   const valores = valoresPorDenominacion(boveda.data?.denominaciones ?? [], catalogo.data)
   const agenciaPropia = Boolean(contexto.data?.idAgencia && contexto.data.idAgencia === boveda.data?.idAgencia)
-  const puedeEscribir = agenciaPropia && estaActiva(boveda.data?.estado ?? '')
+  const puedeEscribir = (agenciaPropia || (roles ?? []).includes('ADMIN')) && estaActiva(boveda.data?.estado ?? '')
 
   const saldo = (() => {
     if (!acceso.consultar) {
