@@ -14,6 +14,7 @@ const archivoSchema = z.object({
   reemplazado: z.boolean(),
   idArchivoAnterior: z.number().int().positive().nullable(),
   fechaSubida: z.iso.datetime({ offset: true }),
+  modoDescarga: z.enum(['ARCHIVADO', 'NO_DISPONIBLE']).optional(),
 })
 
 const catalogoSchema = z.object({
@@ -24,6 +25,7 @@ const catalogoSchema = z.object({
     obligatorioJuridico: z.boolean(),
   })),
   maxBytes: z.number().int().positive(),
+  almacenamientoOmitido: z.boolean().optional(),
 })
 const listadoSchema = catalogoSchema.extend({ archivos: z.array(archivoSchema) })
 
