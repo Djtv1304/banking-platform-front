@@ -86,6 +86,9 @@ export function useResolverAprobacion(id: number, operacion?: string) {
   }, onSettled: async (resultado, error, { accion }) => {
     // Tambien un 409 o una caida despues del commit exige releer el estado real.
     await client.invalidateQueries({ queryKey: ['aprobaciones'] })
+    if (operacion && ['CTA-RETENCION', 'CTA-LIBERACION', 'RET-EJECUTAR'].includes(operacion)) {
+      await client.invalidateQueries({ queryKey: ['cuentas'] })
+    }
     if (operacion === OPERACION_TARIFA_COMISION && accion === 'aprobar') {
       await invalidarComisiones(client)
     }

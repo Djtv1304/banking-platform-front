@@ -9,19 +9,24 @@ export const RETENCIONES_TIPO = {
 } as const
 
 export type TipoRetencion = typeof tiposRetencion[number]
+const importe = z.string().regex(/^\d+(?:\.\d{1,2})?$/)
 const esquemaRetencion = z.object({
-  idRetencion: z.number(),
+  idRetencion: z.number().int().positive(),
   tipoRetencion: z.enum(tiposRetencion),
-  monto: z.coerce.number(),
+  monto: importe,
+  montoSolicitado: importe,
+  montoPagado: importe,
+  remanente: importe,
+  pendienteOrden: importe,
   motivo: z.string(),
   documentoReferencia: z.string(),
   origen: z.enum(['Manual', 'Modulo']),
   fechaInicio: z.string(),
   fechaFin: z.string().nullable(),
-  estado: z.string(),
+  estado: z.enum(['Pendiente', 'Activa', 'Liberada', 'Ejecutada', 'Rechazada', 'Cancelada']),
+  idSolicitud: z.number().int().positive().nullable(),
   motivoLiberacion: z.string().nullable(),
 })
-const solicitud = z.object({ idSolicitud: z.number() })
 const ruta = (cuenta: number) => `/api/v1/cuentas/${cuenta}/retenciones`
 
 export async function consultarRetenciones(cuenta: number) {
@@ -36,27 +41,33 @@ export async function solicitarRetencion(cuenta: number, body: {
   documentoReferencia: string
   fechaFin: string | null
 }) {
-  const { data } = await apiClient.post<unknown>(ruta(cuenta), body)
-  return solicitud.parse(data)
+  const { data, status } = await apiClient.post<unknown>(ruta(cuenta), body)
+  return confirmarSolicitud(status, data)
 }
 
-export async function solicitarLiberacion(cuenta: number, id: number, motivo: string) {
-  const { data } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo })
-  return solicitud.parse(data)
+export async function solicitarLiberacion(cuenta: number, id: number, motivo: string, evidenciaSha256?: string) {
+  const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/liberacion`, { motivo, evidenciaSha256 })
+  return confirmarSolicitud(status, data)
 }
 
 /**
  * E7-16 · Pago interno de una retención por orden judicial (CTASolicitarEjecucionRetencion, backend #771).
- * Pide `ret-ejecutar` y una agencia activa (la retención y el destino se buscan en ella); otra persona con
- * `ret-ejecutar:aprobar` lo aprueba en Aprobaciones (RET-EJECUTAR) y lo ejecuta el rol CUMPLIMIENTO con `ret-ejecutar`.
+ * Cumplimiento solicita con `ret-ejecutar` y otra persona resuelve `RET-EJECUTAR`
+ * con `ret-ejecutar:aprobar` en el alcance de la retención.
  * Solo `medio: 'Interna'`.
  * Sin su configuración contable responde 503 sin efectos.
  */
 export const PERMISO_PAGO_JUDICIAL = 'ret-ejecutar'
 export const SIN_CONFIRMAR_PAGO_JUDICIAL = 'sin_confirmar'
 
-export async function solicitarPagoJudicial(cuenta: number, id: number, datos: { idCuentaDestino: number; referenciaJudicial: string }) {
+export async function solicitarPagoJudicial(cuenta: number, id: number, datos: {
+  idCuentaDestino: number; referenciaJudicial: string; monto: string; idClienteBeneficiario: number; evidenciaSha256: string
+}) {
   const { data, status } = await apiClient.post<unknown>(`${ruta(cuenta)}/${id}/ejecucion`, { medio: 'Interna', ...datos })
+  return confirmarSolicitud(status, data)
+}
+
+function confirmarSolicitud(status: number, data: unknown) {
   const aceptada = aceptadaSchema.safeParse(data)
   if (status !== 202 || !aceptada.success) {
     throw new ApiError('No pudimos confirmar si la solicitud quedó registrada.', status, SIN_CONFIRMAR_PAGO_JUDICIAL)

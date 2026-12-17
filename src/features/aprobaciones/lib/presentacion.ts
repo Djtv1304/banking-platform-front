@@ -116,18 +116,32 @@ export const reversoSinDetalle = (despues: Record<string, unknown>) => !('motivo
 export const esReversoTransaccion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
   s.codigoTransaccion === 'TRX-REVERSAR' && s.tipoObjetivo === 'Transaccion'
 
-/** E7-16 · RET-EJECUTAR congela la retención (estado y monto) y propone dejarla Ejecutada; el objetivo es «cuenta:retención» */
+/** E7-16 · RET-EJECUTAR congela el abono y el remanente; el objetivo es «cuenta:retención». */
 const camposPagoJudicial: Record<string, string> = {
   estado: 'Estado de la retención',
-  monto: 'Monto retenido',
+  monto: 'Monto del abono',
+  remanente: 'Remanente retenido',
+  montoPagado: 'Acumulado pagado',
+  montoLiberado: 'Importe por liberar',
+  referenciaJudicial: 'Referencia de la orden judicial',
+  pendienteOrden: 'Pendiente de la orden',
+  idCuentaDestino: 'Cuenta de destino (ID)',
+  idClienteBeneficiario: 'Beneficiario (ID)',
+  evidenciaSha256: 'Huella SHA-256 de la instrucción',
 }
+const importesPagoJudicial = ['monto', 'remanente', 'montoPagado', 'montoLiberado', 'pendienteOrden']
 const ESTADOS_RETENCION: Record<string, string> = { Activa: 'Activa', Ejecutada: 'Pagada por orden judicial' }
 
 export const presentacionPagoJudicial = {
   campo: (clave: string) => camposPagoJudicial[clave] ?? nombreCampo(clave),
-  valor: (clave: string, valor: string) => clave === 'monto' && /^\d+(\.\d+)?$/.test(valor)
+  valor: (clave: string, valor: string) => importesPagoJudicial.includes(clave) && /^\d+(\.\d+)?$/.test(valor)
     ? formatCurrency('es', Number(valor), 'USD')
     : clave === 'estado' ? ESTADOS_RETENCION[valor] : undefined,
+}
+
+export const presentacionLevantamientoJudicial = {
+  ...presentacionPagoJudicial,
+  campo: (clave: string) => clave === 'evidenciaSha256' ? 'Huella SHA-256 del levantamiento' : presentacionPagoJudicial.campo(clave),
 }
 
 export const esPagoJudicial = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>

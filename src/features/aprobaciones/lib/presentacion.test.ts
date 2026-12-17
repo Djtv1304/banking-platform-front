@@ -106,7 +106,8 @@ describe('presentación del pago judicial (E7-16)', () => {
   })
 
   it('muestra el monto como moneda y el estado propuesto', () => {
-    expect(presentacionPagoJudicial.campo('monto')).toBe('Monto retenido')
+    expect(presentacionPagoJudicial.campo('monto')).toBe('Monto del abono')
+    expect(presentacionPagoJudicial.campo('remanente')).toBe('Remanente retenido')
     expect(sinEspacios(presentacionPagoJudicial.valor('monto', '250.00'))).toBe(sinEspacios(presentacionLimiteEfectivo.valor('limiteEfectivoCaja', '250.00')))
     expect(presentacionPagoJudicial.valor('estado', 'Ejecutada')).toBe('Pagada por orden judicial')
   })
