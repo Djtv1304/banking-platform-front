@@ -168,6 +168,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         label: 'Corte y reclasificación contable',
         Icon: ClipboardCheck,
         permiso: PERMISOS.corteAcceder,
+        roles: ['CONTADOR'],
       },
       {
         to: '/contabilidad/fecha-contable',

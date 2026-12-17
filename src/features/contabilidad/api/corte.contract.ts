@@ -1,4 +1,7 @@
 import { z } from 'zod'
+import { estadoSolicitudSchema } from '@/features/aprobaciones/api/aprobaciones.contract'
+
+export const CODIGO_CORTE = 'CON-CORTE-E201'
 
 export const auxiliares = ['11010505', '11010510', '11010515', '21013505', '21013510'] as const
 export const identificador = z.guid('Ingresa un UUID válido.')
@@ -44,32 +47,39 @@ export function diferencias(plan: Manifiesto) {
   return avisos
 }
 
-export const aprobacionSchema = z.strictObject({
-  hashPlan: z.string().regex(/^[a-fA-F0-9]{64}$/),
-  comentario: z.string().trim().min(1).max(500),
+export const hashPlanSchema = z.string().regex(/^[a-fA-F0-9]{64}$/)
+const referenciaPlan = z.object({
+  idPlan: identificador,
+  hashPlan: hashPlanSchema,
+  versionObjetivo: z.string().min(1),
 })
-const respuesta = z.object({
-  IdPlan: identificador, Contenido: z.string(), HashPlan: aprobacionSchema.shape.hashPlan,
-  IdSolicitud: z.number().int().negative().nullable(),
+export const solicitudCorteSchema = referenciaPlan.extend({
+  idSolicitud: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),
+  estado: estadoSolicitudSchema,
+  requiereAprobacion: z.boolean(),
 })
+const planSchema = referenciaPlan.extend({ contenido: z.string() })
 const congelado = manifiestoSchema.extend({
   IdPlan: identificador, PreparadoPor: z.number().int().positive(), Alcance: z.literal('EFECTIVO_AHORRO'),
 })
-export function leerPlan(data: unknown, solicitado?: string) {
-  const plan = respuesta.parse(data)
-  const contenido = congelado.parse(JSON.parse(plan.Contenido))
-  const id = plan.IdPlan.toLowerCase()
-  if (contenido.IdPlan.toLowerCase() !== id || (solicitado && solicitado.toLowerCase() !== id)) {
+
+export function leerPlan(data: unknown, solicitado: string) {
+  const plan = planSchema.parse(data)
+  const manifiesto = congelado.parse(JSON.parse(plan.contenido))
+  const id = plan.idPlan.toLowerCase()
+  if (manifiesto.IdPlan.toLowerCase() !== id || solicitado.toLowerCase() !== id) {
     throw new Error('El identificador del plan no coincide.')
   }
-  return { ...plan, contenido }
+  return { ...plan, manifiesto }
 }
+
 export type PlanCorte = ReturnType<typeof leerPlan>
 
-export function leerRecibo(data: unknown, revisado: PlanCorte) {
-  const recibo = leerPlan(data, revisado.IdPlan)
-  if (recibo.IdSolicitud === null || recibo.HashPlan !== revisado.HashPlan || recibo.Contenido !== revisado.Contenido) {
-    throw new Error('El recibo no corresponde al plan revisado.')
-  }
-  return recibo
+export const estadosCorte: Record<z.infer<typeof estadoSolicitudSchema>, string> = {
+  Pendiente: 'Pendiente de aprobación.',
+  Aprobada: 'Aprobación registrada. La ejecución o el cierre sigue en recuperación.',
+  Ejecutada: 'Corte ejecutado. El movimiento contable quedó aplicado.',
+  Rechazada: 'Solicitud rechazada. El corte quedó sin efecto.',
+  Cancelada: 'Solicitud cancelada. El corte quedó sin efecto.',
+  Fallida: 'Solicitud cerrada sin efecto contable.',
 }

@@ -19,12 +19,20 @@ export const notificacionesSchema = z.object({ items: z.array(solicitudSchema), 
 export const resultadoSchema = z.object({ idSolicitud: z.number().int().positive(), estado: estadoSolicitudSchema })
 export const estadoResueltoSchema = estadoSolicitudSchema.exclude(['Pendiente', 'Aprobada'])
 export type EstadoResuelto = z.infer<typeof estadoResueltoSchema>
-export type BandejaNombre = 'pendientes' | 'mias' | 'resueltas'
+export type BandejaNombre = 'pendientes' | 'mias' | 'resueltas' | 'aprobadas'
 export type Solicitud = z.infer<typeof solicitudSchema>
 export type DetalleSolicitud = z.infer<typeof detalleSchema>
-export type Accion = 'aprobar' | 'rechazar' | 'cancelar'
+export type Accion = 'aprobar' | 'rechazar' | 'cancelar' | 'revocar'
 export interface SolicitudEntrada { codigoTransaccion: string; tipoObjetivo: string; idObjetivo: string; idAgencia: string | null; contenido: Record<string, unknown> }
-export const comentarioSchema = (accion: Accion) => z.object({ comentario: z.string().trim().max(300, 'El comentario admite hasta 300 caracteres.').refine((s) => accion !== 'rechazar' || s.length > 0, 'Escribe el motivo del rechazo.') })
+export function comentarioObligatorio(accion: Accion, esCorte = false) {
+  return accion === 'rechazar' || accion === 'revocar' || (esCorte && accion === 'aprobar')
+}
+
+export const comentarioSchema = (accion: Accion, esCorte = false) => z.object({
+  comentario: z.string().trim().max(300, 'El comentario admite hasta 300 caracteres.')
+    .refine(s => !comentarioObligatorio(accion, esCorte) || s.length > 0,
+      accion === 'rechazar' ? 'Escribe el motivo del rechazo.' : 'Escribe un comentario.'),
+})
 
 export const historialItemSchema = z.object({
   idSolicitud: z.number().int().positive().max(Number.MAX_SAFE_INTEGER),

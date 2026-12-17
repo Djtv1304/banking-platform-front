@@ -5,10 +5,10 @@
  * (require_roles). Un permiso nuevo se acuerda antes de crearlo en WorkOS.
  */
 type Regla =
-  | { readonly permiso: string }
+  | { readonly permiso: string; readonly roles?: readonly string[] }
   | { readonly roles: readonly string[] }
   /** Basta uno de estos permisos de WorkOS (consultas que el backend abre a varias capacidades) */
-  | { readonly algunPermiso: readonly string[] }
+  | { readonly algunPermiso: readonly string[]; readonly roles?: readonly string[] }
 
 const ESCRITURAS = {
   organizacionEditar: { roles: ['ADMIN'] },
@@ -36,9 +36,9 @@ const ESCRITURAS = {
   tarjetasEstado: { roles: ['ASESOR', 'SUPERVISOR', 'ADMIN'] },
   // Plan de cuentas: crear, editar y eliminar (CONTADOR, ADMIN y SUPERVISOR)
   contabilidadEditar: { roles: ['CONTADOR', 'ADMIN', 'SUPERVISOR'] },
-  cortePreparar: { permiso: 'con-reclasificacion-preparar' },
-  corteAprobar: { permiso: 'con-reclasificacion-aprobar' },
-  corteAcceder: { algunPermiso: ['con-reclasificacion-preparar', 'con-reclasificacion-aprobar'] },
+  cortePreparar: { roles: ['CONTADOR'], permiso: 'con-reclasificacion-preparar' },
+  corteAprobar: { roles: ['CONTADOR'], permiso: 'con-reclasificacion-aprobar' },
+  corteAcceder: { roles: ['CONTADOR'], algunPermiso: ['con-reclasificacion-preparar', 'con-reclasificacion-aprobar'] },
   plantillasEditar: { permiso: 'con-plantilla-editar' },
   cuentasProductoEditar: { permiso: 'con-cuenta-editar' },
   cajaOperar: { roles: ['CAJERO'] },
@@ -79,9 +79,11 @@ export function accionesPermitidas(roles: readonly string[], permisos: readonly 
     .filter(([accion, regla]) => {
       const funcion = FUNCIONES_ACCION[accion]
       if (funciones && funcion) return funciones.includes(funcion)
+      const tieneRol = !regla.roles || regla.roles.some((rol) => conRol.has(rol))
+      if (!tieneRol) return false
       if ('permiso' in regla) return permisos.includes(regla.permiso)
       if ('algunPermiso' in regla) return regla.algunPermiso.some((permiso) => permisos.includes(permiso))
-      return regla.roles.some((rol) => conRol.has(rol))
+      return true
     })
     .map(([accion]) => accion)
 }
