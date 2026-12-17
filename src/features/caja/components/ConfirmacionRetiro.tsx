@@ -6,6 +6,7 @@ import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
+import { ApiError, toApiError } from '@/shared/api'
 import { Aviso } from '@/shared/ui'
 
 interface Props {
@@ -27,6 +28,13 @@ export function ConfirmacionRetiro({ idJornada, cuenta, retiro, presentante, pre
   const operacion = redencion ? 'pago de redención' : 'retiro'
   const mensajeError = redencion ? mensajeErrorRedencion : mensajeErrorRetiro
   const envio = useEnvioVentanilla(() => registrarRetiro(idJornada, retiro), alCompletar)
+
+  const funcionApagada = redencion && envio.envio.isError && toApiError(envio.envio.error).code === 'FUNCION_NO_DISPONIBLE'
+
+  const codigoFallo = redencion && envio.solicitud?.estado === 'Fallida' ? envio.solicitud.codigoError : null
+  const fallo = codigoFallo && mensajeErrorRedencion(
+    new ApiError('El pago de redención no se aplicó (' + codigoFallo + ').', 409, codigoFallo), 'aplicar la redención',
+  )
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="retiro-confirmacion">
@@ -68,7 +76,8 @@ export function ConfirmacionRetiro({ idJornada, cuenta, retiro, presentante, pre
         )}
       </dl>
       {previsto?.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
-      <CierreEnvio {...envio} operacion={operacion} mensajeError={mensajeError} alEditar={alEditar} alNuevo={alNuevo} />
+      {fallo && <Aviso tono="error">{fallo}</Aviso>}
+      <CierreEnvio {...envio} incompleto={funcionApagada} envioIncierto={envio.envioIncierto && !funcionApagada} operacion={operacion} mensajeError={mensajeError} alEditar={alEditar} alNuevo={alNuevo} />
     </section>
   )
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 
+import { useAuthStore } from '@/features/auth'
 import type { ComprobanteRetiro, Retiro } from '@/features/caja/api/retiro.contract'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
@@ -18,6 +19,7 @@ export function ResultadoRetiro({
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
   const redencion = retiro.idRedencion !== undefined
+  const puedeImprimir = useAuthStore(s => s.user?.permisos.includes('trx-comprobante'))
   const { valores } = useValoresDenominaciones()
   const piezas = comprobante.denominaciones?.length ? comprobante.denominaciones : retiro.desglose
 
@@ -61,8 +63,8 @@ export function ResultadoRetiro({
         <TablaPiezas titulo="Piezas entregadas" desglose={piezas} valores={valores} />
       </section>
       <div className="flex flex-wrap items-start justify-end gap-3">
-        <BotonComprobante idTransaccion={comprobante.idTransaccion} />
-        <Button onClick={alNuevo}>Nuevo retiro</Button>
+        {(!redencion || puedeImprimir) && <BotonComprobante idTransaccion={comprobante.idTransaccion} />}
+        <Button onClick={alNuevo}>{redencion ? 'Nuevo pago de redención' : 'Nuevo retiro'}</Button>
       </div>
     </section>
   )

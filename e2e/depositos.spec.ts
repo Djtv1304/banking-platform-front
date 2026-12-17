@@ -114,7 +114,7 @@ test('registra terceros, recupera el comprobante tras aprobación y captura seri
   expect(envios).toHaveLength(1)
   await page.getByRole('button', { name: 'Consultar aprobación' }).click()
   await expect(page.getByText(comprobante.numeroComprobante)).toBeVisible()
-  await expect(page.getByText(/de excedente a la bóveda/)).toBeVisible()
+  await expect(page.getByText(/sobre su límite de efectivo.*se devuelve a la bóveda todo el efectivo/)).toBeVisible()
   expect(envios[0].depositante).toEqual({ rol: 'Tercero', nombre: 'Persona de prueba', tipoDocumento: 'CED', numeroDocumento: 'TEST000123' })
   expect(envios[0].declaracionOrigenFondos).toBe('Ingresos de prueba')
 
