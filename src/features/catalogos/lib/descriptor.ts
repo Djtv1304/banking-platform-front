@@ -3,6 +3,21 @@
 import type { Language } from '@/shared/i18n/language-store'
 type Par = readonly [string, string]
 type Definicion = { nombre: Par; descripcion: Par; campos: Record<string, Par> }
+const etiquetasComunes = {
+  vigenciaDesde: ["Vigente desde", "Valid from"],
+  vigenciaHasta: ["Vigente hasta", "Valid until"],
+  canal: ["Canal", "Channel"],
+  codigo: ["Código", "Code"],
+  producto: ["Producto", "Product"],
+  naturaleza: ["Naturaleza", "Nature"],
+  tipo: ["Tipo", "Type"],
+  calculo: ["Cálculo", "Calculation"],
+  valor: ["Valor", "Value"],
+  descripcion: ["Descripción", "Description"],
+  nombre: ["Nombre", "Name"],
+  orden: ["Orden", "Order"],
+} as const
+
 const originales: Record<string, Definicion> = {
   "tasas-interes": {
     "nombre": [
@@ -42,14 +57,8 @@ const originales: Record<string, Definicion> = {
         "Plazo máximo (meses)",
         "Maximum term (months)"
       ],
-      "vigenciaDesde": [
-        "Vigente desde",
-        "Valid from"
-      ],
-      "vigenciaHasta": [
-        "Vigente hasta",
-        "Valid until"
-      ]
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta
     }
   },
   "comisiones": {
@@ -66,51 +75,21 @@ const originales: Record<string, Definicion> = {
       "valorMaximo": ["Cargo máximo autorizado", "Maximum authorized charge"],
       "montoMinimo": ["Cobro mínimo (solo %)", "Minimum charge (percentage only)"],
       "montoMaximo": ["Cobro máximo (solo %)", "Maximum charge (percentage only)"],
-      "codigoCanal": ["Canal", "Channel"],
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "grupo": [
-        "Producto",
-        "Product"
-      ],
-      "naturaleza": [
-        "Naturaleza",
-        "Nature"
-      ],
-      "tipoComision": [
-        "Tipo",
-        "Type"
-      ],
-      "tipoCalculo": [
-        "Cálculo",
-        "Calculation"
-      ],
-      "valor": [
-        "Valor",
-        "Value"
-      ],
+      "codigoCanal": etiquetasComunes.canal,
+      "codigo": etiquetasComunes.codigo,
+      "grupo": etiquetasComunes.producto,
+      "naturaleza": etiquetasComunes.naturaleza,
+      "tipoComision": etiquetasComunes.tipo,
+      "tipoCalculo": etiquetasComunes.calculo,
+      "valor": etiquetasComunes.valor,
       "cuentaIngreso": [
         "Cuenta de ingreso",
         "Income account"
       ],
-      "nombreCanal": [
-        "Canal",
-        "Channel"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ],
-      "vigenciaDesde": [
-        "Vigente desde",
-        "Valid from"
-      ],
-      "vigenciaHasta": [
-        "Vigente hasta",
-        "Valid until"
-      ]
+      "nombreCanal": etiquetasComunes.canal,
+      "descripcion": etiquetasComunes.descripcion,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta
     }
   },
   "seguros": {
@@ -123,38 +102,17 @@ const originales: Record<string, Definicion> = {
       "Insurance (fixed or percentage) linked to products and subproducts."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "grupo": [
-        "Producto",
-        "Product"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
+      "codigo": etiquetasComunes.codigo,
+      "grupo": etiquetasComunes.producto,
+      "nombre": etiquetasComunes.nombre,
       "aseguradora": [
         "Aseguradora",
         "Insurer"
       ],
-      "tipoCalculo": [
-        "Cálculo",
-        "Calculation"
-      ],
-      "valor": [
-        "Valor",
-        "Value"
-      ],
-      "vigenciaDesde": [
-        "Vigente desde",
-        "Valid from"
-      ],
-      "vigenciaHasta": [
-        "Vigente hasta",
-        "Valid until"
-      ]
+      "tipoCalculo": etiquetasComunes.calculo,
+      "valor": etiquetasComunes.valor,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta
     }
   },
   "sistemas-amortizacion": {
@@ -167,18 +125,9 @@ const originales: Record<string, Definicion> = {
       "Amortization schedules that a loan subproduct can offer."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ]
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "descripcion": etiquetasComunes.descripcion
     }
   },
   "redes": {
@@ -191,18 +140,9 @@ const originales: Record<string, Definicion> = {
       "Visa, Mastercard… and the requirements for issuing a card on each network."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ],
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "descripcion": etiquetasComunes.descripcion,
       "ingresoMinimo": [
         "Ingreso mínimo",
         "Minimum income"
@@ -227,26 +167,11 @@ const originales: Record<string, Definicion> = {
       "Top-level products (Accounts, Cards, Loans, Investments). Each has a tab under Products; its nature determines its rules."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
-      "naturaleza": [
-        "Naturaleza",
-        "Nature"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ],
-      "orden": [
-        "Orden",
-        "Order"
-      ]
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "naturaleza": etiquetasComunes.naturaleza,
+      "descripcion": etiquetasComunes.descripcion,
+      "orden": etiquetasComunes.orden
     }
   },
   "segmentos-credito": {
@@ -259,14 +184,8 @@ const originales: Record<string, Definicion> = {
       "SEPS segments available to a loan product. The accounting portfolio determines its accounts and cannot be changed after creation."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
       "grupo": [
         "Grupo",
         "Group"
@@ -275,10 +194,7 @@ const originales: Record<string, Definicion> = {
         "Cartera contable",
         "Accounting portfolio"
       ],
-      "orden": [
-        "Orden",
-        "Order"
-      ]
+      "orden": etiquetasComunes.orden
     }
   },
   "bines": {
@@ -315,18 +231,9 @@ const originales: Record<string, Definicion> = {
       "Teller, ATM, online banking… Their security requirements cannot be edited here."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ],
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "descripcion": etiquetasComunes.descripcion,
       "modo": [
         "Modo",
         "Mode"
@@ -351,18 +258,9 @@ const originales: Record<string, Definicion> = {
       "Banknotes and coins counted at the teller and vault."
     ],
     "campos": {
-      "tipoPieza": [
-        "Tipo",
-        "Type"
-      ],
-      "valor": [
-        "Valor",
-        "Value"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ]
+      "tipoPieza": etiquetasComunes.tipo,
+      "valor": etiquetasComunes.valor,
+      "descripcion": etiquetasComunes.descripcion
     }
   },
   "tipos-movimiento-caja": {
@@ -375,18 +273,9 @@ const originales: Record<string, Definicion> = {
       "Reasons for cash inflows and outflows. The nature cannot be edited."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ],
-      "naturaleza": [
-        "Naturaleza",
-        "Nature"
-      ]
+      "codigo": etiquetasComunes.codigo,
+      "descripcion": etiquetasComunes.descripcion,
+      "naturaleza": etiquetasComunes.naturaleza
     }
   },
   "actividades-economicas": {
@@ -411,10 +300,7 @@ const originales: Record<string, Definicion> = {
         "Sección",
         "Section"
       ],
-      "descripcion": [
-        "Descripción",
-        "Description"
-      ]
+      "descripcion": etiquetasComunes.descripcion
     }
   },
   "tipos-antecedente": {
@@ -431,10 +317,7 @@ const originales: Record<string, Definicion> = {
         "Grupo del COIP",
         "COIP group"
       ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ],
+      "nombre": etiquetasComunes.nombre,
       "categoria": [
         "Categoría",
         "Category"
@@ -455,14 +338,8 @@ const originales: Record<string, Definicion> = {
       "Customer location types. Retiring a type preserves existing addresses."
     ],
     "campos": {
-      "codigo": [
-        "Código",
-        "Code"
-      ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ]
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre
     }
   },
   "paises": {
@@ -475,18 +352,12 @@ const originales: Record<string, Definicion> = {
       "Customer nationality and country of residence (ISO 3166-1)."
     ],
     "campos": {
-      "codigoPais": [
-        "Código",
-        "Code"
-      ],
+      "codigoPais": etiquetasComunes.codigo,
       "codigoNumerico": [
         "Código numérico",
         "Numeric code"
       ],
-      "nombrePais": [
-        "Nombre",
-        "Name"
-      ]
+      "nombrePais": etiquetasComunes.nombre
     }
   },
   "ciudades": {
@@ -507,10 +378,7 @@ const originales: Record<string, Definicion> = {
         "Provincia",
         "Province"
       ],
-      "nombre": [
-        "Nombre",
-        "Name"
-      ]
+      "nombre": etiquetasComunes.nombre
     }
   }
 }
