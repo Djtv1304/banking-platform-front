@@ -98,7 +98,7 @@ export function DetalleSolicitudPage() {
     const puedeResolver = pendiente && acceso.resolverSolicitud && enOrigen
     const puedeCancelar = pendiente && acceso.cancelarSolicitud && enOrigen
     const puedeAnular = datos.estado === 'APROBADO' && acceso.resolverSolicitud && enOrigen
-    const confirmaciones = acceso.resolverSolicitud ? accionesConfirmacion(datos, agenciaOperativa) : []
+    const confirmaciones = acceso.resolverSolicitud ? accionesConfirmacion(datos, agenciaOperativa, (roles ?? []).includes('ADMIN')) : []
 
     return (
       <>

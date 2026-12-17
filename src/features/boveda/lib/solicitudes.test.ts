@@ -39,6 +39,7 @@ describe('solicitudes de movimiento', () => {
     expect(accionesConfirmacion(enTransito, '001')).toEqual(['devolucion'])
     expect(accionesConfirmacion(enTransito, '003')).toEqual([])
     expect(accionesConfirmacion(enTransito, null)).toEqual([])
+    expect(accionesConfirmacion(enTransito, null, true)).toEqual(['recepcion', 'devolucion'])
     expect(accionesConfirmacion({ ...base, estado: 'ANULADA' }, '001')).toEqual([])
   })
 

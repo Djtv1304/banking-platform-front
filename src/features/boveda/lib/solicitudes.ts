@@ -29,10 +29,10 @@ export const etiquetaEstadoSolicitud = (estado: string) => ETIQUETAS_ESTADO[norm
 /** Solo una solicitud pendiente se puede aprobar, rechazar o cancelar */
 export const solicitudPendiente = (solicitud: Pick<SolicitudMovimiento, 'estado'>) => normalizar(solicitud.estado) === 'PENDIENTE'
 
-export function accionesConfirmacion(solicitud: SolicitudMovimiento, agencia: string | null): AccionSolicitud[] {
-  if (!agencia) return []
-  const origen = agencia === solicitud.idAgencia
-  const destino = agencia === solicitud.idAgenciaDestino
+export function accionesConfirmacion(solicitud: SolicitudMovimiento, agencia: string | null, global = false): AccionSolicitud[] {
+  if (!global && !agencia) return []
+  const origen = global || agencia === solicitud.idAgencia
+  const destino = global || agencia === solicitud.idAgenciaDestino
   const estado = normalizar(solicitud.estado)
   if (estado === 'PENDIENTE' && origen) return ['aprobacion']
   if (estado === 'APROBADO' && origen) return [solicitud.tipoMovimiento === 'ProvisionExterna' ? 'recepcion' : 'despacho']
