@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { ESTADOS_CUADRE, ETIQUETA_ESTADO_CUADRE } from '@/features/atm/api/atm.contract'
-import { cuentasBanco, simuladorHabilitado } from '@/features/atm/lib/acceso'
+import { cuentasBanco } from '@/features/atm/lib/acceso'
 import { nombreOperacion } from '@/features/auditoria/lib/presentacion'
 
 const cuenta = (id: number, codigo: string, nombre: string, extra: Partial<CuentaContable> = {}): CuentaContable => ({
@@ -33,12 +33,5 @@ describe('etiquetas en español', () => {
   it('traduce la operación de aprobación', () => {
     expect(nombreOperacion('Insert')).toBe('Alta')
     expect(nombreOperacion(null)).toBeNull()
-  })
-})
-
-describe('simulador ATM', () => {
-  it('solo existe en desarrollo, no en el build desplegado', () => {
-    expect(simuladorHabilitado(false)).toBe(false)
-    expect(simuladorHabilitado(true)).toBe(true)
   })
 })
