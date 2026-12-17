@@ -15,8 +15,11 @@ import {
 const TIPOS = ['application/pdf', 'image/jpeg', 'image/png']
 const fecha = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium' })
 
+const AVISO_OMITIDO = 'El almacenamiento de archivos está suspendido temporalmente. No se pueden subir ni descargar archivos.'
+
 function mensaje(error: unknown) {
   if (!(error instanceof ApiError)) return 'Ocurrió un error con los archivos. Inténtalo nuevamente.'
+  if (error.status === 503 && error.code === 'ALMACEN_DOCUMENTAL_OMITIDO') return AVISO_OMITIDO
   if (error.status === 503 && ['http_503', 'ALMACENAMIENTO_NO_DISPONIBLE'].includes(error.code)) {
     return 'No se pudo abrir el archivo en este momento. Inténtalo más tarde.'
   }
@@ -132,10 +135,12 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
 
   const catalogo = consulta.data?.clases ?? []
   const archivos = puedeVer ? listado.data?.archivos ?? [] : []
+  const omitido = consulta.data?.almacenamientoOmitido === true || listado.data?.almacenamientoOmitido === true
 
   return (
     <div className="space-y-4">
-      {puedeSubir && (
+      {omitido && <p role="status" className="rounded-xl border border-border p-3 text-sm">{AVISO_OMITIDO}</p>}
+      {puedeSubir && !omitido && (
         <form className="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-2"
           onSubmit={(evento) => { evento.preventDefault(); enviar() }}>
           {anterior && (
@@ -187,7 +192,7 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                {archivo.estadoAnalisis === 'Limpio' && <>
+                {archivo.estadoAnalisis === 'Limpio' && archivo.modoDescarga !== 'NO_DISPONIBLE' && !omitido && <>
                   <Button type="button" variant="outline" size="sm" disabled={leyendo}
                     onClick={() => void verContenido(archivo, false)}><Eye />Ver</Button>
                   <Button type="button" variant="outline" size="sm" disabled={leyendo}
