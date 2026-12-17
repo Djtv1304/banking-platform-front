@@ -11,8 +11,8 @@ export const CAJA_ROLES = {
   ventanilla: ['CAJERO'],
   /** E7-02 · El supervisor o el administrador confirma o rechaza las dotaciones que piden los cajeros */
   confirmarDotacion: ['SUPERVISOR', 'ADMIN'],
-  /** E7-09 · CAJ-15 y CAJ-17: autoriza la diferencia del conteo y confirma el efectivo devuelto */
-  confirmarCierre: ['SUPERVISOR'],
+  /** E7-09 · CAJ-15 y CAJ-17: el supervisor o el administrador autorizan la diferencia y confirman el efectivo devuelto */
+  confirmarCierre: ['SUPERVISOR', 'ADMIN'],
   /** E7-12 · Fin de día de la agencia (solo consulta) */
   finDeDia: ['SUPERVISOR', 'CONTADOR', 'AUDITOR'],
 } as const satisfies Record<string, readonly string[]>
