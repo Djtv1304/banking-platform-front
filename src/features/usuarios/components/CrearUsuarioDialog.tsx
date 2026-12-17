@@ -1,3 +1,5 @@
+import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -39,6 +41,9 @@ interface CrearUsuarioDialogProps {
 
 /** AUT-06 · El usuario recibe una invitación por correo y define su contraseña al aceptarla */
 export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
+  const t = useTranslate()
+  const validarTexto = useMensajeValidacion()
+  const localize = useTranslateKnown()
   const creacion = useCrearUsuario()
   const agencias = useAgencias()
   const agenciasActivas = agencias.data.filter((agencia) => agencia.estado === 'A')
@@ -84,16 +89,25 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
       const e = toApiError(error)
       for (const { field, message } of e.fields) {
         const campo = nombreCampo(field)
-        if (CAMPOS.has(campo)) setError(campo as keyof CrearUsuarioInput, { message }, { shouldFocus: true })
+        if (CAMPOS.has(campo)) setError(campo as keyof CrearUsuarioInput, { type: 'server', message }, { shouldFocus: true })
       }
     }
   })
 
-  const error = (campo: keyof CrearUsuarioInput) => errors[campo]?.message
+  const errorCreacion = () => {
+    const e = toApiError(creacion.error)
+    const propio = e.status === 403 || e.status === 429 || e.status === 503 || e.status === null || (e.status !== null && e.status >= 500) || (e.status === 422 && e.fields.length > 0)
+    return propio ? localize(mensajeErrorCreacion(e)) : e.message
+  }
+  const error = (campo: keyof CrearUsuarioInput) => {
+    const issue = errors[campo]
+    return issue?.message && issue.type !== 'server' ? validarTexto(issue.message) : issue?.message
+  }
 
   return (
     <Dialog open={open} onOpenChange={(abierto) => (abierto ? onOpenChange(true) : cerrar())}>
       <DialogContent
+        showLanguageMenu
         showCloseButton={!pendiente}
         // Un clic fuera no debe borrar lo escrito: se cierra con «Cancelar», la X o Escape
         onInteractOutside={(event) => {
@@ -102,20 +116,20 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
         className="max-h-[calc(100svh-2rem)] gap-6 overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:max-w-2xl sm:p-8"
       >
         <DialogHeader className="gap-2">
-          <DialogTitle className="text-2xl font-bold tracking-tight text-heading">Nuevo usuario</DialogTitle>
+          <DialogTitle className="text-2xl font-bold tracking-tight text-heading">{t("Nuevo usuario")}</DialogTitle>
           <DialogDescription className="text-base">
-            Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.
+            {localize('Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.')}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={enviar} noValidate aria-label="Datos del nuevo usuario" aria-busy={pendiente} className="flex flex-col gap-6">
+        <form onSubmit={enviar} noValidate aria-label={t('Datos del nuevo usuario')} aria-busy={pendiente} className="flex flex-col gap-6">
           <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-6">
             <section aria-labelledby="usuario-persona" className="flex flex-col gap-4">
               <h3 id="usuario-persona" className="border-b border-border pb-2 text-base font-semibold text-heading">
-                Persona
+                {t('Persona')}
               </h3>
               <div className="grid gap-5 sm:grid-cols-2">
-                <Campo id="usuario-nombres" label="Nombres" error={error('nombres')}>
+                <Campo id="usuario-nombres" label={t('Nombres')} error={error('nombres')}>
                   <Input
                     id="usuario-nombres"
                     autoComplete="off"
@@ -125,7 +139,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                     {...register('nombres')}
                   />
                 </Campo>
-                <Campo id="usuario-apellidos" label="Apellidos" error={error('apellidos')}>
+                <Campo id="usuario-apellidos" label={t('Apellidos')} error={error('apellidos')}>
                   <Input
                     id="usuario-apellidos"
                     autoComplete="off"
@@ -135,7 +149,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                     {...register('apellidos')}
                   />
                 </Campo>
-                <Campo id="usuario-cedula" label="Cédula" error={error('cedula')}>
+                <Campo id="usuario-cedula" label={t('Cédula')} error={error('cedula')}>
                   <Input
                     id="usuario-cedula"
                     inputMode="numeric"
@@ -148,9 +162,9 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                 </Campo>
                 <Campo
                   id="usuario-email"
-                  label="Correo electrónico"
+                  label={t('Correo electrónico')}
                   error={error('email')}
-                  ayuda="Aquí llegará la invitación."
+                  ayuda={t("Aquí llegará la invitación.")}
                 >
                   <Input
                     id="usuario-email"
@@ -158,7 +172,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                     autoComplete="off"
                     maxLength={USUARIO_LIMITES.email}
                     className={campoClassName}
-                    {...ariaCampo('usuario-email', error('email'), 'Aquí llegará la invitación.')}
+                    {...ariaCampo('usuario-email', error('email'), t("Aquí llegará la invitación."))}
                     {...register('email')}
                   />
                 </Campo>
@@ -167,14 +181,14 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
 
             <section aria-labelledby="usuario-acceso" className="flex flex-col gap-4">
               <h3 id="usuario-acceso" className="border-b border-border pb-2 text-base font-semibold text-heading">
-                Acceso
+                {t('Acceso')}
               </h3>
               <div className="grid gap-5 sm:grid-cols-2">
                 <Campo
                   id="usuario-username"
-                  label="Usuario"
+                  label={t('Usuario')}
                   error={error('username')}
-                  ayuda="Sin espacios. Ejemplo: cajero.matriz"
+                  ayuda={t("Sin espacios. Ejemplo: cajero.matriz")}
                 >
                   <Input
                     id="usuario-username"
@@ -183,18 +197,18 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                     spellCheck={false}
                     maxLength={USUARIO_LIMITES.username}
                     className={campoClassName}
-                    {...ariaCampo('usuario-username', error('username'), 'Sin espacios. Ejemplo: cajero.matriz')}
+                    {...ariaCampo('usuario-username', error('username'), t("Sin espacios. Ejemplo: cajero.matriz"))}
                     {...register('username')}
                   />
                 </Campo>
-                <Campo id="usuario-rol" label="Rol" error={error('rol')}>
+                <Campo id="usuario-rol" label={t('Rol')} error={error('rol')}>
                   <select id="usuario-rol" className={selectClassName} {...ariaCampo('usuario-rol', error('rol'))} {...register('rol')}>
                     <option value="" disabled>
-                      Elige un rol
+                      {t('Elige un rol')}
                     </option>
                     {OPCIONES_ROL.map((opcion) => (
                       <option key={opcion.value} value={opcion.value}>
-                        {opcion.label}
+                        {localize(opcion.label)}
                       </option>
                     ))}
                   </select>
@@ -202,18 +216,18 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
                 <div className="sm:col-span-2">
                   <Campo
                     id="usuario-agencia"
-                    label="Agencia"
-                    error={error('idAgencia') ?? (agencias.isError ? 'No pudimos cargar las agencias.' : undefined)}
-                    ayuda="Solo se muestran las agencias activas."
+                    label={t('Agencia')}
+                    error={error('idAgencia') ?? (agencias.isError ? t("No pudimos cargar las agencias.") : undefined)}
+                    ayuda={t("Solo se muestran las agencias activas.")}
                   >
                     <select
                       id="usuario-agencia"
                       className={selectClassName}
-                      {...ariaCampo('usuario-agencia', error('idAgencia'), 'Solo se muestran las agencias activas.')}
+                      {...ariaCampo('usuario-agencia', error('idAgencia'), t("Solo se muestran las agencias activas."))}
                       {...register('idAgencia')}
                     >
                       <option value="" disabled>
-                        {agencias.isLoading ? 'Cargando agencias…' : 'Elige la agencia donde operará'}
+                        {agencias.isLoading ? t("Cargando agencias…") : t("Elige la agencia donde operará")}
                       </option>
                       {agenciasActivas.map((agencia) => (
                         <option key={agencia.idAgencia} value={agencia.idAgencia}>
@@ -230,27 +244,27 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
           {varias && principal && <fieldset disabled={pendiente} className="space-y-3">
             <label className="flex min-h-10 items-center gap-3">
               <input type="checkbox" checked={agregarMas} onChange={(e) => { setAgregarMas(e.target.checked); if (!e.target.checked) setAdicionales([]) }} />
-              Desea agregar a mas agencias?
+              {t('Desea agregar a mas agencias?')}
             </label>
             {agregarMas && <div className="space-y-2 rounded-xl border border-border p-4">
-              <p className="text-sm text-muted-foreground">La primera agencia seleccionada sera la principal. Seleccione las agencias adicionales.</p>
+              <p className="text-sm text-muted-foreground">{t("La primera agencia seleccionada sera la principal. Seleccione las agencias adicionales.")}</p>
               {agenciasActivas.filter((a) => a.idAgencia !== principal).map((a) => <label key={a.idAgencia} className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={adicionales.includes(a.idAgencia)} onChange={(e) => setAdicionales(e.target.checked ? [...adicionales, a.idAgencia] : adicionales.filter((id) => id !== a.idAgencia))} />{etiquetaAgencia(a)}</label>)}
             </div>}
           </fieldset>}
 
           {creacion.isError && (
             <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-              {mensajeErrorCreacion(creacion.error)}
+              {errorCreacion()}
             </p>
           )}
 
           <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
             <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
-              Cancelar
+              {t('Cancelar')}
             </Button>
             <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
               {pendiente ? <LoaderCircle className="animate-spin" /> : <MailPlus />}
-              {pendiente ? 'Enviando…' : 'Registrar usuario'}
+              {pendiente ? localize('Enviando…') : localize('Registrar usuario')}
             </Button>
           </DialogFooter>
         </form>

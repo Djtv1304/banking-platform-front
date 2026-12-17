@@ -87,3 +87,7 @@ el backend rechaza (403 `ORIGEN_NO_PERMITIDO`) lo que no traiga ese secreto.
   hay que volver a construir `develop` y las previews abiertas.
 - Comprobación: `GET <url>/api/v1/auth/me` responde 401 `NO_AUTENTICADO` (pasó el proxy); 403
   `ORIGEN_NO_PERMITIDO` indica que esa versión no tiene el secreto correcto.
+
+## Localización
+
+Ver [guía de localización](docs/localizacion.md) y [matriz de cobertura](docs/localizacion-matriz.md).

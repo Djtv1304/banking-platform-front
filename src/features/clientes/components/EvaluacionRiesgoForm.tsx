@@ -2,8 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label } from '@/shared/ui'
 import { Field } from '@/features/clientes/components/form-fields'
-import { listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate, type TipoAntecedente } from '@/features/clientes/api/riesgo'
-import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { MAX_ANTECEDENTES, listarTiposAntecedente, riesgoCreateSchema, type RiesgoCreate, type TipoAntecedente } from '@/features/clientes/api/riesgo'
+import { mensajeErrorRiesgo } from '@/features/clientes/components/riesgo-presentacion'
+import type { Message } from '@/shared/i18n/catalog'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 /*
  * E5-06 · El personal solo declara lo que encontró: si el cliente es PEP y TODOS sus
@@ -30,10 +32,10 @@ interface Props {
 type Pep = '' | 'si' | 'no'
 
 /** Antecedentes por grupo del COIP, en el orden del catálogo; los anteriores sin grupo al final */
-function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[]][] {
-  const grupos = new Map<string, TipoAntecedente[]>()
+function gruposAntecedentes(tipos: TipoAntecedente[]): [string | null, TipoAntecedente[]][] {
+  const grupos = new Map<string | null, TipoAntecedente[]>()
   for (const tipo of tipos) {
-    const grupo = tipo.grupoCoip ?? 'Otros antecedentes'
+    const grupo = tipo.grupoCoip ?? null
     grupos.set(grupo, [...(grupos.get(grupo) ?? []), tipo])
   }
   return [...grupos.entries()]
@@ -41,12 +43,11 @@ function gruposAntecedentes(tipos: TipoAntecedente[]): [string, TipoAntecedente[
 
 export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar, reevaluacion = false, alta = false, reincorporacion = false }: Props) {
   const t = useTranslate()
-  const localize = useTranslateKnown()
   const [pep, setPep] = useState<Pep>('')
   const [marcados, setMarcados] = useState<number[]>([])
   const [ninguno, setNinguno] = useState(false)
   const [observaciones, setObservaciones] = useState('')
-  const [errores, setErrores] = useState<Record<string, string>>({})
+  const [errores, setErrores] = useState<Record<string, Message | ''>>({})
   const [confirmacion, setConfirmacion] = useState<RiesgoCreate | null>(null)
   const catalogo = useQuery({
     queryKey: ['catalogos', 'tipos-antecedente'],
@@ -55,7 +56,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
   })
   const tipos = catalogo.data ?? []
   const bloqueado = ocupado || catalogo.isPending || catalogo.isError
-  const nombreDe = (id: number) => tipos.find((tipo) => tipo.idTipoAntecedente === id)?.nombre ?? `Tipo #${id}`
+  const nombreDe = (id: number) => tipos.find((tipo) => tipo.idTipoAntecedente === id)?.nombre ?? t('Tipo #{id}', { id })
 
   function alternar(id: number, marcado: boolean) {
     setNinguno(false)
@@ -65,11 +66,22 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
 
   function revisar(evento: FormEvent) {
     evento.preventDefault()
-    const campos: Record<string, string> = {}
+    const campos: Record<string, Message | ''> = {}
     if (!pep) campos.esPEP = 'Indica si es una persona expuesta políticamente.'
     if (!ninguno && marcados.length === 0) campos.antecedentes = 'Marca cada antecedente encontrado o "Ninguno".'
     const entrada = riesgoCreateSchema.safeParse({ esPEP: pep === 'si', antecedentes: ninguno ? [] : marcados, observaciones: observaciones.trim() || null })
-    if (!entrada.success) for (const issue of entrada.error.issues) campos[String(issue.path[0])] ??= issue.message
+    if (!entrada.success) {
+      for (const issue of entrada.error.issues) {
+        const campo = String(issue.path[0])
+        campos[campo] ??= campo === 'observaciones'
+          ? 'Usa hasta 250 caracteres.'
+          : issue.code === 'too_big'
+            ? 'Marca hasta {cantidad} antecedentes.'
+            : issue.code === 'custom'
+              ? 'Cada antecedente se marca una sola vez.'
+              : 'Revisa los antecedentes seleccionados.'
+      }
+    }
     setErrores(campos)
     if (!Object.keys(campos).length && entrada.success) setConfirmacion(entrada.data)
   }
@@ -100,7 +112,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                 </label>
               ))}
             </div>
-            {errores.esPEP && <p id="riesgo-pep-error" role="alert" className="text-sm text-destructive">{localize(errores.esPEP)}</p>}
+            {errores.esPEP && <p id="riesgo-pep-error" role="alert" className="text-sm text-destructive">{t(errores.esPEP)}</p>}
           </fieldset>
 
           <fieldset aria-describedby={errores.antecedentes ? 'riesgo-antecedentes-error' : 'riesgo-antecedentes-ayuda'} className="flex flex-col gap-3">
@@ -109,7 +121,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando el catálogo de antecedentes…')}</p>}
             {catalogo.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-                <p>{catalogo.error.message}</p>
+                <p>{mensajeErrorRiesgo(catalogo.error, t)}</p>
                 <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>{t('Reintentar catálogo')}</Button>
               </div>
             )}
@@ -126,7 +138,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                 </li>
                 {/* Por grupo de delitos del COIP; la categoría no se muestra para no anticipar el resultado */}
                 {gruposAntecedentes(tipos).map(([grupo, delGrupo]) => [
-                  <li key={`grupo-${grupo}`} className="pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">{grupo}</li>,
+                  <li key={grupo === null ? 'grupo-sin-clasificar' : `grupo-coip-${grupo}`} className="pt-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase sm:col-span-2">{grupo ?? t('Otros antecedentes')}</li>,
                   ...delGrupo.map((tipo) => {
                     const idCampo = `riesgo-antecedente-${tipo.idTipoAntecedente}`
                     return (
@@ -140,10 +152,10 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
                 ])}
               </ul>
             )}
-            {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{localize(errores.antecedentes)}</p>}
+            {errores.antecedentes && <p id="riesgo-antecedentes-error" role="alert" className="text-sm text-destructive">{t(errores.antecedentes, { cantidad: MAX_ANTECEDENTES })}</p>}
           </fieldset>
 
-          <Field id="riesgo-observaciones" label={t('Observaciones')} optional error={errores.observaciones}>
+          <Field id="riesgo-observaciones" label={t('Observaciones')} optional error={errores.observaciones ? t(errores.observaciones) : undefined}>
             <textarea id="riesgo-observaciones" value={observaciones} onChange={(e) => setObservaciones(e.target.value)} maxLength={250} rows={3}
               className="w-full rounded-xl border border-border bg-field p-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
               aria-invalid={!!errores.observaciones} aria-describedby="riesgo-observaciones-ayuda" />
@@ -152,14 +164,14 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             </p>
           </Field>
         </fieldset>
-        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{error.message}</p></div>}
+        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{mensajeErrorRiesgo(error, t, true)}</p></div>}
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{t(alta ? 'Anterior' : 'Cancelar')}</Button>
           <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? t('Enviando…') : t('Revisar y enviar')}</Button>
         </div>
       </form>
       <Dialog open={confirmacion !== null} onOpenChange={(abierto) => { if (!abierto && !ocupado) setConfirmacion(null) }}>
-        <DialogContent showCloseButton={!ocupado}>
+        <DialogContent showCloseButton={!ocupado} showLanguageMenu>
           <DialogHeader>
             <DialogTitle>{t('Confirmar la evaluación')}</DialogTitle>
             <DialogDescription>

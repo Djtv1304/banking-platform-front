@@ -1,5 +1,6 @@
 import { TranslationScope } from '@/shared/i18n/translation-scope'
-import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { SituacionFinanciera } from '@/features/credito/SituacionFinanciera'
 import { DocumentosCliente } from '@/features/clientes/components/DocumentosCliente'
 import { useRef, type ReactNode } from 'react'
@@ -38,6 +39,7 @@ import {
   parsearIdCliente,
   TIPO_CLIENTE_LABEL,
   TIPO_DOCUMENTO_LABEL,
+  esEstadoCliente,
   varianteEstado,
 } from '@/features/clientes/lib/consulta'
 import { PestanaHistorial } from '@/features/auditoria'
@@ -54,6 +56,7 @@ const ROLES_HABILITACION = ['ASESOR', 'SUPERVISOR', 'AUDITOR', 'ADMIN']
 const ROLES_BURO = ['ASESOR', 'ADMIN']
 
 export function FichaClientePage() {
+  const idioma = useLanguage()
   const t = useTranslateKnown()
   const retorno = useRetornoBusquedaClientes()
   const { idCliente } = useParams()
@@ -88,7 +91,7 @@ export function FichaClientePage() {
         {noExiste ? (
           <ClienteNoEncontrado />
         ) : !acceso.consulta ? (
-          (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">{t('Historial del cliente #{id}').replace('{id}', String(id))}</h1><TranslationScope.Provider value="es"><div lang="es">{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={`cliente #${id}`} />}</div></TranslationScope.Provider></div> : <p role="alert">{t("No tienes permiso para consultar este cliente.")}</p>
+          (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">{t('Historial del cliente #{id}').replace('{id}', String(id))}</h1><TranslationScope.Provider value={null}><div lang={idioma}>{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <TranslationScope.Provider value={null}><div lang={idioma}><GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={t('Ficha del cliente #{id}').replace('{id}', String(id))} /></div></TranslationScope.Provider>}</div></TranslationScope.Provider></div> : <p role="alert">{t("No tienes permiso para consultar este cliente.")}</p>
         ) : consulta.isError ? (
           <ErrorCliente error={consulta.error} reintentar={() => void consulta.refetch()} />
         ) : consulta.isPending ? (
@@ -123,6 +126,8 @@ function ClienteNoEncontrado() {
 
 function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes: boolean }) {
   const t = useTranslateKnown()
+  const locale = LOCALES[useLanguage()]
+  const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const ubicacion = useLocation()
   const navegar = useNavigate()
   const permisos = usePermisos()
@@ -163,7 +168,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     { id: 'ficha-identidad', titulo: t('Identidad') },
     ...(verDocumentos ? [{ id: 'ficha-documentos', titulo: t('Documentos') }] : []),
     { id: 'ficha-contacto', titulo: t('Contacto') },
-    ...(verCartera ? [{ id: 'ficha-cartera', titulo: 'Créditos y garantías' }] : []),
+    ...(verCartera ? [{ id: 'ficha-cartera', titulo: t('Créditos y garantías') }] : []),
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
     ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: t('Archivos') }] : []),
@@ -179,7 +184,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       <GestionCliente key={id} cliente={cliente} ref={acciones}>
         <div className="flex min-w-0 flex-wrap items-center gap-3">
           <h1 className="text-3xl leading-tight font-bold tracking-tight break-words text-heading sm:text-[40px]">{nombreVisible(cliente)}</h1>
-          <Badge variant={varianteEstado(cliente.estado)}>{t(cliente.estado)}</Badge>
+          <Badge variant={varianteEstado(cliente.estado)}>{esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado}</Badge>
         </div>
       </GestionCliente>
       {verBuro && <Link className="w-fit text-link underline" to={`/creditos/solicitudes/${id}`}>
@@ -202,20 +207,20 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 
       <Seccion id="ficha-identidad" titulo={t("Identidad")} conservar={false}>
         <dl className="grid gap-5 sm:grid-cols-2">
-          <Dato etiqueta={t('Documento ({tipo})').replace('{tipo}', t(TIPO_DOCUMENTO_LABEL[cliente.tipoDocumento] ?? cliente.tipoDocumento))}>
+          <Dato etiqueta={t('Documento ({tipo})').replace('{tipo}', (Object.hasOwn(TIPO_DOCUMENTO_LABEL, cliente.tipoDocumento) ? t(TIPO_DOCUMENTO_LABEL[cliente.tipoDocumento]) : cliente.tipoDocumento))}>
             <CampoEnmascarado idCliente={id} campo="identificacion" valor={cliente.identificacion} etiqueta={t("el documento")} />
           </Dato>
           <Dato etiqueta={t("Tipo de cliente")}>{t(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</Dato>
           {cliente.tipoCliente === 'Natural' ? (
             <Dato etiqueta={t("Fecha de nacimiento")}>
               {cliente.fechaNacimientoEnmascarada
-                ? <CampoEnmascarado idCliente={id} campo="fechaNacimiento" valor={cliente.fechaNacimientoEnmascarada} etiqueta={t("la fecha de nacimiento")} formatear={formatearFecha} />
+                ? <CampoEnmascarado idCliente={id} campo="fechaNacimiento" valor={cliente.fechaNacimientoEnmascarada} etiqueta={t("la fecha de nacimiento")} formatear={fechaVisible} />
                 : t('Sin fecha registrada')}
             </Dato>
           ) : (
-            <Dato etiqueta={t("Fecha de constitución")}>{cliente.fechaConstitucion ? formatearFecha(cliente.fechaConstitucion) : t('Fecha de constitución por verificar')}</Dato>
+            <Dato etiqueta={t("Fecha de constitución")}>{cliente.fechaConstitucion ? fechaVisible(cliente.fechaConstitucion) : t('Fecha de constitución por verificar')}</Dato>
           )}
-          <Dato etiqueta={t("Fecha de registro")}>{formatearFecha(cliente.fechaRegistro)}</Dato>
+          <Dato etiqueta={t("Fecha de registro")}>{fechaVisible(cliente.fechaRegistro)}</Dato>
           <Dato etiqueta={t("Agencia de registro")}>
             {cliente.idAgenciaRegistro ? `${cliente.idAgenciaRegistro}${agencia ? ` · ${agencia.nombre}` : ''}` : t('Sin agencia registrada')}
           </Dato>
@@ -308,7 +313,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
-  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones'].includes(id)
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-relacionados', 'riesgo-titulo'].includes(id)
 
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}

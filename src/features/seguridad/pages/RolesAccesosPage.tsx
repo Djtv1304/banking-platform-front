@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { ArrowRight, ShieldCheck, Users } from 'lucide-react'
@@ -36,6 +37,8 @@ function OpcionLateral({ activa, onClick, children }: { activa: boolean; onClick
 
 /** Solo org-admin: opciones del menú de cada rol y permisos de WorkOS (catálogo y asignación a roles). */
 export function RolesAccesosPage({ roles, seccionesParaRol }: RolesAccesosPageProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const actuales = useAuthStore((state) => state.user?.roles)
   const porFunciones = useAuthStore((state) => state.user?.autorizacion?.activa === true)
   const admin = hasAnyRole(actuales ?? [], ROLES_CONSULTA_ROLES)
@@ -44,52 +47,50 @@ export function RolesAccesosPage({ roles, seccionesParaRol }: RolesAccesosPagePr
   const [vista, setVista] = useState<Vista>({ tipo: 'rol', rol: roles[0] ?? '' })
 
   if (!hasAnyRole(actuales ?? [], ROLES_CONSULTA_ROLES)) {
-    return <Aviso tono="error">Solo un administrador puede administrar los roles y accesos del personal.</Aviso>
+    return <Aviso tono="error">{t("Solo un administrador puede administrar los roles y accesos del personal.")}</Aviso>
   }
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">Roles y accesos</h1>
+          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">{t("Roles y accesos")}</h1>
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
-            Consulta los roles y sus usuarios. Configura sus operaciones desde el editor de accesos por función.
+            {t("Consulta los roles y sus usuarios. Configura sus operaciones desde el editor de accesos por función.")}
           </p>
         </div>
         <Badge variant="secondary" className="h-7 gap-1.5 px-3 text-sm">
           <ShieldCheck aria-hidden className="size-4" />
-          {roles.length} roles del sistema
+          {t('{total} roles del sistema', { total: roles.length })}
         </Badge>
       </header>
 
       {porFunciones && (
         <Aviso>
-          Las funciones migradas se autorizan con la configuración de «Accesos por función».
-          Los permisos de WorkOS se conservan para las operaciones que aún usan las reglas anteriores.
+          {t('Las funciones migradas se autorizan con la configuración de «Accesos por función». Los permisos de WorkOS se conservan para las operaciones que aún usan las reglas anteriores.')}
         </Aviso>
       )}
       <Aviso>
-        Para configurar consultas y operaciones de cada rol usa «Accesos por función».
-        Para cambiar el rol de una persona, abre su ficha en Usuarios del sistema.
+        {t('Para configurar consultas y operaciones de cada rol usa «Accesos por función». Para cambiar el rol de una persona, abre su ficha en Usuarios del sistema.')}
       </Aviso>
 
-      <section aria-label="Configurar accesos" className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
-        <div><h2 className="font-semibold text-heading">Editor principal de accesos</h2><p className="mt-1 text-sm text-muted-foreground">Concede o retira consultas y operaciones por rol. Revisa los cambios y el motivo antes de guardarlos.</p></div>
-        <Button asChild className="min-h-11 rounded-xl"><Link to="/seguridad/pestanas">Editar accesos por función<ArrowRight aria-hidden /></Link></Button>
+      <section aria-label={t('Configurar accesos')} className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-primary/30 bg-primary/5 p-5">
+        <div><h2 className="font-semibold text-heading">{t("Editor principal de accesos")}</h2><p className="mt-1 text-sm text-muted-foreground">{t("Concede o retira consultas y operaciones por rol. Revisa los cambios y el motivo antes de guardarlos.")}</p></div>
+        <Button asChild className="min-h-11 rounded-xl"><Link to="/seguridad/pestanas">{t("Editar accesos por función")}<ArrowRight aria-hidden /></Link></Button>
       </section>
 
       {roles.length === 0 ? (
-        <Aviso>No hay roles disponibles para consultar.</Aviso>
+        <Aviso>{t("No hay roles disponibles para consultar.")}</Aviso>
       ) : (
         <div className="grid min-w-0 gap-6 lg:grid-cols-[260px_minmax(0,1fr)]">
           <div className="flex flex-col gap-6 self-start">
             <section aria-labelledby="roles-sistema" className="rounded-3xl border border-border bg-card p-5 sm:p-6">
-              <h2 id="roles-sistema" className="mb-4 text-lg font-semibold text-heading">Roles del sistema</h2>
+              <h2 id="roles-sistema" className="mb-4 text-lg font-semibold text-heading">{t("Roles del sistema")}</h2>
               <ul className="flex flex-col gap-1.5">
                 {roles.map((rol) => (
                   <li key={rol}>
                     <OpcionLateral activa={vista.tipo === 'rol' && vista.rol === rol} onClick={() => setVista({ tipo: 'rol', rol })}>
-                      {formatRol(rol)}
+                      {['ADMIN', 'ASESOR', 'CAJERO', 'SUPERVISOR', 'APROBADOR_CREDITO', 'CONTADOR', 'AUDITOR', 'CUMPLIMIENTO'].includes(rol) ? localize(formatRol(rol)) : formatRol(rol)}
                     </OpcionLateral>
                   </li>
                 ))}
@@ -99,16 +100,16 @@ export function RolesAccesosPage({ roles, seccionesParaRol }: RolesAccesosPagePr
 
           </div>
 
-          <section aria-label="Detalle" className="min-w-0 rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
+          <section aria-label={t('Detalle')} className="min-w-0 rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
             {
               porFunciones ? (
                 funciones.data ? <DetalleRol rol={vista.rol} secciones={seccionesParaRol(vista.rol, undefined, {
                   activa: true, version: funciones.data.version,
                   funciones: funciones.data.funciones.filter((f) => valorSeleccionado(funciones.data!, {}, f, vista.rol)).map((f) => f.id),
                   rutas: [],
-                })} /> : <Aviso>{funciones.isPending ? 'Consultando funciones...' : 'No pudimos consultar las funciones.'}<Button variant="outline" onClick={() => void funciones.refetch()}>Reintentar consulta</Button></Aviso>
+                })} /> : <Aviso>{funciones.isPending ? t("Consultando funciones...") : t("No pudimos consultar las funciones.")}<Button variant="outline" onClick={() => void funciones.refetch()}>{t("Reintentar consulta")}</Button></Aviso>
               ) : configuracion.data ? <DetalleRol rol={vista.rol} secciones={seccionesParaRol(vista.rol, Object.fromEntries(configuracion.data.pestanas.map((p) => [p.pestana, p.roles])))} />
-                : <Aviso>{configuracion.isPending ? 'Consultando los accesos configurados…' : 'No pudimos consultar los accesos configurados.'}<Button variant="outline" onClick={() => void configuracion.refetch()}>Reintentar consulta</Button></Aviso>
+                : <Aviso>{configuracion.isPending ? t("Consultando los accesos configurados…") : t("No pudimos consultar los accesos configurados.")}<Button variant="outline" onClick={() => void configuracion.refetch()}>{t("Reintentar consulta")}</Button></Aviso>
             }
           </section>
         </div>
@@ -118,36 +119,38 @@ export function RolesAccesosPage({ roles, seccionesParaRol }: RolesAccesosPagePr
 }
 
 function DetalleRol({ rol, secciones }: { rol: string; secciones: SeccionAccesoRol[] }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const cantidad = secciones.reduce((total, seccion) => total + seccion.opciones.length, 0)
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-heading">{formatRol(rol)}</h2>
+          <h2 className="text-2xl font-bold text-heading">{['ADMIN', 'ASESOR', 'CAJERO', 'SUPERVISOR', 'APROBADOR_CREDITO', 'CONTADOR', 'AUDITOR', 'CUMPLIMIENTO'].includes(rol) ? localize(formatRol(rol)) : formatRol(rol)}</h2>
           <p className="mt-1 text-sm text-muted-foreground" aria-live="polite">
-            {cantidad} {cantidad === 1 ? 'opción visible' : 'opciones visibles'} en el menú.
+            {cantidad === 1 ? t('{total} opción visible en el menú.', { total: cantidad }) : t('{total} opciones visibles en el menú.', { total: cantidad })}
           </p>
         </div>
         <Button asChild variant="outline" className="min-h-11 rounded-xl">
           <Link to={`/usuarios?${new URLSearchParams({ rol })}`}>
             <Users aria-hidden />
-            Ver usuarios de este rol
+            {t("Ver usuarios de este rol")}
           </Link>
         </Button>
       </div>
 
       <p className="mt-6 border-t border-border pt-5 text-sm text-muted-foreground">
-        Opciones del menú según la configuración actual. Las acciones de cada pantalla también dependen del rol y del estado del registro.
+        {t('Opciones del menú según la configuración actual. Las acciones de cada pantalla también dependen del rol y del estado del registro.')}
       </p>
       <div className="mt-5 grid gap-5 sm:grid-cols-2">
         {secciones.map((seccion) => (
           <div key={seccion.titulo} className="rounded-2xl border border-border p-4">
-            <h3 className="text-sm font-semibold text-heading">{seccion.titulo}</h3>
+            <h3 className="text-sm font-semibold text-heading">{localize(seccion.titulo)}</h3>
             <ul className="mt-3 flex flex-col gap-2.5">
               {seccion.opciones.map((opcion) => (
                 <li key={opcion.titulo} className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                  <span>{opcion.titulo}</span>
-                  {opcion.enPreparacion && <Badge variant="secondary">En preparación</Badge>}
+                  <span>{localize(opcion.titulo)}</span>
+                  {opcion.enPreparacion && <Badge variant="secondary">{t("En preparación")}</Badge>}
                 </li>
               ))}
             </ul>

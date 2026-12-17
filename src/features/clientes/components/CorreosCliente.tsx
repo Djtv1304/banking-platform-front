@@ -1,3 +1,6 @@
+import { interpolate, type Message } from '@/shared/i18n/catalog'
+import { toApiError } from '@/shared/api'
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,6 +23,13 @@ interface Props {
 type Confirmacion = { tipo: 'principal' } | { tipo: 'verificar' | 'quitar'; correo: ClienteEmail }
 
 const AVISO_VERIFICAR = 'El sistema no envía correos. Confirma solo si el personal comprobó que el cliente usa este correo.'
+const ERROR_FORMULARIO = 'Revisa los datos: el correo debe tener un formato válido (5 a 150 caracteres) y la etiqueta de 1 a 30 caracteres.'
+const AVISOS = {
+  principal: 'Correo principal marcado como verificado por el personal.',
+  verificar: 'Correo secundario marcado como verificado por el personal.',
+  quitar: 'Correo secundario quitado.',
+  agregar: 'Correo secundario agregado.',
+} as const satisfies Record<string, Message>
 const ESTADOS_SIN_ESCRITURA = ['Bloqueado', 'Eliminado']
 /** E5-05 · Los correos llegan enmascarados; los secundarios completos se piden juntos con MFA */
 const CAMPOS_SECUNDARIOS = ['correosSecundarios'] as const
@@ -29,10 +39,10 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
   const id = cliente.idCliente
   const cache = useQueryClient()
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<keyof typeof AVISOS | null>(null)
   const [email, setEmail] = useState('')
   const [etiqueta, setEtiqueta] = useState('')
-  const [errorFormulario, setErrorFormulario] = useState<string | null>(null)
+  const [errorFormulario, setErrorFormulario] = useState(false)
   const puedeVerSensible = usePuedeVerSensible()
   const revelacion = useRevelacion(id, CAMPOS_SECUNDARIOS)
   const secundariosCompletos = revelacion.estado.fase === 'visible' ? revelacion.estado.datos?.correosSecundarios ?? [] : null
@@ -58,13 +68,13 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
   const correos = consulta.data ?? []
 
   const pedir = (c: Confirmacion) => { setAviso(null); baja.reset(); principal.reset(); secundario.reset(); setConfirmacion(c) }
-  const terminar = (mensaje: string) => () => { setConfirmacion(null); setAviso(mensaje) }
+  const terminar = (accion: Confirmacion['tipo']) => () => { setConfirmacion(null); setAviso(accion) }
 
   function confirmar() {
     if (!confirmacion) return
-    if (confirmacion.tipo === 'principal') principal.mutate(undefined, { onSuccess: terminar(t("Correo principal marcado como verificado por el personal.")) })
-    else if (confirmacion.tipo === 'verificar') secundario.mutate(confirmacion.correo.idClienteEmail, { onSuccess: terminar(t("Correo secundario marcado como verificado por el personal.")) })
-    else baja.mutate(confirmacion.correo.idClienteEmail, { onSuccess: terminar(t("Correo secundario quitado.")) })
+    if (confirmacion.tipo === 'principal') principal.mutate(undefined, { onSuccess: terminar('principal') })
+    else if (confirmacion.tipo === 'verificar') secundario.mutate(confirmacion.correo.idClienteEmail, { onSuccess: terminar('verificar') })
+    else baja.mutate(confirmacion.correo.idClienteEmail, { onSuccess: terminar('quitar') })
   }
 
   function agregar(evento: MouseEvent<HTMLButtonElement>) {
@@ -72,11 +82,11 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
     setAviso(null)
     const datos = clienteEmailNuevoSchema.safeParse({ email, etiqueta })
     if (!datos.success) {
-      setErrorFormulario(t("Revisa los datos: el correo debe tener un formato válido (5 a 150 caracteres) y la etiqueta de 1 a 30 caracteres."))
+      setErrorFormulario(true)
       return
     }
-    setErrorFormulario(null)
-    alta.mutate(datos.data, { onSuccess: () => { setEmail(''); setEtiqueta(''); setAviso(t("Correo secundario agregado.")) } })
+    setErrorFormulario(false)
+    alta.mutate(datos.data, { onSuccess: () => { setEmail(''); setEtiqueta(''); setAviso('agregar') } })
   }
 
   const panelConfirmacion = (texto: string, botonConfirmar: string) => (
@@ -92,9 +102,9 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
   return (
     <section aria-labelledby="titulo-correos-cliente" className="flex flex-col gap-4">
       <h3 id="titulo-correos-cliente" className="text-base font-semibold text-heading">{t("Correos")}</h3>
-      <div aria-live="polite">{aviso && <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm text-heading">{t(aviso)}</p>}</div>
-      {puedeGestionar && sinEscritura && <p className="text-sm text-muted-foreground">{t('No se pueden modificar los correos porque el cliente está')} {t(cliente.estado.toLowerCase())}.</p>}
-      {errorAccion && <ErrorCliente error={errorAccion} />}
+      <div aria-live="polite">{aviso && <p role="status" className="rounded-xl border border-border bg-muted p-3 text-sm text-heading">{t(AVISOS[aviso])}</p>}</div>
+      {puedeGestionar && sinEscritura && <p className="text-sm text-muted-foreground">{t(cliente.estado === 'Bloqueado' ? 'No se pueden modificar los correos porque el cliente está bloqueado.' : 'No se pueden modificar los correos porque el cliente está eliminado.')}</p>}
+      {errorAccion && <ErrorCorreo error={errorAccion} />}
 
       <div className="rounded-xl border border-border bg-field px-4 py-3">
         <p className="mb-1 text-sm text-muted-foreground">{contactoTutor ? t("Correo de contacto") : t("Correo principal")}</p>
@@ -105,7 +115,7 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
           </div>
           {acciones && !cliente.emailVerificado && confirmacion?.tipo !== 'principal' &&
             <Button type="button" size="sm" variant="outline" className="mt-2" disabled={pendiente} onClick={() => pedir({ tipo: 'principal' })}
-              aria-label={`${t('Marcar como verificado el correo principal')} ${cliente.email}`}>{t("Marcar como verificado")}</Button>}
+              aria-label={interpolate(t('Marcar como verificado el correo principal {email}'), { email: cliente.email })}>{t("Marcar como verificado")}</Button>}
           {acciones && confirmacion?.tipo === 'principal' && panelConfirmacion(t(AVISO_VERIFICAR), t("Confirmar verificación"))}
         </> : contactoTutor ?? <p className="text-sm text-muted-foreground">{t("El cliente no tiene correo principal registrado.")}</p>}
       </div>
@@ -137,12 +147,12 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
               </p>
               {acciones && !propia && <div className="mt-2 flex flex-wrap gap-2">
                 {!correo.verificado && <Button type="button" size="sm" variant="outline" disabled={pendiente} onClick={() => pedir({ tipo: 'verificar', correo })}
-                  aria-label={`${t('Marcar como verificado el correo')} ${correo.email}`}>{t("Marcar como verificado")}</Button>}
+                  aria-label={interpolate(t('Marcar como verificado el correo {email}'), { email: correo.email })}>{t("Marcar como verificado")}</Button>}
                 <Button type="button" size="sm" variant="ghost" disabled={pendiente} onClick={() => pedir({ tipo: 'quitar', correo })}
-                  aria-label={`${t('Quitar el correo')} ${correo.email}`}>{t("Quitar")}</Button>
+                  aria-label={interpolate(t('Quitar el correo {email}'), { email: correo.email })}>{t("Quitar")}</Button>
               </div>}
               {acciones && propia === 'verificar' && panelConfirmacion(t(AVISO_VERIFICAR), t("Confirmar verificación"))}
-              {acciones && propia === 'quitar' && panelConfirmacion(`${t('¿Quitar')} ${correo.email}? ${t('Dejará de aparecer entre los correos del cliente.')}`, t("Sí, quitar"))}
+              {acciones && propia === 'quitar' && panelConfirmacion(interpolate(t('¿Quitar {email}? Dejará de aparecer entre los correos del cliente.'), { email: correo.email }), t("Sí, quitar"))}
             </li>
           })}
         </ul>
@@ -160,10 +170,18 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
           <Input id={`etiqueta-nueva-${id}`} maxLength={30} placeholder={t("Ej.: Trabajo")} value={etiqueta} disabled={pendiente}
             aria-invalid={errorFormulario ? true : undefined} onChange={(e) => setEtiqueta(e.target.value)} />
         </div>
-        {errorFormulario && <p role="alert" className="text-sm text-destructive">{t(errorFormulario)}</p>}
-        {alta.error && <ErrorCliente error={alta.error} />}
+        {errorFormulario && <p role="alert" className="text-sm text-destructive">{t(ERROR_FORMULARIO)}</p>}
+        {alta.error && <ErrorCorreo error={alta.error} />}
         <div><Button type="submit" disabled={pendiente} onClick={agregar}>{alta.isPending ? t('Agregando…') : t("Agregar correo")}</Button></div>
       </form>}
     </section>
   )
+}
+
+function ErrorCorreo({ error }: { error: unknown }) {
+  const t = useTranslateKnown()
+  if (toApiError(error).code === 'LIMITE_EMAILS_SECUNDARIOS') {
+    return <ErrorApi error={error} mensaje={t('El cliente alcanzó el máximo de correos secundarios.')} />
+  }
+  return <ErrorCliente error={error} />
 }

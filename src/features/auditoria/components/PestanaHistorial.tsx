@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
@@ -22,13 +23,15 @@ export interface PestanaHistorialProps {
  * E8-01 · Pestaña Historial reutilizable: los eventos de auditoría de un cliente, cuenta, usuario o producto.
  * Solo se muestra a ADMIN y SUPERVISOR; la API vuelve a validarlo.
  */
-export function PestanaHistorial({ tipo, id, titulo = 'Historial de auditoría' }: PestanaHistorialProps) {
+export function PestanaHistorial({ tipo, id, titulo }: PestanaHistorialProps) {
+  const t = useTranslate()
   const roles = useAuthStore((state) => state.user?.roles)
   if (!roles || !hasAnyRole(roles, ROLES_HISTORIAL)) return null
-  return <ContenidoHistorial tipo={tipo} id={id} titulo={titulo} />
+  return <ContenidoHistorial tipo={tipo} id={id} titulo={titulo ?? t('Historial de auditoría')} />
 }
 
 function ContenidoHistorial({ tipo, id, titulo }: Required<PestanaHistorialProps>) {
+  const t = useTranslate()
   const [page, setPage] = useState(1)
   const consulta = useQuery({
     queryKey: ['auditoria', 'objetivo', tipo, String(id), page],
@@ -41,15 +44,15 @@ function ContenidoHistorial({ tipo, id, titulo }: Required<PestanaHistorialProps
   return (
     <section className="grid gap-4 rounded-2xl border border-border bg-card p-5">
       <h2 className="text-xl font-semibold text-heading">{titulo}</h2>
-      {consulta.isPending && <p role="status">Cargando historial de auditoría…</p>}
+      {consulta.isPending && <p role="status">{t('Cargando historial de auditoría…')}</p>}
       {consulta.isError && <ErrorApi error={consulta.error} reintentar={() => void consulta.refetch()} />}
       {consulta.data && (
         <>
           {consulta.data.items.length
             ? <TablaEventos eventos={consulta.data.items} titulo={titulo} />
-            : <p role="status">No hay eventos de auditoría registrados.</p>}
+            : <p role="status">{t('No hay eventos de auditoría registrados.')}</p>}
           <Paginacion
-            resumen={`${consulta.data.total} eventos · página ${page} de ${totalPaginas}`}
+            resumen={t('{total} eventos · página {pagina} de {paginas}', { total: consulta.data.total, pagina: page, paginas: totalPaginas })}
             page={page}
             totalPaginas={totalPaginas}
             ocupado={consulta.isFetching}

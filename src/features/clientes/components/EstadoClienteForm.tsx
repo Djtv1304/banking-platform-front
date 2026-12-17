@@ -4,6 +4,7 @@ import type { EstadoDestino } from '@/features/clientes/api/gestion-clientes'
 import { ErrorClientes } from '@/features/clientes/components/consulta-clientes'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { requiereAprobacionEstado } from '@/features/clientes/lib/gestion-clientes'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button } from '@/shared/ui'
 
 export interface EstadoClienteFormProps {
@@ -29,6 +30,8 @@ export function EstadoClienteForm({
   onBorrador,
   valoresIniciales,
 }: EstadoClienteFormProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   const [estado, setEstado] = useState<string>(valoresIniciales?.destino ?? '')
   const [motivo, setMotivo] = useState(valoresIniciales?.motivo ?? '')
   const [palabraConfirmacion, setPalabraConfirmacion] = useState(valoresIniciales?.palabraConfirmacion ?? '')
@@ -43,10 +46,10 @@ export function EstadoClienteForm({
   const deshabilitado = !destino || !motivo.trim() || !confirmacionEliminarValida || ocupado
 
   const textoBoton = ocupado
-    ? 'Guardando…'
+    ? t('Guardando…')
     : requiereAprobacion
-      ? 'Enviar a aprobación'
-      : 'Confirmar cambio de estado'
+      ? t('Enviar a aprobación')
+      : t('Confirmar cambio de estado')
   const varianteBoton = esEliminado ? 'destructive' : 'default'
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
@@ -64,11 +67,11 @@ export function EstadoClienteForm({
 
   return (
     <form className="grid gap-4 rounded-2xl border border-border bg-card p-5" onSubmit={(event) => void enviar(event)}>
-      <h2 className="text-xl font-semibold text-heading">Cambiar estado</h2>
-      {!opciones.length && <p className="text-muted-foreground">No hay cambios de estado disponibles.</p>}
+      <h2 className="text-xl font-semibold text-heading">{t('Cambiar estado')}</h2>
+      {!opciones.length && <p className="text-muted-foreground">{t('No hay cambios de estado disponibles.')}</p>}
       {!!opciones.length && (
         <fieldset disabled={ocupado} className="grid gap-4">
-          <Field id="cliente-nuevo-estado" label="Nuevo estado">
+          <Field id="cliente-nuevo-estado" label={t('Nuevo estado')}>
             <select
               id="cliente-nuevo-estado"
               required
@@ -79,25 +82,25 @@ export function EstadoClienteForm({
                 setPalabraConfirmacion('')
               }}
             >
-              <option value="" disabled hidden>Elige un estado</option>
+              <option value="" disabled hidden>{t('Elige un estado')}</option>
               {opciones.map((opcion) => (
                 <option key={opcion} value={opcion}>
-                  {opcion}
+                  {t(opcion)}
                 </option>
               ))}
             </select>
           </Field>
           {requiereAprobacion && (
             <Aviso>
-              <p>Este cambio requiere la aprobación de un supervisor o administrador y no se aplica hasta entonces.</p>
+              <p>{t('Este cambio requiere la aprobación de un supervisor o administrador y no se aplica hasta entonces.')}</p>
             </Aviso>
           )}
           {esEliminado && (
             <div className="grid gap-4">
               <Aviso tono="error">
-                <p>Eliminar es irreversible: el cliente no podrá volver a operar y sus datos personales se anonimizarán al aprobarse. El documento queda reservado.</p>
+                <p>{t('Eliminar es irreversible: el cliente no podrá volver a operar y sus datos personales se anonimizarán al aprobarse. El documento queda reservado.')}</p>
               </Aviso>
-              <Field id="cliente-confirmar-eliminar" label="Para confirmar, escribe la palabra ELIMINAR">
+              <Field id="cliente-confirmar-eliminar" label={t('Para confirmar, escribe la palabra ELIMINAR')}>
                 <input
                   id="cliente-confirmar-eliminar"
                   type="text"
@@ -110,7 +113,7 @@ export function EstadoClienteForm({
               </Field>
             </div>
           )}
-          <Field id="cliente-motivo-estado" label="Motivo">
+          <Field id="cliente-motivo-estado" label={t('Motivo')}>
             <textarea
               id="cliente-motivo-estado"
               required
@@ -121,7 +124,7 @@ export function EstadoClienteForm({
               onChange={(event) => setMotivo(event.target.value)}
             />
             <p id="cliente-motivo-ayuda" className="text-sm text-muted-foreground">
-              {motivo.length}/300 caracteres.
+              {t('{cantidad}/300 caracteres.', { cantidad: new Intl.NumberFormat(language).format(motivo.length) })}
             </p>
           </Field>
           <Button type="submit" variant={varianteBoton} className="justify-self-start" disabled={deshabilitado}>

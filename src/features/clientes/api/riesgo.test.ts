@@ -22,7 +22,9 @@ afterEach(() => vi.restoreAllMocks())
 describe('C-08 contrato y permisos', () => {
   it('muestra Ecuador para fechas con zona y conserva el significado de fechas sin zona', () => {
     expect(fechaRiesgoVisible('2026-11-12T00:30:00Z')).toContain('11 nov 2026')
+    expect(fechaRiesgoVisible('2026-11-12T00:30:00Z', 'en')).toContain('Nov 11, 2026')
     expect(fechaRiesgoVisible('2026-11-11T12:00:00')).toContain('sin zona informada')
+    expect(fechaRiesgoVisible('2026-11-11T12:00:00', 'en')).toBe('2026-11-11 12:00:00 (time zone not provided)')
   })
   it.each(['ASESOR', 'SUPERVISOR', 'ADMIN'])('%s consulta; registra solo con clientes:riesgo', (rol) => {
     expect(accesoRiesgo([rol])).toEqual({ registro: false, historial: true })
@@ -52,6 +54,7 @@ describe('C-08 contrato y permisos', () => {
     expect(validezEvaluacion(null, ref)).toBeNull()
     expect(validezEvaluacion(undefined, ref)).toBeNull()
     expect(formatearFechaVigencia('2027-11-25')).toBe('25/11/2027')
+    expect(formatearFechaVigencia('2027-11-25', 'en')).toBe('11/25/2027')
     expect(formatearFechaVigencia(null)).toBe('—')
     expect(formatearFechaVigencia(undefined)).toBe('—')
   })

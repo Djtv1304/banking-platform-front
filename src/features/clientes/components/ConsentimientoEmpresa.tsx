@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { Button, FechaInput, Input } from '@/shared/ui'
 import { fieldClassName } from '@/features/clientes/components/form-fields'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
-import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import type { ArchivoCliente } from '@/features/clientes/api/archivos'
 
 type Respaldo = { tipo: string; referencia: string }
@@ -30,10 +30,14 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
   temporales?: readonly { id: string; nombre: string }[];
 }) {
   const t = useTranslate()
-  const localize = useTranslateKnown()
   const [persona, elegir] = useState<PersonaRelacionada | null>(null)
   const [filas, setFilas] = useState<Fila[]>([])
-  const [error, setError] = useState('')
+  const [error, setError] = useState<
+    | ''
+    | 'Completa las fechas obligatorias y verifica que las fechas indicadas sean válidas.'
+    | 'Completa el mínimo de firmas y las firmas obligatorias. Cada firma necesita fecha y referencia.'
+    | 'Selecciona un respaldo diferente para cada representante.'
+  >('')
   const [constitucion, setConstitucion] = useState('')
   const [vigencia, setVigencia] = useState('')
   const actualizar = (id: number, cambio: Partial<Fila>) => setFilas(actual => actual.map(
@@ -102,11 +106,11 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
         <label>{t('Cargo') + ' '}<Input required maxLength={80} value={datos.cargo} onChange={e => actualizar(id, { datos: { ...datos, cargo: e.target.value } })} /></label>
         <FechaInput id={`empresa-nombramiento-${id}`} label={t('Fecha de nombramiento')} value={datos.fechaNombramiento} onChange={fecha => actualizar(id, { datos: { ...datos, fechaNombramiento: fecha } })} onBlur={() => {}} required inputClassName={fieldClassName} />
         <label>{t('Referencia del nombramiento') + ' '}<Input required maxLength={250} value={datos.respaldo.referencia} onChange={e => actualizar(id, { datos: { ...datos, respaldo: { ...datos.respaldo, referencia: e.target.value } } })} /></label>
-        {respaldos && <label className="grid gap-2">Archivo de nombramiento
+        {respaldos && <label className="grid gap-2">{t('Archivo de nombramiento')}
           <select className={fieldClassName} value={datos.idArchivoSoporte ?? ''} onChange={e => actualizar(id, {
             datos: { ...datos, idArchivoSoporte: Number(e.target.value) || undefined },
           })}>
-            <option value="">Sin archivo vinculado</option>
+            <option value="">{t('Sin archivo vinculado')}</option>
             {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} · v{a.version}</option>)}
           </select>
         </label>}
@@ -122,11 +126,11 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
           datos: { ...datos, respaldoContinuidad: e.target.value.trim() ? { tipo: 'Continuidad', referencia: e.target.value } : undefined,
             idArchivoContinuidad: e.target.value.trim() ? datos.idArchivoContinuidad : undefined },
         })} /></label>
-        {respaldos && datos.respaldoContinuidad && <label className="grid gap-2">Archivo de continuidad
+        {respaldos && datos.respaldoContinuidad && <label className="grid gap-2">{t('Archivo de continuidad')}
           <select className={fieldClassName} value={datos.idArchivoContinuidad ?? ''} onChange={e => actualizar(id, {
             datos: { ...datos, idArchivoContinuidad: Number(e.target.value) || undefined },
           })}>
-            <option value="">Sin archivo vinculado</option>
+            <option value="">{t('Sin archivo vinculado')}</option>
             {respaldos.map(a => <option key={a.idArchivo} value={a.idArchivo}>{a.nombreOriginal} · v{a.version}</option>)}
           </select>
         </label>}
@@ -138,7 +142,7 @@ export function ConsentimientoEmpresa({ guardar, volver, cambio = false, respald
         <Button type="button" variant="outline" className="w-full sm:w-auto sm:justify-self-start" onClick={() => setFilas(actual => actual.filter(f => f.persona.id !== id))}>{t('Quitar representante')}</Button>
       </fieldset>
     })}
-    {error && <p role="alert">{localize(error)}</p>}
+    {error && <p role="alert">{t(error)}</p>}
     <div className="flex flex-wrap gap-3">
       <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={volver}>{t(cambio ? 'Cancelar' : 'Volver')}</Button>
       <Button type="submit" className="w-full sm:w-auto">{cambio ? t('Confirmar cambio de representación') : t('Registrar empresa')}</Button>

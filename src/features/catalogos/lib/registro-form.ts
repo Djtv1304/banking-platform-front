@@ -1,3 +1,5 @@
+import { translate } from '@/shared/i18n/catalog'
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { CampoCatalogo, RegistroCatalogo, ValorCampo } from '@/features/catalogos/api/catalogos.contract'
 
 /*
@@ -86,15 +88,38 @@ export function cambiosRegistro(
   return Object.keys(errores).length > 0 ? { errores } : { body }
 }
 
+/** Los errores se calculan en español y se presentan al renderizar: cambiar idioma no los borra. */
+export function presentarErrorRegistro(error: string, language: Language): string {
+  switch (error) {
+    case 'Es obligatorio.': return translate(language, 'Es obligatorio.')
+    case 'Escríbelo en una sola línea.': return translate(language, 'Escríbelo en una sola línea.')
+    case 'Usa un número entero.': return translate(language, 'Usa un número entero.')
+    case 'Usa un monto como 500 o 500.50.': return translate(language, 'Usa un monto como 500 o 500.50.')
+    case 'No puede ser negativo.': return translate(language, 'No puede ser negativo.')
+    case 'Debe ser mayor que 0.': return translate(language, 'Debe ser mayor que 0.')
+    case 'Usa un porcentaje como 16 o 16.5.': return translate(language, 'Usa un porcentaje como 16 o 16.5.')
+    case 'Entre 0.01 y 100 %.': return translate(language, 'Entre 0.01 y 100 %.')
+    case 'Usa un número como 0.45 o 5.': return translate(language, 'Usa un número como 0.45 o 5.')
+    case 'Elige una fecha.': return translate(language, 'Elige una fecha.')
+    case 'Elige una opción.': return translate(language, 'Elige una opción.')
+    default: {
+      const maximo = /^Usa (\d+) caracteres como máximo\.$/.exec(error)
+      if (maximo) return translate(language, 'Usa {maximo} caracteres como máximo.', { maximo: maximo[1] })
+      const rango = /^Entre (\d+) y (\d+|∞)\.$/.exec(error)
+      return rango ? translate(language, 'Entre {minimo} y {maximo}.', { minimo: rango[1], maximo: rango[2] }) : error
+    }
+  }
+}
+
 const FORMATO_DINERO = { style: 'currency', currency: 'USD' } as const
 
 /** Cómo se ve un valor en la tabla */
-export function mostrar(campo: CampoCatalogo, valor: ValorCampo | undefined): string {
-  if (campo.tipo === 'booleano') return valor ? 'Sí' : 'No'
+export function mostrar(campo: CampoCatalogo, valor: ValorCampo | undefined, language: Language = 'es'): string {
+  if (campo.tipo === 'booleano') return valor ? (language === 'en' ? 'Yes' : 'Sí') : 'No'
   if (valor == null || valor === '') return '—'
-  if (campo.tipo === 'dinero') return Number(valor).toLocaleString('es-EC', FORMATO_DINERO)
-  if (campo.tipo === 'numero') return Number(valor).toLocaleString('es-EC', { maximumFractionDigits: 6 })
-  if (campo.tipo === 'porcentaje') return `${(Number(valor) * 100).toLocaleString('es-EC', { maximumFractionDigits: 2 })} %`
+  if (campo.tipo === 'dinero') return Number(valor).toLocaleString(LOCALES[language], FORMATO_DINERO)
+  if (campo.tipo === 'numero') return Number(valor).toLocaleString(LOCALES[language], { maximumFractionDigits: 6 })
+  if (campo.tipo === 'porcentaje') return `${(Number(valor) * 100).toLocaleString(LOCALES[language], { maximumFractionDigits: 2 })} %`
   return String(valor)
 }
 

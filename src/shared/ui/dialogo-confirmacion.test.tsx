@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { Dialog } from '@/shared/ui/dialog'
 import { type DialogoConfirmacionProps, FormularioConfirmacion } from '@/shared/ui/dialogo-confirmacion'
 
@@ -23,6 +24,14 @@ const html = (props: Partial<DialogoConfirmacionProps> = {}) =>
 const botones = (salida: string) => salida.match(/<button[^>]*>/g) ?? []
 
 describe('DialogoConfirmacion', () => {
+  it('localiza los textos propios sin alterar las etiquetas recibidas del llamador', () => {
+    const salida = renderToStaticMarkup(<TranslationScope.Provider value="en"><Dialog open><FormularioConfirmacion {...base} motivo={{ obligatorio: false, etiqueta: 'Etiqueta propia' }} /></Dialog></TranslationScope.Provider>)
+    expect(salida).toContain('Etiqueta propia (optional)')
+    expect(salida).toContain('This is recorded in the history.')
+    expect(salida).toContain('Cancel')
+    expect(salida).toContain('Anular asiento')
+  })
+
   it('sin motivo: título, descripción y dos botones; el foco inicial es «Cancelar»', () => {
     const salida = html()
     expect(salida).toContain('Anular asiento')

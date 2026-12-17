@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 
 import { Button } from '@/shared/ui/button'
@@ -13,6 +14,7 @@ interface PaginacionProps {
 
 /** Resumen y botones Anterior/Siguiente bajo una tabla paginada */
 export function Paginacion({ resumen, page, totalPaginas, ocupado, onCambiar }: PaginacionProps) {
+  const t = useTranslate()
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -27,7 +29,7 @@ export function Paginacion({ resumen, page, totalPaginas, ocupado, onCambiar }: 
           className="rounded-lg px-4"
         >
           <ChevronLeft />
-          Anterior
+          {t('Anterior')}
         </Button>
         <Button
           variant="outline"
@@ -36,7 +38,7 @@ export function Paginacion({ resumen, page, totalPaginas, ocupado, onCambiar }: 
           onClick={() => onCambiar(page + 1)}
           className="rounded-lg px-4"
         >
-          Siguiente
+          {t('Siguiente')}
           <ChevronRight />
         </Button>
       </div>

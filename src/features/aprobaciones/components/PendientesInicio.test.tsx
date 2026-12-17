@@ -54,7 +54,7 @@ describe('PendientesInicio', () => {
     expect(salida).toContain('Pendientes por revisar')
     expect(salida).toContain('(2)')
     expect(salida).toContain('href="/aprobaciones/70"')
-    expect(salida).toContain('Solicitud #70 · SubProducto 7041')
+    expect(salida).toContain('Solicitud #70 · Modelo comercial 7041')
     expect(salida).toContain('Ana Pérez(8)')
     expect(salida).toContain('href="/aprobaciones"')
     expect(salida.match(/Te toca/g)).toHaveLength(1)

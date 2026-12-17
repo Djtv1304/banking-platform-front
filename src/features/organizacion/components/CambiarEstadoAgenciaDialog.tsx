@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
@@ -18,12 +19,13 @@ import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contra
 import { CampoAgencia, inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { useCambiarEstadoAgencia } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import {
-  mensajeErrorAgencia,
+  mensajeErrorAgenciaLocalizado,
   cambioEstadoAgenciaFormSchema,
   type MotivoFormData,
   type MotivoFormInput,
 } from '@/features/organizacion/lib/agencia-form'
 import { a11yCampo, type AccionEstado } from '@/features/organizacion/lib/agencias'
+import type { AvisoAgencia } from '@/features/organizacion/lib/aviso-agencia'
 
 export interface CambioEstado {
   agencia: Pick<AgenciaDetalle, 'idAgencia' | 'codigo'>
@@ -34,7 +36,7 @@ interface CambiarEstadoAgenciaDialogProps {
   /** null = cerrado */
   cambio: CambioEstado | null
   onCerrar: () => void
-  onGuardado: (mensaje: string | number) => void
+  onGuardado: (mensaje: AvisoAgencia | number) => void
   onRestaurarFoco: () => void
 }
 
@@ -68,6 +70,7 @@ const TEXTOS: Record<AccionEstado, { titulo: string; descripcion: string; boton:
 
 /** ORG-02 con `estado` y el motivo, que queda en la auditoría */
 export function CambiarEstadoAgenciaDialog({ cambio, onCerrar, onGuardado, onRestaurarFoco }: CambiarEstadoAgenciaDialogProps) {
+  const tKnown = useTranslateKnown()
   const actualizar = useCambiarEstadoAgencia()
   const cerrar = () => {
     actualizar.reset()
@@ -75,12 +78,12 @@ export function CambiarEstadoAgenciaDialog({ cambio, onCerrar, onGuardado, onRes
   }
   return (
     <Dialog open={cambio !== null} onOpenChange={(abierto) => !abierto && !actualizar.isPending && cerrar()}>
-      <DialogContent showCloseButton={!actualizar.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
+      <DialogContent showLanguageMenu showCloseButton={!actualizar.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
-            {cambio && `${TEXTOS[cambio.accion].titulo} ${cambio.agencia.codigo}`}
+            {cambio && `${tKnown(TEXTOS[cambio.accion].titulo)} ${cambio.agencia.codigo}`}
           </DialogTitle>
-          <DialogDescription>{cambio && TEXTOS[cambio.accion].descripcion}</DialogDescription>
+          <DialogDescription>{cambio && tKnown(TEXTOS[cambio.accion].descripcion)}</DialogDescription>
         </DialogHeader>
         {cambio && (
           <FormularioEstado key={`${cambio.agencia.idAgencia}-${cambio.accion}`} cambio={cambio} actualizar={actualizar} onCancelar={cerrar} onGuardado={(mensaje) => { actualizar.reset(); onGuardado(mensaje) }} />
@@ -94,8 +97,10 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
   cambio: CambioEstado
   actualizar: ReturnType<typeof useCambiarEstadoAgencia>
   onCancelar: () => void
-  onGuardado: (mensaje: string | number) => void
+  onGuardado: (mensaje: AvisoAgencia | number) => void
 }) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const { agencia, accion } = cambio
   const textos = TEXTOS[accion]
   const {
@@ -116,16 +121,16 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
     } as const
     actualizar.mutate(
       { idAgencia: agencia.idAgencia, body: cuerpos[accion] },
-      { onSuccess: (resultado) => onGuardado('idSolicitud' in resultado ? resultado.idSolicitud : `${textos.hecho} la agencia ${agencia.codigo}.`) },
+      { onSuccess: (resultado) => onGuardado('idSolicitud' in resultado ? resultado.idSolicitud : { tipo: 'estado', accion, codigo: agencia.codigo }) },
     )
   }
 
   const errorApi = actualizar.isError ? toApiError(actualizar.error) : null
-  const ayuda = 'Queda registrado en la auditoría.'
+  const ayuda = t('Queda registrado en la auditoría.')
 
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
-      <CampoAgencia id="agencia-motivo" label="Motivo" error={errors.motivo?.message} ayuda={ayuda}>
+      <CampoAgencia id="agencia-motivo" label={t('Motivo')} error={errors.motivo?.message ? tKnown(errors.motivo.message) : undefined} ayuda={ayuda}>
         <Input
           id="agencia-motivo"
           autoComplete="off"
@@ -138,7 +143,7 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
       </CampoAgencia>
 
       {accion === 'eliminar' && (
-        <CampoAgencia id="agencia-confirmar-eliminacion" label="Escribe ELIMINAR para confirmar" error={errors.confirmacion?.message}>
+        <CampoAgencia id="agencia-confirmar-eliminacion" label={t('Escribe ELIMINAR para confirmar')} error={errors.confirmacion?.message ? tKnown(errors.confirmacion.message) : undefined}>
           <Input
             id="agencia-confirmar-eliminacion"
             autoComplete="off"
@@ -155,18 +160,18 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
         <Aviso tono="error">
           {errorApi.bloqueos.length > 0 ? (
             <>
-              <p>Estos recursos u operaciones bloquean el cambio de estado.</p>
+              <p>{t('Estos recursos u operaciones bloquean el cambio de estado.')}</p>
               <ul className="list-disc pl-5">
                 {errorApi.bloqueos.map((bloqueo) => <li key={bloqueo}>{bloqueo}</li>)}
               </ul>
             </>
-          ) : mensajeErrorAgencia(errorApi)}
+          ) : mensajeErrorAgenciaLocalizado(errorApi, tKnown)}
         </Aviso>
       )}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} disabled={actualizar.isPending} className="rounded-lg px-4">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button
           type="submit"
@@ -176,7 +181,7 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
           className="rounded-lg px-4 font-semibold"
         >
           {actualizar.isPending && <LoaderCircle className="animate-spin" />}
-          {actualizar.isPending ? 'Procesando…' : textos.boton}
+          {actualizar.isPending ? t('Procesando…') : tKnown(textos.boton)}
         </Button>
       </DialogFooter>
     </form>

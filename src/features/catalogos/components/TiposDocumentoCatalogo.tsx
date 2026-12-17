@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Input } from '@/shared/ui'
 import { solicitarTipo, useTiposIdentidad, type TipoIdentidad } from '@/features/clientes/api/documentos-identidad'
@@ -11,6 +12,7 @@ const FLAGS = [
 ] as const
 
 export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; editar: boolean }) {
+  const t = useTranslate()
   const tipos = useTiposIdentidad()
   const cache = useQueryClient()
   const [seleccion, setSeleccion] = useState<TipoIdentidad | 'nuevo'>()
@@ -48,49 +50,49 @@ export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; edit
   }
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="text-xl font-semibold">Tipos de documento</h2>
-      {crear && <Button variant="outline" onClick={() => elegir('nuevo')}>Nuevo tipo</Button>}
+      <h2 className="text-xl font-semibold">{t('Tipos de documento')}</h2>
+      {crear && <Button variant="outline" onClick={() => elegir('nuevo')}>{t('Nuevo tipo')}</Button>}
       {solicitud !== undefined && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
-      {tipos.isPending && <p role="status">Cargando tipos…</p>}
-      {tipos.isError && <Aviso tono="error"><Button variant="outline" onClick={() => void tipos.refetch()}>Volver a cargar</Button></Aviso>}
+      {tipos.isPending && <p role="status">{t('Cargando tipos…')}</p>}
+      {tipos.isError && <Aviso tono="error"><Button variant="outline" onClick={() => void tipos.refetch()}>{t('Volver a cargar')}</Button></Aviso>}
       {tipos.data?.map((tipo) => (
         <div key={tipo.codigo} className="flex items-center justify-between gap-4 rounded-xl border border-border p-4">
-          <span>{tipo.nombre} ({tipo.codigo}) · {tipo.activo ? 'Activo' : 'Inactivo'}</span>
-          {editar && <Button variant="outline" onClick={() => elegir(tipo)}>Editar</Button>}
+          <span>{tipo.nombre} ({tipo.codigo}) · {tipo.activo ? t('Activo') : t('Inactivo')}</span>
+          {editar && <Button variant="outline" onClick={() => elegir(tipo)}>{t('Editar')}</Button>}
         </div>
       ))}
       {seleccion && (
         <form key={anterior?.codigo ?? 'nuevo'} onSubmit={enviar} className="rounded-xl border border-border p-4">
           <fieldset disabled={guardar.isPending} className="grid gap-4 sm:grid-cols-2">
-            <label>Código<Input name="codigo" required pattern="[A-Za-z0-9]+" maxLength={10} defaultValue={anterior?.codigo} readOnly={!!anterior} /></label>
-            <label>Nombre<Input name="nombre" required maxLength={80} defaultValue={anterior?.nombre} /></label>
-            <label>Algoritmo
+            <label>{t('Código')}<Input name="codigo" required pattern="[A-Za-z0-9]+" maxLength={10} defaultValue={anterior?.codigo} readOnly={!!anterior} /></label>
+            <label>{t('Nombre')}<Input name="nombre" required maxLength={80} defaultValue={anterior?.nombre} /></label>
+            <label>{t('Algoritmo')}
               <select name="algoritmo" className="ml-2 rounded border" defaultValue={anterior?.algoritmo ?? 'NINGUNO'}>
-                <option value="NINGUNO">Ninguno</option><option value="EC_CEDULA">Cédula ecuatoriana</option><option value="EC_RUC">RUC ecuatoriano</option>
+                <option value="NINGUNO">{t('Ninguno')}</option><option value="EC_CEDULA">{t('Cédula ecuatoriana')}</option><option value="EC_RUC">{t('RUC ecuatoriano')}</option>
               </select>
             </label>
-            <label>Caracteres
+            <label>{t('Caracteres')}
               <select name="patron" className="ml-2 rounded border" defaultValue={anterior?.patronCaracteres ?? 'ALFANUMERICO'}>
-                <option value="ALFANUMERICO">Letras y dígitos</option><option value="DIGITOS">Solo dígitos</option>
+                <option value="ALFANUMERICO">{t('Letras y dígitos')}</option><option value="DIGITOS">{t('Solo dígitos')}</option>
               </select>
             </label>
-            <label>Longitud mínima<Input name="minimo" type="number" min={1} max={20} required defaultValue={anterior?.longitudMinima ?? 1} /></label>
-            <label>Longitud máxima<Input name="maximo" type="number" min={1} max={20} required defaultValue={anterior?.longitudMaxima ?? 20} /></label>
+            <label>{t('Longitud mínima')}<Input name="minimo" type="number" min={1} max={20} required defaultValue={anterior?.longitudMinima ?? 1} /></label>
+            <label>{t('Longitud máxima')}<Input name="maximo" type="number" min={1} max={20} required defaultValue={anterior?.longitudMaxima ?? 20} /></label>
             {FLAGS.map(([campo, etiqueta]) => (
               <label key={campo} className="flex items-center gap-2">
-                <input type="checkbox" name={campo} defaultChecked={anterior?.[campo] ?? (['aplicaNatural', 'activo', 'digitoVerificadorBloquea'].includes(campo))} />{etiqueta}
+                <input type="checkbox" name={campo} defaultChecked={anterior?.[campo] ?? (['aplicaNatural', 'activo', 'digitoVerificadorBloquea'].includes(campo))} />{t(etiqueta)}
               </label>
             ))}
-            <label>Al vencer
+            <label>{t('Al vencer')}
               <select name="vencimiento" className="ml-2 rounded border" defaultValue={anterior?.accionAlVencer ?? 'Avisar'}>
-                <option>Avisar</option><option>Suspender</option>
+                <option value="Avisar">{t('Avisar')}</option><option value="Suspender">{t('Suspender')}</option>
               </select>
             </label>
-            <label>Motivo<Input name="motivo" required maxLength={300} /></label>
+            <label>{t('Motivo')}<Input name="motivo" required maxLength={300} /></label>
             {guardar.isError && <Aviso tono="error">{toApiError(guardar.error).message}</Aviso>}
             <div className="flex gap-2 sm:col-span-2">
-              <Button type="submit">Enviar a aprobación</Button>
-              <Button type="button" variant="outline" onClick={() => setSeleccion(undefined)}>Cancelar</Button>
+              <Button type="submit">{t('Enviar a aprobación')}</Button>
+              <Button type="button" variant="outline" onClick={() => setSeleccion(undefined)}>{t('Cancelar')}</Button>
             </div>
           </fieldset>
         </form>

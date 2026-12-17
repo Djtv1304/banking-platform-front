@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Building2 } from 'lucide-react'
 import { Badge } from '@/shared/ui'
 import type { Entidad } from '@/features/organizacion/api/entidad'
@@ -5,9 +6,10 @@ import type { Entidad } from '@/features/organizacion/api/entidad'
 export function EncabezadoEntidad({ entidad }: {
   entidad: Pick<Entidad, 'razonSocial' | 'ruc' | 'estado'>
 }) {
+  const t = useTranslate()
   return (
     <section
-      aria-label="Resumen de la cooperativa"
+      aria-label={t('Resumen de la cooperativa')}
       className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6"
     >
       <div className="flex min-w-0 flex-1 items-start gap-4">
@@ -25,7 +27,7 @@ export function EncabezadoEntidad({ entidad }: {
         </div>
       </div>
       <Badge variant={entidad.estado === 'A' ? 'default' : 'outline'}>
-        {entidad.estado === 'A' ? 'Activa' : 'Inactiva'}
+        {entidad.estado === 'A' ? t('Activa') : t('Inactiva')}
       </Badge>
     </section>
   )

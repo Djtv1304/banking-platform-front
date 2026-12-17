@@ -1,10 +1,11 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { monthName } from '@/shared/i18n/formats'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ClockAlert } from 'lucide-react'
 
-import { etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
 import { estadoSolicitudSchema, type SolicitudIndicadoresAprobacion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useHistorialAprobaciones, useIndicadoresAprobaciones } from '@/features/aprobaciones/hooks/useAprobaciones'
 import {
@@ -15,7 +16,7 @@ import {
   type FiltrosHistorial,
   type FormularioFiltrosHistorial,
 } from '@/features/aprobaciones/lib/historial'
-import { responsable } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaObjetivo, responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Aviso, Badge, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
 
 const PAGE_SIZE = 20
@@ -30,12 +31,16 @@ function fechaActualEcuador() {
   return { anio, mes }
 }
 
-function formatoFecha(fechaIso: string | null) {
+function formatoFecha(fechaIso: string | null, language: 'es' | 'en') {
   if (!fechaIso) return '—'
-  return new Date(fechaIso).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })
+  return new Date(fechaIso).toLocaleString(language === 'en' ? 'en-US' : 'es-EC', { timeZone: 'America/Guayaquil' })
 }
 
 export function PestanaHistorialAprobaciones() {
+  const t = useTranslate()
+  const language = useLanguage()
+  const decimal = new Intl.NumberFormat(language === 'en' ? 'en-US' : 'es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const localize = useTranslateKnown()
   const hoy = fechaActualEcuador()
   const [page, setPage] = useState(1)
   const [filtros, setFiltros] = useState<FiltrosHistorial>(() => ({
@@ -103,12 +108,12 @@ export function PestanaHistorialAprobaciones() {
       <section aria-labelledby="titulo-indicadores" className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h2 id="titulo-indicadores" className="text-lg font-semibold text-heading">Indicadores mensuales</h2>
-            <p className="text-sm text-muted-foreground">Resumen mensual de solicitudes, tiempos de resolución y relevo.</p>
+            <h2 id="titulo-indicadores" className="text-lg font-semibold text-heading">{t("Indicadores mensuales")}</h2>
+            <p className="text-sm text-muted-foreground">{t("Resumen mensual de solicitudes, tiempos de resolución y relevo.")}</p>
           </div>
           <form onSubmit={consultarIndicadores} className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1">
-              <Label htmlFor="ind-anio">Año</Label>
+              <Label htmlFor="ind-anio">{t("Año")}</Label>
               <Input
                 id="ind-anio"
                 type="number"
@@ -120,7 +125,7 @@ export function PestanaHistorialAprobaciones() {
               />
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="ind-mes">Mes</Label>
+              <Label htmlFor="ind-mes">{t("Mes")}</Label>
               <select
                 id="ind-mes"
                 className={SELECT}
@@ -128,54 +133,54 @@ export function PestanaHistorialAprobaciones() {
                 onChange={(e) => setIndicadoresForm((prev) => ({ ...prev, mes: e.target.value }))}
               >
                 {MESES.map((nombre, idx) => (
-                  <option key={nombre} value={String(idx + 1)}>{nombre}</option>
+                  <option key={nombre} value={String(idx + 1)}>{monthName(language, idx).replace(/^./, char => char.toLocaleUpperCase(language === 'en' ? 'en-US' : 'es-EC'))}</option>
                 ))}
               </select>
             </div>
             <div className="flex flex-col gap-1">
-              <Label htmlFor="ind-agencia">Agencia (opcional)</Label>
+              <Label htmlFor="ind-agencia">{t("Agencia (opcional)")}</Label>
               <Input
                 id="ind-agencia"
                 autoComplete="off"
-                placeholder="Todas"
+                placeholder={t('Todas')}
                 className="w-32"
                 value={indicadoresForm.agencia}
                 onChange={(e) => setIndicadoresForm((prev) => ({ ...prev, agencia: e.target.value }))}
               />
             </div>
             <Button type="submit" variant="outline" disabled={indicadores.isFetching}>
-              Consultar indicadores
+              {t("Consultar indicadores")}
             </Button>
           </form>
         </div>
 
-        {indicadores.isPending && <Cargando texto="Cargando indicadores..." />}
-        {indicadores.isError && <ErrorApi error={indicadores.error} reintentar={() => void indicadores.refetch()} />}
+        {indicadores.isPending && <Cargando texto={t('Cargando indicadores...')} />}
+        {indicadores.isError && <ErrorApi error={indicadores.error} mensaje={t('No se pudieron consultar los indicadores.')} reintentar={() => void indicadores.refetch()} />}
         {indicadores.data && (
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border border-border p-3">
-                <p className="text-xs text-muted-foreground">Total solicitudes</p>
+                <p className="text-xs text-muted-foreground">{t("Total solicitudes")}</p>
                 <p className="text-xl font-semibold text-heading">{indicadores.data.total}</p>
               </div>
               <div className="rounded-xl border border-border p-3">
-                <p className="text-xs text-muted-foreground">% Aprobadas</p>
-                <p className="text-xl font-semibold text-heading">{indicadores.data.porcentajeAprobadas.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground">{t("% Aprobadas")}</p>
+                <p className="text-xl font-semibold text-heading">{decimal.format(indicadores.data.porcentajeAprobadas)}%</p>
               </div>
               <div className="rounded-xl border border-border p-3">
-                <p className="text-xs text-muted-foreground">% Rechazadas</p>
-                <p className="text-xl font-semibold text-heading">{indicadores.data.porcentajeRechazadas.toFixed(1)}%</p>
+                <p className="text-xs text-muted-foreground">{t("% Rechazadas")}</p>
+                <p className="text-xl font-semibold text-heading">{decimal.format(indicadores.data.porcentajeRechazadas)}%</p>
               </div>
               <div className="rounded-xl border border-border p-3">
-                <p className="text-xs text-muted-foreground">Mediana resolución</p>
+                <p className="text-xs text-muted-foreground">{t("Mediana resolución")}</p>
                 <p className="text-xl font-semibold text-heading">
                   {indicadores.data.medianaResolucionHoras !== null
-                    ? `${indicadores.data.medianaResolucionHoras.toFixed(1)} h`
+                    ? `${decimal.format(indicadores.data.medianaResolucionHoras)} h`
                     : '—'}
                 </p>
               </div>
               <div className="rounded-xl border border-border p-3">
-                <p className="text-xs text-muted-foreground">Resueltas por relevo</p>
+                <p className="text-xs text-muted-foreground">{t("Resueltas por relevo")}</p>
                 <p className="text-xl font-semibold text-heading">{indicadores.data.resueltasPorRelevo}</p>
               </div>
             </div>
@@ -183,11 +188,11 @@ export function PestanaHistorialAprobaciones() {
             {indicadores.data.porOperacion.length > 0 ? (
               <div className="overflow-x-auto rounded-xl border border-border">
                 <table className="w-full text-left text-sm">
-                  <caption className="sr-only">Totales por operación</caption>
+                  <caption className="sr-only">{t("Totales por operación")}</caption>
                   <thead className="bg-muted/50">
                     <tr>
-                      {['Operación', 'Total', 'Aprobadas', 'Rechazadas', 'Pendientes', 'Canceladas'].map((col) => (
-                        <th key={col} scope="col" className="p-2.5">{col}</th>
+                      {(['Operación', 'Total', 'Aprobadas', 'Rechazadas', 'Pendientes', 'Canceladas'] as const).map((col) => (
+                        <th key={col} scope="col" className="p-2.5">{t(col)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -206,7 +211,7 @@ export function PestanaHistorialAprobaciones() {
                 </table>
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No hay operaciones registradas para el período seleccionado.</p>
+              <p className="text-sm text-muted-foreground">{t("No hay operaciones registradas para el período seleccionado.")}</p>
             )}
           </div>
         )}
@@ -215,77 +220,77 @@ export function PestanaHistorialAprobaciones() {
       <section aria-labelledby="titulo-historial" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 id="titulo-historial" className="text-lg font-semibold text-heading">Historial de solicitudes</h2>
+            <h2 id="titulo-historial" className="text-lg font-semibold text-heading">{t("Historial de solicitudes")}</h2>
             {historial.data && (
               <p className="text-xs text-muted-foreground">
-                Umbral de alerta por antigüedad: {historial.data.diasAlerta} días.
+                {t('Umbral de alerta por antigüedad: {dias} días.', { dias: historial.data.diasAlerta })}
               </p>
             )}
           </div>
           <Button type="button" variant="outline" onClick={verAntiguedadPendientes}>
             <ClockAlert aria-hidden className="size-4" />
-            Antigüedad (pendientes)
+            {t('Antigüedad (pendientes)')}
           </Button>
         </div>
 
         <form noValidate onSubmit={(e) => void buscar(e)} className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 lg:grid-cols-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-estado">Estado</Label>
+            <Label htmlFor="hist-estado">{t("Estado")}</Label>
             <select id="hist-estado" className={SELECT} {...register('estado')}>
-              <option value="">Todos</option>
+              <option value="">{t("Todos")}</option>
               {estadoSolicitudSchema.options.map((op) => (
-                <option key={op} value={op}>{op}</option>
+                <option key={op} value={op}>{t(op)}</option>
               ))}
             </select>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-operacion">Operación</Label>
+            <Label htmlFor="hist-operacion">{t("Operación")}</Label>
             <Input id="hist-operacion" autoComplete="off" aria-invalid={!!errors.operacion} {...register('operacion')} />
-            {errors.operacion && <p role="alert" className="text-xs text-destructive">{errors.operacion.message}</p>}
+            {errors.operacion && <p role="alert" className="text-xs text-destructive">{localize(errors.operacion.message ?? '')}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-agencia">Agencia</Label>
+            <Label htmlFor="hist-agencia">{t("Agencia")}</Label>
             <Input id="hist-agencia" autoComplete="off" aria-invalid={!!errors.agencia} {...register('agencia')} />
-            {errors.agencia && <p role="alert" className="text-xs text-destructive">{errors.agencia.message}</p>}
+            {errors.agencia && <p role="alert" className="text-xs text-destructive">{localize(errors.agencia.message ?? '')}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-solicitante">Solicitante (ID)</Label>
+            <Label htmlFor="hist-solicitante">{t("Solicitante (ID)")}</Label>
             <Input id="hist-solicitante" type="number" autoComplete="off" aria-invalid={!!errors.solicitante} {...register('solicitante')} />
-            {errors.solicitante && <p role="alert" className="text-xs text-destructive">{errors.solicitante.message}</p>}
+            {errors.solicitante && <p role="alert" className="text-xs text-destructive">{localize(errors.solicitante.message ?? '')}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-aprobador">Aprobador (ID)</Label>
+            <Label htmlFor="hist-aprobador">{t("Aprobador (ID)")}</Label>
             <Input id="hist-aprobador" type="number" autoComplete="off" aria-invalid={!!errors.aprobador} {...register('aprobador')} />
-            {errors.aprobador && <p role="alert" className="text-xs text-destructive">{errors.aprobador.message}</p>}
+            {errors.aprobador && <p role="alert" className="text-xs text-destructive">{localize(errors.aprobador.message ?? '')}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-desde">Desde</Label>
+            <Label htmlFor="hist-desde">{t("Desde")}</Label>
             <Input id="hist-desde" type="date" aria-invalid={!!errors.desde} {...register('desde')} />
-            {errors.desde && <p role="alert" className="text-xs text-destructive">{errors.desde.message}</p>}
+            {errors.desde && <p role="alert" className="text-xs text-destructive">{localize(errors.desde.message ?? '')}</p>}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="hist-hasta">Hasta</Label>
+            <Label htmlFor="hist-hasta">{t("Hasta")}</Label>
             <Input id="hist-hasta" type="date" aria-invalid={!!errors.hasta} {...register('hasta')} />
-            {errors.hasta && <p role="alert" className="text-xs text-destructive">{errors.hasta.message}</p>}
+            {errors.hasta && <p role="alert" className="text-xs text-destructive">{localize(errors.hasta.message ?? '')}</p>}
           </div>
           <div className="flex items-end">
-            <Button type="submit" disabled={historial.isFetching}>Buscar</Button>
+            <Button type="submit" disabled={historial.isFetching}>{t("Buscar")}</Button>
           </div>
         </form>
 
         {historial.isPending ? (
-          <Cargando texto="Cargando historial de aprobaciones..." />
+          <Cargando texto={t('Cargando historial de aprobaciones...')} />
         ) : historial.isError ? (
-          <ErrorApi error={historial.error} reintentar={() => void historial.refetch()} />
+          <ErrorApi error={historial.error} mensaje={t('No se pudo consultar el historial de aprobaciones.')} reintentar={() => void historial.refetch()} />
         ) : historial.data.items.length === 0 ? (
-          <Aviso>No se encontraron solicitudes con los filtros indicados.</Aviso>
+          <Aviso>{t("No se encontraron solicitudes con los filtros indicados.")}</Aviso>
         ) : (
           <div className="overflow-x-auto rounded-xl border border-border">
             <table className="w-full text-left text-sm">
-              <caption className="sr-only">Historial de aprobaciones</caption>
+              <caption className="sr-only">{t("Historial de aprobaciones")}</caption>
               <thead className="bg-muted/50">
                 <tr>
-                  {[
+                  {([
                     'Solicitud',
                     'Operación',
                     'Objetivo',
@@ -296,8 +301,8 @@ export function PestanaHistorialAprobaciones() {
                     'Antigüedad',
                     'Solicitada',
                     'Resolución',
-                  ].map((col) => (
-                    <th key={col} scope="col" className="p-3">{col}</th>
+                  ] as const).map((col) => (
+                    <th key={col} scope="col" className="p-3">{t(col)}</th>
                   ))}
                 </tr>
               </thead>
@@ -323,28 +328,28 @@ export function PestanaHistorialAprobaciones() {
                       </td>
                       <td className="p-3">{item.codigoTransaccion}</td>
                       <td className="p-3">
-                        {item.tipoObjetivo === 'PlantillaAsiento' ? etiquetaContable(item.tipoObjetivo) : item.tipoObjetivo}: {item.idObjetivo}
+                        {etiquetaObjetivo(item.tipoObjetivo, t)}: {item.idObjetivo}
                       </td>
-                      <td className="p-3">{item.idAgencia ?? 'Institucional'}</td>
+                      <td className="p-3">{item.idAgencia ?? t('Institucional')}</td>
                       <td className="p-3">{responsable(item.solicitante)}</td>
                       <td className="p-3">{item.aprobador ? responsable(item.aprobador) : '—'}</td>
                       <td className="p-3">
-                        <Badge variant="outline">{item.estado}</Badge>
+                        <Badge variant="outline">{t(item.estado)}</Badge>
                       </td>
                       <td className="p-3 whitespace-nowrap">
-                        <span>{antiguedad.diasTexto}</span>
+                        <span>{item.antiguedadDias === 1 ? t('{dias} día', { dias: item.antiguedadDias }) : t('{dias} días', { dias: item.antiguedadDias })}</span>
                         {antiguedad.etiquetaAlerta && (
                           <InsigniaEstado tono="peligro" className="ml-2">
-                            {antiguedad.etiquetaAlerta}
+                            {t('Vencida')}
                           </InsigniaEstado>
                         )}
                       </td>
                       <td className="p-3 whitespace-nowrap">
-                        <time dateTime={item.fechaSolicitud}>{formatoFecha(item.fechaSolicitud)}</time>
+                        <time dateTime={item.fechaSolicitud}>{formatoFecha(item.fechaSolicitud, language)}</time>
                       </td>
                       <td className="p-3 whitespace-nowrap">
                         {item.fechaResolucion ? (
-                          <time dateTime={item.fechaResolucion}>{formatoFecha(item.fechaResolucion)}</time>
+                          <time dateTime={item.fechaResolucion}>{formatoFecha(item.fechaResolucion, language)}</time>
                         ) : '—'}
                       </td>
                     </tr>
@@ -357,7 +362,7 @@ export function PestanaHistorialAprobaciones() {
 
         {historial.data && !historial.isError && (
           <Paginacion
-            resumen={`${historial.data.total} solicitudes · página ${page} de ${totalPaginas}`}
+            resumen={t('{total} solicitudes · página {pagina} de {paginas}', { total: historial.data.total, pagina: page, paginas: totalPaginas })}
             page={page}
             totalPaginas={totalPaginas}
             ocupado={historial.isFetching}

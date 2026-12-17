@@ -1,3 +1,6 @@
+import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
+import { ROLES_USUARIO } from "@/features/usuarios/api/usuarios.contract"
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { AgenciasUsuarioPanel } from '@/features/usuarios/components/detalle/AgenciasUsuarioPanel'
 import { useState, type ReactNode } from 'react'
 import { Building2, KeyRound } from 'lucide-react'
@@ -15,11 +18,13 @@ import { useRecuperacionUsuario, useSolicitudRoles } from '@/features/usuarios/h
 interface RolYAgenciaProps {
   usuario: UsuarioDetalle
   esPropio: boolean
-  onGuardado: (mensaje: string) => void
+  onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** Qué opera (rol, AUT-09) y dónde (agencia, AUT-08): cada uno con su propio cambio */
 export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const puedeEditar = usePuedeFuncion('usuarios.administrar', hasPermission(usePermisos(), PERMISOS.usuariosEditar))
   const solicitud = useSolicitudRoles(usuario.idUsuario)
   const recuperacion = useRecuperacionUsuario(usuario.idUsuario)
@@ -29,39 +34,38 @@ export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps)
   const roles = usuario.roles ?? (usuario.rol ? [usuario.rol] : [])
   const esCajero = roles.includes('CAJERO')
 
-  const guardado = (mensaje: string) => {
+  const guardado = (mensaje: AvisoUsuario) => {
     setDialogo(null)
     onGuardado(mensaje)
   }
 
   return (
-    <Bloque id="rol-agencia" titulo="Rol y agencia">
+    <Bloque id="rol-agencia" titulo={t("Rol y agencia")}>
       <ul className="flex flex-col divide-y divide-border rounded-2xl border border-border">
         <Fila
           Icon={KeyRound}
-          titulo="Roles"
-          valor={roles.length ? roles.map(formatRol).join(', ') : 'Sin roles asignados'}
+          titulo={t("Roles")}
+          valor={roles.length ? roles.map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') : t('Sin roles asignados')}
           sinValor={roles.length === 0}
-          nota="Define los módulos que puede operar."
+          nota={t("Define los módulos que puede operar.")}
           accion={puedeEditar && !esPropio &&
             <Button variant="outline" size="lg" disabled={!!solicitud || !!recuperacion} onClick={() => setDialogo('rol')} className="rounded-lg px-3">
-              {usuario.rol ? 'Cambiar' : 'Asignar'}
+              {usuario.rol ? t('Cambiar') : t('Asignar')}
             </Button>
           }
         />
         <Fila
           Icon={Building2}
-          titulo="Agencia principal"
-          valor={agencia ? agencia.nombre : usuario.idAgencia ? `Agencia ${usuario.idAgencia}` : 'Sin agencia asignada'}
+          titulo={t("Agencia principal")}
+          valor={agencia ? agencia.nombre : usuario.idAgencia ? t('Agencia {id}', { id: usuario.idAgencia }) : t('Sin agencia asignada')}
           sinValor={!usuario.idAgencia}
-          nota={
-            agencia
-              ? `Código ${agencia.idAgencia}${agencia.ciudad ? `, ${agencia.ciudad}` : ''}${agencia.estado !== 'A' ? '. La agencia no está activa.' : ''}`
-              : 'Donde registra sus operaciones.'
-          }
+          nota={agencia ? t('Código {codigo}{ciudad}{estado}', {
+            codigo: agencia.idAgencia, ciudad: agencia.ciudad ? ', ' + agencia.ciudad : '',
+            estado: agencia.estado !== 'A' ? t('. La agencia no está activa.') : '',
+          }) : t('Donde registra sus operaciones.')}
           accion={puedeEditar && !esPropio &&
             <Button variant="outline" size="lg" disabled={!!recuperacion || !esCajero} onClick={() => setDialogo('agencia')} className="rounded-lg px-3">
-              {usuario.idAgencia ? 'Cambiar' : 'Asignar'}
+              {usuario.idAgencia ? t('Cambiar') : t('Asignar')}
             </Button>
           }
         />

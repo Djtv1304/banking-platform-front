@@ -27,3 +27,6 @@
 - **Regla de dependencias de módulos**: `app` compone `features` y `shared`; `features` utiliza `shared`; `shared` **nunca** importa de `features`. Ningún módulo de `features` debe importar archivos internos de otro módulo de `features`.
 - **Límite con Shadcn UI**: NUNCA instales componentes de Shadcn de forma masiva. Solo debes instalar e incorporar un componente estrictamente cuando se necesite para la tarea actual, y siempre ubicándolo en `src/shared/ui/`.
 - Nunca expongas variables de entorno con secretos en el código frontend.
+## Localización
+
+Ver [guía de localización](docs/localizacion.md) y [matriz de cobertura](docs/localizacion-matriz.md).

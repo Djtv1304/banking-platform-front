@@ -3,6 +3,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CircleAlert, LoaderCircle } from 'lucide-react'
 
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { esquemaMotivo, MOTIVO_MAXIMO_POR_DEFECTO, minimoEfectivo } from '@/shared/lib'
 import { Button } from '@/shared/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/shared/ui/dialog'
@@ -77,6 +78,7 @@ export function FormularioConfirmacion({
   onConfirmar,
   procesando = false,
 }: DialogoConfirmacionProps) {
+  const t = useTranslate()
   const id = useId()
   const opciones = { obligatorio: motivo?.obligatorio ?? false, minimo: motivo?.minimo, maximo: motivo?.maximo }
   const maximo = opciones.maximo ?? MOTIVO_MAXIMO_POR_DEFECTO
@@ -99,7 +101,10 @@ export function FormularioConfirmacion({
   const idCampo = `${id}-motivo`
   const idAyuda = `${idCampo}-ayuda`
   const idError = `${idCampo}-error`
-  const etiqueta = motivo?.etiqueta ?? 'Motivo'
+  const etiqueta = motivo?.etiqueta ?? t('Motivo')
+  const errorVisible = error === 'Escribe el motivo.' ? t('Escribe el motivo.')
+    : error === `Usa como máximo ${maximo} caracteres.` ? t('Usa como máximo {cantidad} caracteres.', { cantidad: maximo })
+      : minimo && error === `El motivo debe tener al menos ${minimo} caracteres.` ? t('El motivo debe tener al menos {cantidad} caracteres.', { cantidad: minimo }) : error
 
   const enviar = handleSubmit(async (datos) => {
     await onConfirmar(motivo ? datos.motivo || undefined : undefined)
@@ -114,7 +119,7 @@ export function FormularioConfirmacion({
 
       {motivo && (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={idCampo}>{motivo.obligatorio ? etiqueta : `${etiqueta} (opcional)`}</Label>
+          <Label htmlFor={idCampo}>{motivo.obligatorio ? etiqueta : t('{etiqueta} (opcional)', { etiqueta })}</Label>
           <Textarea
             id={idCampo}
             rows={4}
@@ -127,13 +132,13 @@ export function FormularioConfirmacion({
             {...register('motivo')}
           />
           <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-            <p id={idAyuda}>{minimo ? `Mínimo ${minimo} caracteres.` : 'Queda registrado en el historial.'}</p>
+            <p id={idAyuda}>{minimo ? t('Mínimo {cantidad} caracteres.', { cantidad: minimo }) : t('Queda registrado en el historial.')}</p>
             <p aria-hidden className="tabular-nums">{escrito.length}/{maximo}</p>
           </div>
           {error && (
             <p id={idError} role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
               <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-              {error}
+              {errorVisible}
             </p>
           )}
         </div>
@@ -141,7 +146,7 @@ export function FormularioConfirmacion({
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" disabled={bloqueado} data-autofocus={motivo ? undefined : ''} onClick={() => onAbiertoChange(false)} className="rounded-lg px-4">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button type="submit" size="lg" variant={destructiva ? 'destructive' : 'default'} disabled={bloqueado} aria-busy={bloqueado} className="rounded-lg px-4 font-semibold">
           {bloqueado && <LoaderCircle aria-hidden className="animate-spin" />}

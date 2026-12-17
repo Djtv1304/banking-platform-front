@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ShieldAlert } from 'lucide-react'
 
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
 import {
   Aviso,
@@ -17,7 +18,7 @@ import {
 import type { Confirmacion } from '@/features/catalogos/api/catalogos.contract'
 import { Campo, inputClassName } from '@/features/catalogos/components/CampoCatalogo'
 import { useCodigoConfirmacion } from '@/features/catalogos/hooks/useCatalogos'
-import { mensajeErrorCatalogo } from '@/features/catalogos/lib/mensajes'
+import { mensajeErrorCatalogoLocalizado } from '@/features/catalogos/lib/mensajes'
 
 interface ConfirmacionDialogProps {
   clave: string
@@ -34,15 +35,16 @@ interface ConfirmacionDialogProps {
  * pide escribirlo.
  */
 export function ConfirmacionDialog({ clave, abierto, accion, onCancelar, onConfirmado }: ConfirmacionDialogProps) {
+  const t = useTranslate()
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && onCancelar()}>
-      <DialogContent className="gap-5 p-6 sm:max-w-md">
+      <DialogContent showLanguageMenu className="gap-5 p-6 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-heading">
             <ShieldAlert className="size-5 text-destructive" aria-hidden />
             {accion}
           </DialogTitle>
-          <DialogDescription>Confirma el cambio con el código que aparece abajo.</DialogDescription>
+          <DialogDescription>{t('Confirma el cambio con el código que aparece abajo.')}</DialogDescription>
         </DialogHeader>
         {abierto && <Contenido clave={clave} onCancelar={onCancelar} onConfirmado={onConfirmado} />}
       </DialogContent>
@@ -51,11 +53,13 @@ export function ConfirmacionDialog({ clave, abierto, accion, onCancelar, onConfi
 }
 
 function Contenido({ clave, onCancelar, onConfirmado }: Omit<ConfirmacionDialogProps, 'abierto' | 'accion'>) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const emitido = useCodigoConfirmacion(clave, true)
   const [codigo, setCodigo] = useState('')
 
-  if (emitido.isError) return <Aviso tono="error">{mensajeErrorCatalogo(toApiError(emitido.error))}</Aviso>
-  if (emitido.isPending) return <Cargando texto="Generando código…" />
+  if (emitido.isError) return <Aviso tono="error">{mensajeErrorCatalogoLocalizado(toApiError(emitido.error), tKnown)}</Aviso>
+  if (emitido.isPending) return <Cargando texto={t('Generando código…')} />
 
   const listo = codigo.trim().length === emitido.data.codigo.length
   return (
@@ -68,10 +72,10 @@ function Contenido({ clave, onCancelar, onConfirmado }: Omit<ConfirmacionDialogP
       }}
     >
       <Aviso tono="error">{emitido.data.advertencia}</Aviso>
-      <p className="text-center font-mono text-4xl font-bold tracking-[0.5em] text-heading select-none" aria-label={`Código ${emitido.data.codigo.split('').join(' ')}`}>
+      <p className="text-center font-mono text-4xl font-bold tracking-[0.5em] text-heading select-none" aria-label={t('Código {codigo}', { codigo: emitido.data.codigo.split('').join(' ') })}>
         {emitido.data.codigo}
       </p>
-      <Campo id="confirmacion-codigo" label="Ingresa el código" ayuda="Vence en 5 minutos.">
+      <Campo id="confirmacion-codigo" label={t('Ingresa el código')} ayuda={t('Vence en 5 minutos.')}>
         <Input
           id="confirmacion-codigo"
           autoComplete="off"
@@ -84,10 +88,10 @@ function Contenido({ clave, onCancelar, onConfirmado }: Omit<ConfirmacionDialogP
       </Campo>
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button type="submit" size="lg" disabled={!listo} className="rounded-lg px-4 font-semibold">
-          Continuar
+          {t('Continuar')}
         </Button>
       </DialogFooter>
     </form>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuthStore } from '@/features/auth'
-import { toApiError } from '@/shared/api'
+import { toApiError, type ApiError } from '@/shared/api'
 import type { ConfiguracionFunciones, ValorAjuste } from '@/features/seguridad/api/funciones.api'
 import { cambiarCelda, cambiosParaGuardar, dependenciasFaltantes, fusionarBorrador, type Borrador, type Conflicto } from '@/features/seguridad/lib/borrador-funciones'
 import { errorMotivoAcceso } from '@/features/seguridad/lib/motivo-acceso'
@@ -14,7 +14,7 @@ export function useEditorFunciones(esAdmin: boolean) {
   const [borrador, setBorrador] = useState<Borrador>({})
   const [conflictos, setConflictos] = useState<Conflicto[]>([])
   const [motivo, setMotivo] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState<ApiError | null>(null)
   const [mensaje, setMensaje] = useState('')
   const [incierto, setIncierto] = useState(false)
 
@@ -31,7 +31,7 @@ export function useEditorFunciones(esAdmin: boolean) {
   const enviando = useRef(false)
   if (actor !== actorBase) {
     setActorBase(actor); setBase(consulta.data ?? null); setBorrador({}); setConflictos([])
-    setMotivo(''); setError(''); setMensaje(''); setIncierto(false)
+    setMotivo(''); setError(null); setMensaje(''); setIncierto(false)
   } else if (consulta.data && !mutacion.isPending && consulta.data.version !== base?.version) {
     if (!base) setBase(consulta.data)
     else {
@@ -48,7 +48,7 @@ export function useEditorFunciones(esAdmin: boolean) {
   function cambiar(funcion: string, rol: string, valor: ValorAjuste) {
     if (!base) return
     setBorrador((actual) => cambiarCelda(base, actual, funcion, rol, valor))
-    setMensaje(''); setError('')
+    setMensaje(''); setError(null)
   }
   function resolver(conflicto: Conflicto, conservar: boolean) {
     if (!base || (conservar && conflicto.bloqueado)) return
@@ -58,7 +58,7 @@ export function useEditorFunciones(esAdmin: boolean) {
   async function actualizar() {
     const resultado = await consulta.refetch()
     if (resultado.isSuccess) {
-      setIncierto(false); setError('')
+      setIncierto(false); setError(null)
       if (resultado.data.version === base?.version) setMensaje('La configuración sigue igual. Tu borrador y motivo se conservan.')
     }
     return resultado
@@ -66,7 +66,7 @@ export function useEditorFunciones(esAdmin: boolean) {
   async function guardar() {
     if (!base || enviando.current || mutacion.isPending || incierto || conflictos.length || errorMotivoAcceso(motivo) || dependenciasFaltantes(base, borrador).length) return false
     enviando.current = true
-    setError(''); setMensaje('')
+    setError(null); setMensaje('')
     try {
       const resultado = await mutacion.mutateAsync({ version: base.version, motivo: motivo.trim(), cambios: cambiosParaGuardar(borrador) })
       setBase(resultado); setBorrador({}); setConflictos([]); setMotivo(''); setIncierto(false)
@@ -76,7 +76,7 @@ export function useEditorFunciones(esAdmin: boolean) {
       return true
     } catch (fallo) {
       const api = toApiError(fallo)
-      setError(api.message)
+      setError(api)
       if (api.status === 409) {
         setIncierto(true)
         const nueva = await consulta.refetch()
@@ -90,7 +90,7 @@ export function useEditorFunciones(esAdmin: boolean) {
     }
   }
   function descartar() {
-    setBorrador({}); setConflictos([]); setMotivo(''); setMensaje('Borrador descartado. No se modificó la configuración guardada.'); setError('')
+    setBorrador({}); setConflictos([]); setMotivo(''); setMensaje('Borrador descartado. No se modificó la configuración guardada.'); setError(null)
   }
   function restablecerRol(rol: string) {
     if (!base) return

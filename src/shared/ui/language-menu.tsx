@@ -16,7 +16,7 @@ import {
 
 const options = [
   { value: 'es', name: 'Español' },
-  { value: 'en', name: 'Inglés' },
+  { value: 'en', name: 'English' },
 ] as const
 
 function LanguageOptions() {
@@ -34,10 +34,7 @@ function LanguageOptions() {
     >
       {options.map(({ value, name }) => (
         <DropdownMenuRadioItem key={value} value={value} className="min-h-9 gap-2">
-          <span aria-hidden="true" className="min-w-7 rounded border border-current/20 px-1 text-center text-[11px] font-semibold uppercase">
-            {value}
-          </span>
-          {t(name)}
+          <span lang={value}>{name}</span>
         </DropdownMenuRadioItem>
       ))}
     </DropdownMenuRadioGroup>
@@ -64,14 +61,14 @@ export function LanguageMenu() {
 export function LanguageSubmenu() {
   const t = useTranslate()
   const language = useLanguageStore((state) => state.language)
-  const selected = language === 'es' ? 'Español' : 'Inglés'
+  const selected = language === 'es' ? 'Español' : 'English'
 
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger className="h-9 gap-2.5 rounded-lg px-2.5">
         <Languages aria-hidden className="size-4" />
         {t('Idioma')}
-        <span className="ml-auto text-xs text-muted-foreground">{t(selected)}</span>
+        <span className="ml-auto text-xs text-muted-foreground"><span lang={language}>{selected}</span></span>
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         <LanguageOptions />

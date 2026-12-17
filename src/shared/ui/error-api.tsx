@@ -4,7 +4,7 @@ import { Copy } from 'lucide-react'
 import { toApiError } from '@/shared/api'
 import { Aviso } from '@/shared/ui/aviso'
 import { Button } from '@/shared/ui/button'
-import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 /**
  * Error de una consulta con su código de soporte (E0-13): el traceId del backend, que el usuario copia y soporte busca
@@ -17,8 +17,15 @@ export function ErrorApi({ error, reintentar, mensaje, className }: {
   className?: string
 }) {
   const t = useTranslate()
-  const localize = useTranslateKnown()
   const normalizado = toApiError(error)
+  // Solo los errores sintéticos propios, sin detalle externo, tienen texto localizable.
+  const mensajeNormalizado = normalizado.status === null && normalizado.code === 'network_error'
+    && normalizado.message === 'No pudimos conectarnos con el servidor. Revisa tu conexión.'
+    ? t('No pudimos conectarnos con el servidor. Revisa tu conexión.')
+    : normalizado.status === null && normalizado.code === 'unknown'
+      && normalizado.message === 'Ocurrió un error inesperado. Inténtalo nuevamente.'
+      ? t('Ocurrió un error inesperado. Inténtalo nuevamente.')
+      : normalizado.message
   const [copiado, setCopiado] = useState(false)
 
   async function copiar(codigo: string) {
@@ -32,7 +39,7 @@ export function ErrorApi({ error, reintentar, mensaje, className }: {
 
   return (
     <Aviso tono="error" className={className}>
-      <p>{mensaje ?? localize(normalizado.message)}</p>
+      <p>{mensaje ?? mensajeNormalizado}</p>
       {normalizado.traceId && (
         <p className="flex flex-wrap items-center gap-2 text-xs">
           {t('Código de soporte:') + ' '}<code className="rounded bg-background/60 px-1.5 py-0.5 font-mono">{normalizado.traceId}</code>

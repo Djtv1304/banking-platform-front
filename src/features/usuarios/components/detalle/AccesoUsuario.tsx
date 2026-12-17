@@ -1,3 +1,5 @@
+import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
+import { useTranslate, useTranslateKnown, useLanguage } from '@/shared/i18n/use-translate'
 import { usePuedeFuncion, usePermisos, hasPermission, PERMISOS } from '@/features/auth'
 import { useState } from 'react'
 import { Ban, LockKeyhole, LockKeyholeOpen, Power, PowerOff } from 'lucide-react'
@@ -5,6 +7,7 @@ import { Ban, LockKeyhole, LockKeyholeOpen, Power, PowerOff } from 'lucide-react
 import { cn } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 import type { EstadoUsuario, UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
+import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import { Dato } from '@/features/usuarios/components/detalle/Bloques'
 import { CambiarEstadoDialog } from '@/features/usuarios/components/detalle/CambiarEstadoDialog'
 import {
@@ -41,17 +44,20 @@ function notaPrimerIngreso(estadoInvitacion: string | null | undefined) {
 interface AccesoUsuarioProps {
   usuario: UsuarioDetalle
   esPropio: boolean
-  onGuardado: (mensaje: string) => void
+  onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** Estado, primer ingreso, último acceso y los cambios de estado de AUT-08 */
 export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const language = useLanguage()
   const puedeEditar = usePuedeFuncion('usuarios.administrar', hasPermission(usePermisos(), PERMISOS.usuariosEditar))
   const [destino, setDestino] = useState<EstadoUsuario | null>(null)
   const tono = tonoEstado(usuario.estado)
   const invitado = usuario.estado === 'Invitado'
   const bloqueo = tono === 'bloqueado' ? usuario.bloqueo : null
-  const ultimo = usuario.ultimoAcceso ? haceCuanto(usuario.ultimoAcceso) : null
+  const ultimo = usuario.ultimoAcceso ? haceCuanto(usuario.ultimoAcceso, new Date(), language) : null
 
   // Activo → desactivar o bloquear · Inactivo → activar o bloquear · Bloqueado → desbloquear o desactivar
   const acciones: { destino: EstadoUsuario; label: string; Icon: typeof Power; peligro: boolean }[] = [
@@ -66,15 +72,15 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
     <section aria-labelledby="acceso-usuario" className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
       <div className="flex flex-col gap-6 p-6 sm:p-8">
         <h2 id="acceso-usuario" className="text-lg font-semibold text-heading">
-          Acceso
+          {t("Acceso")}
         </h2>
         <div className="flex flex-col gap-1.5">
           <p className="flex items-center gap-2.5 text-xl font-semibold text-heading">
             <span aria-hidden className={cn('size-2.5 rounded-full', PUNTO[tono])} />
-            {usuario.estado}
+            <EstadoUsuarioBadge estado={usuario.estado} />
           </p>
           <p className="text-sm text-muted-foreground">
-            {invitado ? 'La cuenta se activará con el primer ingreso válido.' : resumenEstado(tono, usuario.vinculado)}
+            {invitado ? localize('La cuenta se activará con el primer ingreso válido.') : localize(resumenEstado(tono, usuario.vinculado))}
           </p>
         </div>
 
@@ -82,16 +88,16 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
           <div className="flex flex-col gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-destructive">
               <Ban aria-hidden className="size-4" />
-              {bloqueo.fechaBloqueo ? `Bloqueado el ${formatearFechaHora(bloqueo.fechaBloqueo)}` : 'Bloqueado'}
+              {bloqueo.fechaBloqueo ? t('Bloqueado el {fecha}', { fecha: formatearFechaHora(bloqueo.fechaBloqueo, language) }) : t('Bloqueado')}
             </p>
             <dl className="flex flex-col gap-3 text-sm">
               <div>
-                <dt className="text-muted-foreground">Motivo</dt>
-                <dd className="font-medium break-words text-heading">{bloqueo.motivo || 'Sin motivo registrado'}</dd>
+                <dt className="text-muted-foreground">{t("Motivo")}</dt>
+                <dd className="font-medium break-words text-heading">{bloqueo.motivo || t('Sin motivo registrado')}</dd>
               </div>
               {bloqueo.observaciones && (
                 <div>
-                  <dt className="text-muted-foreground">Observaciones</dt>
+                  <dt className="text-muted-foreground">{t("Observaciones")}</dt>
                   <dd className="break-words whitespace-pre-line text-heading">{bloqueo.observaciones}</dd>
                 </div>
               )}
@@ -100,16 +106,16 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
         )}
 
         <dl className="flex flex-col gap-5 border-t border-border pt-6">
-          <Dato label="Primer ingreso" nota={usuario.vinculado ? undefined : notaPrimerIngreso(usuario.estadoInvitacion)}>
-            {usuario.vinculado ? 'Completado' : 'Pendiente'}
+          <Dato label={t("Primer ingreso")} nota={usuario.vinculado ? undefined : localize(notaPrimerIngreso(usuario.estadoInvitacion))}>
+            {usuario.vinculado ? t('Completado') : t('Pendiente')}
           </Dato>
           {!usuario.vinculado && usuario.estadoInvitacion && (
-            <Dato label="Invitación">{etiquetaInvitacion(usuario.estadoInvitacion)}</Dato>
+            <Dato label={t("Invitación")}>{etiquetaInvitacion(usuario.estadoInvitacion) === usuario.estadoInvitacion ? usuario.estadoInvitacion : localize(etiquetaInvitacion(usuario.estadoInvitacion))}</Dato>
           )}
-          <Dato label="Último ingreso" nota={ultimo ?? undefined}>
-            {usuario.ultimoAcceso ? formatearFechaHora(usuario.ultimoAcceso) : 'Todavía no ha ingresado'}
+          <Dato label={t("Último ingreso")} nota={ultimo ?? undefined}>
+            {usuario.ultimoAcceso ? formatearFechaHora(usuario.ultimoAcceso, language) : t('Todavía no ha ingresado')}
           </Dato>
-          <Dato label="Usuario creado">{formatearFecha(usuario.fechaCreacion)}</Dato>
+          <Dato label={t("Usuario creado")}>{formatearFecha(usuario.fechaCreacion, language)}</Dato>
         </dl>
       </div>
 
@@ -127,15 +133,15 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
                 className={cn('flex-1 rounded-lg px-3', peligro && 'text-destructive hover:bg-destructive/10 hover:text-destructive')}
               >
                 <Icon />
-                {label}
+                {localize(label)}
               </Button>
             )
           })}
         </div>
         <p className="text-xs text-muted-foreground">
           {esPropio
-            ? 'Es tu propio usuario: no puedes desactivarlo ni bloquearlo desde tu sesión.'
-            : 'Desactivar o bloquear cierra de inmediato sus sesiones abiertas.'}
+            ? t('Es tu propio usuario: no puedes desactivarlo ni bloquearlo desde tu sesión.')
+            : t('Desactivar o bloquear cierra de inmediato sus sesiones abiertas.')}
         </p>
       </footer>}
 

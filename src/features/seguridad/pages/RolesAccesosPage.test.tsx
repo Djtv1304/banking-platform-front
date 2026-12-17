@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { RolesAccesosPage } from '@/features/seguridad/pages/RolesAccesosPage'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
@@ -49,4 +50,11 @@ describe('Roles y accesos de consulta', () => {
     expect(salida).toContain('No hay roles disponibles')
     expect(salida).not.toContain('/usuarios?rol=')
   })
+})
+
+
+it('muestra los textos propios en inglés sin modificar el código del rol', () => {
+  const salida = renderToStaticMarkup(<TranslationScope.Provider value="en"><MemoryRouter><RolesAccesosPage roles={['ADMIN']} seccionesParaRol={seccionesParaRol} /></MemoryRouter></TranslationScope.Provider>)
+  expect(salida).toContain('Roles and access')
+  expect(salida).toContain('/usuarios?rol=ADMIN')
 })

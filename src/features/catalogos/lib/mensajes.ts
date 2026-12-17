@@ -27,6 +27,13 @@ export function mensajeErrorCatalogo(error: ApiError) {
   return MENSAJES[error.code] ?? error.message
 }
 
+/** Solo mensajes propios por código conocido; conserva mensajes externos aunque coincidan con el catálogo. */
+export function mensajeErrorCatalogoLocalizado(error: ApiError, traducir: (source: string) => string) {
+  if (error.code === 'DATOS_INVALIDOS' && error.message) return error.message
+  if (error.code === 'SIN_PERMISO' || Object.hasOwn(MENSAJES, error.code)) return traducir(mensajeErrorCatalogo(error))
+  return error.message
+}
+
 /** Aviso tras un cambio que quedó en la cola de aprobación */
 export function mensajeSolicitud(idSolicitud: number) {
   return `Enviamos la solicitud ${idSolicitud} a aprobación: el cambio rige cuando otra persona la apruebe.`

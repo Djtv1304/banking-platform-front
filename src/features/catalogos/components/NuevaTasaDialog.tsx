@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Save } from 'lucide-react'
@@ -41,33 +42,31 @@ const mensajeError = (error: ApiError) =>
     ? 'Solo un administrador puede crear tasas de interés.'
     : (MENSAJES[error.code] ?? mensajeErrorCatalogo(error))
 
-const porcentaje = (fraccion: number) => `${(fraccion * 100).toLocaleString('es-EC', { maximumFractionDigits: 2 })} %`
 interface NuevaTasaDialogProps {
   abierto: boolean
   /** Tipos que se ofrecen (los del producto de la pestaña); sin esto, todos */
   tipos?: readonly TipoTasa[]
   onCerrar: () => void
-  onGuardado: (mensaje: string) => void
+  onGuardado: (tasa: TasaInteres) => void
 }
 
 /** Alta de una tasa de interés (solo ADMIN). Luego se vincula a subproductos desde Productos */
 export function NuevaTasaDialog({ abierto, tipos, onCerrar, onGuardado }: NuevaTasaDialogProps) {
+  const t = useTranslate()
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && onCerrar()}>
-      <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-xl">
+      <DialogContent showLanguageMenu className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-heading">Nueva tasa de interés</DialogTitle>
+          <DialogTitle className="text-lg font-semibold text-heading">{t('Nueva tasa de interés')}</DialogTitle>
           <DialogDescription>
-            No puede cruzarse con otra tasa activa del mismo tipo de crédito en monto y fechas.
+            {t('No puede cruzarse con otra tasa activa del mismo tipo de crédito en monto y fechas.')}
           </DialogDescription>
         </DialogHeader>
         {abierto && (
           <FormularioTasa
             tipos={tipos ?? tipoTasaSchema.options}
             onCancelar={onCerrar}
-            onGuardado={(t) =>
-              onGuardado(`Creamos la tasa de ${porcentaje(t.tasaNominalAnual)} (${t.nombreTipoCredito ?? ETIQUETA_TIPO_TASA[t.tipoTasa]}).`)
-            }
+            onGuardado={onGuardado}
           />
         )}
       </DialogContent>
@@ -84,6 +83,8 @@ function FormularioTasa({
   onCancelar: () => void
   onGuardado: (t: TasaInteres) => void
 }) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const tipos = useTiposCredito()
   const crear = useCrearTasaInteres()
   const {
@@ -110,7 +111,7 @@ function FormularioTasa({
   const esCredito = tipoTasa === 'CREDITO'
 
   const texto = (id: string, nombre: Exclude<keyof TasaFormInput, 'idTipoCredito' | 'tipoTasa'>, label: string, ayuda?: string, type = 'text') => (
-    <Campo id={id} label={label} error={errors[nombre]?.message} ayuda={ayuda}>
+    <Campo id={id} label={label} error={errors[nombre]?.message ? tKnown(errors[nombre].message) : undefined} ayuda={ayuda}>
       <Input
         id={id}
         type={type}
@@ -130,7 +131,7 @@ function FormularioTasa({
       noValidate
       className="flex flex-col gap-5"
     >
-      <Campo id="tasa-clase" label="Tipo de tasa" error={errors.tipoTasa?.message}>
+      <Campo id="tasa-clase" label={t('Tipo de tasa')} error={errors.tipoTasa?.message ? tKnown(errors.tipoTasa.message) : undefined}>
         <Controller
           control={control}
           name="tipoTasa"
@@ -146,7 +147,7 @@ function FormularioTasa({
               <SelectContent>
                 {permitidos.map((t) => (
                   <SelectItem key={t} value={t}>
-                    {ETIQUETA_TIPO_TASA[t]}
+                    {tKnown(ETIQUETA_TIPO_TASA[t])}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -155,7 +156,7 @@ function FormularioTasa({
         />
       </Campo>
       {esCredito && (
-      <Campo id="tasa-tipo" label="Tipo de crédito" error={errors.idTipoCredito?.message}>
+      <Campo id="tasa-tipo" label={t('Tipo de crédito')} error={errors.idTipoCredito?.message ? tKnown(errors.idTipoCredito.message) : undefined}>
         <Controller
           control={control}
           name="idTipoCredito"
@@ -167,7 +168,7 @@ function FormularioTasa({
                 aria-invalid={!!errors.idTipoCredito}
                 className="w-full rounded-xl border-border bg-field px-3 text-base data-[size=default]:h-11"
               >
-                <SelectValue placeholder="Elige el tipo" />
+                <SelectValue placeholder={t('Elige el tipo')} />
               </SelectTrigger>
               <SelectContent>
                 {tipos.data.map((t) => (
@@ -182,23 +183,23 @@ function FormularioTasa({
       </Campo>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
-        {texto('tasa-valor', 'tasa', 'Tasa nominal anual (%)', 'Ej.: 16 o 16.5.')}
-        {texto('tasa-mora', 'recargoMora', 'Recargo por mora (%)', 'Vacío: 0 %.')}
-        {texto('tasa-min', 'montoMinimo', tipoTasa === 'AHORRO' ? 'Saldo mínimo del tramo (USD)' : 'Monto mínimo (USD)', 'Vacío: sin mínimo.')}
-        {texto('tasa-max', 'montoMaximo', tipoTasa === 'AHORRO' ? 'Saldo máximo del tramo (USD)' : 'Monto máximo (USD)', 'Vacío: sin máximo.')}
-        {texto('tasa-plazo', 'plazoMaximoMeses', 'Plazo máximo (meses)', esCredito ? undefined : 'Opcional.')}
+        {texto('tasa-valor', 'tasa', t('Tasa nominal anual (%)'), t('Ej.: 16 o 16.5.'))}
+        {texto('tasa-mora', 'recargoMora', t('Recargo por mora (%)'), t('Vacío: 0 %.'))}
+        {texto('tasa-min', 'montoMinimo', tipoTasa === 'AHORRO' ? t('Saldo mínimo del tramo (USD)') : t('Monto mínimo (USD)'), t('Vacío: sin mínimo.'))}
+        {texto('tasa-max', 'montoMaximo', tipoTasa === 'AHORRO' ? t('Saldo máximo del tramo (USD)') : t('Monto máximo (USD)'), t('Vacío: sin máximo.'))}
+        {texto('tasa-plazo', 'plazoMaximoMeses', t('Plazo máximo (meses)'), esCredito ? undefined : t('Opcional.'))}
         <div />
-        {texto('tasa-desde', 'vigenciaDesde', 'Vigente desde', undefined, 'date')}
-        {texto('tasa-hasta', 'vigenciaHasta', 'Vigente hasta', 'Vacío: sin fecha de fin.', 'date')}
+        {texto('tasa-desde', 'vigenciaDesde', t('Vigente desde'), undefined, 'date')}
+        {texto('tasa-hasta', 'vigenciaHasta', t('Vigente hasta'), t('Vacío: sin fecha de fin.'), 'date')}
       </div>
-      {crear.error && <Aviso tono="error">{mensajeError(toApiError(crear.error))}</Aviso>}
+      {crear.error && <Aviso tono="error">{toApiError(crear.error).code === 'SIN_PERMISO' ? t('Solo un administrador puede crear tasas de interés.') : MENSAJES[toApiError(crear.error).code] ? tKnown(MENSAJES[toApiError(crear.error).code]) : mensajeError(toApiError(crear.error))}</Aviso>}
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button type="submit" size="lg" disabled={crear.isPending} className="rounded-lg px-4 font-semibold">
           {crear.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-          Crear tasa
+          {t('Crear tasa')}
         </Button>
       </DialogFooter>
     </form>

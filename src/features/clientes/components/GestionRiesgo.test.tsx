@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
 import { mensajeResultado } from '@/features/clientes/api/riesgo'
 import type { EstadoEvaluacion, Riesgo } from '@/features/clientes/api/riesgo'
@@ -52,6 +53,16 @@ const evaluacionBase: Riesgo = {
 }
 
 describe('GestionRiesgo', () => {
+  it('localiza estados conocidos y preserva observaciones y antecedentes', () => {
+    mockQueryState.data = [{ ...evaluacionBase, observaciones: 'Observación personalizada', antecedentes: [3], tieneAntecedentes: true }]
+    mockEstado.data = { puedeEvaluar: true, motivo: 'PRIMERA_EVALUACION' }
+    const html = renderToStaticMarkup(<TranslationScope.Provider value="en"><GestionRiesgo id={42} nombre="Ana Torres" mostrarHistorialInicial /></TranslationScope.Provider>)
+    expect(html).toContain('Risk assessment')
+    expect(html).toContain('Approved')
+    expect(html).toContain('Observación personalizada')
+    expect(html).toContain('Lavado de activos')
+  })
+
   it('E5-06: la primera vez ofrece evaluar; ya evaluado solo deja solicitar reevaluación', () => {
     mockQueryState.data = [evaluacionBase]
     mockEstado.data = { puedeEvaluar: true, motivo: 'PRIMERA_EVALUACION' }

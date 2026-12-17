@@ -1,5 +1,6 @@
 import {
   busquedaClientesSchema,
+  ESTADOS_CLIENTE,
   type Cliente,
   type ClienteResumen,
   type EstadoCliente,
@@ -55,6 +56,10 @@ export const TIPO_DOCUMENTO_LABEL: Record<Cliente['tipoDocumento'], string> = {
   C: 'Cédula',
   R: 'RUC',
   P: 'Pasaporte',
+}
+
+export function esEstadoCliente(estado: string): estado is EstadoCliente {
+  return ESTADOS_CLIENTE.some((conocido) => conocido === estado)
 }
 
 const VARIANTE_ESTADO: Partial<Record<string, 'default' | 'destructive'>> = {
@@ -118,10 +123,13 @@ export function parsearIdCliente(valor: string | undefined) {
   return id <= ID_MAXIMO ? id : undefined
 }
 
-const FORMATO_FECHA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'long' })
+const FORMATO_FECHA = {
+  'es-EC': new Intl.DateTimeFormat('es-EC', { dateStyle: 'long' }),
+  'en-US': new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }),
+}
 
 /** `YYYY-MM-DD` (o un datetime ISO) → «12 de mayo de 1990»; si no se puede leer, el texto original */
-export function formatearFecha(valor: string) {
+export function formatearFecha(valor: string, locale: keyof typeof FORMATO_FECHA = 'es-EC') {
   const fecha = new Date(`${valor.slice(0, 10)}T00:00:00`)
-  return Number.isNaN(fecha.getTime()) ? valor : FORMATO_FECHA.format(fecha)
+  return Number.isNaN(fecha.getTime()) ? valor : FORMATO_FECHA[locale].format(fecha)
 }

@@ -16,7 +16,8 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: () => ({}) }))
 
 vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: estado.contexto }) }))
 
-vi.mock('@/features/auth', () => ({
+vi.mock('@/features/auth', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/features/auth')>(),
   CUENTAS_ROLES: { consultar: ['SUPERVISOR', 'ADMIN'] },
   hasAnyRole: (roles: string[], permitidos: string[]) => roles.some((rol) => permitidos.includes(rol)),
   obtenerContextoAgencias: vi.fn(),
