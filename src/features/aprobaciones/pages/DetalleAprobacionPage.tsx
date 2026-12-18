@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { consultarCorte, errorCorte, mensajeMatrizCorte } from '@/features/contabilidad/api/corte.api'
 import { CODIGO_CORTE, diferencias, estadosCorte } from '@/features/contabilidad/api/corte.contract'
 import { IdentificacionPlan, ManifiestoCorte } from '@/features/contabilidad/components/ManifiestoCorte'
+import { NOMBRE_RECLASIFICACION, RUTA_HISTORIAL_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { ResumenNumeracion } from '@/features/organizacion/components/ResumenNumeracion'
 import { Link, useLocation, useParams } from 'react-router'
 import { useForm } from 'react-hook-form'
@@ -107,7 +108,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
     : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
-  const objetivo = esCorte ? 'Corte y reclasificación contable'
+  const objetivo = esCorte ? NOMBRE_RECLASIFICACION
     : esCancelacionParametro ? t('Cancelación de un valor programado')
     : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
       : levantamientoJudicial ? 'Levantamiento de retención judicial'
@@ -151,7 +152,11 @@ function DetalleAprobacion({ id }: { id: number }) {
     }
   })
   return <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
-    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link></Button>
+    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground">
+      {state?.desdeHistorial === 'reclasificacion'
+        ? <Link to={RUTA_HISTORIAL_RECLASIFICACION}><ArrowLeft aria-hidden /> Volver al historial de reclasificación</Link>
+        : <Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link>}
+    </Button>
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}</header>
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
       <div className="min-w-0"><dt className="text-sm text-muted-foreground">{t("Parámetro")}</dt><dd className="break-words font-medium">{s.idObjetivo}</dd></div>
