@@ -322,6 +322,7 @@ export function PestanaHistorialAprobaciones() {
                         <Link
                           className="rounded font-medium text-link underline focus-visible:outline-2"
                           to={`/aprobaciones/${item.idSolicitud}`}
+                          state={{ desdeHistorial: true }}
                         >
                           #{item.idSolicitud}
                         </Link>
