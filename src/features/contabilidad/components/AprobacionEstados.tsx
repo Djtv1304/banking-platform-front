@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { formatearFechaLarga } from '@/features/contabilidad/lib/fecha-contable'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, ErrorApi, Input, Label } from '@/shared/ui'
 
 const rutaControl = '/api/v1/contabilidad/redenciones-aportes/control-anual'
@@ -24,25 +24,31 @@ const usd = (valor: string | null) => valor === null ? 'No disponible' : moneda.
 const asignacion = z.object({ anio: z.number().int(), solicitudes: z.number().int(), asignado: z.string() })
 
 export function AprobacionEstados({ fechaContable }: { fechaContable: string }) {
-  const contador = useAuthStore(state => state.user?.roles.includes('CONTADOR') ?? false)
+  const usuario = useAuthStore(state => state.user)
+  const contador = usuario?.roles.includes('CONTADOR') ?? false
   const puedeRegistrar = usePuedeFuncion('contabilidad.cierreMensual.solicitar', contador)
-  if (!contador) return <Aviso>La consulta de redenciones está disponible para Contabilidad.</Aviso>
+  if (!usuario || (!contador && !usuario.roles.includes('ADMIN'))) return <Aviso>La consulta de redenciones está disponible para Contabilidad.</Aviso>
+  const alcance = [usuario.idUsuario, usuario.idOrganizacion, usuario.idAgencia]
   return <>
-    <ResumenAnual key={fechaContable} fechaContable={fechaContable} />
-    {puedeRegistrar && <FormularioAprobacionEstados fechaContable={fechaContable} />}
+    <ResumenAnual alcance={alcance} fechaContable={fechaContable} />
+    {contador && puedeRegistrar && <FormularioAprobacionEstados key={JSON.stringify(alcance)} fechaContable={fechaContable} />}
   </>
 }
 
-function ResumenAnual({ fechaContable }: { fechaContable: string }) {
+function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | null)[]; fechaContable: string }) {
   const control = useQuery({
-    queryKey: [...claveControl, fechaContable],
+    queryKey: [...claveControl, alcance, fechaContable],
     queryFn: async ({ signal }) => {
       const { data } = await apiClient.get<unknown>(rutaControl, { signal })
       return controlAnual.parse(data)
     },
+    retry: false,
   })
   if (control.isPending) return <Cargando texto="Consultando el control anual…" />
-  if (control.isError) return <ErrorApi error={control.error} reintentar={() => void control.refetch()} />
+  if (control.isError) return <ErrorApi error={control.error}
+    mensaje={toApiError(control.error).code === 'ACCESO_EXCLUSIVO_MATRIZ'
+      ? 'Selecciona la agencia matriz para acceder a esta sección.' : undefined}
+    reintentar={() => void control.refetch()} />
   const resumen = control.data
   const datos = [
     ['Año de redención', resumen.anio], ['Ejercicio contable requerido', resumen.anio - 1],

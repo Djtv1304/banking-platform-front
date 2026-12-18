@@ -1,4 +1,5 @@
 import { Tabs } from 'radix-ui'
+import { PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { AprobacionEstados } from '@/features/contabilidad/components/AprobacionEstados'
@@ -10,10 +11,13 @@ import { CierreDiario } from '@/features/contabilidad/components/CierreDiario'
 import { CierreMensual } from '@/features/contabilidad/components/CierreMensual'
 import { useFechaContableActual } from '@/features/contabilidad/hooks/useFechaContable'
 import { mensajeErrorFechaContable } from '@/features/contabilidad/lib/fecha-contable'
+import { ReclasificacionCorte } from '@/features/contabilidad/pages/CortePage'
 
 /** E4-05 · Fecha contable vigente, estado de los próximos días y feriados del año */
 export function FechaContablePage() {
   const actual = useFechaContableActual()
+  const admin = useAuthStore(state => state.user?.roles.includes('ADMIN') ?? false)
+  const verReclasificacion = usePermisos().includes(PERMISOS.corteAcceder) || admin
 
   const contenido = (() => {
     if (actual.isError) {
@@ -49,6 +53,7 @@ export function FechaContablePage() {
           {([
             ['calendario', 'Calendario y feriados'], ['diario', 'Cierre diario'],
             ['mensual', 'Cierre mensual'], ['seguro', 'Seguro de depósitos'],
+            ...(verReclasificacion ? [['reclasificacion', 'Reclasificación E2-01']] : []),
             ['redenciones', 'Redenciones de certificados de aportación'],
           ] as const).map(([id, etiqueta]) => <Tabs.Trigger key={id} value={id}
             className="rounded-md px-3 py-2 text-left text-sm font-medium text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-heading">
@@ -59,6 +64,7 @@ export function FechaContablePage() {
         <Tabs.Content value="diario"><CierreDiario /></Tabs.Content>
         <Tabs.Content value="mensual">{actual.data ? <CierreMensual fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
         <Tabs.Content value="seguro">{actual.data ? <CierreMensual seguro fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
+        {verReclasificacion && <Tabs.Content value="reclasificacion"><ReclasificacionCorte /></Tabs.Content>}
         <Tabs.Content value="redenciones">{actual.data ? <AprobacionEstados fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
       </Tabs.Root>
     </div>

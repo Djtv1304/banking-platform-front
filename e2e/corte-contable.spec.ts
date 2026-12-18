@@ -39,6 +39,7 @@ const plan = {
 const aprobaciones = '/api/v1/aprobaciones'
 const solicitud = aprobaciones + '/37'
 const codigoCorte = 'CON-CORTE-E201'
+const controlAnual = '/api/v1/contabilidad/redenciones-aportes/control-anual'
 
 type Opciones = {
   matriz?: boolean
@@ -73,6 +74,7 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
       fechaOriginal: null, motivoTraslado: null, esTrasladado: false, festivaNacional: false, idCiudad: 3 },
   ]
   const solicitante = { sujeto: opciones.propia ? 'user_e201' : 'user_preparador', nombre: 'Preparador QA', idInterno: 91 }
+  const admin = opciones.roles?.includes('ADMIN') && !opciones.roles.includes('CONTADOR')
   const agencias = ['001', '002'].map(id => ({ idAgencia: id, codigo: id, estado: 'A' }))
   const resumen = () => ({
     idSolicitud: 37, codigoTransaccion: opciones.otraOperacion ? 'PAR-EDITAR' : codigoCorte,
@@ -147,14 +149,18 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
       return route.fulfill({ json: { idFechaContable: 16, fecha, esFeriado, esDiaContable: !esFeriado,
         esFinDeSemana: false, horaCorte: '18:00:00' } })
     }
-    if (opciones.fechaContable && path.endsWith('/redenciones-aportes/control-anual')) return route.fulfill({ json: {
-      anio: 2026, fechaContable: '2026-11-30', cierreEjercicioAnterior: '2025-12-31',
-      estadosAprobados, fechaAprobacionEstados: estadosAprobados ? '2026-05-12' : null,
-      aplicaTope: true, capitalReferencia: '500000.00', porcentaje: '5', topeAnual: '25000.00',
-      montoAsignado: '5000.00', montoUtilizado: '3000.00', saldoRestante: '22000.00', saldoPorAsignar: '20000.00',
-      distribucionPorAgencia: [{ idAgencia: '001', asignado: '5000.00', pagado: '3000.00', solicitudes: 2 }],
-      bloqueos: estadosAprobados ? [] : [{ codigo: 'ESTADOS_PENDIENTES', detalle: 'Falta la aprobación de estados financieros.' }],
-    } })
+    if (opciones.fechaContable && path === controlAnual) {
+      peticiones.push({ metodo: req.method(), ruta: path, datos: null })
+      if (!matriz || opciones.rechazarMatriz) return route.fulfill({ status: 403, json: { code: 'ACCESO_EXCLUSIVO_MATRIZ' } })
+      return route.fulfill({ json: {
+        anio: 2026, fechaContable: '2026-11-30', cierreEjercicioAnterior: '2025-12-31',
+        estadosAprobados, fechaAprobacionEstados: estadosAprobados ? '2026-05-12' : null,
+        aplicaTope: true, capitalReferencia: '500000.00', porcentaje: '5', topeAnual: '25000.00',
+        montoAsignado: '5000.00', montoUtilizado: '3000.00', saldoRestante: '22000.00', saldoPorAsignar: '20000.00',
+        distribucionPorAgencia: [{ idAgencia: '001', asignado: '5000.00', pagado: '3000.00', solicitudes: 2 }],
+        bloqueos: estadosAprobados ? [] : [{ codigo: 'ESTADOS_PENDIENTES', detalle: 'Falta la aprobación de estados financieros.' }],
+      } })
+    }
     if (opciones.fechaContable && path.endsWith('/aprobacion-estados') && req.method() === 'POST') {
       peticiones.push({ metodo: req.method(), ruta: path, datos: req.postDataJSON() })
       estadosAprobados = true
@@ -165,12 +171,27 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
       idAgencia = req.postDataJSON().idAgencia
       return route.fulfill({ json: contextoAgencia() })
     }
-    if (path === aprobaciones + '/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 1, diasResaltar: 2 } })
+    const pendientesParaMi = admin ? 0 : 1
+    if (path === aprobaciones + '/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi, diasResaltar: 2 } })
     if (path === aprobaciones + '/notificaciones') return route.fulfill({ json: { items: [], total: 0 } })
+    if (path === aprobaciones + '/historial/busqueda') {
+      const filtro = req.postDataJSON()
+      const items = matriz ? [
+        { ...resumen(), aprobador: null, antiguedadDias: 3, vencida: true, resultadoEjecucion: null },
+        { ...resumen(), idSolicitud: 38, estado: 'Ejecutada', aprobador: solicitante, antiguedadDias: 0,
+          vencida: false, resultadoEjecucion: null, fechaResolucion: '2026-12-17T20:00:00Z' },
+      ].filter(item => !filtro.estado || item.estado === filtro.estado) : []
+      return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, diasAlerta: 2 } })
+    }
+    if (path === aprobaciones + '/indicadores') return route.fulfill({ json: {
+      ...req.postDataJSON(), agencia: null, total: 2, porOperacion: [], porcentajeAprobadas: 50,
+      porcentajeRechazadas: 0, medianaResolucionHoras: null, resueltasPorRelevo: 0,
+    } })
     if (path === aprobaciones) {
-      bandejas.push(url.searchParams.get('bandeja') ?? '')
-      const items = matriz || opciones.otraOperacion ? [resumen()] : []
-      return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, pendientesParaMi: 1, diasResaltar: 2 } })
+      const bandeja = url.searchParams.get('bandeja') ?? ''
+      bandejas.push(bandeja)
+      const items = (matriz || opciones.otraOperacion) && !(admin && bandeja === 'pendientes') ? [resumen()] : []
+      return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, pendientesParaMi, diasResaltar: 2 } })
     }
     if (path.startsWith(api) || path.startsWith(solicitud)) {
       peticiones.push({ metodo: req.method(), ruta: path, datos: req.postDataJSON() })
@@ -327,6 +348,54 @@ test('ADMIN con permiso y sin rol CONTADOR queda fuera de la preparación', asyn
   expect(peticiones).toHaveLength(0)
 })
 
+test('ADMIN supervisa saldos, custodios y solicitudes de corte desde Fecha contable', async ({ page }) => {
+  const { peticiones } = await simular(page, [preparar, aprobar], { roles: ['ADMIN'], fechaContable: true })
+  await page.goto('/contabilidad/fecha-contable')
+  await page.getByRole('tab', { name: 'Reclasificación E2-01' }).click()
+  await expect(page.getByRole('heading', { name: 'Saldos del sistema' })).toBeVisible()
+  await expect(page.getByText('Diferencia de ahorro', { exact: true })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: 'Custodio QA 0' })).toBeVisible()
+  await expect(page.getByLabel('Monto contado (USD)')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revisar controles' })).toHaveCount(0)
+
+  await page.getByRole('link', { name: 'Historial de aprobaciones' }).click()
+  await expect(page.getByRole('row').filter({ hasText: '#37' })).toContainText('Pendiente')
+  await expect(page.getByRole('row').filter({ hasText: '#38' })).toContainText('Ejecutada')
+  await page.getByRole('button', { name: 'Antigüedad (pendientes)' }).click()
+  await expect(page.getByRole('link', { name: '#38' })).toHaveCount(0)
+  await page.getByRole('link', { name: '#37' }).click()
+  await expect(page.getByText(HashPlan, { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Manifiesto de efectivo y ahorro' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar|Cancelar solicitud|Revocar corte)$/ })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Volver a aprobaciones' }).click()
+  await expect(page.getByRole('heading', { name: 'Historial de solicitudes' })).toBeVisible()
+  await page.getByRole('button', { name: /Pendientes para mi/ }).click()
+  await expect(page.getByText('No hay solicitudes en esta bandeja.')).toBeVisible()
+  expect(peticiones.filter(p => p.ruta.startsWith(api)).map(p => [p.metodo, p.ruta])).toEqual([
+    ['GET', api + '/contexto'], ['GET', api + '/' + IdPlan],
+  ])
+})
+
+test('ADMIN consulta el control anual sin registrar el acta ni distribuir el tope', async ({ page }) => {
+  const { peticiones } = await simular(page, [], { roles: ['ADMIN'], fechaContable: true })
+  await page.goto('/contabilidad/fecha-contable')
+  await page.getByRole('tab', { name: 'Redenciones de certificados de aportación' }).click()
+  await expect(page.getByText('Tope anual', { exact: true })).toBeVisible()
+  await expect(page.getByText('Falta la aprobación de estados financieros.')).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: '001' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Registrar aprobación de estados|Distribuir el tope anual/ })).toHaveCount(0)
+  expect(peticiones).toEqual([{ metodo: 'GET', ruta: controlAnual, datos: null }])
+})
+
+test('ADMIN recibe el aviso de Matriz cuando el servidor deniega las consultas', async ({ page }) => {
+  await simular(page, [], { roles: ['ADMIN'], fechaContable: true, rechazarMatriz: true })
+  await page.goto('/contabilidad/fecha-contable')
+  await page.getByRole('tab', { name: 'Reclasificación E2-01' }).click()
+  await expect(page.getByText(/Selecciona una agencia Matriz activa/)).toBeVisible()
+  await page.getByRole('tab', { name: 'Redenciones de certificados de aportación' }).click()
+  await expect(page.getByText('Selecciona la agencia matriz para acceder a esta sección.')).toBeVisible()
+})
+
 test('un 403 del servidor solicita la selección de Matriz', async ({ page }) => {
   const { peticiones } = await simular(page, [aprobar], { rechazarMatriz: true })
   await page.goto(detalle)
@@ -371,7 +440,7 @@ test('consulta las redenciones en su pestaña y refresca el estado aprobado', as
   await page.getByRole('button', { name: 'Registrar aprobación de estados' }).click()
   await expect(page.getByText('Aprobación de estados registrada.')).toBeVisible()
   await expect(page.getByText('Falta la aprobación de estados financieros.')).toHaveCount(0)
-  expect(peticiones.at(-1)?.datos).toEqual({ anioEjercicio: 2025, fechaAprobacion: '2026-05-12' })
+  expect(peticiones.find(p => p.ruta.endsWith('/aprobacion-estados'))?.datos).toEqual({ anioEjercicio: 2025, fechaAprobacion: '2026-05-12' })
 })
 
 test('gestiona feriados nacionales futuros y refresca los próximos días', async ({ page }) => {

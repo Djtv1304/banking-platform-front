@@ -17,16 +17,17 @@ const campo = 'grid min-w-0 gap-1 text-sm font-medium'
 const tarjeta = 'grid min-w-0 gap-4 rounded-2xl border border-border bg-card p-5'
 const claveCustodio = (c: Pick<ContextoCorte['custodios'][number], 'codigoAuxiliar' | 'idCustodio'>) => JSON.stringify([c.codigoAuxiliar, c.idCustodio])
 
-export function PrepararCorte({ alcance, revisar, visible, borrador }: {
+export function ContextoReclasificacion({ alcance, revisar, visible = true, borrador }: {
   alcance: string
-  revisar: (datos: PreparacionCorte) => void
-  visible: boolean
+  revisar?: (datos: PreparacionCorte) => void
+  visible?: boolean
   borrador?: PreparacionCorte
 }) {
   const contexto = useQuery({
     queryKey: ['corte-e201', alcance],
     queryFn: ({ signal }) => consultarContextoCorte(signal),
     refetchOnWindowFocus: false,
+    retry: false,
   })
   if (contexto.isPending) return <Cargando texto="Consultando los saldos del corte…" />
   if (contexto.isError) return <ErrorApi error={contexto.error} mensaje={errorCorte(contexto.error, false)}
@@ -36,7 +37,7 @@ export function PrepararCorte({ alcance, revisar, visible, borrador }: {
 
 function Controles({ contexto, revisar, visible, borrador }: {
   contexto: ContextoCorte
-  revisar: (datos: PreparacionCorte) => void
+  revisar?: (datos: PreparacionCorte) => void
   visible: boolean
   borrador?: PreparacionCorte
 }) {
@@ -51,7 +52,7 @@ function Controles({ contexto, revisar, visible, borrador }: {
 
   function validar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (bloqueos.length) return
+    if (!revisar || bloqueos.length) return
     const datos = new FormData(evento.currentTarget)
     const controlesFisicos = contexto.custodios.map((c, i) => {
       const monto = centavosDeTexto(montos[claveCustodio(c)] ?? '')
@@ -102,7 +103,23 @@ function Controles({ contexto, revisar, visible, borrador }: {
       </dl>
       {bloqueos.length > 0 && <Aviso tono="error"><ul className="list-disc pl-5">{bloqueos.map(b => <li key={String(b)}>{b}</li>)}</ul></Aviso>}
     </section>
-    <form hidden={!visible} onSubmit={validar}>
+    {!revisar && <section className={tarjeta}>
+      <h2 className="text-lg font-semibold">Custodios</h2>
+      {contexto.custodios.length === 0 ? <p>El sistema no informó custodios que requieran control físico.</p>
+        : <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead><tr>{['Custodio', 'Auxiliar', 'Agencia', 'Saldo operativo'].map(t =>
+              <th key={t} scope="col" className="p-2">{t}</th>)}</tr></thead>
+            <tbody>{contexto.custodios.map(c => <tr key={claveCustodio(c)} className="border-t border-border">
+              <th scope="row" className="p-2">{c.nombre}</th>
+              <td className="p-2">{c.codigoAuxiliar} · {nombres[c.codigoAuxiliar]}</td>
+              <td className="p-2">{c.idAgencia ?? '—'}</td>
+              <td className="p-2 tabular-nums">{usd(c.saldoOperativo)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </section>}
+    {revisar && <form hidden={!visible} onSubmit={validar}>
       <section className={tarjeta}>
         <h2 className="text-lg font-semibold">Controles físicos y evidencias</h2>
         {contexto.custodios.length > 1 && <label className={campo}>Ir al control de un custodio
@@ -132,7 +149,7 @@ function Controles({ contexto, revisar, visible, borrador }: {
         {error && <Aviso tono="error">{error}</Aviso>}
         <Button className="justify-self-end" disabled={bloqueos.length > 0}>Revisar controles</Button>
       </section>
-    </form>
+    </form>}
     {borrador && <section className={tarjeta}>
       <h2 className="text-lg font-semibold">Controles físicos ingresados</h2>
       {borrador.controlesFisicos.map((c, i) => <p key={i} className="break-words">

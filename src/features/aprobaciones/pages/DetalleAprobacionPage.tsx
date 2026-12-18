@@ -8,7 +8,7 @@ import { consultarCorte, errorCorte, mensajeMatrizCorte } from '@/features/conta
 import { CODIGO_CORTE, diferencias, estadosCorte } from '@/features/contabilidad/api/corte.contract'
 import { IdentificacionPlan, ManifiestoCorte } from '@/features/contabilidad/components/ManifiestoCorte'
 import { ResumenNumeracion } from '@/features/organizacion/components/ResumenNumeracion'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useParams } from 'react-router'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 
@@ -34,6 +34,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const t = useTranslate()
   const language = useLanguage()
   const translateKnown = useTranslateKnown()
+  const { state } = useLocation()
   const permisos = usePermisos()
   const puedeConsultarPlantilla = usePuedeFuncion('contabilidad.plantillas.consultar', permisos.includes(PERMISOS.plantillasEditar))
   const detalle = useDetalleAprobacion(id)
@@ -42,12 +43,14 @@ function DetalleAprobacion({ id }: { id: number }) {
   const usuario = useAuthStore(s => s.user)
   const clave = useClaveAprobaciones()
   const puedeRevisarCorte = permisos.includes(PERMISOS.corteAprobar)
-  const puedeGestionarCorte = contextoCorte.esMatriz && permisos.includes(PERMISOS.corteAcceder)
+  const supervisarCorte = usuario?.roles.includes('ADMIN') ?? false
+  const puedeConsultarCorte = supervisarCorte || permisos.includes(PERMISOS.corteAcceder)
+  const puedeConsultarManifiesto = supervisarCorte || puedeRevisarCorte
   const idPlan = esCorte ? detalle.data?.idObjetivo : undefined
   const plan = useQuery({
-    queryKey: [...clave, 'manifiesto-corte', id, idPlan],
+    queryKey: [...clave, 'manifiesto-corte', usuario?.idOrganizacion, id, idPlan],
     queryFn: ({ signal }) => consultarCorte(idPlan!, signal),
-    enabled: Boolean(idPlan) && !detalle.isError && puedeGestionarCorte && puedeRevisarCorte,
+    enabled: Boolean(idPlan) && !detalle.isError && contextoCorte.esMatriz && puedeConsultarManifiesto,
     retry: false,
     gcTime: 0,
   })
@@ -65,7 +68,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const s = detalle.data
   if (esCorte && contextoCorte.pendiente) return <Cargando texto="Verificando agencia operativa..." />
   if (esCorte && !contextoCorte.esMatriz) return <Aviso tono="error">{mensajeMatrizCorte}</Aviso>
-  if (esCorte && !puedeGestionarCorte) return <Aviso tono="error">Se requiere el rol CONTADOR y permiso de corte contable.</Aviso>
+  if (esCorte && !puedeConsultarCorte) return <Aviso tono="error">No tienes permiso para consultar esta solicitud de corte.</Aviso>
   const manifiesto = plan.isSuccess ? plan.data : undefined
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const puedeAprobar = s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
@@ -148,7 +151,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     }
   })
   return <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
-    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to="/aprobaciones"><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link></Button>
+    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link></Button>
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}</header>
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
       <div className="min-w-0"><dt className="text-sm text-muted-foreground">{t("Parámetro")}</dt><dd className="break-words font-medium">{s.idObjetivo}</dd></div>
@@ -171,13 +174,13 @@ function DetalleAprobacion({ id }: { id: number }) {
     {s.codigoError && <Aviso tono="error">{esCorte && s.codigoError === 'CORTE_REVOCADO'
       ? 'El corte fue revocado (CORTE_REVOCADO).'
       : esCorte ? 'Código de la solicitud: ' + s.codigoError : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
-    {esCorte && puedeRevisarCorte && <>
+    {esCorte && puedeConsultarManifiesto && <>
       {plan.isPending && <Cargando texto="Cargando manifiesto del corte..." />}
       {plan.isError && <Aviso tono="error">{errorCorte(plan.error, false)} <Button variant="outline" onClick={() => void plan.refetch()}>Reintentar consulta</Button></Aviso>}
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeRevisarCorte) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent showLanguageMenu><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
