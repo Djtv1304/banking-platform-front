@@ -90,3 +90,12 @@ describe('soloCaracteresDeMonto', () => {
     expect(soloCaracteresDeMonto('$ -1.234,5a0')).toBe('1.234,50')
   })
 })
+
+describe('entrada monetaria sin reinterpretar caracteres', () => {
+  it.each(['1e3', 'NaN', 'Infinity', '-25000', '25.000,001', '25 000,00', '2$500', '25.000,0a'])(
+    'rechaza %s', texto => expect(centavosDeTexto(texto)).toBeNull(),
+  )
+  it('convierte un monto ecuatoriano a centavos exactos', () => {
+    expect(centavosDeTexto('25.000,00')).toBe(2_500_000)
+  })
+})

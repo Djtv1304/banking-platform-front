@@ -12,6 +12,6 @@ const ESTILOS: Record<EstadoCuenta, string> = {
   Anulada: 'border-border bg-transparent text-muted-foreground',
 }
 
-export function EstadoCuentaBadge({ estado }: { estado: EstadoCuenta }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{etiquetaEstado(estado)}</Badge>
+export function EstadoCuentaBadge({ estado, certificado }: { estado: EstadoCuenta; certificado?: boolean }) {
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{etiquetaEstado(estado, certificado)}</Badge>
 }

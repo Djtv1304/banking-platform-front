@@ -100,9 +100,9 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const puedeSolicitarCierre = usePuedeFuncion('cuentas.cierre.solicitar', asesor || admin)
   const puedeConsultarTarjetas = usePuedeFuncion('tarjetas.consultar', asesor || supervisor || admin)
   const puedeRetirar = usuario?.roles.includes('CAJERO') ?? false
-  const verCierre = mismaAgencia && puedeConsultarCierre
-  const verCertificados = certificados && verCierre
-  const verIntereses = mismaAgencia && puedeConsultarCuenta && cuenta.tipoCuenta === 'Ahorro'
+  const verCierre = mismaAgencia && puedeConsultarCierre && !certificados
+  const verCertificados = certificados && mismaAgencia && puedeConsultarCierre
+  const verIntereses = mismaAgencia && puedeConsultarCuenta && !certificados && cuenta.tipoCuenta === 'Ahorro'
   const [pestana, setPestana] = useState<string>()
   const puedeCambiarEstado = usePuedeFuncion('cuentas.cambiarEstado', supervisor || asesor || cumplimiento)
   const accionEstado = (supervisor || cumplimiento) && cuenta.estado === 'ACTIVA' ? 'bloquear'
@@ -118,16 +118,16 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">
-            Cuenta {cuenta.numeroCuenta}
+            {certificados ? "Certificado" : "Cuenta"} {cuenta.numeroCuenta}
           </h1>
-          <EstadoCuentaBadge estado={cuenta.estado} />
+          <EstadoCuentaBadge estado={cuenta.estado} certificado={certificados} />
         </div>
         <div className="flex flex-wrap gap-3">
           {mismaAgencia && puedeCambiarEstado && accionEstado && <CambiarEstadoCuenta key={`${cuenta.idCuenta}-${accionEstado}`} cuenta={cuenta.idCuenta} accion={accionEstado} />}
           {puedeCambiar && mismaAgencia && !['PendienteDeposito', 'Anulada', 'CERRADA'].includes(cuenta.estado) && (
             <CambioSubproductoDialog key={cuenta.idCuenta} idCuenta={cuenta.idCuenta} />
           )}
-          {cupos.ver && (
+          {!certificados && cupos.ver && (
             <Button asChild variant="outline" size="lg" className="rounded-lg px-3">
               <Link to={`/cuentas/${cuenta.idCuenta}/cupos`}>
                 <Gauge />
@@ -159,18 +159,18 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
           </h2>
           <dl className="grid gap-5 sm:grid-cols-2">
             <Dato label="Número de cuenta">{cuenta.numeroCuenta}</Dato>
-            <Dato label="Tipo">{etiquetaTipoCuenta(cuenta.tipoCuenta)}</Dato>
+            <Dato label="Tipo">{certificados ? "Certificado de aportación" : etiquetaTipoCuenta(cuenta.tipoCuenta)}</Dato>
             <Dato label="Producto">{nombres.producto(cuenta.idProducto)}</Dato>
             <Dato label="Agencia">{nombres.agencia(cuenta.idAgencia)}</Dato>
             <Dato label="Estado">
-              <EstadoCuentaBadge estado={cuenta.estado} />
+              <EstadoCuentaBadge estado={cuenta.estado} certificado={certificados} />
             </Dato>
             <Dato label="Titular">{cuenta.nombreTitular ?? `Cliente ${cuenta.idCliente}`}</Dato>
             {cuenta.motivoEstado && <Dato label="Motivo del estado">{cuenta.motivoEstado}</Dato>}
           </dl>
         </section>
 
-        <ResumenSaldos idCuenta={cuenta.idCuenta} cerrada={cuenta.estado === 'CERRADA'} />
+        <ResumenSaldos idCuenta={cuenta.idCuenta} cerrada={cuenta.estado === 'CERRADA'} certificado={certificados} />
       </div>
       <Tabs.Root value={pestana ?? (verCertificados ? 'certificados' : 'movimientos')} onValueChange={setPestana} className="flex flex-col gap-4">
         <Tabs.List aria-label="Detalle de cuenta" className="flex flex-wrap gap-2">
@@ -372,7 +372,7 @@ function Dato({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** Los saldos salen solo de CTA-04; el disponible se muestra tal como lo calcula el backend */
-function ResumenSaldos({ idCuenta, cerrada }: { idCuenta: number; cerrada: boolean }) {
+function ResumenSaldos({ idCuenta, cerrada, certificado }: { idCuenta: number; cerrada: boolean; certificado: boolean }) {
   const saldo = useSaldoCuenta(idCuenta)
   const consultado = saldo.data ? formatearFechaConsulta(saldo.data.fechaConsulta) : null
 
@@ -394,7 +394,7 @@ function ResumenSaldos({ idCuenta, cerrada }: { idCuenta: number; cerrada: boole
         </Button>
       </header>
 
-      {cerrada && <Aviso>Una cuenta cerrada no tiene saldo disponible.</Aviso>}
+      {cerrada && !certificado && <Aviso>Una cuenta cerrada no tiene saldo disponible.</Aviso>}
 
       {saldo.isPending ? (
         <Cargando texto="Consultando el saldo…" />
@@ -404,19 +404,19 @@ function ResumenSaldos({ idCuenta, cerrada }: { idCuenta: number; cerrada: boole
         <>
           <dl className="flex flex-col gap-4">
             <div className="flex items-baseline justify-between gap-4">
-              <dt className="text-sm text-muted-foreground">Saldo contable</dt>
+              <dt className="text-sm text-muted-foreground">{certificado ? "Saldo del certificado" : "Saldo contable"}</dt>
               <dd className="font-medium text-heading tabular-nums">{formatearMonto(saldo.data.saldo)}</dd>
             </div>
             <div className="flex items-baseline justify-between gap-4">
               <dt className="text-sm text-muted-foreground">Retenido</dt>
               <dd className="font-medium text-heading tabular-nums">{formatearMonto(saldo.data.saldoRetenido)}</dd>
             </div>
-            <div className="flex flex-col gap-1 border-t border-border pt-4">
+            {!certificado && <div className="flex flex-col gap-1 border-t border-border pt-4">
               <dt className="text-sm text-muted-foreground">Disponible</dt>
               <dd className="text-3xl font-bold tracking-tight text-heading tabular-nums">
                 {formatearMonto(saldo.data.saldoDisponible)}
               </dd>
-            </div>
+            </div>}
           </dl>
           {consultado && <p className="text-sm text-muted-foreground">Consultado el {consultado}</p>}
         </>

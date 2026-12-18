@@ -5,6 +5,7 @@ import { consultarAuxiliares, crearVersion, opcionesLinea, prepararLineas, simul
 import { ErrorPlantilla } from '@/features/contabilidad/components/ErrorPlantilla'
 import { etiquetaContable, etiquetaOrigenCuenta } from '@/features/contabilidad/lib/etiquetas'
 import { claseSelectorPlantilla, traducirErrorPlantilla, validarLineasPlantilla } from '@/features/contabilidad/lib/plantillas'
+import { normalizarMontoEcuador } from '@/shared/lib/entrada-numerica'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 
 type DatosVersion = Parameters<typeof crearVersion>[1]
@@ -28,12 +29,15 @@ function SelectorCuenta({ cuentas, nombre, valor, cambiar, error }: {
 }
 
 export type AltaPlantilla = { codigo: string; idTipo: number; idConcepto: number }
-type Edicion = { fecha?: string; alGuardar: (id: number) => void; cerrar: () => void }
+type ConceptoOpcion = { IdConceptoContable: number; CodigoConcepto?: string; Estado?: string; ConceptoDetalle: string | null }
+type Edicion = { conceptos?: ConceptoOpcion[]; fecha?: string; alGuardar: (id: number) => void; cerrar: () => void }
   & ({ plantilla: PlantillaDetallada; alta?: never } | { alta: AltaPlantilla; plantilla?: never })
 
-export function EditarVersionPlantilla({ plantilla, alta, fecha, alGuardar, cerrar }: Edicion) {
+export function EditarVersionPlantilla({ plantilla, alta, conceptos, fecha, alGuardar, cerrar }: Edicion) {
   const codigo = alta ? alta.codigo : plantilla.CodigoPlantilla
   const idTipo = alta ? alta.idTipo : plantilla.IdTipoAsiento
+  const cambiarConcepto = !alta && codigo === 'APORTE_REDENCION_CAJA'
+  const conceptosPago = (conceptos ?? []).filter(c => c.CodigoConcepto === codigo && c.Estado === 'Activo')
   const titulo = alta ? 'Preparar primera versión' : 'Preparar nueva versión'
   const auxiliares = useQuery({ queryKey: ['contabilidad', 'plantillas', 'auxiliares'], queryFn: ({ signal }) => consultarAuxiliares(signal), retry: false })
   const cuentas = auxiliares.data ?? []
@@ -84,18 +88,21 @@ export function EditarVersionPlantilla({ plantilla, alta, fecha, alGuardar, cerr
       if (!nombre || nombre.length > 100) erroresForm.nombre = 'Ingresa un nombre de hasta 100 caracteres.'
       if (!vigenciaDesde) erroresForm.vigenciaDesde = 'Selecciona el inicio de vigencia.'
       else if (fecha && vigenciaDesde <= fecha) erroresForm.vigenciaDesde = 'Elige una fecha posterior a la fecha contable actual.'
+      const concepto = conceptosPago.find(c => String(c.IdConceptoContable) === datos.get('concepto'))
+      if (cambiarConcepto && !concepto) erroresForm.concepto = 'Selecciona el concepto activo de redención en efectivo.'
       setErrores(erroresForm)
       if (!Object.keys(erroresForm).length) {
         version.reset()
         setConfirmar({ nombre, vigenciaDesde, lineas: lineasLimpias, codigoPlantilla: codigo,
-          ...(alta && { idConceptoContable: alta.idConcepto, soloPrimeraVersion: true }) })
+          ...(alta && { idConceptoContable: alta.idConcepto, soloPrimeraVersion: true }),
+          ...(cambiarConcepto && concepto && { idConceptoContable: concepto.IdConceptoContable, soloPrimeraVersion: false }) })
       }
       return
     }
     const monto = (base: string) => {
-      const valor = String(datos.get(base) ?? '').trim().replace(',', '.')
-      if (!/^\d+(?:\.\d+)?$/.test(valor) || !Number.isFinite(Number(valor))) erroresForm[base] = 'Ingresa un importe mayor o igual a cero.'
-      return valor
+      const valor = normalizarMontoEcuador(String(datos.get(base) ?? ''), 13)
+      if (valor === null) erroresForm[base] = 'Ingresa un importe mayor o igual a cero, con hasta dos decimales.'
+      return valor ?? ''
     }
     const montos = Object.fromEntries(bases.map(base => [base, monto(base)]))
     if (!Object.values(montos).some(valor => Number(valor) > 0)) erroresForm.montos = 'Ingresa al menos un importe mayor que cero.'
@@ -139,6 +146,19 @@ export function EditarVersionPlantilla({ plantilla, alta, fecha, alGuardar, cerr
           <label>Inicio de vigencia<Input name="vigenciaDesde" type="date" aria-invalid={Boolean(errores.vigenciaDesde)} aria-describedby={errores.vigenciaDesde ? 'error-vigencia' : undefined} />
             <MensajeCampo id="error-vigencia" mensaje={errores.vigenciaDesde} /></label>
         </div>
+        {cambiarConcepto && <div className="grid gap-1">
+          <label>Concepto contable
+            <select name="concepto" className={claseSelectorPlantilla} defaultValue={conceptosPago[0]?.IdConceptoContable ?? ''}
+              aria-invalid={Boolean(errores.concepto)} aria-describedby={errores.concepto ? 'error-concepto' : undefined}>
+              <option value="">Selecciona un concepto activo</option>
+              {conceptosPago.map(c => <option key={c.IdConceptoContable} value={c.IdConceptoContable}>
+                {etiquetaContable(c.CodigoConcepto, c.ConceptoDetalle)}
+              </option>)}
+            </select>
+          </label>
+          {conceptosPago.length === 0 && <Aviso>El catálogo requiere un concepto activo para el pago de redenciones en efectivo.</Aviso>}
+          <MensajeCampo id="error-concepto" mensaje={errores.concepto} />
+        </div>}
         <fieldset className="grid min-w-0 gap-3">
           <legend className="mb-2 font-semibold text-heading">Movimientos contables</legend>
           <MensajeCampo id="error-lineas" mensaje={errores.lineas} />
@@ -166,7 +186,7 @@ export function EditarVersionPlantilla({ plantilla, alta, fecha, alGuardar, cerr
           <MensajeCampo id="error-montos" mensaje={errores.montos} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {bases.map(base => <div key={base} className="grid gap-1"><label>Importe · {etiquetaContable(base)}
-              <Input name={base} inputMode="decimal" defaultValue="0" aria-invalid={Boolean(errores[base])} aria-describedby={errores[base] ? `error-${base}` : undefined} /></label>
+              <Input name={base} inputMode="decimal" formatoNumerico="moneda" defaultValue="0" aria-invalid={Boolean(errores[base])} aria-describedby={errores[base] ? `error-${base}` : undefined} /></label>
               <MensajeCampo id={`error-${base}`} mensaje={errores[base]} /></div>)}
             {producto.map((rol, i) => campoCuenta(`producto-${i}`, `Cuenta del producto · ${etiquetaContable(rol)}`))}
             {contra.map((rol, i) => campoCuenta(`contra-${i}`, `Cuenta del producto de contrapartida · ${etiquetaContable(rol)}`))}

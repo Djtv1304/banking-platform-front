@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso } from '@/features/caja/api/reverso.contract'
+import type { MovimientoCaja } from '@/features/caja/api/caja.contract'
 import { validarDesglose } from '@/features/caja/lib/efectivo'
 
 /* E7-08 · Reglas de la solicitud de reverso, sin UI para probarlas aparte */
@@ -18,13 +19,21 @@ export const efectivoDeTransaccion = (tipoTransaccion: string | null | undefined
   (tipoTransaccion && POR_TIPO_TRANSACCION[tipoTransaccion]) || null
 
 /**
- * Movimientos de CAJ-12 que se pueden reversar desde la jornada. El aporte también se registra como DEPOSITO;
- * el pago de una redención sale como RETIRO y el backend lo rechaza con su motivo (409 REVERSO_NO_SOPORTADO).
+ * Clasificación de efectivo para movimientos históricos sin tipo de transacción.
  */
 const POR_MOVIMIENTO_CAJA: Record<string, EfectivoReverso> = { DEPOSITO: 'entrega', RETIRO: 'recibe' }
 
 export const efectivoDeMovimiento = (codigo: string | null | undefined): EfectivoReverso | null =>
   (codigo && POR_MOVIMIENTO_CAJA[codigo.trim().toUpperCase()]) || null
+
+export function efectivoReversible(
+  movimiento: Pick<MovimientoCaja, 'tipoOperacion' | 'idTransaccionRelacionada' | 'estadoTransaccion' | 'tipoTransaccion'>,
+  codigo: string | null,
+) {
+  if (movimiento.tipoOperacion === 'Reverso' || movimiento.idTransaccionRelacionada != null ||
+      (movimiento.estadoTransaccion != null && movimiento.estadoTransaccion !== 'Completada')) return null
+  return movimiento.tipoTransaccion ? efectivoDeTransaccion(movimiento.tipoTransaccion) : efectivoDeMovimiento(codigo)
+}
 
 /** El backend exige rol y permiso a la vez (aprobaciones/servicio.py, puede_solicitar) */
 export const ROLES_SOLICITAR_REVERSO = ['CAJERO', 'SUPERVISOR'] as const

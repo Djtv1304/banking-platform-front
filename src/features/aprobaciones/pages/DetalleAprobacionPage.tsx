@@ -67,7 +67,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   if (esCorte && !contextoCorte.esMatriz) return <Aviso tono="error">{mensajeMatrizCorte}</Aviso>
   if (esCorte && !puedeGestionarCorte) return <Aviso tono="error">Se requiere el rol CONTADOR y permiso de corte contable.</Aviso>
   const manifiesto = plan.isSuccess ? plan.data : undefined
-  const diferenciasPlan = manifiesto ? diferencias(manifiesto.manifiesto) : []
+  const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const puedeAprobar = s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))

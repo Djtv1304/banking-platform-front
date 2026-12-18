@@ -136,7 +136,7 @@ test('CONFIGURACION_INCOMPLETA se presenta como rechazo definitivo, sin reintent
 test('la bandeja marca la solicitud asignada a otro supervisor y no ofrece resolverla otra vez', async ({ page }) => {
   const { resoluciones } = await preparar(page, ['SUPERVISOR'])
   await page.goto('/caja/dotaciones')
-  await expect(page.getByText('Solo puedes resolver las que el cajero te asignó.', { exact: false })).toBeVisible()
+  await expect(page.getByText('Solo puedes resolver lo que el cajero te asignó.', { exact: false })).toBeVisible()
   const propia = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /VEN-01/ }) })
   const ajena = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: /VEN-03/ }) })
 

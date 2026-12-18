@@ -6,7 +6,7 @@ import {
   seriesRechazadas,
 } from '@/features/caja/api/caja.api'
 import { abrirJornadaSchema, jornadaSchema, paginaMovimientosCajaSchema } from '@/features/caja/api/caja.contract'
-import { etiquetaTipoMovimiento, montoConSigno, nombreVentanilla, totalDotado } from '@/features/caja/lib/formato'
+import { etiquetaTipoMovimiento, montoConSigno, nombreVentanilla, tieneComprobante, totalDotado } from '@/features/caja/lib/formato'
 
 describe('contrato de caja', () => {
   it('lee la jornada del backend con la hora de Ecuador y sin cierre', () => {
@@ -45,6 +45,9 @@ describe('mensajes de la ventanilla', () => {
   it('explica los códigos de negocio de la apertura', () => {
     const conflicto = (codigo: string) => new ApiError('detalle del backend', 409, codigo)
     expect(mensajeErrorCaja(conflicto('CAJA_EN_USO'), 'abrir la jornada')).toMatch(/ya tiene una jornada abierta/)
+    expect(mensajeErrorCaja(conflicto('LIMITE_CAJA_PENDIENTE'), 'abrir la jornada')).toContain('límite de efectivo aprobado')
+    expect(mensajeErrorCaja(conflicto('LIMITE_CAJA_INSUFICIENTE'), 'abrir la jornada')).toContain('mínimo de apertura')
+    expect(mensajeErrorCaja(conflicto('LIMITE_CAJA_EXCEDIDO'), 'abrir la jornada')).toContain('dinero inicial')
     expect(mensajeErrorCaja(conflicto('CAJA_INACTIVA'), 'abrir la jornada')).toMatch(/inactiva/)
     expect(mensajeErrorCaja(conflicto('AGENCIA_NO_ACTIVA'), 'abrir la jornada')).toBe('No puedes abrir la ventanilla porque su agencia está inactiva. Avisa a tu supervisor.')
     expect(mensajeErrorCaja(conflicto('CAJERO_NO_ASIGNADO_A_AGENCIA'), 'abrir la jornada')).toMatch(/agencia principal vigente/)
@@ -178,5 +181,14 @@ describe('formato de la ventanilla', () => {
     const tipos = [{ idTipoMovimientoCaja: 4, codigo: 'DEP', descripcion: 'Depósito', naturaleza: 'I' as const }]
     expect(etiquetaTipoMovimiento({ idTipoMovimiento: 4, codigoTipoMovimiento: null }, tipos)).toBe('Depósito')
     expect(etiquetaTipoMovimiento({ idTipoMovimiento: 9, codigoTipoMovimiento: 'RET' }, tipos)).toBe('RET')
+  })
+})
+
+describe('clasificación CAJ-12 de certificados', () => {
+  it('conserva el ingreso físico con la etiqueta de negocio y su comprobante', () => {
+    const aporte = { idTransaccion: 80, tipoTransaccion: 'Aporte_Certificado', codigoTipoMovimiento: 'DEPOSITO' }
+    expect(etiquetaTipoMovimiento(aporte, [])).toBe('Aporte a certificados')
+    expect(tieneComprobante(aporte, [])).toBe(true)
+    expect(etiquetaTipoMovimiento({ ...aporte, tipoOperacion: 'Reverso' }, [])).toBe('Reverso de aporte a certificados')
   })
 })

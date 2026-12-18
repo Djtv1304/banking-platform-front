@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useState, type FormEvent } from 'react'
 import { DoorOpen, RefreshCw } from 'lucide-react'
 
@@ -134,7 +135,7 @@ export function AperturaJornada() {
           )}
         </div>
 
-        {abrir.isError && <Aviso tono="error">{mensajeErrorCaja(abrir.error, 'abrir la jornada', true)}</Aviso>}
+        {abrir.isError && <ErrorApi error={abrir.error} mensaje={mensajeErrorCaja(abrir.error, 'abrir la jornada', true)} />}
 
         <Button type="submit" disabled={abrir.isPending || cajas.isPending || cajas.isError} className="w-fit">
           <DoorOpen />

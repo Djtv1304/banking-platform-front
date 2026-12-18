@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -5,6 +6,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 
 import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
+import { toApiError } from '@/shared/api'
 import { mensajeErrorReverso, solicitarReverso } from '@/features/caja/api/caja.api'
 import { MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso as Solicitud } from '@/features/caja/api/reverso.contract'
 import { Campo, SeccionDesglose } from '@/features/caja/components/OperacionVentanilla'
@@ -13,7 +15,6 @@ import { formatearMonto } from '@/features/caja/lib/formato'
 import { formularioReversoSchema, REVERSO_VACIO, tituloDesgloseReverso } from '@/features/caja/lib/reverso'
 import { marcarReversoSolicitado, useSolicitudReverso } from '@/features/caja/store/reversos-solicitados.store'
 import {
-  Aviso,
   AvisoRequiereAprobacion,
   Button,
   Dialog,
@@ -42,6 +43,9 @@ export interface SolicitudReversoProps {
 export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, compacto = false }: SolicitudReversoProps) {
   const [abierto, setAbierto] = useState(false)
   const idSolicitud = useSolicitudReverso(idTransaccion)
+  const [reversada, setReversada] = useState<number>()
+
+  if (reversada === idTransaccion && !abierto) return <span>Reversada</span>
 
   if (idSolicitud !== undefined && !abierto) {
     return (
@@ -78,6 +82,7 @@ export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, co
               monto={monto}
               efectivo={efectivo}
               idSolicitud={idSolicitud}
+              alDetectarReverso={() => setReversada(idTransaccion)}
               cerrar={() => setAbierto(false)}
             />
           )}
@@ -87,9 +92,14 @@ export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, co
   )
 }
 
+function yaReversada(error: unknown) {
+  const codigo = toApiError(error).code
+  return codigo === 'YA_REVERSADA' || codigo === 'TRANSACCION_YA_REVERSADA'
+}
+
 function FormularioReverso({
-  idTransaccion, monto, efectivo, idSolicitud, cerrar,
-}: Pick<SolicitudReversoProps, 'idTransaccion' | 'monto' | 'efectivo'> & { idSolicitud: number | undefined; cerrar: () => void }) {
+  idTransaccion, monto, efectivo, idSolicitud, cerrar, alDetectarReverso,
+}: Pick<SolicitudReversoProps, 'idTransaccion' | 'monto' | 'efectivo'> & { idSolicitud: number | undefined; cerrar: () => void; alDetectarReverso: () => void }) {
   const { catalogo, valores } = useValoresDenominaciones()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: REVERSO_VACIO,
@@ -99,8 +109,20 @@ function FormularioReverso({
   const total = totalDesglose(armarDesglose(cantidades), valores)
   const solicitar = useMutation({
     mutationFn: (solicitud: Solicitud) => solicitarReverso(idTransaccion, solicitud),
+    onError: error => {
+      if (yaReversada(error)) alDetectarReverso()
+    },
     onSuccess: (aceptada) => marcarReversoSolicitado(idTransaccion, aceptada.idSolicitud),
   })
+
+  if (solicitar.isError && yaReversada(solicitar.error)) {
+    return (
+      <>
+        <ErrorApi error={solicitar.error} mensaje="Esta operación ya fue reversada." />
+        <DialogFooter><Button type="button" onClick={cerrar}>Cerrar</Button></DialogFooter>
+      </>
+    )
+  }
 
   if (idSolicitud !== undefined) {
     return (
@@ -148,7 +170,7 @@ function FormularioReverso({
           />
         )}
       </fieldset>
-      {solicitar.isError && <Aviso tono="error">{mensajeErrorReverso(solicitar.error)}</Aviso>}
+      {solicitar.isError && <ErrorApi error={solicitar.error} mensaje={mensajeErrorReverso(solicitar.error)} />}
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={solicitar.isPending} onClick={cerrar}>
           Cancelar

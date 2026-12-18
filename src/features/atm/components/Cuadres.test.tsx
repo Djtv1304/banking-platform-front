@@ -16,6 +16,7 @@ const dialogoMock = vi.fn<(p: DialogoCapturado) => void>()
 vi.mock('@/shared/ui', () => ({
   Aviso: ({ children, tono = 'info' }: ComponentProps<'div'> & { tono?: string }) => <div data-tono={tono}>{children}</div>,
   Cargando: () => <div />,
+  Input: (props: ComponentProps<'input'>) => <input {...props} />,
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   DialogoConfirmacion: (p: DialogoCapturado) => {
     dialogoMock(p)

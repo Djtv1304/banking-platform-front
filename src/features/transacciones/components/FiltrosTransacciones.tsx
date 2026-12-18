@@ -74,7 +74,7 @@ export function FiltrosTransacciones({ agencias, canales, consultando, onAplicar
     const error = tocadas[campo] ? errores[campo] : undefined
     return (
       <div className="flex min-w-0 flex-col gap-2.5">
-        <FechaInput
+        <FechaInput soloDigitos
           id={`trx-${campo}`}
           label={etiqueta}
           value={borrador[campo]}
