@@ -22,6 +22,12 @@ describe('acceso a Clientes compartido por menú y rutas', () => {
     expect(hasAnyRole([], CLIENTES_ROLES.consultar)).toBe(false)
   })
 
+  it('admite al auditor en el historial individual y conserva la barrera de la busqueda', () => {
+    expect(hasAnyRole(['AUDITOR'], CLIENTES_ROLES.ficha)).toBe(true)
+    expect(hasAnyRole(['AUDITOR'], CLIENTES_ROLES.consultar)).toBe(false)
+    expect(hasAnyRole(['CLIENTE'], CLIENTES_ROLES.ficha)).toBe(false)
+  })
+
   it('registrar lo decide el permiso clientes:editar, no el rol', () => {
     expect(hasPermission(['clientesEditar'], PERMISOS.clientesEditar)).toBe(true)
     expect(hasPermission(['clientesEstado'], PERMISOS.clientesEditar)).toBe(false)
