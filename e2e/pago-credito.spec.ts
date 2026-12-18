@@ -230,8 +230,8 @@ for (const { cuota, conSeries, configuracion = false, depositoApagado = false, e
     await confirmar.click()
   }
   await expect(page.getByRole('status').filter({ hasText: 'CAN-EFE' })).toBeVisible()
-  const avisoExcedente = page.getByText(/de excedente a la bóveda/)
-  if (excedente) await expect(avisoExcedente).toHaveText(/^Devuelve \$\s?1\.500,00 de excedente a la bóveda\.$/)
+  const avisoExcedente = page.getByRole('status').filter({ hasText: 'sobre su límite de efectivo' })
+  if (excedente) await expect(avisoExcedente).toContainText(/\$\s?1\.500,00 sobre su límite de efectivo/)
   else await expect(avisoExcedente).toHaveCount(0)
   await expect(page.getByLabel(/^Identificador de cr/)).toBeEnabled()
   const certificado = page.getByRole('button', { name: 'Descargar certificado de cancelación' })
