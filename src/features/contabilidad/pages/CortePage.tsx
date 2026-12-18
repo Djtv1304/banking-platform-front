@@ -1,43 +1,51 @@
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
+import { PestanaHistorialAprobaciones } from '@/features/aprobaciones/components/PestanaHistorialAprobaciones'
 import { PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { errorCorte, prepararCorte } from '@/features/contabilidad/api/corte.api'
 import { estadosCorte, type PreparacionCorte } from '@/features/contabilidad/api/corte.contract'
 import { ContextoReclasificacion } from '@/features/contabilidad/components/PrepararCorte'
+import { NOMBRE_RECLASIFICACION, RUTA_HISTORIAL_RECLASIFICACION, RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { Aviso, Button } from '@/shared/ui'
 
 export function CortePage() {
   const permisos = usePermisos()
-  if (!permisos.includes(PERMISOS.corteAcceder)) return <Aviso tono="error">No tienes permiso para gestionar el corte.</Aviso>
-
-  return <main className="mx-auto grid w-full max-w-6xl gap-5">
-    <header className="grid gap-2">
-      <p className="text-sm font-medium text-muted-foreground">Contabilidad · E2-01</p>
-      <h1 className="text-3xl font-bold tracking-tight text-heading">Corte y reclasificación contable</h1>
-      <p className="max-w-3xl text-muted-foreground">Prepara el manifiesto para que otro contador autorizado lo revise en la bandeja de aprobaciones.</p>
-    </header>
-    <ReclasificacionCorte />
-  </main>
-}
-
-export function ReclasificacionCorte() {
-  const permisos = usePermisos()
   const usuario = useAuthStore(s => s.user)
+  const [parametros] = useSearchParams()
   if (!usuario) return null
 
   const preparar = permisos.includes(PERMISOS.cortePreparar)
   const aprobar = permisos.includes(PERMISOS.corteAprobar)
   const supervisar = usuario.roles.includes('ADMIN')
+  const historial = supervisar && parametros.get('vista') === 'historial'
   const alcance = [usuario.idUsuario, usuario.idOrganizacion, usuario.idAgencia].join('/')
 
-  return <div className="grid gap-5">
-    {aprobar && <Button asChild className="justify-self-start" variant="outline"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button>}
-    {supervisar && <Button asChild className="justify-self-start" variant="outline"><Link to="/aprobaciones?bandeja=historial">Historial de aprobaciones</Link></Button>}
-    {preparar && <Preparacion key={alcance} alcance={alcance} />}
-    {supervisar && !preparar && <ContextoReclasificacion alcance={alcance} />}
-  </div>
+  return <section className="mx-auto grid w-full min-w-0 max-w-6xl gap-6">
+    <header className="flex flex-wrap items-start justify-between gap-4">
+      <div className="space-y-2">
+        <h1 className="text-3xl font-bold tracking-tight text-heading">{NOMBRE_RECLASIFICACION}</h1>
+        <p className="max-w-2xl text-muted-foreground">
+          {supervisar ? 'Consulta los saldos, las diferencias y las solicitudes del corte institucional.'
+            : preparar ? 'Revisa los saldos y registra los controles físicos para preparar el corte institucional.'
+              : 'Revisa los manifiestos de las solicitudes del corte institucional en Aprobaciones.'}
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {aprobar && <Button asChild variant="outline"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button>}
+        {supervisar && <Button asChild variant="outline">
+          <Link to={historial ? RUTA_RECLASIFICACION : RUTA_HISTORIAL_RECLASIFICACION}>
+            {historial ? 'Volver a saldos' : 'Historial de aprobaciones'}
+          </Link>
+        </Button>}
+      </div>
+    </header>
+    {historial ? <PestanaHistorialAprobaciones key={alcance} soloReclasificacion /> : <>
+      {preparar && <Preparacion key={alcance} alcance={alcance} />}
+      {supervisar && !preparar && <ContextoReclasificacion alcance={alcance} />}
+    </>}
+  </section>
 }
 
 function Preparacion({ alcance }: { alcance: string }) {

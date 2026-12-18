@@ -1,4 +1,5 @@
 import { CortePage } from '@/features/contabilidad/pages/CortePage'
+import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { SolicitudesClienteCredito } from '@/features/credito/SolicitudesClienteCredito'
 import { LimitesOperacionPage, ParametrosPage, ParametroDetallePage } from '@/features/parametros'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
@@ -71,9 +72,10 @@ export const router = createBrowserRouter([
             { path: '/parametros/limites-operacion', element: <LimitesOperacionPage /> },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
-          { element: <RequirePermiso permiso={PERMISOS.corteAcceder} />, children: [
+          { element: <RequireRoles allowed={['ADMIN']} permisoAlternativo={PERMISOS.corteAcceder} />, children: [
             { element: <RequireMatriz />, children: [
-              { path: '/contabilidad/cortes-e201', element: <CortePage /> },
+              { path: RUTA_RECLASIFICACION, element: <CortePage /> },
+              { path: '/contabilidad/cortes-e201', element: <Navigate to={RUTA_RECLASIFICACION} replace /> },
             ] },
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página

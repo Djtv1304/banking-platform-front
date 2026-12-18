@@ -2,8 +2,8 @@ import { expect, test, type Page } from '@playwright/test'
 
 import { seguroDePrueba } from '../src/features/contabilidad/lib/seguro-depositos.fixture'
 
-const ruta = '/contabilidad/cortes-e201'
-const api = '/api/v1' + ruta
+const ruta = '/contabilidad/reclasificacion'
+const api = '/api/v1/contabilidad/cortes-e201'
 const preparar = 'con-reclasificacion-preparar'
 const aprobar = 'con-reclasificacion-aprobar'
 const IdPlan = '0679d652-a051-4b64-b749-cd7b40aeed65'
@@ -54,6 +54,7 @@ type Opciones = {
   fechaContable?: boolean
   consultarCierres?: boolean
   feriados?: boolean
+  conDiferencias?: boolean
 }
 
 async function simular(page: Page, permisos: string[], opciones: Opciones = {}) {
@@ -180,7 +181,10 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
         { ...resumen(), aprobador: null, antiguedadDias: 3, vencida: true, resultadoEjecucion: null },
         { ...resumen(), idSolicitud: 38, estado: 'Ejecutada', aprobador: solicitante, antiguedadDias: 0,
           vencida: false, resultadoEjecucion: null, fechaResolucion: '2026-12-17T20:00:00Z' },
-      ].filter(item => !filtro.estado || item.estado === filtro.estado) : []
+        { ...resumen(), idSolicitud: 39, codigoTransaccion: 'PAR-EDITAR', aprobador: null, antiguedadDias: 0,
+          vencida: false, resultadoEjecucion: null },
+      ].filter(item => (!filtro.estado || item.estado === filtro.estado)
+        && (!filtro.operacion || item.codigoTransaccion === filtro.operacion)) : []
       return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 20, diasAlerta: 2 } })
     }
     if (path === aprobaciones + '/indicadores') return route.fulfill({ json: {
@@ -198,7 +202,9 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
       if ((!matriz || opciones.rechazarMatriz) && !opciones.otraOperacion) {
         return route.fulfill({ status: 403, json: { code: 'ACCESO_EXCLUSIVO_MATRIZ' } })
       }
-      if (path === api + '/contexto') return route.fulfill({ json: contexto })
+      if (path === api + '/contexto') return route.fulfill({
+        json: opciones.conDiferencias ? { ...contexto, lineasSinMapeo: 1, diferenciaAhorro: '2.00' } : contexto,
+      })
       if (path === api && req.method() === 'POST') {
         claves.push(req.headers()['idempotency-key'] ?? null)
         if (falloPreparacion) {
@@ -277,7 +283,8 @@ async function decidir(page: Page, accion: string, comentario: string, obligator
 
 test('al reintentar una preparación conserva el cuerpo y enlaza la solicitud central', async ({ page }) => {
   const { peticiones, claves } = await simular(page, [preparar], { propia: true, falloPreparacion: true })
-  await page.goto(ruta)
+  await page.goto('/contabilidad/cortes-e201')
+  await expect(page).toHaveURL(ruta)
   await prepararPlan(page)
   await page.getByRole('button', { name: 'Reintentar preparación' }).click()
   await expect(page.getByText(HashPlan, { exact: true })).toBeVisible()
@@ -341,34 +348,45 @@ test('al perder la revocación muestra el estado ejecutado y su historial', asyn
   await expect(page.getByRole('button', { name: 'Revocar corte' })).toHaveCount(0)
 })
 
-test('ADMIN con permiso y sin rol CONTADOR queda fuera de la preparación', async ({ page }) => {
+test('ADMIN con permiso de preparación pero sin CONTADOR solo puede consultar', async ({ page }) => {
   const { peticiones } = await simular(page, [preparar], { roles: ['ADMIN'] })
   await page.goto(ruta)
-  await expect(page).toHaveURL(/\/$/)
-  expect(peticiones).toHaveLength(0)
+  await expect(page.getByRole('heading', { name: 'Saldos del sistema' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Revisar controles' })).toHaveCount(0)
+  expect(peticiones.map(({ metodo }) => metodo)).toEqual(['GET'])
 })
 
-test('ADMIN supervisa saldos, custodios y solicitudes de corte desde Fecha contable', async ({ page }) => {
-  const { peticiones } = await simular(page, [preparar, aprobar], { roles: ['ADMIN'], fechaContable: true })
+test('ADMIN supervisa saldos, custodios y solicitudes desde la página de Reclasificación contable', async ({ page }) => {
+  const { peticiones } = await simular(page, [], { roles: ['ADMIN'], fechaContable: true, conDiferencias: true })
   await page.goto('/contabilidad/fecha-contable')
-  await page.getByRole('tab', { name: 'Reclasificación E2-01' }).click()
+  await expect(page.getByRole('tab', { name: /Reclasificación/ })).toHaveCount(0)
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Reclasificación contable', exact: true }).click()
+  await expect(page).toHaveURL(ruta)
+  await expect(page.getByRole('heading', { name: 'Reclasificación contable', level: 1 })).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Bloqueos del corte' })).toContainText('Hay líneas de ahorro sin mapeo.')
   await expect(page.getByRole('heading', { name: 'Saldos del sistema' })).toBeVisible()
   await expect(page.getByText('Diferencia de ahorro', { exact: true })).toBeVisible()
+  await expect(page.getByRole('table', { name: 'Saldos y diferencias por auxiliar' })).toBeVisible()
   await expect(page.getByRole('rowheader', { name: 'Custodio QA 0' })).toBeVisible()
   await expect(page.getByLabel('Monto contado (USD)')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Revisar controles' })).toHaveCount(0)
 
   await page.getByRole('link', { name: 'Historial de aprobaciones' }).click()
+  await expect(page).toHaveURL(ruta + '?vista=historial')
   await expect(page.getByRole('row').filter({ hasText: '#37' })).toContainText('Pendiente')
   await expect(page.getByRole('row').filter({ hasText: '#38' })).toContainText('Ejecutada')
+  await expect(page.getByRole('link', { name: '#39' })).toHaveCount(0)
+  await expect(page.getByText(/E2-01|CON-CORTE-E201/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Antigüedad (pendientes)' }).click()
   await expect(page.getByRole('link', { name: '#38' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: '#39' })).toHaveCount(0)
   await page.getByRole('link', { name: '#37' }).click()
   await expect(page.getByText(HashPlan, { exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Manifiesto de efectivo y ahorro' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar|Cancelar solicitud|Revocar corte)$/ })).toHaveCount(0)
-  await page.getByRole('link', { name: 'Volver a aprobaciones' }).click()
+  await page.getByRole('link', { name: 'Volver al historial de reclasificación' }).click()
   await expect(page.getByRole('heading', { name: 'Historial de solicitudes' })).toBeVisible()
+  await page.getByRole('link', { name: /Aprobaciones: .* pendientes para mi/ }).click()
   await page.getByRole('button', { name: /Pendientes para mi/ }).click()
   await expect(page.getByText('No hay solicitudes en esta bandeja.')).toBeVisible()
   expect(peticiones.filter(p => p.ruta.startsWith(api)).map(p => [p.metodo, p.ruta])).toEqual([
@@ -389,11 +407,20 @@ test('ADMIN consulta el control anual sin registrar el acta ni distribuir el top
 
 test('ADMIN recibe el aviso de Matriz cuando el servidor deniega las consultas', async ({ page }) => {
   await simular(page, [], { roles: ['ADMIN'], fechaContable: true, rechazarMatriz: true })
-  await page.goto('/contabilidad/fecha-contable')
-  await page.getByRole('tab', { name: 'Reclasificación E2-01' }).click()
+  await page.goto(ruta)
   await expect(page.getByText(/Selecciona una agencia Matriz activa/)).toBeVisible()
+  await page.goto('/contabilidad/fecha-contable')
   await page.getByRole('tab', { name: 'Redenciones de certificados de aportación' }).click()
   await expect(page.getByText('Selecciona la agencia matriz para acceder a esta sección.')).toBeVisible()
+})
+
+test('fuera de Matriz, ADMIN no ve la opción ni carga el historial desde la URL directa', async ({ page }) => {
+  const { peticiones } = await simular(page, [], { roles: ['ADMIN'], matriz: false })
+  await page.goto(ruta + '?vista=historial')
+  await expect(page.getByText('Selecciona la agencia matriz para acceder a esta sección.')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Reclasificación contable' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Historial de solicitudes' })).toHaveCount(0)
+  expect(peticiones).toHaveLength(0)
 })
 
 test('un 403 del servidor solicita la selección de Matriz', async ({ page }) => {

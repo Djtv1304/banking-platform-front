@@ -74,47 +74,72 @@ function Controles({ contexto, revisar, visible, borrador }: {
     revisar(resultado.data)
   }
 
-  return <div hidden={!visible && !borrador} className="grid gap-5">
-    <section className={tarjeta}>
-      <h2 className="text-lg font-semibold">Saldos del sistema</h2>
-      <p>Matriz · {formatearFechaLarga(contexto.fechaContable)}</p>
-      <div className="overflow-x-auto">
+  return <div hidden={!visible && !borrador} className="grid min-w-0 gap-5">
+    {bloqueos.length > 0 && <Aviso tono="error">
+      <p className="font-semibold">Bloqueos del corte</p>
+      <ul className="list-disc pl-5">{bloqueos.map(b => <li key={String(b)}>{b}</li>)}</ul>
+    </Aviso>}
+    <section aria-labelledby="saldos-corte" className={tarjeta}>
+      <div>
+        <h2 id="saldos-corte" className="text-lg font-semibold">Saldos del sistema</h2>
+        <p className="text-sm text-muted-foreground">Matriz · {formatearFechaLarga(contexto.fechaContable)}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className="space-y-2 rounded-xl border border-border p-3">
+          <h3 className="font-semibold">Efectivo</h3>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <ResumenSaldo etiqueta="Mayor de efectivo" valor={usd(contexto.libro110105)} />
+            <ResumenSaldo etiqueta="Diferencia de efectivo" valor={usd(contexto.diferenciaEfectivo)}
+              diferencia={Number(contexto.diferenciaEfectivo) !== 0} />
+          </dl>
+        </section>
+        <section className="space-y-2 rounded-xl border border-border p-3">
+          <h3 className="font-semibold">Ahorro</h3>
+          <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-3">
+            <ResumenSaldo etiqueta="Mayor de ahorro" valor={usd(contexto.libro210135)} />
+            <ResumenSaldo etiqueta="Diferencia de ahorro" valor={usd(contexto.diferenciaAhorro)}
+              diferencia={Number(contexto.diferenciaAhorro) !== 0} />
+            <ResumenSaldo etiqueta="Líneas sin mapeo" valor={contexto.lineasSinMapeo}
+              diferencia={contexto.lineasSinMapeo > 0} />
+          </dl>
+        </section>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-left text-sm">
-          <thead><tr>{['Auxiliar', 'Saldo contable', 'Saldo operativo', 'Saldo mapeado', 'Diferencia'].map(t =>
-            <th key={t} scope="col" className="p-2 text-right first:text-left">{t}</th>)}</tr></thead>
+          <caption className="sr-only">Saldos y diferencias por auxiliar</caption>
+          <thead className="bg-muted/50"><tr>{['Auxiliar', 'Saldo contable', 'Saldo operativo', 'Saldo mapeado', 'Diferencia'].map(t =>
+            <th key={t} scope="col" className="px-3 py-2.5 text-right first:text-left">{t}</th>)}</tr></thead>
           <tbody>{auxiliares.map(codigo => {
             const saldo = contexto.auxiliares.find(a => a.codigoAuxiliar === codigo)
             return <tr className="border-t border-border" key={codigo}>
-              <th scope="row" className="p-2">{codigo} · {nombres[codigo]}</th>
+              <th scope="row" className="px-3 py-2.5">
+                {nombres[codigo]}
+                <span className="block font-normal text-muted-foreground">{codigo}</span>
+              </th>
               {[saldo?.saldoContable, saldo?.saldoOperativo, saldo?.saldoOrigenMapeado, saldo?.diferencia].map((monto, i) =>
                 <td key={i} className={i === 3 && monto != null && Number(monto) !== 0
-                  ? 'whitespace-nowrap p-2 text-right font-semibold text-destructive tabular-nums'
-                  : 'whitespace-nowrap p-2 text-right tabular-nums'}>{usd(monto)}</td>)}
+                  ? 'whitespace-nowrap px-3 py-2.5 text-right font-semibold text-destructive tabular-nums'
+                  : 'whitespace-nowrap px-3 py-2.5 text-right tabular-nums'}>{usd(monto)}</td>)}
             </tr>
           })}</tbody>
         </table>
       </div>
-      <dl className="grid gap-3 text-sm sm:grid-cols-3">
-        <div><dt>Mayor de efectivo</dt><dd>{usd(contexto.libro110105)}</dd></div>
-        <div><dt>Mayor de ahorro</dt><dd>{usd(contexto.libro210135)}</dd></div>
-        <div><dt>Líneas sin mapeo</dt><dd>{contexto.lineasSinMapeo}</dd></div>
-        <div><dt>Diferencia de efectivo del sistema</dt><dd>{usd(contexto.diferenciaEfectivo)}</dd></div>
-        <div><dt>Diferencia de ahorro</dt><dd>{usd(contexto.diferenciaAhorro)}</dd></div>
-      </dl>
-      {bloqueos.length > 0 && <Aviso tono="error"><ul className="list-disc pl-5">{bloqueos.map(b => <li key={String(b)}>{b}</li>)}</ul></Aviso>}
     </section>
-    {!revisar && <section className={tarjeta}>
-      <h2 className="text-lg font-semibold">Custodios</h2>
+    {!revisar && <section aria-labelledby="custodios-corte" className={tarjeta}>
+      <h2 id="custodios-corte" className="text-lg font-semibold">Custodios</h2>
       {contexto.custodios.length === 0 ? <p>El sistema no informó custodios que requieran control físico.</p>
-        : <div className="overflow-x-auto">
+        : <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-left text-sm">
-            <thead><tr>{['Custodio', 'Auxiliar', 'Agencia', 'Saldo operativo'].map(t =>
-              <th key={t} scope="col" className="p-2">{t}</th>)}</tr></thead>
+            <caption className="sr-only">Saldos operativos por custodio</caption>
+            <thead className="bg-muted/50"><tr>{['Custodio', 'Auxiliar', 'Agencia', 'Saldo operativo'].map(t =>
+              <th key={t} scope="col" className="px-3 py-2.5 last:text-right">{t}</th>)}</tr></thead>
             <tbody>{contexto.custodios.map(c => <tr key={claveCustodio(c)} className="border-t border-border">
-              <th scope="row" className="p-2">{c.nombre}</th>
-              <td className="p-2">{c.codigoAuxiliar} · {nombres[c.codigoAuxiliar]}</td>
-              <td className="p-2">{c.idAgencia ?? '—'}</td>
-              <td className="p-2 tabular-nums">{usd(c.saldoOperativo)}</td>
+              <th scope="row" className="px-3 py-2.5">{c.nombre}</th>
+              <td className="px-3 py-2.5">{nombres[c.codigoAuxiliar]}
+                <span className="block text-muted-foreground">{c.codigoAuxiliar}</span>
+              </td>
+              <td className="px-3 py-2.5">{c.idAgencia ?? '—'}</td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{usd(c.saldoOperativo)}</td>
             </tr>)}</tbody>
           </table>
         </div>}
@@ -157,5 +182,16 @@ function Controles({ contexto, revisar, visible, borrador }: {
       </p>)}
       <p><strong>Evidencia de conciliación</strong> {borrador.evidenciaConciliacion}</p>
     </section>}
+  </div>
+}
+
+function ResumenSaldo({ etiqueta, valor, diferencia = false }: {
+  etiqueta: string
+  valor: string | number
+  diferencia?: boolean
+}) {
+  return <div>
+    <dt className="text-muted-foreground">{etiqueta}</dt>
+    <dd className={diferencia ? 'font-semibold text-destructive tabular-nums' : 'font-semibold tabular-nums'}>{valor}</dd>
   </div>
 }
