@@ -41,9 +41,14 @@ describe('concepto y agencia', () => {
     expect(cuerpoAsiento('  Ajuste   por  redondeo ', '001', [])).toEqual({
       concepto: 'Ajuste por redondeo',
       idAgencia: '001',
+      tipo: 'MANUAL',
       documentoSoporte: null,
       lineas: [],
     })
+  })
+
+  it('E4-08: el tipo viaja siempre; el de apertura también', () => {
+    expect(cuerpoAsiento('Saldos iniciales', '001', [], undefined, 'APERTURA').tipo).toBe('APERTURA')
   })
 })
 
