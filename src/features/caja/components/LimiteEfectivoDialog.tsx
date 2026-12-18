@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { operacionSinConfirmar, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { mensajePermisoAdministrarCaja, operacionSinConfirmar, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
 import type { CajaFisica } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import { toApiError } from '@/shared/api'
@@ -24,7 +24,7 @@ export function LimiteEfectivoDialog({ caja, agencia, alCerrar }: { caja: CajaFi
   const bloqueada = solicitud.isPending || pendiente || incierta
   const textoError = error?.code === 'LIMITE_INFERIOR_AL_MINIMO' || error?.code === 'MINIMO_SUPERA_LIMITE_CAJA'
     ? 'El límite debe cubrir la dotación mínima de apertura aplicable, incluida la programada.'
-    : error?.status === 403 ? 'Tu perfil o agencia no permite solicitar cambios para esta caja.'
+    : error?.status === 403 ? mensajePermisoAdministrarCaja(error) ?? 'Tu perfil o agencia no permite solicitar cambios para esta caja.'
       : error?.status === 404 ? 'La caja ya no está disponible en tu alcance.'
         : undefined
 

@@ -12,7 +12,7 @@ import { SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { CAJA_KEY, useCambiarEstadoCaja } from '@/features/caja/hooks/useCaja'
 import { useAgenciasCaja, useContextoAgencias } from '@/features/caja/hooks/useAgenciasCaja'
 import { formatearMonto } from '@/features/caja/lib/formato'
-import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
+import { mensajeErrorCaja, mensajePermisoAdministrarCaja } from '@/features/caja/api/caja.api'
 import { MOTIVO_ESTADO_CAJA } from '@/features/caja/api/caja.contract'
 import { Aviso, Button, Cargando, DialogoConfirmacion, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 
@@ -120,7 +120,7 @@ function AltaCaja({ consultar }: { consultar: (agencia: string, codigo: string) 
         {!descripcionValida && <p className="text-sm text-destructive">Escribe entre 1 y 150 caracteres sin caracteres de control.</p>}
       </div>
     </fieldset>
-    {alta.isError && <ErrorApi error={alta.error} mensaje={mensajeErrorCaja(alta.error, 'crear la caja', 'No se pudo confirmar el alta. Consulta las cajas antes de repetirla.')} />}
+    {alta.isError && <ErrorApi error={alta.error} mensaje={mensajePermisoAdministrarCaja(alta.error) ?? mensajeErrorCaja(alta.error, 'crear la caja', 'No se pudo confirmar el alta. Consulta las cajas antes de repetirla.')} />}
     {incierta && <Button type="button" variant="outline" className="w-fit" onClick={() => {
       if (!alta.variables) return
       consultar(alta.variables.idAgencia, alta.variables.codigoCaja)
@@ -197,14 +197,14 @@ function CambiarEstadoCaja({ caja, agencia }: { caja: CajaFisica; agencia: strin
   const cerrar = (valor: boolean) => { setAbierto(valor); if (!valor) cambio.reset() }
   return <>
     <Button className="w-fit" variant={activa ? 'outline' : 'default'} onClick={() => setAbierto(true)}>{activa ? 'Desactivar caja' : 'Activar caja'}</Button>
-    {cambio.isError && <ErrorApi error={cambio.error} mensaje={mensajeErrorCaja(cambio.error, 'cambiar el estado de la caja', true)} />}
+    {cambio.isError && <ErrorApi error={cambio.error} mensaje={mensajePermisoAdministrarCaja(cambio.error) ?? mensajeErrorCaja(cambio.error, 'cambiar el estado de la caja', 'No se pudo confirmar el cambio de estado. Actualiza la caja antes de repetirlo.')} />}
     <DialogoConfirmacion
       abierto={abierto}
       onAbiertoChange={cerrar}
       titulo={activa ? 'Desactivar caja' : 'Activar caja'}
       descripcion={activa
         ? `Desactivarás ${nombre} de ${agencia}: no podrá abrirse una jornada hasta reactivarla. Queda registrado en auditoría.`
-        : `Activarás ${nombre} de ${agencia}: volverá a estar disponible para abrir jornadas. Queda registrado en auditoría.`}
+        : `Activarás ${nombre} de ${agencia}. Si es una caja nueva, necesitará un límite aprobado antes de abrir jornada. Queda registrado en auditoría.`}
       textoConfirmar={activa ? 'Desactivar' : 'Activar'}
       destructiva={activa}
       procesando={cambio.isPending}

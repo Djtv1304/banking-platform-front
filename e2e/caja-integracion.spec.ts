@@ -32,7 +32,7 @@ interface Escenario {
   permiso?: boolean
   permisoComprobante?: boolean
   sensible?: boolean
-  limite?: 'valido' | 'permisos' | 'minimo' | 'pendiente'
+  limite?: 'valido' | 'permisos' | 'matriz' | 'funcion' | 'minimo' | 'pendiente'
   transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada'
 }
 
@@ -76,6 +76,8 @@ async function preparar(page: Page, escenario: Escenario = {}) {
       case '/caja/cajas-fisicas/18/limite-efectivo':
         escrituras.push(request.postDataJSON())
         if (escenario.limite === 'permisos') return route.fulfill({ status: 403, json: { code: 'SIN_ACCESO_AGENCIA' } })
+        if (escenario.limite === 'matriz') return route.fulfill({ status: 403, json: { code: 'ACCESO_EXCLUSIVO_MATRIZ' } })
+        if (escenario.limite === 'funcion') return route.fulfill({ status: 403, json: { code: 'FUNCION_NO_AUTORIZADA' } })
         if (escenario.limite === 'minimo') return route.fulfill({ status: 422, json: { code: 'LIMITE_INFERIOR_AL_MINIMO' } })
         if (escenario.limite === 'pendiente') return route.fulfill({ status: 409, json: { code: 'SOLICITUD_YA_PENDIENTE' } })
         return route.fulfill({ status: 202, json: aprobacion(41) })
@@ -277,6 +279,8 @@ test('filtra cajas y conserva el límite mientras el cambio está pendiente', as
 
 for (const [limite, mensaje] of [
   ['permisos', /perfil o agencia/],
+  ['matriz', /Selecciona Matriz como agencia operativa/],
+  ['funcion', /permiso de edición de agencias/],
   ['minimo', /debe cubrir la dotación mínima/],
   ['pendiente', /Ya hay una solicitud pendiente/],
 ] as const) {

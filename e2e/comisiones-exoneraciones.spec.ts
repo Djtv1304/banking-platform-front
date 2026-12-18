@@ -64,6 +64,10 @@ async function preparar(page: Page, { roles, rechazo, web = false }: { roles: st
         return route.fulfill({ json: [{ id: '5', estado: 'A', codigoComision: 'COM-RET', grupo: null }] })
       case '/contabilidad/cuentas-contables':
         return route.fulfill({ json: [] })
+      case '/parametros/tema':
+        if (metodo === 'GET') return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+        ajenas.push(`${metodo} ${recurso}`)
+        return route.fulfill({ status: 405 })
       case '/parametros/comisiones':
         if (metodo === 'GET') return route.fulfill({ json: [web ? { ...comision, idCanal: canalWeb.idCanal } : comision] })
         if (rechazo) return route.fulfill({ status: 409, json: { code: rechazo, detail: 'Otra comisión activa ya cobra esa operación en el canal.' } })

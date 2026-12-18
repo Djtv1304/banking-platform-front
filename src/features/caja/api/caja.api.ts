@@ -528,6 +528,12 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   return e.message
 }
 
+export function mensajePermisoAdministrarCaja(error: unknown) {
+  const { code } = toApiError(error)
+  if (code === 'ACCESO_EXCLUSIVO_MATRIZ') return 'Selecciona Matriz como agencia operativa para administrar las cajas físicas.'
+  if (code === 'FUNCION_NO_AUTORIZADA') return 'Tu perfil necesita el permiso de edición de agencias para administrar las cajas físicas.'
+}
+
 /** Los mismos códigos cuando los lee el supervisor que resuelve el cierre de un cajero */
 const MENSAJES_SUPERVISOR: Record<string, string> = {
   JORNADA_NO_ABIERTA: 'La jornada ya no está abierta. Actualiza la lista.',
