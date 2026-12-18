@@ -125,11 +125,17 @@ export const router = createBrowserRouter([
             children: [{ path: '/cuentas/:idCuenta/cupos', element: <CuposCuentaPage /> }],
           },
           {
-            element: <RequireRoles allowed={CLIENTES_ROLES.consultar} />,
-            children: [{ element: <RetornoBusquedaClientes />, children: [
-              { path: '/clientes-busqueda', element: <BuscarClientesPage /> },
-              { path: '/clientes-busqueda/:idCliente', element: <FichaClientePage /> },
-            ] }],
+            element: <RetornoBusquedaClientes />,
+            children: [
+              {
+                element: <RequireRoles allowed={CLIENTES_ROLES.consultar} />,
+                children: [{ path: '/clientes-busqueda', element: <BuscarClientesPage /> }],
+              },
+              {
+                element: <RequireRoles allowed={CLIENTES_ROLES.ficha} />,
+                children: [{ path: '/clientes-busqueda/:idCliente', element: <FichaClientePage /> }],
+              },
+            ],
           },
           {
             element: <RequireRoles allowed={CUENTAS_ROLES.movimientos} />,
