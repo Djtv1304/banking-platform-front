@@ -16,6 +16,7 @@ const monto = z.string().regex(/^\d+(\.\d+)?$/)
 const resumen = z.object({
   estado: z.string(),
   saldoAportes: monto,
+  bloqueosRedencion: z.array(z.object({ codigo: z.string(), detalle: z.string() })).default([]),
   minimoPrimerAporte: monto,
   topeIndividual: monto.nullable(),
   montoAdicionalPermitido: monto.nullable(),

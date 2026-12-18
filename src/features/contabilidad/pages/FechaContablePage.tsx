@@ -1,3 +1,4 @@
+import { Tabs } from 'radix-ui'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { AprobacionEstados } from '@/features/contabilidad/components/AprobacionEstados'
@@ -43,11 +44,23 @@ export function FechaContablePage() {
           Consulta con qué fecha se registran hoy las operaciones y qué días del calendario se puede operar.
         </p>
       </header>
-      {contenido}
-      <ConsultarFecha />
-      <CierreDiario />
-      {actual.data && <CierreMensual fechaContable={actual.data.fecha} />}
-      {actual.data && <AprobacionEstados fechaContable={actual.data.fecha} />}
+      <Tabs.Root defaultValue="calendario" activationMode="manual" className="grid min-w-0 grid-cols-1 gap-4 [&_[role=tabpanel]]:min-w-0">
+        <Tabs.List aria-label="Fecha contable" className="flex flex-wrap gap-2 border-b border-border pb-2">
+          {([
+            ['calendario', 'Calendario y feriados'], ['diario', 'Cierre diario'],
+            ['mensual', 'Cierre mensual'], ['seguro', 'Seguro de depósitos'],
+            ['redenciones', 'Redenciones de certificados de aportación'],
+          ] as const).map(([id, etiqueta]) => <Tabs.Trigger key={id} value={id}
+            className="rounded-md px-3 py-2 text-left text-sm font-medium text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-heading">
+            {etiqueta}
+          </Tabs.Trigger>)}
+        </Tabs.List>
+        <Tabs.Content value="calendario" className="flex flex-col gap-6">{contenido}<ConsultarFecha /></Tabs.Content>
+        <Tabs.Content value="diario"><CierreDiario /></Tabs.Content>
+        <Tabs.Content value="mensual">{actual.data ? <CierreMensual fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
+        <Tabs.Content value="seguro">{actual.data ? <CierreMensual seguro fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
+        <Tabs.Content value="redenciones">{actual.data ? <AprobacionEstados fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
+      </Tabs.Root>
     </div>
   )
 }

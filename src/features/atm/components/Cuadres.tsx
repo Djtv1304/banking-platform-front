@@ -1,3 +1,4 @@
+import { Input as CampoNumerico } from '@/shared/ui'
 import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
@@ -49,7 +50,7 @@ function AbrirCuadre({ habilitado }: { habilitado: boolean }) {
         <input type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} className={campo} />
       </label>
       <label className="flex flex-col gap-1 text-sm">Saldo inicial
-        <input inputMode="decimal" type="number" min="0" step="0.01" value={saldo} onChange={(e) => setSaldo(e.target.value)} className={campo} />
+        <CampoNumerico inputMode="decimal" type="number" min="0" step="0.01" value={saldo} onChange={(e) => setSaldo(e.target.value)} className={campo} />
       </label>
       <Button type="submit" disabled={!valido || abrir.isPending}>{abrir.isPending ? 'Abriendo…' : 'Abrir cuadre'}</Button>
       {abrir.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(abrir.error, 'abrir el cuadre')}</Aviso>}
@@ -181,7 +182,7 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
           }}
         >
           <label className="flex flex-col gap-1 text-sm">Conteo físico
-            <input type="number" min="0" step="0.01" value={fisico} onChange={(e) => setFisico(e.target.value)} className={campo} />
+            <CampoNumerico type="number" min="0" step="0.01" value={fisico} onChange={(e) => setFisico(e.target.value)} className={campo} />
           </label>
           <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">Observaciones (obligatorias si hay diferencia)
             <input value={obs} maxLength={OBSERVACIONES_MAX} onChange={(e) => setObs(e.target.value)} className={campo} />

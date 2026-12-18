@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 const ruta = '/contabilidad/plantillas'
 const base = '/api/v1/contabilidad/plantillas'
 const reglas = '/api/v1/contabilidad/reglas-contables'
+const codigoRedencion = 'APORTE_REDENCION_CAJA'
 const codigoJudicial = 'CUENTAS_RETENCION_PAGO'
 const resumen = {
   IdPlantillaAsiento: 2, CodigoPlantilla: 'DEP', Nombre: 'Depósito de caja', Version: 2, Estado: true,
@@ -31,7 +32,8 @@ const lineas = [
 ]
 const cuenta = { idCuentaContable: 42, codigoCuenta: '11010101', nombreCuenta: 'Caja auxiliar', estado: 'Activo', esImputable: true, idCuentaSuperior: 11, saldo: 0, naturaleza: 'DEUDORA' }
 
-async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean; planCuentas?: boolean; altaJudicial?: boolean } = {}) {
+async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boolean; validar?: boolean; falloListado?: boolean; catalogoNoDesplegado?: boolean; primas?: boolean; agenciaRestringida?: boolean; integracionPendiente?: boolean; enSucursal?: boolean; planCuentas?: boolean; altaJudicial?: boolean; redencion?: boolean } = {}) {
+  const familia = opciones.redencion ? codigoRedencion : resumen.CodigoPlantilla
   const idAgencia = opciones.enSucursal ? '002' : '001'
   const movimientos = opciones.primas
     ? ['PRIMA_FIJA', 'PRIMA_VARIABLE'].flatMap(base => lineas.map(linea => ({ ...linea, ComponenteImporte: base })))
@@ -112,16 +114,20 @@ async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boo
     if (pathname.startsWith(base) && pathname !== `${base}/catalogos`) estado.rutasPlantillas.push(pathname)
     if (pathname === base) {
       estado.filtros.push(Object.fromEntries(searchParams))
-      return responder([resumen, anterior])
+      return responder([{ ...resumen, CodigoPlantilla: familia }, { ...anterior, CodigoPlantilla: familia }])
     }
     if (pathname === `${base}/catalogos`) return responder({
       tiposAsiento: [{ IdTipoAsiento: 3, Codigo: 'DEP', Nombre: 'Depósito', Descripcion: null, EsManual: false, Estado: 'A' },
         ...(opciones.altaJudicial ? [{ IdTipoAsiento: 9, Codigo: codigoJudicial, Nombre: 'Pago judicial', EsManual: false, Estado: 'A' }] : [])],
       conceptosContables: [{ IdConceptoContable: 7, CodigoConcepto: 'CAP', ConceptoDetalle: resumen.ConceptoDetalle, Estado: 'Activo' },
+        ...(opciones.redencion ? [
+          { IdConceptoContable: 17, CodigoConcepto: codigoRedencion, ConceptoDetalle: 'Redención pagada en efectivo', Estado: 'Activo' },
+          { IdConceptoContable: 18, CodigoConcepto: codigoRedencion, ConceptoDetalle: 'Concepto anterior', Estado: 'Inactivo' },
+        ] : []),
         ...(opciones.altaJudicial ? [{ IdConceptoContable: 12, CodigoConcepto: codigoJudicial, ConceptoDetalle: 'Pago judicial', Estado: 'Activo' }] : [])],
     })
-    if (pathname === `${base}/3`) return responder({ ...nueva, lineas: movimientos })
-    if (pathname === `${base}/2`) return responder({ ...resumen, lineas: movimientos })
+    if (pathname === `${base}/3`) return responder({ ...nueva, CodigoPlantilla: familia, lineas: movimientos })
+    if (pathname === `${base}/2`) return responder({ ...resumen, CodigoPlantilla: familia, lineas: movimientos })
     if (pathname === `${base}/1`) return responder({ ...anterior, lineas: movimientos })
     if (pathname === `${base}/1/solicitudes`) return responder(null)
     if (pathname === `${base}/2/solicitudes`) return responder(opciones.editar === false ? null
@@ -141,7 +147,8 @@ async function simular(page: Page, opciones: { editar?: boolean; aprobador?: boo
     }
     if (pathname.endsWith('/tipos-asiento/3/plantillas') && req.method() === 'POST') {
       estado.creaciones++
-      expect(req.postDataJSON()).toEqual({ nombre: 'Depósito actualizado', vigenciaDesde: '2026-11-22', codigoPlantilla: 'DEP', lineas: entrada })
+      expect(req.postDataJSON()).toEqual({ nombre: 'Depósito actualizado', vigenciaDesde: '2026-11-22', codigoPlantilla: familia, lineas: entrada,
+        ...(opciones.redencion && { idConceptoContable: 17, soloPrimeraVersion: false }) })
       if (opciones.validar) return responder({ code: 'DATOS_INVALIDOS', detail: 'Datos de entrada inválidos.',
         errors: [{ field: 'lineas.0.cuenta', message: 'Field required' }] }, 400)
       return responder({ idPlantillaAsiento: 3, idSolicitud: 20 }, 202)
@@ -439,4 +446,19 @@ test('reintenta el listado tras un error de conexión y permite consultar en mó
   await expect(page.getByRole('heading', { name: 'Depósito de caja' })).toBeFocused()
   await expect(page.getByRole('region', { name: 'Líneas contables de la versión' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('la versión de redención en caja selecciona el concepto activo de pago en efectivo', async ({ page }) => {
+  const estado = await simular(page, { redencion: true })
+  await page.goto(ruta + '?version=2')
+  await page.getByRole('button', { name: 'Preparar nueva versión' }).click()
+  const concepto = page.getByLabel('Concepto contable')
+  await expect(concepto).toHaveValue('17')
+  await expect(concepto.locator('option[value="18"]')).toHaveCount(0)
+  await page.getByLabel('Nombre de la versión').fill('Depósito actualizado')
+  await page.getByLabel('Inicio de vigencia').fill('2026-11-22')
+  await page.getByRole('button', { name: 'Revisar propuesta' }).click()
+  await page.getByRole('button', { name: 'Confirmar y enviar' }).click()
+  await expect.poll(() => estado.creaciones).toBe(1)
+  await expect(page.getByRole('link', { name: 'Gestionar solicitud en Aprobaciones' })).toHaveAttribute('href', '/aprobaciones/20')
 })

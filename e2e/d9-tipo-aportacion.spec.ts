@@ -14,7 +14,7 @@ test('D9 muestra Certificados de aportación y envía el identificador del catá
           roles: ['ADMIN'], permisos: ['prd-consultar', 'prd-editar'],
         } })
       case '/productos/grupos':
-        return route.fulfill({ json: [{ idGrupoProducto: 1, codigo: 'CUENTAS', nombre: 'Cuentas', naturaleza: 'Cuenta', orden: 1, estado: 'A' }] })
+        return route.fulfill({ json: [{ idGrupoProducto: 1, codigo: 'APO', nombre: 'Aportaciones', naturaleza: 'Cuenta', orden: 1, estado: 'A' }] })
       case '/productos/tipos':
         return route.fulfill({ json: [{ idTipoProducto: 19, codigo: 'CERTIFICADO_APORTACION', nombre: 'CERTIFICADO_APORTACION', tipoProducto: 'Cuenta', tipoCuenta: 'CERTIFICADO_APORTACION' }] })
       case '/productos':

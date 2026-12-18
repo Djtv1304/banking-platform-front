@@ -26,7 +26,8 @@ const ETIQUETAS_ESTADO: Record<EstadoCuenta, string> = {
   Anulada: 'Anulada',
 }
 
-export const etiquetaEstado = (estado: EstadoCuenta) => ETIQUETAS_ESTADO[estado]
+export const etiquetaEstado = (estado: EstadoCuenta, certificado = false) =>
+  certificado && estado === 'PendienteDeposito' ? 'Pendiente del primer aporte' : ETIQUETAS_ESTADO[estado]
 
 export const etiquetaTipoCuenta = (tipo: TipoCuenta) =>
   tipo === CODIGO_TIPO_CERTIFICADO ? 'Certificados de aportación' : tipo

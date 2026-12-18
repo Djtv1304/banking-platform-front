@@ -80,7 +80,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
               control={control}
               render={({ field }) => (
                 <Campo id="deposito-monto" etiqueta={`Monto del ${operacion}`} error={errors.monto?.message}>
-                  <MontoInput id="deposito-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'deposito-monto-error' : undefined} />
+                  <MontoInput validacionEstricta id="deposito-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'deposito-monto-error' : undefined} />
                 </Campo>
               )}
             />

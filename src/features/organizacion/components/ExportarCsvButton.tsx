@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { Download } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
-import { apiClient, toApiError } from '@/shared/api'
+import { apiClient } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
-import { Aviso, Button } from '@/shared/ui'
+import { Aviso, Button, ErrorApi } from '@/shared/ui'
 
 interface ExportarCsvButtonProps {
   ruta: string
@@ -18,7 +18,7 @@ export function ExportarCsvButton({ ruta, parametros, metodo = 'GET', archivo, e
   const t = useTranslate()
   const autorizado = useAuthStore((state) => state.user?.permisos.includes('org-exportar') ?? false)
   const [pendiente, setPendiente] = useState(false)
-  const [error, setError] = useState<{ tipo: 'formato' } | { tipo: 'api'; mensaje: string } | null>(null)
+  const [error, setError] = useState<{ tipo: 'formato' } | { tipo: 'api'; fallo: unknown } | null>(null)
   if (!autorizado) return null
 
   const exportar = async () => {
@@ -40,7 +40,7 @@ export function ExportarCsvButton({ ruta, parametros, metodo = 'GET', archivo, e
       enlace.click()
       window.setTimeout(() => URL.revokeObjectURL(url), 1_000)
     } catch (fallo) {
-      setError({ tipo: 'api', mensaje: toApiError(fallo).message })
+      setError({ tipo: 'api', fallo })
     } finally {
       setPendiente(false)
     }
@@ -51,6 +51,7 @@ export function ExportarCsvButton({ ruta, parametros, metodo = 'GET', archivo, e
       <Download aria-hidden />
       {pendiente ? t('Preparando CSV…') : etiqueta ?? t('Exportar CSV')}
     </Button>
-    {error && <Aviso tono="error">{error.tipo === 'formato' ? t('El servidor no devolvió un archivo CSV.') : error.mensaje}</Aviso>}
+    {error?.tipo === 'formato' && <Aviso tono="error">{t('El servidor no devolvió un archivo CSV.')}</Aviso>}
+    {error?.tipo === 'api' && <ErrorApi error={error.fallo} />}
   </div>
 }

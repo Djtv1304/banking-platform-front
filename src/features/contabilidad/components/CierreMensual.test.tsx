@@ -64,12 +64,14 @@ describe('CierreMensual', () => {
     estado.consulta = consulta(datos())
   })
 
-  it('no aparece sin el rol o sin la función de consulta', () => {
+  it('explica la restricción sin mostrar acciones ni datos del cierre', () => {
     estado.roles = ['AUDITOR']
-    expect(html()).toBe('')
+    expect(html()).toContain('No tienes permiso para consultar el cierre mensual')
+    expect(html()).not.toContain('<button')
     estado.roles = ['ADMIN']
     estado.sinFuncion = ['contabilidad.cierreMensual.consultar']
-    expect(html()).toBe('')
+    expect(html()).toContain('No tienes permiso para consultar el cierre mensual')
+    expect(html()).not.toContain('<button')
   })
 
   it('propone el mes anterior al vigente, también al cambiar de año', () => {

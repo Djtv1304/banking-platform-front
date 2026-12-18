@@ -9,17 +9,42 @@ const texto = (max: number) => z.string().max(max).refine(v => v.trim().length >
 const centavos = (n: number) => Math.round(n * 100)
 const importe = z.number().nonnegative().refine(n => Number.isSafeInteger(centavos(n)) && centavos(n) / 100 === n,
   'Usa un importe con un máximo de dos decimales.')
+const decimal = z.string().regex(/^-?\d+(?:\.\d+)?$/)
+const importeCongelado = z.union([importe, decimal.transform(Number).pipe(importe)])
+export const contextoCorteSchema = z.object({
+  idAgencia: z.string(), fechaContable: z.iso.date(), fechaCaptura: z.string(),
+  libro110105: decimal, libro210135: decimal, lineasSinMapeo: z.number().int().nonnegative(),
+  diferenciaEfectivo: decimal, diferenciaAhorro: decimal,
+  auxiliares: z.array(z.object({
+    codigoAuxiliar: z.enum(auxiliares), saldoContable: decimal, saldoOperativo: decimal,
+    saldoOrigenMapeado: decimal.nullish(), diferencia: decimal.nullish(),
+  })).refine(filas => new Set(filas.map(f => f.codigoAuxiliar)).size === auxiliares.length),
+  custodios: z.array(z.object({
+    codigoAuxiliar: z.enum(['11010505', '11010510', '11010515']),
+    idCustodio: z.string(), nombre: z.string(), idAgencia: z.string().nullish(), saldoOperativo: decimal,
+  })),
+})
+export type ContextoCorte = z.infer<typeof contextoCorteSchema>
+export const preparacionCorteSchema = z.object({
+  controlesFisicos: z.array(z.object({
+    codigoAuxiliar: z.enum(['11010505', '11010510', '11010515']), idCustodio: texto(60),
+    monto: importe, fuente: texto(250), evidencia: texto(500),
+  })).max(998),
+  evidenciaConciliacion: texto(500),
+})
+export type PreparacionCorte = z.infer<typeof preparacionCorteSchema>
+
 const control = z.object({
-  CodigoAuxiliar: z.enum(auxiliares), IdCustodio: texto(60), Monto: importe, Fuente: texto(250), Evidencia: texto(500),
+  CodigoAuxiliar: z.enum(auxiliares), IdCustodio: texto(60), Monto: importeCongelado, Fuente: texto(250), Evidencia: texto(500),
 })
 const conciliacion = z.object({
-  Libro210135: importe, LibroPN: importe, LibroPJ: importe, OperativoPN: importe, OperativoPJ: importe,
+  Libro210135: importeCongelado, LibroPN: importeCongelado, LibroPJ: importeCongelado, OperativoPN: importeCongelado, OperativoPJ: importeCongelado,
   LineasSinMapeo: z.number().int().nonnegative(), EsEnsayo: z.boolean(), Evidencia: texto(500),
 })
 
 export const manifiestoSchema = z.strictObject({
   IdCorte: identificador,
-  FechaCorte: z.iso.datetime({ local: true, offset: true, error: 'Fecha y hora de corte inválidas.' }).max(35),
+  FechaCorte: z.union([z.iso.date(), z.iso.datetime({ local: true, offset: true }).max(35)]),
   NumeroAsiento: texto(20), IdFechaContable: z.number().int().positive(), IdAgencia: texto(3).length(3),
   Controles: z.array(control).min(1).max(1000),
   ConciliacionAhorro: conciliacion,
@@ -59,7 +84,9 @@ export const solicitudCorteSchema = referenciaPlan.extend({
   requiereAprobacion: z.boolean(),
 })
 const planSchema = referenciaPlan.extend({ contenido: z.string() })
-const congelado = manifiestoSchema.extend({
+const congelado = z.object(manifiestoSchema.shape).extend({
+  ContextoSistema: contextoCorteSchema.optional(),
+  DiferenciasControlFisico: z.record(z.string(), decimal).optional(),
   IdPlan: identificador, PreparadoPor: z.number().int().positive(), Alcance: z.literal('EFECTIVO_AHORRO'),
 })
 

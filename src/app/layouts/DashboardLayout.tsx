@@ -84,7 +84,7 @@ function DashboardLayoutInner() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
-    const translatedPage = /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
+  const translatedPage = /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -183,7 +183,7 @@ function DashboardLayoutInner() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="print:hidden flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
+        <header className="print:hidden flex h-14 shrink-0 items-center gap-0 border-b border-border bg-card px-2 sm:gap-3 sm:px-6">
           {currentPage && (
             <p className="flex min-w-0 items-center gap-2 text-sm">
               {currentPage.sectionTitle && (
@@ -196,8 +196,8 @@ function DashboardLayoutInner() {
             </p>
           )}
 
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageMenu />
+          <div className="ml-auto flex items-center sm:gap-1 max-sm:[&_button]:ml-0 max-sm:[&_button]:size-8">
+            <LanguageMenu compacto />
             <EstadoActualizacionAccesos />
             <Button
               variant="ghost"

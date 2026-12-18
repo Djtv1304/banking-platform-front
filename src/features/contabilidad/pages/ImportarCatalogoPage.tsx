@@ -207,7 +207,7 @@ export function ImportarCatalogoPage() {
                     <Label htmlFor="numero-importacion">Número de importación</Label>
                     <p className="text-sm text-muted-foreground" id="ayuda-consulta-importacion">Consulta el estado de un archivo que cargaste anteriormente.</p>
                     <div className="flex flex-wrap gap-2">
-                      <Input id="numero-importacion" aria-describedby="ayuda-consulta-importacion" inputMode="numeric" className="w-full sm:w-52"
+                      <Input id="numero-importacion" aria-describedby="ayuda-consulta-importacion" inputMode="numeric" formatoNumerico="entero" className="w-full sm:w-52"
                         value={numero} disabled={ocupado} onChange={(evento) => { setNumero(evento.target.value); setErrorLocal(null); mutacion.reset() }} />
                       <Button type="submit" variant="outline" disabled={ocupado || !numero.trim()}>Recuperar importación</Button>
                     </div>

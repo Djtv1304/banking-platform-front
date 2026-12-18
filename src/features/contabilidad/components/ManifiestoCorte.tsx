@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Download } from 'lucide-react'
-import type { Manifiesto, PlanCorte } from '@/features/contabilidad/api/corte.contract'
+import type { PlanCorte } from '@/features/contabilidad/api/corte.contract'
 import { Button } from '@/shared/ui'
 
 const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
@@ -36,8 +36,10 @@ export function IdentificacionPlan({ plan }: { plan: PlanCorte }) {
   </section>
 }
 
-export function ManifiestoCorte({ datos }: { datos: Manifiesto }) {
+export function ManifiestoCorte({ datos }: { datos: PlanCorte["manifiesto"] }) {
   const a = datos.ConciliacionAhorro
+  const contexto = datos.ContextoSistema
+  const custodios = contexto?.custodios
   return <section className="grid min-w-0 gap-5 rounded-2xl border border-border bg-card p-5">
     <h2 className="text-lg font-semibold">Manifiesto de efectivo y ahorro</h2>
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -53,12 +55,16 @@ export function ManifiestoCorte({ datos }: { datos: Manifiesto }) {
         <caption className="pb-3 text-left text-base font-semibold">Controles por custodio ({datos.Controles.length})</caption>
         <thead className="sticky top-0 bg-muted"><tr>{['Auxiliar', 'Custodio', 'Monto', 'Fuente', 'Evidencia'].map(t => <th scope="col" className="p-3" key={t}>{t}</th>)}</tr></thead>
         <tbody>{datos.Controles.map((c, i) => <tr key={i} className="border-b border-border">
-          <td className="p-3">{c.CodigoAuxiliar}</td><td className="p-3">{c.IdCustodio}</td>
+          <td className="p-3">{c.CodigoAuxiliar}</td><td className="p-3">{custodios?.find(f => f.codigoAuxiliar === c.CodigoAuxiliar && f.idCustodio === c.IdCustodio)?.nombre ?? c.IdCustodio}</td>
           <td className="p-3 text-right whitespace-nowrap tabular-nums">{usd(c.Monto)}</td>
           <td className="max-w-xs p-3 break-words">{c.Fuente}</td><td className="max-w-xs p-3 break-words">{c.Evidencia}</td>
         </tr>)}</tbody>
       </table>
     </div>
+    {datos.DiferenciasControlFisico && <dl className="grid gap-4 sm:grid-cols-3">
+      {Object.entries(datos.DiferenciasControlFisico).map(([codigo, diferencia]) =>
+        <Dato key={codigo} nombre={'Diferencia de control físico · ' + codigo}>{usd(Number(diferencia))}</Dato>)}
+    </dl>}
     <h3 className="font-semibold">Conciliación de ahorro</h3>
     <dl className="grid gap-4 sm:grid-cols-3">
       <Dato nombre="Mayor 210135">{usd(a.Libro210135)}</Dato>

@@ -9,7 +9,7 @@ vi.mock('@/shared/api', async (original) => ({
 import { ApiError, apiClient } from '@/shared/api'
 import { mensajeErrorReverso, solicitarReverso } from '@/features/caja/api/caja.api'
 import { tieneComprobante } from '@/features/caja/lib/formato'
-import { efectivoDeMovimiento, efectivoDeTransaccion, formularioReversoSchema, puedeSolicitarReverso, REVERSO_VACIO } from '@/features/caja/lib/reverso'
+import { efectivoDeMovimiento, efectivoDeTransaccion, efectivoReversible, formularioReversoSchema, puedeSolicitarReverso, REVERSO_VACIO } from '@/features/caja/lib/reverso'
 import { marcarReversoSolicitado, olvidarReversosSolicitados, solicitudReverso } from '@/features/caja/store/reversos-solicitados.store'
 
 /** E7-08 (#405) · Solicitud del reverso de una operación de ventanilla */
@@ -24,6 +24,14 @@ beforeEach(() => {
 })
 
 describe('qué se reversa', () => {
+  it('la jornada ofrece el reverso solo para un aporte original que sigue vigente', () => {
+    const aporte = { tipoTransaccion: 'Aporte_Certificado', estadoTransaccion: 'Completada', tipoOperacion: 'Normal' }
+    expect(efectivoReversible(aporte, 'DEPOSITO')).toBe('entrega')
+    expect(efectivoReversible({ ...aporte, estadoTransaccion: 'Reversada' }, 'DEPOSITO')).toBeNull()
+    expect(efectivoReversible({ ...aporte, tipoOperacion: 'Reverso' }, 'DEPOSITO')).toBeNull()
+    expect(efectivoReversible({ tipoTransaccion: 'Redencion_Certificado' }, 'RETIRO')).toBeNull()
+  })
+
   it('el depósito y el aporte devuelven piezas; el retiro las recibe; la transferencia no mueve efectivo', () => {
     expect(efectivoDeTransaccion('Deposito')).toBe('entrega')
     expect(efectivoDeTransaccion('Aporte_Certificado')).toBe('entrega')

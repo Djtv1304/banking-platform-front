@@ -83,6 +83,18 @@ test('bandeja conserva estado, página, CSV y solicitud elegida ES EN ES', async
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
 
+test('la bandeja muestra el código de soporte cuando falla la exportación CSV', async ({ page }) => {
+  await aprobaciones(page)
+  await page.route('**/api/v1/aprobaciones?*formato=csv', route => route.fulfill({
+    status: 503, json: { code: 'EXPORTACION_NO_DISPONIBLE', detail: 'La exportación no está disponible.', traceId: 'qa-csv-77' },
+  }))
+  await page.goto('/aprobaciones')
+  await page.getByRole('button', { name: 'Exportar página CSV' }).click()
+  const error = page.getByRole('alert').filter({ hasText: 'qa-csv-77' })
+  await expect(error).toContainText('La exportación no está disponible.')
+  await expect(error.getByRole('button', { name: 'Copiar' })).toBeVisible()
+})
+
 for (const accion of ['rechazar', 'aprobar', 'cancelar'] as const) test(`diálogo ${accion} conserva motivo y solicitud, con permisos intactos`, async ({ page }, testInfo) => {
   const api = await aprobaciones(page, accion)
   await page.goto('/aprobaciones/77')

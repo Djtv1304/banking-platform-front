@@ -41,14 +41,14 @@ function LanguageOptions() {
   )
 }
 
-export function LanguageMenu() {
+export function LanguageMenu({ compacto = false }: { compacto?: boolean }) {
   const t = useTranslate()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="preference">
+        <Button type="button" variant="outline" size="preference" className={compacto ? "max-sm:gap-0 max-sm:px-0" : undefined}>
           <Languages aria-hidden className="size-[18px] text-info" />
-          {t('Idioma')}
+          <span className={compacto ? 'max-sm:sr-only' : undefined}>{t('Idioma')}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

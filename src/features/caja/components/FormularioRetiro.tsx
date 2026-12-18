@@ -76,7 +76,7 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion,
                 control={control}
                 render={({ field }) => (
                   <Campo id="retiro-monto" etiqueta="Monto del retiro" error={errors.monto?.message}>
-                    <MontoInput id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
+                    <MontoInput validacionEstricta id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
                   </Campo>
                 )}
               />

@@ -1,6 +1,8 @@
+import { ErrorApi } from '@/shared/ui/error-api'
+import { toApiError } from '@/shared/api'
 import { useState, type FormEvent } from 'react'
 
-import { Aviso, Button, Label, Textarea } from '@/shared/ui'
+import { Button, Label, Textarea } from '@/shared/ui'
 import { MOTIVO_REVERSO_MAX, reversoSchema, type Transaccion } from '@/features/transacciones/api/transacciones.contract'
 import { useReversarTransaccion } from '@/features/transacciones/hooks/useTransacciones'
 import { mensajeError } from '@/features/transacciones/lib/transacciones'
@@ -16,6 +18,10 @@ export function ReversoTransaccion({ idTransaccion, onReversada }: ReversoTransa
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState<string>()
   const reversar = useReversarTransaccion(idTransaccion)
+
+  if (reversar.isError && ['TRANSACCION_YA_REVERSADA', 'YA_REVERSADA'].includes(toApiError(reversar.error).code)) {
+    return <ErrorApi error={reversar.error} mensaje="Esta transacción ya fue reversada." />
+  }
 
   if (!abierto) {
     return (
@@ -60,7 +66,7 @@ export function ReversoTransaccion({ idTransaccion, onReversada }: ReversoTransa
           </p>
         )}
       </div>
-      {reversar.isError && <Aviso tono="error">{mensajeError(reversar.error, 'reversar')}</Aviso>}
+      {reversar.isError && <ErrorApi error={reversar.error} mensaje={mensajeError(reversar.error, 'reversar')} />}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant="destructive" disabled={reversar.isPending}>
           {reversar.isPending ? 'Reversando…' : 'Confirmar reverso'}

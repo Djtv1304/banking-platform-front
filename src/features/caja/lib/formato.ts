@@ -56,6 +56,11 @@ export function montoConSigno({ naturaleza, monto }: Pick<MovimientoCaja, 'natur
 }
 
 type TipoDeMovimiento = Pick<MovimientoCaja, 'idTipoMovimiento' | 'codigoTipoMovimiento'>
+type NegocioCaja = Pick<MovimientoCaja, 'tipoTransaccion' | 'tipoOperacion'>
+const CERTIFICADOS_CAJA: Record<string, string> = {
+  Aporte_Certificado: 'Aporte a certificados',
+  Redencion_Certificado: 'Redención de certificados en efectivo',
+}
 
 const tipoDe = (movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja[]) =>
   tipos.find(
@@ -63,7 +68,9 @@ const tipoDe = (movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja
   )
 
 /** Descripción del catálogo de tipos de movimiento de caja; si no está, el código tal cual */
-export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja[]) {
+export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento & NegocioCaja, tipos: readonly TipoMovimientoCaja[]) {
+  const negocio = CERTIFICADOS_CAJA[movimiento.tipoTransaccion ?? '']
+  if (negocio) return movimiento.tipoOperacion === 'Reverso' ? 'Reverso de ' + negocio.toLowerCase() : negocio
   return tipoDe(movimiento, tipos)?.descripcion ?? movimiento.codigoTipoMovimiento ?? 'Movimiento'
 }
 
@@ -74,7 +81,7 @@ export const codigoMovimiento = (movimiento: TipoDeMovimiento, tipos: readonly T
 /** E7-07: el depósito y el retiro de ventanilla tienen comprobante; E7-08 suma el de su reverso, con el id del espejo */
 const CON_COMPROBANTE = new Set(['DEPOSITO', 'RETIRO', 'REVERSO_DEPOSITO', 'REVERSO_RETIRO'])
 
-export function tieneComprobante(movimiento: TipoDeMovimiento & Pick<MovimientoCaja, 'idTransaccion'>, tipos: readonly TipoMovimientoCaja[]) {
+export function tieneComprobante(movimiento: TipoDeMovimiento & Pick<MovimientoCaja, 'idTransaccion' | 'tipoTransaccion'>, tipos: readonly TipoMovimientoCaja[]) {
   const codigo = codigoMovimiento(movimiento, tipos)
-  return movimiento.idTransaccion != null && !!codigo && CON_COMPROBANTE.has(codigo.trim().toUpperCase())
+  return movimiento.idTransaccion != null && (Object.hasOwn(CERTIFICADOS_CAJA, movimiento.tipoTransaccion ?? '') || !!codigo && CON_COMPROBANTE.has(codigo.trim().toUpperCase()))
 }
