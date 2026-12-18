@@ -38,6 +38,14 @@ const MONTO_DECIMAL = /^\d{1,15}\.\d{2}$/
 const DEFAULT_MESSAGE = 'Ocurrió un error inesperado. Inténtalo nuevamente.'
 const NETWORK_MESSAGE = 'No pudimos conectarnos con el servidor. Revisa tu conexión.'
 
+/** E4-08 (#386) · Lo responde cualquier operación de dinero mientras la contabilidad no tenga inicio */
+export const MENSAJE_APERTURA_REQUERIDA = 'Falta el asiento de apertura o confirmar el inicio desde cero.'
+
+/** Códigos que pueden salir de cualquier módulo: el mismo texto en toda la aplicación */
+const MENSAJES_GLOBALES: Readonly<Record<string, string>> = {
+  APERTURA_REQUERIDA: MENSAJE_APERTURA_REQUERIDA,
+}
+
 interface ApiErrorBody {
   traceId?: string
   title?: string
@@ -93,7 +101,8 @@ export function toApiError(error: unknown): ApiError {
   const montoRequerido = typeof data?.montoRequerido === 'string' && MONTO_DECIMAL.test(data.montoRequerido)
     ? data.montoRequerido
     : undefined
-  const crear = (mensaje: string, codigo = code) => new ApiError(mensaje, status, codigo, fields, traceId, bloqueos, montoRequerido)
+  const crear = (mensaje: string, codigo = code) =>
+    new ApiError(MENSAJES_GLOBALES[codigo] ?? mensaje, status, codigo, fields, traceId, bloqueos, montoRequerido)
 
   if (typeof detail === 'string') return crear(detail)
   if (Array.isArray(detail)) {

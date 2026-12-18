@@ -25,6 +25,18 @@ describe('toApiError', () => {
     expect(error.message).toBe('La jornada no está abierta.')
   })
 
+  it('APERTURA_REQUERIDA (E4-08) se muestra igual desde cualquier operación', () => {
+    const error = toApiError(
+      axiosError(409, {
+        status: 409,
+        code: 'APERTURA_REQUERIDA',
+        detail: 'Registre el asiento de apertura o confirme el inicio desde cero antes de operar.',
+      }),
+    )
+    expect(error.code).toBe('APERTURA_REQUERIDA')
+    expect(error.message).toBe('Falta el asiento de apertura o confirmar el inicio desde cero.')
+  })
+
   it('lee el ProblemDetails que llega como texto en una descarga CSV', () => {
     const cuerpo = JSON.stringify({ status: 403, code: 'SIN_PERMISO', detail: 'No tiene permiso para exportar listados.' })
     const error = toApiError(axiosError(403, cuerpo))
