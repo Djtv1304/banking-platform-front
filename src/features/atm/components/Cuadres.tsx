@@ -2,8 +2,26 @@ import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
-import { ESTADOS_CUADRE, ETIQUETA_ESTADO_CUADRE, OBSERVACIONES_MAX, RESOLUCION_MAX, RESOLUCION_MIN, type Cuadre } from '@/features/atm/api/atm.contract'
-import { useAbrirCuadre, useCerrarCuadre, useCodigosAtm, useCuadres, useIniciarRevision, useRegistrarArqueo, useTerminales } from '@/features/atm/hooks/useAtm'
+import {
+  ESTADOS_CUADRE,
+  ETIQUETA_ESTADO_CUADRE,
+  MOTIVO_REINGRESO_MAX,
+  OBSERVACIONES_MAX,
+  RESOLUCION_MAX,
+  RESOLUCION_MIN,
+  type Cuadre,
+} from '@/features/atm/api/atm.contract'
+import {
+  useAbrirCuadre,
+  useAlertaIntegridadCuadre,
+  useCerrarCuadre,
+  useCodigosAtm,
+  useCuadres,
+  useIniciarRevision,
+  useRegistrarArqueo,
+  useSolicitarReingreso,
+  useTerminales,
+} from '@/features/atm/hooks/useAtm'
 import { formatearMonto } from '@/features/atm/lib/acceso'
 
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
@@ -78,11 +96,46 @@ function ResolverDiferencia({ cuadre }: { cuadre: Cuadre }) {
   )
 }
 
+function SolicitarReingreso({ cuadre }: { cuadre: Cuadre }) {
+  const reingreso = useSolicitarReingreso()
+  const [abierto, setAbierto] = useState(false)
+  const cerrar = () => setAbierto(false)
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-3">
+      {reingreso.isSuccess ? (
+        <Aviso className="w-full">
+          Solicitud #{reingreso.data.idSolicitud} enviada: quedó pendiente de aprobación (doble control). El cuadre no se cierra hasta su aprobación.
+        </Aviso>
+      ) : (
+        <>
+          <Button type="button" onClick={() => setAbierto(true)}>Solicitar reingreso</Button>
+          <p className="text-xs text-muted-foreground">Crea una solicitud de aprobación (doble control); no cierra el cuadre directamente.</p>
+        </>
+      )}
+      {reingreso.isError && (
+        <Aviso tono="error" className="w-full">{mensajeErrorAtm(reingreso.error, 'solicitar el reingreso')}</Aviso>
+      )}
+      <DialogoConfirmacion
+        abierto={abierto}
+        onAbiertoChange={(a) => !a && cerrar()}
+        titulo="Solicitar reingreso del cuadre"
+        descripcion="Se enviará una solicitud de aprobación (doble control) para reingresar el cuadre. Esta acción no cierra el cuadre directamente."
+        textoConfirmar="Solicitar reingreso"
+        procesando={reingreso.isPending}
+        motivo={{ obligatorio: false, maximo: MOTIVO_REINGRESO_MAX }}
+        onConfirmar={(motivo) => reingreso.mutate({ id: cuadre.idCuadreATM, motivo }, { onSettled: cerrar })}
+      />
+    </div>
+  )
+}
+
 function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: boolean; codigo: string }) {
   const arqueo = useRegistrarArqueo()
   const [fisico, setFisico] = useState('')
   const [obs, setObs] = useState('')
   const pendiente = cuadre.estadoCuadre === 'PENDIENTE_ARQUEO'
+  const enAlerta = cuadre.estadoCuadre === 'ALERTA_INTEGRIDAD'
+  const alerta = useAlertaIntegridadCuadre(cuadre.idCuadreATM, enAlerta)
   return (
     <li className="rounded-2xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,6 +153,23 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
         <p className="mt-2 text-sm text-muted-foreground">Diferencia pendiente de resolver.</p>
       )}
       {puedeOperar && (cuadre.estadoCuadre === 'CON_DIFERENCIA' || cuadre.estadoCuadre === 'EN_REVISION') && <ResolverDiferencia cuadre={cuadre} />}
+      {enAlerta && (
+        <Aviso tono="error" className="mt-3">
+          <p className="font-semibold">Alerta de integridad: el saldo físico declarado no coincide con el saldo de las gavetas.</p>
+          {alerta.isPending ? (
+            <p>Cargando el detalle de la alerta…</p>
+          ) : alerta.isError ? (
+            <p>{mensajeErrorAtm(alerta.error, 'consultar la alerta de integridad')}</p>
+          ) : alerta.data ? (
+            <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
+              <div><dt className="text-xs opacity-80">Saldo de gavetas</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoGavetasArqueo)}</dd></div>
+              <div><dt className="text-xs opacity-80">Saldo físico declarado</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoFisicoDeclarado)}</dd></div>
+              <div><dt className="text-xs opacity-80">Diferencia de integridad</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.diferenciaIntegridad)}</dd></div>
+            </dl>
+          ) : null}
+        </Aviso>
+      )}
+      {puedeOperar && enAlerta && <SolicitarReingreso cuadre={cuadre} />}
       {cuadre.resolucionCierre && <p className="mt-2 text-sm">Resolución: {cuadre.resolucionCierre}</p>}
       {cuadre.observaciones && <p className="mt-2 text-sm">Observaciones: {cuadre.observaciones}</p>}
       {pendiente && puedeOperar && (
