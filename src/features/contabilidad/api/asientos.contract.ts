@@ -37,7 +37,8 @@ export const ASIENTOS_ENDPOINTS = {
  * - POST /contabilidad/asientos/{id}/anulacion  { motivo } → 200 ANULADO (sólo BORRADOR)
  * - POST /contabilidad/asientos/{id}/reverso    { motivo } → 202 (sólo CONTABILIZADO y manual; si no, 409 ASIENTO_DE_OPERACION)
  *
- * La fecha la pone el servidor (fecha contable vigente) y el tipo de asiento también (el manual).
+ * La fecha la pone el servidor (fecha contable vigente). E4-08: `tipo` MANUAL o APERTURA; el PUT reemplaza todo y, si no
+ * lo trae, el borrador vuelve a MANUAL: se envía siempre.
  * Funciones: contabilidad.asientos.registrar (crear, editar, enviar y anular) y contabilidad.asientos.reversar; CONTADOR, ADMIN y SUPERVISOR.
  */
 
@@ -60,6 +61,7 @@ export interface DocumentoSoporte {
 export interface AsientoManual {
   concepto: string
   idAgencia: string
+  tipo: 'MANUAL' | 'APERTURA'
   documentoSoporte?: DocumentoSoporte | null
   lineas: { idCuentaContable: number; tipoMovimiento: 'DEBITO' | 'CREDITO'; monto: number; glosa?: string }[]
 }

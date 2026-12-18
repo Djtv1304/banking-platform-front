@@ -18,7 +18,8 @@ const CLAVE_PLANTILLAS = ['contabilidad', 'plantillas'] as const
 const reintentar = (fallos: number, error: Error) =>
   fallos < 1 && !(error instanceof ApiError && error.status !== null && error.status < 500)
 
-export const useTiposAsiento = () => useQuery({ queryKey: CLAVE_TIPOS, queryFn: listarTiposAsiento, retry: reintentar })
+export const useTiposAsiento = (habilitado = true) =>
+  useQuery({ queryKey: CLAVE_TIPOS, queryFn: listarTiposAsiento, retry: reintentar, enabled: habilitado })
 
 export const useConceptos = () => useQuery({ queryKey: CLAVE_CONCEPTOS, queryFn: listarConceptos, retry: reintentar })
 
