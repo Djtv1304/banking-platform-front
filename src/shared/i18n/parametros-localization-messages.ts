@@ -9,4 +9,11 @@ export const parametrosLocalizationMessages = {
   "La respuesta del servicio de parámetros no es válida.": "The parameter service returned an invalid response.",
   "El servidor no confirmó el registro ni una solicitud de aprobación.": "The server did not confirm a saved value or an approval request.",
   "No se pudo confirmar la cancelación. Consulta el estado antes de volver a intentarlo.": "The cancellation could not be confirmed. Check the status before trying again.",
+  "Color institucional": "Institutional color",
+  "Personaliza el color principal del sistema para toda la institución.": "Customize the primary system color for the entire institution.",
+  "Guardar color": "Save color",
+  "Color institucional actualizado.": "Institutional color updated.",
+  "Predeterminado": "Default",
+  "Color personalizado": "Custom color",
+  "No se pudo actualizar el color institucional.": "Could not update the institutional color.",
 } as const

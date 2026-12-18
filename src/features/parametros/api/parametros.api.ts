@@ -1,6 +1,9 @@
 import type { z } from 'zod'
 import { ApiError, apiClient } from '@/shared/api'
-import { entradaSchema, listaSchema, parametroSchema, pendienteSchema, registradoSchema, type EntradaValor } from '@/features/parametros/api/parametros.contract'
+import { entradaColorTemaSchema, entradaSchema, listaSchema, parametroSchema, pendienteSchema, registradoSchema, temaInstitucionalSchema, type EntradaValor } from '@/features/parametros/api/parametros.contract'
+import { CLAVE_COLOR_TEMA } from '@/features/parametros/lib/tema-color'
+
+export const TEMA_INSTITUCIONAL_KEY = ['parametros', 'tema'] as const
 
 export interface FiltrosParametros { buscar?: string; modulo?: string; estado?: string; idAgencia?: string; page?: number }
 const base = '/api/v1/parametros'
@@ -51,4 +54,16 @@ export async function cancelarValor(clave: string, id: number, agencia: string |
   if (status === 204) return { tipo: 'cancelado' as const }
   if (status === 202) return { tipo: 'pendiente' as const, ...validar(pendienteSchema, data) }
   throw new ApiError('No se pudo confirmar la cancelación. Consulta el estado antes de volver a intentarlo.', status, 'respuesta_invalida')
+}
+
+export async function obtenerTemaInstitucional(signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(`${base}/tema`, { signal })
+  return validar(temaInstitucionalSchema, data)
+}
+
+export async function guardarColorTema(valor: string, vigenciaDesde: string) {
+  const body = entradaColorTemaSchema.parse({ valor, vigenciaDesde })
+  const { data, status } = await apiClient.post<unknown>(`${base}/${encodeURIComponent(CLAVE_COLOR_TEMA)}/valores`, body)
+  if (status === 201 || status === 200) return data
+  throw new ApiError('No se pudo actualizar el color institucional.', status, 'respuesta_invalida')
 }

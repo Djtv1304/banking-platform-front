@@ -1,23 +1,19 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router'
-import { Search, UserPlus, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { PendientesInicio } from '@/features/aprobaciones'
-import { CLIENTES_ROLES, permiteFuncion, formatRol, hasAnyRole, permiteSeccion, PERMISOS, useAuthStore, usePermisos, type Permiso } from '@/features/auth'
-import { cn } from '@/shared/lib'
-import { Badge } from '@/shared/ui'
+import { formatRol, obtenerAtajos, useAuthStore, usePermisos } from '@/features/auth'
+import { PersonalizarAtajosDialog } from '@/features/dashboard/components/PersonalizarAtajosDialog'
+import { filtrarAtajosDisponibles, resolverAtajosVisibles } from '@/features/dashboard/lib/atajos'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import type { Message } from '@/shared/i18n/catalog'
-
-const QUICK_ACTIONS: { label: Message; Icon: LucideIcon; to: string; funcion?: string; roles?: readonly string[]; permiso?: Permiso }[] = [
-  { label: 'Registrar cliente', Icon: UserPlus, to: '/registrar-cliente', funcion: 'clientes.registrar', permiso: PERMISOS.clientesEditar },
-  { label: 'Buscar cliente', Icon: Search, to: '/clientes-busqueda', funcion: 'clientes.consultar', roles: CLIENTES_ROLES.consultar },
-  { label: 'Apertura de cuenta', Icon: WalletCards, to: '/cuentas/abrir', funcion: 'cuentas.abrir', permiso: PERMISOS.cuentasAbrir },
-]
+import { cn } from '@/shared/lib'
+import { Badge, Button } from '@/shared/ui'
 
 const cardClassName = 'rounded-2xl border border-border bg-card'
 const actionClassName =
   'flex flex-col items-start gap-3 rounded-xl border border-border bg-panel p-4 text-left text-sm font-semibold text-heading transition-colors hover:border-primary/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
-
 
 export function StaffHome() {
   const language = useLanguage()
@@ -26,15 +22,21 @@ export function StaffHome() {
   const today = new Intl.DateTimeFormat(language === 'en' ? 'en-US' : 'es-EC', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
   const user = useAuthStore((state) => state.user)
   const permisos = usePermisos()
+  const [personalizando, setPersonalizando] = useState(false)
+
+  const atajosQuery = useQuery({
+    queryKey: ['auth', 'atajos', user?.idUsuario],
+    queryFn: ({ signal }) => obtenerAtajos(signal),
+    enabled: Boolean(user),
+    retry: false,
+  })
+
   if (!user) return null
 
   const firstName = user.nombre.split(' ')[0] || user.email
-  const acciones = QUICK_ACTIONS.filter(
-    (action) => action.funcion && user.autorizacion?.activa
-      ? permiteFuncion(user.autorizacion, action.funcion, false)
-      : (!action.roles || hasAnyRole(user.roles, action.roles)) && (!action.permiso || permisos.includes(action.permiso))
-        && permiteSeccion(action.to, user.accesosSecciones),
-  )
+  const accionesDisponibles = filtrarAtajosDisponibles(user, permisos)
+  const acciones = resolverAtajosVisibles(accionesDisponibles, atajosQuery.data)
+  const clavesIniciales = (atajosQuery.data?.length ? atajosQuery.data : acciones.map((accion) => accion.clave))
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
@@ -54,12 +56,18 @@ export function StaffHome() {
         </div>
       </section>
 
-      {acciones.length > 0 && (
+      {accionesDisponibles.length > 0 && (
         <section aria-labelledby="accesos-rapidos" className={cn(cardClassName, 'p-6')}>
-          <h2 id="accesos-rapidos" className="font-semibold text-heading">{t('Accesos rápidos')}</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="accesos-rapidos" className="font-semibold text-heading">{t('Accesos rápidos')}</h2>
+            <Button type="button" variant="outline" size="sm" onClick={() => setPersonalizando(true)}>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              {t('Personalizar accesos')}
+            </Button>
+          </div>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            {acciones.map(({ label, Icon, to }) => (
-              <Link key={label} to={to} className={actionClassName}>
+            {acciones.map(({ clave, label, Icon, to }) => (
+              <Link key={clave} to={to} className={actionClassName}>
                 <span className="flex size-9 items-center justify-center rounded-lg bg-primary/15 text-link">
                   <Icon className="size-[18px]" />
                 </span>
@@ -68,6 +76,15 @@ export function StaffHome() {
             ))}
           </div>
         </section>
+      )}
+
+      {personalizando && (
+        <PersonalizarAtajosDialog
+          idUsuario={user.idUsuario}
+          disponibles={accionesDisponibles}
+          clavesIniciales={clavesIniciales}
+          alCerrar={() => setPersonalizando(false)}
+        />
       )}
 
       <PendientesInicio />

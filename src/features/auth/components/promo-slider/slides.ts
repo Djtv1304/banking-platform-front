@@ -87,9 +87,9 @@ export const SLIDES: Slide[] = [
     ],
     Illustration: SecurityCodeIllustration,
     theme: {
-      ...LIGHT_SLIDE,
-      panel: 'bg-brand-amber [--dots-color:rgb(15_23_42/0.08)]',
-      feature: 'bg-white/20',
+      ...DARK_SLIDE,
+      panel: 'bg-brand-amber [--dots-color:rgb(255_255_255/0.07)]',
+      feature: 'bg-white/15',
     },
   },
   {
