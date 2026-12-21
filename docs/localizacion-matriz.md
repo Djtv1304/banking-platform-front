@@ -41,11 +41,11 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/organizacion/directorios` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Directorios](localizacion-directorios.md): agencias/usuarios, filtros aplicados y borrador, orden/página, restauración y CSV; Chrome ES→EN→ES |
 | `/organizacion/historial-parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/organizacion/historial-parametros/:clave` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
-| `/productos` | PENDIENTE | `src/app/router/router.tsx` |
-| `/productos/:idProducto` | PENDIENTE | `src/app/router/router.tsx` |
-| `/productos/subproductos/:idSubProducto/ficha` | PENDIENTE | `src/app/router/router.tsx` |
-| `/productos/subproductos/:idSubProducto/condiciones` | PENDIENTE | `src/app/router/router.tsx` |
-| `/productos/subproductos/:idSubProducto/numeracion` | PENDIENTE | `src/app/router/router.tsx` |
+| `/productos` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Búsqueda, filtro, catálogo de tipos, borrador y validación. [Evidencia](localizacion-productos.md) |
+| `/productos/:idProducto` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Alta de modelo de aportaciones y parámetros del borrador. [Evidencia](localizacion-productos.md) |
+| `/productos/subproductos/:idSubProducto/ficha` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Elegibilidad, ficha y nombre propio. [Evidencia](localizacion-productos.md) |
+| `/productos/subproductos/:idSubProducto/condiciones` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Programación, configuración y acceso de solo lectura. [Evidencia](localizacion-productos.md) |
+| `/productos/subproductos/:idSubProducto/numeracion` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Prefijo y ejemplo simulado. [Evidencia](localizacion-productos.md) |
 | `/catalogos` | PENDIENTE | `src/app/router/router.tsx` |
 | `/contabilidad` | PENDIENTE | `src/app/router/router.tsx` |
 | `/contabilidad/importar-catalogo` | PENDIENTE | `src/app/router/router.tsx` |
@@ -110,14 +110,14 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/organizacion/components/AgenciaFormDialog.tsx` | CERRADO funcional local (simulado) | [Agencias: pruebas focalizadas](localizacion-agencias.md); estado y borradores conservados |
 | `src/features/organizacion/components/BovedasAgenciaDialog.tsx` | CERRADO funcional local (simulado) | [Agencias: pruebas focalizadas](localizacion-agencias.md); estado y borradores conservados |
 | `src/features/organizacion/components/CambiarEstadoAgenciaDialog.tsx` | CERRADO funcional local (simulado) | [Agencias: pruebas focalizadas](localizacion-agencias.md); estado y borradores conservados |
-| `src/features/organizacion/components/CatalogosGrupo.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/organizacion/components/CatalogosGrupo.tsx` | IMPLEMENTADO LOCAL | Catálogos incorporados. [Evidencia](localizacion-productos.md) |
 | `src/features/organizacion/components/EntidadForm.tsx` | CERRADO funcional local (simulado) | Formulario inline, validación, aviso de guardado y diálogo de descarte; ver informe Entidad |
-| `src/features/organizacion/components/HistorialSolicitudesProducto.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/organizacion/components/ParametrosSubProductoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/organizacion/components/ProductoFormDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/organizacion/components/SubProductoFormDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/organizacion/pages/ProductosPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/organizacion/pages/ProgramacionSubProductoPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/organizacion/components/HistorialSolicitudesProducto.tsx` | IMPLEMENTADO LOCAL | Filtros, estados y detalle del cambio. [Evidencia](localizacion-productos.md) |
+| `src/features/organizacion/components/ParametrosSubProductoDialog.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Apertura de parámetros del borrador. [Evidencia](localizacion-productos.md) |
+| `src/features/organizacion/components/ProductoFormDialog.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Alta conserva borrador y error de código. [Evidencia](localizacion-productos.md) |
+| `src/features/organizacion/components/SubProductoFormDialog.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Código APO001-STD y borrador. [Evidencia](localizacion-productos.md) |
+| `src/features/organizacion/pages/ProductosPage.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Consulta, filtros y diálogo de tipos. [Evidencia](localizacion-productos.md) |
+| `src/features/organizacion/pages/ProgramacionSubProductoPage.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Enlace, diálogo, edición simulada y modo lectura. [Evidencia](localizacion-productos.md) |
 | `src/features/parametros/pages/ParametroDetallePage.tsx` | CERRADO funcional local (simulado) | Programación, validación exacta ES/EN, selección múltiple, cancelación e historial; ver informe Parámetros |
 | `src/features/seguridad/pages/FuncionesRolPage.tsx` | CERRADO funcional local (simulado) | Véase cierre de Seguridad; permisos conservados, sin escrituras de negocio |
 | `src/features/tarjetas/components/CambiarEstadoTarjetaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -164,7 +164,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/cuenta/pages/CuposCuentaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/cuenta/pages/DetalleCuentaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/organizacion/pages/AgenciasPage.tsx` | CERRADO funcional local (simulado) | Listado, filtros y valores propios conservados; ver informe Agencias |
-| `src/features/organizacion/pages/DetalleProductoPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/organizacion/pages/DetalleProductoPage.tsx` | VERIFICADO HISTÓRICO (simulado), adaptación pendiente de reejecución | Chrome ES/EN/ES. Acceso a parámetros, alta de modelo y ficha. [Evidencia](localizacion-productos.md) |
 | `src/features/organizacion/pages/DirectoriosAuditoriaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/tarjetas/components/AccionesTarjeta.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/transacciones/pages/TransaccionesPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -300,3 +300,7 @@ Evidencia y comando focalizado: [guía de correos](localizacion-clientes-correos
 | Integración | Reutiliza catálogo y pruebas; un título faltante añadido | 83 pruebas distintas y cinco casos Chrome aprobados; lint/UTF-8/diff; revisión de Terra; 167 archivos protegidos intactos | Últimos tipos globales: mismos 12 errores previos al módulo; sin build global ni publicación |
 
 [Guía y evidencia de Historial](localizacion-clientes-historial.md). [Preparación local del PR acumulado](localizacion-pr-acumulado.md): no equivale a PR publicado ni autorización para omitir checks de merge.
+
+### Corrección local del selector de idioma
+
+El selector se retiró de todos los diálogos por instrucción de Andrés; solo permanece en encabezado y acceso inicial. Los recorridos históricos que cambiaban idioma con ese control dentro de un modal requieren adaptación antes de acreditarlos como actuales. Ver [investigación, límites y prueba focal](selector-idioma.md). Se conservan las traducciones y los avances de Productos; no hay publicación ni merge de este cambio.

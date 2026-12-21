@@ -19,12 +19,17 @@ export function centavos(valor: string): bigint | null {
   const [entero, decimal = ''] = valor.split('.')
   return BigInt(entero) * 100n + BigInt(decimal.padEnd(2, '0'))
 }
-export function validarGrilla(filas: EntradaCupoVigencia[]): string | null {
+type MensajeGrilla = "{canal}: ingrese importes positivos de hasta dos decimales." | "{canal}: el maximo por transaccion no puede superar el diario ni este el mensual." | "{canal}: ingrese de 1 a 10000 transacciones por dia."
+
+export function validarGrilla(
+  filas: EntradaCupoVigencia[],
+  mostrar: (mensaje: MensajeGrilla, canal: string) => string = (mensaje, canal) => mensaje.replace('{canal}', () => canal),
+): string | null {
   for (const f of filas.filter(f => f.habilitado)) {
     const diario = centavos(f.cupoDiarioMaximo), mensual = centavos(f.cupoMensualMaximo), transaccion = centavos(f.montoMaxTransaccion)
-    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return `${f.nombreCanal}: ingrese importes positivos de hasta dos decimales.`
-    if (transaccion > diario || diario > mensual) return `${f.nombreCanal}: el maximo por transaccion no puede superar el diario ni este el mensual.`
-    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return `${f.nombreCanal}: ingrese de 1 a 10000 transacciones por dia.`
+    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return mostrar("{canal}: ingrese importes positivos de hasta dos decimales.", f.nombreCanal)
+    if (transaccion > diario || diario > mensual) return mostrar("{canal}: el maximo por transaccion no puede superar el diario ni este el mensual.", f.nombreCanal)
+    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return mostrar("{canal}: ingrese de 1 a 10000 transacciones por dia.", f.nombreCanal)
   }
   return null
 }

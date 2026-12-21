@@ -90,7 +90,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
 
   return (
     <Dialog open={modo !== null} onOpenChange={(abierto) => !abierto && !guardando && cerrar()}>
-      <DialogContent showLanguageMenu showCloseButton={!guardando} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
+      <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
             {modo?.tipo === 'editar' ? t('Editar agencia {codigo}', { codigo: modo.agencia.codigo }) : t('Nueva agencia')}

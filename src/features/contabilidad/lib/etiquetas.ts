@@ -133,15 +133,15 @@ const origenCuenta: Readonly<Record<string, string>> = {
   COMISION: 'Cuenta de comisión',
 }
 
-export function etiquetaContable(codigo?: string | null, descripcion?: string | null): string {
+export function etiquetaContable(codigo?: string | null, descripcion?: string | null, traducir: (etiqueta: string) => string = etiqueta => etiqueta): string {
   const valor = codigo?.trim() ?? ''
   const clave = valor.toLocaleUpperCase('es')
   const nombre = descripcion?.trim()
   if (nombre && (/\s/.test(nombre) || nombre.toLocaleUpperCase('es') !== clave) && !/^[A-Z0-9]+(?:[_-][A-Z0-9]+)+$/.test(nombre)) return nombre
-  if (Object.hasOwn(etiquetas, clave)) return etiquetas[clave]
+  if (Object.hasOwn(etiquetas, clave)) return traducir(etiquetas[clave])
   const legible = valor.replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2')
     .replace(/[_-]+/g, ' ').trim().toLocaleLowerCase('es')
-  return legible ? legible.charAt(0).toLocaleUpperCase('es') + legible.slice(1) : 'Sin identificar'
+  return legible ? legible.charAt(0).toLocaleUpperCase('es') + legible.slice(1) : traducir('Sin identificar')
 }
 
 export function etiquetaOrigenCuenta(codigo: string) {

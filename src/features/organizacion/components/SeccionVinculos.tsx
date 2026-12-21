@@ -1,3 +1,6 @@
+import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
+import { useTranslate } from '@/shared/i18n/use-translate'
+import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
@@ -12,14 +15,14 @@ import {
 } from '@/features/catalogos'
 import type { DestinoVinculos, ProductoAdmin, Vinculos, VinculosVista } from '@/features/organizacion/api/productos.contract'
 import { useGuardarVinculos, useVinculos } from '@/features/organizacion/hooks/useProductosAdmin'
-import { dinero, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
-import { alternar, comisionesPermitidas, detalleComision, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
+import { dinero, fechaProducto, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
+import { alternar, comisionesPermitidas, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
 
 interface SeccionVinculosProps {
   producto: ProductoAdmin
   destino: DestinoVinculos
   soloLectura: boolean
-  onGuardado: (mensaje: string) => void
+  onGuardado: (aviso: AvisoProducto) => void
 }
 
 /**
@@ -28,22 +31,23 @@ interface SeccionVinculosProps {
  * pueden exonerar solo para ese subproducto.
  */
 export function SeccionVinculos(props: SeccionVinculosProps) {
+  const t = useTranslate()
   const vinculos = useVinculos(props.destino)
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border p-4">
       <div>
-        <h3 className="text-base font-semibold text-heading">Tasas, comisiones y seguros</h3>
+        <h3 className="text-base font-semibold text-heading">{t("Tasas, comisiones y seguros")}</h3>
         <p className="text-sm text-muted-foreground">
           {props.destino.tipo === 'producto'
-            ? 'Lo que marques aquí aplica a todos los subproductos.'
-            : 'Personaliza este subproducto. Lo marcado en el producto ya aplica.'}{' '}
-          Se crean en Productos y Catálogos › Catálogos.
+            ? t("Lo que marques aquí aplica a todos los subproductos.")
+            : t("Personaliza este subproducto. Lo marcado en el producto ya aplica.")}{' '}
+          {t("Se crean en Productos y Catálogos › Catálogos.")}
         </p>
       </div>
       {vinculos.isError ? (
         <Aviso tono="error">{mensajeErrorProducto(toApiError(vinculos.error))}</Aviso>
       ) : vinculos.isPending ? (
-        <Cargando texto="Cargando vínculos…" />
+        <Cargando texto={t("Cargando vínculos…")} />
       ) : (
         <Formulario key={`${props.destino.tipo}-${props.destino.id}`} {...props} inicial={vinculos.data} />
       )}
@@ -91,9 +95,15 @@ function Fila({
   )
 }
 
-const DelProducto = () => <span className="ml-2 text-xs font-normal text-muted-foreground">(del producto)</span>
+function DelProducto() {
+  const t = useTranslate()
+  return <span className="ml-2 text-xs font-normal text-muted-foreground">{t('(del producto)')}</span>
+}
 
 function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: SeccionVinculosProps & { inicial: VinculosVista }) {
+  const t = useTranslate()
+  const tConocido = useTranslateKnown()
+  const language = useLanguage()
   const tasas = useTasasInteres()
   const comisiones = useComisiones()
   const seguros = useSeguros()
@@ -107,8 +117,12 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
   const segurosDelProducto = segurosPermitidos(producto, seguros.data)
 
   const fallos = [tasas, comisiones, seguros, ...(esCredito ? [sistemas] : [])].filter(q => q.isError)
-  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">No se cargaron todos los catalogos. {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>Reintentar catalogos</Button></div>
-  if (tasas.isPending || comisiones.isPending || seguros.isPending || (esCredito && sistemas.isPending)) return <Cargando texto="Cargando catálogos…" />
+  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">{t("No se cargaron todos los catalogos.")} {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>{t("Reintentar catalogos")}</Button></div>
+  if (tasas.isPending || comisiones.isPending || seguros.isPending || (esCredito && sistemas.isPending)) return <Cargando texto={t('Cargando catálogos…')} />
+
+  const traducirRango = (min: Parameters<typeof dinero>[0], max: Parameters<typeof dinero>[0], meses?: number | null) =>
+    t('{min} a {max}', { min: dinero(min, language), max: dinero(max, language) }) + (meses ? t(' · hasta {meses} meses', { meses }) : '')
+  const desde = (fecha: string, vigente: boolean) => t(' · desde {fecha}', { fecha: fechaProducto(language, fecha) }) + (vigente ? '' : t(' (no vigente hoy)'))
 
   const enviar = () => {
     if (soloLectura || guardar.isPending) return
@@ -116,18 +130,18 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
       onSuccess: () =>
         onGuardado(
           destino.tipo === 'producto'
-            ? `Guardamos los vínculos de ${producto.codigoProducto}: aplican a todos sus subproductos.`
-            : 'Guardamos los vínculos del subproducto.',
+            ? { mensaje: 'Guardamos los vínculos de {codigo}: aplican a todos sus subproductos.', valores: { codigo: producto.codigoProducto } }
+            : { mensaje: 'Guardamos los vínculos del subproducto.' },
         ),
     })
   }
 
   return (
     <fieldset disabled={guardar.isPending} className="flex min-w-0 flex-col gap-5">
-      <Grupo titulo="Tasas de interés" vacio={permitidas.length === 0 ? 'No hay tasas activas para este tipo de producto.' : null}>
+      <Grupo titulo={t('Tasas de interés')} vacio={permitidas.length === 0 ? t("No hay tasas activas para este tipo de producto.") : null}>
         {permitidas.map((t) => {
           const delProducto = heredado?.tasasInteres.includes(t.idTasaInteres) ?? false
-          const rango = `${dinero(t.montoMinimo)} a ${dinero(t.montoMaximo)}${t.plazoMaximoMeses ? ` · hasta ${t.plazoMaximoMeses} meses` : ''}`
+          const rango = traducirRango(t.montoMinimo, t.montoMaximo, t.plazoMaximoMeses)
           return (
             <Fila
               key={t.idTasaInteres}
@@ -137,24 +151,24 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
               onCambio={(m) => setV((x) => ({ ...x, tasasInteres: alternar(x.tasasInteres, t.idTasaInteres, m) }))}
               titulo={
                 <>
-                  {porcentaje(t.tasaNominalAnual)} · {t.nombreTipoCredito ?? ETIQUETA_TIPO_TASA[t.tipoTasa]}
+                  {porcentaje(t.tasaNominalAnual, language)} · {t.nombreTipoCredito ?? tConocido(ETIQUETA_TIPO_TASA[t.tipoTasa])}
                   {delProducto && <DelProducto />}
                 </>
               }
-              detalle={`${rango} · desde ${t.vigenciaDesde}${t.vigente ? '' : ' (no vigente hoy)'}`}
+              detalle={`${rango}${desde(t.vigenciaDesde, t.vigente)}`}
             />
           )
         })}
       </Grupo>
 
       <Grupo
-        titulo={esCredito ? 'Recargos' : 'Comisiones y recargos'}
-        vacio={comisionesDelProducto.length === 0 ? (esCredito ? 'No hay recargos activos para este producto.' : 'No hay comisiones activas para este producto.') : null}
+        titulo={esCredito ? t("Recargos") : t("Comisiones y recargos")}
+        vacio={comisionesDelProducto.length === 0 ? (esCredito ? t("No hay recargos activos para este producto.") : t("No hay comisiones activas para este producto.")) : null}
       >
         {comisionesDelProducto.map((c) => {
           const delProducto = heredado?.comisiones.some((x) => x.idComision === c.idComision) ?? false
           const propia = v.comisiones.find((x) => x.idComision === c.idComision)
-          const valor = c.tipoCalculo === 'Porcentaje' ? `${c.valor} %` : dinero(c.valor)
+          const valor = c.tipoCalculo === 'Porcentaje' ? `${c.valor} %` : dinero(c.valor, language)
           return (
             <Fila
               key={c.idComision}
@@ -168,7 +182,12 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
                   {delProducto && <DelProducto />}
                 </>
               }
-              detalle={detalleComision(c)}
+              detalle={[
+                c.descripcion,
+                c.nombreCanal,
+                c.categoria && t('Categoría {categoria}', { categoria: c.categoria }),
+                c.grupo ? t('Grupo {grupo}', { grupo: c.grupo }) : t('Todos los grupos de producto'),
+              ].filter(Boolean).join(' · ')}
               extra={
                 delProducto && (
                   <div className="ml-7 flex items-center gap-2">
@@ -179,7 +198,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
                       onCheckedChange={(e) => setV((x) => marcarComision(x, c.idComision, e === true, true))}
                     />
                     <Label htmlFor={`vin-exo-${c.idComision}`} className="text-xs text-heading">
-                      Exonerar en este subproducto
+                      {t("Exonerar en este subproducto")}
                     </Label>
                   </div>
                 )
@@ -189,11 +208,11 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         })}
       </Grupo>
 
-      <Grupo titulo="Seguros" vacio={segurosDelProducto.length === 0 ? 'No hay seguros activos para este producto.' : null}>
+      <Grupo titulo="Seguros" vacio={segurosDelProducto.length === 0 ? t("No hay seguros activos para este producto.") : null}>
         {segurosDelProducto.map((s) => {
           const delProducto = heredado?.seguros.find((x) => x.idSeguro === s.idSeguro)
           const propio = v.seguros.find((x) => x.idSeguro === s.idSeguro)
-          const valor = s.tipoCalculo === 'Porcentaje' ? `${s.valor} %` : dinero(s.valor)
+          const valor = s.tipoCalculo === 'Porcentaje' ? `${s.valor} %` : dinero(s.valor, language)
           return (
             <Fila
               key={s.idSeguro}
@@ -207,7 +226,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
                   {delProducto && <DelProducto />}
                 </>
               }
-              detalle={`${s.aseguradora ?? 'Sin aseguradora'}${(delProducto ?? propio)?.esObligatorio ? ' · obligatorio' : ''}`}
+              detalle={`${s.aseguradora ?? t("Sin aseguradora")}${(delProducto ?? propio)?.esObligatorio ? t(" · obligatorio") : ''}`}
               extra={
                 propio && (
                   <div className="ml-7 flex items-center gap-2">
@@ -218,7 +237,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
                       onCheckedChange={(o) => setV((x) => marcarSeguro(x, s.idSeguro, true, o === true))}
                     />
                     <Label htmlFor={`vin-obl-${s.idSeguro}`} className="text-xs text-heading">
-                      Obligatorio
+                      {t("Obligatorio")}
                     </Label>
                   </div>
                 )
@@ -229,7 +248,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
       </Grupo>
 
       {esCredito && (
-        <Grupo titulo="Tablas de amortización" vacio={sistemas.data.length === 0 ? 'No hay sistemas activos.' : null}>
+        <Grupo titulo="Tablas de amortización" vacio={sistemas.data.length === 0 ? t("No hay sistemas activos.") : null}>
           {sistemas.data.map((s) => {
             const delProducto = heredado?.sistemasAmortizacion.includes(s.codigo) ?? false
             return (
@@ -257,7 +276,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         <div className="flex justify-end">
           <Button type="button" onClick={enviar} disabled={guardar.isPending} className="rounded-lg px-4 font-semibold">
             {guardar.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-            Guardar vínculos
+            {t("Guardar vínculos")}
           </Button>
         </div>
       )}

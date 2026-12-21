@@ -60,7 +60,7 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
   const futura = fecha > fechaHoy
   const valida = z.iso.date().safeParse(fecha).success && !futura
   return (
-    <DialogoFicha showLanguageMenu titulo={vigente ? t('Cambiar tutor') : t('Registrar tutor')} descripcion={titular}
+    <DialogoFicha titulo={vigente ? t('Cambiar tutor') : t('Registrar tutor')} descripcion={titular}
       disparador={disparador} cerrar={cancelar} ocupado={mutacion.isPending}>
       <form onSubmit={e => {
         e.preventDefault()

@@ -21,7 +21,7 @@ export function ComisionDialog({ id, puedeEditar, onCerrar }: { id: number; pued
   const comision = lista.data?.find(c => c.idComision === id)
 
   return <Dialog open onOpenChange={abierto => { if (!abierto) onCerrar() }}>
-    <DialogContent showLanguageMenu className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
+    <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{comision?.codigoComision ?? t('Comisión')}</DialogTitle>
         <DialogDescription>{comision?.descripcion ?? t('Consulta de comisiones y recargos')}</DialogDescription>

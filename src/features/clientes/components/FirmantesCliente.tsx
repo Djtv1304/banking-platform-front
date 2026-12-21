@@ -69,7 +69,7 @@ function Formulario({ id, edicion, disparador, cerrar, guardado }: {
     }, onSuccess: guardado, retry: false,
   })
   const listo = (!alta || (persona && alcance.trim())) && respaldo.trim() && z.iso.date().safeParse(fecha).success
-  return <DialogoFicha showLanguageMenu titulo={alta ? t('Agregar firmante') : t('Finalizar vínculo de {name}', { name: edicion.nombre })}
+  return <DialogoFicha titulo={alta ? t('Agregar firmante') : t('Finalizar vínculo de {name}', { name: edicion.nombre })}
     descripcion={alta ? t('Selecciona a la persona e indica qué puede firmar.') : edicion.alcance ?? t('Alcance sin registrar')}
     disparador={disparador} cerrar={cerrar} ocupado={mutacion.isPending}>
     <form onSubmit={e => { e.preventDefault(); if (listo && !mutacion.isPending) mutacion.mutate() }}>

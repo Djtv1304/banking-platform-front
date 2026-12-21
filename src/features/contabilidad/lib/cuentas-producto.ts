@@ -98,11 +98,11 @@ export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
 }
 
 /** «Cartera refinanciada vencida · De 31 a 90 días» */
-export function descripcionClase(k: ClaseCuenta) {
-  const partes = [etiquetaContable(k.codigoRol, k.nombreRol)]
+export function descripcionClase(k: ClaseCuenta, traducir: (etiqueta: string) => string = etiqueta => etiqueta) {
+  const partes = [etiquetaContable(k.codigoRol, k.nombreRol, traducir)]
   const condicion = k.condicion ? CONDICIONES[k.condicion] : ''
-  if (condicion) partes.push(condicion)
-  if (k.situacion) partes.push(SITUACIONES[k.situacion] ?? etiquetaContable(k.situacion).toLowerCase())
+  if (condicion) partes.push(traducir(condicion))
+  if (k.situacion) partes.push(SITUACIONES[k.situacion] ? traducir(SITUACIONES[k.situacion]) : etiquetaContable(k.situacion, undefined, traducir).toLowerCase())
   const texto = partes.join(' ')
   return k.tramo !== null && k.nombreCuentaBase ? `${texto} · ${k.nombreCuentaBase}` : texto
 }

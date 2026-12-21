@@ -145,7 +145,6 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
   return (
     <Dialog open={destino !== null} onOpenChange={(abierto) => !abierto && cerrar()}>
       <DialogContent
-        showLanguageMenu
         showCloseButton={!pendiente}
         onInteractOutside={(event) => {
           if (pendiente || bloqueando) event.preventDefault()

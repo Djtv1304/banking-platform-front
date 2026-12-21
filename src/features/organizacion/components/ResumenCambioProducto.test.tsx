@@ -3,11 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { detalleSchema } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { ResumenCambioProducto } from '@/features/organizacion/components/ResumenCambioProducto'
+import type { Language } from '@/shared/i18n/language-store'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
 
-function render(propuesta: Record<string, unknown>, registros: unknown[] = []) {
+function render(propuesta: Record<string, unknown>, registros: unknown[] = [], language: Language = 'es') {
   const solicitud = detalleSchema.parse({ idSolicitud: 1, codigoTransaccion: 'PRD-CONDICION', tipoObjetivo: 'SubProducto', idObjetivo: '1', idAgencia: null, estado: 'Pendiente', fechaSolicitud: '2026-11-18T12:00:00Z', solicitante: { sujeto: 'user_fixture', nombre: 'Persona QA', idInterno: 1 }, resolutor: null, fechaResolucion: null, comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: true, antes: { registros }, despues: { subproducto: { nombre: 'Ahorro Familiar', producto: 'Cuentas' }, propuesta }, eventos: [] })
-  return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><ResumenCambioProducto solicitud={solicitud} /></QueryClientProvider>)
+  return renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><TranslationScope.Provider value={language}><ResumenCambioProducto solicitud={solicitud} /></TranslationScope.Provider></QueryClientProvider>)
 }
 describe('solicitudes legibles para el usuario', () => {
   it('explica donde y que cambia sin mostrar el plan interno', () => {
@@ -15,15 +17,20 @@ describe('solicitudes legibles para el usuario', () => {
     expect(html).toContain('Cambiar las condiciones del modelo')
     expect(html).toContain('Ahorro Familiar')
     expect(html).toContain('Monto minimo de apertura (USD)')
-    expect(html).toContain('El cambio aun no se aplica')
+    expect(html).toContain('El cambio aún no se aplica')
     expect(html).not.toContain('_previos')
     expect(html).not.toContain('secretoInterno')
   })
   it('explica cancelar una programacion futura conservando el anterior', () => {
     const html = render({ clase: 'cupos', accion: 'cancelar', inicio: '2026-12-01', _restaurar: [{ id: 1 }] })
-    expect(html).toContain('Cancelar una programacion futura')
-    expect(html).toContain('Se conservaran')
+    expect(html).toContain('Cancelar una programación futura')
+    expect(html).toContain('Se conservarán')
     expect(html).not.toContain('_restaurar')
+  })
+  it('localiza el resumen en inglés y conserva los nombres guardados', () => {
+    const html = render({ clase: 'condiciones', accion: 'programar', datos: { vigenciaDesde: '2026-12-01' } }, [], 'en')
+    expect(html).toContain('Change model terms')
+    expect(html).toContain('Ahorro Familiar')
   })
   it('describe restricciones con nombres comerciales y valores', () => {
     const html = render({ clase: 'restricciones', accion: 'programar', datos: { tipoRestriccion: 'MAXIMO_CUENTAS_CLIENTE', cantidad: 2, descripcion: 'Dos cuentas por cliente', vigenciaDesde: '2026-12-01' } })

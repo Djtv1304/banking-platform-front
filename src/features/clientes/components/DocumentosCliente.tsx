@@ -155,7 +155,6 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
       {editar && seleccion && (
         <Dialog open onOpenChange={abierto => { if (!abierto && !guardar.isPending) setSeleccion(undefined) }}>
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-5 md:max-w-2xl sm:p-6"
-            showLanguageMenu
             showCloseButton={!guardar.isPending}
             onInteractOutside={evento => evento.preventDefault()}
             onCloseAutoFocus={evento => {

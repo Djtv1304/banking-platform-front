@@ -158,7 +158,7 @@ export function FuncionesRolPage() {
       </section>
 
       <Dialog open={confirmacion !== null} onOpenChange={(open) => { if (!open && !editor.ocupado) setConfirmacion(null) }}>
-        <DialogContent showLanguageMenu className="sm:max-w-xl">
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader><DialogTitle>{confirmacion === 'guardar' ? t("Confirmar cambios de acceso") : confirmacion === 'restablecer' ? t("Valores iniciales de {rol}", { rol: rolVisible(seleccionado) }) : t("Descartar el borrador")}</DialogTitle>
             <DialogDescription>{confirmacion === 'guardar' ? t("Estos son los cambios que se guardarán. Revisa el rol y la función antes de confirmar.") : confirmacion === 'restablecer' ? t("Solo se prepararán los valores iniciales de este rol. No se guardarán automáticamente ni se cambiarán otros roles.") : t("Se perderán los cambios locales y el motivo. La configuración guardada permanecerá igual.")}</DialogDescription></DialogHeader>
           {confirmacion === 'guardar' && <><ul className="max-h-64 space-y-2 overflow-y-auto">{editor.cambios.map((c) => <li key={claveFuncion(c.funcion, c.rol)} className="rounded-lg border border-border p-3 text-sm"><strong>{rolVisible(c.rol)}</strong> · {nombreVisible(c.funcion)}<span className="mt-1 block text-muted-foreground">{valorTexto(c.permitido)}</span></li>)}</ul><p className="text-sm"><strong>{t("Motivo:")}</strong> {editor.motivo}</p></>}

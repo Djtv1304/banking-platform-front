@@ -1,3 +1,18 @@
+import type { Message, MessageValues } from '@/shared/i18n/catalog'
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
+import { formatCurrency } from '@/shared/i18n/formats'
+
+export interface AvisoProducto {
+  mensaje: Message
+  valores?: MessageValues
+}
+
+export function fechaProducto(language: Language, fecha: string) {
+  if (language === 'es' || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fecha
+  const date = new Date(fecha + 'T00:00:00Z')
+  return Number.isNaN(date.getTime()) ? fecha : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeZone: 'UTC' }).format(date)
+}
+
 import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
@@ -249,6 +264,8 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
+export const esErrorProductoPropio = (error: ApiError) => error.status === 403 || Object.hasOwn(MENSAJES, error.code)
+
 export function mensajeErrorProducto(error: ApiError) {
   if (error.status === 403) return 'No tienes permiso para esta operaci\u00f3n.'
   return MENSAJES[error.code] ?? error.message
@@ -348,8 +365,8 @@ export const TASAS_POR_NATURALEZA: Record<TipoProductoAdmin, readonly TipoTasa[]
   Inversion: ['INVERSION'],
 }
 
-export const porcentaje = (fraccion: number) =>
-  `${(fraccion * 100).toLocaleString('es-EC', { maximumFractionDigits: 2 })} %`
+export const porcentaje = (fraccion: number, language: Language = 'es') =>
+  `${(fraccion * 100).toLocaleString(LOCALES[language], { maximumFractionDigits: 2 })} %`
 
-export const dinero = (valor: number | null | undefined) =>
-  valor == null ? 'sin límite' : valor.toLocaleString('es-EC', { style: 'currency', currency: 'USD' })
+export const dinero = (valor: number | null | undefined, language: Language = 'es') =>
+  valor == null ? (language === 'es' ? 'sin límite' : 'no limit') : formatCurrency(language, valor, 'USD')

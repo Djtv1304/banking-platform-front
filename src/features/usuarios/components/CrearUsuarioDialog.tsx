@@ -107,7 +107,6 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
   return (
     <Dialog open={open} onOpenChange={(abierto) => (abierto ? onOpenChange(true) : cerrar())}>
       <DialogContent
-        showLanguageMenu
         showCloseButton={!pendiente}
         // Un clic fuera no debe borrar lo escrito: se cierra con «Cancelar», la X o Escape
         onInteractOutside={(event) => {

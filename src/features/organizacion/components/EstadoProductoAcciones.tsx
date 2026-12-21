@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { apiClient, toApiError } from '@/shared/api'
 import { Aviso, Button } from '@/shared/ui'
 import { mensajeErrorProducto } from '@/features/organizacion/lib/producto-form'
@@ -23,6 +24,9 @@ export function EstadoProductoAcciones({ ruta, estado, puedeSolicitar }: {
   estado: string
   puedeSolicitar: boolean
 }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const estadoVisible = (value: string) => value === 'Activo' ? t('Activo') : value === 'Suspendido' ? t('Suspendido') : value === 'Retirado' ? t('Retirado') : value
   const [mostrarHistorial, setMostrarHistorial] = useState(false)
   const [destino, setDestino] = useState<Destino | null>(null)
   const historial = useQuery({
@@ -49,34 +53,34 @@ export function EstadoProductoAcciones({ ruta, estado, puedeSolicitar }: {
       {puedeSolicitar && estado !== 'Retirado' && (
         <Button size="sm" variant="outline" disabled={solicitud.isPending}
           onClick={() => elegirDestino(estado === 'Activo' ? 'Suspendido' : 'Activo')}>
-          {estado === 'Activo' ? 'Suspender' : 'Activar'}
+          {estado === 'Activo' ? t('Suspender') : t('Activar')}
         </Button>
       )}
       {puedeSolicitar && (estado === 'Activo' || estado === 'Suspendido') && (
         <Button size="sm" variant="outline" disabled={solicitud.isPending}
-          onClick={() => elegirDestino('Retirado')}>Retirar</Button>
+          onClick={() => elegirDestino('Retirado')}>{t('Retirar')}</Button>
       )}
       <Button size="sm" variant="ghost" aria-expanded={mostrarHistorial}
-        onClick={() => setMostrarHistorial(!mostrarHistorial)}>Historial de estado</Button>
+        onClick={() => setMostrarHistorial(!mostrarHistorial)}>{t('Historial de estado')}</Button>
     </div>
     {destino && <div className="flex flex-wrap items-center gap-2">
-      <span>Solicitar cambio a {destino}</span>
-      <Button size="sm" disabled={solicitud.isPending} onClick={() => solicitud.mutate(destino)}>Solicitar aprobación</Button>
-      <Button size="sm" variant="ghost" disabled={solicitud.isPending} onClick={() => elegirDestino(null)}>Cancelar</Button>
+      <span>{t('Solicitar cambio a {estado}', { estado: estadoVisible(destino) })}</span>
+      <Button size="sm" disabled={solicitud.isPending} onClick={() => solicitud.mutate(destino)}>{t('Solicitar aprobación')}</Button>
+      <Button size="sm" variant="ghost" disabled={solicitud.isPending} onClick={() => elegirDestino(null)}>{t('Cancelar')}</Button>
     </div>}
-    {solicitud.isSuccess && !destino && <p role="status">Solicitud {solicitud.data.idSolicitud} pendiente de aprobación.</p>}
+    {solicitud.isSuccess && !destino && <p role="status">{t('Solicitud {id} pendiente de aprobación.', { id: solicitud.data.idSolicitud })}</p>}
     {solicitud.isError && <Aviso tono="error">{mensajeErrorProducto(toApiError(solicitud.error))}</Aviso>}
     {mostrarHistorial && (
       historial.isError ? <Aviso tono="error">{mensajeErrorProducto(toApiError(historial.error))}</Aviso>
-        : historial.isPending ? <p role="status">Cargando historial…</p>
+        : historial.isPending ? <p role="status">{t('Cargando historial…')}</p>
           : historial.data.length ? (
             <ul className="space-y-2 text-sm">
               {historial.data.map(cambio => <li key={cambio.idSolicitud}>
-                <p>{cambio.antes} → {cambio.despues} · {new Date(cambio.fechaInicio).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' })}</p>
-                <p>Solicitó {cambio.solicitante} · Aprobó {cambio.aprobador}</p>
+                <p>{estadoVisible(cambio.antes)} → {estadoVisible(cambio.despues)} · {new Date(cambio.fechaInicio).toLocaleString(language === 'es' ? 'es-EC' : 'en-US', { timeZone: 'America/Guayaquil' })}</p>
+                <p>{t('Solicitó {nombre}', { nombre: cambio.solicitante })} · {t('Aprobó {nombre}', { nombre: cambio.aprobador })}</p>
               </li>)}
             </ul>
-          ) : <p>Sin cambios de estado aprobados.</p>
+          ) : <p>{t('Sin cambios de estado aprobados.')}</p>
     )}
   </div>
 }

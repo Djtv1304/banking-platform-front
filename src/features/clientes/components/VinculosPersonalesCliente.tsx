@@ -47,7 +47,7 @@ function FormularioVinculo({ id, edicion, admiteConyuge, disparador, cerrar, gua
     retry: false,
   })
 
-  return <DialogoFicha showLanguageMenu
+  return <DialogoFicha
     titulo={alta ? t('Agregar vínculo') : t('Finalizar vínculo de {name}', { name: edicion.nombre })}
     descripcion={alta ? t('Selecciona el tipo de vínculo y la persona relacionada.') : t('El vínculo de {type} quedará en el historial.', { type: t(ETIQUETAS[edicion.tipo]).toLowerCase() })}
     disparador={disparador} cerrar={cerrar} ocupado={mutacion.isPending}
