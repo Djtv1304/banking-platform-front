@@ -55,7 +55,7 @@ export function CambiarAgenciaDialog({ usuario, open, onOpenChange, onGuardado }
 
   return (
     <Dialog open={open} onOpenChange={(abierto) => (abierto ? onOpenChange(true) : cerrar())}>
-      <DialogContent showLanguageMenu showCloseButton={!pendiente} className={dialogoClassName}>
+      <DialogContent showCloseButton={!pendiente} className={dialogoClassName}>
         <DialogHeader className="gap-2">
           <DialogTitle className="text-2xl font-bold tracking-tight text-heading">{t('Cambiar agencia')}</DialogTitle>
           <DialogDescription className="text-base">

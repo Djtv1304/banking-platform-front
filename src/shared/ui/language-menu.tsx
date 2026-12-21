@@ -46,9 +46,11 @@ export function LanguageMenu({ compacto = false }: { compacto?: boolean }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="preference" className={compacto ? "max-sm:gap-0 max-sm:px-0" : undefined}>
-          <Languages aria-hidden className="size-[18px] text-info" />
-          <span className={compacto ? 'max-sm:sr-only' : undefined}>{t('Idioma')}</span>
+        <Button type="button" variant={compacto ? "ghost" : "outline"} size={compacto ? "icon" : "preference"}
+          aria-label={compacto ? t('Idioma') : undefined} title={compacto ? t('Idioma') : undefined}
+          className={compacto ? "size-9 rounded-lg text-muted-foreground" : undefined}>
+          <Languages aria-hidden className={compacto ? "size-[18px]" : "size-[18px] text-info"} />
+          {!compacto && <span>{t('Idioma')}</span>}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">

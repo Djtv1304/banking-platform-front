@@ -197,7 +197,6 @@ function DashboardLayoutInner() {
           )}
 
           <div className="ml-auto flex items-center sm:gap-1 max-sm:[&_button]:ml-0 max-sm:[&_button]:size-8">
-            <LanguageMenu compacto />
             <EstadoActualizacionAccesos />
             <Button
               variant="ghost"
@@ -210,6 +209,7 @@ function DashboardLayoutInner() {
             </Button>
             <NotificacionesAprobaciones />
             <HeaderUser />
+            <div className="md:ml-3"><LanguageMenu compacto /></div>
             <UserMenu />
           </div>
         </header>
