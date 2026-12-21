@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
@@ -40,11 +41,12 @@ function useConsultaCajas(filtros: ReturnType<typeof filtrosCajas>) {
   })
 }
 
-const importe = (valor: number | null | undefined, vacio: string) => valor == null ? vacio : formatearMonto(valor)
+const importe = (valor: number | null | undefined, vacio: string, language: ReturnType<typeof useLanguage>) => valor == null ? vacio : formatearMonto(valor, language)
 
 function EstadoCaja({ caja }: { caja: CajaFisica }) {
+  const t = useTranslate()
   return <InsigniaEstado tono={caja.estado === true ? 'exito' : 'neutro'}>
-    {caja.estado === true ? 'Activa' : caja.estado === false ? 'Inactiva' : 'Sin estado'}
+    {caja.estado === true ? t("Activa") : caja.estado === false ? t("Inactiva") : t("Sin estado")}
   </InsigniaEstado>
 }
 
@@ -58,6 +60,8 @@ function useAdministracionCaja() {
 }
 
 function AltaCaja({ consultar }: { consultar: (agencia: string, codigo: string) => void }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const sesion = useAdministracionCaja()
   const cliente = useQueryClient()
   const [abierto, abrir] = useState(false)
@@ -83,7 +87,7 @@ function AltaCaja({ consultar }: { consultar: (agencia: string, codigo: string) 
   const incierta = alta.isError && operacionSinConfirmar(alta.error)
   const valido = !incierta && codigoValido && descripcionValida && destinos.some(a => a.idAgencia === idAgencia)
   if (!abierto) return <div className="grid gap-3">
-    {alta.data && <Aviso>Caja {alta.data.codigoCaja} creada en {alta.data.idAgencia}. Requiere un límite aprobado antes de abrir jornada. <Link className="underline" to={`${RUTA}/${alta.data.idCajaFisica}?agencia=${alta.data.idAgencia}`}>Ver caja y solicitar límite</Link></Aviso>}
+    {alta.data && <Aviso>{t('Caja {codigo} creada en {agencia}. Requiere un límite aprobado antes de abrir jornada.', { codigo: alta.data.codigoCaja ?? t("Sin código"), agencia: alta.data.idAgencia ?? alta.variables?.idAgencia ?? "" })} <Link className="underline" to={`${RUTA}/${alta.data.idCajaFisica}?agencia=${alta.data.idAgencia}`}>{t("Ver caja y solicitar límite")}</Link></Aviso>}
     <Button className="w-fit" onClick={() => {
       alta.reset()
       elegir('')
@@ -91,49 +95,51 @@ function AltaCaja({ consultar }: { consultar: (agencia: string, codigo: string) 
       cambiarEstado(true)
       describir('')
       abrir(true)
-    }}>Nueva caja física</Button>
+    }}>{t("Nueva caja física")}</Button>
   </div>
   return <form className="grid gap-4 rounded-xl border bg-card p-5" onSubmit={event => {
     event.preventDefault()
     if (valido && !alta.isPending) alta.mutate({ idAgencia, codigoCaja, estado, ...(descripcionEstado ? { descripcionEstado } : {}) })
   }}>
-    <h2 className="text-lg font-semibold">Nueva caja física</h2>
-    <p className="text-sm text-muted-foreground">Para operar, la caja debe estar activa y contar con un límite de efectivo aprobado por otra persona.</p>
+    <h2 className="text-lg font-semibold">{t("Nueva caja física")}</h2>
+    <p className="text-sm text-muted-foreground">{t("Para operar, la caja debe estar activa y contar con un límite de efectivo aprobado por otra persona.")}</p>
     <fieldset disabled={alta.isPending || incierta} className="grid min-w-0 gap-4 md:grid-cols-2">
-      <div className="grid content-start gap-2"><Label htmlFor="alta-agencia">Agencia destino</Label>
+      <div className="grid content-start gap-2"><Label htmlFor="alta-agencia">{t("Agencia destino")}</Label>
         <SelectCampo id="alta-agencia" value={idAgencia} onChange={e => elegir(e.target.value)}>
-          <option value="">{destinos.length ? 'Selecciona una agencia' : 'Sin agencias activas autorizadas'}</option>
+          <option value="">{destinos.length ? t("Selecciona una agencia") : t("Sin agencias activas autorizadas")}</option>
           {destinos.map(a => <option key={a.idAgencia} value={a.idAgencia}>{a.idAgencia} · {a.codigo}</option>)}
         </SelectCampo>
       </div>
-      <div className="grid content-start gap-2"><Label htmlFor="alta-codigo">Código de la nueva caja</Label>
+      <div className="grid content-start gap-2"><Label htmlFor="alta-codigo">{t("Código de la nueva caja")}</Label>
         <Input id="alta-codigo" required value={codigoCaja} onChange={e => cambiarCodigo(e.target.value)} />
-        <p className={codigoCaja && !codigoValido ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>Hasta 30 letras A-Z, números, guiones o guiones bajos. Empieza con letra o número.</p>
+        <p className={codigoCaja && !codigoValido ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>{t("Hasta 30 letras A-Z, números, guiones o guiones bajos. Empieza con letra o número.")}</p>
       </div>
-      <div className="grid content-start gap-2"><Label htmlFor="alta-estado">Estado inicial</Label>
+      <div className="grid content-start gap-2"><Label htmlFor="alta-estado">{t("Estado inicial")}</Label>
         <SelectCampo id="alta-estado" value={String(estado)} onChange={e => cambiarEstado(e.target.value === 'true')}>
-          <option value="true">Activa</option><option value="false">Inactiva</option>
+          <option value="true">{t("Activa")}</option><option value="false">{t("Inactiva")}</option>
         </SelectCampo>
       </div>
-      <div className="grid content-start gap-2"><Label htmlFor="alta-motivo">{estado ? 'Descripción (opcional)' : 'Motivo de inactividad'}</Label>
+      <div className="grid content-start gap-2"><Label htmlFor="alta-motivo">{estado ? t("Descripción (opcional)") : t("Motivo de inactividad")}</Label>
         <Input id="alta-motivo" required={!estado} value={descripcion} onChange={e => describir(e.target.value)} />
-        {!descripcionValida && <p className="text-sm text-destructive">Escribe entre 1 y 150 caracteres sin caracteres de control.</p>}
+        {!descripcionValida && <p className="text-sm text-destructive">{t("Escribe entre 1 y 150 caracteres sin caracteres de control.")}</p>}
       </div>
     </fieldset>
-    {alta.isError && <ErrorApi error={alta.error} mensaje={mensajePermisoAdministrarCaja(alta.error) ?? mensajeErrorCaja(alta.error, 'crear la caja', 'No se pudo confirmar el alta. Consulta las cajas antes de repetirla.')} />}
+    {alta.isError && <ErrorApi error={alta.error} mensaje={mensajePermisoAdministrarCaja(alta.error, language) ?? mensajeErrorCaja(alta.error, 'crear la caja', 'No se pudo confirmar el alta. Consulta las cajas antes de repetirla.', language)} />}
     {incierta && <Button type="button" variant="outline" className="w-fit" onClick={() => {
       if (!alta.variables) return
       consultar(alta.variables.idAgencia, alta.variables.codigoCaja)
       abrir(false)
-    }}>Consultar caja en la agencia destino</Button>}
+    }}>{t("Consultar caja en la agencia destino")}</Button>}
     <div className="flex flex-wrap gap-2">
-      <Button disabled={!valido || alta.isPending} type="submit">Crear caja</Button>
-      <Button disabled={alta.isPending} variant="outline" type="button" onClick={() => abrir(false)}>Cancelar</Button>
+      <Button disabled={!valido || alta.isPending} type="submit">{t("Crear caja")}</Button>
+      <Button disabled={alta.isPending} variant="outline" type="button" onClick={() => abrir(false)}>{t("Cancelar")}</Button>
     </div>
   </form>
 }
 
 export function CajasFisicasPage() {
+  const t = useTranslate()
+  const language = useLanguage()
   const agencias = useAgenciasCaja()
   const [busqueda, setBusqueda] = useSearchParams()
   const codigo = busqueda.get('codigo') ?? ''
@@ -154,35 +160,35 @@ export function CajasFisicasPage() {
   const totalPaginas = Math.max(1, Math.ceil(cajas.length / POR_PAGINA))
   const pagina = Math.min(page, totalPaginas)
   const columnas: ColumnaTabla<CajaFisica>[] = [
-    { id: 'codigo', titulo: 'Código de caja', celda: caja => caja.codigoCaja ?? 'Sin código' },
-    { id: 'agencia', titulo: 'Agencia', celda: caja => agencias.nombreAgencia(caja.idAgencia) },
-    { id: 'estado', titulo: 'Estado', celda: caja => <EstadoCaja caja={caja} /> },
-    { id: 'limite', titulo: 'Límite máximo de efectivo', derecha: true, celda: caja => importe(caja.limiteEfectivoCaja, 'Sin límite configurado') },
-    { id: 'detalle', titulo: 'Acciones', derecha: true, celda: caja => <Button asChild variant="outline" size="sm"><Link to={`${RUTA}/${caja.idCajaFisica}?${busqueda}`}>Ver detalle</Link></Button> },
+    { id: 'codigo', titulo: t("Código de caja"), celda: caja => caja.codigoCaja ?? t("Sin código") },
+    { id: 'agencia', titulo: t("Agencia"), celda: caja => agencias.nombreAgencia(caja.idAgencia) },
+    { id: 'estado', titulo: t("Estado"), celda: caja => <EstadoCaja caja={caja} /> },
+    { id: 'limite', titulo: t("Límite máximo de efectivo"), derecha: true, celda: caja => importe(caja.limiteEfectivoCaja, t("Sin límite configurado"), language) },
+    { id: 'detalle', titulo: t("Acciones"), derecha: true, celda: caja => <Button asChild variant="outline" size="sm"><Link to={`${RUTA}/${caja.idCajaFisica}?${busqueda}`}>{t("Ver detalle")}</Link></Button> },
   ]
 
   return <div className="flex w-full min-w-0 flex-col gap-8">
-    <EncabezadoConsultaCaja titulo="Cajas físicas" descripcion="Consulta cajas y límites de efectivo por agencia." />
+    <EncabezadoConsultaCaja titulo={t("Cajas físicas")} descripcion={t("Consulta cajas y límites de efectivo por agencia.")} />
     <AltaCaja consultar={(agencia, codigo) => {
       setCampos({ agencia, codigo, estado: '' })
       setBusqueda({ agencia, codigo })
     }} />
-    <TablaPaginada etiqueta="Cajas físicas" columnas={columnas}
+    <TablaPaginada etiqueta={t("Cajas físicas")} columnas={columnas}
       filas={cajas.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)} claveFila={caja => caja.idCajaFisica}
-      estado={{ cargando: consulta.isPending, error: consulta.error, reintentar: () => void consulta.refetch(), vacio: { titulo: 'No hay cajas para los filtros seleccionados' } }}
-      paginacion={{ page: pagina, totalPaginas, resumen: cajas.length === 1 ? '1 caja' : `${cajas.length} cajas`, ocupado: consulta.isFetching, onCambiar: cambiarPagina }}
+      estado={{ cargando: consulta.isPending, error: consulta.error, reintentar: () => void consulta.refetch(), vacio: { titulo: t("No hay cajas para los filtros seleccionados") } }}
+      paginacion={{ page: pagina, totalPaginas, resumen: cajas.length === 1 ? t("1 caja") : t("{cantidad} cajas", { cantidad: cajas.length }), ocupado: consulta.isFetching, onCambiar: cambiarPagina }}
       filtros={<form className="grid gap-4" onSubmit={evento => {
         evento.preventDefault()
         setBusqueda(Object.fromEntries(Object.entries(campos).filter(([, valor]) => valor.trim())), { replace: true })
       }}>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <FiltroAgencia agencias={agencias} valor={campos.agencia} alCambiar={valor => setCampos(actual => ({ ...actual, agencia: valor }))} />
-          <div className="grid gap-2"><Label htmlFor="caja-codigo">Código de caja</Label><Input id="caja-codigo" className="h-10" value={campos.codigo} onChange={evento => setCampos(actual => ({ ...actual, codigo: evento.target.value }))} /></div>
-          <div className="grid gap-2"><Label htmlFor="caja-estado">Estado</Label><SelectCampo id="caja-estado" value={campos.estado} onChange={evento => setCampos(actual => ({ ...actual, estado: evento.target.value }))}><option value="">Todos</option><option value="activa">Activa</option><option value="inactiva">Inactiva</option></SelectCampo></div>
+          <div className="grid gap-2"><Label htmlFor="caja-codigo">{t("Código de caja")}</Label><Input id="caja-codigo" className="h-10" value={campos.codigo} onChange={evento => setCampos(actual => ({ ...actual, codigo: evento.target.value }))} /></div>
+          <div className="grid gap-2"><Label htmlFor="caja-estado">{t("Estado")}</Label><SelectCampo id="caja-estado" value={campos.estado} onChange={evento => setCampos(actual => ({ ...actual, estado: evento.target.value }))}><option value="">{t("Todos")}</option><option value="activa">{t("Activa")}</option><option value="inactiva">{t("Inactiva")}</option></SelectCampo></div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button type="submit">Buscar</Button>
-          <Button type="button" variant="outline" onClick={() => { setCampos({ agencia: '', codigo: '', estado: '' }); setBusqueda({}, { replace: true }) }}>Limpiar filtros</Button>
+          <Button type="submit">{t("Buscar")}</Button>
+          <Button type="button" variant="outline" onClick={() => { setCampos({ agencia: '', codigo: '', estado: '' }); setBusqueda({}, { replace: true }) }}>{t("Limpiar filtros")}</Button>
         </div>
       </form>}
     />
@@ -190,31 +196,35 @@ export function CajasFisicasPage() {
 }
 
 function CambiarEstadoCaja({ caja, agencia }: { caja: CajaFisica; agencia: string }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const [abierto, setAbierto] = useState(false)
   const cambio = useCambiarEstadoCaja(caja.idCajaFisica)
   const activa = caja.estado === true
-  const nombre = caja.codigoCaja ? `la caja ${caja.codigoCaja}` : 'la caja'
+  const nombre = caja.codigoCaja ? t('Caja {codigo}', { codigo: caja.codigoCaja }) : t('la caja')
   const cerrar = (valor: boolean) => { setAbierto(valor); if (!valor) cambio.reset() }
   return <>
-    <Button className="w-fit" variant={activa ? 'outline' : 'default'} onClick={() => setAbierto(true)}>{activa ? 'Desactivar caja' : 'Activar caja'}</Button>
-    {cambio.isError && <ErrorApi error={cambio.error} mensaje={mensajePermisoAdministrarCaja(cambio.error) ?? mensajeErrorCaja(cambio.error, 'cambiar el estado de la caja', 'No se pudo confirmar el cambio de estado. Actualiza la caja antes de repetirlo.')} />}
+    <Button className="w-fit" variant={activa ? 'outline' : 'default'} onClick={() => setAbierto(true)}>{activa ? t("Desactivar caja") : t("Activar caja")}</Button>
+    {cambio.isError && <ErrorApi error={cambio.error} mensaje={mensajePermisoAdministrarCaja(cambio.error, language) ?? mensajeErrorCaja(cambio.error, 'cambiar el estado de la caja', 'No se pudo confirmar el cambio de estado. Actualiza la caja antes de repetirlo.', language)} />}
     <DialogoConfirmacion
       abierto={abierto}
       onAbiertoChange={cerrar}
-      titulo={activa ? 'Desactivar caja' : 'Activar caja'}
+      titulo={activa ? t("Desactivar caja") : t("Activar caja")}
       descripcion={activa
-        ? `Desactivarás ${nombre} de ${agencia}: no podrá abrirse una jornada hasta reactivarla. Queda registrado en auditoría.`
-        : `Activarás ${nombre} de ${agencia}. Si es una caja nueva, necesitará un límite aprobado antes de abrir jornada. Queda registrado en auditoría.`}
-      textoConfirmar={activa ? 'Desactivar' : 'Activar'}
+        ? t("Desactivarás {nombre} de {agencia}: no podrá abrirse una jornada hasta reactivarla. Queda registrado en auditoría.", { nombre, agencia })
+        : t("Activarás {nombre} de {agencia}. Si es una caja nueva, necesitará un límite aprobado antes de abrir jornada. Queda registrado en auditoría.", { nombre, agencia })}
+      textoConfirmar={activa ? t("Desactivar") : t("Activar")}
       destructiva={activa}
       procesando={cambio.isPending}
-      motivo={activa ? { obligatorio: true, ...MOTIVO_ESTADO_CAJA, etiqueta: 'Motivo de la desactivación' } : undefined}
+      motivo={activa ? { obligatorio: true, ...MOTIVO_ESTADO_CAJA, etiqueta: t("Motivo de la desactivación") } : undefined}
       onConfirmar={motivo => cambio.mutateAsync({ activa: !activa, ...(motivo ? { motivo } : {}) }).then(() => cerrar(false), () => setAbierto(false))}
     />
   </>
 }
 
 export function DetalleCajaFisicaPage() {
+  const t = useTranslate()
+  const language = useLanguage()
   const { idCajaFisica } = useParams()
   const [busqueda] = useSearchParams()
   const agencias = useAgenciasCaja()
@@ -227,21 +237,21 @@ export function DetalleCajaFisicaPage() {
     (agencias.alcanceGlobal || agencias.idAgencia === caja.idAgencia)
 
   return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to={`${RUTA}?${busqueda}`}><ArrowLeft aria-hidden /> Volver a cajas físicas</Link></Button>
-    {consulta.isPending && <Cargando texto="Consultando la caja…" />}
+    <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to={`${RUTA}?${busqueda}`}><ArrowLeft aria-hidden /> {t("Volver a cajas físicas")}</Link></Button>
+    {consulta.isPending && <Cargando texto={t("Consultando la caja…")} />}
     {consulta.isError && <ErrorApi error={consulta.error} reintentar={() => void consulta.refetch()} />}
-    {consulta.isSuccess && !caja && <Aviso>No se encontró la caja en las agencias autorizadas.</Aviso>}
+    {consulta.isSuccess && !caja && <Aviso>{t("No se encontró la caja en las agencias autorizadas.")}</Aviso>}
     {caja && <>
-      <EncabezadoConsultaCaja titulo={caja.codigoCaja ? `Caja ${caja.codigoCaja}` : 'Detalle de caja'} descripcion={agencias.nombreAgencia(caja.idAgencia)} />
-      {caja.estado === false && <Aviso>La caja está inactiva. Requiere activación para operar.</Aviso>}
-      {(caja.limiteEfectivoCaja ?? 0) <= 0 && <Aviso>Sin límite vigente. Las cajas nuevas requieren un límite aprobado antes de abrir jornada.</Aviso>}
-      <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label="Detalle de la caja">
+      <EncabezadoConsultaCaja titulo={caja.codigoCaja ? t("Caja {codigo}", { codigo: caja.codigoCaja }) : t("Detalle de caja")} descripcion={agencias.nombreAgencia(caja.idAgencia)} />
+      {caja.estado === false && <Aviso>{t("La caja está inactiva. Requiere activación para operar.")}</Aviso>}
+      {(caja.limiteEfectivoCaja ?? 0) <= 0 && <Aviso>{t("Sin límite vigente. Las cajas nuevas requieren un límite aprobado antes de abrir jornada.")}</Aviso>}
+      <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-label={t("Detalle de la caja")}>
         <dl className="grid gap-4 sm:grid-cols-3">
-          <div><dt className="text-sm text-muted-foreground">Estado</dt><dd><EstadoCaja caja={caja} /></dd></div>
-          <div><dt className="text-sm text-muted-foreground">Límite máximo vigente</dt><dd className="font-semibold tabular-nums">{importe(caja.limiteEfectivoCaja, 'Sin límite configurado')}</dd></div>
-          <div><dt className="text-sm text-muted-foreground">Dotación mínima de apertura</dt><dd className="font-semibold tabular-nums">{importe(caja.montoMinimoApertura, caja.montoMinimoApertura === null ? 'No se exige' : 'Sin información disponible')}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">{t("Estado")}</dt><dd><EstadoCaja caja={caja} /></dd></div>
+          <div><dt className="text-sm text-muted-foreground">{t("Límite máximo vigente")}</dt><dd className="font-semibold tabular-nums">{importe(caja.limiteEfectivoCaja, t("Sin límite configurado"), language)}</dd></div>
+          <div><dt className="text-sm text-muted-foreground">{t("Dotación mínima de apertura")}</dt><dd className="font-semibold tabular-nums">{importe(caja.montoMinimoApertura, caja.montoMinimoApertura === null ? t("No se exige") : t("Sin información disponible"), language)}</dd></div>
         </dl>
-        {puedeSolicitar && <div className="flex flex-wrap gap-2"><Button className="w-fit" onClick={() => setDialogo(true)}>Solicitar cambio de límite</Button><CambiarEstadoCaja caja={caja} agencia={agencias.nombreAgencia(caja.idAgencia)} /></div>}
+        {puedeSolicitar && <div className="flex flex-wrap gap-2"><Button className="w-fit" onClick={() => setDialogo(true)}>{t("Solicitar cambio de límite")}</Button><CambiarEstadoCaja caja={caja} agencia={agencias.nombreAgencia(caja.idAgencia)} /></div>}
       </section>
       {puedeSolicitar && dialogo && <LimiteEfectivoDialog caja={caja} agencia={agencias.nombreAgencia(caja.idAgencia)} alCerrar={() => setDialogo(false)} />}
     </>}

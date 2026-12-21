@@ -49,12 +49,12 @@ function useSidebarCollapsed() {
 }
 
 // Layout exclusivo para usuarios autenticados (lo protege RequireAuth en el router)
-const ventanillaLocalizada = (pathname: string) => /^\/caja(?:\/(?:depositos|aportes|retiros|transferencias))?\/?$/i.test(pathname)
+const cajaLocalizada = (pathname: string) => /^\/caja(?:\/(?:depositos|aportes|retiros|transferencias|tipos-movimiento|cajas-fisicas(?:\/[^/]+)?|jornadas|dotaciones|cierres|fin-de-dia))?\/?$/i.test(pathname)
 
-/** Las rutas de administración de caja, ATM y auditoría mantienen su alcance anterior. */
+/** Las rutas de ATM y auditoría mantienen su alcance anterior. */
 export function DashboardLayout() {
   const { pathname } = useLocation()
-  const enEspanol = /^\/(?:caja|atm|auditoria)(?:\/|$)/i.test(pathname) && !ventanillaLocalizada(pathname)
+  const enEspanol = /^\/(?:caja|atm|auditoria)(?:\/|$)/i.test(pathname) && !cajaLocalizada(pathname)
   return (
     <TranslationScope.Provider value={enEspanol ? 'es' : null}>
       <DashboardLayoutInner />
@@ -86,7 +86,7 @@ function DashboardLayoutInner() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
-    const translatedPage = ventanillaLocalizada(pathname) || /^\/productos(?:\/(?:[^/]+|subproductos\/[^/]+\/(?:ficha|condiciones|numeracion)))?\/?$/i.test(pathname) || /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
+    const translatedPage = cajaLocalizada(pathname) || /^\/productos(?:\/(?:[^/]+|subproductos\/[^/]+\/(?:ficha|condiciones|numeracion)))?\/?$/i.test(pathname) || /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))

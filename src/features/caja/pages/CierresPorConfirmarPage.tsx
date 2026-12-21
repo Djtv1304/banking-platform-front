@@ -1,3 +1,6 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 
@@ -17,13 +20,16 @@ const SIN_CONFIRMAR = 'No pudimos saber si la operación quedó hecha. Actualiza
 
 type Accion = { tipo: 'autorizar'; idJornada: number; cuadre: Cuadre } | { tipo: 'recibir'; idJornada: number; solicitud: SolicitudDevolucion }
 
-const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el efectivo' : formatearMonto(monto))
+const montoDevolucion = ({ monto }: SolicitudDevolucion, language: Language) => (monto == null ? translate(language, "el efectivo") : formatearMonto(monto, language))
 
 /**
  * E7-09 · Lo que el cajero necesita del supervisor para cerrar: que autorice la diferencia del conteo y que
  * confirme que recibió el efectivo. El backend solo lista las devoluciones asignadas a quien consulta.
  */
 export function CierresPorConfirmarPage() {
+  const t = useTranslate()
+  const language = useLanguage()
+  const known = useTranslateKnown()
   const ventanillas = useVentanillasAbiertas()
   const { jornadas, valores, nombreBoveda, ventanilla } = ventanillas
   const cierres = useCierresPorJornada(jornadas)
@@ -42,49 +48,49 @@ export function CierresPorConfirmarPage() {
     try {
       if (accion.tipo === 'autorizar') {
         await autorizar.mutateAsync({ idJornada, observaciones: observaciones ?? '' })
-        setResultado({ tono: 'info', texto: `Diferencia de ${ventanilla(idJornada)} autorizada.` })
+        setResultado({ tono: 'info', texto: language => translate(language, "Diferencia de {ventanilla} autorizada.", { ventanilla: ventanilla(idJornada, language) }) })
       } else {
         const devolucion = await recibir.mutateAsync({ idJornada, solicitud: accion.solicitud })
-        const alerta = devolucion.superaLimiteMaximo ? ' La bóveda superó su límite máximo.' : ''
-        setResultado({ tono: 'info', texto: `Recibiste ${montoDevolucion(accion.solicitud)} de ${ventanilla(idJornada)}.${alerta}` })
+        const excede = devolucion.superaLimiteMaximo
+        setResultado({ tono: 'info', texto: language => translate(language, "Recibiste {monto} de {ventanilla}.", { monto: montoDevolucion(accion.solicitud, language), ventanilla: ventanilla(idJornada, language) }) + (excede ? " " + translate(language, "La bóveda superó su límite máximo.") : "") })
       }
     } catch (error) {
       const que = accion.tipo === 'autorizar' ? 'autorizar diferencias' : 'recibir devoluciones'
-      setResultado({ tono: 'error', texto: mensajeErrorCierre(error, que, SIN_CONFIRMAR) })
+      setResultado({ tono: 'error', texto: language => mensajeErrorCierre(error, que, SIN_CONFIRMAR, language) })
     }
     setAccion(null)
   }
 
   const contenido = (() => {
-    const estado = estadoVentanillas(ventanillas)
+    const estado = estadoVentanillas(ventanillas, language)
     if (estado) return estado
-    if (cierres.some((cierre) => cierre.isPending)) return <Cargando texto="Cargando los cierres…" />
+    if (cierres.some((cierre) => cierre.isPending)) return <Cargando texto={t("Cargando los cierres…")} />
     return (
       <>
         {fallidos.length > 0 && (
           <Aviso tono="error">
-            No pudimos cargar el cierre de {fallidos.length === 1 ? 'una ventanilla' : `${fallidos.length} ventanillas`}.{' '}
-            {mensajeErrorCierre(fallidos[0].error, 'consultar los cierres de caja')}
+            {fallidos.length === 1 ? t("No pudimos cargar el cierre de una ventanilla.") : t("No pudimos cargar el cierre de {cantidad} ventanillas.", { cantidad: fallidos.length })}{' '}
+            {mensajeErrorCierre(fallidos[0].error, 'consultar los cierres de caja', false, language)}
           </Aviso>
         )}
-        {diferencias.length + devoluciones.length === 0 && fallidos.length < jornadas.length && <Aviso>No hay cierres por confirmar.</Aviso>}
+        {diferencias.length + devoluciones.length === 0 && fallidos.length < jornadas.length && <Aviso>{t("No hay cierres por confirmar.")}</Aviso>}
         <ul className="flex flex-col gap-4">
           {diferencias.map(({ idJornada, cuadre }) => (
             <li key={`cuadre-${idJornada}`} className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <h2 className="text-lg font-semibold text-heading">
-                  {ventanilla(idJornada)} · {textoDiferencia(cuadre.diferenciaDinero)}
+                  {ventanilla(idJornada, language)} · {textoDiferencia(cuadre.diferenciaDinero, language)}
                 </h2>
-                <InsigniaEstado tono={estadoCuadre(cuadre.estadoCuadre).tono}>{estadoCuadre(cuadre.estadoCuadre).texto}</InsigniaEstado>
+                <InsigniaEstado tono={estadoCuadre(cuadre.estadoCuadre).tono}>{known(estadoCuadre(cuadre.estadoCuadre).texto)}</InsigniaEstado>
               </div>
               <dl className="flex flex-wrap gap-8">
-                <Dato etiqueta="Esperado">{formatearMonto(cuadre.saldoEsperado ?? 0)}</Dato>
-                <Dato etiqueta="Contado">{formatearMonto(cuadre.saldoFinalFisico ?? 0)}</Dato>
+                <Dato etiqueta={t("Esperado")}>{formatearMonto(cuadre.saldoEsperado ?? 0, language)}</Dato>
+                <Dato etiqueta={t("Contado")}>{formatearMonto(cuadre.saldoFinalFisico ?? 0, language)}</Dato>
               </dl>
-              {cuadre.observaciones && <p className="text-sm text-muted-foreground">Observación: {cuadre.observaciones}</p>}
+              {cuadre.observaciones && <p className="text-sm text-muted-foreground">{t("Observación")}: {cuadre.observaciones}</p>}
               <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'autorizar', idJornada, cuadre })} className="w-fit">
                 <Check />
-                Autorizar diferencia
+                {t("Autorizar diferencia")}
               </Button>
             </li>
           ))}
@@ -93,17 +99,17 @@ export function CierresPorConfirmarPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-semibold text-heading">
-                    {ventanilla(idJornada)} · {montoDevolucion(solicitud)}
+                    {ventanilla(idJornada, language)} · {montoDevolucion(solicitud, language)}
                   </h2>
-                  <p className="text-sm text-muted-foreground">Entra a {nombreBoveda(solicitud.datos.idBovedaDestino)}</p>
+                  <p className="text-sm text-muted-foreground">{t("Entra a {boveda}", { boveda: nombreBoveda(solicitud.datos.idBovedaDestino, language) })}</p>
                 </div>
-                <InsigniaEstado tono="advertencia">{solicitud.datos.idCuadreCaja == null ? 'Devolución parcial' : 'Devolución'}</InsigniaEstado>
+                <InsigniaEstado tono="advertencia">{solicitud.datos.idCuadreCaja == null ? t("Devolución parcial") : t("Devolución")}</InsigniaEstado>
               </div>
-              <TablaPiezas titulo="Piezas devueltas" desglose={solicitud.datos.desglose} valores={valores} />
-              {solicitud.datos.observacion && <p className="text-sm text-muted-foreground">Observación: {solicitud.datos.observacion}</p>}
+              <TablaPiezas titulo={t("Piezas devueltas")} desglose={solicitud.datos.desglose} valores={valores} />
+              {solicitud.datos.observacion && <p className="text-sm text-muted-foreground">{t("Observación")}: {solicitud.datos.observacion}</p>}
               <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'recibir', idJornada, solicitud })} className="w-fit">
                 <Check />
-                Confirmar que lo recibí
+                {t("Confirmar que lo recibí")}
               </Button>
             </li>
           ))}
@@ -114,33 +120,33 @@ export function CierresPorConfirmarPage() {
 
   return (
     <div className="flex flex-col gap-8">
-      <EncabezadoBandeja titulo="Cierres por confirmar" resultado={resultado} onActualizar={() => setResultado(null)} />
+      <EncabezadoBandeja titulo={t("Cierres por confirmar")} resultado={resultado} onActualizar={() => setResultado(null)} />
       {contenido}
 
       <DialogoConfirmacion
         abierto={accion?.tipo === 'autorizar'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
-        titulo="Autorizar diferencia"
+        titulo={t("Autorizar diferencia")}
         descripcion={
           accion?.tipo === 'autorizar'
-            ? `${ventanilla(accion.idJornada)}: ${textoDiferencia(accion.cuadre.diferenciaDinero).toLowerCase()}. Después el cajero ya no podrá volver a contar.`
+            ? t("{ventanilla}: {diferencia}. Después el cajero ya no podrá volver a contar.", { ventanilla: ventanilla(accion.idJornada, language), diferencia: textoDiferencia(accion.cuadre.diferenciaDinero, language).toLowerCase() })
             : ''
         }
-        textoConfirmar="Autorizar"
-        motivo={{ obligatorio: true, minimo: 5, etiqueta: 'Observación' }}
+        textoConfirmar={t("Autorizar")}
+        motivo={{ obligatorio: true, minimo: 5, etiqueta: t("Observación") }}
         onConfirmar={resolver}
         procesando={autorizar.isPending}
       />
       <DialogoConfirmacion
         abierto={accion?.tipo === 'recibir'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
-        titulo="Confirmar devolución"
+        titulo={t("Confirmar devolución")}
         descripcion={
           accion?.tipo === 'recibir'
-            ? `Confirmas que recibiste ${montoDevolucion(accion.solicitud)} de ${ventanilla(accion.idJornada)}. El efectivo sale de la ventanilla y entra a la bóveda.`
+            ? t("Confirmas que recibiste {monto} de {ventanilla}. El efectivo sale de la ventanilla y entra a la bóveda.", { monto: montoDevolucion(accion.solicitud, language), ventanilla: ventanilla(accion.idJornada, language) })
             : ''
         }
-        textoConfirmar="Confirmar que lo recibí"
+        textoConfirmar={t("Confirmar que lo recibí")}
         onConfirmar={() => resolver()}
         procesando={recibir.isPending}
       />

@@ -534,10 +534,10 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   return e.message
 }
 
-export function mensajePermisoAdministrarCaja(error: unknown) {
+export function mensajePermisoAdministrarCaja(error: unknown, language: Language = 'es') {
   const { code } = toApiError(error)
-  if (code === 'ACCESO_EXCLUSIVO_MATRIZ') return 'Selecciona Matriz como agencia operativa para administrar las cajas físicas.'
-  if (code === 'FUNCION_NO_AUTORIZADA') return 'Tu perfil necesita el permiso de edición de agencias para administrar las cajas físicas.'
+  if (code === 'ACCESO_EXCLUSIVO_MATRIZ') return traducirMensajePropio("Selecciona Matriz como agencia operativa para administrar las cajas físicas.", language)
+  if (code === 'FUNCION_NO_AUTORIZADA') return traducirMensajePropio("Tu perfil necesita el permiso de edición de agencias para administrar las cajas físicas.", language)
 }
 
 /** Los mismos códigos cuando los lee el supervisor que resuelve el cierre de un cajero */
@@ -558,8 +558,10 @@ const MENSAJES_SUPERVISOR: Record<string, string> = {
   SOLICITUD_DEVOLUCION_CANCELADA: 'El cajero canceló la solicitud. Actualiza la lista.',
 }
 
-export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false) =>
-  MENSAJES_SUPERVISOR[toApiError(error).code] ?? mensajeErrorCaja(error, que, escritura)
+export const mensajeErrorCierre = (error: unknown, que: string, escritura: boolean | string = false, language: Language = 'es') => {
+  const propio = MENSAJES_SUPERVISOR[toApiError(error).code]
+  return propio ? traducirMensajePropio(propio, language) : mensajeErrorCaja(error, que, escritura, language)
+}
 
 /** Los códigos de la dotación cuando los lee el supervisor que confirma o rechaza la entrega */
 const MENSAJES_DOTACION_SUPERVISOR: Record<string, string> = {
@@ -570,9 +572,9 @@ const MENSAJES_DOTACION_SUPERVISOR: Record<string, string> = {
   DOTACION_INICIAL_CUADRE_EXISTENTE: 'El cuadre de esa jornada ya registró otro saldo inicial. Rechaza la solicitud y avisa al cajero.',
 }
 
-export const mensajeErrorDotacionSupervisor = (error: unknown, que: string, escritura: boolean | string = false) => {
+export const mensajeErrorDotacionSupervisor = (error: unknown, que: string, escritura: boolean | string = false, language: Language = 'es') => {
   const propio = MENSAJES_DOTACION_SUPERVISOR[toApiError(error).code]
-  return propio ? conMinimoApertura(propio, error) : mensajeErrorCaja(error, que, escritura)
+  return propio ? conMinimoApertura(traducirMensajePropio(propio, language), error, language) : mensajeErrorCaja(error, que, escritura, language)
 }
 
 /**
@@ -755,8 +757,9 @@ const MENSAJES_FIN_DE_DIA: Record<string, string> = {
 }
 
 /** Mensaje de un error al consultar el fin de día (E7-12) */
-export function mensajeErrorFinDeDia(error: unknown) {
-  return MENSAJES_FIN_DE_DIA[toApiError(error).code] ?? mensajeErrorCaja(error, 'consultar el fin de día de la agencia')
+export function mensajeErrorFinDeDia(error: unknown, language: Language = 'es') {
+  const propio = MENSAJES_FIN_DE_DIA[toApiError(error).code]
+  return propio ? traducirMensajePropio(propio, language) : mensajeErrorCaja(error, 'consultar el fin de día de la agencia', false, language)
 }
 
 /** E7-08 · Rechazos de la solicitud de reverso (transacciones/reversos.py) con lo que puede hacer quien la pide */

@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -29,7 +30,9 @@ import {
 const CAMPO = 'h-[52px] rounded-xl border border-border bg-field px-4 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark'
 
 function Punto({ punto, acceso }: { punto: PuntoFinDeDia; acceso: AccesoPendientes }) {
-  const estado = estadoPunto(punto.estado)
+  const language = useLanguage()
+  const t = useTranslate()
+  const estado = estadoPunto(punto.estado, language)
   const ocultos = pendientesOcultos(punto)
   const id = `fdd-${punto.codigo.toLowerCase()}`
   return (
@@ -45,7 +48,7 @@ function Punto({ punto, acceso }: { punto: PuntoFinDeDia; acceso: AccesoPendient
         <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           {punto.pendientes.map((pendiente) => {
             const ruta = rutaPendiente(pendiente, acceso)
-            const texto = textoPendiente(pendiente)
+            const texto = textoPendiente(pendiente, language)
             return (
               <li key={`${pendiente.tipo}-${pendiente.id}`}>
                 {ruta ? (
@@ -58,7 +61,7 @@ function Punto({ punto, acceso }: { punto: PuntoFinDeDia; acceso: AccesoPendient
               </li>
             )
           })}
-          {ocultos > 0 && <li className="text-muted-foreground">y {ocultos} más</li>}
+          {ocultos > 0 && <li className="text-muted-foreground">{t("y {cantidad} más", { cantidad: ocultos })}</li>}
         </ul>
       )}
     </li>
@@ -69,6 +72,8 @@ function Punto({ punto, acceso }: { punto: PuntoFinDeDia; acceso: AccesoPendient
  * E7-12 · Lo que le falta a la agencia para cerrar el día. Solo consulta: no cierra nada.
  */
 export function FinDeDiaPage() {
+  const language = useLanguage()
+  const t = useTranslate()
   const roles = useAuthStore((s) => s.user?.roles) ?? []
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const agencias = useAgencias()
@@ -90,28 +95,28 @@ export function FinDeDiaPage() {
     const consulta = fechaConsulta(valor)
     if (consulta !== null) setFecha(consulta)
   }
-  const errorFecha = tocada && fechaConsulta(borrador) === null ? 'Ingresa una fecha completa.' : undefined
+  const errorFecha = tocada && fechaConsulta(borrador) === null ? t("Ingresa una fecha completa.") : undefined
 
   const resultado = (() => {
-    if (contexto.isPending) return <Cargando texto="Cargando tus agencias…" />
-    if (!idAgencia) return <Aviso>No tienes una agencia asignada. Pide a tu supervisor que te asigne a una.</Aviso>
-    if (finDeDia.isPending) return <Cargando texto="Revisando el fin de día…" />
+    if (contexto.isPending) return <Cargando texto={t("Cargando tus agencias…")} />
+    if (!idAgencia) return <Aviso>{t("No tienes una agencia asignada. Pide a tu supervisor que te asigne a una.")}</Aviso>
+    if (finDeDia.isPending) return <Cargando texto={t("Revisando el fin de día…")} />
     if (finDeDia.isError) {
       // Una fecha fuera del calendario o una agencia ajena no se arreglan reintentando
       const { status } = toApiError(finDeDia.error)
-      if (status !== null && status < 500) return <Aviso tono="error">{mensajeErrorFinDeDia(finDeDia.error)}</Aviso>
+      if (status !== null && status < 500) return <Aviso tono="error">{mensajeErrorFinDeDia(finDeDia.error, language)}</Aviso>
       return (
         <ErrorBloque
           error={finDeDia.error}
           que="consultar el fin de día de la agencia"
-          mensaje={mensajeErrorFinDeDia(finDeDia.error)}
+          mensaje={mensajeErrorFinDeDia(finDeDia.error, language)}
           cargando={finDeDia.isFetching}
           reintentar={() => void finDeDia.refetch()}
         />
       )
     }
     const { data } = finDeDia
-    const resumen = resumenFinDeDia(data)
+    const resumen = resumenFinDeDia(data, language)
     const agenciaPropia = data.idAgencia === agenciaSesion
     const acceso: AccesoPendientes = {
       bandejaCierres: agenciaPropia && hasAnyRole(roles, CAJA_ROLES.confirmarCierre),
@@ -127,11 +132,11 @@ export function FinDeDiaPage() {
             <h2 id="fdd-resumen" className="text-lg font-semibold text-heading">
               {nombreAgencia(data.idAgencia)}
             </h2>
-            <p className="text-sm text-muted-foreground">{formatearDia(data.fecha)}</p>
+            <p className="text-sm text-muted-foreground">{formatearDia(data.fecha, language)}</p>
           </div>
           <InsigniaEstado tono={resumen.tono}>{resumen.texto}</InsigniaEstado>
         </section>
-        <ol aria-label="Puntos del fin de día" className="flex flex-col gap-4">
+        <ol aria-label={t("Puntos del fin de día")} className="flex flex-col gap-4">
           {data.puntos.map((punto) => (
             <Punto key={punto.codigo} punto={punto} acceso={acceso} />
           ))}
@@ -142,12 +147,12 @@ export function FinDeDiaPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <EncabezadoBandeja titulo="Fin de día" resultado={null} onActualizar={() => {}} />
+      <EncabezadoBandeja titulo={t("Fin de día")} resultado={null} onActualizar={() => {}} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2.5">
           <FechaInput soloDigitos
             id="fdd-fecha"
-            label="Fecha"
+            label={t("Fecha")}
             value={borrador}
             onChange={cambiarFecha}
             onBlur={() => setTocada(true)}
@@ -157,7 +162,7 @@ export function FinDeDiaPage() {
             accion={
               borrador !== '' && (
                 <Button type="button" variant="outline" onClick={() => cambiarFecha('')} className="h-[52px] rounded-xl px-5 text-base">
-                  Día en curso
+                  {t("Día en curso")}
                 </Button>
               )
             }
@@ -171,7 +176,7 @@ export function FinDeDiaPage() {
         {permitidas.length > 1 && idAgencia && (
           <div className="flex flex-col gap-2.5">
             <Label htmlFor="fdd-agencia" className="text-[15px] font-semibold text-heading">
-              Agencia
+              {t("Agencia")}
             </Label>
             <select id="fdd-agencia" className={cn(CAMPO, 'w-full')} value={idAgencia} onChange={(evento) => setElegida(evento.target.value)}>
               {permitidas.map((agencia) => (

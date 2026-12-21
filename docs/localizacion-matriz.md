@@ -316,4 +316,22 @@ Trabajo local desde `89af83c4`, sin publicación. Vitest 76 pruebas distintas ap
 | `/caja/aportes` | Verificado en recorrido simulado | Consulta y formulario de certificados en ambos idiomas. |
 | `/caja/retiros` | Verificado en recorrido simulado | Consulta y formulario de retiro en ambos idiomas. Redención implementada. |
 | `/caja/transferencias` | Verificado en recorrido simulado | Consulta de origen/destino, conservación de nombre y cuenta, escenario de permiso en corrida agregada aprobada. |
-| Administración de Caja | Pendiente, fase 2 | Cajas físicas, jornadas, dotaciones y cierres por confirmar, tipos de movimiento, fin del día. |
+| Administración de Caja | Implementada, verificación en curso | Véase fase 2 y su informe dedicado. |
+
+## Caja: fase 2, administración
+
+Ver [informe de Caja administración](localizacion-caja-admin.md).
+
+| Ruta | Estado | Evidencia |
+| --- | --- | --- |
+| `/caja/tipos-movimiento` | Implementada; verificación pendiente | Catálogo, naturaleza I/E, texto personalizado preservado. |
+| `/caja/cajas-fisicas` | Implementada; verificación pendiente | Listado, alta, filtros, acciones y estado. |
+| `/caja/cajas-fisicas/:idCajaFisica` | Implementada; verificación pendiente | Detalle, límite y cambio de estado, validación de formulario. |
+| `/caja/jornadas` | Implementada; verificación pendiente | Listado, fecha, filtros y estado. |
+| `/caja/dotaciones` | Implementada; verificación pendiente | Solicitudes, devoluciones, confirmación/rechazo, resultado reactivo. |
+| `/caja/cierres` | Implementada; verificación pendiente | Diferencia, devolución, confirmaciones, observación y resultado reactivo. |
+| `/caja/fin-de-dia` | Implementada; verificación pendiente | Resumen, estado y pendientes propios. El nombre y detalle de servicio se preservan por falta de evidencia de procedencia. |
+
+### Caja: administración validada localmente
+
+Las siete rutas administrativas de Caja quedan implementadas y verificadas con tres recorridos Chrome distintos, 59 pruebas focales y 11 de catálogo, build/tipos/lint aprobados. Ventanilla conserva su evidencia independiente. Ver [alcance, datos preservados, resultados y límites](localizacion-caja-admin.md). Descripciones editables y detalles de servidor se conservan como datos; no se acredita operación real ni se publica la rama.
