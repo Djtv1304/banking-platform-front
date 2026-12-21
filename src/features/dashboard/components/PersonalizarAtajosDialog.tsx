@@ -53,7 +53,7 @@ export function PersonalizarAtajosDialog({
 
   return (
     <Dialog open onOpenChange={(abierto) => { if (!abierto && !mutacion.isPending) alCerrar() }}>
-      <DialogContent showLanguageMenu className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('Personalizar accesos')}</DialogTitle>
           <DialogDescription>

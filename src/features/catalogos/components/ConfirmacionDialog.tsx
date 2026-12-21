@@ -38,7 +38,7 @@ export function ConfirmacionDialog({ clave, abierto, accion, onCancelar, onConfi
   const t = useTranslate()
   return (
     <Dialog open={abierto} onOpenChange={(a) => !a && onCancelar()}>
-      <DialogContent showLanguageMenu className="gap-5 p-6 sm:max-w-md">
+      <DialogContent className="gap-5 p-6 sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-heading">
             <ShieldAlert className="size-5 text-destructive" aria-hidden />

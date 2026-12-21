@@ -164,7 +164,7 @@ export function GestionRiesgo({
         </Button>
       )}
       {(vista === 'historial' || (vista === 'evaluacion' && puedeEvaluar) || (vista === 'reevaluacion' && puedeReabrir)) && (
-        <DialogoFicha showLanguageMenu titulo={titulo} descripcion={nombre} disparador={disparador} cerrar={cerrar}
+        <DialogoFicha titulo={titulo} descripcion={nombre} disparador={disparador} cerrar={cerrar}
           ocupado={(vista === 'evaluacion' && mutacion.isPending) || (vista === 'reevaluacion' && reevaluacion.isPending)}>
           {vista === 'evaluacion' && <EvaluacionRiesgoForm
             key={id}

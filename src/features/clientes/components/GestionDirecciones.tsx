@@ -99,7 +99,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
         <ul className="mt-4 flex flex-col gap-3">{inactivas.map((direccion) => <DireccionCard key={direccion.idDireccion} direccion={visible(direccion)} nombreTipo={nombreTipo(direccion.tipoDireccion)} bloqueado />)}</ul>
       </details>}
       <Dialog open={formulario !== null} onOpenChange={(open) => { if (!open && !pendiente) setFormulario(null) }}>
-        <DialogContent showLanguageMenu className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!pendiente}>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" showCloseButton={!pendiente}>
           <DialogHeader>
             <DialogTitle>{formulario === 'nueva' ? t("Agregar dirección") : t("Editar dirección")}</DialogTitle>
             <DialogDescription>{t("Completa los datos de ubicación del cliente. Los campos marcados como opcionales pueden quedar vacíos.")}</DialogDescription>
@@ -109,7 +109,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
         </DialogContent>
       </Dialog>
       <Dialog open={confirmacion !== null} onOpenChange={(open) => { if (!open && !pendiente) setConfirmacion(null) }}>
-        <DialogContent showLanguageMenu showCloseButton={!pendiente}>
+        <DialogContent showCloseButton={!pendiente}>
           <DialogHeader>
             <DialogTitle>{confirmacion?.accion === 'principal' ? t("Cambiar dirección principal") : t("Eliminar dirección")}</DialogTitle>
             <DialogDescription>{confirmacion?.accion === 'principal' ? t("Esta dirección será la principal. La anterior seguirá activa, pero dejará de ser principal.") : t("La dirección dejará de aparecer entre las activas. Su registro se conservará.")}</DialogDescription>

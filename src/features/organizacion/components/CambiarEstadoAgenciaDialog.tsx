@@ -78,7 +78,7 @@ export function CambiarEstadoAgenciaDialog({ cambio, onCerrar, onGuardado, onRes
   }
   return (
     <Dialog open={cambio !== null} onOpenChange={(abierto) => !abierto && !actualizar.isPending && cerrar()}>
-      <DialogContent showLanguageMenu showCloseButton={!actualizar.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
+      <DialogContent showCloseButton={!actualizar.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
             {cambio && `${tKnown(TEXTOS[cambio.accion].titulo)} ${cambio.agencia.codigo}`}

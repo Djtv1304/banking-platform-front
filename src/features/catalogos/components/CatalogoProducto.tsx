@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
-import { LanguageMenu } from '@/shared/ui/language-menu'
 
 import { toApiError } from '@/shared/api'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -46,7 +45,6 @@ function ContenidoCatalogoProducto({ clave, filtrar, fijos, ocultos, tiposTasa }
   if (!catalogo) return <div lang={language}><Aviso tono="error">{t('Este catálogo no está disponible.')}</Aviso></div>
   return (
     <div lang={language} className="flex flex-col gap-4">
-      <div className="flex justify-end"><LanguageMenu /></div>
       {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
       <TablaCatalogo
         catalogo={catalogo}

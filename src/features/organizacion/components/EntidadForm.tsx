@@ -273,7 +273,7 @@ export function EntidadForm(props: Props) {
           }
         }}
       >
-        <DialogContent showLanguageMenu>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>{t('¿Descartar los cambios?')}</DialogTitle>
             <DialogDescription>

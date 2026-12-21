@@ -171,7 +171,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
         </div>
       </form>
       <Dialog open={confirmacion !== null} onOpenChange={(abierto) => { if (!abierto && !ocupado) setConfirmacion(null) }}>
-        <DialogContent showCloseButton={!ocupado} showLanguageMenu>
+        <DialogContent showCloseButton={!ocupado}>
           <DialogHeader>
             <DialogTitle>{t('Confirmar la evaluación')}</DialogTitle>
             <DialogDescription>
