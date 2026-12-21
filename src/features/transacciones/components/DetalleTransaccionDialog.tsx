@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useState, type ReactNode } from 'react'
 
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, InsigniaEstado } from '@/shared/ui'
@@ -82,7 +83,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
           <DialogDescription className="sr-only">Detalle de la transacción</DialogDescription>
         </DialogHeader>
         {detalle.isPending && <Cargando texto="Cargando la transacción…" />}
-        {detalle.isError && <Aviso tono="error">{mensajeError(detalle.error)}</Aviso>}
+        {detalle.isError && <ErrorApi error={detalle.error} mensaje={mensajeError(detalle.error)} />}
         {aviso && <Aviso tono="info">{aviso}</Aviso>}
         {trx && contenido(trx)}
         {trx && <SeccionesDetalle trx={trx} verCuenta={verCuenta} verAsiento={verAsiento} verAprobacion={verAprobacion} onAbrir={onAbrir} />}

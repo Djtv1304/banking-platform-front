@@ -11,14 +11,20 @@ import { ROLES_USUARIO } from '@/features/usuarios'
 const opciones = (rol: string) => getRoleNavigation(rol).flatMap((s) => s.opciones.map((o) => o.titulo))
 
 describe('vista de roles y menú comparten la configuración', () => {
-  it('muestra el corte institucional solo con permiso de corte y en matriz', () => {
-    const ruta = '/contabilidad/cortes-e201'
-    const opcionesCorte = (acciones: string[], matriz: boolean) => getVisibleSections(
-      getAccessProfile(['CONTADOR']), ['CONTADOR'], acciones, undefined, { version: 'a'.repeat(64), habilitadas: [] }, { matriz },
+  it('muestra Reclasificación contable después de Fecha contable y respeta el rol, permiso y agencia', () => {
+    const ruta = '/contabilidad/reclasificacion'
+    const opcionesCorte = (rol: string, acciones: string[], matriz: boolean) => getVisibleSections(
+      getAccessProfile([rol]), [rol], acciones, undefined,
+      { version: 'a'.repeat(64), habilitadas: ['/contabilidad/fecha-contable'] }, { matriz },
     ).flatMap(s => s.items.map(i => i.to))
-    expect(opcionesCorte([PERMISOS.corteAcceder], true)).toContain(ruta)
-    expect(opcionesCorte([PERMISOS.corteAcceder], false)).not.toContain(ruta)
-    expect(opcionesCorte([], true)).not.toContain(ruta)
+    for (const rutas of [opcionesCorte('ADMIN', [], true), opcionesCorte('CONTADOR', [PERMISOS.corteAcceder], true)]) {
+      expect(rutas).toContain(ruta)
+      expect(rutas[rutas.indexOf(ruta) - 1]).toBe('/contabilidad/fecha-contable')
+    }
+    expect(opcionesCorte('ADMIN', [], false)).not.toContain(ruta)
+    expect(opcionesCorte('CONTADOR', [PERMISOS.corteAcceder], false)).not.toContain(ruta)
+    expect(opcionesCorte('CONTADOR', [], true)).not.toContain(ruta)
+    expect(opcionesCorte('AUDITOR', [], true)).not.toContain(ruta)
     expect(getPestanasConfigurables().map(p => p.to)).not.toContain(ruta)
   })
 
@@ -136,7 +142,7 @@ describe('contratos de consulta por rol', () => {
 
 describe('matriz completa de consultas del menu por rol', () => {
   const rutas: Record<string, string[]> = {
-    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/dotaciones', '/caja/cierres', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/reportes'],
+    ADMIN: ['/', '/organizacion/entidad', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/dotaciones', '/caja/cierres', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/contabilidad/reclasificacion', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/reportes'],
     ASESOR: ['/', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/configuracion', '/tarjetas', '/caja/tipos-movimiento', '/reportes'],
     CAJERO: ['/', '/clientes-busqueda', '/cuentas', '/creditos/cobros', '/caja/cajas-fisicas', '/caja', '/bovedas', '/reportes'],
     SUPERVISOR: ['/', '/organizacion/agencias', '/productos', '/catalogos', '/clientes-busqueda', '/cuentas', '/tarjetas', '/caja/cajas-fisicas', '/caja/jornadas', '/caja/dotaciones', '/caja/cierres', '/caja/fin-de-dia', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/auditoria', '/auditoria/integridad', '/reportes'],

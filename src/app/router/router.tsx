@@ -1,4 +1,5 @@
 import { CortePage } from '@/features/contabilidad/pages/CortePage'
+import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { SolicitudesClienteCredito } from '@/features/credito/SolicitudesClienteCredito'
 import { LimitesOperacionPage, ParametrosPage, ParametroDetallePage } from '@/features/parametros'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
@@ -28,13 +29,12 @@ import { DetalleUsuarioPage, UsuariosPage, ROLES_GESTION_USUARIOS, ROLES_USUARIO
 import { FuncionesRolPage, RolesAccesosPage, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { getRoleNavigation } from '@/app/navigation/navigation'
 import { AtmPage, SimuladorAtmPage } from '@/features/atm'
-import { simuladorHabilitado } from '@/features/atm/lib/acceso'
 import { BOVEDA_ROLES, BovedasPage, DetalleBovedaPage, DetalleSolicitudPage } from '@/features/boveda'
 import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusquedaClientes } from '@/features/clientes'
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
+import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, ConAvisoApertura, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
 import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
@@ -56,11 +56,12 @@ export const router = createBrowserRouter([
   {
     element: <RequireAuth />,
     children: [
-      // Simulador de ATM (HSM simulado): solo en desarrollo; en el build desplegado la ruta no existe
-      ...(simuladorHabilitado() ? [{
+      // Simulador de ATM (HSM simulado): el permiso atm-simular lo acota a quien deba probarlo; el servidor
+      // además rechaza estas rutas fuera de app_env=development (ver noDev en SimuladorAtmPage).
+      {
         element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
         children: [{ path: '/atm-simulador', element: <SimuladorAtmPage /> }],
-      }] : []),
+      },
       {
         element: <DashboardLayout />,
         children: [
@@ -71,9 +72,10 @@ export const router = createBrowserRouter([
             { path: '/parametros/limites-operacion', element: <LimitesOperacionPage /> },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
-          { element: <RequirePermiso permiso={PERMISOS.corteAcceder} />, children: [
+          { element: <RequireRoles allowed={['ADMIN']} permisoAlternativo={PERMISOS.corteAcceder} />, children: [
             { element: <RequireMatriz />, children: [
-              { path: '/contabilidad/cortes-e201', element: <CortePage /> },
+              { path: RUTA_RECLASIFICACION, element: <CortePage /> },
+              { path: '/contabilidad/cortes-e201', element: <Navigate to={RUTA_RECLASIFICACION} replace /> },
             ] },
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
@@ -125,11 +127,17 @@ export const router = createBrowserRouter([
             children: [{ path: '/cuentas/:idCuenta/cupos', element: <CuposCuentaPage /> }],
           },
           {
-            element: <RequireRoles allowed={CLIENTES_ROLES.consultar} />,
-            children: [{ element: <RetornoBusquedaClientes />, children: [
-              { path: '/clientes-busqueda', element: <BuscarClientesPage /> },
-              { path: '/clientes-busqueda/:idCliente', element: <FichaClientePage /> },
-            ] }],
+            element: <RetornoBusquedaClientes />,
+            children: [
+              {
+                element: <RequireRoles allowed={CLIENTES_ROLES.consultar} />,
+                children: [{ path: '/clientes-busqueda', element: <BuscarClientesPage /> }],
+              },
+              {
+                element: <RequireRoles allowed={CLIENTES_ROLES.ficha} />,
+                children: [{ path: '/clientes-busqueda/:idCliente', element: <FichaClientePage /> }],
+              },
+            ],
           },
           {
             element: <RequireRoles allowed={CUENTAS_ROLES.movimientos} />,
@@ -217,7 +225,8 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireProfile allowed={ROUTE_ACCESS.cuentasContables} />,
-            children: [{ element: <RequireMatriz />, children: [
+            // E4-08: el aviso de apertura va sobre todas las pantallas contables de la matriz
+            children: [{ element: <RequireMatriz />, children: [{ element: <ConAvisoApertura />, children: [
               {
                 // CON-03 y E3-05: plan de cuentas y cuentas por producto (también SUPERVISOR);
                 // las acciones se deciden dentro de cada página
@@ -255,7 +264,7 @@ export const router = createBrowserRouter([
                   },
                 ],
               },
-            ] }],
+            ] }] }],
           },
           {
             element: <RequireRoles allowed={ROLES_GESTION_USUARIOS} />,

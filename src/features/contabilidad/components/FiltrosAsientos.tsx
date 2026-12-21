@@ -110,7 +110,7 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
 
   const monto = (campo: 'montoMin' | 'montoMax', id: string, label: string) => (
     <Campo id={id} label={label} error={visibles[campo]}>
-      <MontoInput
+      <MontoInput validacionEstricta
         id={id}
         value={borrador[campo]}
         onChange={escribir(campo)}

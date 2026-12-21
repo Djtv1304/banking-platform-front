@@ -146,6 +146,7 @@ describe('mensajes de error', () => {
 
 describe('qué se puede reversar', () => {
   it('solo una operación normal y completada', () => {
+    expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Normal', reverso: { idTransaccion: 12 } })).toBe(false)
     expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Normal' })).toBe(true)
     expect(admiteReverso({ estado: 'Reversada', tipoOperacion: 'Normal' })).toBe(false)
     expect(admiteReverso({ estado: 'Completada', tipoOperacion: 'Reverso' })).toBe(false)

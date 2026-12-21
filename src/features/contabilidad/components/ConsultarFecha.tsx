@@ -48,7 +48,7 @@ export function ConsultarFecha() {
       <p className="mt-1 mb-5 text-sm text-muted-foreground">Revisa si una fecha está en el calendario contable y si se puede operar en ella.</p>
       <form onSubmit={enviar} noValidate aria-label="Consultar una fecha" className="flex flex-col gap-5">
         <div className="flex min-w-0 flex-col gap-2.5">
-          <FechaInput
+          <FechaInput soloDigitos
             id="fecha-consulta"
             label="Fecha a consultar"
             value={borrador}

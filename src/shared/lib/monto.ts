@@ -23,7 +23,7 @@ export const soloCaracteresDeMonto = (texto: string) => texto.replace(/[^\d.,]/g
  * (más de dos decimales, miles mal agrupados, más de una coma o demasiados dígitos).
  */
 export function centavosDeTexto(texto: string): number | null {
-  const limpio = texto.replace(/[\s$]/g, '')
+  const limpio = texto.trim().replace(/^\$\s*/, '')
   if (!/^[\d.,]+$/.test(limpio)) return null
 
   let entero: string

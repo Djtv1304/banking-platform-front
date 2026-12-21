@@ -23,7 +23,7 @@ import {
   tieneComprobante,
   totalDotado,
 } from '@/features/caja/lib/formato'
-import { efectivoDeMovimiento, puedeSolicitarReverso } from '@/features/caja/lib/reverso'
+import { efectivoReversible, puedeSolicitarReverso } from '@/features/caja/lib/reverso'
 
 /**
  * Inicio de ventanilla con la jornada abierta: estado, ventanilla, solicitudes de dotación, efectivo
@@ -126,7 +126,11 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
                   {movimientos.data.items.map((movimiento) => (
                     <tr key={movimiento.idMovimientoCaja} className="border-t border-border">
                       <td className="py-2 pr-4 whitespace-nowrap">{movimiento.fechaHora ? formatearFechaHora(movimiento.fechaHora) : '—'}</td>
-                      <td className="py-2 pr-4">{etiquetaTipoMovimiento(movimiento, tipos.data)}</td>
+                      <td className="py-2 pr-4">{etiquetaTipoMovimiento(movimiento, tipos.data)}
+                        {movimiento.estadoTransaccion === 'Reversada' && <span className="block text-xs text-muted-foreground">Reversada</span>}
+                        {movimiento.tipoOperacion === 'Reverso' && movimiento.idTransaccionRelacionada != null &&
+                          <span className="block text-xs text-muted-foreground">Operación original #{movimiento.idTransaccionRelacionada}</span>}
+                      </td>
                       <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">{montoConSigno(movimiento)}</td>
                       <td className="py-2 pr-4 text-muted-foreground">{movimiento.observacion ?? '—'}</td>
                       <td className="py-2">
@@ -171,7 +175,7 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
 
 /** E7-08 · Solo el depósito (o aporte) y el retiro con su transacción; el monto es el de la operación */
 function AccionReverso({ movimiento, codigo, operacion }: { movimiento: MovimientoCaja; codigo: string | null; operacion: string }) {
-  const efectivo = efectivoDeMovimiento(codigo)
+  const efectivo = efectivoReversible(movimiento, codigo)
   if (!efectivo || movimiento.idTransaccion == null || movimiento.monto == null) return null
   return <SolicitudReverso idTransaccion={movimiento.idTransaccion} operacion={operacion} monto={movimiento.monto} efectivo={efectivo} compacto />
 }

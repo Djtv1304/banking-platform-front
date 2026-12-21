@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { ArrowLeft } from 'lucide-react'
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
@@ -112,7 +113,7 @@ export function SeccionDesglose({ id, titulo = 'Desglose de efectivo', catalogo,
         <CuadriculaDenominaciones
           denominaciones={catalogo.data}
           cantidades={cantidades}
-          registrar={registrar}
+          registrar={id => ({ ...registrar(id), formatoNumerico: 'entero' as const })}
           errores={erroresPorDenominacion(errores)}
         />
       )}
@@ -172,8 +173,8 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
           <Button type="submit" size="lg" disabled={!numero.trim() || busqueda.isFetching || detalle.isFetching}>Buscar cuenta</Button>
         </form>
         {filtro && (busqueda.isFetching || detalle.isFetching) && <Cargando texto="Buscando la cuenta…" />}
-        {filtro && busqueda.isError && <Aviso tono="error">{mensajeErrorCaja(busqueda.error, 'buscar la cuenta')}</Aviso>}
-        {filtro && esLocal && detalle.isError && <Aviso tono="error">{mensajeErrorCaja(detalle.error, 'consultar la cuenta')}</Aviso>}
+        {filtro && busqueda.isError && <ErrorApi error={busqueda.error} mensaje={mensajeErrorCaja(busqueda.error, 'buscar la cuenta')} />}
+        {filtro && esLocal && detalle.isError && <ErrorApi error={detalle.error} mensaje={mensajeErrorCaja(detalle.error, 'consultar la cuenta')} />}
         {filtro && busqueda.isSuccess && busqueda.data.items.length === 0 && <Aviso>No se encontró una cuenta con ese número.</Aviso>}
         {filtro && busqueda.isSuccess && busqueda.data.items.length > 1 && <Aviso tono="error">Hay más de una coincidencia. Verifica el número de cuenta.</Aviso>}
         {cuenta && (

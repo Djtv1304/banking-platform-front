@@ -21,7 +21,7 @@ export function CierreDiario() {
   const rolPermitido = tieneRolCierre(useAuthStore((state) => state.user?.roles))
   const puedeConsultar = usePuedeFuncion(FUNCION_CONSULTAR_CIERRE, rolPermitido)
   const puedeCerrar = usePuedeFuncion(FUNCION_CERRAR_DIA, rolPermitido)
-  if (!puedeConsultar) return null
+  if (!puedeConsultar) return <Aviso>No tienes permiso para consultar el cierre diario.</Aviso>
   return <Cierre puedeCerrar={puedeCerrar} />
 }
 

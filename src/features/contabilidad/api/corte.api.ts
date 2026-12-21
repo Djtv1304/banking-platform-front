@@ -1,15 +1,19 @@
 import { apiClient, toApiError } from '@/shared/api'
 import {
-  diferencias, identificador, leerPlan, manifiestoSchema, solicitudCorteSchema,
-  type Manifiesto,
+  contextoCorteSchema, identificador, leerPlan, preparacionCorteSchema, solicitudCorteSchema,
+  type PreparacionCorte,
 } from '@/features/contabilidad/api/corte.contract'
 
 const ruta = '/api/v1/contabilidad/cortes-e201'
 
-export async function prepararCorte(entrada: Manifiesto) {
-  const plan = manifiestoSchema.parse(entrada)
-  if (diferencias(plan).length) throw new Error('Conciliación pendiente.')
-  const { data } = await apiClient.post<unknown>(ruta, plan)
+export async function consultarContextoCorte(signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(ruta + '/contexto', { signal })
+  return contextoCorteSchema.parse(data)
+}
+
+export async function prepararCorte({ entrada, clave }: { entrada: PreparacionCorte; clave: string }) {
+  const plan = preparacionCorteSchema.parse(entrada)
+  const { data } = await apiClient.post<unknown>(ruta, plan, { headers: { 'Idempotency-Key': clave } })
   return solicitudCorteSchema.parse(data)
 }
 
@@ -25,10 +29,10 @@ export function errorCorte(error: unknown, escritura: boolean) {
   const e = toApiError(error)
   if (e.code === 'ACCESO_EXCLUSIVO_MATRIZ') return mensajeMatrizCorte
   if (e.code === 'PLAN_NO_ENCONTRADO') return 'No se encontró el manifiesto del corte.'
-  if (e.code === 'PLAN_NO_APROBABLE') return 'Ya existe un plan con ese UUID y otros datos. Usa un UUID nuevo para corregirlo.'
+  if (e.code === 'PLAN_NO_APROBABLE') return 'La clave de preparación ya se usó con otros datos. Prepara un nuevo corte.'
   if (e.status === 403) return 'No tienes permiso para esta operación.'
-  if (e.status === 422) return 'El servidor rechazó los datos. Revisa el manifiesto.'
+  if (e.status !== null && e.status < 500) return [e.message, ...e.bloqueos].join(' ')
   return escritura
-    ? 'No se pudo confirmar la preparación. Reintenta con el mismo manifiesto y UUID para recuperar la solicitud.'
+    ? 'No se pudo confirmar la preparación. Reintenta con los mismos controles y evidencias para recuperar la solicitud.'
     : 'No se pudo verificar el manifiesto del corte.'
 }

@@ -81,7 +81,7 @@ export function RangoFechasLibro({ prefijo, rango, errores, onCambiar }: { prefi
     const id = `${campo === 'fechaDesde' ? 'desde' : 'hasta'}-${prefijo}`
     return (
       <div className="flex min-w-0 flex-col gap-2.5">
-        <FechaInput
+        <FechaInput soloDigitos
           id={id}
           label={label}
           value={rango[campo]}

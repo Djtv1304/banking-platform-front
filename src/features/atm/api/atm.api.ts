@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import {
   ATM_ENDPOINTS,
+  alertaIntegridadCuadreSchema,
   cuadreSchema,
   gavetaSchema,
   liquidacionSchema,
@@ -90,6 +91,21 @@ export async function iniciarRevisionCuadre(idCuadre: number) {
 export async function cerrarCuadre(idCuadre: number, resolucion: string) {
   const { data, status } = await apiClient.patch<unknown>(ATM_ENDPOINTS.cierre(idCuadre), { resolucion })
   return validar(cuadreSchema, data, status)
+}
+
+export async function obtenerAlertaIntegridadCuadre(idCuadreATM: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(ATM_ENDPOINTS.alertaIntegridad(idCuadreATM), { signal })
+  return validar(alertaIntegridadCuadreSchema, data, status)
+}
+
+/** Queda pendiente de aprobación por doble control (202) */
+export async function solicitarReingresoCuadre(idCuadreATM: number, motivo?: string) {
+  const limpio = motivo?.trim()
+  const { data, status } = await apiClient.post<unknown>(
+    ATM_ENDPOINTS.reingreso(idCuadreATM),
+    limpio ? { motivo: limpio } : {},
+  )
+  return validar(aceptadaSchema, data, status)
 }
 
 export async function crearTerminal(cuerpo: TerminalAlta) {

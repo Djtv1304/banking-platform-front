@@ -215,6 +215,22 @@ test('un retiro que no admite reverso muestra la causa del backend y deja pedirl
   expect(solicitudes).toEqual([{ idTransaccion: 91, body: { motivo: 'Retiro duplicado', desglose: [{ idDenominacion: 2, cantidad: 3 }] } }])
 })
 
+test('oculta el reverso cuando otra sesión ya lo ejecutó', async ({ page }) => {
+  await preparar(page, { roles: ['CAJERO'], permisos: ['trx-reversar'] })
+  await page.route('**/transacciones/91/reverso', route =>
+    route.fulfill({ status: 409, json: { code: 'YA_REVERSADA', detail: 'Conflicto' } }))
+  await page.goto('/caja')
+  const accion = operaciones(page).getByRole('button', { name: 'Reversar retiro por $30,00' })
+  await accion.click()
+  const dialogo = page.getByRole('dialog', { name: 'Solicitar reverso' })
+  await dialogo.getByLabel('Motivo del reverso').fill('Retiro duplicado')
+  await dialogo.locator('#cantidad-d2').fill('3')
+  await dialogo.getByRole('button', { name: 'Solicitar reverso' }).click()
+  await expect(dialogo.getByText('Esta operación ya fue reversada.')).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
+  await expect(accion).toHaveCount(0)
+})
+
 test('sin el permiso trx-reversar el cajero no ve la acción', async ({ page }) => {
   await preparar(page, { roles: ['CAJERO'], permisos: ['trx-comprobante'] })
   await page.goto('/caja')
@@ -245,4 +261,20 @@ test('el supervisor pide el reverso de una transferencia sin efectivo y conserva
   await credito.getByRole('button', { name: 'Reversar' }).click()
   await expect(credito.getByRole('button', { name: 'Confirmar reverso' })).toBeVisible()
   await expect(page.getByRole('dialog', { name: 'Solicitar reverso' })).toHaveCount(0)
+})
+
+test('si el pago ya se reversó en otra sesión no repite el reverso inmediato', async ({ page }) => {
+  await preparar(page, { roles: ['SUPERVISOR'], permisos: ['trx-reversar'] })
+  await page.route('**/transacciones/94/reverso', route => route.fulfill({
+    status: 409, json: { code: 'TRANSACCION_YA_REVERSADA', detail: 'Conflicto', traceId: 'reverso-qa-94' },
+  }))
+  await page.goto('/transacciones')
+  await page.getByRole('button', { name: 'SIS-000094' }).click()
+  const detalle = page.getByRole('dialog', { name: 'Transacción 94' })
+  await detalle.getByRole('button', { name: 'Reversar' }).click()
+  await detalle.getByLabel('Motivo del reverso').fill('Pago duplicado')
+  await detalle.getByRole('button', { name: 'Confirmar reverso' }).click()
+  await expect(detalle.getByText('Esta transacción ya fue reversada.')).toBeVisible()
+  await expect(detalle.getByText('reverso-qa-94')).toBeVisible()
+  await expect(detalle.getByRole('button', { name: /Reversar|Confirmar reverso/ })).toHaveCount(0)
 })

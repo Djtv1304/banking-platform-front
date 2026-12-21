@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
-import { solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { mensajePermisoAdministrarCaja, operacionSinConfirmar, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
 import type { CajaFisica } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import { toApiError } from '@/shared/api'
@@ -14,23 +14,30 @@ export function LimiteEfectivoDialog({ caja, agencia, alCerrar }: { caja: CajaFi
   const [errorMonto, setErrorMonto] = useState('')
   const navegar = useNavigate()
   const solicitud = useMutation({
+    retry: false,
     mutationFn: (limite: number) => solicitarLimiteEfectivo(caja.idCajaFisica, limite),
     onSuccess: ({ idSolicitud }) => void navegar(`/aprobaciones/${idSolicitud}`),
   })
   const error = solicitud.isError ? toApiError(solicitud.error) : null
   const pendiente = error?.code === 'SOLICITUD_YA_PENDIENTE'
+  const incierta = error !== null && operacionSinConfirmar(error)
+  const bloqueada = solicitud.isPending || pendiente || incierta
   const textoError = error?.code === 'LIMITE_INFERIOR_AL_MINIMO' || error?.code === 'MINIMO_SUPERA_LIMITE_CAJA'
     ? 'El límite debe cubrir la dotación mínima de apertura aplicable, incluida la programada.'
-    : error?.status === 403 ? 'Tu perfil o agencia no permite solicitar cambios para esta caja.'
+    : error?.status === 403 ? mensajePermisoAdministrarCaja(error) ?? 'Tu perfil o agencia no permite solicitar cambios para esta caja.'
       : error?.status === 404 ? 'La caja ya no está disponible en tu alcance.'
         : undefined
 
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (solicitud.isPending || pendiente) return
+    if (bloqueada) return
     const centavos = centavosDeTexto(monto)
     if (centavos === null || centavos <= 0) {
       setErrorMonto('Ingresa un monto mayor que cero con hasta dos decimales.')
+      return
+    }
+    if (caja.montoMinimoApertura != null && centavos < Math.round(caja.montoMinimoApertura * 100)) {
+      setErrorMonto('El límite debe cubrir la dotación mínima de apertura.')
       return
     }
     setErrorMonto('')
@@ -50,16 +57,19 @@ export function LimiteEfectivoDialog({ caja, agencia, alCerrar }: { caja: CajaFi
         </dl>
         <div className="grid gap-2">
           <Label htmlFor="nuevo-limite">Nuevo límite solicitado (USD)</Label>
-          <MontoInput id="nuevo-limite" value={monto} disabled={solicitud.isPending || pendiente} aria-invalid={!!errorMonto} aria-describedby={errorMonto ? 'error-nuevo-limite' : undefined}
+          <MontoInput validacionEstricta id="nuevo-limite" value={monto} disabled={bloqueada} aria-invalid={!!errorMonto} aria-describedby={errorMonto ? 'error-nuevo-limite' : undefined}
             onChange={valor => { setMonto(valor); setErrorMonto(''); solicitud.reset() }} />
           {errorMonto && <p id="error-nuevo-limite" className="text-sm text-destructive">{errorMonto}</p>}
         </div>
         <Aviso>La solicitud debe ser aprobada por otra persona</Aviso>
-        {pendiente ? <Aviso tono="error">Ya hay una solicitud pendiente para esta caja.<Button asChild variant="outline" size="sm" className="w-fit"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button></Aviso>
+        {pendiente || incierta ? <>
+          <ErrorApi error={error} mensaje={pendiente ? 'Ya hay una solicitud pendiente para esta caja.' : 'No se pudo confirmar el envío. Consulta Aprobaciones antes de volver a solicitar el cambio.'} />
+          <Button asChild variant="outline" size="sm" className="w-fit"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button>
+        </>
           : error && <ErrorApi error={error} mensaje={textoError} />}
         <DialogFooter>
           <Button type="button" variant="outline" disabled={solicitud.isPending} onClick={alCerrar}>Volver</Button>
-          <Button type="submit" disabled={solicitud.isPending || pendiente}>{solicitud.isPending ? 'Enviando…' : 'Enviar a aprobación'}</Button>
+          <Button type="submit" disabled={bloqueada}>{solicitud.isPending ? 'Enviando…' : 'Enviar a aprobación'}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

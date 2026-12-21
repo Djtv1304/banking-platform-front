@@ -39,14 +39,26 @@ export function PendientesInicio() {
 
   const items = bandeja.data?.items.slice(0, MAXIMO_PENDIENTES_INICIO) ?? []
   const total = bandeja.data?.total ?? 0
+  const pendientesParaMi = typeof bandeja.data?.pendientesParaMi === 'number'
+    ? bandeja.data.pendientesParaMi
+    : typeof accesos.data?.pendientesParaMi === 'number'
+      ? accesos.data.pendientesParaMi
+      : 0
 
   return (
     <section aria-labelledby="pendientes-inicio" className="rounded-2xl border border-border bg-card p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="pendientes-inicio" className="font-semibold text-heading">
-          {t('Pendientes por revisar')}
-          {bandeja.data && <span className="ml-2 text-sm font-normal text-muted-foreground">({total})</span>}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <h2 id="pendientes-inicio" className="font-semibold text-heading">
+            {t('Pendientes por revisar')}
+            {bandeja.data && <span className="ml-2 text-sm font-normal text-muted-foreground">({total})</span>}
+          </h2>
+          {pendientesParaMi > 0 && (
+            <Badge className="h-6 bg-primary/15 px-2.5 text-link">
+              {t('{total} para aprobar', { total: pendientesParaMi })}
+            </Badge>
+          )}
+        </div>
         <Link to="/aprobaciones" className="text-sm font-medium text-link hover:underline">
           {t('Ver todas')}
         </Link>

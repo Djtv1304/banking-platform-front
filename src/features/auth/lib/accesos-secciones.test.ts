@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Routes, Route } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -48,7 +49,10 @@ describe('Una política para menú, rutas y accesos rápidos', () => {
     expect(html).toContain('Ficha privada')
   })
   it('el acceso rápido desaparece y vuelve al restaurar la política', () => {
-    const home = () => renderToStaticMarkup(createElement(MemoryRouter, null, createElement(StaffHome)))
+    const home = () => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      return renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, null, createElement(StaffHome))))
+    }
     useAuthStore.getState().setSession(usuario)
     expect(home()).not.toContain('href="/clientes-busqueda"')
     useAuthStore.getState().setSession({ ...usuario, accesosSecciones: { ...accesos, habilitadas: ['/', '/clientes-busqueda'] } })

@@ -1,3 +1,4 @@
+import { Input as CampoNumerico } from '@/shared/ui'
 import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button } from '@/shared/ui'
@@ -46,7 +47,7 @@ export function SolicitarEfectivo({ terminal, gavetas, enDescarga }: { terminal:
       </label>
       {gavetas.filter((g) => g.estado === 'A').map((g) => (
         <label key={g.idGaveta} className={etiqueta}>Gaveta {g.numeroGaveta} · {formatearMonto(g.valor)} (piezas)
-          <input
+          <CampoNumerico
             type="number"
             min="0"
             value={piezas[g.numeroGaveta] ?? ''}

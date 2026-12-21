@@ -26,8 +26,9 @@ const regla = {
   vigenciaDesde: '2026-06-01', vigenciaHasta: null, estado: 'A', codigo: 'JOVEN-NAT', prioridad: 10, creadoPor: 1, fechaCreacion: '2026-05-30T10:00:00',
 }
 
-async function preparar(page: Page, { roles, rechazo }: { roles: string[]; rechazo?: string }) {
+async function preparar(page: Page, { roles, rechazo, web = false }: { roles: string[]; rechazo?: string; web?: boolean }) {
   await page.clock.setFixedTime(new Date('2026-12-15T10:00:00-05:00'))
+  const canalWeb = { ...canales[0], idCanal: 20, codigoCanal: 'WEB', nombreCanal: 'Web' }
   const escrituras: { metodo: string; recurso: string; body: unknown }[] = []
   const reglas = [{ ...regla }]
   const ajenas: string[] = []
@@ -50,7 +51,7 @@ async function preparar(page: Page, { roles, rechazo }: { roles: string[]; recha
       case '/aprobaciones/accesos':
         return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 0, diasResaltar: 5 } })
       case '/catalogos/canales':
-        return route.fulfill({ json: canales })
+        return route.fulfill({ json: [...canales, canalWeb] })
       case '/catalogos/productos':
         return route.fulfill({ json: productos })
       case '/productos':
@@ -61,12 +62,20 @@ async function preparar(page: Page, { roles, rechazo }: { roles: string[]; recha
         return route.fulfill({ json: [descriptorComisiones] })
       case '/catalogos/administracion/comisiones':
         return route.fulfill({ json: [{ id: '5', estado: 'A', codigoComision: 'COM-RET', grupo: null }] })
+      case '/contabilidad/cuentas-contables':
+        return route.fulfill({ json: [] })
+      case '/parametros/tema':
+        if (metodo === 'GET') return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+        ajenas.push(`${metodo} ${recurso}`)
+        return route.fulfill({ status: 405 })
       case '/parametros/comisiones':
-        if (metodo === 'GET') return route.fulfill({ json: [comision] })
+        if (metodo === 'GET') return route.fulfill({ json: [web ? { ...comision, idCanal: canalWeb.idCanal } : comision] })
         if (rechazo) return route.fulfill({ status: 409, json: { code: rechazo, detail: 'Otra comisión activa ya cobra esa operación en el canal.' } })
         return route.fulfill({ status: 201, json: comision })
       case '/parametros/comisiones/5/tarifa':
         return route.fulfill({ json: { idComision: 5, valor: '0.5000', vigenciaDesde: '2026-01-01', vigenciaHasta: null } })
+      case '/parametros/comisiones/5':
+        return route.fulfill({ status: 202, json: { idSolicitud: 12, estado: 'Pendiente', requiereAprobacion: true } })
       case '/parametros/exoneraciones':
         if (metodo === 'GET') return route.fulfill({ json: reglas })
         // #759 · el código es único entre todas las reglas
@@ -125,13 +134,36 @@ test('un solapamiento de vigencias queda visible con el detalle del backend', as
   await expect(dialogo.getByText('Otra comisión activa ya cobra esa operación en el canal.')).toBeVisible()
 })
 
+test('impide asociar una comisión WEB a transferencias internas aunque cambie el identificador del canal', async ({ page }) => {
+  const { escrituras } = await preparar(page, { roles: ['ADMIN'], web: true })
+  const dialogo = await abrirComision(page, 'Editar')
+  const seccion = dialogo.getByRole('region', { name: 'Tipos de transacción · Web' })
+  const formulario = seccion.getByRole('form', { name: 'Asociar a un tipo de transacción' })
+  await formulario.getByLabel('Tipo de transacción').selectOption('Transferencia_Enviada')
+  await formulario.getByRole('button', { name: 'Asociar' }).click()
+  await expect(seccion.getByRole('alert')).toContainText('Las transferencias internas por WEB no tienen comisión.')
+  expect(escrituras).toHaveLength(0)
+})
+
+test('normaliza la tarifa decimal y muestra el vínculo a la solicitud de aprobación', async ({ page }) => {
+  const { escrituras } = await preparar(page, { roles: ['ADMIN'] })
+  const dialogo = await abrirComision(page, 'Editar')
+  await dialogo.getByLabel('Nuevo valor').fill('1,2345')
+  await dialogo.getByLabel('Inicio de vigencia').fill('2027-01-01')
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
+  await expect(dialogo.getByRole('link', { name: 'Consultar estado en Aprobaciones' })).toHaveAttribute('href', '/aprobaciones/12')
+  expect(escrituras).toEqual([{
+    metodo: 'PATCH', recurso: '/parametros/comisiones/5', body: { valor: '1.2345', vigenciaDesde: '2027-01-01' },
+  }])
+})
+
 test('el administrador crea una regla por subproducto y desactiva una que ya rige', async ({ page }) => {
   const { escrituras, ajenas } = await preparar(page, { roles: ['ADMIN'] })
   const dialogo = await abrirComision(page, 'Editar')
   const seccion = dialogo.getByRole('region', { name: 'Reglas de exoneración' })
   await expect(seccion.getByText('JOVEN-NAT · Ahorro joven · Persona natural')).toBeVisible()
   await expect(seccion.getByText('Prioridad 10')).toBeVisible()
-  await expect(seccion.getByText('Exonera el 100.00 % · 2 operaciones gratis al mes')).toBeVisible()
+  await expect(seccion.getByText('Exonera el 100,00 % · 2 operaciones gratis al mes')).toBeVisible()
   // Ya empezó a regir: el backend solo admite cambiarle el estado
   await expect(seccion.getByRole('button', { name: 'Editar' })).toHaveCount(0)
 
@@ -147,7 +179,17 @@ test('el administrador crea una regla por subproducto y desactiva una que ya rig
   await formulario.getByLabel('Porcentaje exonerado').fill('50')
   await formulario.getByLabel('Desde').fill('2027-01-01')
   await expect(formulario.getByLabel('Prioridad')).toHaveValue('100')
-  await formulario.getByLabel('Prioridad').fill('5')
+  const prioridad = formulario.getByLabel('Prioridad')
+  await prioridad.fill('5')
+  await prioridad.pressSequentially('e-+')
+  await expect(prioridad).toHaveValue('5')
+  const pegado = await prioridad.evaluate(input => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text', '999999')
+    return input.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  })
+  expect(pegado).toBe(false)
+  await expect(prioridad).toHaveValue('5')
   await formulario.getByLabel('Código (opcional)').fill('joven-nat')
   await formulario.getByRole('button', { name: 'Guardar regla' }).click()
   await expect(formulario.getByRole('alert')).toHaveText('Ya existe otra regla con ese código. Usa otro o déjalo vacío.')

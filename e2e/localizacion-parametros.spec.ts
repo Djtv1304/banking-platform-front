@@ -59,7 +59,7 @@ test('listado conserva agencia, búsqueda, módulo, estado y página; detalle co
   await switchLanguage(page, 'en')
   await expect(main.getByRole('heading', { name: 'Parameters', exact: true })).toBeVisible()
   await expect(main.getByRole('combobox', { name: /^Query scope/ })).toHaveValue('002')
-  await expect(main.locator('input')).toHaveValue('QA')
+  await expect(main.getByRole('textbox', { name: 'Search parameter' })).toHaveValue('QA')
   await expect(main.getByRole('combobox', { name: /^Status/ })).toHaveValue('A')
   await expect(main.getByRole('combobox', { name: /^Module/ })).toHaveValue('Modulo QA ñ')
   await expect(main.getByRole('cell', { name: descripcion, exact: false })).toBeVisible()

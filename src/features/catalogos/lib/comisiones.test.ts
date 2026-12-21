@@ -15,20 +15,26 @@ const regla: Exoneracion = {
 }
 
 describe('errorAsociacion', () => {
+  it('conserva la gratuidad de la transferencia interna WEB sin afectar ventanilla', () => {
+    const envio = { ...asociacion, codigoTipoTransaccion: 'Transferencia_Enviada', vigenciaHasta: '2027-12-31' }
+    expect(errorAsociacion({ ...envio, idCanal: 20 }, comision, HOY, 'WEB')).toContain('no tienen comisión')
+    expect(errorAsociacion({ ...envio, idCanal: 3 }, comision, HOY, 'VENT')).toBeNull()
+  })
+
   it('pide el tipo de transacción', () => {
-    expect(errorAsociacion({ ...asociacion, codigoTipoTransaccion: '' }, comision, HOY)).toBe('Elige el tipo de transacción.')
+    expect(errorAsociacion({ ...asociacion, codigoTipoTransaccion: '' }, comision, HOY, 'VENT')).toBe('Elige el tipo de transacción.')
   })
 
   it('no acepta un inicio pasado ni un final que no sea posterior', () => {
-    expect(errorAsociacion({ ...asociacion, vigenciaDesde: '2026-12-14' }, comision, HOY)).toMatch(/antes de hoy/)
-    expect(errorAsociacion({ ...asociacion, vigenciaHasta: HOY }, comision, HOY)).toMatch(/posterior/)
+    expect(errorAsociacion({ ...asociacion, vigenciaDesde: '2026-12-14' }, comision, HOY, 'VENT')).toMatch(/antes de hoy/)
+    expect(errorAsociacion({ ...asociacion, vigenciaHasta: HOY }, comision, HOY, 'VENT')).toMatch(/posterior/)
   })
 
   it('exige quedar dentro de la vigencia de la comisión', () => {
-    expect(errorAsociacion(asociacion, comision, HOY)).toMatch(/dentro de la vigencia/)
-    expect(errorAsociacion({ ...asociacion, vigenciaHasta: '2028-01-01' }, comision, HOY)).toMatch(/dentro de la vigencia/)
-    expect(errorAsociacion({ ...asociacion, vigenciaHasta: '2027-12-31' }, comision, HOY)).toBeNull()
-    expect(errorAsociacion(asociacion, { ...comision, vigenciaHasta: null }, HOY)).toBeNull()
+    expect(errorAsociacion(asociacion, comision, HOY, 'VENT')).toMatch(/dentro de la vigencia/)
+    expect(errorAsociacion({ ...asociacion, vigenciaHasta: '2028-01-01' }, comision, HOY, 'VENT')).toMatch(/dentro de la vigencia/)
+    expect(errorAsociacion({ ...asociacion, vigenciaHasta: '2027-12-31' }, comision, HOY, 'VENT')).toBeNull()
+    expect(errorAsociacion(asociacion, { ...comision, vigenciaHasta: null }, HOY, 'VENT')).toBeNull()
   })
 })
 

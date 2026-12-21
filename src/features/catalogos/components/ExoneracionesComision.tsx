@@ -62,7 +62,7 @@ export function ExoneracionesComision({ comision, puedeEditar, hoy }: { comision
                 <InsigniaEstado tono={r.estado === 'A' ? 'exito' : 'neutro'}>{r.estado === 'A' ? 'Activa' : 'Inactiva'}</InsigniaEstado>
               </div>
               <p className="text-sm">
-                Exonera el {r.porcentajeExonerado.toFixed(2)} %
+                Exonera el {r.porcentajeExonerado.toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} %
                 {r.operacionesGratisMes !== null && ` · ${r.operacionesGratisMes} operaciones gratis al mes`}
               </p>
               <p className="text-sm">Prioridad {r.prioridad}</p>
@@ -161,13 +161,13 @@ function FormularioRegla({ comision, regla, hoy, productos, onCancelar, onGuarda
           </select>
         </label>
         <label className="block text-sm">Porcentaje exonerado
-          <Input inputMode="decimal" value={campos.porcentajeExonerado} onChange={(e) => cambiar('porcentajeExonerado')(e.target.value)} />
+          <Input inputMode="decimal" formatoNumerico="porcentaje" value={campos.porcentajeExonerado} onChange={(e) => cambiar('porcentajeExonerado')(e.target.value)} />
         </label>
         <label className="block text-sm">Operaciones gratis al mes (opcional)
-          <Input inputMode="numeric" value={campos.operacionesGratisMes} onChange={(e) => cambiar('operacionesGratisMes')(e.target.value)} />
+          <Input inputMode="numeric" formatoNumerico="cupo" value={campos.operacionesGratisMes} onChange={(e) => cambiar('operacionesGratisMes')(e.target.value)} />
         </label>
         <label className="block text-sm">Prioridad
-          <Input inputMode="numeric" aria-describedby="prioridad-ayuda" value={campos.prioridad} onChange={(e) => cambiar('prioridad')(e.target.value)} />
+          <Input inputMode="numeric" formatoNumerico="cupo" aria-describedby="prioridad-ayuda" value={campos.prioridad} onChange={(e) => cambiar('prioridad')(e.target.value)} />
           <span id="prioridad-ayuda" className="text-xs text-muted-foreground">De 1 a 32.767. Se evalúa primero la de menor número.</span>
         </label>
         {regla ? (

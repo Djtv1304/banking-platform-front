@@ -16,9 +16,11 @@
 /* ── 1. Paleta de marca ─────────────────────────────────────────────── */
 :root {
     /* Marca */
-    --brand-amber: #FF8F00;        /* Acción principal */
-    --brand-amber-ink: #A65500;    /* Enlaces sobre fondos claros (contraste AA) */
-    --brand-ink: #0F172A;          /* Texto sobre ámbar y sobre fondos claros */
+    --brand-amber: #660C6B;        /* Acción principal (morado institucional por defecto) */
+    --brand-amber-ink: #420845;    /* Enlaces sobre fondos claros (contraste AA) */
+    --brand-amber-light: #CF66D5;  /* Enlaces sobre fondos oscuros (.dark, contraste AA) */
+    --brand-on-primary: #FFFFFF;   /* Texto sobre el color primario */
+    --brand-ink: #0F172A;          /* Texto sobre fondos claros */
     --brand-navy: #21283A;         /* Azul carbón marino */
     --brand-navy-deep: #1C3B5E;    /* Azul profundo */
     --brand-sky: #85C8FF;          /* Celeste: info, badges, checks */
@@ -61,7 +63,7 @@
     --popover: var(--brand-white);
     --popover-foreground: var(--brand-ink);
     --primary: var(--brand-amber);
-    --primary-foreground: var(--brand-ink);
+    --primary-foreground: var(--brand-on-primary);
     --secondary: var(--brand-mist);
     --secondary-foreground: var(--brand-ink);
     --muted: var(--brand-mist);
@@ -81,7 +83,7 @@
     --sidebar: var(--brand-white);
     --sidebar-foreground: var(--brand-ink);
     --sidebar-primary: var(--brand-amber);
-    --sidebar-primary-foreground: var(--brand-ink);
+    --sidebar-primary-foreground: var(--brand-on-primary);
     --sidebar-accent: var(--brand-mist);
     --sidebar-accent-foreground: var(--brand-ink);
     --sidebar-border: var(--brand-border);
@@ -93,7 +95,7 @@
     --panel: var(--brand-night-panel);
     --field: var(--brand-night-field);
     --heading: var(--brand-cloud);
-    --link: var(--brand-amber);
+    --link: var(--brand-amber-light);
 
     --background: var(--brand-night-panel);
     --foreground: var(--brand-cloud);

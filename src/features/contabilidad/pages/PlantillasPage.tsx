@@ -125,9 +125,9 @@ function CeldaRegla({ etiqueta, children }: { etiqueta: string; children: ReactN
 }
 
 function TablaReglas({ reglas, seleccionar }: { reglas: ReglaContable[]; seleccionar: (regla: ReglaContable) => void }) {
-  return <section aria-label="Resultados de plantillas" className="min-w-0">
+  return <section aria-label="Resultados de plantillas" className="relative min-w-0 max-lg:overflow-x-clip">
     <table role="table" aria-label="Catálogo de reglas contables" className="block w-full text-left text-sm lg:table lg:table-fixed">
-      <thead role="rowgroup" className="sr-only bg-field lg:not-sr-only"><tr role="row">{columnas.map(columna =>
+      <thead role="rowgroup" className="sr-only top-0 left-0 bg-field lg:not-sr-only"><tr role="row">{columnas.map(columna =>
         <th key={columna} role="columnheader" scope="col" className="px-2 py-3 first:w-1/4">{columna}</th>
       )}</tr></thead>
       <tbody role="rowgroup" className="grid gap-3 lg:table-row-group">
@@ -477,7 +477,7 @@ export function DetallePlantilla({ plantilla, seleccionar, alGuardar, puedeEdita
 
     {!puedeEditar && <p className="text-sm text-muted-foreground">Acceso de solo consulta. Puedes revisar las versiones y sus líneas.</p>}
     {puedeEditar && !editando && <Button className="w-fit" onClick={() => setEditando(true)}>Preparar nueva versión</Button>}
-    {editando && puedeEditar && <EditarVersionPlantilla plantilla={plantilla} fecha={fecha} alGuardar={alGuardar} cerrar={() => setEditando(false)} />}
+    {editando && puedeEditar && <EditarVersionPlantilla plantilla={plantilla} conceptos={catalogos?.conceptosContables} fecha={fecha} alGuardar={alGuardar} cerrar={() => setEditando(false)} />}
 
     {regla && <AuditoriaRegla regla={regla} />}
 

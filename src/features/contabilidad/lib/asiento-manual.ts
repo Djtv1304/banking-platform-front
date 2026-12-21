@@ -8,9 +8,10 @@ import {
   type AsientoManual,
 } from '@/features/contabilidad/api/asientos.contract'
 import type { LineaAsientoPropuesta } from '@/features/contabilidad/lib/grilla-asiento'
+import type { TipoAsientoManual } from '@/features/contabilidad/lib/apertura'
 import { esReverso } from '@/features/contabilidad/lib/asientos'
 import { esNoDisponible } from '@/features/contabilidad/lib/mensajes'
-import type { ApiError } from '@/shared/api'
+import { MENSAJE_APERTURA_REQUERIDA, type ApiError } from '@/shared/api'
 
 export function errorConcepto(concepto: string): string | undefined {
   const largo = concepto.trim().length
@@ -41,12 +42,14 @@ export const cuerpoAsiento = (
   idAgencia: string,
   lineas: LineaAsientoPropuesta[],
   documento: DocumentoBorrador = { tipo: '', numero: '' },
+  tipoAsiento: TipoAsientoManual = 'MANUAL',
 ): AsientoManual => {
   const tipo = documento.tipo.trim()
   const numero = documento.numero.trim()
   return {
     concepto: concepto.trim().replace(/\s+/g, ' '),
     idAgencia,
+    tipo: tipoAsiento,
     documentoSoporte: tipo && numero ? { tipo, numero } : null,
     lineas,
   }
@@ -117,6 +120,7 @@ const MENSAJES: Record<string, string> = {
   PERIODO_CONTABLE_NO_ABIERTO: 'El día o el mes contable no están abiertos: no se pueden registrar asientos ahora.',
   MOTIVO_INVALIDO: `Escribe un motivo de hasta ${MAXIMO_MOTIVO} caracteres.`,
   FECHA_CONTABLE_CERRADA: 'La fecha contable está cerrada: no se pueden registrar asientos hoy.',
+  APERTURA_REQUERIDA: MENSAJE_APERTURA_REQUERIDA,
   AUTOAPROBACION_NO_PERMITIDA: 'No puedes aprobar un asiento que registraste tú: debe aprobarlo otra persona.',
 }
 

@@ -4,6 +4,7 @@
 export { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad/api/contabilidad.contract'
 export type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 export { etiquetaEstadoAsiento } from '@/features/contabilidad/lib/asientos'
+export { ConAvisoApertura } from '@/features/contabilidad/components/AvisoApertura'
 export { PlanCuentasPage } from '@/features/contabilidad/pages/PlanCuentasPage'
 export { AsientosPage } from '@/features/contabilidad/pages/AsientosPage'
 export { BalanceComprobacionPage } from '@/features/contabilidad/pages/BalanceComprobacionPage'

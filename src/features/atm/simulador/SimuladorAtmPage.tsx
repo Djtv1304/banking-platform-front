@@ -157,10 +157,6 @@ export function SimuladorAtmPage() {
     })
   }
 
-  if (!import.meta.env.DEV) {
-    return <Marco><Mensaje tipo="error">El simulador de ATM solo está disponible en el entorno de desarrollo.</Mensaje></Marco>
-  }
-
   const cuentas = sesion?.cuentas ?? []
   return (
     <Marco>

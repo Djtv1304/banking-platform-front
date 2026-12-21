@@ -10,6 +10,7 @@ import { hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/au
 import { LIMITES_ROLES } from '@/features/parametros/api/limites.contract'
 import { Aviso, Button, Cargando, Input, Paginacion } from '@/shared/ui'
 import { listarParametros } from '@/features/parametros/api/parametros.api'
+import { SelectorColorTema } from '@/features/parametros/components/SelectorColorTema'
 import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasParametro'
 import { agenciaConsultada } from '@/features/parametros/lib/alcance'
 
@@ -37,6 +38,7 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
   const seleccionClase = 'rounded-lg border border-border bg-field px-3 py-2 text-sm'
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
     <header className="flex flex-wrap items-end justify-between gap-4"><div><h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><SlidersHorizontal />{auditoria ? t("Historial de parámetros") : t("Parametros")}</h1><p className="mt-2 text-muted-foreground">{auditoria ? t("Consulta los valores de negocio vigentes, programados e históricos.") : t("Valores de negocio, programaciones e historial. Las condiciones pasadas se conservan.")}</p></div>{!auditoria && hasAnyRole(usuario?.roles ?? [], LIMITES_ROLES.consultar) && <Button asChild variant="outline"><Link to="/parametros/limites-operacion"><Gauge aria-hidden />{tKnown('Límites operativos por transacción y canal')}</Link></Button>}</header>
+    {!auditoria && hasAnyRole(usuario?.roles ?? [], ['ADMIN']) && <SelectorColorTema />}
     <section className="rounded-3xl border border-border bg-card p-6">
       <form className="mb-6 flex flex-wrap items-end gap-4" onSubmit={e => e.preventDefault()}>
         <label className="flex min-w-60 flex-1 flex-col gap-2 text-sm"><span className="flex items-center gap-2"><Search size={16} />{t("Buscar parametro")}</span><Input value={buscar} onChange={e => filtrar(setBuscar, e.target.value)} placeholder={t('Clave o descripcion')} /></label>

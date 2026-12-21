@@ -115,7 +115,7 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
           errorTipo={errors.tipoDocumento?.message} errorNumero={errors.numeroDocumento?.message} />
         <Controller name="monto" control={control} render={({ field }) => (
           <Campo id="transferencia-monto" etiqueta="Monto de la transferencia" error={errors.monto?.message}>
-            <MontoInput id="transferencia-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'transferencia-monto-error' : undefined} />
+            <MontoInput validacionEstricta id="transferencia-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'transferencia-monto-error' : undefined} />
           </Campo>
         )} />
         <Button className="justify-self-end" type="submit">Revisar transferencia</Button>

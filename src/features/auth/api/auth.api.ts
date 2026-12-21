@@ -1,5 +1,5 @@
 import { ApiError, apiClient, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
-import { AUTH_ENDPOINTS, contextoAgenciasSchema, meResponseSchema, type LogoutResponse } from '@/features/auth/api/auth.contract'
+import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgenciasSchema, meResponseSchema, type LogoutResponse } from '@/features/auth/api/auth.contract'
 
 /**
  * URL para iniciar sesión. Se usa como `href` (navegación completa): el backend responde con un 302
@@ -44,4 +44,14 @@ export async function seleccionarAgencia(idAgencia: string | null) {
 /** Renueva la sesión en WorkOS (204). Solo por una acción del usuario: cuenta como actividad. */
 export async function refresh() {
   await apiClient.post(AUTH_ENDPOINTS.refresh)
+}
+
+export async function obtenerAtajos(signal?: AbortSignal): Promise<string[]> {
+  const { data } = await apiClient.get<unknown>(AUTH_ENDPOINTS.atajos, { signal })
+  return atajosResponseSchema.parse(data).claves
+}
+
+export async function guardarAtajos(claves: string[]): Promise<void> {
+  const body = atajosEntradaSchema.parse({ claves })
+  await apiClient.put(AUTH_ENDPOINTS.atajos, body)
 }

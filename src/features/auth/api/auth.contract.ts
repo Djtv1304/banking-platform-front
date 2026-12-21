@@ -40,6 +40,8 @@ export const AUTH_ENDPOINTS = {
   refresh: '/api/v1/auth/refresh',
   /** POST · Borra la cookie y devuelve LogoutResponse. Es idempotente. */
   logout: '/api/v1/auth/logout',
+  /** GET / PUT · Accesos rápidos personalizados del usuario autenticado. */
+  atajos: '/api/v1/auth/atajos',
 } as const
 
 /**
@@ -105,3 +107,13 @@ export function esMotivoCierre(code: unknown): code is MotivoCierre {
 
 export const agenciaAsignadaSchema = z.object({ idAgencia: z.string(), codigo: z.string(), estado: z.string(), principal: z.boolean().optional().default(false) })
 export const contextoAgenciasSchema = z.object({ idAgencia: z.string().nullable(), agenciaEsMatriz: z.boolean().default(false), idAgenciaPrincipal: z.string().nullable(), agenciasAsignadas: z.array(agenciaAsignadaSchema), agenciasPermitidas: z.array(agenciaAsignadaSchema), requiereSeleccionAgencia: z.boolean(), alcanceGlobal: z.boolean().optional().default(false), accesoTodasAgencias: z.boolean().optional().default(false) })
+
+export const CLAVE_ATAJO_RE = /^[a-z0-9_-]{1,40}$/
+export const MAX_ATAJOS = 12
+export const atajosResponseSchema = z.object({ claves: z.array(z.string()) })
+export const atajosEntradaSchema = z.object({
+  claves: z.array(z.string().regex(CLAVE_ATAJO_RE)).max(MAX_ATAJOS).refine(
+    (items) => new Set(items).size === items.length,
+    'No se permiten atajos duplicados.',
+  ),
+}).strict()

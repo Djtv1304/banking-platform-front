@@ -35,12 +35,12 @@ describe('SeguroDepositos', () => {
     estado.plan = [{ idCuentaContable: 11, codigoCuenta: '740405', nombreCuenta: 'Depósitos no cubiertos' }]
   })
 
-  it('no aparece sin la función ni en un mes sin registrar', () => {
+  it('oculta datos sin permiso y avisa cuando falta el período', () => {
     estado.conFuncion = false
     expect(html()).toBe('')
     estado.conFuncion = true
     estado.consulta = falla(new ApiError('x', 404, 'PERIODO_NO_ENCONTRADO'))
-    expect(html()).toBe('')
+    expect(html()).toContain('El período seleccionado aún no está registrado')
   })
 
   it('muestra las primas, los no cubiertos y sus asientos', () => {

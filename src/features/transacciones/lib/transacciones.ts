@@ -168,8 +168,8 @@ export function mensajeError(error: unknown, accion: 'consultar' | 'reversar' = 
 }
 
 /** Solo una operación normal y completada admite reverso; el backend decide lo demás (jornada, saldo, piezas) */
-export const admiteReverso = (trx: { estado?: string | null; tipoOperacion?: string | null }) =>
-  trx.estado === 'Completada' && trx.tipoOperacion === 'Normal'
+export const admiteReverso = (trx: { estado?: string | null; tipoOperacion?: string | null; reverso?: object | null }) =>
+  trx.estado === 'Completada' && trx.tipoOperacion === 'Normal' && trx.reverso == null
 
 // E7-12 · Detalle ampliado
 

@@ -9,7 +9,8 @@ import {
   type CausaLiquidacion,
 } from '@/features/cuenta/api/certificados.api'
 
-const usd = (importe: string | null) => importe === null ? 'No disponible' : `USD ${importe}`
+const moneda = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" })
+const usd = (importe: string | null) => importe === null ? 'No disponible' : moneda.format(Number(importe))
 const selectClass = 'w-full rounded-md border border-border bg-background p-2'
 
 export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
@@ -54,7 +55,7 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
 
   function abonar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    const cuentaDestino = Number(destino)
+    const cuentaDestino = ahorros.data?.length === 1 ? ahorros.data[0].idCuenta : Number(destino)
     if (!ahorros.data?.some(ahorro => ahorro.idCuenta === cuentaDestino)) return
     if (intento.current?.destino !== cuentaDestino) {
       intento.current = { destino: cuentaDestino, clave: crypto.randomUUID() }
@@ -70,12 +71,15 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
   return (
     <section className="space-y-5 rounded-xl border border-border bg-card p-5">
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Dato nombre="Saldo de aportes" valor={usd(datos.saldoAportes)} />
+        <Dato nombre="Saldo del certificado" valor={usd(datos.saldoAportes)} />
         <Dato nombre="Mínimo del primer aporte" valor={usd(datos.minimoPrimerAporte)} />
         <Dato nombre="Tope individual" valor={usd(datos.topeIndividual)} />
         <Dato nombre="Aporte adicional permitido" valor={usd(datos.montoAdicionalPermitido)} />
         <Dato nombre="Tope anual consumido" valor={usd(datos.topeAnualConsumido)} />
       </dl>
+      {datos.bloqueosRedencion.length > 0 && <Aviso><ul className="list-disc pl-5">
+        {datos.bloqueosRedencion.map(b => <li key={b.codigo}>{b.detalle}</li>)}
+      </ul></Aviso>}
       {enviada && !liquidacion && <p role="status">Solicitud #{enviada} enviada a aprobación.</p>}
       {solicitarDisponible && (
         <form className="space-y-3" onSubmit={enviar}>
@@ -107,16 +111,16 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
       {pagar.data && <p role="status">Abono realizado. Comprobante {pagar.data.numeroComprobante}.</p>}
       {puedePagar && (
         <form className="space-y-3" onSubmit={abonar}>
-          <Label htmlFor="ahorro-redencion">Cuenta de ahorro para el abono</Label>
+          {ahorros.data?.length !== 1 && <Label htmlFor="ahorro-redencion">Cuenta de ahorro para el abono</Label>}
           {ahorros.isError && <ErrorApi error={ahorros.error} />}
-          <select id="ahorro-redencion" value={destino} required className={selectClass}
+          {ahorros.data?.length === 1 ? <p>Cuenta de destino {ahorros.data[0].numeroCuenta}</p> : <select id="ahorro-redencion" value={destino} required className={selectClass}
             disabled={ahorros.isPending || pagar.isPending} onChange={evento => setDestino(evento.target.value)}>
             <option value="" disabled>Selecciona una cuenta</option>
             {ahorros.data?.map(ahorro => <option key={ahorro.idCuenta} value={ahorro.idCuenta}>{ahorro.numeroCuenta}</option>)}
-          </select>
+          </select>}
           {ahorros.data?.length === 0 && <Aviso>El cliente no tiene ahorros activos en esta agencia.</Aviso>}
           {pagar.isError && <ErrorApi error={pagar.error} />}
-          <Button type="submit" disabled={!destino || pagar.isPending}>Abonar a ahorro</Button>
+          <Button type="submit" disabled={(ahorros.data?.length !== 1 && !destino) || pagar.isPending}>Abonar a ahorro</Button>
         </form>
       )}
     </section>

@@ -26,6 +26,12 @@ afterEach(() => {
 })
 
 describe('comprobante de ventanilla (E7-07)', () => {
+  it('mantiene el archivo original cuando el tipo PDF incluye parámetros', async () => {
+    const original = new Blob(['%PDF-1.7'], { type: 'application/pdf; charset=binary' })
+    get.mockResolvedValue({ data: original, status: 200 })
+    await expect(obtenerComprobante(41)).resolves.toBe(original)
+  })
+
   it('pide el PDF de la transacción como archivo', async () => {
     get.mockResolvedValue({ data: pdf, status: 200 })
     await expect(obtenerComprobante(41)).resolves.toBe(pdf)

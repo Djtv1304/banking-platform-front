@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import { obtenerContextoAgencias } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
@@ -15,6 +15,8 @@ import { GrillaAsiento } from '@/features/contabilidad/components/GrillaAsiento'
 import { useAsiento } from '@/features/contabilidad/hooks/useAsientos'
 import { useEnviarAsiento, useGuardarAsiento } from '@/features/contabilidad/hooks/useAsientoManual'
 import { useGrillaAsiento } from '@/features/contabilidad/hooks/useGrillaAsiento'
+import { useTiposAsiento } from '@/features/contabilidad/hooks/useTiposConceptos'
+import { tipoDeBorrador, tipoDeConsulta, type TipoAsientoManual } from '@/features/contabilidad/lib/apertura'
 import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import {
   cuerpoAsiento,
@@ -41,6 +43,9 @@ export function NuevoAsientoPage() {
   const id = idDeRuta(parametro)
   const plan = usePlanCuentas()
   const asiento = useAsiento(id ?? null)
+  // E4-08: el borrador sólo trae idTipoAsiento; sin el catálogo no se sabe si es de apertura
+  const tipos = useTiposAsiento(typeof id === 'number')
+  const [consulta] = useSearchParams()
   const enviado = enviadoDeNavegacion(useLocation().state)
 
   const contenido = (() => {
@@ -49,7 +54,8 @@ export function NuevoAsientoPage() {
     if (enviado) return <AsientoEnviado pendiente={enviado.pendiente} />
     if (plan.isError) return <Aviso tono="error">{mensajeErrorPlanCuentas(toApiError(plan.error), 'consulta')}</Aviso>
     if (id !== null && asiento.isError) return <Aviso tono="error">{mensajeErrorAsientos(toApiError(asiento.error))}</Aviso>
-    if (plan.isPending || (id !== null && asiento.isPending)) return <Cargando texto="Preparando el asiento…" />
+    if (id !== null && tipos.isError) return <Aviso tono="error">{toApiError(tipos.error).message}</Aviso>
+    if (plan.isPending || (id !== null && (asiento.isPending || tipos.isPending))) return <Cargando texto="Preparando el asiento…" />
     if (asiento.data && !esBorrador(asiento.data.estado)) {
       return (
         <Aviso>
@@ -57,7 +63,17 @@ export function NuevoAsientoPage() {
         </Aviso>
       )
     }
-    return <FormularioAsiento key={id ?? 'nuevo'} plan={plan.data} asiento={id === null ? undefined : asiento.data} />
+    const tipoInicial = id === null || !asiento.data
+      ? tipoDeConsulta(consulta.get('tipo'))
+      : tipoDeBorrador(asiento.data.idTipoAsiento, tipos.data ?? [])
+    return (
+      <FormularioAsiento
+        key={id ?? 'nuevo'}
+        plan={plan.data}
+        asiento={id === null ? undefined : asiento.data}
+        tipoInicial={tipoInicial}
+      />
+    )
   })()
 
   return (
@@ -78,6 +94,11 @@ export function NuevoAsientoPage() {
     </div>
   )
 }
+
+const OPCIONES_TIPO: readonly { valor: TipoAsientoManual; etiqueta: string }[] = [
+  { valor: 'MANUAL', etiqueta: 'Manual' },
+  { valor: 'APERTURA', etiqueta: 'Apertura' },
+]
 
 type Resultado = { tipo: 'guardado' } | { tipo: 'error'; error: ApiError }
 
@@ -115,13 +136,14 @@ function AsientoEnviado({ pendiente }: { pendiente: boolean }) {
   )
 }
 
-function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?: AsientoDetalle }) {
+function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContable[]; asiento?: AsientoDetalle; tipoInicial: TipoAsientoManual }) {
   const navigate = useNavigate()
   // Al guardar desde «nuevo» la ruta cambia y el formulario se monta de nuevo: el aviso llega por la navegación
   const guardadoAlNavegar = guardadoDeNavegacion(useLocation().state)
   const [iniciales] = useState(() => (asiento ? lineasDeAsiento(asiento.detalle, indiceDeCuentas(plan)) : undefined))
   const grilla = useGrillaAsiento(plan, iniciales)
   const [idAsiento, setIdAsiento] = useState<number | null>(asiento?.idAsientoContable ?? null)
+  const [tipo, setTipo] = useState<TipoAsientoManual>(tipoInicial)
   const [concepto, setConcepto] = useState(asiento?.concepto ?? '')
   const [agenciaElegida, setAgenciaElegida] = useState(asiento?.idAgencia ?? '')
   const [documento, setDocumento] = useState({
@@ -150,7 +172,7 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
   const puedeEnviar = !motivoNoEnviar && !ocupado
 
   const guardarBorrador = async (lineas: NonNullable<ReturnType<typeof lineasParaBorrador>>, navegar = true) => {
-    const id = await guardar.mutateAsync({ idAsiento, asiento: cuerpoAsiento(concepto, idAgencia, lineas, documento) })
+    const id = await guardar.mutateAsync({ idAsiento, asiento: cuerpoAsiento(concepto, idAgencia, lineas, documento, tipo) })
     if (idAsiento === null) {
       setIdAsiento(id)
       if (!navegar) return id
@@ -241,6 +263,31 @@ function FormularioAsiento({ plan, asiento }: { plan: CuentaContable[]; asiento?
             </p>
           )}
         </div>
+        <fieldset className="flex flex-col gap-2 md:col-span-2" aria-describedby={tipo === 'APERTURA' ? 'asiento-tipo-ayuda' : undefined}>
+          <legend className="mb-2 text-sm font-semibold text-heading">Tipo de asiento</legend>
+          <div className="flex flex-wrap gap-3">
+            {OPCIONES_TIPO.map(opcion => (
+              <label
+                key={opcion.valor}
+                className="flex h-11 cursor-pointer items-center gap-2 rounded-xl border border-border bg-field px-4 text-base has-checked:border-primary has-checked:ring-3 has-checked:ring-primary/20 has-disabled:cursor-not-allowed has-disabled:opacity-70"
+              >
+                <input
+                  type="radio"
+                  name="asiento-tipo"
+                  value={opcion.valor}
+                  checked={tipo === opcion.valor}
+                  disabled={ocupado}
+                  className="size-4 accent-primary"
+                  onChange={() => setTipo(opcion.valor)}
+                />
+                {opcion.etiqueta}
+              </label>
+            ))}
+          </div>
+          {tipo === 'APERTURA' && (
+            <p id="asiento-tipo-ayuda" className="text-xs text-muted-foreground">Registra los saldos iniciales de la cooperativa.</p>
+          )}
+        </fieldset>
         <fieldset
           className="flex flex-col gap-2 md:col-span-2"
           aria-describedby={verDocumento ? 'asiento-documento-error' : undefined}

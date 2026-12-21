@@ -2,7 +2,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
-import { Button, Input, Label } from '@/shared/ui'
+import { centavosDeTexto } from '@/shared/lib/monto'
+import { Button, Input, Label, MontoInput } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
 import {
   consultarRetenciones, RETENCIONES_TIPO, solicitarLiberacion, solicitarRetencion, type TipoRetencion,
@@ -30,6 +31,8 @@ interface Props {
 export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGestionarRetencion, cumplimiento, permisos }: Props) {
   const cache = useQueryClient()
   const puedeLeerEvidencia = permisos?.includes('cli-archivo-ver') ?? false
+  const [montoAlta, setMontoAlta] = useState('')
+  const [errorMonto, setErrorMonto] = useState(false)
   const [tipoAlta, setTipoAlta] = useState<TipoRetencion>('OrdenJudicial')
   const [modo, setModo] = useState<Modo | null>(null)
   const [aceptada, setAceptada] = useState<number | null>(null)
@@ -68,13 +71,24 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
     setAceptada(null)
     setEvidencia(null)
     setTipoAlta('OrdenJudicial')
+    setMontoAlta('')
+    setErrorMonto(false)
     setModo(siguiente)
   }
 
   function solicitar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     if (enviar.isPending || porRevisar || (modo?.tipo === 'liberar' && modo.judicial && !evidencia)) return
-    enviar.mutate(new FormData(evento.currentTarget))
+    const formulario = new FormData(evento.currentTarget)
+    if (modo?.tipo === 'alta') {
+      const centavos = centavosDeTexto(montoAlta)
+      if (centavos === null || centavos < 1) {
+        setErrorMonto(true)
+        return
+      }
+      formulario.set('monto', (centavos / 100).toFixed(2))
+    }
+    enviar.mutate(formulario)
   }
 
   return (
@@ -107,7 +121,9 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
                   {Object.entries(RETENCIONES_TIPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
                 </select>
               </div>
-              <div><Label htmlFor="ret-monto">Monto (USD)</Label><Input id="ret-monto" name="monto" type="number" step="0.01" min="0.01" required /></div>
+              <div><Label htmlFor="ret-monto">Monto (USD)</Label><MontoInput id="ret-monto" value={montoAlta} required aria-invalid={errorMonto}
+                onChange={monto => { setMontoAlta(monto); setErrorMonto(false) }} />
+                {errorMonto && <p role="alert" className="text-sm text-destructive">Ingresa un monto mayor que cero con hasta dos decimales.</p>}</div>
               <div><Label htmlFor="ret-documento">Documento de referencia</Label><Input id="ret-documento" name="documento" maxLength={60} required /></div>
               <div><Label htmlFor="ret-fecha">Fecha fin (opcional)</Label><Input id="ret-fecha" name="fecha" type="date" />{tipoAlta === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">Último día contable admisible para pagar. El levantamiento requiere su propia orden.</p>}</div>
             </div>

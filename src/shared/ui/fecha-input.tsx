@@ -8,6 +8,7 @@ import { monthName } from '@/shared/i18n/formats'
 const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 
 interface Props {
+  soloDigitos?: boolean
   id: string
   label: string
   value: string
@@ -23,7 +24,7 @@ interface Props {
 }
 
 /** Fecha histórica conocida: día, mes y año explícitos, sin depender del locale del navegador. */
-export function FechaInput({ id, label, value, onChange, onBlur, inputRef, invalid, errorId, required, inputClassName, autoComplete, accion }: Props) {
+export function FechaInput({ id, soloDigitos, label, value, onChange, onBlur, inputRef, invalid, errorId, required, inputClassName, autoComplete, accion }: Props) {
   const t = useTranslate()
   const language = useLanguage()
   const partes = partesDeFecha(value)
@@ -40,7 +41,7 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
           <div className="flex min-w-16 flex-1 flex-col gap-1.5">
             <label htmlFor={id} className="text-sm text-muted-foreground">{t('Día')}</label>
             <Input
-              id={id} ref={inputRef} name={`${id}-dia`} type="text" inputMode="numeric"
+              id={id} ref={inputRef} name={`${id}-dia`} type="text" inputMode="numeric" formatoNumerico={soloDigitos ? "entero" : undefined}
               autoComplete={autoComplete ? 'bday-day' : undefined}
               maxLength={2} placeholder="DD" value={partes.dia} className={campoClase}
               aria-invalid={invalid} aria-required={required} aria-describedby={descripcion}
@@ -67,7 +68,7 @@ export function FechaInput({ id, label, value, onChange, onBlur, inputRef, inval
           <div className="flex min-w-24 flex-[1.5] flex-col gap-1.5">
             <label htmlFor={`${id}-anio`} className="text-sm text-muted-foreground">{t('Año')}</label>
             <Input
-              id={`${id}-anio`} name={`${id}-anio`} type="text" inputMode="numeric"
+              id={`${id}-anio`} name={`${id}-anio`} type="text" inputMode="numeric" formatoNumerico={soloDigitos ? "entero" : undefined}
               autoComplete={autoComplete ? 'bday-year' : undefined}
               maxLength={4} placeholder={t('AAAA')} value={partes.anio} className={campoClase}
               aria-invalid={invalid} aria-required={required} aria-describedby={descripcion}

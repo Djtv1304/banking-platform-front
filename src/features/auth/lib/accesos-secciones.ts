@@ -1,4 +1,5 @@
 import type { MeResponse } from '@/features/auth/api/auth.contract'
+import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 
 // Coincide con el catálogo del backend. Primero las rutas más específicas.
 const SECCIONES = [
@@ -14,8 +15,9 @@ const SECCIONES = [
 export function permiteSeccion(ruta: string, accesos: MeResponse['accesosSecciones']): boolean {
   if (!accesos) return true
   const pathname = ruta.split(/[?#]/)[0]
-  // E2-01 está fuera del editor de secciones. Exige su permiso WorkOS y agencia matriz.
-  if (/^\/contabilidad\/cortes-e201\/?$/i.test(pathname)) return true
+  // La ruta de reclasificación se protege por rol o permiso efectivo y agencia matriz.
+  const rutaNormalizada = pathname.toLowerCase().replace(/\/$/, '')
+  if (rutaNormalizada === RUTA_RECLASIFICACION || rutaNormalizada === '/contabilidad/cortes-e201') return true
   const seccion = SECCIONES.find((p) => pathname === p || pathname.startsWith(p + '/'))
   return !seccion || accesos.habilitadas.includes(seccion)
 }

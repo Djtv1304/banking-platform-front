@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { apiClient } from '@/shared/api'
 import { PERMISOS } from '@/shared/lib/permisos'
-import { cuadreSchema, solicitudEfectivoSchema } from '@/features/atm/api/atm.contract'
+import { obtenerAlertaIntegridadCuadre, solicitarReingresoCuadre } from '@/features/atm/api/atm.api'
+import {
+  ESTADOS_CUADRE,
+  ETIQUETA_ESTADO_CUADRE,
+  alertaIntegridadCuadreSchema,
+  cuadreSchema,
+  solicitudEfectivoSchema,
+} from '@/features/atm/api/atm.contract'
 import { accesoAtm, formatearMonto } from '@/features/atm/lib/acceso'
 import { armarAlta, armarEdicion, armarSolicitud } from '@/features/atm/lib/formularios'
 
@@ -92,5 +100,88 @@ describe('piezasEnDescargaPendiente', () => {
   it('el estado I se muestra como inactivo (fuera de servicio)', async () => {
     const { ETIQUETA_ESTADO_TERMINAL } = await import('@/features/atm/api/atm.contract')
     expect(ETIQUETA_ESTADO_TERMINAL.I).toBe('Inactivo (fuera de servicio)')
+  })
+})
+
+describe('alerta de integridad y reingreso de cuadre', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('incluye ALERTA_INTEGRIDAD en los estados y etiquetas de cuadre', () => {
+    expect(ESTADOS_CUADRE).toContain('ALERTA_INTEGRIDAD')
+    expect(ETIQUETA_ESTADO_CUADRE.ALERTA_INTEGRIDAD).toBe('Alerta de integridad')
+    expect(cuadreSchema.safeParse({
+      idCuadreATM: 9,
+      idATM: 1,
+      saldoInicial: 100,
+      totalDepositos: 0,
+      totalRetiros: 0,
+      saldoFinalTeorico: 100,
+      estadoCuadre: 'ALERTA_INTEGRIDAD',
+      idUsuarioResponsable: 3,
+    }).success).toBe(true)
+  })
+
+  it('valida alertaIntegridadCuadreSchema con montos como texto o número', () => {
+    const r = alertaIntegridadCuadreSchema.safeParse({
+      idCuadreATM: 9,
+      idATM: 1,
+      estadoCuadre: 'ALERTA_INTEGRIDAD',
+      alarmaIntegridad: true,
+      saldoGavetasArqueo: '500.00',
+      saldoFisicoDeclarado: 420,
+      diferenciaIntegridad: '-80.00',
+      saldoFinalTeorico: '500.00',
+    })
+    expect(r.success).toBe(true)
+    if (r.success) {
+      expect(r.data.saldoGavetasArqueo).toBe(500)
+      expect(r.data.diferenciaIntegridad).toBe(-80)
+    }
+    expect(alertaIntegridadCuadreSchema.safeParse({
+      idCuadreATM: 9,
+      idATM: 1,
+      estadoCuadre: 'ALERTA_INTEGRIDAD',
+      alarmaIntegridad: true,
+      saldoGavetasArqueo: '',
+      saldoFisicoDeclarado: 420,
+      diferenciaIntegridad: -80,
+      saldoFinalTeorico: 500,
+    }).success).toBe(false)
+  })
+
+  it('obtenerAlertaIntegridadCuadre consulta el endpoint ATM20 y valida la respuesta', async () => {
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({
+      status: 200,
+      data: {
+        idCuadreATM: 9,
+        idATM: 1,
+        estadoCuadre: 'ALERTA_INTEGRIDAD',
+        alarmaIntegridad: true,
+        saldoGavetasArqueo: '500.00',
+        saldoFisicoDeclarado: 420,
+        diferenciaIntegridad: -80,
+        saldoFinalTeorico: 500,
+      },
+    })
+    const res = await obtenerAlertaIntegridadCuadre(9)
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/atm/cuadres/9/alerta-integridad', { signal: undefined })
+    expect(res.saldoGavetasArqueo).toBe(500)
+    expect(res.diferenciaIntegridad).toBe(-80)
+  })
+
+  it('solicitarReingresoCuadre envía motivo opcional al endpoint ATM21 y valida 202', async () => {
+    const postSpy = vi.spyOn(apiClient, 'post').mockResolvedValue({
+      status: 202,
+      data: { idSolicitud: 77, estado: 'Pendiente', requiereAprobacion: true },
+    })
+
+    const conMotivo = await solicitarReingresoCuadre(9, '  Error de conteo  ')
+    expect(postSpy).toHaveBeenCalledWith('/api/v1/atm/cuadres/9/reingreso', { motivo: 'Error de conteo' })
+    expect(conMotivo).toEqual({ idSolicitud: 77, estado: 'Pendiente', requiereAprobacion: true })
+
+    await solicitarReingresoCuadre(9, '   ')
+    expect(postSpy).toHaveBeenLastCalledWith('/api/v1/atm/cuadres/9/reingreso', {})
   })
 })

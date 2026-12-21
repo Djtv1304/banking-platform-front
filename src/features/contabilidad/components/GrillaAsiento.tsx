@@ -242,7 +242,7 @@ function FilaLinea({
       </td>
       {(['debe', 'haber'] as const).map(campo => (
         <td key={campo} className={celdaClase}>
-          <MontoInput
+          <MontoInput validacionEstricta
             id={idCelda(idGrilla, linea.clave, campo)}
             value={linea[campo]}
             aria-label={`${campo === 'debe' ? 'Debe' : 'Haber'} de la línea ${numero}`}

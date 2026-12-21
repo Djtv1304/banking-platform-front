@@ -18,8 +18,11 @@ export const ROLES = {
 export type AccessProfile = 'admin' | 'staff' | 'cliente'
 
 /** CLI-02 y CLI-03/04: compartidas por navegación, rutas y accesos rápidos. */
+const rolesConsultaClientes = ['ASESOR', 'CAJERO', 'SUPERVISOR', 'ADMIN'] as const
+
 export const CLIENTES_ROLES = {
-  consultar: ['ASESOR', 'CAJERO', 'SUPERVISOR', 'ADMIN'],
+  consultar: rolesConsultaClientes,
+  ficha: [...rolesConsultaClientes, 'AUDITOR'],
 } as const
 
 /** Contratos de consulta existentes; compartidos entre menu y rutas. */

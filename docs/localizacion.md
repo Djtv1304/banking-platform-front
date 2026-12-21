@@ -25,3 +25,6 @@ Las pruebas de los bloques cerrados se reutilizan en e2e/localizacion-*.spec.ts.
 No se ofrece una URL de demo persistente. Las referencias anteriores a la sesión de demo de Productos/Canales no se aplican a esta rama: Productos queda fuera y su PR #242 se conserva sin cambios.
 
 La validación de integración usa los comandos del repositorio: npm run typecheck, npm run lint -- --max-warnings=0, npm test y npm run build. Se ejecutan una vez sobre el conjunto final y se repiten solo los checks afectados por una corrección.
+## Selector de idioma aprobado
+
+El selector del portal se mantiene compacto junto al perfil, sin duplicarse en diálogos; el acceso inicial conserva su selector. Consulta [el comportamiento aprobado y sus pruebas](selector-idioma.md). Las pruebas de reactividad con un modal abierto se identifican como simulación de estado, no como interacción real con el encabezado.

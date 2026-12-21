@@ -1,3 +1,4 @@
+import { Input as CampoNumerico } from '@/shared/ui'
 import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button } from '@/shared/ui'
@@ -47,7 +48,7 @@ export function ConfigurarGaveta({ idATM, gavetas }: { idATM: number; gavetas: G
         </select>
       </label>
       <label className={etiqueta}>Capacidad (piezas)
-        <input type="number" min="1" max="100000" value={capacidad} onChange={(e) => setCapacidad(e.target.value)} className={campo} />
+        <CampoNumerico type="number" min="1" max="100000" value={capacidad} onChange={(e) => setCapacidad(e.target.value)} className={campo} />
       </label>
       <label className={etiqueta}>Estado
         <select value={estado} onChange={(e) => setEstado(e.target.value as 'A' | 'I')} className={campo}>

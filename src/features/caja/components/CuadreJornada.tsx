@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { Check, ClipboardList, LoaderCircle, Lock, RefreshCw, Undo2 } from 'lucide-react'
 
@@ -129,7 +130,7 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
           <p className="text-sm text-muted-foreground">
             Al terminar de atender, empieza el cuadre: verás cuánto efectivo debería haber en tu ventanilla según tus operaciones del día.
           </p>
-          {generar.isError && <Aviso tono="error">{mensajeErrorCaja(generar.error, 'cuadrar la caja', true)}</Aviso>}
+          {generar.isError && <ErrorApi error={generar.error} mensaje={mensajeErrorCaja(generar.error, 'cuadrar la caja', true)} />}
           <Button onClick={() => generar.mutate()} disabled={generar.isPending} className="min-h-11 w-fit rounded-xl px-6 font-semibold">
             {generar.isPending ? <LoaderCircle className="animate-spin" /> : <ClipboardList />}
             Empezar el cuadre

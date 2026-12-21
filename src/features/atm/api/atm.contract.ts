@@ -15,6 +15,8 @@ import { z } from 'zod'
  * - ATM16 PATCH /cuadres/{idCuadreATM}/arqueo     { saldoFinalFisico, conteoMaquina?, observaciones? }
  * - ATM18 PATCH /cuadres/{idCuadreATM}/revision   (CON_DIFERENCIA a EN_REVISION, sin cuerpo)
  * - ATM19 PATCH /cuadres/{idCuadreATM}/cierre     { resolucion } (EN_REVISION a CERRADO; otra persona que el arqueo)
+ * - ATM20 GET   /cuadres/{idCuadreATM}/alerta-integridad (ADMIN/SUPERVISOR)
+ * - ATM21 POST  /cuadres/{idCuadreATM}/reingreso    { motivo? } → 202 solicitud de aprobación (doble control)
  * - ATM17 GET   /cuadres?idATM&desde&hasta&estado&page&pageSize&sort
  *
  * El dinero llega como number JSON. Las respuestas se validan en ejecución.
@@ -35,6 +37,8 @@ export const ATM_ENDPOINTS = {
   arqueo: (id: number) => `${BASE}/cuadres/${id}/arqueo`,
   revision: (id: number) => `${BASE}/cuadres/${id}/revision`,
   cierre: (id: number) => `${BASE}/cuadres/${id}/cierre`,
+  alertaIntegridad: (id: number) => `${BASE}/cuadres/${id}/alerta-integridad`,
+  reingreso: (id: number) => `${BASE}/cuadres/${id}/reingreso`,
   cuadres: `${BASE}/cuadres`,
   terminal: (id: number) => `${BASE}/terminales/${id}`,
   gaveta: (id: number, numero: number) => `${BASE}/terminales/${id}/gavetas/${numero}`,
@@ -113,12 +117,13 @@ export const solicitudEfectivoSchema = z.object({
 })
 export type SolicitudEfectivo = z.infer<typeof solicitudEfectivoSchema>
 
-export const ESTADOS_CUADRE = ['PENDIENTE_ARQUEO', 'CUADRADO', 'CON_DIFERENCIA', 'EN_REVISION', 'CERRADO', 'ANULADO'] as const
+export const ESTADOS_CUADRE = ['PENDIENTE_ARQUEO', 'CUADRADO', 'CON_DIFERENCIA', 'EN_REVISION', 'ALERTA_INTEGRIDAD', 'CERRADO', 'ANULADO'] as const
 export const ETIQUETA_ESTADO_CUADRE: Record<(typeof ESTADOS_CUADRE)[number], string> = {
   PENDIENTE_ARQUEO: 'Pendiente de arqueo',
   CUADRADO: 'Cuadrado',
   CON_DIFERENCIA: 'Con diferencia',
   EN_REVISION: 'En revisión',
+  ALERTA_INTEGRIDAD: 'Alerta de integridad',
   CERRADO: 'Cerrado',
   ANULADO: 'Anulado',
 }
@@ -148,10 +153,25 @@ export const paginaCuadresSchema = z.object({
   total: z.number().int(),
 })
 
+const money = z.union([z.number(), z.string().trim().min(1)]).transform(Number).pipe(z.number().finite())
+
+export const alertaIntegridadCuadreSchema = z.object({
+  idCuadreATM: z.number().int(),
+  idATM: z.number().int(),
+  estadoCuadre: z.enum(ESTADOS_CUADRE),
+  alarmaIntegridad: z.boolean(),
+  saldoGavetasArqueo: money,
+  saldoFisicoDeclarado: money,
+  diferenciaIntegridad: money,
+  saldoFinalTeorico: money,
+})
+export type AlertaIntegridadCuadre = z.infer<typeof alertaIntegridadCuadreSchema>
+
 export const OBSERVACIONES_MAX = 500
 export const RESOLUCION_MIN = 10
 export const RESOLUCION_MAX = 500
 export const MOTIVO_MAX = 200
+export const MOTIVO_REINGRESO_MAX = 300
 
 export interface AbrirCuadre {
   fechaContable: string

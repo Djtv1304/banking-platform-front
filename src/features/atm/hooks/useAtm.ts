@@ -20,8 +20,10 @@ import {
   listarMovimientosTerminal,
   listarSolicitudesEfectivo,
   listarTerminales,
+  obtenerAlertaIntegridadCuadre,
   rechazarSolicitudEfectivo,
   registrarArqueo,
+  solicitarReingresoCuadre,
 } from '@/features/atm/api/atm.api'
 import type { AbrirCuadre, Arqueo, GavetaConfig, NuevaSolicitudEfectivo, TerminalAlta, TerminalEdicion } from '@/features/atm/api/atm.contract'
 
@@ -49,6 +51,14 @@ export const useSolicitudesEfectivo = (params: Record<string, string>, habilitad
 export const useCuadres = (params: Record<string, string>, habilitado: boolean) =>
   useQuery({ ...FRESCO, queryKey: [...ATM_KEY, 'cuadres', params], queryFn: ({ signal }) => listarCuadres(params, signal), enabled: habilitado, placeholderData: keepPreviousData })
 
+export const useAlertaIntegridadCuadre = (idCuadreATM: number, habilitado: boolean) =>
+  useQuery({
+    ...FRESCO,
+    queryKey: [...ATM_KEY, 'cuadres', idCuadreATM, 'alerta-integridad'],
+    queryFn: ({ signal }) => obtenerAlertaIntegridadCuadre(idCuadreATM, signal),
+    enabled: habilitado,
+  })
+
 function useMutacion<A, R>(fn: (args: A) => Promise<R>) {
   const cliente = useQueryClient()
   return useMutation({ mutationFn: fn, onSuccess: () => cliente.invalidateQueries({ queryKey: ATM_KEY }) })
@@ -61,6 +71,7 @@ export const useAbrirCuadre = () => useMutacion(({ idATM, cuerpo }: { idATM: num
 export const useRegistrarArqueo = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: Arqueo }) => registrarArqueo(id, cuerpo))
 export const useIniciarRevision = () => useMutacion((id: number) => iniciarRevisionCuadre(id))
 export const useCerrarCuadre = () => useMutacion(({ id, resolucion }: { id: number; resolucion: string }) => cerrarCuadre(id, resolucion))
+export const useSolicitarReingreso = () => useMutacion(({ id, motivo }: { id: number; motivo?: string }) => solicitarReingresoCuadre(id, motivo))
 export const useCrearTerminal = () => useMutacion((cuerpo: TerminalAlta) => crearTerminal(cuerpo))
 export const useEditarTerminal = () => useMutacion(({ id, cuerpo }: { id: number; cuerpo: TerminalEdicion }) => editarTerminal(id, cuerpo))
 export const useConfigurarGaveta = () => useMutacion(({ id, numero, cuerpo }: { id: number; numero: number; cuerpo: GavetaConfig }) => configurarGaveta(id, numero, cuerpo))

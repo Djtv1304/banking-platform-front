@@ -7,6 +7,7 @@ import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { SeguroDepositos } from '@/features/contabilidad/components/SeguroDepositos'
 import { VerificacionesCierre } from '@/features/contabilidad/components/VerificacionesCierre'
 import { useCierreMensual, useSolicitarCierreMensual } from '@/features/contabilidad/hooks/useCierreMensual'
+import { FUNCION_CONSULTAR_SEGURO } from '@/features/contabilidad/lib/seguro-depositos'
 import { tieneRolCierre } from '@/features/contabilidad/lib/cierre-diario'
 import {
   FUNCION_CONSULTAR_CIERRE_MENSUAL,
@@ -17,39 +18,38 @@ import { formatearFechaLarga } from '@/features/contabilidad/lib/fecha-contable'
 import { esMismoMes, formatearMes, mesDeFecha, sumarMeses, type Mes } from '@/features/contabilidad/lib/mes-contable'
 
 /** E4-07 · Cierre mensual: lo consultan y lo piden CONTADOR, ADMIN y SUPERVISOR (desde la Matriz); lo aprueba otra persona */
-export function CierreMensual({ fechaContable }: { fechaContable: string }) {
+export function CierreMensual({ fechaContable, seguro = false }: { fechaContable: string; seguro?: boolean }) {
   const rolPermitido = tieneRolCierre(useAuthStore((state) => state.user?.roles))
-  const puedeConsultar = usePuedeFuncion(FUNCION_CONSULTAR_CIERRE_MENSUAL, rolPermitido)
+  const puedeConsultar = usePuedeFuncion(seguro ? FUNCION_CONSULTAR_SEGURO : FUNCION_CONSULTAR_CIERRE_MENSUAL, rolPermitido)
   const puedeSolicitar = usePuedeFuncion(FUNCION_SOLICITAR_CIERRE_MENSUAL, rolPermitido)
-  if (!puedeConsultar) return null
-  return <Meses fechaContable={fechaContable} puedeSolicitar={puedeSolicitar} />
+  if (!puedeConsultar) return <Aviso>No tienes permiso para consultar {seguro ? 'el seguro de depósitos' : 'el cierre mensual'}.</Aviso>
+  return <Meses fechaContable={fechaContable} puedeSolicitar={puedeSolicitar} seguro={seguro} />
 }
 
 /** Empieza en el mes anterior al vigente, que es el que toca cerrar, y llega hasta el vigente */
-function Meses({ fechaContable, puedeSolicitar }: { fechaContable: string; puedeSolicitar: boolean }) {
+function Meses({ fechaContable, puedeSolicitar, seguro }: { fechaContable: string; puedeSolicitar: boolean; seguro: boolean }) {
   const vigente = mesDeFecha(fechaContable)
   const [mes, setMes] = useState(() => sumarMeses(vigente, -1))
 
   return (
-    <section aria-labelledby="cierre-mensual-titulo" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+    <section aria-labelledby="cierre-mensual-titulo" className="min-w-0 rounded-3xl border border-border bg-card p-4 sm:p-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="cierre-mensual-titulo" className="text-lg font-semibold text-heading">Cierre mensual</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Un mes cerrado no se vuelve a abrir.</p>
+          <h2 id="cierre-mensual-titulo" className="text-lg font-semibold text-heading">{seguro ? "Período del seguro" : "Cierre mensual"}</h2>
+          {!seguro && <p className="mt-1 text-sm text-muted-foreground">Un mes cerrado no se vuelve a abrir.</p>}
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setMes(sumarMeses(mes, -1))} aria-label="Mes anterior">
             <ChevronLeft />
           </Button>
-          <span className="min-w-40 text-center font-semibold text-heading first-letter:uppercase" aria-live="polite">{formatearMes(mes)}</span>
+          <span className="sm:min-w-40 text-center font-semibold text-heading first-letter:uppercase" aria-live="polite">{formatearMes(mes)}</span>
           <Button variant="outline" size="icon" onClick={() => setMes(sumarMeses(mes, 1))} disabled={esMismoMes(mes, vigente)} aria-label="Mes siguiente">
             <ChevronRight />
           </Button>
         </div>
       </div>
       {/* Con `key`, el error de un mes no se queda a la vista en otro */}
-      <CierreDelMes key={`${mes.anio}-${mes.mes}`} mes={mes} puedeSolicitar={puedeSolicitar} />
-      <SeguroDepositos mes={mes} />
+      {seguro ? <SeguroDepositos mes={mes} /> : <CierreDelMes key={`${mes.anio}-${mes.mes}`} mes={mes} puedeSolicitar={puedeSolicitar} />}
     </section>
   )
 }

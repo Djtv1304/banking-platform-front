@@ -15,7 +15,8 @@ export function AsociacionesComision({ comision, puedeEditar, hoy }: { comision:
   const cliente = useQueryClient()
   const canales = useCanales()
   const [error, setError] = useState<string | null>(null)
-  const canal = canales.data.find((c) => c.idCanal === comision.idCanal)?.nombreCanal ?? `Canal ${comision.idCanal}`
+  const canal = canales.data.find((c) => c.idCanal === comision.idCanal)
+  const puedeAsociar = puedeEditar && comision.estado === 'A'
   const asociar = useMutation({
     mutationFn: asociarComision,
     onSuccess: () => invalidarComisiones(cliente),
@@ -23,6 +24,7 @@ export function AsociacionesComision({ comision, puedeEditar, hoy }: { comision:
 
   function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (!canal || asociar.isPending) return
     const datos = new FormData(e.currentTarget)
     const entrada = {
       idComision: comision.idComision,
@@ -31,7 +33,7 @@ export function AsociacionesComision({ comision, puedeEditar, hoy }: { comision:
       vigenciaDesde: String(datos.get('desde') ?? ''),
       vigenciaHasta: String(datos.get('hasta') ?? '') || null,
     }
-    const problema = errorAsociacion(entrada, comision, hoy)
+    const problema = errorAsociacion(entrada, comision, hoy, canal.codigoCanal)
     setError(problema)
     asociar.reset()
     if (!problema) asociar.mutate(entrada)
@@ -39,7 +41,7 @@ export function AsociacionesComision({ comision, puedeEditar, hoy }: { comision:
 
   return (
     <section className="space-y-3" aria-labelledby={`asociaciones-${comision.idComision}`}>
-      <h2 id={`asociaciones-${comision.idComision}`} className="text-lg font-semibold">Tipos de transacción · {canal}</h2>
+      <h2 id={`asociaciones-${comision.idComision}`} className="text-lg font-semibold">Tipos de transacción · {canal?.nombreCanal ?? `Canal ${comision.idCanal}`}</h2>
       {comision.asociaciones.length === 0 ? (
         <p className="text-sm text-muted-foreground">La comisión todavía no se cobra en ningún tipo de transacción.</p>
       ) : (
@@ -53,7 +55,9 @@ export function AsociacionesComision({ comision, puedeEditar, hoy }: { comision:
           ))}
         </ul>
       )}
-      {puedeEditar && comision.estado === 'A' && (
+      {puedeAsociar && canales.isError && <ErrorApi error={canales.error} reintentar={() => void canales.refetch()} />}
+      {puedeAsociar && canales.isSuccess && !canal && <Aviso tono="error">El canal de la comisión no está disponible en el catálogo.</Aviso>}
+      {puedeAsociar && canal && (
         <form className="grid gap-3 sm:grid-cols-4 sm:items-end" onSubmit={enviar} aria-label="Asociar a un tipo de transacción">
           <label className="block text-sm sm:col-span-2">Tipo de transacción
             <select name="tipo" defaultValue="" className="block w-full rounded-lg border border-border bg-field p-2">

@@ -23,8 +23,7 @@ export function SeguroDepositos({ mes }: { mes: Mes }) {
 function SeguroDelMes({ mes }: { mes: Mes }) {
   const seguro = useSeguroDepositos(mes)
   const error = seguro.isError ? toApiError(seguro.error) : null
-  // El cierre del mes ya dice que no está registrado
-  if (error?.code === 'PERIODO_NO_ENCONTRADO') return null
+  if (error?.code === 'PERIODO_NO_ENCONTRADO') return <Aviso>El período seleccionado aún no está registrado.</Aviso>
 
   return (
     <section aria-labelledby="seguro-depositos-titulo" className="mt-6 flex flex-col gap-4 border-t border-border pt-6">

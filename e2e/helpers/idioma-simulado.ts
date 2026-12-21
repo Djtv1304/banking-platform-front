@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -41,12 +41,20 @@ export async function installSimulatedApp(page: Page, fixtures: Record<string, u
   return { writes }
 }
 
+/** With a modal open this verifies simulated state reactivity, not an available UI action. */
 export async function switchLanguage(page: Page, target: 'es' | 'en') {
   const dialog = page.getByRole('dialog').filter({ visible: true }).last()
-  const trigger = await dialog.count()
-    ? dialog.getByRole('button', { name: /^(Idioma|Language)$/, exact: true })
-    : page.getByRole('button', { name: /^(Idioma|Language)$/, exact: true }).first()
-  await trigger.click()
-  await page.getByRole('menuitemradio', { name: target === 'es' ? 'Español' : 'English' }).click()
+  if (await dialog.count()) {
+    await test.step('SIMULACIÓN: cambiar estado de idioma con diálogo abierto; sin interacción con el encabezado', async () => {
+      await page.evaluate(async language => {
+        const storePath = '/src/shared/i18n/language-store.ts'
+        const { useLanguageStore } = await import(/* @vite-ignore */ storePath)
+        useLanguageStore.getState().setPreference(language)
+      }, target)
+    })
+  } else {
+    await page.getByRole('banner').getByRole('button', { name: /^(Idioma|Language)$/, exact: true }).click()
+    await page.getByRole('menuitemradio', { name: target === 'es' ? 'Español' : 'English' }).click()
+  }
   await expect(page.locator('html')).toHaveAttribute('lang', target)
 }

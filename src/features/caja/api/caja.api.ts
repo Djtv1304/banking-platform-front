@@ -118,7 +118,22 @@ export async function registrarSeriesDeposito(idTransaccion: number, series: Ser
   if (status !== 204) throw new ApiError('No pudimos confirmar el registro de las series.', status, SIN_CONFIRMAR)
 }
 
-/** CAJ-01 · Ventanillas activas de la agencia del cajero (el backend aplica el alcance de agencia) */
+/** CAJ-01 · Alta sin límite inicial ni reintento automático. */
+export async function crearCajaFisica(cuerpo: {
+  idAgencia: string
+  codigoCaja: string
+  estado: boolean
+  descripcionEstado?: string
+}) {
+  const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.cajasFisicas, cuerpo)
+  const caja = validar(cajaFisicaSchema, data, status, SIN_CONFIRMAR)
+  if (status !== 201 || caja.idAgencia !== cuerpo.idAgencia || caja.codigoCaja !== cuerpo.codigoCaja.toUpperCase() || caja.estado !== cuerpo.estado) {
+    throw new ApiError('Consulta las cajas antes de repetir el alta.', status, SIN_CONFIRMAR)
+  }
+  return caja
+}
+
+/** Ventanillas activas dentro del alcance de la sesión. */
 export async function listarCajasFisicas(signal?: AbortSignal) {
   return consultarCajasFisicas({ activa: true }, signal)
 }
@@ -201,7 +216,7 @@ export async function listarDotaciones(idJornada: number, signal?: AbortSignal) 
 /** E7-07 · PDF del comprobante: el back decide si es el original o una reimpresión y la registra */
 export async function obtenerComprobante(idTransaccion: number) {
   const { data, status } = await apiClient.get<Blob>(CAJA_ENDPOINTS.comprobante(idTransaccion), { responseType: 'blob' })
-  if (!(data instanceof Blob) || data.type !== 'application/pdf') {
+  if (!(data instanceof Blob) || data.type.split(';')[0].trim().toLowerCase() !== 'application/pdf') {
     throw new ApiError('La respuesta no contiene el comprobante.', status, 'respuesta_invalida')
   }
   return data
@@ -416,6 +431,9 @@ const MENSAJES_CODIGO: Record<string, string> = {
   AGENCIA_INACTIVA: 'La agencia está inactiva. Actívala antes de reactivar sus ventanillas.',
   MOTIVO_REQUERIDO: 'Indica el motivo para desactivar la ventanilla.',
   CAJA_EN_USO: 'Esa ventanilla ya tiene una jornada abierta. Elige otra ventanilla libre.',
+  LIMITE_CAJA_PENDIENTE: 'Esta caja necesita un límite de efectivo aprobado para abrir la jornada. Solicita su configuración en Matriz.',
+  LIMITE_CAJA_INSUFICIENTE: 'El límite aprobado es inferior al mínimo de apertura. Solicita su revisión en Matriz.',
+  LIMITE_CAJA_EXCEDIDO: 'El dinero inicial supera el límite de efectivo de la caja. Revisa el monto de apertura.',
   CAJA_INACTIVA: 'Esa ventanilla está inactiva. Elige otra o pide a tu supervisor que la active.',
   CAJA_FISICA_NO_ENCONTRADA: 'La ventanilla elegida ya no existe. Actualiza la lista y elige otra.',
   CAJERO_YA_TIENE_JORNADA_ABIERTA: 'Ya tienes una jornada abierta. Actualiza la pantalla para verla.',
@@ -508,6 +526,12 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   if (/dotaci[oó]n\s+inicial/i.test(e.message)) return 'Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.'
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
+}
+
+export function mensajePermisoAdministrarCaja(error: unknown) {
+  const { code } = toApiError(error)
+  if (code === 'ACCESO_EXCLUSIVO_MATRIZ') return 'Selecciona Matriz como agencia operativa para administrar las cajas físicas.'
+  if (code === 'FUNCION_NO_AUTORIZADA') return 'Tu perfil necesita el permiso de edición de agencias para administrar las cajas físicas.'
 }
 
 /** Los mismos códigos cuando los lee el supervisor que resuelve el cierre de un cajero */
@@ -711,7 +735,9 @@ export function mensajeErrorRedencion(error: unknown, que: string, escritura: bo
   if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return 'El pago de redenciones en ventanilla no está habilitado por ahora.'
   // En el aporte este código habla de quien entrega el efectivo; en el pago, de quien cobra
   if (toApiError(error).code === 'PERSONA_NO_AUTORIZADA') return 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.'
-  return mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
+  const api = toApiError(error)
+  const mensaje = mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
+  return [mensaje, ...api.bloqueos.filter(bloqueo => !mensaje.includes(bloqueo))].join(' ')
 }
 
 const MENSAJES_FIN_DE_DIA: Record<string, string> = {

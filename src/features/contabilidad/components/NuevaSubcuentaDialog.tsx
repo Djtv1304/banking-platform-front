@@ -115,7 +115,7 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
       <CampoCuenta id="subcuenta-codigo" label="Código" error={errors.codigoCuenta?.message} ayuda={ayudaCodigo}>
         <Input
           id="subcuenta-codigo"
-          inputMode="numeric"
+          inputMode="numeric" formatoNumerico="entero"
           autoComplete="off"
           maxLength={Math.max(largoHija, LARGO_CODIGO_SUBCUENTA)}
           className={`${inputCuentaClassName} font-mono`}
