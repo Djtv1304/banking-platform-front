@@ -62,9 +62,9 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/seguridad/pestanas` | CERRADO funcional local (simulado) | [Seguridad: evidencia](localizacion-seguridad.md); rol, filtro, permisos, motivo y confirmación abiertos ES→EN→ES |
 | `/caja/tipos-movimiento` | PENDIENTE | `src/app/router/router.tsx` |
 | `/cajeros` | PENDIENTE | `src/app/router/router.tsx` |
-| `/bovedas` | PENDIENTE | `src/app/router/router.tsx` |
-| `/bovedas/:idBoveda` | PENDIENTE | `src/app/router/router.tsx` |
-| `/bovedas/solicitudes/:idSolicitud` | PENDIENTE | `src/app/router/router.tsx` |
+| `/bovedas` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
+| `/bovedas/:idBoveda` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
+| `/bovedas/solicitudes/:idSolicitud` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
 | `/caja` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/depositos` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/retiros` | PENDIENTE | `src/app/router/router.tsx` |
@@ -335,3 +335,7 @@ Ver [informe de Caja administración](localizacion-caja-admin.md).
 ### Caja: administración validada localmente
 
 Las siete rutas administrativas de Caja quedan implementadas y verificadas con tres recorridos Chrome distintos, 59 pruebas focales y 11 de catálogo, build/tipos/lint aprobados. Ventanilla conserva su evidencia independiente. Ver [alcance, datos preservados, resultados y límites](localizacion-caja-admin.md). Descripciones editables y detalles de servidor se conservan como datos; no se acredita operación real ni se publica la rama.
+
+### Bóveda: implementación ES/EN y validación representativa
+
+Las tres rutas de Bóveda y sus diálogos propios están implementados y revisados estáticamente. Pasaron catálogo 11/11, 44 unitarias, build/tipos/lint y dos recorridos Chrome; [el informe](localizacion-boveda.md) especifica qué se ejecutó y qué variantes solo tienen revisión estática. No se confunde la simulación con integración u operación real. Sin publicación.

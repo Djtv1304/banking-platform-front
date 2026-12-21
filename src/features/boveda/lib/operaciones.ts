@@ -1,3 +1,6 @@
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+import type { Message } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { z } from 'zod'
 
 import {
@@ -86,10 +89,10 @@ export function validarCantidades(cantidades: Cantidades, ctx: z.RefinementCtx, 
   }
 }
 
-export function erroresPorDenominacion(errores: object = {}): Record<string, string> {
+export function erroresPorDenominacion(errores: object = {}, language: Language = 'es'): Record<string, string> {
   return Object.fromEntries(
     Object.entries(errores).flatMap(([clave, error]) =>
-      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? [[clave, error.message]] : [],
+      error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' ? [[clave, errorCampoBoveda(error as { message: string; type?: string }, language) ?? error.message]] : [],
     ),
   )
 }
@@ -176,7 +179,7 @@ export const arqueoFormSchema = z
     }),
   )
 
-export const DESCRIPCION_ARQUEO: Record<(typeof TIPOS_ARQUEO)[number], string> = {
+export const DESCRIPCION_ARQUEO: Record<(typeof TIPOS_ARQUEO)[number], Message> = {
   Sorpresivo: 'Sin aviso previo a quien custodia la bóveda.',
   Programado: 'Planificado con anticipación, como el de cierre de mes.',
 }
@@ -192,7 +195,12 @@ const ESTADOS_ARQUEO: Record<string, string> = {
   ANULADO: 'Anulado',
 }
 
-export const etiquetaEstadoArqueo = (estado: string) => ESTADOS_ARQUEO[estado.trim().toUpperCase()] ?? estado
+const ESTADOS_ARQUEO_EN: Record<string, string> = {
+  CUADRADO: 'Balanced', FALTANTE: 'Closed with shortage', SOBRANTE: 'Closed with surplus',
+  REGISTRADO: 'Recorded', APROBADO: 'Approved', ANULADO: 'Voided',
+}
+export const etiquetaEstadoArqueo = (estado: string, language: Language = 'es') =>
+  (language === 'en' ? ESTADOS_ARQUEO_EN : ESTADOS_ARQUEO)[estado.trim().toUpperCase()] ?? estado
 
 export const arqueoPendiente = (arqueo: Pick<Arqueo, 'estado'>) => arqueo.estado.trim().toUpperCase() === 'REGISTRADO'
 
@@ -200,7 +208,7 @@ export const ETIQUETAS_RESOLUCION_NOVEDAD = {
   JUSTIFICACION: 'Justificación',
   REPOSICION: 'Reposición en efectivo',
   DESCUENTO_ROL: 'Descuento de rol',
-} satisfies Record<ResolverNovedadArqueo['tipoResolucion'], string>
+} as const satisfies Record<ResolverNovedadArqueo['tipoResolucion'], Message>
 
 /** `sin-dato`: arqueos históricos que no guardaron saldos ni diferencia (llegan en null) */
 export type ResultadoArqueo = 'cuadra' | 'faltante' | 'sobrante' | 'sin-dato'
@@ -209,15 +217,20 @@ export const resultadoArqueo = ({ diferencia }: Pick<Arqueo, 'diferencia'>): Res
   diferencia == null ? 'sin-dato' : Math.abs(diferencia) < 0.005 ? 'cuadra' : diferencia < 0 ? 'faltante' : 'sobrante'
 
 /** «Faltante de $10,00», «Sobrante de $0,25», «El conteo cuadra» o «Diferencia no registrada» */
-export function textoDiferencia(arqueo: Pick<Arqueo, 'diferencia'>) {
+export function textoDiferencia(arqueo: Pick<Arqueo, 'diferencia'>, language: Language = 'es') {
   const resultado = resultadoArqueo(arqueo)
+  if (language === 'en') {
+    if (resultado === 'sin-dato') return 'Difference not recorded'
+    if (resultado === 'cuadra') return 'The count matches the system'
+    return (resultado === 'faltante' ? 'Shortage' : 'Surplus') + ' of ' + formatearMonto(Math.abs(arqueo.diferencia ?? 0), language)
+  }
   if (resultado === 'sin-dato') return 'Diferencia no registrada'
   if (resultado === 'cuadra') return 'El conteo cuadra con el sistema'
   return `${resultado === 'faltante' ? 'Faltante' : 'Sobrante'} de ${formatearMonto(Math.abs(arqueo.diferencia ?? 0))}`
 }
 
 /** Monto o «—» cuando el arqueo no lo guardó */
-export const montoArqueo = (valor: number | null | undefined) => (valor == null ? '—' : formatearMonto(valor))
+export const montoArqueo = (valor: number | null | undefined, language: Language = 'es') => (valor == null ? '—' : formatearMonto(valor, language))
 
 /** «+3» o «−2» piezas */
 export const piezasConSigno = (cantidad: number) => `${cantidad > 0 ? '+' : '−'}${Math.abs(cantidad)}`

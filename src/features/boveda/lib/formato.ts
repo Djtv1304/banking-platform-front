@@ -1,3 +1,4 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { Agencia, Denominacion } from '@/features/catalogos'
 import type { Boveda, DenominacionBoveda, MovimientoBoveda } from '@/features/boveda/api/bovedas.contract'
 
@@ -14,15 +15,15 @@ const FECHA_HORA = new Intl.DateTimeFormat('es-EC', {
 })
 
 /** La cooperativa opera solo en USD: «$1.234,50» */
-export const formatearMonto = (valor: number) => MONTO.format(valor)
+export const formatearMonto = (valor: number, language: Language = 'es') => language === 'es' ? MONTO.format(valor) : new Intl.NumberFormat(LOCALES[language], { style: 'currency', currency: 'USD' }).format(valor)
 
 /** «10.072» */
-export const formatearCantidad = (valor: number) => CANTIDAD.format(valor)
+export const formatearCantidad = (valor: number, language: Language = 'es') => language === 'es' ? CANTIDAD.format(valor) : new Intl.NumberFormat(LOCALES[language]).format(valor)
 
 /** «14 oct 2026, 17:15»; si no es una fecha válida se muestra tal cual */
-export function formatearFechaHora(iso: string) {
+export function formatearFechaHora(iso: string, language: Language = 'es') {
   const fecha = new Date(iso)
-  return Number.isNaN(fecha.getTime()) ? iso : FECHA_HORA.format(fecha)
+  return Number.isNaN(fecha.getTime()) ? iso : (language === 'es' ? FECHA_HORA : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Guayaquil' })).format(fecha)
 }
 
 /** Resta en centavos: 224218.48 − 224218.45 no debe dar 0.030000000001 */
@@ -34,19 +35,19 @@ const ETIQUETAS_TIPO_BOVEDA: Record<string, string> = {
   Menor: 'Bóveda menor',
 }
 
-export const etiquetaTipoBoveda = (tipo: string) => ETIQUETAS_TIPO_BOVEDA[tipo] ?? tipo
+export const etiquetaTipoBoveda = (tipo: string, language: Language = 'es') => language === 'en' ? ({ General: 'General vault', Mayor: 'Main vault', Menor: 'Secondary vault' } as Record<string, string>)[tipo] ?? tipo : ETIQUETAS_TIPO_BOVEDA[tipo] ?? tipo
 
 const ETIQUETAS_ESTADO: Record<string, string> = { A: 'Activa', I: 'Inactiva', C: 'Cerrada', E: 'Eliminada' }
 
-export const etiquetaEstadoBoveda = (estado: string) => ETIQUETAS_ESTADO[estado.trim().toUpperCase()] ?? estado
+export const etiquetaEstadoBoveda = (estado: string, language: Language = 'es') => language === 'en' ? ({ A: 'Active', I: 'Inactive', C: 'Closed', E: 'Deleted' } as Record<string, string>)[estado.trim().toUpperCase()] ?? estado : ETIQUETAS_ESTADO[estado.trim().toUpperCase()] ?? estado
 
 export const estaActiva = (estado: string) => estado.trim().toUpperCase() === 'A'
 
 /** «MATRIZ» o, si el catálogo no la trae, «Agencia 001» */
-export function nombreAgencia(idAgencia: string | null, agencias: readonly Pick<Agencia, 'idAgencia' | 'nombre'>[]) {
-  if (!idAgencia) return 'Sin agencia'
+export function nombreAgencia(idAgencia: string | null, agencias: readonly Pick<Agencia, 'idAgencia' | 'nombre'>[], language: Language = 'es') {
+  if (!idAgencia) return language === 'en' ? 'No branch' : 'Sin agencia'
   const agencia = agencias.find((item) => item.idAgencia === idAgencia)
-  return agencia && agencia.nombre !== idAgencia ? agencia.nombre : `Agencia ${idAgencia}`
+  return agencia && agencia.nombre !== idAgencia ? agencia.nombre : (language === 'en' ? 'Branch ' : 'Agencia ') + idAgencia
 }
 
 export type NivelSaldo = 'bajo' | 'normal' | 'sobre'
@@ -61,8 +62,13 @@ export function nivelSaldo({ saldoActual, limiteMinimo, limiteMaximo }: Limites)
 }
 
 /** Frase corta del estado del saldo, con el monto que falta o sobra */
-export function textoNivel(limites: Limites) {
+export function textoNivel(limites: Limites, language: Language = 'es') {
   const nivel = nivelSaldo(limites)
+  if (language === 'en') {
+    if (nivel === 'bajo') return `${formatearMonto(restar(limites.limiteMinimo, limites.saldoActual), language)} below minimum`
+    if (nivel === 'sobre') return `${formatearMonto(restar(limites.saldoActual, limites.limiteMaximo), language)} above maximum`
+    return 'Within limits'
+  }
   if (nivel === 'bajo') return `Faltan ${formatearMonto(restar(limites.limiteMinimo, limites.saldoActual))} para el mínimo`
   if (nivel === 'sobre') return `Excede el máximo por ${formatearMonto(restar(limites.saldoActual, limites.limiteMaximo))}`
   return 'Dentro de los límites'
@@ -155,7 +161,17 @@ const ETIQUETAS_MOVIMIENTO: Record<string, string> = {
 }
 
 /** Un tipo que la SPA no conoce se muestra separando sus palabras: «NuevoTipo» → «Nuevo tipo» */
-export function etiquetaMovimiento(tipo: string) {
+const MOVIMIENTOS_EN: Record<string, string> = {
+  Traslado: 'Transfer between vaults', ProvisionExterna: 'External cash supply',
+  EnvioExcedente: 'Excess cash shipment', AjusteFaltante: 'Shortage adjustment',
+  AjusteSobrante: 'Surplus adjustment', DotacionCaja: 'Teller cash allocation',
+  DevolucionCaja: 'Teller cash return', AbastecimientoATM: 'ATM cash supply',
+  RemanenteATM: 'ATM cash remainder', RetornoRemesa: 'Remittance return',
+  ReposicionFaltante: 'Shortage replenishment',
+}
+
+export function etiquetaMovimiento(tipo: string, language: Language = 'es') {
+  if (language === 'en') return MOVIMIENTOS_EN[tipo] ?? tipo
   const conocida = ETIQUETAS_MOVIMIENTO[tipo]
   if (conocida) return conocida
   const palabras = tipo.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase()
@@ -163,8 +179,8 @@ export function etiquetaMovimiento(tipo: string) {
 }
 
 /** «+$2.200,00» si ingresa a la bóveda, «−$1.000,00» si egresa */
-export const montoConSigno = ({ naturaleza, monto }: Pick<MovimientoBoveda, 'naturaleza' | 'monto'>) =>
-  `${naturaleza === 'I' ? '+' : '−'}${formatearMonto(monto)}`
+export const montoConSigno = ({ naturaleza, monto }: Pick<MovimientoBoveda, 'naturaleza' | 'monto'>, language: Language = 'es') =>
+  `${naturaleza === 'I' ? '+' : '−'}${formatearMonto(monto, language)}`
 
 /** Valor de cada denominación por su id, para leer el desglose de un movimiento */
 export function valoresPorDenominacion(...fuentes: readonly (readonly { idDenominacion: number; valor: number }[])[]) {
@@ -174,7 +190,7 @@ export function valoresPorDenominacion(...fuentes: readonly (readonly { idDenomi
 }
 
 /** «60 × $20» por cada denominación, de mayor a menor valor; sin valor conocido, «60 piezas (den. 4)» */
-export function piezasDelMovimiento(desglose: MovimientoBoveda['desglose'], valores: ReadonlyMap<number, number>) {
+export function piezasDelMovimiento(desglose: MovimientoBoveda['desglose'], valores: ReadonlyMap<number, number>, language: Language = 'es') {
   return [...desglose]
     .sort((a, b) => (valores.get(b.idDenominacion) ?? 0) - (valores.get(a.idDenominacion) ?? 0))
     .map(({ idDenominacion, cantidad }) => {
@@ -183,8 +199,8 @@ export function piezasDelMovimiento(desglose: MovimientoBoveda['desglose'], valo
         idDenominacion,
         texto:
           valor === undefined
-            ? `${formatearCantidad(cantidad)} piezas (den. ${idDenominacion})`
-            : `${formatearCantidad(cantidad)} × ${etiquetaValor(valor)}`,
+            ? `${formatearCantidad(cantidad, language)} ${language === 'en' ? 'pieces' : 'piezas'} (den. ${idDenominacion})`
+            : `${formatearCantidad(cantidad, language)} × ${etiquetaValor(valor)}`,
       }
     })
 }

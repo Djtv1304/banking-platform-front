@@ -1,3 +1,4 @@
+import type { Language } from '@/shared/i18n/language-store'
 import { z } from 'zod'
 
 import {
@@ -123,8 +124,8 @@ export function armarParametrosSolicitudes({ idAgencia, estado }: FiltrosSolicit
 export const totalPaginas = (total: number, pageSize = PAGE_SIZE) => Math.max(1, Math.ceil(total / pageSize))
 
 /** «Página 2 de 11 · 212 movimientos»; `cosa` en singular y plural */
-export const resumenPaginacion = (page: number, total: number, pageSize = PAGE_SIZE, cosa: [string, string] = ['movimiento', 'movimientos']) =>
-  `Página ${page} de ${totalPaginas(total, pageSize)} · ${total} ${total === 1 ? cosa[0] : cosa[1]}`
+export const resumenPaginacion = (page: number, total: number, pageSize = PAGE_SIZE, cosa: [string, string] = ['movimiento', 'movimientos'], language: Language = 'es') =>
+  (language === 'en' ? 'Page ' + page + ' of ' : 'Página ' + page + ' de ') + totalPaginas(total, pageSize) + ' · ' + total + ' ' + (total === 1 ? cosa[0] : cosa[1])
 
 /** Mayor valor de una columna INT de SQL Server */
 const INT_MAX = 2_147_483_647

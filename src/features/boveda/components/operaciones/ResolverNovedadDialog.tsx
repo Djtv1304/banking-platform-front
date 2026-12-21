@@ -1,3 +1,5 @@
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
@@ -41,6 +43,8 @@ export function ResolverNovedadDialog({ idArqueo, novedad, onCerrar, onResuelta 
   onCerrar: () => void
   onResuelta: () => void
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const operacion = useResolverNovedadArqueo(idArqueo)
   const catalogo = useDenominaciones()
   const { control, register, handleSubmit, setError, formState: { errors } } = useForm<Formulario>({
@@ -52,11 +56,11 @@ export function ResolverNovedadDialog({ idArqueo, novedad, onCerrar, onResuelta 
   const reposicion = tipo === 'REPOSICION'
   const total = totalDesglose(armarDesglose(cantidades), valoresPorDenominacion(catalogo.data))
   const pendiente = operacion.isPending
-  const errorCantidades = (errors.cantidades as { message?: string } | undefined)?.message
+  const errorCantidades = errorCampoBoveda(errors.cantidades as { message?: string; type?: string } | undefined, language)
 
   const enviar = async (datos: Formulario) => {
     if (reposicion && Math.round(total * 100) !== Math.round(novedad.monto * 100)) {
-      setError('cantidades', { message: 'El efectivo de reposición debe cubrir el monto completo de la novedad.' })
+      setError('cantidades', { type: 'custom', message: 'El efectivo de reposición debe cubrir el monto completo de la novedad.' })
       return
     }
     try {
@@ -70,9 +74,9 @@ export function ResolverNovedadDialog({ idArqueo, novedad, onCerrar, onResuelta 
       for (const { field, message } of toApiError(error).fields) {
         const campo = field.split('.').pop()
         if (campo === 'tipoResolucion' || campo === 'observaciones' || campo === 'referenciaResolucion') {
-          setError(campo, { message }, { shouldFocus: true })
+          setError(campo, { type: 'server', message }, { shouldFocus: true })
         }
-        if (field.includes('desglose')) setError('cantidades', { message })
+        if (field.includes('desglose')) setError('cantidades', { type: 'server', message })
       }
     }
   }
@@ -82,14 +86,14 @@ export function ResolverNovedadDialog({ idArqueo, novedad, onCerrar, onResuelta 
       open
       ocupado={pendiente}
       onCerrar={onCerrar}
-      titulo="Resolver novedad de cajero"
-      descripcion="Registra el respaldo o la reposición que permite cerrar la novedad."
+      titulo={t("Resolver novedad de cajero")}
+      descripcion={t("Registra el respaldo o la reposición que permite cerrar la novedad.")}
       pie={
         <>
-          <Button type="button" variant="outline" disabled={pendiente} onClick={onCerrar}>Volver</Button>
+          <Button type="button" variant="outline" disabled={pendiente} onClick={onCerrar}>{t("Volver")}</Button>
           <Button type="submit" form="form-resolver-novedad" disabled={pendiente || (reposicion && !catalogo.isSuccess)}>
             {pendiente && <LoaderCircle className="animate-spin" />}
-            {pendiente ? 'Registrando…' : 'Registrar resolución'}
+            {pendiente ? t("Registrando…") : t("Registrar resolución")}
           </Button>
         </>
       }
@@ -97,41 +101,41 @@ export function ResolverNovedadDialog({ idArqueo, novedad, onCerrar, onResuelta 
       <form id="form-resolver-novedad" onSubmit={handleSubmit(enviar)} className="flex flex-col gap-4" aria-busy={pendiente} noValidate>
         <NovedadArqueo novedad={novedad} />
         <fieldset disabled={pendiente} className="flex flex-col gap-4">
-          <legend className="sr-only">Datos de la resolución</legend>
-          <Campo id="novedad-tipo" label="Tipo de resolución" error={errors.tipoResolucion?.message}>
-            <select id="novedad-tipo" className={selectClassName} {...ariaCampo('novedad-tipo', errors.tipoResolucion?.message)} {...register('tipoResolucion')}>
-              {TIPOS_RESOLUCION_NOVEDAD.map((item) => <option key={item} value={item}>{ETIQUETAS_RESOLUCION_NOVEDAD[item]}</option>)}
+          <legend className="sr-only">{t("Datos de la resolución")}</legend>
+          <Campo id="novedad-tipo" label={t("Tipo de resolución")} error={errorCampoBoveda(errors.tipoResolucion, language)}>
+            <select id="novedad-tipo" className={selectClassName} {...ariaCampo('novedad-tipo', errorCampoBoveda(errors.tipoResolucion, language))} {...register('tipoResolucion')}>
+              {TIPOS_RESOLUCION_NOVEDAD.map((item) => <option key={item} value={item}>{t(ETIQUETAS_RESOLUCION_NOVEDAD[item])}</option>)}
             </select>
           </Campo>
           {reposicion ? (
             <>
-              {catalogo.isError ? <ErrorOperacion>No pudimos cargar las denominaciones.</ErrorOperacion> : (
+              {catalogo.isError ? <ErrorOperacion>{t("No pudimos cargar las denominaciones.")}</ErrorOperacion> : (
                 <CuadriculaDenominaciones
                   denominaciones={catalogo.data}
                   cantidades={cantidades}
                   registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
-                  errores={erroresPorDenominacion(errors.cantidades)}
+                  errores={erroresPorDenominacion(errors.cantidades, language)}
                 />
               )}
               {errorCantidades && <ErrorOperacion>{errorCantidades}</ErrorOperacion>}
-              <p className="text-sm text-muted-foreground" aria-live="polite">Total recibido <strong>{formatearMonto(total)}</strong></p>
+              <p className="text-sm text-muted-foreground" aria-live="polite">{t("Total recibido")} <strong>{formatearMonto(total, language)}</strong></p>
             </>
           ) : (
-            <Campo id="novedad-ref" label={tipo === 'DESCUENTO_ROL' ? 'Referencia del descuento aplicado' : 'Referencia del documento de respaldo'}
-              error={errors.referenciaResolucion?.message}
+            <Campo id="novedad-ref" label={tipo === 'DESCUENTO_ROL' ? t("Referencia del descuento aplicado") : t("Referencia del documento de respaldo")}
+              error={errorCampoBoveda(errors.referenciaResolucion, language)}
             >
               <Input id="novedad-ref" maxLength={REFERENCIA_NOVEDAD_MAX} className={campoClassName}
-                {...ariaCampo('novedad-ref', errors.referenciaResolucion?.message)} {...register('referenciaResolucion')}
+                {...ariaCampo('novedad-ref', errorCampoBoveda(errors.referenciaResolucion, language))} {...register('referenciaResolucion')}
               />
             </Campo>
           )}
-          <Campo id="novedad-obs" label="Observaciones" error={errors.observaciones?.message}>
+          <Campo id="novedad-obs" label={t("Observaciones")} error={errorCampoBoveda(errors.observaciones, language)}>
             <textarea id="novedad-obs" rows={3} maxLength={OBSERVACIONES_MAX} className={textareaClassName}
-              {...ariaCampo('novedad-obs', errors.observaciones?.message)} {...register('observaciones')}
+              {...ariaCampo('novedad-obs', errorCampoBoveda(errors.observaciones, language))} {...register('observaciones')}
             />
           </Campo>
         </fieldset>
-        {operacion.isError && <ErrorOperacion>{mensajeErrorOperacion(operacion.error, 'resolver la novedad')}</ErrorOperacion>}
+        {operacion.isError && <ErrorOperacion>{mensajeErrorOperacion(operacion.error, 'resolver la novedad', undefined, language)}</ErrorOperacion>}
       </form>
     </DialogoOperacion>
   )

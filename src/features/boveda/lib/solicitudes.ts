@@ -1,3 +1,4 @@
+import type { Language } from '@/shared/i18n/language-store'
 import { ESTADOS_SOLICITUD, type AccionSolicitud, type Boveda, type EstadoSolicitud, type SolicitudMovimiento } from '@/features/boveda/api/bovedas.contract'
 import { valoresPorDenominacion } from '@/features/boveda/lib/formato'
 
@@ -24,7 +25,13 @@ export const OPCIONES_ESTADO_SOLICITUD: { valor: '' | EstadoSolicitud; texto: st
 const normalizar = (estado: string) => estado.trim().toUpperCase()
 
 /** Un estado que la SPA no conoce se muestra tal cual */
-export const etiquetaEstadoSolicitud = (estado: string) => ETIQUETAS_ESTADO[normalizar(estado) as EstadoSolicitud] ?? estado
+const ESTADOS_EN: Record<EstadoSolicitud, string> = {
+  PENDIENTE: 'Pending', APROBADO: 'Approved', DESPACHADO: 'In transit',
+  RECIBIDO: 'Received', DEVUELTO: 'Returned', EJECUTADA: 'Executed',
+  RECHAZADA: 'Rejected', CANCELADA: 'Cancelled', ANULADA: 'Voided',
+}
+export const etiquetaEstadoSolicitud = (estado: string, language: Language = 'es') =>
+  (language === 'en' ? ESTADOS_EN : ETIQUETAS_ESTADO)[normalizar(estado) as EstadoSolicitud] ?? estado
 
 /** Solo una solicitud pendiente se puede aprobar, rechazar o cancelar */
 export const solicitudPendiente = (solicitud: Pick<SolicitudMovimiento, 'estado'>) => normalizar(solicitud.estado) === 'PENDIENTE'
@@ -62,7 +69,7 @@ export function tonoEstadoSolicitud(estado: string): TonoEstado {
 }
 
 /** Quién resolvió y con qué palabra: «Aprobada por», «Rechazada por» o «Cancelada por» */
-export function textoResolucion(estado: string) {
+export function textoResolucion(estado: string, language: Language = 'es') {
   switch (normalizar(estado)) {
     case 'EJECUTADA':
     case 'APROBADO':
@@ -70,13 +77,13 @@ export function textoResolucion(estado: string) {
     case 'RECIBIDO':
     case 'DEVUELTO':
     case 'ANULADA':
-      return 'Aprobada por'
+      return language === 'en' ? 'Approved by' : 'Aprobada por'
     case 'RECHAZADA':
-      return 'Rechazada por'
+      return language === 'en' ? 'Rejected by' : 'Rechazada por'
     case 'CANCELADA':
-      return 'Cancelada por'
+      return language === 'en' ? 'Cancelled by' : 'Cancelada por'
     default:
-      return 'Resuelta por'
+      return language === 'en' ? 'Resolved by' : 'Resuelta por'
   }
 }
 
@@ -96,7 +103,7 @@ export const subtotalPieza = (cantidad: number, valor: number | undefined) =>
   valor === undefined ? null : (cantidad * Math.round(valor * 100)) / 100
 
 /** «BOV-MATRIZ-01» o, si no se conoce, «Bóveda 3» */
-export function nombreBoveda(idBoveda: number | null | undefined, bovedas: readonly Pick<Boveda, 'idBoveda' | 'codigoBoveda'>[]) {
+export function nombreBoveda(idBoveda: number | null | undefined, bovedas: readonly Pick<Boveda, 'idBoveda' | 'codigoBoveda'>[], language: Language = 'es') {
   if (idBoveda == null) return null
-  return bovedas.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? `Bóveda ${idBoveda}`
+  return bovedas.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? (language === 'en' ? 'Vault ' : 'Bóveda ') + idBoveda
 }

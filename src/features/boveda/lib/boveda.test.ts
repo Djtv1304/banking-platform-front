@@ -19,6 +19,10 @@ import {
   cupoDisponible,
   descuadre,
   etiquetaMovimiento,
+  etiquetaEstadoBoveda,
+  etiquetaTipoBoveda,
+  nombreAgencia,
+  formatearMonto,
   etiquetaValor,
   formatearFechaHora,
   montoConSigno,
@@ -186,6 +190,9 @@ describe('denominaciones', () => {
 describe('movimientos', () => {
   it('nombra los tipos, también uno que la SPA no conoce', () => {
     expect(etiquetaMovimiento('AbastecimientoATM')).toBe('Abastecimiento de ATM')
+    expect(etiquetaMovimiento('AbastecimientoATM', 'en')).toBe('ATM cash supply')
+    expect(etiquetaMovimiento('TipoPersonalizadoQA', 'en')).toBe('TipoPersonalizadoQA')
+    expect(formatearMonto(1234.5, 'en')).toBe('$1,234.50')
     expect(etiquetaMovimiento('CanjeDeMonedas')).toBe('Canje de monedas')
   })
 
@@ -267,5 +274,16 @@ describe('parámetros de arqueos (BOV-07) y solicitudes (SMV-02)', () => {
   it('solicitudes: ignora una agencia inválida y «todas» no envía estado', () => {
     expect(armarParametrosSolicitudes({ idAgencia: '001', estado: 'PENDIENTE' }, 1)).toEqual({ page: '1', pageSize: '20', idAgencia: '001', estado: 'PENDIENTE' })
     expect(armarParametrosSolicitudes({ idAgencia: '1', estado: '' }, 3, 1)).toEqual({ page: '3', pageSize: '1' })
+  })
+})
+
+
+describe('localización de la bóveda', () => {
+  it('localiza tipos y estados conocidos y conserva los códigos y nombres personalizados', () => {
+    expect(etiquetaTipoBoveda('Mayor', 'en')).toBe('Main vault')
+    expect(etiquetaEstadoBoveda('A', 'en')).toBe('Active')
+    expect(etiquetaTipoBoveda('Reserva propia', 'en')).toBe('Reserva propia')
+    expect(etiquetaEstadoBoveda('ESTADO_QA', 'en')).toBe('ESTADO_QA')
+    expect(nombreAgencia('002', [{ idAgencia: '002', nombre: 'Agencia personalizada ñ' }], 'en')).toBe('Agencia personalizada ñ')
   })
 })

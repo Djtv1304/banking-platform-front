@@ -1,3 +1,6 @@
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+import type { Message } from '@/shared/i18n/catalog'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
@@ -17,7 +20,7 @@ import { formatearMonto } from '@/features/boveda/lib/formato'
 import { armarDesglose, cantidadesSchema, claveDenominacion, erroresPorDenominacion, totalDesglose, validarCantidades } from '@/features/boveda/lib/operaciones'
 import { valoresDeSolicitud } from '@/features/boveda/lib/solicitudes'
 
-const TEXTOS_CONFIRMACION: Record<AccionSolicitud, { titulo: string; descripcion: string; exito: string }> = {
+const TEXTOS_CONFIRMACION: Record<AccionSolicitud, { titulo: Message; descripcion: Message; exito: Message }> = {
   aprobacion: {
     titulo: 'Aprobar solicitud',
     descripcion: 'Se reserva el efectivo o el cupo. El saldo cambia al confirmar el movimiento físico.',
@@ -104,8 +107,10 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
   accion: AccionSolicitud
   solicitud: SolicitudMovimiento
   onCerrar: () => void
-  onConfirmada: (mensaje: string) => void
+  onConfirmada: (mensaje: Message) => void
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const recepcion = accion === 'recepcion'
   const provision = recepcion && solicitud.tipoMovimiento === 'ProvisionExterna'
   const cuentaPiezas = recepcion || accion === 'devolucion'
@@ -125,7 +130,7 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
   const totalContado = totalDesglose(armarDesglose(cantidades), valoresDeSolicitud(solicitud, catalogo.data))
   const pendiente = operacion.isPending
-  const errorCantidades = (errors.cantidades as { message?: string } | undefined)?.message
+  const errorCantidades = errorCampoBoveda(errors.cantidades as { message?: string; type?: string } | undefined, language)
 
   const enviar = async (datos: Formulario) => {
     try {
@@ -134,8 +139,8 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
     } catch (error) {
       for (const { field, message } of toApiError(error).fields) {
         const campo = campos.find((nombre) => field.endsWith(nombre))
-        if (campo) setError(campo, { message }, { shouldFocus: true })
-        if (field.includes('desglose')) setError('cantidades', { message })
+        if (campo) setError(campo, { type: 'server', message }, { shouldFocus: true })
+        if (field.includes('desglose')) setError('cantidades', { type: 'server', message })
       }
     }
   }
@@ -145,52 +150,50 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
       open
       ocupado={pendiente}
       onCerrar={onCerrar}
-      titulo={`${textos.titulo} N.º ${solicitud.idSolicitudMovimiento}`}
-      descripcion={provision ? 'Cuenta el efectivo y registra la guía y el precinto antes de confirmar la provisión.' : textos.descripcion}
+      titulo={t('{titulo} N.º {id}', { titulo: t(textos.titulo), id: solicitud.idSolicitudMovimiento })}
+      descripcion={provision ? t("Cuenta el efectivo y registra la guía y el precinto antes de confirmar la provisión.") : t(textos.descripcion)}
       pie={
         <>
-          <Button type="button" variant="outline" onClick={onCerrar} disabled={pendiente}>Volver</Button>
+          <Button type="button" variant="outline" onClick={onCerrar} disabled={pendiente}>{t("Volver")}</Button>
           <Button type="submit" form="form-confirmar-solicitud" disabled={pendiente || (cuentaPiezas && !catalogo.isSuccess)}>
             {pendiente && <LoaderCircle className="animate-spin" />}
-            {pendiente ? 'Registrando…' : textos.titulo}
+            {pendiente ? t("Registrando…") : t(textos.titulo)}
           </Button>
         </>
       }
     >
       <form id="form-confirmar-solicitud" onSubmit={handleSubmit(enviar)} aria-busy={pendiente} className="flex flex-col gap-5" noValidate>
-        <p className="text-sm text-muted-foreground">
-          Monto solicitado <span className="font-semibold text-heading">{formatearMonto(solicitud.monto)}</span>
+        <p className="text-sm text-muted-foreground">{t("Monto solicitado")} <span className="font-semibold text-heading">{formatearMonto(solicitud.monto, language)}</span>
         </p>
         {cuentaPiezas && (
           <>
-            {catalogo.isError ? <ErrorOperacion>No pudimos cargar las denominaciones.</ErrorOperacion> : (
+            {catalogo.isError ? <ErrorOperacion>{t("No pudimos cargar las denominaciones.")}</ErrorOperacion> : (
               <CuadriculaDenominaciones
                 denominaciones={catalogo.data}
                 cantidades={cantidades}
                 registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
-                errores={erroresPorDenominacion(errors.cantidades)}
+                errores={erroresPorDenominacion(errors.cantidades, language)}
                 deshabilitado={pendiente}
               />
             )}
             {errorCantidades && <ErrorOperacion>{errorCantidades}</ErrorOperacion>}
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              Total contado <span className="font-semibold text-heading">{formatearMonto(totalContado)}</span>
+            <p className="text-sm text-muted-foreground" aria-live="polite">{t("Total contado")} <span className="font-semibold text-heading">{formatearMonto(totalContado, language)}</span>
             </p>
           </>
         )}
         {campos.map((campo) => {
           const id = `remesa-${campo}`
           return (
-            <Campo key={campo} id={id} label={REFERENCIAS[campo]} error={errors[campo]?.message}
-              ayuda={campo === 'actaNovedad' && recepcion ? 'Obligatoria si el efectivo recibido difiere del solicitado.' : undefined}
+            <Campo key={campo} id={id} label={t(REFERENCIAS[campo])} error={errorCampoBoveda(errors[campo], language)}
+              ayuda={campo === 'actaNovedad' && recepcion ? t("Obligatoria si el efectivo recibido difiere del solicitado.") : undefined}
             >
               <Input id={id} maxLength={REFERENCIA_REMESA_MAX} className={campoClassName} disabled={pendiente}
-                {...ariaCampo(id, errors[campo]?.message, campo === 'actaNovedad' && recepcion)} {...register(campo)}
+                {...ariaCampo(id, errorCampoBoveda(errors[campo], language), campo === 'actaNovedad' && recepcion)} {...register(campo)}
               />
             </Campo>
           )
         })}
-        {operacion.isError && <ErrorOperacion>{mensajeErrorOperacion(operacion.error, textos.titulo.toLowerCase())}</ErrorOperacion>}
+        {operacion.isError && <ErrorOperacion>{mensajeErrorOperacion(operacion.error, textos.titulo.toLowerCase(), undefined, language)}</ErrorOperacion>}
       </form>
     </DialogoOperacion>
   )
