@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { isMessage, translate } from '@/shared/i18n/catalog'
 
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import type { AsignacionCuenta, ClaseCuenta } from '@/features/contabilidad/api/cuentas-producto.contract'
@@ -78,6 +79,12 @@ describe('cuentas por producto', () => {
     expect(descripcionClase(k)).toBe('Cartera de créditos refinanciada vencida · De 31 a 90 días')
     expect(grupoClase(k)).toBe('Cartera de créditos refinanciada vencida')
     expect(grupoClase(clase({ codigoRol: 'CONTRA_CASTIGO' }))).toBe('Cuentas de orden y contingentes')
+  })
+
+  it('localiza una etiqueta técnica y conserva el nombre contable personalizado', () => {
+    const traducir = (etiqueta: string) => isMessage(etiqueta) ? translate('en', etiqueta) : etiqueta
+    expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: 'COMISION' }), traducir)).toBe('Fee')
+    expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: 'Comisión propia ñ' }), traducir)).toBe('Comisión propia ñ')
   })
 
   it('solo ofrece cuentas activas, imputables, del último nivel y bajo la base', () => {

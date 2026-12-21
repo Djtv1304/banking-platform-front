@@ -120,6 +120,7 @@ test('Productos conserva filtros y texto propio; formulario en ambos idiomas y s
 })
 
 test('detalle, ficha, programación y numeración siguen el idioma y preservan entradas', async ({ page }) => {
+  test.setTimeout(90_000)
   const writes = await prepare(page)
   await page.goto('/productos/10')
   await page.getByRole('button', { name: 'Modelo comercial', exact: true }).click()
@@ -136,10 +137,10 @@ test('detalle, ficha, programación y numeración siguen el idioma y preservan e
 
   await page.goto('/productos/9')
   await page.getByRole('button', { name: 'Parámetros de AHO-QA-01' }).click()
-  await expect(dialog.getByRole('heading')).toContainText('Modelo propio ñ')
+  await expect(dialog.getByRole('heading', { name: 'Parámetros de Modelo propio ñ', exact: true })).toBeVisible()
   await dialog.getByRole('button', { name: 'Cerrar', exact: true }).last().click()
   await switchLanguage(page, 'en')
-  await page.getByRole('button', { name: 'Parameters for AHO-QA-01' }).click()
+  await page.getByRole('button', { name: 'Settings for AHO-QA-01' }).click()
   await expect(dialog.getByRole('heading', { name: 'Parameters for Modelo propio ñ' })).toBeVisible()
   await page.keyboard.press('Escape')
   await switchLanguage(page, 'es')

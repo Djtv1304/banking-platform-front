@@ -1,6 +1,6 @@
 # Productos en español e inglés
 
-Trabajo local en la rama `feat/frontend-productos-localizacion-local`, base `21df78b6` de `develop`. La selección de idioma se aplica a las cinco pantallas de Productos, incluidas las pestañas de condiciones, cupos, restricciones y configuración.
+Trabajo local en la rama `feat/frontend-productos-localizacion-local`, base inicial `21df78b6` de `develop`, sincronizada con `331bf0d7` en el commit local `b0f0ff93`. La selección de idioma se aplica a las cinco pantallas de Productos, incluidas las pestañas de condiciones, cupos, restricciones y configuración.
 
 | Superficie | Cobertura de interfaz |
 | --- | --- |
@@ -35,4 +35,6 @@ Por instrucción de Andrés se retiró el selector de todos los diálogos y se c
 
 Se adaptaron los dos escenarios afectados al selector exclusivo del encabezado. La consulta abre y valida Nuevo subproducto separadamente en español e inglés, seleccionando cada idioma antes de abrir el formulario, y comprueba los filtros y valores personalizados con el modal cerrado. Tipos de productos, parámetros y programación se abren separadamente en ambos idiomas. Las comprobaciones de borrador abierto, validación y programación reactivos se identifican como SIMULACIÓN de estado en Playwright, mediante el store existente, manteniendo el foco modal y sin representar una interacción del usuario.
 
-Los dos escenarios modificados quedan **pendientes de volver a ejecutar**. El escenario de solo lectura y el escenario focal de selector compacto conservan su evidencia previa. También queda pendiente la comprobación focal de las etiquetas contables integradas en la ficha. La prueba requiere datos simulados y ninguna escritura de negocio.
+**Verificación actual sobre `b0f0ff93` más cambios exclusivos de pruebas y evidencia**: Chrome aprobó los dos recorridos adaptados (consulta y formulario, 29.8 s; detalle, ficha, programación y numeración, 51.1 s). Se corrigieron dos localizadores de prueba según el encabezado y nombre accesible observados; la segunda prueba utiliza un límite de 90 s por el arranque local de Vite. Se verificó cero escrituras de negocio en ambos. La fuente alternativa de Vite limita la evidencia visual debido al enlace local de dependencias.
+
+Vitest aprobó 23 pruebas en cuatro archivos, incluyendo las etiquetas contables integradas en ficha, la conservación de nombre personalizado en inglés y la integridad del catálogo. Las 88 pruebas históricas se conservan como evidencia anterior, sin volver a contarlas como ejecución de esta base. El escenario de solo lectura y el escenario focal de selector compacto conservan su evidencia previa, sin repetición redundante. Las pruebas utilizan datos simulados.
