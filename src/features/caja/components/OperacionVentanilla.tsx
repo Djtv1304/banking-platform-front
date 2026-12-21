@@ -1,3 +1,5 @@
+import { localizarValidacionCaja, localizarErroresPiezas } from '@/features/caja/lib/localizacion'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { ArrowLeft } from 'lucide-react'
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
@@ -37,11 +39,12 @@ export function SelectCampo(props: ComponentProps<'select'>) {
 }
 
 export function TiposDocumento() {
+  const t = useTranslate()
   const catalogo = useTiposIdentidad()
-  if (catalogo.isPending) return <option value="">Cargando tipos de documento…</option>
+  if (catalogo.isPending) return <option value="">{t("Cargando tipos de documento…")}</option>
   return (
     <>
-      <option value="">{catalogo.isError ? 'No se pudo cargar el catálogo' : 'Selecciona un tipo'}</option>
+      <option value="">{catalogo.isError ? t("No se pudo cargar el catálogo") : t("Selecciona un tipo")}</option>
       {catalogo.data?.filter(({ activo }) => activo).map(({ codigo, nombre }) => (
         <option key={codigo} value={codigo}>{nombre}</option>
       ))}
@@ -60,6 +63,7 @@ interface CamposDocumentoProps {
 
 /** Tipo y número del documento de identidad de quien hace la operación */
 export function CamposDocumento({ id, etiquetaTipo, tipo, numero, errorTipo, errorNumero }: CamposDocumentoProps) {
+  const t = useTranslate()
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Campo id={`${id}-tipo`} etiqueta={etiquetaTipo} error={errorTipo}>
@@ -67,7 +71,7 @@ export function CamposDocumento({ id, etiquetaTipo, tipo, numero, errorTipo, err
           <TiposDocumento />
         </SelectCampo>
       </Campo>
-      <Campo id={`${id}-documento`} etiqueta="Número de documento" error={errorNumero}>
+      <Campo id={`${id}-documento`} etiqueta={t("Número de documento")} error={errorNumero}>
         <Input
           id={`${id}-documento`}
           autoComplete="off"
@@ -93,31 +97,33 @@ interface SeccionDesgloseProps {
   errores: (object & { message?: unknown }) | undefined
 }
 
-export function SeccionDesglose({ id, titulo = 'Desglose de efectivo', catalogo, cantidades, total, registrar, errores }: SeccionDesgloseProps) {
+export function SeccionDesglose({ id, titulo, catalogo, cantidades, total, registrar, errores }: SeccionDesgloseProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const errorGeneral = errores?.message
   return (
     <section aria-labelledby={id} className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id={id} className="text-lg font-semibold text-heading">{titulo}</h2>
-        <p className="text-sm text-muted-foreground">Total <strong className="text-heading tabular-nums">{formatearMonto(total)}</strong></p>
+        <h2 id={id} className="text-lg font-semibold text-heading">{titulo ?? t('Desglose de efectivo')}</h2>
+        <p className="text-sm text-muted-foreground">{t("Total")} <strong className="text-heading tabular-nums">{formatearMonto(total, language)}</strong></p>
       </div>
-      {catalogo.isPending && <Cargando texto="Cargando denominaciones…" />}
+      {catalogo.isPending && <Cargando texto={t("Cargando denominaciones…")} />}
       {catalogo.isError && (
         <Aviso tono="error">
-          No pudimos cargar las denominaciones.
-          <Button type="button" variant="outline" size="sm" className="w-fit" disabled={catalogo.isFetching} onClick={() => void catalogo.refetch()}>Reintentar</Button>
+          {t("No pudimos cargar las denominaciones.")}
+          <Button type="button" variant="outline" size="sm" className="w-fit" disabled={catalogo.isFetching} onClick={() => void catalogo.refetch()}>{t("Reintentar")}</Button>
         </Aviso>
       )}
-      {catalogo.isSuccess && catalogo.data.length === 0 && <Aviso>No hay denominaciones disponibles.</Aviso>}
+      {catalogo.isSuccess && catalogo.data.length === 0 && <Aviso>{t("No hay denominaciones disponibles.")}</Aviso>}
       {catalogo.isSuccess && (
         <CuadriculaDenominaciones
           denominaciones={catalogo.data}
           cantidades={cantidades}
           registrar={id => ({ ...registrar(id), formatoNumerico: 'entero' as const })}
-          errores={erroresPorDenominacion(errores)}
+          errores={localizarErroresPiezas(erroresPorDenominacion(errores), language)}
         />
       )}
-      {typeof errorGeneral === 'string' && <Aviso tono="error">{errorGeneral}</Aviso>}
+      {typeof errorGeneral === 'string' && <Aviso tono="error">{localizarValidacionCaja(errorGeneral, language)}</Aviso>}
     </section>
   )
 }
@@ -133,6 +139,9 @@ interface BusquedaCuentaProps {
 
 /** Busca la cuenta por su número exacto en toda la cooperativa */
 export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaProps) {
+  const language = useLanguage()
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const [numero, setNumero] = useState('')
   const [filtro, setFiltro] = useState('')
   const agenciaActiva = useAuthStore((state) => state.user?.idAgencia)
@@ -161,7 +170,7 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
         <h2 id={`${id}-cuenta`} className="text-lg font-semibold text-heading">{titulo}</h2>
         <form className="flex flex-wrap items-end gap-3" onSubmit={buscar}>
           <div className="grid min-w-0 flex-1 gap-2 sm:max-w-sm">
-            <Label htmlFor={`${id}-numero-cuenta`}>Número de cuenta</Label>
+            <Label htmlFor={`${id}-numero-cuenta`}>{t("Número de cuenta")}</Label>
             <Input
               id={`${id}-numero-cuenta`}
               autoComplete="off"
@@ -170,18 +179,18 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
               onChange={(evento) => { setNumero(evento.target.value); setFiltro('') }}
             />
           </div>
-          <Button type="submit" size="lg" disabled={!numero.trim() || busqueda.isFetching || detalle.isFetching}>Buscar cuenta</Button>
+          <Button type="submit" size="lg" disabled={!numero.trim() || busqueda.isFetching || detalle.isFetching}>{t("Buscar cuenta")}</Button>
         </form>
-        {filtro && (busqueda.isFetching || detalle.isFetching) && <Cargando texto="Buscando la cuenta…" />}
-        {filtro && busqueda.isError && <ErrorApi error={busqueda.error} mensaje={mensajeErrorCaja(busqueda.error, 'buscar la cuenta')} />}
-        {filtro && esLocal && detalle.isError && <ErrorApi error={detalle.error} mensaje={mensajeErrorCaja(detalle.error, 'consultar la cuenta')} />}
-        {filtro && busqueda.isSuccess && busqueda.data.items.length === 0 && <Aviso>No se encontró una cuenta con ese número.</Aviso>}
-        {filtro && busqueda.isSuccess && busqueda.data.items.length > 1 && <Aviso tono="error">Hay más de una coincidencia. Verifica el número de cuenta.</Aviso>}
+        {filtro && (busqueda.isFetching || detalle.isFetching) && <Cargando texto={t("Buscando la cuenta…")} />}
+        {filtro && busqueda.isError && <ErrorApi error={busqueda.error} mensaje={mensajeErrorCaja(busqueda.error, 'buscar la cuenta', false, language)} />}
+        {filtro && esLocal && detalle.isError && <ErrorApi error={detalle.error} mensaje={mensajeErrorCaja(detalle.error, 'consultar la cuenta', false, language)} />}
+        {filtro && busqueda.isSuccess && busqueda.data.items.length === 0 && <Aviso>{t("No se encontró una cuenta con ese número.")}</Aviso>}
+        {filtro && busqueda.isSuccess && busqueda.data.items.length > 1 && <Aviso tono="error">{t("Hay más de una coincidencia. Verifica el número de cuenta.")}</Aviso>}
         {cuenta && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-3">
             <div>
               {cuenta.nombreTitular && <p className="font-semibold text-heading">{cuenta.nombreTitular}</p>}
-              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {etiquetaTipoCuenta(cuenta.tipoCuenta)} · Agencia {cuenta.idAgencia}</p>
+              <p className="text-sm text-muted-foreground">{cuenta.numeroCuenta} · {traducir(etiquetaTipoCuenta(cuenta.tipoCuenta))} {t("· Agencia")} {cuenta.idAgencia}</p>
             </div>
             <EstadoCuentaBadge estado={cuenta.estado} />
           </div>
@@ -216,25 +225,28 @@ interface CierreConfirmacionProps {
 export function CierreConfirmacion({
   operacion, articulo = 'el', solicitud, envioIncierto, pendiente, incompleto = false, error, alEditar, alNuevo, alConfirmar,
 }: CierreConfirmacionProps) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const finalizada = solicitudFinalizada(solicitud)
-  const nuevo = `${articulo === 'la' ? 'Nueva' : 'Nuevo'} ${operacion}`
+  const nombreOperacion = operacion === 'depósito' ? t('depósito') : operacion === 'retiro' ? t('retiro') : operacion === 'aporte' ? t('aporte') : operacion === 'transferencia' ? t('transferencia') : operacion === 'pago de redención' ? t('pago de redención') : operacion
+  const nuevo = articulo === 'la' ? t('Nueva {operacion}', { operacion: nombreOperacion }) : t('Nuevo {operacion}', { operacion: nombreOperacion })
   return (
     <>
       {solicitud && (
         <Aviso tono={finalizada ? 'error' : 'info'}>
-          Solicitud #{solicitud.idSolicitud} · {solicitud.estado}
-          {!finalizada && <span>Consulta la aprobación para recuperar el comprobante cuando se ejecute {articulo} {operacion}.</span>}
+          {t("Solicitud #")}{solicitud.idSolicitud} · {traducir(solicitud.estado)}
+          {!finalizada && <span>{t(articulo === 'la' ? 'Consulta la aprobación para recuperar el comprobante cuando se ejecute la {operacion}.' : 'Consulta la aprobación para recuperar el comprobante cuando se ejecute el {operacion}.', { operacion: nombreOperacion })}</span>}
           {solicitud.comentario && <span>{solicitud.comentario}</span>}
         </Aviso>
       )}
       {error && <Aviso tono="error">{error}</Aviso>}
       <div className="flex flex-wrap justify-end gap-3">
-        {!solicitud && !envioIncierto && <Button variant="outline" disabled={pendiente} onClick={alEditar}>Volver a editar</Button>}
+        {!solicitud && !envioIncierto && <Button variant="outline" disabled={pendiente} onClick={alEditar}>{t("Volver a editar")}</Button>}
         {finalizada ? (
           <Button onClick={alNuevo}>{nuevo.charAt(0).toUpperCase() + nuevo.slice(1)}</Button>
         ) : (
           <Button disabled={pendiente || incompleto} onClick={alConfirmar}>
-            {pendiente ? 'Procesando…' : solicitud ? 'Consultar aprobación' : envioIncierto ? 'Reintentar envío' : `Confirmar ${operacion}`}
+            {pendiente ? t('Procesando…') : solicitud ? t('Consultar aprobación') : envioIncierto ? t('Reintentar envío') : t('Confirmar {operacion}', { operacion: nombreOperacion })}
           </Button>
         )}
       </div>
@@ -251,17 +263,20 @@ interface PaginaVentanillaProps {
 
 /** Sin efectivo recibido de la bóveda la jornada no opera: se guía al cajero a pedir la dotación inicial. */
 function AvisoDotacionInicial({ idJornada }: { idJornada: number }) {
+  const t = useTranslate()
   const dotaciones = useDotaciones(idJornada)
   if (!dotaciones.isSuccess || dotaciones.data.length > 0) return null
   return (
     <Aviso tono="info">
-      Solicita primero la dotación inicial en <Link to="/caja" className="font-medium underline">Mi ventanilla</Link>: la jornada no opera hasta recibir ese efectivo.
+      {t("Solicita primero la dotación inicial en")} <Link to="/caja" className="font-medium underline">{t("Mi ventanilla")}</Link>{t(": la jornada no opera hasta recibir ese efectivo.")}
     </Aviso>
   )
 }
 
 /** Encabezado y jornada abierta del cajero; el flujo se reinicia si cambia la jornada */
 export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentanillaProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const agencia = useAuthStore(s => s.user?.idAgencia)
   const jornada = useJornadaActual(true)
   const abierta = jornada.data?.estado === 'ABIERTA' && jornada.data.idAgencia === agencia ? jornada.data : null
@@ -269,14 +284,14 @@ export function PaginaVentanilla({ titulo, sinJornada, children }: PaginaVentani
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
       <Button asChild variant="ghost" size="lg" className="-ml-2.5 w-fit text-muted-foreground">
-        <Link to="/caja"><ArrowLeft aria-hidden /> Mi ventanilla</Link>
+        <Link to="/caja"><ArrowLeft aria-hidden /> {t("Mi ventanilla")}</Link>
       </Button>
       <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-[40px]">{titulo}</h1>
-      {jornada.isPending && <Cargando texto="Buscando tu jornada…" />}
+      {jornada.isPending && <Cargando texto={t("Buscando tu jornada…")} />}
       {jornada.data === undefined && jornada.isError && (
         <Aviso tono="error">
-          {mensajeErrorCaja(jornada.error, 'consultar tu jornada de caja')}
-          <Button variant="outline" size="sm" className="w-fit" onClick={() => void jornada.refetch()}>Reintentar</Button>
+          {mensajeErrorCaja(jornada.error, 'consultar tu jornada de caja', false, language)}
+          <Button variant="outline" size="sm" className="w-fit" onClick={() => void jornada.refetch()}>{t("Reintentar")}</Button>
         </Aviso>
       )}
       {jornada.data !== undefined && !abierta && <Aviso>{sinJornada}</Aviso>}

@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
@@ -32,8 +33,9 @@ interface DatosDelRetiroProps {
 
 /** Quién puede retirar sale de los autorizados vigentes; si no se pueden consultar, solo el titular */
 function DatosDelRetiro({ idJornada, cuenta, redencion, alRevisar }: DatosDelRetiroProps) {
+  const t = useTranslate()
   return (
-    <ConPresentantes cuenta={cuenta} sinAutorizados={redencion ? 'No pudimos consultar los autorizados. Por ahora solo puede cobrar el titular.' : 'No pudimos consultar los autorizados de la cuenta. Por ahora solo puede retirar el titular.'}>
+    <ConPresentantes cuenta={cuenta} sinAutorizados={redencion ? t("No pudimos consultar los autorizados. Por ahora solo puede cobrar el titular.") : t("No pudimos consultar los autorizados de la cuenta. Por ahora solo puede retirar el titular.")}>
       {(presentantes) => (
         <FormularioRetiro
           idJornada={idJornada}
@@ -51,32 +53,34 @@ function DatosDelRetiro({ idJornada, cuenta, redencion, alRevisar }: DatosDelRet
 }
 
 function DatosDeRedencion({ idJornada, cuenta, alRevisar }: DatosDelRetiroProps) {
+  const t = useTranslate()
   const dotaciones = useDotaciones(idJornada)
-  if (dotaciones.isPending) return <Cargando texto="Verificando la dotación inicial…" />
+  if (dotaciones.isPending) return <Cargando texto={t("Verificando la dotación inicial…")} />
   if (dotaciones.isError) return <Aviso tono="error">
-    No se pudo verificar la dotación inicial.
-    <Button variant="outline" onClick={() => void dotaciones.refetch()}>Reintentar</Button>
+    {t("No se pudo verificar la dotación inicial.")}
+    <Button variant="outline" onClick={() => void dotaciones.refetch()}>{t("Reintentar")}</Button>
   </Aviso>
   if (!dotaciones.data.some(d => d.tipoDotacion === 'INICIAL' && (d.idJornadaCaja == null || d.idJornadaCaja === idJornada))) {
-    return <Aviso>Para pagar la redención necesitas recibir la dotación inicial de la jornada.</Aviso>
+    return <Aviso>{t("Para pagar la redención necesitas recibir la dotación inicial de la jornada.")}</Aviso>
   }
   return <ConsultaCertificados idCuenta={cuenta.idCuenta} operacion="redencion">
     {({ redencionPorPagar }) => redencionPorPagar
       ? <DatosDelRetiro key={redencionPorPagar.idRedencion} idJornada={idJornada} cuenta={cuenta} redencion={redencionPorPagar} alRevisar={alRevisar} />
-      : <Aviso>Esta cuenta no tiene una redención autorizada por pagar.</Aviso>}
+      : <Aviso>{t("Esta cuenta no tiene una redención autorizada por pagar.")}</Aviso>}
   </ConsultaCertificados>
 }
 
-function impedimentoRetiro(cuenta: Cuenta, agencia: string | null | undefined) {
+function impedimentoRetiro(t: ReturnType<typeof useTranslate>, cuenta: Cuenta, agencia: string | null | undefined) {
   if (esDeCertificados(cuenta)) {
-    if (cuenta.idAgencia !== agencia) return 'Solo puedes pagar redenciones de certificados de tu agencia.'
+    if (cuenta.idAgencia !== agencia) return t('Solo puedes pagar redenciones de certificados de tu agencia.')
     if (cuenta.estado === 'ACTIVA' || cuenta.estado === 'INACTIVA') return null
-    return 'El estado de esta cuenta impide pagar la redención.'
+    return t('El estado de esta cuenta impide pagar la redención.')
   }
-  return cuenta.estado === 'ACTIVA' ? null : 'El estado de esta cuenta impide retiros.'
+  return cuenta.estado === 'ACTIVA' ? null : t('El estado de esta cuenta impide retiros.')
 }
 
 function FlujoRetiro({ idJornada }: { idJornada: number }) {
+  const t = useTranslate()
   const cache = useQueryClient()
   const agencia = useAuthStore(s => s.user?.idAgencia)
   const [busqueda, setBusqueda] = useState(0)
@@ -107,14 +111,14 @@ function FlujoRetiro({ idJornada }: { idJornada: number }) {
         <BusquedaCuenta
           key={busqueda}
           id="retiro"
-          titulo="Cuenta de origen"
+          titulo={t("Cuenta de origen")}
           avisos={(cuenta) => {
-            const impedimento = impedimentoRetiro(cuenta, agencia)
+            const impedimento = impedimentoRetiro(t, cuenta, agencia)
             return impedimento && <Aviso tono="error">{impedimento}</Aviso>
           }}
         >
           {(cuenta) => {
-            if (impedimentoRetiro(cuenta, agencia)) return null
+            if (impedimentoRetiro(t, cuenta, agencia)) return null
             const Formulario = esDeCertificados(cuenta) ? DatosDeRedencion : DatosDelRetiro
             return (
               <Formulario
@@ -149,8 +153,9 @@ function FlujoRetiro({ idJornada }: { idJornada: number }) {
 }
 
 export function RetiroPage() {
+  const t = useTranslate()
   return (
-    <PaginaVentanilla titulo="Registrar retiro" sinJornada="Abre una jornada en Mi ventanilla para registrar retiros.">
+    <PaginaVentanilla titulo={t("Registrar retiro")} sinJornada={t("Abre una jornada en Mi ventanilla para registrar retiros.")}>
       {(idJornada) => <FlujoRetiro idJornada={idJornada} />}
     </PaginaVentanilla>
   )

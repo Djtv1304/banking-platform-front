@@ -1,3 +1,4 @@
+import { cajaVentanillaMessages } from '@/shared/i18n/caja-ventanilla-messages'
 import { productLocalizationMessages } from '@/shared/i18n/product-localization-messages'
 import { validatedDependencyMessages } from '@/shared/i18n/validated-dependency-messages'
 import { clientesEstadoLocalizationMessages } from '@/shared/i18n/clientes-estado-localization-messages'
@@ -28,6 +29,7 @@ import { securityMessages } from '@/shared/i18n/security-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
+  cajaVentanillaMessages,
   productLocalizationMessages,
   validatedDependencyMessages,
   clientesEstadoLocalizationMessages,
@@ -48,6 +50,7 @@ export const messageCatalogs = [
 ] as const
 
 export const english = {
+  ...cajaVentanillaMessages,
   ...productLocalizationMessages,
   ...validatedDependencyMessages,
   ...clientesEstadoLocalizationMessages,

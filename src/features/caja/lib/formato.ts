@@ -1,3 +1,5 @@
+import { translate, isMessage } from '@/shared/i18n/catalog'
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { TonoInsignia } from '@/shared/ui'
 import type { TipoMovimientoCaja } from '@/features/catalogos'
 import type { CajaFisica, Dotacion, Jornada, MovimientoCaja } from '@/features/caja/api/caja.contract'
@@ -14,12 +16,12 @@ const FECHA_HORA = new Intl.DateTimeFormat('es-EC', {
 })
 
 /** La cooperativa opera solo en USD: «$1.234,50» */
-export const formatearMonto = (valor: number) => MONTO.format(valor)
+export const formatearMonto = (valor: number, language: Language = 'es') => language === 'es' ? MONTO.format(valor) : new Intl.NumberFormat(LOCALES[language], { style: 'currency', currency: 'USD' }).format(valor)
 
 /** «14 oct 2026, 17:15»; si no es una fecha válida se muestra tal cual */
-export function formatearFechaHora(iso: string) {
+export function formatearFechaHora(iso: string, language: Language = 'es') {
   const fecha = new Date(iso)
-  return Number.isNaN(fecha.getTime()) ? iso : FECHA_HORA.format(fecha)
+  return Number.isNaN(fecha.getTime()) ? iso : language === 'es' ? FECHA_HORA.format(fecha) : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Guayaquil' }).format(fecha)
 }
 
 const DIA_ECUADOR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' })
@@ -37,22 +39,24 @@ export const ESTADO_JORNADA: Record<Jornada['estado'], { texto: string; tono: To
 }
 
 /** «CAJA-01» o, si el backend no trae código, «Ventanilla 7» */
-export const nombreVentanilla = (caja: Pick<CajaFisica, 'idCajaFisica' | 'codigoCaja'>) =>
-  caja.codigoCaja?.trim() || `Ventanilla ${caja.idCajaFisica}`
+export const nombreVentanilla = (caja: Pick<CajaFisica, 'idCajaFisica' | 'codigoCaja'>, language: Language = 'es') =>
+  caja.codigoCaja?.trim() || translate(language, 'Ventanilla {id}', { id: caja.idCajaFisica })
 
 const TIPOS_DOTACION: Record<string, string> = { INICIAL: 'Inicial', ADICIONAL: 'Adicional' }
-export const etiquetaTipoDotacion = (tipo: string | null | undefined) =>
-  tipo ? (TIPOS_DOTACION[tipo.trim().toUpperCase()] ?? tipo) : 'Sin tipo'
+export const etiquetaTipoDotacion = (tipo: string | null | undefined, language: Language = 'es') => {
+  const propio = tipo ? TIPOS_DOTACION[tipo.trim().toUpperCase()] : 'Sin tipo'
+  return propio && isMessage(propio) ? translate(language, propio) : propio ?? tipo ?? ''
+}
 
 /** Suma en centavos: 0,1 + 0,2 no debe dar 0,30000000000000004 */
 export const totalDotado = (dotaciones: readonly Pick<Dotacion, 'monto'>[]) =>
   dotaciones.reduce((suma, { monto }) => suma + Math.round((monto ?? 0) * 100), 0) / 100
 
 /** Ingreso (I) suma efectivo a la ventanilla, egreso (E) lo resta */
-export function montoConSigno({ naturaleza, monto }: Pick<MovimientoCaja, 'naturaleza' | 'monto'>) {
+export function montoConSigno({ naturaleza, monto }: Pick<MovimientoCaja, 'naturaleza' | 'monto'>, language: Language = 'es') {
   if (monto == null) return '—'
   const signo = naturaleza?.trim().toUpperCase() === 'E' ? '−' : naturaleza?.trim().toUpperCase() === 'I' ? '+' : ''
-  return `${signo}${formatearMonto(monto)}`
+  return `${signo}${formatearMonto(monto, language)}`
 }
 
 type TipoDeMovimiento = Pick<MovimientoCaja, 'idTipoMovimiento' | 'codigoTipoMovimiento'>
@@ -68,10 +72,13 @@ const tipoDe = (movimiento: TipoDeMovimiento, tipos: readonly TipoMovimientoCaja
   )
 
 /** Descripción del catálogo de tipos de movimiento de caja; si no está, el código tal cual */
-export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento & NegocioCaja, tipos: readonly TipoMovimientoCaja[]) {
+export function etiquetaTipoMovimiento(movimiento: TipoDeMovimiento & NegocioCaja, tipos: readonly TipoMovimientoCaja[], language: Language = 'es') {
   const negocio = CERTIFICADOS_CAJA[movimiento.tipoTransaccion ?? '']
-  if (negocio) return movimiento.tipoOperacion === 'Reverso' ? 'Reverso de ' + negocio.toLowerCase() : negocio
-  return tipoDe(movimiento, tipos)?.descripcion ?? movimiento.codigoTipoMovimiento ?? 'Movimiento'
+  if (negocio) {
+    const etiqueta = isMessage(negocio) ? translate(language, negocio) : negocio
+    return movimiento.tipoOperacion === 'Reverso' ? translate(language, 'Reverso de {operacion}', { operacion: etiqueta.toLowerCase() }) : etiqueta
+  }
+  return tipoDe(movimiento, tipos)?.descripcion ?? movimiento.codigoTipoMovimiento ?? translate(language, 'Movimiento')
 }
 
 /** El código del movimiento, del propio movimiento o de su tipo en el catálogo */

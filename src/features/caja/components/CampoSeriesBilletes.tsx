@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { etiquetaValor } from '@/features/boveda'
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
 import { MAXIMO_SERIES } from '@/features/caja/api/deposito.contract'
@@ -19,12 +20,13 @@ export function SeccionSeries({
   marcadas?: ReadonlySet<number>
   alCambiar: (idDenominacion: number, texto: string) => void
 }) {
+  const t = useTranslate()
   const { data: catalogo } = useDenominaciones()
   if (revision.requeridas.length === 0) return null
   return (
     <fieldset className="grid gap-3 rounded-lg border p-4">
-      <legend className="font-semibold">Series de billetes</legend>
-      <p id={`${id}-ayuda`} className="text-sm text-muted-foreground">Separa las series con espacios o saltos de línea.</p>
+      <legend className="font-semibold">{t('Series de billetes')}</legend>
+      <p id={`${id}-ayuda`} className="text-sm text-muted-foreground">{t('Separa las series con espacios o saltos de línea.')}</p>
       {revision.requeridas.map(({ pieza, texto, series }) => <CampoSeriesBilletes
         key={pieza.idDenominacion}
         id={`${id}-${pieza.idDenominacion}`}
@@ -36,7 +38,7 @@ export function SeccionSeries({
         deshabilitado={deshabilitado}
         alCambiar={(entrada) => alCambiar(pieza.idDenominacion, entrada)}
       />)}
-      {revision.repetidas && <p role="alert">Una misma serie no puede aparecer en distintas denominaciones.</p>}
+      {revision.repetidas && <p role="alert">{t('Una misma serie no puede aparecer en distintas denominaciones.')}</p>}
     </fieldset>
   )
 }
@@ -53,15 +55,16 @@ export function CampoSeriesBilletes({
   deshabilitado: boolean
   alCambiar: (texto: string) => void
 }) {
-  const etiqueta = valor === undefined ? `Denominación ${pieza.idDenominacion}` : etiquetaValor(valor)
+  const t = useTranslate()
+  const etiqueta = valor === undefined ? t('Denominación {id}', { id: pieza.idDenominacion }) : etiquetaValor(valor)
 
   if (pieza.cantidad > MAXIMO_SERIES) {
-    return <Aviso tono="error">La denominación {etiqueta} requiere {pieza.cantidad} series. Caja admite hasta {MAXIMO_SERIES} por denominación.</Aviso>
+    return <Aviso tono="error">{t('La denominación {etiqueta} requiere {cantidad} series. Caja admite hasta {maximo} por denominación.', { etiqueta, cantidad: pieza.cantidad, maximo: MAXIMO_SERIES })}</Aviso>
   }
 
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{etiqueta} · {pieza.cantidad} {pieza.cantidad === 1 ? 'serie' : 'series'}</Label>
+      <Label htmlFor={id}>{etiqueta} · {pieza.cantidad} {pieza.cantidad === 1 ? t('serie') : t('series')}</Label>
       <Textarea
         id={id}
         value={texto}
@@ -73,7 +76,7 @@ export function CampoSeriesBilletes({
         spellCheck={false}
       />
       {error && <p id={`${id}-error`} className="text-sm text-destructive">
-        Ingresa {pieza.cantidad} series distintas de hasta 20 letras o números cada una.
+        {t('Ingresa {cantidad} series distintas de hasta 20 letras o números cada una.', { cantidad: pieza.cantidad })}
       </p>}
     </div>
   )

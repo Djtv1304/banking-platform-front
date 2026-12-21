@@ -1,3 +1,5 @@
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { z } from 'zod'
 
 
@@ -505,6 +507,10 @@ const MENSAJES_CODIGO: Record<string, string> = {
   LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
 }
 
+function traducirMensajePropio(mensaje: string, language: Language) {
+  return isMessage(mensaje) ? translate(language, mensaje) : mensaje
+}
+
 const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta. Actualiza la pantalla y revisa antes de volver a intentarlo.'
 
 /**
@@ -512,18 +518,18 @@ const SIN_CONFIRMAR_JORNADA = 'No pudimos confirmar si la jornada quedó abierta
  * avisa que, sin respuesta clara, no se sabe si la operación quedó hecha (con texto propio si es otra
  * operación que abrir la jornada).
  */
-export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean | string = false) {
+export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean | string = false, language: Language = 'es') {
   const e = toApiError(error)
   const porCodigo = MENSAJES_CODIGO[e.code]
-  if (porCodigo) return conMinimoApertura(porCodigo, error)
-  if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
-  if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
+  if (porCodigo) return conMinimoApertura(traducirMensajePropio(porCodigo, language), error, language)
+  if (e.status === 403) return language === 'en' ? 'Your role does not permit this action.' : `Tu rol no tiene permiso para ${que}.`
+  if (e.status === 429) return traducirMensajePropio('Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.', language)
   if (operacionSinConfirmar(error)) {
-    if (typeof escritura === 'string') return escritura
-    return escritura ? SIN_CONFIRMAR_JORNADA : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.'
+    if (typeof escritura === 'string') return traducirMensajePropio(escritura, language)
+    return traducirMensajePropio(escritura ? SIN_CONFIRMAR_JORNADA : 'No pudimos conectar con el servidor. Inténtalo de nuevo en un momento.', language)
   }
-  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
-  if (/dotaci[oó]n\s+inicial/i.test(e.message)) return 'Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.'
+  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return traducirMensajePropio('Revisa los campos marcados.', language)
+  if (/dotaci[oó]n\s+inicial/i.test(e.message)) return traducirMensajePropio('Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.', language)
   // 409 u otros 4xx traen un detalle legible del backend
   return e.message
 }
@@ -585,10 +591,10 @@ export function montoRequerido(error: unknown): number | null {
 }
 
 /** DOTACION_INICIAL_INSUFICIENTE trae en `montoRequerido` el mínimo de apertura vigente */
-function conMinimoApertura(mensaje: string, error: unknown) {
+function conMinimoApertura(mensaje: string, error: unknown, language: Language = 'es') {
   if (toApiError(error).code !== 'DOTACION_INICIAL_INSUFICIENTE') return mensaje
   const minimo = montoRequerido(error)
-  return minimo === null ? mensaje : `${mensaje} El mínimo es ${formatearMonto(minimo)}.`
+  return minimo === null ? mensaje : `${mensaje} ${translate(language, 'El mínimo es {monto}.', { monto: formatearMonto(minimo, language) })}`
 }
 
 const SERIES_RECHAZADAS = 'Las series de billetes fueron rechazadas y la operación no se registró.'
@@ -627,12 +633,12 @@ export function seriesRechazadas(error: unknown, piezas: readonly SeriesDeposito
  * Mensaje de un rechazo de series (CAJ-10), o null si el error es de otra cosa. `revisar` dice cómo volver a
  * revisar la operación en esa pantalla.
  */
-export function mensajeErrorSeries(error: unknown, piezas: readonly SeriesDeposito[] | undefined, revisar: string) {
-  if (seriesRechazadas(error, piezas).size > 0) return 'Corrige las series marcadas y vuelve a confirmar.'
+export function mensajeErrorSeries(error: unknown, piezas: readonly SeriesDeposito[] | undefined, revisar: string, language: Language = 'es') {
+  if (seriesRechazadas(error, piezas).size > 0) return traducirMensajePropio('Corrige las series marcadas y vuelve a confirmar.', language)
   const codigo = toApiError(error).code
   const mensaje = MENSAJES_SERIES[codigo]
   if (!mensaje) return null
-  return REVISAR_DE_NUEVO.has(codigo) ? `${mensaje} ${revisar}` : mensaje
+  return REVISAR_DE_NUEVO.has(codigo) ? `${traducirMensajePropio(mensaje, language)} ${traducirMensajePropio(revisar, language)}` : traducirMensajePropio(mensaje, language)
 }
 
 /** E7-03 · Rechazos por quien entrega el efectivo en un depósito, aporte o cobro (persona_ventanilla.CODIGOS_RECHAZO) */
@@ -647,12 +653,12 @@ const MENSAJES_DEPOSITANTE: Record<string, string> = {
 }
 
 /** Mensaje de un error del depósito (E7-03): con la función apagada el backend responde 404 FUNCION_NO_DISPONIBLE */
-export function mensajeErrorDeposito(error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[]) {
+export function mensajeErrorDeposito(error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[], language: Language = 'es') {
   const codigo = toApiError(error).code
-  if (codigo === 'FUNCION_NO_DISPONIBLE') return 'Los depósitos en ventanilla no están habilitados por ahora.'
-  return MENSAJES_DEPOSITANTE[codigo]
-    ?? mensajeErrorSeries(error, piezas, 'Vuelve a editar para revisarla de nuevo.')
-    ?? mensajeErrorCaja(error, que, escritura)
+  if (codigo === 'FUNCION_NO_DISPONIBLE') return traducirMensajePropio('Los depósitos en ventanilla no están habilitados por ahora.', language)
+  return (MENSAJES_DEPOSITANTE[codigo] ? traducirMensajePropio(MENSAJES_DEPOSITANTE[codigo], language) : undefined)
+    ?? mensajeErrorSeries(error, piezas, 'Vuelve a editar para revisarla de nuevo.', language)
+    ?? mensajeErrorCaja(error, que, escritura, language)
 }
 
 /** Qué cambió mientras la solicitud esperaba la aprobación, según su `codigoError` */
@@ -689,12 +695,13 @@ const MENSAJES_RETIRO: Record<string, string> = {
 }
 
 /** Mensaje de un error del retiro; con fondos insuficientes dice cuánto se necesitaba */
-export function mensajeErrorRetiro(error: unknown, que: string, escritura: boolean | string = false) {
+export function mensajeErrorRetiro(error: unknown, que: string, escritura: boolean | string = false, language: Language = 'es') {
   const e = toApiError(error)
   const porCodigo = MENSAJES_RETIRO[e.code]
-  if (!porCodigo) return mensajeErrorCaja(error, que, escritura)
+  if (!porCodigo) return mensajeErrorCaja(error, que, escritura, language)
   const requerido = e.code === 'FONDOS_INSUFICIENTES' ? montoRequerido(error) : null
-  return requerido === null ? porCodigo : `${porCodigo} Se necesitan ${formatearMonto(requerido)}.`
+  const mensaje = traducirMensajePropio(porCodigo, language)
+  return requerido === null ? mensaje : `${mensaje} ${translate(language, 'Se necesitan {monto}.', { monto: formatearMonto(requerido, language) })}`
 }
 
 const MENSAJES_CERTIFICADOS: Record<string, string> = {
@@ -720,23 +727,23 @@ const MENSAJES_CERTIFICADOS: Record<string, string> = {
 }
 
 /** El back dice el monto permitido o autorizado en `bloqueos` */
-function mensajeCertificados(error: unknown) {
+function mensajeCertificados(error: unknown, language: Language) {
   const e = toApiError(error)
   const porCodigo = MENSAJES_CERTIFICADOS[e.code]
-  return porCodigo && e.bloqueos.length > 0 ? `${porCodigo} ${e.bloqueos.join('. ')}.` : porCodigo
+  return porCodigo && e.bloqueos.length > 0 ? `${traducirMensajePropio(porCodigo, language)} ${e.bloqueos.join('. ')}.` : porCodigo && traducirMensajePropio(porCodigo, language)
 }
 
 /** Mensaje de un error del aporte o de la consulta de certificados (E7-10) */
-export const mensajeErrorAporte = (error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[]) =>
-  mensajeCertificados(error) ?? mensajeErrorDeposito(error, que, escritura, piezas)
+export const mensajeErrorAporte = (error: unknown, que: string, escritura: boolean | string = false, piezas?: readonly SeriesDeposito[], language: Language = 'es') =>
+  mensajeCertificados(error, language) ?? mensajeErrorDeposito(error, que, escritura, piezas, language)
 
 /** Mensaje de un error del pago de una redención (E7-10): lo demás es igual al retiro */
-export function mensajeErrorRedencion(error: unknown, que: string, escritura: boolean | string = false) {
-  if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return 'El pago de redenciones en ventanilla no está habilitado por ahora.'
+export function mensajeErrorRedencion(error: unknown, que: string, escritura: boolean | string = false, language: Language = 'es') {
+  if (toApiError(error).code === 'FUNCION_NO_DISPONIBLE') return traducirMensajePropio('El pago de redenciones en ventanilla no está habilitado por ahora.', language)
   // En el aporte este código habla de quien entrega el efectivo; en el pago, de quien cobra
-  if (toApiError(error).code === 'PERSONA_NO_AUTORIZADA') return 'Quien cobra debe ser el titular o un autorizado vigente de la cuenta.'
+  if (toApiError(error).code === 'PERSONA_NO_AUTORIZADA') return traducirMensajePropio('Quien cobra debe ser el titular o un autorizado vigente de la cuenta.', language)
   const api = toApiError(error)
-  const mensaje = mensajeCertificados(error) ?? mensajeErrorRetiro(error, que, escritura)
+  const mensaje = mensajeCertificados(error, language) ?? mensajeErrorRetiro(error, que, escritura, language)
   return [mensaje, ...api.bloqueos.filter(bloqueo => !mensaje.includes(bloqueo))].join(' ')
 }
 
@@ -774,8 +781,9 @@ const MENSAJES_REVERSO: Record<string, string> = {
 const SIN_CONFIRMAR_REVERSO = 'No pudimos confirmar si la solicitud de reverso quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.'
 
 /** `REVERSO_NO_SOPORTADO` trae la causa (redención, liquidación de aportes aprobada, catálogo): se muestra tal cual */
-export function mensajeErrorReverso(error: unknown) {
+export function mensajeErrorReverso(error: unknown, language: Language = 'es') {
   const e = toApiError(error)
   if (e.code === 'REVERSO_NO_SOPORTADO') return e.message
-  return MENSAJES_REVERSO[e.code] ?? mensajeErrorCaja(error, 'solicitar reversos', SIN_CONFIRMAR_REVERSO)
+  const propio = MENSAJES_REVERSO[e.code]
+  return propio ? traducirMensajePropio(propio, language) : mensajeErrorCaja(error, 'solicitar reversos', SIN_CONFIRMAR_REVERSO, language)
 }

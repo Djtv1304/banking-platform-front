@@ -1,3 +1,5 @@
+import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -35,17 +37,19 @@ interface Revision {
   datos: Transferencia
 }
 
-function mensajeTransferencia(error: unknown, accion: string) {
+function mensajeTransferencia(error: unknown, accion: string, t: ReturnType<typeof useTranslate>, language: 'es' | 'en') {
   const { code } = toApiError(error)
-  if (code === 'FUNCION_NO_DISPONIBLE') return 'Las transferencias internas no están habilitadas en esta agencia.'
-  if (code === 'CUENTA_DESTINO_INVALIDA') return 'La cuenta de destino no admite transferencias. Verifica el número.'
-  if (code === 'FONDOS_INSUFICIENTES') return 'La cuenta de origen no tiene saldo disponible suficiente para la transferencia y su comisión.'
-  if (code === 'PERSONA_NO_AUTORIZADA') return 'La transferencia debe solicitarla el titular o una persona autorizada.'
-  if (code === 'DOCUMENTO_NO_VERIFICADO' || code === 'DOCUMENTO_NO_COINCIDE') return 'Revisa el tipo y el número de documento de la persona que solicita la transferencia.'
-  return mensajeErrorCaja(error, accion, 'No pudimos confirmar el resultado. Reintenta este mismo envío para evitar duplicar la transferencia.')
+  if (code === 'FUNCION_NO_DISPONIBLE') return t('Las transferencias internas no están habilitadas en esta agencia.')
+  if (code === 'CUENTA_DESTINO_INVALIDA') return t('La cuenta de destino no admite transferencias. Verifica el número.')
+  if (code === 'FONDOS_INSUFICIENTES') return t('La cuenta de origen no tiene saldo disponible suficiente para la transferencia y su comisión.')
+  if (code === 'PERSONA_NO_AUTORIZADA') return t('La transferencia debe solicitarla el titular o una persona autorizada.')
+  if (code === 'DOCUMENTO_NO_VERIFICADO' || code === 'DOCUMENTO_NO_COINCIDE') return t('Revisa el tipo y el número de documento de la persona que solicita la transferencia.')
+  return mensajeErrorCaja(error, accion, t('No pudimos confirmar el resultado. Reintenta este mismo envío para evitar duplicar la transferencia.'), language)
 }
 
 function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: (revision: Revision) => void }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const autorizados = useAutorizadosCuenta(cuenta.idCuenta)
   const presentantes = armarPresentantes(cuenta, autorizados.data ?? [])
   const [numero, setNumero] = useState('')
@@ -85,40 +89,40 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
 
   return <>
     <section className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <h2 className="text-lg font-semibold text-heading">Cuenta de destino</h2>
+      <h2 className="text-lg font-semibold text-heading">{t("Cuenta de destino")}</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={consultar}>
         <div className="min-w-0 flex-1 sm:max-w-sm">
-          <Campo id="transferencia-destino" etiqueta="Número de cuenta de destino" error={coincideConOrigen ? 'Elige una cuenta diferente de la cuenta de origen.' : undefined}>
+          <Campo id="transferencia-destino" etiqueta={t("Número de cuenta de destino")} error={coincideConOrigen ? t("Elige una cuenta diferente de la cuenta de origen.") : undefined}>
             <Input id="transferencia-destino" autoComplete="off" maxLength={20} value={numero} disabled={destino.isPending} aria-invalid={coincideConOrigen}
               onChange={evento => { setNumero(evento.target.value); destino.reset() }} />
           </Campo>
         </div>
         <Button type="submit" size="lg" disabled={!numero.trim() || coincideConOrigen || destino.isPending}>
-          {destino.isPending ? 'Consultando…' : 'Consultar cuenta'}
+          {destino.isPending ? t("Consultando…") : t("Consultar cuenta")}
         </Button>
       </form>
       {destino.isError && <Aviso tono="error">{toApiError(destino.error).code === 'CUENTA_DESTINO_INVALIDA'
-        ? mensajeTransferencia(destino.error, 'consultar la cuenta de destino') : mensajeErrorCaja(destino.error, 'consultar la cuenta de destino')}</Aviso>}
+        ? mensajeTransferencia(destino.error, 'consultar la cuenta de destino', t, language) : mensajeErrorCaja(destino.error, 'consultar la cuenta de destino', false, language)}</Aviso>}
       {verificado && <div className="rounded-xl bg-muted/50 px-4 py-3"><p className="font-semibold text-heading">{verificado.titularEnmascarado}</p><p className="text-sm text-muted-foreground">{verificado.numeroCuenta}</p></div>}
     </section>
-    {verificado && (autorizados.isPending ? <Cargando texto="Consultando quién puede transferir…" /> : (
+    {verificado && (autorizados.isPending ? <Cargando texto={t("Consultando quién puede transferir…")} /> : (
       <form className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" onSubmit={revisar}>
-        <h2 className="text-lg font-semibold text-heading">Datos de la transferencia</h2>
-        {autorizados.isError && <Aviso>No se pudo consultar a las personas autorizadas. Selecciona al titular.</Aviso>}
-        <Campo id="transferencia-presentante" etiqueta="Quién solicita la transferencia" error={errors.idPresentante?.message}>
+        <h2 className="text-lg font-semibold text-heading">{t("Datos de la transferencia")}</h2>
+        {autorizados.isError && <Aviso>{t("No se pudo consultar a las personas autorizadas. Selecciona al titular.")}</Aviso>}
+        <Campo id="transferencia-presentante" etiqueta={t("Quién solicita la transferencia")} error={localizarValidacionCaja(errors.idPresentante?.message, language)}>
           <SelectCampo id="transferencia-presentante" aria-invalid={!!errors.idPresentante} {...register('idPresentante')}>
-            <option value="">Selecciona una persona</option>
+            <option value="">{t("Selecciona una persona")}</option>
             {presentantes.map(persona => <option key={persona.idCliente} value={persona.idCliente}>{persona.nombre}</option>)}
           </SelectCampo>
         </Campo>
-        <CamposDocumento id="transferencia" etiquetaTipo="Documento revisado" tipo={register('tipoDocumento')} numero={register('numeroDocumento')}
-          errorTipo={errors.tipoDocumento?.message} errorNumero={errors.numeroDocumento?.message} />
+        <CamposDocumento id="transferencia" etiquetaTipo={t("Documento revisado")} tipo={register('tipoDocumento')} numero={register('numeroDocumento')}
+          errorTipo={localizarValidacionCaja(errors.tipoDocumento?.message, language)} errorNumero={localizarValidacionCaja(errors.numeroDocumento?.message, language)} />
         <Controller name="monto" control={control} render={({ field }) => (
-          <Campo id="transferencia-monto" etiqueta="Monto de la transferencia" error={errors.monto?.message}>
+          <Campo id="transferencia-monto" etiqueta={t("Monto de la transferencia")} error={localizarValidacionCaja(errors.monto?.message, language)}>
             <MontoInput validacionEstricta id="transferencia-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'transferencia-monto-error' : undefined} />
           </Campo>
         )} />
-        <Button className="justify-self-end" type="submit">Revisar transferencia</Button>
+        <Button className="justify-self-end" type="submit">{t("Revisar transferencia")}</Button>
       </form>
     ))}
   </>
@@ -131,6 +135,8 @@ function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alComp
   alNuevo: () => void
   alCompletar: (comprobante: ComprobanteRetiro) => void
 }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const { envio, envioIncierto, solicitud } = useEnvioVentanilla(() => registrarTransferencia(idJornada, revision.datos), alCompletar)
   const deshabilitada = !solicitud && envio.isError && toApiError(envio.error).code === 'FUNCION_NO_DISPONIBLE'
   const consultar = () => {
@@ -138,27 +144,29 @@ function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alComp
   }
 
   return <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
-    <h2 className="text-xl font-semibold text-heading">{solicitud ? 'Solicitud de transferencia' : 'Confirmar transferencia'}</h2>
+    <h2 className="text-xl font-semibold text-heading">{solicitud ? t("Solicitud de transferencia") : t("Confirmar transferencia")}</h2>
     <DatosResumen revision={revision} />
     {deshabilitada ? <>
-      <Aviso tono="error">{mensajeTransferencia(envio.error, 'registrar la transferencia')}</Aviso>
-      <Button asChild variant="outline" className="w-fit"><Link to="/caja">Volver a Mi ventanilla</Link></Button>
+      <Aviso tono="error">{mensajeTransferencia(envio.error, 'registrar la transferencia', t, language)}</Aviso>
+      <Button asChild variant="outline" className="w-fit"><Link to="/caja">{t("Volver a Mi ventanilla")}</Link></Button>
     </> : <CierreConfirmacion operacion="transferencia" articulo="la" solicitud={solicitud} envioIncierto={envioIncierto} pendiente={envio.isPending}
-      error={envio.isError ? mensajeTransferencia(envio.error, solicitud ? 'consultar la aprobación' : 'registrar la transferencia') : null}
+      error={envio.isError ? mensajeTransferencia(envio.error, solicitud ? 'consultar la aprobación' : 'registrar la transferencia', t, language) : null}
       alEditar={alEditar} alNuevo={alNuevo} alConfirmar={consultar} />}
   </section>
 }
 
 function DatosResumen({ revision, comprobante }: { revision: Revision; comprobante?: ComprobanteRetiro }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const datos = [
-    ['Cuenta de origen', revision.origen],
-    ['Cuenta de destino', `${revision.datos.numeroCuentaDestino} · ${revision.titularDestino}`],
-    ['Solicitante', revision.presentante],
-    ['Monto', formatearMonto(comprobante?.monto ?? revision.datos.monto)],
+    [t('Cuenta de origen'), revision.origen],
+    [t('Cuenta de destino'), `${revision.datos.numeroCuentaDestino} · ${revision.titularDestino}`],
+    [t('Solicitante'), revision.presentante],
+    [t('Monto'), formatearMonto(comprobante?.monto ?? revision.datos.monto, language)],
     ...(comprobante ? [
-      ['Número de comprobante', comprobante.numeroComprobante],
-      ...(comprobante.comision != null ? [['Comisión', formatearMonto(comprobante.comision)]] : []),
-      ...(comprobante.fechaHoraSistema ? [['Fecha y hora', formatearFechaHora(comprobante.fechaHoraSistema)]] : []),
+      [t('Número de comprobante'), comprobante.numeroComprobante],
+      ...(comprobante.comision != null ? [[t('Comisión'), formatearMonto(comprobante.comision, language)]] : []),
+      ...(comprobante.fechaHoraSistema ? [[t('Fecha y hora'), formatearFechaHora(comprobante.fechaHoraSistema, language)]] : []),
     ] : []),
   ]
   return <dl className="grid gap-4 sm:grid-cols-2">{datos.map(([etiqueta, valor]) => (
@@ -167,6 +175,7 @@ function DatosResumen({ revision, comprobante }: { revision: Revision; comproban
 }
 
 function FlujoTransferencia({ idJornada }: { idJornada: number }) {
+  const t = useTranslate()
   const puedeImprimir = useAuthStore(s => s.user?.permisos.includes('trx-comprobante'))
   const [version, setVersion] = useState(0)
   const [revision, setRevision] = useState<Revision>()
@@ -181,8 +190,8 @@ function FlujoTransferencia({ idJornada }: { idJornada: number }) {
 
   return <>
     <div hidden={!!revision}>
-      <BusquedaCuenta key={version} id="transferencia" titulo="Cuenta de origen"
-        avisos={cuenta => cuenta.estado !== 'ACTIVA' && <Aviso tono="error">El estado de esta cuenta impide transferencias.</Aviso>}>
+      <BusquedaCuenta key={version} id="transferencia" titulo={t("Cuenta de origen")}
+        avisos={cuenta => cuenta.estado !== 'ACTIVA' && <Aviso tono="error">{t("El estado de esta cuenta impide transferencias.")}</Aviso>}>
         {cuenta => cuenta.estado === 'ACTIVA' && <DatosTransferencia key={cuenta.idCuenta} cuenta={cuenta} alRevisar={setRevision} />}
       </BusquedaCuenta>
     </div>
@@ -192,20 +201,21 @@ function FlujoTransferencia({ idJornada }: { idJornada: number }) {
       void cache.invalidateQueries({ queryKey: ['cuentas'] })
     }} />}
     {revision && comprobante && <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
-      <h2 className="text-xl font-semibold text-heading">Transferencia registrada</h2>
+      <h2 className="text-xl font-semibold text-heading">{t("Transferencia registrada")}</h2>
       <DatosResumen revision={revision} comprobante={comprobante} />
       <div className="flex flex-wrap justify-end gap-3">
         {puedeImprimir && <BotonComprobante idTransaccion={comprobante.idTransaccion} />}
-        <Button onClick={nueva}>Nueva transferencia</Button>
+        <Button onClick={nueva}>{t("Nueva transferencia")}</Button>
       </div>
     </section>}
   </>
 }
 
 export function TransferenciaPage() {
+  const t = useTranslate()
   const permitido = useAuthStore(s => s.user?.permisos.includes(PERMISO_TRANSFERIR))
-  if (!permitido) return <Aviso tono="error">Tu perfil no permite registrar transferencias internas.<Button asChild variant="outline" className="w-fit"><Link to="/caja">Volver a Mi ventanilla</Link></Button></Aviso>
-  return <PaginaVentanilla titulo="Registrar transferencia" sinJornada="Abre una jornada en Mi ventanilla para registrar transferencias.">
+  if (!permitido) return <Aviso tono="error">{t("Tu perfil no permite registrar transferencias internas.")}<Button asChild variant="outline" className="w-fit"><Link to="/caja">{t("Volver a Mi ventanilla")}</Link></Button></Aviso>
+  return <PaginaVentanilla titulo={t("Registrar transferencia")} sinJornada={t("Abre una jornada en Mi ventanilla para registrar transferencias.")}>
     {idJornada => <FlujoTransferencia idJornada={idJornada} />}
   </PaginaVentanilla>
 }

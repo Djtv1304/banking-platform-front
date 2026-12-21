@@ -1,3 +1,4 @@
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 
 import { mensajeErrorAporte, mensajeErrorRedencion } from '@/features/caja/api/caja.api'
@@ -11,14 +12,16 @@ export function ConsultaCertificados({ idCuenta, operacion, children }: {
   operacion?: 'redencion'
   children: (certificados: CertificadosVentanilla) => ReactNode
 }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const certificados = useCertificadosVentanilla(idCuenta)
   if (certificados.isSuccess) return children(certificados.data)
-  if (certificados.isPending) return <Cargando texto="Consultando los certificados…" />
-  const mensajeError = operacion === 'redencion' ? mensajeErrorRedencion : mensajeErrorAporte
+  if (certificados.isPending) return <Cargando texto={t("Consultando los certificados…")} />
+  const mensajeError = operacion === 'redencion' ? mensajeErrorRedencion(certificados.error, 'consultar los certificados de la cuenta', false, language) : mensajeErrorAporte(certificados.error, 'consultar los certificados de la cuenta', false, undefined, language)
   return (
     <Aviso tono="error">
-      {mensajeError(certificados.error, 'consultar los certificados de la cuenta')}
-      <Button variant="outline" size="sm" className="w-fit" disabled={certificados.isFetching} onClick={() => void certificados.refetch()}>Reintentar</Button>
+      {mensajeError}
+      <Button variant="outline" size="sm" className="w-fit" disabled={certificados.isFetching} onClick={() => void certificados.refetch()}>{t("Reintentar")}</Button>
     </Aviso>
   )
 }

@@ -1,6 +1,6 @@
 # Localización ES/EN
 
-La interfaz usa el catálogo de `src/shared/i18n` y el estado de idioma existente. El selector permite Español y English; la elección explícita se guarda en `localStorage` cuando está disponible. Antes de elegir, se usa el primer idioma admitido del navegador y, si no hay coincidencia, español. El estado cambia sin recargar; la cobertura por ruta debe verificarse en la [matriz](localizacion-matriz.md).
+La interfaz usa el catálogo de `src/shared/i18n` y el estado de idioma existente. El selector permite Español y English; la elección explícita se guarda en `localStorage` cuando está disponible. Sin una elección guardada, el código actual inicia en español. La detección inicial del navegador descrita en versiones anteriores no está activa; cualquier cambio de esa política se acordará antes con Andrés. El estado cambia sin recargar; la cobertura por ruta debe verificarse en la [matriz](localizacion-matriz.md).
 
 Los textos propiedad del frontend se traducen con claves explícitas y parámetros para valores variables. No traduzcas texto libre, nombres ni descripciones ingresadas por usuarios mediante coincidencias arbitrarias. Los valores base solo pueden localizarse cuando exista evidencia de su código estable y del valor original de cada campo; conserva las personalizaciones. Sin información de procedencia, un valor reingresado idéntico al original no puede distinguirse de la semilla.
 

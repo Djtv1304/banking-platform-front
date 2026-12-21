@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 
@@ -22,6 +23,8 @@ function RegistroSeries({
   valor: number | undefined
   alGuardar: (idDenominacion: number) => void
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const [texto, setTexto] = useState('')
   const [error, setError] = useState(false)
   const id = `series-deposito-${pieza.idDenominacion}`
@@ -48,7 +51,7 @@ function RegistroSeries({
   }
 
   const superaLimite = pieza.cantidad > MAXIMO_SERIES
-  if (guardar.isSuccess) return <p className="text-sm font-medium text-heading">{etiqueta} · Series registradas</p>
+  if (guardar.isSuccess) return <p className="text-sm font-medium text-heading">{etiqueta} {t("· Series registradas")}</p>
 
   return (
     <form className="grid gap-2" onSubmit={enviar}>
@@ -64,11 +67,11 @@ function RegistroSeries({
       />
       {guardar.isError && (
         <Aviso tono="error">
-          {mensajeErrorDeposito(guardar.error, 'registrar las series', `No pudimos confirmar las series. El ${operacion} ya quedó registrado.`)}
+          {mensajeErrorDeposito(guardar.error, 'registrar las series', `No pudimos confirmar las series. El ${operacion} ya quedó registrado.`, undefined, language)}
         </Aviso>
       )}
       {!superaLimite && <Button type="submit" variant="outline" className="w-fit" disabled={guardar.isPending}>
-        {guardar.isPending ? 'Guardando…' : 'Guardar series'}
+        {guardar.isPending ? t("Guardando…") : t("Guardar series")}
       </Button>}
     </form>
   )
@@ -84,6 +87,8 @@ export function ResultadoDeposito({
   aporte?: boolean
   alNuevo: () => void
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
   const operacion = aporte ? 'aporte' : 'depósito'
@@ -94,31 +99,31 @@ export function ResultadoDeposito({
 
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-comprobante">
-      <h2 ref={titulo} tabIndex={-1} id="deposito-comprobante" className="text-xl font-semibold text-heading">{aporte ? 'Aporte registrado' : 'Depósito registrado'}</h2>
+      <h2 ref={titulo} tabIndex={-1} id="deposito-comprobante" className="text-xl font-semibold text-heading">{aporte ? t("Aporte registrado") : t("Depósito registrado")}</h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
-          <dt className="text-sm text-muted-foreground">Número de comprobante</dt>
+          <dt className="text-sm text-muted-foreground">{t("Número de comprobante")}</dt>
           <dd className="font-semibold text-heading">{comprobante.numeroComprobante}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Cuenta</dt>
+          <dt className="text-sm text-muted-foreground">{t("Cuenta")}</dt>
           <dd className="font-semibold text-heading">{numeroCuenta}</dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">{aporte ? 'Monto aportado' : 'Monto depositado'}</dt>
-          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.monto ?? datos.monto)}</dd>
+          <dt className="text-sm text-muted-foreground">{aporte ? t("Monto aportado") : t("Monto depositado")}</dt>
+          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.monto ?? datos.monto, language)}</dd>
         </div>
         {comprobante.fechaHoraSistema && (
           <div>
-            <dt className="text-sm text-muted-foreground">Fecha y hora</dt>
-            <dd className="font-semibold text-heading">{formatearFechaHora(comprobante.fechaHoraSistema)}</dd>
+            <dt className="text-sm text-muted-foreground">{t("Fecha y hora")}</dt>
+            <dd className="font-semibold text-heading">{formatearFechaHora(comprobante.fechaHoraSistema, language)}</dd>
           </div>
         )}
       </dl>
       <AvisoExcedente monto={comprobante.excedenteLimiteEfectivo} />
       {!!comprobante.seriesRegistradas?.length && (
         <p className="text-sm text-muted-foreground">
-          Series registradas: {comprobante.seriesRegistradas.map(({ idDenominacion, cantidad }) => {
+          {t("Series registradas:")} {comprobante.seriesRegistradas.map(({ idDenominacion, cantidad }) => {
             const valor = catalogo?.find((denominacion) => denominacion.idDenominacion === idDenominacion)?.valor
             const etiqueta = valor === undefined ? `Denominación ${idDenominacion}` : etiquetaValor(valor)
             return `${etiqueta} · ${cantidad}`
@@ -128,8 +133,8 @@ export function ResultadoDeposito({
       {requeridas.length > 0 && (
         <section className="grid gap-4 border-t border-border pt-5" aria-labelledby="deposito-series">
           <div className="grid gap-1">
-            <h3 id="deposito-series" className="font-semibold text-heading">Series de billetes</h3>
-            <p id="deposito-series-ayuda" className="text-sm text-muted-foreground">Separa las series con espacios o saltos de línea.</p>
+            <h3 id="deposito-series" className="font-semibold text-heading">{t("Series de billetes")}</h3>
+            <p id="deposito-series-ayuda" className="text-sm text-muted-foreground">{t("Separa las series con espacios o saltos de línea.")}</p>
           </div>
           {requeridas.map((pieza) => (
             <RegistroSeries
@@ -145,7 +150,7 @@ export function ResultadoDeposito({
       )}
       <div className="flex flex-wrap items-start justify-end gap-3">
         <BotonComprobante idTransaccion={comprobante.idTransaccion} />
-        <Button onClick={alNuevo} disabled={pendientes}>Nuevo {operacion}</Button>
+        <Button onClick={alNuevo} disabled={pendientes}>{t("Nuevo")} {operacion}</Button>
       </div>
     </section>
   )

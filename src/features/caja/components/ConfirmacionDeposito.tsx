@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useEffect, useRef, useState } from 'react'
 
 import {
@@ -28,6 +29,9 @@ interface Props {
 }
 
 export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previsto, alEditar, alNuevo, alCompletar }: Props) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
+  const language = useLanguage()
   const titulo = useRef<HTMLHeadingElement>(null)
   useEffect(() => titulo.current?.focus(), [])
   const aporte = esDeCertificados(cuenta)
@@ -42,7 +46,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previ
   const enviado: Deposito = series.piezas.length > 0 ? { ...deposito, piezas: series.piezas } : deposito
   const envio = useEnvioVentanilla(() => registrar(idJornada, enviado), (comprobante) => alCompletar(comprobante, enviado))
   const mensajeError = (error: unknown, que: string, sinConfirmar: string) =>
-    (aporte ? mensajeErrorAporte : mensajeErrorDeposito)(error, que, sinConfirmar, enviado.piezas)
+    (aporte ? mensajeErrorAporte : mensajeErrorDeposito)(error, que, sinConfirmar, enviado.piezas, language)
   const rechazadas = seriesRechazadas(envio.envio.error, enviado.piezas)
   const editable = !envio.solicitud && !envio.envioIncierto && (envio.envio.isIdle || (envio.envio.isError && rechazadas.size > 0))
   const fallida = mensajeSolicitudFallida(envio.solicitud, operacion)
@@ -51,41 +55,41 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previ
   return (
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-confirmacion">
       <h2 ref={titulo} tabIndex={-1} id="deposito-confirmacion" className="text-xl font-semibold text-heading">
-        {envio.solicitud ? `Solicitud de ${operacion}` : `Confirmar ${operacion}`}
+        {envio.solicitud ? (aporte ? t("Solicitud de aporte") : t("Solicitud de depósito")) : (aporte ? t("Confirmar aporte") : t("Confirmar depósito"))}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
         <div>
-          <dt className="text-sm text-muted-foreground">Cuenta</dt>
+          <dt className="text-sm text-muted-foreground">{t("Cuenta")}</dt>
           <dd className="font-semibold text-heading">{cuenta.numeroCuenta}</dd>
           {cuenta.nombreTitular && <dd className="text-sm text-muted-foreground">{cuenta.nombreTitular}</dd>}
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">{aporte ? 'Quién entrega el efectivo' : 'Depositante'}</dt>
+          <dt className="text-sm text-muted-foreground">{aporte ? t("Quién entrega el efectivo") : t("Depositante")}</dt>
           <dd className="font-semibold text-heading">{quien}</dd>
           <dd className="text-sm text-muted-foreground">
-            {depositante.rol}
-            {depositante.tipoDocumento ? ' · Documento revisado' : ' · Sin documento revisado'}
+            {traducir(depositante.rol)}
+            {depositante.tipoDocumento ? t(" · Documento revisado") : t(" · Sin documento revisado")}
           </dd>
         </div>
         <div>
-          <dt className="text-sm text-muted-foreground">Monto del {operacion}</dt>
-          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.total)}</dd>
+          <dt className="text-sm text-muted-foreground">{aporte ? t("Monto del aporte") : t("Monto del depósito")}</dt>
+          <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.total, language)}</dd>
         </div>
         {(!aporte || previsto.comision > 0) && (
           <div>
-            <dt className="text-sm text-muted-foreground">Comisión</dt>
-            <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.comision)}</dd>
+            <dt className="text-sm text-muted-foreground">{t("Comisión")}</dt>
+            <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.comision, language)}</dd>
           </div>
         )}
         {declaracionOrigenFondos && (
           <div className="sm:col-span-2">
-            <dt className="text-sm text-muted-foreground">Declaración de origen de fondos</dt>
+            <dt className="text-sm text-muted-foreground">{t("Declaración de origen de fondos")}</dt>
             <dd className="whitespace-pre-wrap break-words text-heading">{declaracionOrigenFondos}</dd>
           </div>
         )}
       </dl>
-      {activaCuenta && !envio.solicitud && <Aviso>Este {operacion} activa la cuenta.</Aviso>}
-      {previsto.requiereAutorizacion && !envio.solicitud && <Aviso>El monto requiere aprobación de un supervisor.</Aviso>}
+      {activaCuenta && !envio.solicitud && <Aviso>{aporte ? t("Este aporte activa la cuenta.") : t("Este depósito activa la cuenta.")}</Aviso>}
+      {previsto.requiereAutorizacion && !envio.solicitud && <Aviso>{t('El monto requiere aprobación de un supervisor.')}</Aviso>}
       <SeccionSeries
         id="deposito-series"
         revision={series}

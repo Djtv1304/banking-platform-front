@@ -304,3 +304,16 @@ Evidencia y comando focalizado: [guía de correos](localizacion-clientes-correos
 ### Corrección local del selector de idioma
 
 El selector se retiró de todos los diálogos por instrucción de Andrés; solo permanece en encabezado y acceso inicial. Los recorridos históricos que cambiaban idioma con ese control dentro de un modal requieren adaptación antes de acreditarlos como actuales. Ver [investigación, límites y prueba focal](selector-idioma.md). Se conservan las traducciones y los avances de Productos; no hay publicación ni merge de este cambio.
+
+## Caja: fase 1, ventanilla
+
+Trabajo local desde `89af83c4`, sin publicación. Vitest 76 pruebas distintas aprobadas y corrida Chrome de tres escenarios sin fallos registrados, más cuarto escenario focal de comprobante aprobado (1/1). [Evidencia y límites de ejecución](localizacion-ventanilla.md).
+
+| Superficie | Estado actual | Evidencia |
+| --- | --- | --- |
+| `/caja` | Verificado en recorrido simulado | Inicio, nota personalizada, diálogo de dotación y validación reactiva mediante estado simulado; error de comprobante ES/EN/ES sin repetir GET. |
+| `/caja/depositos` | Verificado en recorrido simulado | Consulta, borrador, validación y conservación del contenido. Confirmaciones y resultado implementados. |
+| `/caja/aportes` | Verificado en recorrido simulado | Consulta y formulario de certificados en ambos idiomas. |
+| `/caja/retiros` | Verificado en recorrido simulado | Consulta y formulario de retiro en ambos idiomas. Redención implementada. |
+| `/caja/transferencias` | Verificado en recorrido simulado | Consulta de origen/destino, conservación de nombre y cuenta, escenario de permiso en corrida agregada aprobada. |
+| Administración de Caja | Pendiente, fase 2 | Cajas físicas, jornadas, dotaciones y cierres por confirmar, tipos de movimiento, fin del día. |

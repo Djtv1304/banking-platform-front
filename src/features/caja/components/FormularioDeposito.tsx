@@ -1,3 +1,5 @@
+import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -27,10 +29,11 @@ interface Props {
 
 /** E7-03 · Depósito, aporte (E7-10) o cobro de crédito en efectivo: lo entrega el titular, un autorizado vigente o un tercero */
 export function FormularioDeposito(props: Props) {
+  const t = useTranslate()
   return (
     <ConPresentantes
       cuenta={props.cuenta}
-      sinAutorizados="No pudimos consultar los autorizados de la cuenta. Por ahora solo puede entregar el efectivo el titular o un tercero."
+      sinAutorizados={t("No pudimos consultar los autorizados de la cuenta. Por ahora solo puede entregar el efectivo el titular o un tercero.")}
     >
       {(presentantes) => <Formulario {...props} presentantes={presentantes} />}
     </ConPresentantes>
@@ -38,6 +41,8 @@ export function FormularioDeposito(props: Props) {
 }
 
 function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const { idJornada, cuenta, presentantes } = props
   const operacion = props.aporte ? 'aporte' : 'depósito'
   const { catalogo, valores } = useValoresDenominaciones()
@@ -64,7 +69,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
       onSuccess: (previsto) => props.alRevisar(datos, previsto, nombreDepositante(datos.depositante, presentantes)),
       onError: (error) => {
         const rechazo = rechazoEnCampo(toApiError(error))
-        if (rechazo) setError(rechazo.campo, { message: rechazo.mensaje })
+        if (rechazo) setError(rechazo.campo, { type: toApiError(error).code === 'DOCUMENTO_NO_VIGENTE' ? 'detalle-externo' : 'manual', message: rechazo.mensaje })
       },
     })
   })
@@ -74,17 +79,17 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
       <fieldset disabled={revisar.isPending} className="grid min-w-0 gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="grid gap-5">
-            <h2 className="text-lg font-semibold text-heading">Datos del {operacion}</h2>
+            <h2 className="text-lg font-semibold text-heading">{props.aporte ? t('Datos del aporte') : t('Datos del depósito')}</h2>
             <Controller
               name="monto"
               control={control}
               render={({ field }) => (
-                <Campo id="deposito-monto" etiqueta={`Monto del ${operacion}`} error={errors.monto?.message}>
+                <Campo id="deposito-monto" etiqueta={props.aporte ? t('Monto del aporte') : t('Monto del depósito')} error={localizarValidacionCaja(errors.monto?.message, language)}>
                   <MontoInput validacionEstricta id="deposito-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={errors.monto ? 'deposito-monto-error' : undefined} />
                 </Campo>
               )}
             />
-            <Campo id="deposito-rol" etiqueta={props.aporte ? 'Quién entrega el efectivo' : 'Quién deposita'} error={errors.persona?.message}>
+            <Campo id="deposito-rol" etiqueta={props.aporte ? t("Quién entrega el efectivo") : t("Quién deposita")} error={localizarValidacionCaja(errors.persona?.message, language)}>
               <SelectCampo
                 id="deposito-rol"
                 aria-invalid={!!errors.persona}
@@ -92,28 +97,28 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
                 {...register('persona')}
               >
                 <OpcionesPresentantes presentantes={presentantes} />
-                <option value={TERCERO}>Un tercero</option>
+                <option value={TERCERO}>{t("Un tercero")}</option>
               </SelectCampo>
             </Campo>
             {tercero && (
-              <Campo id="deposito-nombre" etiqueta={props.aporte ? 'Nombre de quien entrega' : 'Nombre del depositante'} error={errors.nombre?.message}>
+              <Campo id="deposito-nombre" etiqueta={props.aporte ? t('Nombre de quien entrega') : t('Nombre del depositante')} error={localizarValidacionCaja(errors.nombre?.message, language)}>
                 <Input id="deposito-nombre" autoComplete="off" maxLength={150} aria-invalid={!!errors.nombre} aria-describedby={errors.nombre ? 'deposito-nombre-error' : undefined} {...register('nombre')} />
               </Campo>
             )}
             <CamposDocumento
               id="deposito"
-              etiquetaTipo={tercero ? 'Tipo de documento' : 'Documento revisado'}
+              etiquetaTipo={tercero ? t("Tipo de documento") : t("Documento revisado")}
               tipo={register('tipoDocumento')}
               numero={register('numeroDocumento')}
-              errorTipo={errors.tipoDocumento?.message}
-              errorNumero={errors.numeroDocumento?.message}
+              errorTipo={localizarValidacionCaja(errors.tipoDocumento?.message, language)}
+              errorNumero={errors.numeroDocumento?.type === 'detalle-externo' ? errors.numeroDocumento.message : localizarValidacionCaja(errors.numeroDocumento?.message, language)}
             />
             {persona === String(cuenta.idCliente) && (
               <p className="-mt-2 text-sm text-muted-foreground">
-                Opcional para el titular. Si revisas su documento, el comprobante impreso muestra el saldo.
+                {t("Opcional para el titular. Si revisas su documento, el comprobante impreso muestra el saldo.")}
               </p>
             )}
-            <Campo id="deposito-declaracion" etiqueta="Declaración de origen de fondos" error={errors.declaracion?.message}>
+            <Campo id="deposito-declaracion" etiqueta={t("Declaración de origen de fondos")} error={localizarValidacionCaja(errors.declaracion?.message, language)}>
               <Textarea
                 id="deposito-declaracion"
                 rows={3}
@@ -122,7 +127,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
                 aria-describedby={errors.declaracion ? 'deposito-declaracion-error' : 'deposito-declaracion-ayuda'}
                 {...register('declaracion')}
               />
-              <p id="deposito-declaracion-ayuda" className="text-sm text-muted-foreground">Completa la declaración si el monto alcanza el umbral institucional.</p>
+              <p id="deposito-declaracion-ayuda" className="text-sm text-muted-foreground">{t("Completa la declaración si el monto alcanza el umbral institucional.")}</p>
             </Campo>
           </div>
           <SeccionDesglose
@@ -136,11 +141,11 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
         </div>
       </fieldset>
       {errorRevision && !rechazoCampo && (
-        <Aviso tono="error">{(props.aporte ? mensajeErrorAporte : mensajeErrorDeposito)(errorRevision, `prevalidar el ${operacion}`)}</Aviso>
+        <Aviso tono="error">{(props.aporte ? mensajeErrorAporte : mensajeErrorDeposito)(errorRevision, `prevalidar el ${operacion}`, false, undefined, language)}</Aviso>
       )}
       <div className="flex justify-end">
         <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>
-          {revisar.isPending ? 'Validando…' : `Revisar ${operacion}`}
+          {revisar.isPending ? t('Validando…') : props.aporte ? t('Revisar aporte') : t('Revisar depósito')}
         </Button>
       </div>
     </form>

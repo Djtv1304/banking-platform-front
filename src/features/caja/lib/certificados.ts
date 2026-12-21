@@ -1,3 +1,5 @@
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { CertificadosVentanilla } from '@/features/caja/api/certificados.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 export { esDeCertificados } from '@/features/cuenta/lib/formato'
@@ -14,16 +16,16 @@ export const limitesAporte = ({ estado, minimoPrimerAporte, montoAdicionalPermit
 })
 
 /** Por qué la cuenta no puede recibir un aporte ahora; `null` si puede */
-export function impedimentoAporte(certificados: CertificadosVentanilla): string | null {
-  if (certificados.redencionPorPagar) return 'Esta cuenta tiene una redención por pagar y no recibe aportes.'
-  if (!['ACTIVA', 'Activa', 'PendienteDeposito'].includes(certificados.estado)) return 'El estado de esta cuenta impide recibir aportes.'
+export function impedimentoAporte(certificados: CertificadosVentanilla, language: Language = 'es'): string | null {
+  if (certificados.redencionPorPagar) return translate(language, 'Esta cuenta tiene una redención por pagar y no recibe aportes.')
+  if (!['ACTIVA', 'Activa', 'PendienteDeposito'].includes(certificados.estado)) return translate(language, 'El estado de esta cuenta impide recibir aportes.')
   if (certificados.montoAdicionalPermitido === null) {
-    return 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.'
+    return translate(language, 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.')
   }
   const { minimo, maximo } = limitesAporte(certificados)
-  if (maximo === 0) return 'Esta cuenta no admite más aportes.'
+  if (maximo === 0) return translate(language, 'Esta cuenta no admite más aportes.')
   if (minimo !== null && minimo > maximo) {
-    return `El primer aporte exige ${formatearMonto(minimo)} y la cuenta solo admite ${formatearMonto(maximo)}.`
+    return translate(language, 'El primer aporte exige {minimo} y la cuenta solo admite {maximo}.', { minimo: formatearMonto(minimo, language), maximo: formatearMonto(maximo, language) })
   }
   return null
 }

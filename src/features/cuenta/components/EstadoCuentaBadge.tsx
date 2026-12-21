@@ -1,3 +1,4 @@
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
 import type { EstadoCuenta } from '@/features/cuenta/api/cuentas.contract'
@@ -13,5 +14,6 @@ const ESTILOS: Record<EstadoCuenta, string> = {
 }
 
 export function EstadoCuentaBadge({ estado, certificado }: { estado: EstadoCuenta; certificado?: boolean }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{etiquetaEstado(estado, certificado)}</Badge>
+  const traducir = useTranslateKnown()
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[estado])}>{traducir(etiquetaEstado(estado, certificado) ?? estado)}</Badge>
 }
