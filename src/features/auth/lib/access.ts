@@ -25,11 +25,14 @@ export const CLIENTES_ROLES = {
   ficha: [...rolesConsultaClientes, 'AUDITOR'],
 } as const
 
+const rolesConsultaCupos = ['ASESOR', 'SUPERVISOR', 'ADMIN'] as const
+
 /** Contratos de consulta existentes; compartidos entre menu y rutas. */
 export const CUENTAS_ROLES = {
   consultar: ['ASESOR', 'CAJERO', 'SUPERVISOR', 'ADMIN', 'CUMPLIMIENTO'],
   movimientos: ['ASESOR', 'CAJERO', 'SUPERVISOR', 'ADMIN', 'CUMPLIMIENTO'],
-  cupos: ['ASESOR', 'SUPERVISOR', 'ADMIN'],
+  cupos: rolesConsultaCupos,
+  rutaCupos: [...rolesConsultaCupos, 'AUDITOR'],
 } as const
 
 export const TARJETAS_ROLES = {
