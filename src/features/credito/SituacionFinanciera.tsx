@@ -1,3 +1,5 @@
+import { dineroCreditoExacto, relacionLaboralCredito } from '@/features/credito/presentacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Button, Input } from '@/shared/ui'
@@ -12,15 +14,15 @@ const campos = [
   { id: 'ingresosDeclarados', label: 'Ingresos declarados' },
 ] as const
 
-function dinero(valor: string | null) {
-  return valor === null ? 'Sin dato' : `USD ${valor.replace('.', ',')}`
-}
-
 export function IndicadorCapacidadPago({ monto }: { monto: string | null }) {
-  return <p className="rounded-lg bg-muted p-3 font-semibold">Capacidad de pago {dinero(monto)}</p>
+  const t = useTranslate()
+  const language = useLanguage()
+  return <p className="rounded-lg bg-muted p-3 font-semibold">{t("Capacidad de pago")} {monto === null ? t("Sin dato") : dineroCreditoExacto(language, monto)}</p>
 }
 
 export function SituacionFinanciera({ id, editable }: { id: number; editable: boolean }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const [abierto, setAbierto] = useState(false)
   const [guardado, setGuardado] = useState(false)
   const intento = useRef<{ contenido: string; peticion: string } | null>(null)
@@ -64,66 +66,66 @@ export function SituacionFinanciera({ id, editable }: { id: number; editable: bo
   const vigente = consulta.data
   return (
     <div className="grid gap-4">
-      {consulta.isPending && <p role="status">Consultando situación financiera…</p>}
+      {consulta.isPending && <p role="status">{t("Consultando situación financiera…")}</p>}
       {consulta.isError && (
         <div role="alert">
-          <p>No se pudo consultar la situación financiera.</p>
-          <Button variant="outline" onClick={() => void consulta.refetch()}>Reintentar</Button>
+          <p>{t("No se pudo consultar la situación financiera.")}</p>
+          <Button variant="outline" onClick={() => void consulta.refetch()}>{t("Reintentar")}</Button>
         </div>
       )}
-      {consulta.isSuccess && vigente === null && <p>El cliente no tiene una situación financiera vigente.</p>}
+      {consulta.isSuccess && vigente === null && <p>{t("El cliente no tiene una situación financiera vigente.")}</p>}
       {vigente && (
         <>
-          <p>Vigente hasta <time dateTime={vigente.vigenteHasta}>{vigente.vigenteHasta}</time></p>
-          {vigente.enmascarada ? <p>Datos reservados. Se requiere permiso para ver los valores.</p> : (
+          <p>{t("Vigente hasta")} <time dateTime={vigente.vigenteHasta}>{vigente.vigenteHasta}</time></p>
+          {vigente.enmascarada ? <p>{t("Datos reservados. Se requiere permiso para ver los valores.")}</p> : (
             <>
               <IndicadorCapacidadPago monto={vigente.capacidadPago} />
               <dl className="grid gap-4 sm:grid-cols-2">
-                <div><dt>Relación laboral</dt><dd>{vigente.relacionLaboral}</dd></div>
-                <div><dt>Antigüedad laboral</dt><dd>{vigente.antiguedadLaboralMeses} meses</dd></div>
+                <div><dt>{t("Relación laboral")}</dt><dd>{relacionLaboralCredito(t, vigente.relacionLaboral)}</dd></div>
+                <div><dt>{t("Antigüedad laboral")}</dt><dd>{vigente.antiguedadLaboralMeses} {t("meses")}</dd></div>
                 {campos.map(({ id: campo, label }) => (
-                  <div key={campo}><dt>{label}</dt><dd>{dinero(vigente[campo])}</dd></div>
+                  <div key={campo}><dt>{t(label)}</dt><dd>{vigente[campo] === null ? t("Sin dato") : dineroCreditoExacto(language, vigente[campo])}</dd></div>
                 ))}
               </dl>
             </>
           )}
         </>
       )}
-      {guardado && <p role="status">Situación financiera guardada.</p>}
+      {guardado && <p role="status">{t("Situación financiera guardada.")}</p>}
       {editable && !abierto && (
         <Button className="justify-self-start" onClick={() => { cambio.reset(); setGuardado(false); setAbierto(true) }}>
-          Registrar situación financiera
+          {t("Registrar situación financiera")}
         </Button>
       )}
       {editable && abierto && (
         <form className="grid gap-4" onSubmit={enviar}>
           <fieldset className="grid gap-4 sm:grid-cols-2" disabled={cambio.isPending}>
             <label className="grid gap-1">
-              Relación laboral
+              {t("Relación laboral")}
               <select className="rounded-md border border-border bg-card p-2" name="relacionLaboral" required defaultValue="">
-                <option value="" disabled>Seleccione la relación</option>
-                <option value={relacionesLaborales[0]}>Dependiente</option>
-                <option value={relacionesLaborales[1]}>Independiente</option>
-                <option value={relacionesLaborales[2]}>Empresarial</option>
+                <option value="" disabled>{t("Seleccione la relación")}</option>
+                <option value={relacionesLaborales[0]}>{t("Dependiente")}</option>
+                <option value={relacionesLaborales[1]}>{t("Independiente")}</option>
+                <option value={relacionesLaborales[2]}>{t("Empresarial")}</option>
               </select>
             </label>
             <label className="grid gap-1">
-              Antigüedad laboral en meses
+              {t("Antigüedad laboral en meses")}
               <Input name="antiguedadLaboralMeses" type="number" min={0} max={32767} step={1} required />
             </label>
             {campos.map((campo) => (
               <label className="grid gap-1" key={campo.id}>
-                {campo.label}
+                {t(campo.label)}
                 <Input name={campo.id} inputMode="decimal" maxLength={20}
                   pattern={('admiteNegativo' in campo ? '-?' : '') + '[0-9]{1,16}([.,][0-9]{1,2})?'}
                   required={'obligatorio' in campo} />
               </label>
             ))}
           </fieldset>
-          {cambio.isError && <p role="alert">No se pudo guardar. Verifique los datos y su acceso a la agencia del cliente.</p>}
+          {cambio.isError && <p role="alert">{t("No se pudo guardar. Verifique los datos y su acceso a la agencia del cliente.")}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={cambio.isPending}>Guardar situación financiera</Button>
-            <Button type="button" variant="outline" disabled={cambio.isPending} onClick={() => setAbierto(false)}>Cancelar</Button>
+            <Button type="submit" disabled={cambio.isPending}>{t("Guardar situación financiera")}</Button>
+            <Button type="button" variant="outline" disabled={cambio.isPending} onClick={() => setAbierto(false)}>{t("Cancelar")}</Button>
           </div>
         </form>
       )}

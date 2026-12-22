@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { hasAnyRole, hasPermission, useAuthStore, usePermisos } from '@/features/auth'
 import { DecisionesRefinanciacion } from '@/features/credito/DecisionesRefinanciacion'
@@ -22,6 +23,7 @@ const accesosPrioritarios = [
 ]
 
 export function InicioCredito() {
+  const t = useTranslate()
   const usuario = useAuthStore(estado => estado.user)
   const permisos = usePermisos()
   const roles = usuario?.roles ?? []
@@ -33,10 +35,12 @@ export function InicioCredito() {
     .flatMap(grupo => grupo.rutas)
     .find(ruta => autorizadas.some(accion => accion.to === ruta))
   const destino = prioritaria ?? autorizadas[0]?.to
-  return destino ? <Navigate replace to={destino} /> : <p>No hay operaciones de crédito autorizadas para tu perfil.</p>
+  return destino ? <Navigate replace to={destino} /> : <p>{t("No hay operaciones de crédito autorizadas para tu perfil.")}</p>
 }
 
 export function AprobacionesCredito() {
+  const localize = useTranslateKnown()
+  const t = useTranslate()
   const agencia = useAuthStore(estado => estado.user?.idAgencia)
   const puedeDecidir = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
   const [params] = useSearchParams()
@@ -44,30 +48,31 @@ export function AprobacionesCredito() {
   const vista = puedeDecidir && (solicitada === 'solicitudes' || solicitada === 'condiciones') ? solicitada : 'todas'
   return <div className="grid gap-4">
     <header className="grid gap-2">
-      <h1 className="text-3xl font-bold text-heading">Aprobaciones de crédito</h1>
-      {agencia && <p className="text-sm text-muted-foreground">Agencia operativa <strong>{agencia}</strong></p>}
+      <h1 className="text-3xl font-bold text-heading">{t("Aprobaciones de crédito")}</h1>
+      {agencia && <p className="text-sm text-muted-foreground">{t("Agencia operativa")} <strong>{agencia}</strong></p>}
     </header>
     {agencia ? <div key={agencia} className="grid gap-5">
-      {puedeDecidir && <nav aria-label="Vistas de aprobaciones"><ul className="flex flex-wrap gap-2">
+      {puedeDecidir && <nav aria-label={t("Vistas de aprobaciones")}><ul className="flex flex-wrap gap-2">
         {vistas.map(({ id, texto, destino }) => <li key={id}>
           <Link to={destino} aria-current={vista === id ? 'page' : undefined}
             className="block rounded-md border border-border px-3 py-2 text-sm text-link hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold">
-            {texto}
+            {localize(texto)}
           </Link>
         </li>)}
       </ul></nav>}
       {vista !== 'condiciones' && <BandejaRevisionCredito agencia={agencia} />}
       {puedeDecidir && vista !== 'solicitudes' && <DecisionesRefinanciacion agencia={agencia} />}
     </div>
-      : <p role="status">Selecciona una agencia operativa para revisar solicitudes.</p>}
+      : <p role="status">{t("Selecciona una agencia operativa para revisar solicitudes.")}</p>}
   </div>
 }
 
 export function DesembolsosCredito() {
+  const t = useTranslate()
   const agencia = useAuthStore(estado => estado.user?.idAgencia)
   const usuario = useAuthStore(estado => estado.user?.idUsuario)
   return <div className="grid gap-4">
-    <h1 className="text-3xl font-bold text-heading">Desembolsos</h1>
-    {agencia ? <DesembolsoCredito key={`${usuario}:${agencia}`} agencia={agencia} /> : <p role="status">Selecciona una agencia operativa para desembolsar.</p>}
+    <h1 className="text-3xl font-bold text-heading">{t("Desembolsos")}</h1>
+    {agencia ? <DesembolsoCredito key={`${usuario}:${agencia}`} agencia={agencia} /> : <p role="status">{t("Selecciona una agencia operativa para desembolsar.")}</p>}
   </div>
 }

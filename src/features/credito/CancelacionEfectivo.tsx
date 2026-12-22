@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { operacionSinConfirmar } from '@/features/caja/api/caja.api'
@@ -34,6 +35,9 @@ export function CancelacionEfectivo({
   alDescargarCertificado: () => void
   descargandoCertificado: boolean
 }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const localize = useTranslateKnown()
   const [revision, setRevision] = useState<Revision>()
   const [seriesPorDenominacion, setSeriesPorDenominacion] = useState<Record<number, string>>({})
   const [envioIncierto, setEnvioIncierto] = useState(false)
@@ -70,21 +74,21 @@ export function CancelacionEfectivo({
 
   if (cancelacion.data) return <div className="grid gap-2">
     <p role="status">
-      {cancelacion.data.creditoCancelado ? 'Crédito cancelado.' : 'Pago registrado.'}
-      {' '}Comprobante {cancelacion.data.numeroComprobante}.
-      Depósito {cancelacion.data.idDepositoEfectivo}. Pago {cancelacion.data.idTransaccion}.
+      {cancelacion.data.creditoCancelado ? t("Crédito cancelado.") : t("Pago registrado.")}
+      {' '}{t("Comprobante")} {cancelacion.data.numeroComprobante}.
+      {t("Depósito")} {cancelacion.data.idDepositoEfectivo}. {t("Pago")} {cancelacion.data.idTransaccion}.
     </p>
     <AvisoExcedente monto={excedenteLimiteEfectivoSchema.catch(null).parse(cancelacion.data.excedenteLimiteEfectivo)} />
     {cancelacion.data.creditoCancelado && <Button type="button" className="w-fit"
       disabled={descargandoCertificado} onClick={alDescargarCertificado}>
-      Descargar certificado de cancelación
+      {t("Descargar certificado de cancelación")}
     </Button>}
   </div>
-  if (jornada.isError || cuentaDestino.isError) return <p role="alert">No se pudo consultar la jornada o la cuenta.</p>
-  if (jornada.isPending || cuentaDestino.isPending) return <p role="status">Consultando jornada y cuenta…</p>
+  if (jornada.isError || cuentaDestino.isError) return <p role="alert">{t("No se pudo consultar la jornada o la cuenta.")}</p>
+  if (jornada.isPending || cuentaDestino.isPending) return <p role="status">{t("Consultando jornada y cuenta…")}</p>
   const cuentaVigente = cuentaDestino.data
   const idJornada = jornada.data?.idJornadaCaja
-  if (!idJornada || !cuentaVigente) return <p role="alert">Se requiere una jornada abierta y una cuenta vigente.</p>
+  if (!idJornada || !cuentaVigente) return <p role="alert">{t("Se requiere una jornada abierta y una cuenta vigente.")}</p>
   const errorRevision = revision && (
     Math.round(revision.deposito.monto * 100) !== Math.round(Number(monto) * 100)
       ? cuota ? 'El efectivo debe coincidir con el monto del pago.' : 'El efectivo debe coincidir con la liquidación.'
@@ -102,8 +106,8 @@ export function CancelacionEfectivo({
   const bloqueado = cancelacion.isPending || envioIncierto
 
   return <div className="grid gap-2">
-    <p>Efectivo recibido USD {revision.deposito.monto}. {cuota ? 'Pago' : 'Liquidación'} USD {monto}.</p>
-    {errorRevision && <p role="alert">{errorRevision}</p>}
+    <p>{t("Efectivo recibido USD")} {revision.deposito.monto}. {cuota ? t("Pago") : t("Liquidación")} USD {monto}.</p>
+    {errorRevision && <p role="alert">{localize(errorRevision)}</p>}
     {!errorRevision && <SeccionSeries
       id="pago-efectivo-series"
       revision={series}
@@ -112,17 +116,17 @@ export function CancelacionEfectivo({
       alCambiar={(idDenominacion, texto) => setSeriesPorDenominacion((actuales) => ({ ...actuales, [idDenominacion]: texto }))}
     />}
     {cancelacion.isError && <p role="alert">{envioIncierto
-      ? 'No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.'
-      : mensajeErrorSeries(cancelacion.error, cancelacion.variables?.piezas, 'Pulsa «Revisar efectivo» para revisarla de nuevo.')
+      ? t("No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.")
+      : mensajeErrorSeries(cancelacion.error, cancelacion.variables?.piezas, 'Pulsa «Revisar efectivo» para revisarla de nuevo.', language)
         ?? toApiError(cancelacion.error).message}</p>}
     <Button type="button" disabled={cancelacion.isPending || !!errorRevision || !series.completas || series.repetidas}
       onClick={() => {
         alBloquearOperacion(true)
         cancelacion.mutate({ idJornada, datos: revision, piezas })
       }}>
-      {cuota ? 'Confirmar pago de cuota en efectivo' : 'Confirmar cancelación en efectivo'}
+      {cuota ? t("Confirmar pago de cuota en efectivo") : t("Confirmar cancelación en efectivo")}
     </Button>
     <Button type="button" disabled={bloqueado}
-      onClick={() => { setRevision(undefined); cancelacion.reset() }}>Revisar efectivo</Button>
+      onClick={() => { setRevision(undefined); cancelacion.reset() }}>{t("Revisar efectivo")}</Button>
   </div>
 }

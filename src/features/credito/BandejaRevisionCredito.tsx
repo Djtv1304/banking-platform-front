@@ -1,3 +1,6 @@
+import { estadoCredito } from '@/features/credito/presentacion'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
@@ -34,10 +37,11 @@ type Expediente = {
 }
 
 const base = '/api/v1/creditos/solicitudes'
-const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-const importe = (valor: Importe | null) => valor === null ? 'Sin dato' : moneda.format(valor)
 
 export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
+  const moneda = new Intl.NumberFormat(LOCALES[useLanguage()], { style: "currency", currency: "USD" })
+  const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
+  const t = useTranslate()
   const autorizado = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
   const [pagina, cambiarPagina] = useState(1)
   const [seleccion, seleccionar] = useState<number>()
@@ -63,28 +67,28 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
 
   return (
     <section aria-labelledby="revision-credito" className="grid gap-4">
-      <h2 id="revision-credito" className="text-xl font-semibold">Solicitudes para revisión</h2>
-      {solicitudes.isPending && <p role="status">Cargando solicitudes...</p>}
-      {solicitudes.isError && <p role="alert">No se pudo cargar la bandeja de revisión.</p>}
-      {solicitudes.data?.length === 0 && <p>No hay solicitudes en esta página.</p>}
+      <h2 id="revision-credito" className="text-xl font-semibold">{t("Solicitudes para revisión")}</h2>
+      {solicitudes.isPending && <p role="status">{t("Cargando solicitudes...")}</p>}
+      {solicitudes.isError && <p role="alert">{t("No se pudo cargar la bandeja de revisión.")}</p>}
+      {solicitudes.data?.length === 0 && <p>{t("No hay solicitudes en esta página.")}</p>}
       <ul className="grid gap-2">
         {solicitudes.data?.map(solicitud =>
           <li key={solicitud.idSolicitud}>
             <Button variant="outline" aria-pressed={seleccion === solicitud.idSolicitud}
               onClick={() => seleccionar(solicitud.idSolicitud)}>
-              {solicitud.numeroSolicitud} · {importe(solicitud.monto)} · {solicitud.plazoMeses} meses
+              {solicitud.numeroSolicitud} · {importe(solicitud.monto)} · {solicitud.plazoMeses} {t("meses")}
             </Button>
           </li>,
         )}
       </ul>
       <div className="flex gap-2">
-        <Button variant="outline" disabled={pagina === 1} onClick={() => moverPagina(pagina - 1)}>Anterior</Button>
-        <Button variant="outline" disabled={solicitudes.data?.length !== 25} onClick={() => moverPagina(pagina + 1)}>Siguiente</Button>
+        <Button variant="outline" disabled={pagina === 1} onClick={() => moverPagina(pagina - 1)}>{t("Anterior")}</Button>
+        <Button variant="outline" disabled={solicitudes.data?.length !== 25} onClick={() => moverPagina(pagina + 1)}>{t("Siguiente")}</Button>
       </div>
       {seleccion !== undefined && (
         <div className="grid gap-4 rounded-md border p-4">
-          {expediente.isPending && <p role="status">Cargando expediente...</p>}
-          {expediente.isError && <p role="alert">El expediente no está disponible.</p>}
+          {expediente.isPending && <p role="status">{t("Cargando expediente...")}</p>}
+          {expediente.isError && <p role="alert">{t("El expediente no está disponible.")}</p>}
           {expediente.data && <>
             <DatosExpediente datos={expediente.data} />
             {autorizado && <DecisionCredito key={seleccion} id={seleccion} />}
@@ -96,38 +100,41 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
 }
 
 function DatosExpediente({ datos }: { datos: Expediente }) {
+  const moneda = new Intl.NumberFormat(LOCALES[useLanguage()], { style: "currency", currency: "USD" })
+  const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
+  const t = useTranslate()
   return (
     <>
-      <h3 className="font-semibold">Evaluación</h3>
+      <h3 className="font-semibold">{t("Evaluación")}</h3>
       <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>Monto</dt><dd>{importe(datos.monto)}</dd></div>
-        <div><dt>Plazo</dt><dd>{datos.plazoMeses} meses</dd></div>
-        <div><dt>Cuota</dt><dd>{importe(datos.cuotaReferencial)}</dd></div>
-        <div><dt>Capacidad evaluada</dt><dd>{importe(datos.capacidadEvaluada)}</dd></div>
-        <div><dt>Nivel requerido</dt><dd>{datos.nivelRequerido}</dd></div>
+        <div><dt>{t("Monto")}</dt><dd>{importe(datos.monto)}</dd></div>
+        <div><dt>{t("Plazo")}</dt><dd>{datos.plazoMeses} {t("meses")}</dd></div>
+        <div><dt>{t("Cuota")}</dt><dd>{importe(datos.cuotaReferencial)}</dd></div>
+        <div><dt>{t("Capacidad evaluada")}</dt><dd>{importe(datos.capacidadEvaluada)}</dd></div>
+        <div><dt>{t("Nivel requerido")}</dt><dd>{datos.nivelRequerido}</dd></div>
       </dl>
-      <h3 className="font-semibold">Situación financiera vinculada</h3>
+      <h3 className="font-semibold">{t("Situación financiera vinculada")}</h3>
       <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>Fecha de declaración</dt><dd>{datos.fechaDeclaracion ?? 'Sin dato'}</dd></div>
-        <div><dt>Ingreso mensual</dt><dd>{importe(datos.ingresoMensual)}</dd></div>
-        <div><dt>Gasto mensual</dt><dd>{importe(datos.gastoMensual)}</dd></div>
-        <div><dt>Cuota de deuda externa</dt><dd>{importe(datos.cuotaDeudaExterna)}</dd></div>
+        <div><dt>{t("Fecha de declaración")}</dt><dd>{datos.fechaDeclaracion ?? t("Sin dato")}</dd></div>
+        <div><dt>{t("Ingreso mensual")}</dt><dd>{importe(datos.ingresoMensual)}</dd></div>
+        <div><dt>{t("Gasto mensual")}</dt><dd>{importe(datos.gastoMensual)}</dd></div>
+        <div><dt>{t("Cuota de deuda externa")}</dt><dd>{importe(datos.cuotaDeudaExterna)}</dd></div>
       </dl>
-      <h3 className="font-semibold">Buró vinculado</h3>
+      <h3 className="font-semibold">{t("Buró vinculado")}</h3>
       <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>Fecha del reporte</dt><dd>{datos.fechaReporte ?? 'Sin dato'}</dd></div>
-        <div><dt>Puntaje</dt><dd>{datos.score ?? 'Sin dato'}</dd></div>
-        <div><dt>Días en mora</dt><dd>{datos.diasMora ?? 'Sin dato'}</dd></div>
-        <div><dt>Deuda en el sistema</dt><dd>{importe(datos.deudaSistema)}</dd></div>
+        <div><dt>{t("Fecha del reporte")}</dt><dd>{datos.fechaReporte ?? t("Sin dato")}</dd></div>
+        <div><dt>{t("Puntaje")}</dt><dd>{datos.score ?? t("Sin dato")}</dd></div>
+        <div><dt>{t("Días en mora")}</dt><dd>{datos.diasMora ?? t("Sin dato")}</dd></div>
+        <div><dt>{t("Deuda en el sistema")}</dt><dd>{importe(datos.deudaSistema)}</dd></div>
       </dl>
-      <h3 className="font-semibold">Garantes</h3>
-      {datos.garantes.length === 0 && <p>Sin garantes vinculados.</p>}
+      <h3 className="font-semibold">{t("Garantes")}</h3>
+      {datos.garantes.length === 0 && <p>{t("Sin garantes vinculados.")}</p>}
       <ul>{datos.garantes.map(garante =>
-        <li key={garante.idGarante}>Garante {garante.idGarante} · {garante.esExterno ? 'Externo' : 'Interno'} · {importe(garante.ingresoMensual)}</li>,
+        <li key={garante.idGarante}>{t("Garante")} {garante.idGarante} · {garante.esExterno ? t("Externo") : t("Interno")} · {importe(garante.ingresoMensual)}</li>,
       )}</ul>
-      <h3 className="font-semibold">Historial de la solicitud</h3>
+      <h3 className="font-semibold">{t("Historial de la solicitud")}</h3>
       <ul>{datos.historial.map((cambio, posicion) =>
-        <li key={cambio.fechaHora + '-' + posicion}>{cambio.fechaHora} · {cambio.estadoNuevo} {cambio.codigoMotivo}</li>,
+        <li key={cambio.fechaHora + '-' + posicion}>{cambio.fechaHora} · {estadoCredito(t, cambio.estadoNuevo)} {cambio.codigoMotivo}</li>,
       )}</ul>
     </>
   )

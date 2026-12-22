@@ -33,10 +33,10 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/cuentas/:idCuenta/movimientos` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/tarjetas` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
 | `/tarjetas/:idTarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
-| `/creditos` | PENDIENTE | `src/app/router/router.tsx` |
-| `/creditos/cobros` | PENDIENTE | `src/app/router/router.tsx` |
-| `/creditos/seguimiento` | PENDIENTE | `src/app/router/router.tsx` |
-| `/creditos/evidencias` | PENDIENTE | `src/app/router/router.tsx` |
+| `/creditos` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/cobros` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/seguimiento` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/evidencias` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
 | `/organizacion/agencias` | CERRADO funcional local (simulado), 2026-12-15 | [Evidencia Agencias](localizacion-agencias.md): filtros, alta/edición, estado y bóvedas ES→EN→ES; borrador preservado |
 | `/organizacion/directorios` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Directorios](localizacion-directorios.md): agencias/usuarios, filtros aplicados y borrador, orden/página, restauración y CSV; Chrome ES→EN→ES |
 | `/organizacion/historial-parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
@@ -343,3 +343,22 @@ Las tres rutas de Bóveda y sus diálogos propios están implementados y revisad
 ## Cuentas — corte local
 
 Cinco rutas implementadas; Chrome: un escenario ES→EN→ES pasó por las cinco pantallas, filtro y borrador de cupo con validación. 87/87 pruebas focales (incluye 11 de catálogo), tipos y build con salida 0. Lint focal aprobado tras retirar un BOM interior sin cambio de JavaScript. Terra revisó código y correcciones. Otros diálogos revisados estáticamente, sin afirmar todas las variantes ejecutadas. Ver [informe de Cuentas](localizacion-cuentas.md). Sin publicación ni integración real.
+
+
+## Crédito — corte local
+
+| Ruta | Implementación | Verificación |
+| --- | --- | --- |
+| `/creditos` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/configuracion` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/simulador` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/solicitudes` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/solicitudes/:idCliente` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/aprobaciones` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/desembolsos` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/cobros` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/seguimiento` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/refinanciaciones` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/evidencias` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+
+Los formularios propios, expediente, garantes, condiciones, firmas, mora y pagos incluidos se revisan en el corte. Seis escenarios Chrome simulados aprobados: filtros, condiciones, propósito y observación conservados, selección y datos propios; en configuración, cobros, seguimiento, refinanciaciones y evidencias se comprobó el título ES→EN→ES, con las demás variantes revisadas en código. 25 focales, tipos, build y lint aprobados; el informe conserva los fallos temporales de presupuesto de prueba y sus repeticiones focales. Ver [informe de Crédito](localizacion-credito.md) para cobertura, límites y pruebas focales. Sin publicación.

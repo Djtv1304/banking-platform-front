@@ -86,10 +86,10 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
 
   return (
     <div className="mx-auto w-full max-w-6xl">
-      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{modo === 'solicitudes' ? 'Solicitudes de crédito' : t("Consultar clientes")}</h1>
+      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{modo === 'solicitudes' ? t("Solicitudes de crédito") : t("Consultar clientes")}</h1>
       <p className="mt-2 text-base text-muted-foreground">
         {modo === 'solicitudes'
-          ? 'Busca al cliente para consultar sus solicitudes o registrar una nueva.'
+          ? t("Busca al cliente para consultar sus solicitudes o registrar una nueva.")
           : t("Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
       </p>
 

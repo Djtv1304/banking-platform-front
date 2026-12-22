@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
-import { ApiError, apiClient } from '@/shared/api'
+import { apiClient } from '@/shared/api'
+import { ErrorInterfazCredito } from '@/features/credito/presentacion'
 
 const base = '/api/v1/creditos'
 const fila = z.record(z.string(), z.unknown())
@@ -37,7 +38,7 @@ const solicitud = z.object({ idSolicitud: z.number(), estado: z.literal('Pendien
 function validar<T>(schema: z.ZodType<T>, datos: unknown): T {
   const resultado = schema.safeParse(datos)
   if (!resultado.success) {
-    throw new ApiError('No pudimos interpretar la respuesta de configuración de crédito.', null, 'respuesta_invalida')
+    throw new ErrorInterfazCredito('No pudimos interpretar la respuesta de configuración de crédito.')
   }
   return resultado.data
 }
