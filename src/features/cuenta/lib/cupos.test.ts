@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
+import { CUENTAS_ROLES, hasAnyRole } from '@/features/auth/lib/access'
 import {
   cupoFormSchema,
   disponible,
@@ -45,6 +46,8 @@ describe('permisosCupos', () => {
   })
 
   it('AUDITOR solo consulta el historial', () => {
+    expect(hasAnyRole(['AUDITOR'], CUENTAS_ROLES.rutaCupos)).toBe(true)
+    expect(hasAnyRole(['AUDITOR'], CUENTAS_ROLES.consultar)).toBe(false)
     expect(permisosCupos(['AUDITOR'])).toEqual({ ver: false, editar: false, historial: true })
   })
 
