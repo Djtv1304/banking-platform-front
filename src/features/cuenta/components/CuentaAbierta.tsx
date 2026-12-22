@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useEffect, useRef } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -7,7 +8,7 @@ import { Aviso, Button } from '@/shared/ui'
 import { descargarFormularioApertura } from '@/features/cuenta/api/apertura.api'
 import type { CuentaAbierta as Cuenta } from '@/features/cuenta/api/apertura.contract'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
-import { esDeCertificados, etiquetaTipoCuenta, formatearMonto } from '@/features/cuenta/lib/formato'
+import { esDeCertificados, formatearMonto } from '@/features/cuenta/lib/formato'
 
 interface CuentaAbiertaProps {
   cuenta: Cuenta
@@ -17,6 +18,8 @@ interface CuentaAbiertaProps {
 
 /** Resultado de CTA-01: los datos tal como los devolvió el servidor */
 export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const certificado = esDeCertificados(cuenta)
   const titulo = useRef<HTMLHeadingElement>(null)
   const formulario = useMutation({ mutationFn: () => descargarFormularioApertura(cuenta.idCuenta) })
@@ -26,10 +29,10 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
   }, [])
 
   const resumen = [
-    { label: 'Número de cuenta', valor: cuenta.numeroCuenta },
-    { label: 'Tipo', valor: etiquetaTipoCuenta(cuenta.tipoCuenta) },
-    { label: 'Saldo', valor: formatearMonto(cuenta.saldo) },
-    { label: 'Cliente', valor: nombreCliente },
+    { label: t("Número de cuenta"), valor: cuenta.numeroCuenta },
+    { label: t("Tipo"), valor: cuenta.tipoCuenta === "CERTIFICADO_APORTACION" ? t("Certificados de aportación") : t(cuenta.tipoCuenta) },
+    { label: t("Saldo"), valor: formatearMonto(cuenta.saldo, language) },
+    { label: t("Cliente"), valor: nombreCliente },
   ]
 
   return (
@@ -42,10 +45,10 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
       </span>
       <div className="flex flex-col items-center gap-2">
         <h2 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-heading outline-none">
-          {certificado ? 'Certificado de aportación abierto' : 'Cuenta abierta'}
+          {certificado ? t("Certificado de aportación abierto") : t("Cuenta abierta")}
         </h2>
         <p className="flex flex-wrap items-center justify-center gap-2 text-muted-foreground">
-          Estado: <EstadoCuentaBadge estado={cuenta.estado} certificado={certificado} />
+          {t("Estado:")} <EstadoCuentaBadge estado={cuenta.estado} certificado={certificado} />
         </p>
       </div>
 
@@ -61,20 +64,20 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
       <div className="flex flex-col flex-wrap gap-3 sm:flex-row sm:items-stretch">
         <Button variant="outline" disabled={formulario.isPending} className="h-[52px] rounded-xl px-6 text-base" onClick={() => formulario.mutate()}>
           <Download />
-          {formulario.isPending ? 'Descargando…' : 'Descargar formulario'}
+          {formulario.isPending ? t("Descargando…") : t("Descargar formulario")}
         </Button>
         <Button asChild variant="outline" className="h-[52px] rounded-xl px-6 text-base">
           <Link to={`/cuentas/${cuenta.idCuenta}`}>
-            {certificado ? 'Ver el certificado' : 'Ver la cuenta'}
+            {certificado ? t("Ver el certificado") : t("Ver la cuenta")}
             <ArrowRight />
           </Link>
         </Button>
         <Button onClick={onNueva} className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90">
           <WalletCards />
-          Abrir otra
+          {t("Abrir otra")}
         </Button>
       </div>
-      {formulario.isError && <Aviso tono="error">No se pudo descargar el formulario. Verifica la agencia y las condiciones vigentes.</Aviso>}
+      {formulario.isError && <Aviso tono="error">{t("No se pudo descargar el formulario. Verifica la agencia y las condiciones vigentes.")}</Aviso>}
     </section>
   )
 }

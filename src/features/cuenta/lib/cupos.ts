@@ -1,3 +1,5 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
+import { translate } from '@/shared/i18n/catalog'
 import { z } from 'zod'
 import { CUENTAS_ROLES } from '@/features/auth/lib/access'
 
@@ -37,13 +39,12 @@ export function permisosCupos(roles: readonly string[], permisos: readonly strin
   return { ver: alguno(ROLES_CUPOS.ver), editar: hasPermission(permisos, PERMISOS.cuentasCupos), historial: alguno(ROLES_CUPOS.historial) }
 }
 
-const FECHA_VIGENCIA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'long', timeZone: 'UTC' })
 
 /** «Hasta el 31 de diciembre de 2026» (inclusive) o «Sin caducidad». `YYYY-MM-DD` es un día, sin hora */
-export function textoVigencia(fecha: string | null) {
-  if (!fecha) return 'Sin caducidad'
+export function textoVigencia(fecha: string | null, language: Language = "es") {
+  if (!fecha) return translate(language, 'Sin caducidad')
   const dia = new Date(`${fecha}T00:00:00Z`)
-  return Number.isNaN(dia.getTime()) ? fecha : `Hasta el ${FECHA_VIGENCIA.format(dia)}`
+  return Number.isNaN(dia.getTime()) ? fecha : translate(language, 'Hasta el {fecha}', { fecha: new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'long', timeZone: 'UTC' }).format(dia) })
 }
 
 const SIN_PERMISO: Record<AccionCupos, string> = {
@@ -63,9 +64,9 @@ const MENSAJES: Record<string, string> = {
   DATOS_INVALIDOS: 'Revisa los datos del cupo: hay valores que no son válidos.',
 }
 
-export function mensajeErrorCupos(error: ApiError, accion: AccionCupos) {
-  if (error.status === 403) return SIN_PERMISO[accion]
-  return MENSAJES[error.code] ?? error.message
+export function mensajeErrorCupos(error: ApiError, accion: AccionCupos, localize: (source: string) => string = source => source) {
+  if (error.status === 403) return localize(SIN_PERMISO[accion])
+  return MENSAJES[error.code] ? localize(MENSAJES[error.code]) : error.message
 }
 
 /*

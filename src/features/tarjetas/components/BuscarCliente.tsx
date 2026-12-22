@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { CircleAlert, LoaderCircle, Search, UserRound } from 'lucide-react'
 
@@ -28,6 +29,8 @@ export function BuscarCliente({
   onBuscar,
   avisoInactivo = 'El cliente no está activo. Revisa su situación antes de solicitar una tarjeta.',
 }: BuscarClienteProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const [texto, setTexto] = useState('')
   const [tipo, setTipo] = useState<TipoDocumento>('C')
   const [errorTexto, setErrorTexto] = useState<string>()
@@ -50,11 +53,11 @@ export function BuscarCliente({
     <div className="flex flex-col gap-4">
       <form onSubmit={buscar} noValidate className="flex flex-col gap-2.5">
         <label htmlFor="identificacion" className="text-[15px] font-semibold text-heading">
-          Identificación del cliente
+          {t("Identificación del cliente")}
         </label>
         <div className="flex flex-col gap-3 sm:flex-row">
           <select
-            aria-label="Tipo de documento"
+            aria-label={t("Tipo de documento")}
             value={tipo}
             onChange={(event) => {
               setTipo(event.target.value as TipoDocumento)
@@ -65,7 +68,7 @@ export function BuscarCliente({
           >
             {(Object.keys(TIPOS) as TipoDocumento[]).map((clave) => (
               <option key={clave} value={clave}>
-                {TIPOS[clave].etiqueta}
+                {localize(TIPOS[clave].etiqueta)}
               </option>
             ))}
           </select>
@@ -77,17 +80,17 @@ export function BuscarCliente({
               autoComplete="off"
               value={texto}
               onChange={(event) => setTexto(limpiarDocumento(tipo, event.target.value))}
-              placeholder={TIPOS[tipo].placeholder}
+              placeholder={localize(TIPOS[tipo].placeholder)}
               className={cn(fieldClassName, 'pl-12')}
               {...a11y('identificacion', errorTexto)}
             />
           </div>
           <Button type="submit" variant="outline" disabled={buscando} className="h-[52px] rounded-xl px-6 text-base">
             {buscando ? <LoaderCircle className="animate-spin" /> : <Search />}
-            Buscar
+            {t("Buscar")}
           </Button>
         </div>
-        <FieldError id="identificacion" error={errorTexto} />
+        <FieldError id="identificacion" error={errorTexto && localize(errorTexto)} />
       </form>
 
       {error && (
@@ -99,7 +102,7 @@ export function BuscarCliente({
 
       {sinResultado && (
         <p role="status" className="rounded-xl border border-border bg-field px-4 py-3 text-sm text-muted-foreground">
-          No hay un cliente registrado con la identificación <span className="font-semibold">{buscada}</span>.
+          {t("No hay un cliente registrado con la identificación")} <span className="font-semibold">{buscada}</span>.
         </p>
       )}
 
@@ -111,10 +114,10 @@ export function BuscarCliente({
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="truncate font-semibold text-heading">{nombreCliente(cliente)}</span>
             <span className="text-sm text-muted-foreground">
-              {cliente.identificacion} · {cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica'}
+              {cliente.identificacion} · {cliente.tipoCliente === 'Natural' ? t("Persona natural") : t("Persona jurídica")}
             </span>
           </div>
-          <Badge variant={cliente.estado === 'Activo' ? 'default' : 'destructive'}>{cliente.estado}</Badge>
+          <Badge variant={cliente.estado === 'Activo' ? 'default' : 'destructive'}>{localize(cliente.estado)}</Badge>
         </div>
       )}
 

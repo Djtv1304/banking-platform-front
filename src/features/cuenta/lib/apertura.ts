@@ -22,9 +22,9 @@ const CAMPOS = {
 
 export type CampoApertura = (typeof CAMPOS)[keyof typeof CAMPOS]
 
-export function mensajeErrorApertura(error: ApiError) {
-  if (error.status === 403) return SIN_PERMISO
-  return MENSAJES[error.code] ?? error.message
+export function mensajeErrorApertura(error: ApiError, localize: (source: string) => string = source => source) {
+  if (error.status === 403) return localize(SIN_PERMISO)
+  return MENSAJES[error.code] ? localize(MENSAJES[error.code]) : error.message
 }
 
 /** `null` si el error no es de un campo concreto (cliente, riesgo, permiso, red…) */

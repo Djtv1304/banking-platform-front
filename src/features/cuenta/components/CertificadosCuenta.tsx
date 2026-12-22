@@ -1,3 +1,5 @@
+import { formatCurrency } from '@/shared/i18n/formats'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -9,14 +11,15 @@ import {
   type CausaLiquidacion,
 } from '@/features/cuenta/api/certificados.api'
 
-const moneda = new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD" })
-const usd = (importe: string | null) => importe === null ? 'No disponible' : moneda.format(Number(importe))
 const selectClass = 'w-full rounded-md border border-border bg-background p-2'
 
 export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
   cuenta: Cuenta
   puedeSolicitar: boolean
 }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const usd = (importe: string | null) => importe === null ? t("No disponible") : formatCurrency(language, Number(importe), "USD")
   const consulta = useQueryClient()
   const { idCuenta, idCliente, idAgencia } = cuenta
   const clave = ['cuentas', 'certificados', idCuenta]
@@ -63,7 +66,7 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
     pagar.mutate(intento.current)
   }
 
-  if (resumen.isPending) return <Cargando texto="Consultando certificados…" />
+  if (resumen.isPending) return <Cargando texto={t("Consultando certificados…")} />
   if (resumen.isError) return <ErrorApi error={resumen.error} />
 
   const datos = resumen.data
@@ -71,56 +74,56 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
   return (
     <section className="space-y-5 rounded-xl border border-border bg-card p-5">
       <dl className="grid gap-4 sm:grid-cols-2">
-        <Dato nombre="Saldo del certificado" valor={usd(datos.saldoAportes)} />
-        <Dato nombre="Mínimo del primer aporte" valor={usd(datos.minimoPrimerAporte)} />
-        <Dato nombre="Tope individual" valor={usd(datos.topeIndividual)} />
-        <Dato nombre="Aporte adicional permitido" valor={usd(datos.montoAdicionalPermitido)} />
-        <Dato nombre="Tope anual consumido" valor={usd(datos.topeAnualConsumido)} />
+        <Dato nombre={t("Saldo del certificado")} valor={usd(datos.saldoAportes)} />
+        <Dato nombre={t("Mínimo del primer aporte")} valor={usd(datos.minimoPrimerAporte)} />
+        <Dato nombre={t("Tope individual")} valor={usd(datos.topeIndividual)} />
+        <Dato nombre={t("Aporte adicional permitido")} valor={usd(datos.montoAdicionalPermitido)} />
+        <Dato nombre={t("Tope anual consumido")} valor={usd(datos.topeAnualConsumido)} />
       </dl>
       {datos.bloqueosRedencion.length > 0 && <Aviso><ul className="list-disc pl-5">
         {datos.bloqueosRedencion.map(b => <li key={b.codigo}>{b.detalle}</li>)}
       </ul></Aviso>}
-      {enviada && !liquidacion && <p role="status">Solicitud #{enviada} enviada a aprobación.</p>}
+      {enviada && !liquidacion && <p role="status">{t("Solicitud #")}{enviada} {t("enviada a aprobación.")}</p>}
       {solicitarDisponible && (
         <form className="space-y-3" onSubmit={enviar}>
-          <Label htmlFor="causa-liquidacion">Causa de liquidación</Label>
+          <Label htmlFor="causa-liquidacion">{t("Causa de liquidación")}</Label>
           <select id="causa-liquidacion" name="causa" defaultValue="" required className={selectClass}>
-            <option value="" disabled>Selecciona una causa</option>
+            <option value="" disabled>{t("Selecciona una causa")}</option>
             {Object.entries(CAUSAS_LIQUIDACION).map(([codigo, nombre]) => (
-              <option key={codigo} value={codigo}>{nombre}</option>
+              <option key={codigo} value={codigo}>{t(nombre)}</option>
             ))}
           </select>
           {solicitar.isError && <ErrorApi error={solicitar.error} />}
-          <Button type="submit" disabled={solicitar.isPending}>Solicitar liquidación</Button>
+          <Button type="submit" disabled={solicitar.isPending}>{t("Solicitar liquidación")}</Button>
         </form>
       )}
       {liquidacion && (
-        <section className="space-y-4" aria-label="Liquidación aprobada">
-          <h2 className="font-semibold text-heading">Liquidación aprobada</h2>
+        <section className="space-y-4" aria-label={t("Liquidación aprobada")}>
+          <h2 className="font-semibold text-heading">{t("Liquidación aprobada")}</h2>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Dato nombre="Causa" valor={CAUSAS_LIQUIDACION[liquidacion.causa]} />
-            <Dato nombre="Importe de deudas" valor={usd(liquidacion.montoDeudas)} />
-            <Dato nombre="Importe neto" valor={usd(liquidacion.montoNeto)} />
-            <Dato nombre="Pagado" valor={usd(liquidacion.montoPagado)} />
-            <Dato nombre="Autorizado para pagar" valor={usd(liquidacion.montoAutorizado)} />
-            <Dato nombre="Pendiente" valor={usd(liquidacion.montoEnCola)} />
+            <Dato nombre={t("Causa")} valor={t(CAUSAS_LIQUIDACION[liquidacion.causa])} />
+            <Dato nombre={t("Importe de deudas")} valor={usd(liquidacion.montoDeudas)} />
+            <Dato nombre={t("Importe neto")} valor={usd(liquidacion.montoNeto)} />
+            <Dato nombre={t("Pagado")} valor={usd(liquidacion.montoPagado)} />
+            <Dato nombre={t("Autorizado para pagar")} valor={usd(liquidacion.montoAutorizado)} />
+            <Dato nombre={t("Pendiente")} valor={usd(liquidacion.montoEnCola)} />
           </dl>
-          {liquidacion.requiereCompensacion && <Aviso>El pago requiere compensar las deudas de la liquidación.</Aviso>}
+          {liquidacion.requiereCompensacion && <Aviso>{t("El pago requiere compensar las deudas de la liquidación.")}</Aviso>}
         </section>
       )}
-      {pagar.data && <p role="status">Abono realizado. Comprobante {pagar.data.numeroComprobante}.</p>}
+      {pagar.data && <p role="status">{t("Abono realizado. Comprobante")} {pagar.data.numeroComprobante}.</p>}
       {puedePagar && (
         <form className="space-y-3" onSubmit={abonar}>
-          {ahorros.data?.length !== 1 && <Label htmlFor="ahorro-redencion">Cuenta de ahorro para el abono</Label>}
+          {ahorros.data?.length !== 1 && <Label htmlFor="ahorro-redencion">{t("Cuenta de ahorro para el abono")}</Label>}
           {ahorros.isError && <ErrorApi error={ahorros.error} />}
-          {ahorros.data?.length === 1 ? <p>Cuenta de destino {ahorros.data[0].numeroCuenta}</p> : <select id="ahorro-redencion" value={destino} required className={selectClass}
+          {ahorros.data?.length === 1 ? <p>{t("Cuenta de destino")} {ahorros.data[0].numeroCuenta}</p> : <select id="ahorro-redencion" value={destino} required className={selectClass}
             disabled={ahorros.isPending || pagar.isPending} onChange={evento => setDestino(evento.target.value)}>
-            <option value="" disabled>Selecciona una cuenta</option>
+            <option value="" disabled>{t("Selecciona una cuenta")}</option>
             {ahorros.data?.map(ahorro => <option key={ahorro.idCuenta} value={ahorro.idCuenta}>{ahorro.numeroCuenta}</option>)}
           </select>}
-          {ahorros.data?.length === 0 && <Aviso>El cliente no tiene ahorros activos en esta agencia.</Aviso>}
+          {ahorros.data?.length === 0 && <Aviso>{t("El cliente no tiene ahorros activos en esta agencia.")}</Aviso>}
           {pagar.isError && <ErrorApi error={pagar.error} />}
-          <Button type="submit" disabled={(ahorros.data?.length !== 1 && !destino) || pagar.isPending}>Abonar a ahorro</Button>
+          <Button type="submit" disabled={(ahorros.data?.length !== 1 && !destino) || pagar.isPending}>{t("Abonar a ahorro")}</Button>
         </form>
       )}
     </section>

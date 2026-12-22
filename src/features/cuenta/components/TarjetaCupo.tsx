@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
@@ -15,6 +16,8 @@ interface TarjetaCupoProps {
 
 /** El cupo que rige en un canal (CTA-07), lo consumido y lo que queda disponible */
 export function TarjetaCupo({ cupo, nombreCanal, children }: TarjetaCupoProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const libre = disponibleCupo(cupo)
   const tituloId = `canal-${cupo.idCanal}`
 
@@ -30,14 +33,14 @@ export function TarjetaCupo({ cupo, nombreCanal, children }: TarjetaCupoProps) {
             cupo.origen === 'Personalizado' ? 'bg-primary/15 text-foreground' : 'bg-muted text-muted-foreground',
           )}
         >
-          {cupo.origen}
+          {t(cupo.origen)}
         </Badge>
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Consumo titulo="Diario" cupo={cupo.cupoDiario} consumido={cupo.consumidoHoy} libre={libre.diario} periodo="hoy" />
+        <Consumo titulo={t("Diario")} cupo={cupo.cupoDiario} consumido={cupo.consumidoHoy} libre={libre.diario} periodo="hoy" />
         <Consumo
-          titulo="Mensual"
+          titulo={t("Mensual")}
           cupo={cupo.cupoMensual}
           consumido={cupo.consumidoMes}
           libre={libre.mensual}
@@ -46,19 +49,19 @@ export function TarjetaCupo({ cupo, nombreCanal, children }: TarjetaCupoProps) {
       </div>
 
       <dl className="grid gap-4 sm:grid-cols-3">
-        <Dato label="Máximo por transacción">{formatearMonto(cupo.montoMaxTransaccion)}</Dato>
-        <Dato label="Transacciones por día">{cupo.maxTransaccionesDia}</Dato>
-        <Dato label="Vigencia">{textoVigencia(cupo.fechaVigencia)}</Dato>
+        <Dato label={t("Máximo por transacción")}>{formatearMonto(cupo.montoMaxTransaccion, language)}</Dato>
+        <Dato label={t("Transacciones por día")}>{cupo.maxTransaccionesDia}</Dato>
+        <Dato label={t("Vigencia")}>{textoVigencia(cupo.fechaVigencia, language)}</Dato>
       </dl>
 
       {cupo.topeDiarioProducto != null && cupo.topeMensualProducto != null && cupo.topeTransaccionProducto != null && (
-        <section aria-label="Techo vigente del producto" className="rounded-xl bg-field p-3">
-          <h3 className="text-sm font-semibold text-heading">Techo vigente del producto</h3>
+        <section aria-label={t("Techo vigente del producto")} className="rounded-xl bg-field p-3">
+          <h3 className="text-sm font-semibold text-heading">{t("Techo vigente del producto")}</h3>
           <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-            <Dato label="Diario">{formatearMonto(cupo.topeDiarioProducto)}</Dato>
-            <Dato label="Mensual">{formatearMonto(cupo.topeMensualProducto)}</Dato>
-            <Dato label="Por transacción">{formatearMonto(cupo.topeTransaccionProducto)}</Dato>
-            <Dato label="Transacciones por día">{cupo.topeFrecuenciaProducto}</Dato>
+            <Dato label={t("Diario")}>{formatearMonto(cupo.topeDiarioProducto, language)}</Dato>
+            <Dato label={t("Mensual")}>{formatearMonto(cupo.topeMensualProducto, language)}</Dato>
+            <Dato label={t("Por transacción")}>{formatearMonto(cupo.topeTransaccionProducto, language)}</Dato>
+            <Dato label={t("Transacciones por día")}>{cupo.topeFrecuenciaProducto}</Dato>
           </dl>
         </section>
       )}
@@ -77,15 +80,17 @@ interface ConsumoProps {
 }
 
 function Consumo({ titulo, cupo, consumido, libre, periodo }: ConsumoProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   return (
-    <section aria-label={`Cupo ${titulo.toLowerCase()}`} className="flex flex-col gap-3 rounded-2xl bg-field p-4">
+    <section aria-label={t("Cupo {periodo}", { periodo: titulo.toLowerCase() })} className="flex flex-col gap-3 rounded-2xl bg-field p-4">
       <h3 className="text-sm font-semibold text-heading">{titulo}</h3>
       <dl className="flex flex-col gap-2 text-sm">
-        <Fila label="Cupo">{formatearMonto(cupo)}</Fila>
-        <Fila label={`Consumido ${periodo}`}>{formatearMonto(consumido)}</Fila>
+        <Fila label={t("Cupo")}>{formatearMonto(cupo, language)}</Fila>
+        <Fila label={periodo === "hoy" ? t("Consumido hoy") : t("Consumido en el mes")}>{formatearMonto(consumido, language)}</Fila>
         <div className="flex flex-col gap-1 border-t border-border pt-2">
-          <dt className="text-muted-foreground">Disponible</dt>
-          <dd className="text-2xl font-bold tracking-tight text-heading tabular-nums">{formatearMonto(libre)}</dd>
+          <dt className="text-muted-foreground">{t("Disponible")}</dt>
+          <dd className="text-2xl font-bold tracking-tight text-heading tabular-nums">{formatearMonto(libre, language)}</dd>
         </div>
       </dl>
     </section>

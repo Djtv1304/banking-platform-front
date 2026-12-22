@@ -1,4 +1,6 @@
-﻿import { useState, type FormEvent } from 'react'
+import { formatCurrency } from '@/shared/i18n/formats'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
@@ -16,8 +18,6 @@ import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
 import type { ArchivoCliente } from '@/features/clientes/api/archivos'
 
 type Modo = { tipo: 'alta' } | { tipo: 'liberar'; id: number; judicial: boolean } | { tipo: 'pagar'; id: number; remanente: string }
-const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-const dinero = (importe: string) => moneda.format(Number(importe))
 
 interface Props {
   idCuenta: number
@@ -29,6 +29,9 @@ interface Props {
 }
 
 export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGestionarRetencion, cumplimiento, permisos }: Props) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const dinero = (importe: string) => formatCurrency(language, Number(importe), "USD")
   const cache = useQueryClient()
   const puedeLeerEvidencia = permisos?.includes('cli-archivo-ver') ?? false
   const [montoAlta, setMontoAlta] = useState('')
@@ -94,10 +97,10 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold text-heading">Retenciones</h2>
-        {estadoCuenta === 'ACTIVA' && puedeGestionarRetencion && !modo && <Button onClick={() => abrir({ tipo: 'alta' })}>Solicitar retención</Button>}
+        <h2 className="font-semibold text-heading">{t("Retenciones")}</h2>
+        {estadoCuenta === 'ACTIVA' && puedeGestionarRetencion && !modo && <Button onClick={() => abrir({ tipo: 'alta' })}>{t("Solicitar retención")}</Button>}
       </div>
-      {aceptada !== null && <p role="status"><Link className="underline" to={`/aprobaciones/${aceptada}`}>Solicitud #{aceptada}</Link> enviada a aprobación.</p>}
+      {aceptada !== null && <p role="status"><Link className="underline" to={`/aprobaciones/${aceptada}`}>{t("Solicitud #")}{aceptada}</Link> {t("enviada a aprobación.")}</p>}
       {modo?.tipo === 'pagar' && (
         <PagoJudicialRetencion
           key={modo.id}
@@ -112,36 +115,36 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
       )}
       {modo && modo.tipo !== 'pagar' && (
         <form key={modo.tipo === 'alta' ? 'alta' : modo.id} className="space-y-4" onSubmit={solicitar}>
-          <h3 className="font-semibold">{modo.tipo === 'alta' ? 'Nueva retención' : 'Liberar retención'}</h3>
+          <h3 className="font-semibold">{modo.tipo === 'alta' ? t("Nueva retención") : t("Liberar retención")}</h3>
           {modo.tipo === 'alta' && (
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="ret-tipo">Tipo</Label>
+                <Label htmlFor="ret-tipo">{t("Tipo")}</Label>
                 <select id="ret-tipo" name="tipo" value={tipoAlta} onChange={e => setTipoAlta(e.target.value as TipoRetencion)} className="w-full rounded-md border border-border bg-background p-2">
-                  {Object.entries(RETENCIONES_TIPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
+                  {Object.entries(RETENCIONES_TIPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{t(nombre)}</option>)}
                 </select>
               </div>
-              <div><Label htmlFor="ret-monto">Monto (USD)</Label><MontoInput id="ret-monto" value={montoAlta} required aria-invalid={errorMonto}
+              <div><Label htmlFor="ret-monto">{t("Monto (USD)")}</Label><MontoInput id="ret-monto" value={montoAlta} required aria-invalid={errorMonto}
                 onChange={monto => { setMontoAlta(monto); setErrorMonto(false) }} />
-                {errorMonto && <p role="alert" className="text-sm text-destructive">Ingresa un monto mayor que cero con hasta dos decimales.</p>}</div>
-              <div><Label htmlFor="ret-documento">Documento de referencia</Label><Input id="ret-documento" name="documento" maxLength={60} required /></div>
-              <div><Label htmlFor="ret-fecha">Fecha fin (opcional)</Label><Input id="ret-fecha" name="fecha" type="date" />{tipoAlta === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">Último día contable admisible para pagar. El levantamiento requiere su propia orden.</p>}</div>
+                {errorMonto && <p role="alert" className="text-sm text-destructive">{t("Ingresa un monto mayor que cero con hasta dos decimales.")}</p>}</div>
+              <div><Label htmlFor="ret-documento">{t("Documento de referencia")}</Label><Input id="ret-documento" name="documento" maxLength={60} required /></div>
+              <div><Label htmlFor="ret-fecha">{t("Fecha fin (opcional)")}</Label><Input id="ret-fecha" name="fecha" type="date" />{tipoAlta === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">{t("Último día contable admisible para pagar. El levantamiento requiere su propia orden.")}</p>}</div>
             </div>
           )}
           {modo.tipo === 'liberar' && modo.judicial && <EvidenciaJudicial
             idCliente={idCliente} clase="LEVANTAMIENTO_JUDICIAL" seleccion={evidencia} elegir={setEvidencia} />}
-          <div><Label htmlFor="ret-motivo">Motivo</Label><Input id="ret-motivo" name="motivo" maxLength={250} required /></div>
+          <div><Label htmlFor="ret-motivo">{t("Motivo")}</Label><Input id="ret-motivo" name="motivo" maxLength={250} required /></div>
           {enviar.isError && <Aviso tono="error">{toApiError(enviar.error).message}</Aviso>}
-          {porRevisar && <Link className="underline" to="/aprobaciones">Consultar solicitudes antes de reintentar</Link>}
+          {porRevisar && <Link className="underline" to="/aprobaciones">{t("Consultar solicitudes antes de reintentar")}</Link>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={enviar.isPending || porRevisar || (modo.tipo === 'liberar' && modo.judicial && !evidencia)}>Enviar a aprobación</Button>
-            <Button type="button" variant="outline" disabled={enviar.isPending} onClick={() => abrir(null)}>Cancelar</Button>
+            <Button type="submit" disabled={enviar.isPending || porRevisar || (modo.tipo === 'liberar' && modo.judicial && !evidencia)}>{t("Enviar a aprobación")}</Button>
+            <Button type="button" variant="outline" disabled={enviar.isPending} onClick={() => abrir(null)}>{t("Cancelar")}</Button>
           </div>
         </form>
       )}
-      {lista.isPending && <Cargando texto="Consultando retenciones…" />}
+      {lista.isPending && <Cargando texto={t("Consultando retenciones…")} />}
       {lista.isError && <Aviso tono="error">{toApiError(lista.error).message}</Aviso>}
-      {lista.data?.length === 0 && <Aviso>Esta cuenta no tiene retenciones registradas.</Aviso>}
+      {lista.data?.length === 0 && <Aviso>{t("Esta cuenta no tiene retenciones registradas.")}</Aviso>}
       {lista.data?.map(ret => {
         const judicial = ret.tipoRetencion === 'OrdenJudicial'
         const gestionable = !modo && ret.estado === 'Activa' && ret.origen === 'Manual'
@@ -151,23 +154,23 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
         return (
           <article key={ret.idRetencion} className="space-y-2 rounded-lg border border-border p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <strong>{RETENCIONES_TIPO[ret.tipoRetencion]} · {dinero(ret.monto)}</strong>
-              <span>{ret.estado}</span>
+              <strong>{t(RETENCIONES_TIPO[ret.tipoRetencion])} · {dinero(ret.monto)}</strong>
+              <span>{t(ret.estado)}</span>
             </div>
             <p>{ret.motivo} · {ret.documentoReferencia}</p>
             {ret.tipoRetencion === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">
-              Orden original: {dinero(ret.montoSolicitado)} · Pagado: {dinero(ret.montoPagado)} · Remanente retenido: {dinero(ret.remanente)} · Pendiente de la orden: {dinero(ret.pendienteOrden)}
+              {t("Orden original:")} {dinero(ret.montoSolicitado)} {t("· Pagado:")} {dinero(ret.montoPagado)} {t("· Remanente retenido:")} {dinero(ret.remanente)} {t("· Pendiente de la orden:")} {dinero(ret.pendienteOrden)}
             </p>}
-            <p className="text-sm text-muted-foreground">{ret.fechaInicio}{ret.fechaFin ? ` a ${ret.fechaFin}` : ''}{ret.origen === 'Modulo' ? ' · Gestionada por el módulo de origen' : ''}</p>
-            {ret.idSolicitud !== null && <Link className="text-sm underline" to={'/aprobaciones/' + ret.idSolicitud}>Solicitud de retención #{ret.idSolicitud}</Link>}
+            <p className="text-sm text-muted-foreground">{ret.fechaInicio}{ret.fechaFin ? ` ${t("a")} ${ret.fechaFin}` : ''}{ret.origen === 'Modulo' ? t(" · Gestionada por el módulo de origen") : ''}</p>
+            {ret.idSolicitud !== null && <Link className="text-sm underline" to={'/aprobaciones/' + ret.idSolicitud}>{t("Solicitud de retención #")}{ret.idSolicitud}</Link>}
             {gestionable && judicial && !puedeLeerEvidencia && (puedeGestionarRetencion || puedePagar) &&
-              <p className="text-sm text-muted-foreground">Necesitas acceso a los archivos del titular para solicitar un pago o levantamiento judicial.</p>}
+              <p className="text-sm text-muted-foreground">{t("Necesitas acceso a los archivos del titular para solicitar un pago o levantamiento judicial.")}</p>}
             {ret.motivoLiberacion && <p>{ret.motivoLiberacion}</p>}
             {gestionable && (!judicial || puedeLeerEvidencia) && (puedeGestionarRetencion || puedePagar) && (
               <div className="flex flex-wrap gap-2">
-                {puedeGestionarRetencion && <Button variant="outline" onClick={() => abrir({ tipo: 'liberar', id: ret.idRetencion, judicial })}>Solicitar liberación</Button>}
+                {puedeGestionarRetencion && <Button variant="outline" onClick={() => abrir({ tipo: 'liberar', id: ret.idRetencion, judicial })}>{t("Solicitar liberación")}</Button>}
                 {puedePagar && (
-                  <Button variant="outline" onClick={() => abrir({ tipo: 'pagar', id: ret.idRetencion, remanente: ret.remanente })}>Solicitar pago judicial</Button>
+                  <Button variant="outline" onClick={() => abrir({ tipo: 'pagar', id: ret.idRetencion, remanente: ret.remanente })}>{t("Solicitar pago judicial")}</Button>
                 )}
               </div>
             )}

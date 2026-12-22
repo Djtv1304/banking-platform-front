@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useQuery } from '@tanstack/react-query'
 
 import { ApiError } from '@/shared/api'
@@ -63,12 +64,13 @@ export const useAutorizadosCuenta = (idCuenta: number | null) =>
 
 /** Nombres legibles del producto y la agencia de una cuenta, a partir de los catálogos */
 export function useNombresCuenta() {
+  const t = useTranslate()
   const { data: productos } = useProductos('Cuenta')
   const { data: agencias } = useAgencias()
 
   return {
     producto: (idProducto: number) =>
-      productos.find((producto) => producto.idProducto === idProducto)?.nombreProducto ?? `Producto ${idProducto}`,
+      productos.find((producto) => producto.idProducto === idProducto)?.nombreProducto ?? t("Producto {id}", { id: idProducto }),
     agencia: (idAgencia: string) => {
       const agencia = agencias.find((item) => item.idAgencia === idAgencia)
       return agencia ? etiquetaAgencia(agencia) : idAgencia

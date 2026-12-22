@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useAuthStore } from '@/features/auth'
 import { puedeConsultarDetalle } from '@/features/cuenta/lib/alcance'
 import { useState } from 'react'
@@ -12,13 +13,13 @@ import { useBuscarCuentas, useIdCliente, useNombresCuenta } from '@/features/cue
 import {
   armarParametros,
   FILTROS_VACIOS,
-  resumenPaginacion,
   totalPaginas,
   type FiltrosCuentas as Filtros,
 } from '@/features/cuenta/lib/filtros'
 
 /** CTA-02 · Búsqueda de cuentas; sin filtros lista la primera página */
 export function BuscarCuentasPage() {
+  const t = useTranslate()
   // Los filtros quedan en memoria, no en la URL: las identificaciones no deben ir al historial
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS)
   const [page, setPage] = useState(1)
@@ -36,18 +37,18 @@ export function BuscarCuentasPage() {
 
   const resultado = (() => {
     if (cliente.isError) return <ErrorApi error={cliente.error} />
-    if (cliente.isLoading) return <Cargando texto="Buscando al cliente…" />
-    if (identificacion && cliente.data === null) return <Aviso>No hay un cliente con esa identificación.</Aviso>
+    if (cliente.isLoading) return <Cargando texto={t("Buscando al cliente…")} />
+    if (identificacion && cliente.data === null) return <Aviso>{t("No hay un cliente con esa identificación.")}</Aviso>
     if (cuentas.isError) return <ErrorApi error={cuentas.error} />
-    if (cuentas.isPending) return <Cargando texto="Buscando cuentas…" />
-    if (cuentas.data.items.length === 0) return <Aviso>No se encontraron cuentas con esos filtros.</Aviso>
+    if (cuentas.isPending) return <Cargando texto={t("Buscando cuentas…")} />
+    if (cuentas.data.items.length === 0) return <Aviso>{t("No se encontraron cuentas con esos filtros.")}</Aviso>
 
     const { items, total } = cuentas.data
     return (
       <div className="flex flex-col gap-4">
         <TablaCuentas cuentas={items} />
         <Paginacion
-          resumen={resumenPaginacion(page, total)}
+          resumen={t(total === 1 ? "Página {page} de {pages} · {total} resultado" : "Página {page} de {pages} · {total} resultados", { page, pages: totalPaginas(total), total })}
           page={page}
           totalPaginas={totalPaginas(total)}
           ocupado={cuentas.isFetching}
@@ -60,9 +61,9 @@ export function BuscarCuentasPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header>
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Consultar cuentas</h1>
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Consultar cuentas")}</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Busca cuentas por número, cliente, estado o agencia. Los filtros se combinan y comparan valores exactos.
+          {t("Busca cuentas por número, cliente, estado o agencia. Los filtros se combinan y comparan valores exactos.")}
         </p>
       </header>
 
@@ -70,7 +71,7 @@ export function BuscarCuentasPage() {
         <FiltrosCuentas buscando={cliente.isFetching || cuentas.isFetching} onBuscar={buscar} />
       </section>
 
-      <section aria-label="Resultados" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+      <section aria-label={t("Resultados")} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
         {resultado}
       </section>
     </div>
@@ -78,6 +79,7 @@ export function BuscarCuentasPage() {
 }
 
 function TablaCuentas({ cuentas }: { cuentas: Cuenta[] }) {
+  const t = useTranslate()
   const usuario = useAuthStore(state => state.user)
   const nombres = useNombresCuenta()
 
@@ -87,19 +89,19 @@ function TablaCuentas({ cuentas }: { cuentas: Cuenta[] }) {
         <thead className="border-b border-border text-muted-foreground">
           <tr>
             <th scope="col" className="px-3 py-3 font-medium">
-              Número
+              {t("Número")}
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
-              Tipo
+              {t("Tipo")}
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
-              Producto
+              {t("Producto")}
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
-              Agencia
+              {t("Agencia")}
             </th>
             <th scope="col" className="px-3 py-3 font-medium">
-              Estado
+              {t("Estado")}
             </th>
           </tr>
         </thead>
@@ -115,10 +117,10 @@ function TablaCuentas({ cuentas }: { cuentas: Cuenta[] }) {
                   {cuenta.numeroCuenta}
                 </Link> : <>
                   {cuenta.numeroCuenta}
-                  <span className="block text-xs text-muted-foreground">Detalle restringido por agencia</span>
+                  <span className="block text-xs text-muted-foreground">{t("Detalle restringido por agencia")}</span>
                 </>}
               </td>
-              <td className="px-3 py-3 text-heading">{cuenta.tipoCuenta}</td>
+              <td className="px-3 py-3 text-heading">{cuenta.tipoCuenta === "CERTIFICADO_APORTACION" ? t("Certificados de aportación") : t(cuenta.tipoCuenta)}</td>
               <td className="px-3 py-3 text-heading">{nombres.producto(cuenta.idProducto)}</td>
               <td className="px-3 py-3 text-heading">{nombres.agencia(cuenta.idAgencia)}</td>
               <td className="px-3 py-3">

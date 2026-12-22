@@ -25,12 +25,12 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/registrar-cliente` | PENDIENTE | `src/app/router/router.tsx` |
 | `/solicitar-tarjeta` | PENDIENTE | `src/app/router/router.tsx` |
-| `/cuentas` | PENDIENTE | `src/app/router/router.tsx` |
-| `/cuentas/:idCuenta` | PENDIENTE | `src/app/router/router.tsx` |
-| `/cuentas/:idCuenta/cupos` | PENDIENTE | `src/app/router/router.tsx` |
+| `/cuentas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
+| `/cuentas/:idCuenta` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
+| `/cuentas/:idCuenta/cupos` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/clientes-busqueda` | CERRADO funcional local del corte (simulado), 2026-12-16 | [Informe Clientes consulta](localizacion-clientes-consulta.md): filtros/orden/página y retorno desde ficha ES→EN→ES |
 | `/clientes-busqueda/:idCliente` | DATOS GENERALES, RIESGO, DIRECCIONES, CORREOS/VERIFICACIÓN, DOCUMENTOS/ARCHIVOS, RELACIONADOS, ESTADO/REINCORPORACIÓN E HISTORIAL CERRADOS local (simulado); demás áreas pendientes | [Datos generales](localizacion-clientes-consulta.md), [Riesgo](localizacion-clientes-riesgo.md), [Direcciones](localizacion-clientes-direcciones.md) , [Correos/verificación](localizacion-clientes-correos.md) [Documentos/archivos](localizacion-clientes-archivos.md) y [Relaciones/tutores/representantes](localizacion-clientes-relaciones.md) y [Estado/reincorporación](localizacion-clientes-estado.md) y [Historial](localizacion-clientes-historial.md): cierres separados; no se declara cerrada toda la ficha |
-| `/cuentas/:idCuenta/movimientos` | PENDIENTE | `src/app/router/router.tsx` |
+| `/cuentas/:idCuenta/movimientos` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/tarjetas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/tarjetas/:idTarjeta` | PENDIENTE | `src/app/router/router.tsx` |
 | `/creditos` | PENDIENTE | `src/app/router/router.tsx` |
@@ -62,16 +62,16 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/seguridad/pestanas` | CERRADO funcional local (simulado) | [Seguridad: evidencia](localizacion-seguridad.md); rol, filtro, permisos, motivo y confirmación abiertos ES→EN→ES |
 | `/caja/tipos-movimiento` | PENDIENTE | `src/app/router/router.tsx` |
 | `/cajeros` | PENDIENTE | `src/app/router/router.tsx` |
-| `/bovedas` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
-| `/bovedas/:idBoveda` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
-| `/bovedas/solicitudes/:idSolicitud` | IMPLEMENTADO, verificación Chrome pendiente | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
+| `/bovedas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
+| `/bovedas/:idBoveda` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
+| `/bovedas/solicitudes/:idSolicitud` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
 | `/caja` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/depositos` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/retiros` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/dotaciones` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/cierres` | PENDIENTE | `src/app/router/router.tsx` |
 | `/transacciones` | PENDIENTE | `src/app/router/router.tsx` |
-| `/cuentas/abrir` | PENDIENTE | `src/app/router/router.tsx` |
+| `/cuentas/abrir` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/reportes` | PENDIENTE | `src/app/router/router.tsx` |
 | `/reportes/:codigo` | PENDIENTE | `src/app/router/router.tsx` |
 | `*` | PENDIENTE | `src/app/router/router.tsx` |
@@ -339,3 +339,7 @@ Las siete rutas administrativas de Caja quedan implementadas y verificadas con t
 ### Bóveda: implementación ES/EN y validación representativa
 
 Las tres rutas de Bóveda y sus diálogos propios están implementados y revisados estáticamente. Pasaron catálogo 11/11, 44 unitarias, build/tipos/lint y dos recorridos Chrome; [el informe](localizacion-boveda.md) especifica qué se ejecutó y qué variantes solo tienen revisión estática. No se confunde la simulación con integración u operación real. Sin publicación.
+
+## Cuentas — corte local
+
+Cinco rutas implementadas; Chrome: un escenario ES→EN→ES pasó por las cinco pantallas, filtro y borrador de cupo con validación. 87/87 pruebas focales (incluye 11 de catálogo), tipos y build con salida 0. Lint focal aprobado tras retirar un BOM interior sin cambio de JavaScript. Terra revisó código y correcciones. Otros diálogos revisados estáticamente, sin afirmar todas las variantes ejecutadas. Ver [informe de Cuentas](localizacion-cuentas.md). Sin publicación ni integración real.
