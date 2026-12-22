@@ -324,13 +324,13 @@ Ver [informe de Caja administración](localizacion-caja-admin.md).
 
 | Ruta | Estado | Evidencia |
 | --- | --- | --- |
-| `/caja/tipos-movimiento` | Implementada; verificación pendiente | Catálogo, naturaleza I/E, texto personalizado preservado. |
-| `/caja/cajas-fisicas` | Implementada; verificación pendiente | Listado, alta, filtros, acciones y estado. |
-| `/caja/cajas-fisicas/:idCajaFisica` | Implementada; verificación pendiente | Detalle, límite y cambio de estado, validación de formulario. |
-| `/caja/jornadas` | Implementada; verificación pendiente | Listado, fecha, filtros y estado. |
-| `/caja/dotaciones` | Implementada; verificación pendiente | Solicitudes, devoluciones, confirmación/rechazo, resultado reactivo. |
-| `/caja/cierres` | Implementada; verificación pendiente | Diferencia, devolución, confirmaciones, observación y resultado reactivo. |
-| `/caja/fin-de-dia` | Implementada; verificación pendiente | Resumen, estado y pendientes propios. El nombre y detalle de servicio se preservan por falta de evidencia de procedencia. |
+| `/caja/tipos-movimiento` | Implementada y verificada en recorrido simulado | Catálogo, naturaleza I/E, texto personalizado preservado. |
+| `/caja/cajas-fisicas` | Implementada y verificada en recorrido simulado | Listado, alta, filtros, acciones y estado. |
+| `/caja/cajas-fisicas/:idCajaFisica` | Implementada y verificada en recorrido simulado | Detalle, límite y cambio de estado, validación de formulario. |
+| `/caja/jornadas` | Implementada y verificada en recorrido simulado | Listado, fecha, filtros y estado. |
+| `/caja/dotaciones` | Implementada y verificada en recorrido simulado | Solicitudes, devoluciones, confirmación/rechazo, resultado reactivo. |
+| `/caja/cierres` | Implementada y verificada en recorrido simulado | Diferencia, devolución, confirmaciones, observación y resultado reactivo. |
+| `/caja/fin-de-dia` | Implementada y verificada en recorrido simulado | Resumen, estado y pendientes propios. El nombre y detalle de servicio se preservan por falta de evidencia de procedencia. |
 
 ### Caja: administración validada localmente
 

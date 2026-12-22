@@ -26,7 +26,7 @@ El selector aprobado no se duplica dentro de diálogos. La UI de las siete rutas
 
 - Integridad de catálogo (`language.test.ts`): 11/11.
 - Regresión focalizada de Caja administración: 59/59 en ocho archivos (estadoCaja, finDeDia API, integracionCaja, finDeDia, dotacion, EstadoVentanillas, jornadasAbiertas y useVentanillasAbiertas).
-- Chrome: pendiente de ejecución.
+- Chrome: tres recorridos distintos aprobados; resultados y repetición focal documentados en el cierre siguiente.
 
 ## Cierre local de la fase administrativa
 
