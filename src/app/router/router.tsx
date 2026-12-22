@@ -123,7 +123,7 @@ export const router = createBrowserRouter([
             ],
           },
           {
-            element: <RequireRoles allowed={CUENTAS_ROLES.cupos} />,
+            element: <RequireRoles allowed={CUENTAS_ROLES.rutaCupos} />,
             children: [{ path: '/cuentas/:idCuenta/cupos', element: <CuposCuentaPage /> }],
           },
           {
