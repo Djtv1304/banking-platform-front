@@ -112,6 +112,7 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   await page.locator('#cantidad-d2').fill('3')
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
   await expect(page.getByText('Este aporte activa la cuenta.')).toBeVisible()
+  await page.screenshot({ path: 'test-results/enquo/aporte.png', fullPage: true, animations: 'disabled' })
   await expect(page.getByText('Comisión')).toHaveCount(0)
   await page.getByRole('button', { name: 'Confirmar aporte' }).click()
   await expect(page.getByText(/Monto permitido: USD 20\.00/)).toBeVisible()
@@ -125,6 +126,7 @@ test('el primer aporte respeta el tope y el mínimo, y conserva lo escrito al vo
   await expect(page.getByText('Aporte registrado')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Nuevo aporte' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toBeVisible()
+  await page.screenshot({ path: 'test-results/enquo/comprobante.png', fullPage: true, animations: 'disabled' })
   // Cada revisión prevalida el aporte con su tipo, sin registroUnico ni piezas
   expect(prevalidaciones).toHaveLength(2)
   for (const prevalidacion of prevalidaciones) {

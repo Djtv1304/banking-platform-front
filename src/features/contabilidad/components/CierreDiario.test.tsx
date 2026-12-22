@@ -54,12 +54,14 @@ describe('CierreDiario', () => {
     estado.consulta = consulta(pendiente())
   })
 
-  it('no aparece sin el rol o sin la función de consulta', () => {
+  it('explica la restricción sin mostrar acciones ni datos del cierre', () => {
     estado.roles = ['AUDITOR']
-    expect(html()).toBe('')
+    expect(html()).toContain('No tienes permiso para consultar el cierre diario')
+    expect(html()).not.toContain('<button')
     estado.roles = ['SUPERVISOR']
     estado.sinFuncion = ['contabilidad.cierre.consultar']
-    expect(html()).toBe('')
+    expect(html()).toContain('No tienes permiso para consultar el cierre diario')
+    expect(html()).not.toContain('<button')
   })
 
   it('muestra el día por cerrar, las verificaciones y el botón', () => {

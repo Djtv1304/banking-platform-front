@@ -1,4 +1,5 @@
 import { CortePage } from '@/features/contabilidad/pages/CortePage'
+import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { SolicitudesClienteCredito } from '@/features/credito/SolicitudesClienteCredito'
 import { LimitesOperacionPage, ParametrosPage, ParametroDetallePage } from '@/features/parametros'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
@@ -33,7 +34,7 @@ import { BuscarClientesPage, FichaClientePage, RegistrarClientePage, RetornoBusq
 import { BuscarTarjetasPage, DetalleTarjetaPage, SolicitarTarjetaPage } from '@/features/tarjetas'
 import { BuscarCuentasPage, CuposCuentaPage, DetalleCuentaPage, MovimientosCuentaPage } from '@/features/cuenta'
 import { AbrirCuentaPage } from '@/features/cuenta'
-import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
+import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, ConAvisoApertura, CuentasProductoPage, FechaContablePage, LibroMayorPage, NuevoAsientoPage, PLANTILLAS_ROLES, PlanCuentasPage, TiposConceptosPage } from '@/features/contabilidad'
 import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
@@ -71,9 +72,10 @@ export const router = createBrowserRouter([
             { path: '/parametros/limites-operacion', element: <LimitesOperacionPage /> },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
-          { element: <RequirePermiso permiso={PERMISOS.corteAcceder} />, children: [
+          { element: <RequireRoles allowed={['ADMIN']} permisoAlternativo={PERMISOS.corteAcceder} />, children: [
             { element: <RequireMatriz />, children: [
-              { path: '/contabilidad/cortes-e201', element: <CortePage /> },
+              { path: RUTA_RECLASIFICACION, element: <CortePage /> },
+              { path: '/contabilidad/cortes-e201', element: <Navigate to={RUTA_RECLASIFICACION} replace /> },
             ] },
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
@@ -223,7 +225,8 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireProfile allowed={ROUTE_ACCESS.cuentasContables} />,
-            children: [{ element: <RequireMatriz />, children: [
+            // E4-08: el aviso de apertura va sobre todas las pantallas contables de la matriz
+            children: [{ element: <RequireMatriz />, children: [{ element: <ConAvisoApertura />, children: [
               {
                 // CON-03 y E3-05: plan de cuentas y cuentas por producto (también SUPERVISOR);
                 // las acciones se deciden dentro de cada página
@@ -261,7 +264,7 @@ export const router = createBrowserRouter([
                   },
                 ],
               },
-            ] }],
+            ] }] }],
           },
           {
             element: <RequireRoles allowed={ROLES_GESTION_USUARIOS} />,

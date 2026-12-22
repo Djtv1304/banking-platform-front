@@ -145,7 +145,7 @@ export function FinDeDiaPage() {
       <EncabezadoBandeja titulo="Fin de día" resultado={null} onActualizar={() => {}} />
       <div className="grid gap-5 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2.5">
-          <FechaInput
+          <FechaInput soloDigitos
             id="fdd-fecha"
             label="Fecha"
             value={borrador}

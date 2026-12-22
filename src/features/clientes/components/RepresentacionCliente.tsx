@@ -64,7 +64,7 @@ export function RepresentacionCliente({ id, editable, verArchivos }: { id: numbe
       </div>}
     </article>)}
     {editable && vigente && <Button ref={disparador} type="button" variant="outline" onClick={() => { cambiar.reset(); setEditar(true) }}>{t('Cambiar representación')}</Button>}
-    {editar && vigente && <DialogoFicha showLanguageMenu titulo={t('Cambiar representación')} descripcion={t('Registra la nueva regla y sus representantes; la versión anterior se conserva en el historial.')} disparador={disparador} cerrar={() => setEditar(false)} ocupado={cambiar.isPending}>
+    {editar && vigente && <DialogoFicha titulo={t('Cambiar representación')} descripcion={t('Registra la nueva regla y sus representantes; la versión anterior se conserva en el historial.')} disparador={disparador} cerrar={() => setEditar(false)} ocupado={cambiar.isPending}>
       <fieldset disabled={cambiar.isPending}>
         {puedeVincular && archivos.isError && <p role="alert">{t('No se pudieron consultar los archivos de respaldo.')}</p>}
         <ConsentimientoEmpresa cambio respaldos={puedeVincular ? respaldos : undefined} volver={() => setEditar(false)} guardar={async ({ representacion }) => {

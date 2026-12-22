@@ -23,6 +23,7 @@ const borrador = (extra: Partial<AsientoDetalle> = {}): AsientoDetalle => ({
 const estado = vi.hoisted(() => ({
   plan: {} as Record<string, unknown>,
   asiento: {} as Record<string, unknown>,
+  tipos: {} as Record<string, unknown>,
   contexto: { idAgencia: '001', alcanceGlobal: false, accesoTodasAgencias: false, agenciasPermitidas: [{ idAgencia: '001' }] } as Record<string, unknown>,
 }))
 
@@ -33,14 +34,15 @@ vi.mock('@/features/catalogos', () => ({
 }))
 vi.mock('@/features/contabilidad/hooks/usePlanCuentas', () => ({ usePlanCuentas: () => estado.plan }))
 vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({ useAsiento: () => estado.asiento }))
+vi.mock('@/features/contabilidad/hooks/useTiposConceptos', () => ({ useTiposAsiento: () => estado.tipos }))
 vi.mock('@/features/contabilidad/hooks/useAsientoManual', () => ({
   useGuardarAsiento: () => ({ isPending: false, mutateAsync: vi.fn() }),
   useEnviarAsiento: () => ({ isPending: false, mutateAsync: vi.fn() }),
 }))
 
-const html = (ruta = '/contabilidad/asientos/nuevo', state?: unknown) =>
+const html = (ruta = '/contabilidad/asientos/nuevo', state?: unknown, search = '') =>
   renderToStaticMarkup(
-    <MemoryRouter initialEntries={[{ pathname: ruta, state }]}>
+    <MemoryRouter initialEntries={[{ pathname: ruta, state, search }]}>
       <Routes>
         <Route path="/contabilidad/asientos/nuevo" element={<NuevoAsientoPage />} />
         <Route path="/contabilidad/asientos/:idAsiento/editar" element={<NuevoAsientoPage />} />
@@ -51,6 +53,11 @@ const html = (ruta = '/contabilidad/asientos/nuevo', state?: unknown) =>
 beforeEach(() => {
   estado.plan = { isPending: false, isError: false, data: [cuenta(2, '110105'), cuenta(3, '210135')] }
   estado.asiento = { isPending: false, isError: false, data: undefined }
+  estado.tipos = {
+    isPending: false,
+    isError: false,
+    data: [{ idTipoAsiento: 9, codigo: 'ASIENTO_MANUAL' }, { idTipoAsiento: 12, codigo: 'MANUAL_APERTURA' }],
+  }
   estado.contexto = { idAgencia: '001', alcanceGlobal: false, accesoTodasAgencias: false, agenciasPermitidas: [{ idAgencia: '001' }] }
 })
 
@@ -146,5 +153,35 @@ describe('NuevoAsientoPage (E4-04)', () => {
   it('mientras carga el plan muestra la espera', () => {
     estado.plan = { isPending: true, isError: false }
     expect(html()).toContain('Preparando el asiento…')
+  })
+
+  describe('tipo de asiento (E4-08)', () => {
+    /** La etiqueta del radio de ese valor, con su `checked` si lo está */
+    const radio = (texto: string, valor: string) => new RegExp(`<input[^>]*value="${valor}"[^>]*>`).exec(texto)?.[0] ?? ''
+
+    it('un asiento nuevo empieza como manual', () => {
+      const texto = html()
+      expect(radio(texto, 'MANUAL')).toContain('checked')
+      expect(radio(texto, 'APERTURA')).not.toContain('checked')
+    })
+
+    it('desde el aviso de apertura llega marcado como apertura', () => {
+      const texto = html('/contabilidad/asientos/nuevo', undefined, '?tipo=APERTURA')
+      expect(radio(texto, 'APERTURA')).toContain('checked')
+      expect(texto).toContain('Registra los saldos iniciales de la cooperativa.')
+    })
+
+    it('un borrador de apertura se sigue editando como apertura', () => {
+      estado.asiento = { isPending: false, isError: false, data: borrador({ idTipoAsiento: 12 }) }
+      expect(radio(html('/contabilidad/asientos/41/editar'), 'APERTURA')).toContain('checked')
+      estado.asiento = { isPending: false, isError: false, data: borrador() }
+      expect(radio(html('/contabilidad/asientos/41/editar'), 'MANUAL')).toContain('checked')
+    })
+
+    it('al editar, sin el catálogo de tipos no abre el formulario', () => {
+      estado.asiento = { isPending: false, isError: false, data: borrador() }
+      estado.tipos = { isPending: false, isError: true, error: new Error('caído'), data: undefined }
+      expect(html('/contabilidad/asientos/41/editar')).not.toContain('name="asiento-tipo"')
+    })
   })
 })

@@ -28,8 +28,8 @@ export function AprobacionesPage() {
   const puedeAprobarCorte = usePermisos().includes(PERMISOS.corteAprobar)
   const contextoCorte = useContextoCorte(puedeAprobarCorte)
   const verCortesAprobados = puedeAprobarCorte && contextoCorte.esMatriz
-  const [historial, setHistorial] = useState(false)
   const [parametros] = useSearchParams()
+  const [historial, setHistorial] = useState(verHistorial && parametros.get('bandeja') === 'historial')
   const [seleccionada, setBandeja] = useState<BandejaNombre>(
     soloAuditoria ? 'resueltas' : parametros.get('bandeja') === 'mias' ? 'mias' : parametros.get('bandeja') === 'aprobadas' ? 'aprobadas' : 'pendientes',
   )

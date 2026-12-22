@@ -18,6 +18,8 @@ import {
 } from '@/features/aprobaciones/lib/historial'
 import { etiquetaObjetivo, responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Aviso, Badge, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
+import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
+import { NOMBRE_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 
 const PAGE_SIZE = 20
 const SELECT = 'h-9 rounded-xl border border-border bg-field px-3 text-sm text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
@@ -36,7 +38,7 @@ function formatoFecha(fechaIso: string | null, language: 'es' | 'en') {
   return new Date(fechaIso).toLocaleString(language === 'en' ? 'en-US' : 'es-EC', { timeZone: 'America/Guayaquil' })
 }
 
-export function PestanaHistorialAprobaciones() {
+export function PestanaHistorialAprobaciones({ soloReclasificacion = false }: { soloReclasificacion?: boolean }) {
   const t = useTranslate()
   const language = useLanguage()
   const decimal = new Intl.NumberFormat(language === 'en' ? 'en-US' : 'es-EC', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -70,8 +72,13 @@ export function PestanaHistorialAprobaciones() {
     },
   })
 
-  const historial = useHistorialAprobaciones(filtros, page, PAGE_SIZE, true)
-  const indicadores = useIndicadoresAprobaciones(paramIndicadores, true)
+  const historial = useHistorialAprobaciones(
+    soloReclasificacion ? { ...filtros, operacion: CODIGO_CORTE } : filtros,
+    page,
+    PAGE_SIZE,
+    true,
+  )
+  const indicadores = useIndicadoresAprobaciones(paramIndicadores, !soloReclasificacion)
 
   const buscar = handleSubmit((form) => {
     setPage(1)
@@ -105,7 +112,7 @@ export function PestanaHistorialAprobaciones() {
 
   return (
     <div className="space-y-6">
-      <section aria-labelledby="titulo-indicadores" className="space-y-4 rounded-2xl border border-border bg-card p-5">
+      {!soloReclasificacion && <section aria-labelledby="titulo-indicadores" className="space-y-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h2 id="titulo-indicadores" className="text-lg font-semibold text-heading">{t("Indicadores mensuales")}</h2>
@@ -199,7 +206,7 @@ export function PestanaHistorialAprobaciones() {
                   <tbody>
                     {indicadores.data.porOperacion.map((op) => (
                       <tr key={op.codigoTransaccion} className="border-t border-border">
-                        <td className="p-2.5 font-medium">{op.codigoTransaccion}</td>
+                        <td className="p-2.5 font-medium">{op.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : op.codigoTransaccion}</td>
                         <td className="p-2.5">{op.total}</td>
                         <td className="p-2.5">{op.aprobadas}</td>
                         <td className="p-2.5">{op.rechazadas}</td>
@@ -215,7 +222,7 @@ export function PestanaHistorialAprobaciones() {
             )}
           </div>
         )}
-      </section>
+      </section>}
 
       <section aria-labelledby="titulo-historial" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -243,11 +250,11 @@ export function PestanaHistorialAprobaciones() {
               ))}
             </select>
           </div>
-          <div className="flex flex-col gap-1.5">
+          {!soloReclasificacion && <div className="flex flex-col gap-1.5">
             <Label htmlFor="hist-operacion">{t("Operación")}</Label>
             <Input id="hist-operacion" autoComplete="off" aria-invalid={!!errors.operacion} {...register('operacion')} />
             {errors.operacion && <p role="alert" className="text-xs text-destructive">{localize(errors.operacion.message ?? '')}</p>}
-          </div>
+          </div>}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="hist-agencia">{t("Agencia")}</Label>
             <Input id="hist-agencia" autoComplete="off" aria-invalid={!!errors.agencia} {...register('agencia')} />
@@ -322,13 +329,14 @@ export function PestanaHistorialAprobaciones() {
                         <Link
                           className="rounded font-medium text-link underline focus-visible:outline-2"
                           to={`/aprobaciones/${item.idSolicitud}`}
+                          state={{ desdeHistorial: soloReclasificacion ? 'reclasificacion' : 'aprobaciones' }}
                         >
                           #{item.idSolicitud}
                         </Link>
                       </td>
-                      <td className="p-3">{item.codigoTransaccion}</td>
+                      <td className="p-3">{item.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : item.codigoTransaccion}</td>
                       <td className="p-3">
-                        {etiquetaObjetivo(item.tipoObjetivo, t)}: {item.idObjetivo}
+                        {item.codigoTransaccion === CODIGO_CORTE ? item.idObjetivo : `${etiquetaObjetivo(item.tipoObjetivo, t)}: ${item.idObjetivo}`}
                       </td>
                       <td className="p-3">{item.idAgencia ?? t('Institucional')}</td>
                       <td className="p-3">{responsable(item.solicitante)}</td>

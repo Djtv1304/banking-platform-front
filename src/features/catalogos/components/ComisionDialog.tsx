@@ -21,7 +21,7 @@ export function ComisionDialog({ id, puedeEditar, onCerrar }: { id: number; pued
   const comision = lista.data?.find(c => c.idComision === id)
 
   return <Dialog open onOpenChange={abierto => { if (!abierto) onCerrar() }}>
-    <DialogContent showLanguageMenu className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
+    <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-2xl">
       <DialogHeader>
         <DialogTitle>{comision?.codigoComision ?? t('Comisión')}</DialogTitle>
         <DialogDescription>{comision?.descripcion ?? t('Consulta de comisiones y recargos')}</DialogDescription>
@@ -70,7 +70,7 @@ function DetalleComision({ comision, puedeEditar }: { comision: Comision; puedeE
     setSinCambios(false)
     const datos = new FormData(e.currentTarget)
     if (tipo === 'tarifa') {
-      cambio.mutate({ valor: String(datos.get('valor')), vigenciaDesde: String(datos.get('vigenciaDesde')) })
+      cambio.mutate({ valor: String(datos.get('valor')).replace(',', '.'), vigenciaDesde: String(datos.get('vigenciaDesde')) })
       return
     }
     const cuenta = datos.get('cuenta')
@@ -110,7 +110,7 @@ function DetalleComision({ comision, puedeEditar }: { comision: Comision; puedeE
       </form>
       <form className="space-y-3" onSubmit={e => guardar(e, 'tarifa')}>
         <h2 className="text-lg font-semibold">{t('Solicitar cambio de tarifa')}</h2>
-        <label className="block">{t('Nuevo valor')}<Input name="valor" required inputMode="decimal" pattern="[0-9]{1,8}(\.[0-9]{1,4})?" /></label>
+        <label className="block">{t('Nuevo valor')}<Input name="valor" required inputMode="decimal" formatoNumerico={comision.tipoCalculo === 'Porcentaje' ? 'tarifaPorcentual' : 'tarifa'} pattern="[0-9]{1,8}([.,][0-9]{1,4})?" /></label>
         <label className="block">{t('Inicio de vigencia')}<Input name="vigenciaDesde" required type="date" /></label>
         <Button type="submit" disabled={cambio.isPending}>{t('Enviar a aprobación')}</Button>
       </form>

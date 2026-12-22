@@ -13,8 +13,12 @@ function errorVigencia(desde: string, hasta: string | null, hoy: string) {
   return null
 }
 
-export function errorAsociacion(entrada: Asociacion, comision: Pick<Comision, 'vigenciaDesde' | 'vigenciaHasta'>, hoy: string) {
+export function errorAsociacion(entrada: Asociacion, comision: Pick<Comision, 'vigenciaDesde' | 'vigenciaHasta'>, hoy: string, codigoCanal: string) {
   if (!entrada.codigoTipoTransaccion) return 'Elige el tipo de transacción.'
+  // E1-12 conserva la tarifa WEB en el catálogo sin asociarla a transferencias internas.
+  if (codigoCanal === 'WEB' && entrada.codigoTipoTransaccion === 'Transferencia_Enviada') {
+    return 'Las transferencias internas por WEB no tienen comisión. Elige otro tipo de transacción.'
+  }
   const vigencia = errorVigencia(entrada.vigenciaDesde, entrada.vigenciaHasta, hoy)
   if (vigencia) return vigencia
   const fuera = entrada.vigenciaDesde < comision.vigenciaDesde

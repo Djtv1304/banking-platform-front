@@ -1,83 +1,197 @@
-import { useState } from 'react'
-import { useFieldArray, useForm } from 'react-hook-form'
-import { Plus, Trash2 } from 'lucide-react'
-import { auxiliares, diferencias, manifiestoSchema, type Manifiesto } from '@/features/contabilidad/api/corte.contract'
-import { Aviso, Button, Input } from '@/shared/ui'
+import { useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 
-const campos = [
-  ['Libro210135', 'Mayor 210135'], ['LibroPN', 'Libro PN'], ['OperativoPN', 'Operativo PN'],
-  ['LibroPJ', 'Libro PJ'], ['OperativoPJ', 'Operativo PJ'],
-] as const
-const estilo = 'grid content-start gap-1 text-sm font-medium'
-const tarjeta = 'grid gap-4 rounded-2xl border border-border bg-card p-5'
+import { consultarContextoCorte, errorCorte } from '@/features/contabilidad/api/corte.api'
+import { auxiliares, preparacionCorteSchema, type ContextoCorte, type PreparacionCorte } from '@/features/contabilidad/api/corte.contract'
+import { formatearFechaLarga } from '@/features/contabilidad/lib/fecha-contable'
+import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
+import { Aviso, Button, Cargando, ErrorApi, Input, MontoInput } from '@/shared/ui'
 
-export function PrepararCorte({ revisar, visible }: { revisar: (datos: Manifiesto) => void; visible: boolean }) {
-  const [avisos, setAvisos] = useState<string[]>([])
-  const { register, control, handleSubmit } = useForm<Manifiesto>({
-    defaultValues: { Controles: auxiliares.map(CodigoAuxiliar => ({ CodigoAuxiliar })), ConciliacionAhorro: { EsEnsayo: false } },
+const nombres = {
+  '11010505': 'Bóvedas', '11010510': 'Ventanillas', '11010515': 'Cajeros automáticos',
+  '21013505': 'Ahorro de personas naturales', '21013510': 'Ahorro de personas jurídicas',
+}
+const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
+const usd = (valor?: string | number | null) => valor == null ? '—' : dinero.format(Number(valor))
+const campo = 'grid min-w-0 gap-1 text-sm font-medium'
+const tarjeta = 'grid min-w-0 gap-4 rounded-2xl border border-border bg-card p-5'
+const claveCustodio = (c: Pick<ContextoCorte['custodios'][number], 'codigoAuxiliar' | 'idCustodio'>) => JSON.stringify([c.codigoAuxiliar, c.idCustodio])
+
+export function ContextoReclasificacion({ alcance, revisar, visible = true, borrador }: {
+  alcance: string
+  revisar?: (datos: PreparacionCorte) => void
+  visible?: boolean
+  borrador?: PreparacionCorte
+}) {
+  const contexto = useQuery({
+    queryKey: ['corte-e201', alcance],
+    queryFn: ({ signal }) => consultarContextoCorte(signal),
+    refetchOnWindowFocus: false,
+    retry: false,
   })
-  const { fields, append, remove } = useFieldArray({ control, name: 'Controles' })
+  if (contexto.isPending) return <Cargando texto="Consultando los saldos del corte…" />
+  if (contexto.isError) return <ErrorApi error={contexto.error} mensaje={errorCorte(contexto.error, false)}
+    reintentar={() => void contexto.refetch()} />
+  return <Controles contexto={contexto.data} revisar={revisar} visible={visible} borrador={borrador} />
+}
 
-  function validar(datos: Manifiesto) {
-    const resultado = manifiestoSchema.safeParse(datos)
+function Controles({ contexto, revisar, visible, borrador }: {
+  contexto: ContextoCorte
+  revisar?: (datos: PreparacionCorte) => void
+  visible: boolean
+  borrador?: PreparacionCorte
+}) {
+  const [error, setError] = useState('')
+  const [montos, setMontos] = useState<Record<string, string>>({})
+  const bloqueos = [
+    contexto.lineasSinMapeo > 0 && 'Hay líneas de ahorro sin mapeo.',
+    Number(contexto.diferenciaAhorro) !== 0 && 'El saldo operativo de ahorro difiere del mayor.',
+    contexto.auxiliares.some(a => a.codigoAuxiliar.startsWith('21') && a.diferencia != null && Number(a.diferencia) !== 0)
+      && 'Hay saldos de ahorro mapeados que difieren del operativo.',
+  ].filter(Boolean)
+
+  function validar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    if (!revisar || bloqueos.length) return
+    const datos = new FormData(evento.currentTarget)
+    const controlesFisicos = contexto.custodios.map((c, i) => {
+      const monto = centavosDeTexto(montos[claveCustodio(c)] ?? '')
+      return {
+        codigoAuxiliar: c.codigoAuxiliar, idCustodio: c.idCustodio,
+        monto: monto === null ? null : dolaresDeCentavos(monto),
+        fuente: String(datos.get('fuente-' + i) ?? '').trim(),
+        evidencia: String(datos.get('evidencia-' + i) ?? '').trim(),
+      }
+    })
+    const resultado = preparacionCorteSchema.safeParse({
+      controlesFisicos, evidenciaConciliacion: String(datos.get('conciliacion') ?? '').trim(),
+    })
     if (!resultado.success) {
-      setAvisos(resultado.error.issues.map(i => 'Revisa el campo ' + i.path.join(' · ') + '.'))
+      setError('Completa las fuentes y evidencias e ingresa montos válidos con hasta dos decimales.')
       return
     }
-    const errores = diferencias(resultado.data)
-    setAvisos(errores)
-    if (!errores.length) revisar(resultado.data)
+    setError('')
+    revisar(resultado.data)
   }
 
-  return <form hidden={!visible} onSubmit={handleSubmit(validar)}>
-    <div className="grid gap-5">
+  return <div hidden={!visible && !borrador} className="grid min-w-0 gap-5">
+    {bloqueos.length > 0 && <Aviso tono="error">
+      <p className="font-semibold">Bloqueos del corte</p>
+      <ul className="list-disc pl-5">{bloqueos.map(b => <li key={String(b)}>{b}</li>)}</ul>
+    </Aviso>}
+    <section aria-labelledby="saldos-corte" className={tarjeta}>
+      <div>
+        <h2 id="saldos-corte" className="text-lg font-semibold">Saldos del sistema</h2>
+        <p className="text-sm text-muted-foreground">Matriz · {formatearFechaLarga(contexto.fechaContable)}</p>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <section className="space-y-2 rounded-xl border border-border p-3">
+          <h3 className="font-semibold">Efectivo</h3>
+          <dl className="grid grid-cols-2 gap-3 text-sm">
+            <ResumenSaldo etiqueta="Mayor de efectivo" valor={usd(contexto.libro110105)} />
+            <ResumenSaldo etiqueta="Diferencia de efectivo" valor={usd(contexto.diferenciaEfectivo)}
+              diferencia={Number(contexto.diferenciaEfectivo) !== 0} />
+          </dl>
+        </section>
+        <section className="space-y-2 rounded-xl border border-border p-3">
+          <h3 className="font-semibold">Ahorro</h3>
+          <dl className="grid grid-cols-2 gap-3 text-sm lg:grid-cols-3">
+            <ResumenSaldo etiqueta="Mayor de ahorro" valor={usd(contexto.libro210135)} />
+            <ResumenSaldo etiqueta="Diferencia de ahorro" valor={usd(contexto.diferenciaAhorro)}
+              diferencia={Number(contexto.diferenciaAhorro) !== 0} />
+            <ResumenSaldo etiqueta="Líneas sin mapeo" valor={contexto.lineasSinMapeo}
+              diferencia={contexto.lineasSinMapeo > 0} />
+          </dl>
+        </section>
+      </div>
+      <div className="overflow-x-auto rounded-xl border border-border">
+        <table className="w-full text-left text-sm">
+          <caption className="sr-only">Saldos y diferencias por auxiliar</caption>
+          <thead className="bg-muted/50"><tr>{['Auxiliar', 'Saldo contable', 'Saldo operativo', 'Saldo mapeado', 'Diferencia'].map(t =>
+            <th key={t} scope="col" className="px-3 py-2.5 text-right first:text-left">{t}</th>)}</tr></thead>
+          <tbody>{auxiliares.map(codigo => {
+            const saldo = contexto.auxiliares.find(a => a.codigoAuxiliar === codigo)
+            return <tr className="border-t border-border" key={codigo}>
+              <th scope="row" className="px-3 py-2.5">
+                {nombres[codigo]}
+                <span className="block font-normal text-muted-foreground">{codigo}</span>
+              </th>
+              {[saldo?.saldoContable, saldo?.saldoOperativo, saldo?.saldoOrigenMapeado, saldo?.diferencia].map((monto, i) =>
+                <td key={i} className={i === 3 && monto != null && Number(monto) !== 0
+                  ? 'whitespace-nowrap px-3 py-2.5 text-right font-semibold text-destructive tabular-nums'
+                  : 'whitespace-nowrap px-3 py-2.5 text-right tabular-nums'}>{usd(monto)}</td>)}
+            </tr>
+          })}</tbody>
+        </table>
+      </div>
+    </section>
+    {!revisar && <section aria-labelledby="custodios-corte" className={tarjeta}>
+      <h2 id="custodios-corte" className="text-lg font-semibold">Custodios</h2>
+      {contexto.custodios.length === 0 ? <p>El sistema no informó custodios que requieran control físico.</p>
+        : <div className="overflow-x-auto rounded-xl border border-border">
+          <table className="w-full text-left text-sm">
+            <caption className="sr-only">Saldos operativos por custodio</caption>
+            <thead className="bg-muted/50"><tr>{['Custodio', 'Auxiliar', 'Agencia', 'Saldo operativo'].map(t =>
+              <th key={t} scope="col" className="px-3 py-2.5 last:text-right">{t}</th>)}</tr></thead>
+            <tbody>{contexto.custodios.map(c => <tr key={claveCustodio(c)} className="border-t border-border">
+              <th scope="row" className="px-3 py-2.5">{c.nombre}</th>
+              <td className="px-3 py-2.5">{nombres[c.codigoAuxiliar]}
+                <span className="block text-muted-foreground">{c.codigoAuxiliar}</span>
+              </td>
+              <td className="px-3 py-2.5">{c.idAgencia ?? '—'}</td>
+              <td className="whitespace-nowrap px-3 py-2.5 text-right tabular-nums">{usd(c.saldoOperativo)}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+    </section>}
+    {revisar && <form hidden={!visible} onSubmit={validar}>
       <section className={tarjeta}>
-        <h2 className="text-lg font-semibold">Manifiesto institucional</h2>
-        <p className="text-sm text-muted-foreground">Ingresa los datos del corte de efectivo y ahorro. La institución asignará el ID del plan al prepararlo.</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className={estilo}>ID del corte (UUID)<Input required maxLength={36} placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" {...register('IdCorte')} /></label>
-          <label className={estilo}>Fecha y hora de corte<Input type="datetime-local" step="1" required {...register('FechaCorte')} /></label>
-          <label className={estilo}>Número de asiento<Input required maxLength={20} {...register('NumeroAsiento')} /></label>
-          <label className={estilo}>ID de fecha contable<Input type="number" min="1" required {...register('IdFechaContable', { valueAsNumber: true })} /></label>
-          <label className={estilo}>ID de agencia<Input required minLength={3} maxLength={3} placeholder="001" {...register('IdAgencia')} /></label>
-        </div>
-      </section>
-
-      <section className={tarjeta}>
-        <h2 className="text-lg font-semibold">Controles por custodio</h2>
-        <p className="text-sm text-muted-foreground">Documenta los cinco auxiliares, incluso con saldo cero. Agrega una fila por cada custodio adicional.</p>
-        {fields.map((field, i) => <fieldset key={field.id} className="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-2 xl:grid-cols-[8rem_1fr_9rem_1fr_1.4fr_2.5rem]">
-          <legend className="sr-only">Control {i + 1}</legend>
-          <label className={estilo}>Auxiliar
-            <select className="h-9 rounded-md border border-input bg-card px-2" {...register(`Controles.${i}.CodigoAuxiliar`)}>
-              {auxiliares.map(c => <option key={c}>{c}</option>)}
-            </select>
-          </label>
-          <label className={estilo}>ID del custodio<Input required maxLength={60} {...register(`Controles.${i}.IdCustodio`)} /></label>
-          <label className={estilo}>Monto (USD)<Input type="number" required step="0.01" min="0" {...register(`Controles.${i}.Monto`, { valueAsNumber: true })} /></label>
-          <label className={estilo}>Fuente<Input required maxLength={250} {...register(`Controles.${i}.Fuente`)} /></label>
-          <label className={estilo}>Evidencia<Input required maxLength={500} {...register(`Controles.${i}.Evidencia`)} /></label>
-          {i >= auxiliares.length && <Button type="button" className="self-end" variant="outline" aria-label={'Quitar control ' + (i + 1)} onClick={() => remove(i)}><Trash2 /></Button>}
+        <h2 className="text-lg font-semibold">Controles físicos y evidencias</h2>
+        {contexto.custodios.length > 1 && <label className={campo}>Ir al control de un custodio
+          <select className="rounded-md border border-input bg-card p-2" defaultValue=""
+            onChange={event => {
+              const destino = event.target.form?.elements.namedItem(event.target.value)
+              if (destino instanceof HTMLInputElement) destino.focus()
+              event.target.value = ''
+            }}>
+            <option value="">Selecciona un custodio</option>
+            {contexto.custodios.map((c, i) => <option key={claveCustodio(c)} value={'monto-' + i}>
+              {c.nombre} · {nombres[c.codigoAuxiliar]}{c.idAgencia && ' · Agencia ' + c.idAgencia}
+            </option>)}
+          </select>
+        </label>}
+        {contexto.custodios.length === 0 && <p>El sistema no informó custodios que requieran control físico.</p>}
+        {contexto.custodios.map((c, i) => <fieldset key={claveCustodio(c)} className="grid min-w-0 gap-3 border-t border-border pt-3 sm:grid-cols-3">
+          <legend className="font-medium">{c.nombre} · {nombres[c.codigoAuxiliar]}{c.idAgencia && ' · Agencia ' + c.idAgencia}</legend>
+          <p className="text-sm text-muted-foreground sm:col-span-3">Saldo operativo {usd(c.saldoOperativo)}</p>
+          <label className={campo}>Monto contado (USD)<MontoInput validacionEstricta name={'monto-' + i} required
+            value={montos[claveCustodio(c)] ?? ''}
+            onChange={valor => setMontos(actual => ({ ...actual, [claveCustodio(c)]: valor }))} /></label>
+          <label className={campo}>Fuente<Input name={'fuente-' + i} required maxLength={250} /></label>
+          <label className={campo}>Evidencia<Input name={'evidencia-' + i} required maxLength={500} /></label>
         </fieldset>)}
-        <Button type="button" variant="outline" className="w-fit" disabled={fields.length >= 1000}
-          onClick={() => append({ CodigoAuxiliar: auxiliares[0], IdCustodio: '', Monto: Number.NaN, Fuente: '', Evidencia: '' })}>
-          <Plus /> Agregar control
-        </Button>
+        <label className={campo}>Evidencia de conciliación<Input name="conciliacion" required maxLength={500} /></label>
+        {error && <Aviso tono="error">{error}</Aviso>}
+        <Button className="justify-self-end" disabled={bloqueos.length > 0}>Revisar controles</Button>
       </section>
+    </form>}
+    {borrador && <section className={tarjeta}>
+      <h2 className="text-lg font-semibold">Controles físicos ingresados</h2>
+      {borrador.controlesFisicos.map((c, i) => <p key={i} className="break-words">
+        {contexto.custodios.find(f => claveCustodio(f) === claveCustodio(c))?.nombre} · {usd(c.monto)} · {c.fuente} · {c.evidencia}
+      </p>)}
+      <p><strong>Evidencia de conciliación</strong> {borrador.evidenciaConciliacion}</p>
+    </section>}
+  </div>
+}
 
-      <section className={tarjeta}>
-        <h2 className="text-lg font-semibold">Conciliación de ahorro</h2>
-        <p className="text-sm text-muted-foreground">Compara el mayor con los saldos operativos de personas naturales (PN) y jurídicas (PJ). Usa importes en USD y evidencia institucional definitiva.</p>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {campos.map(([campo, nombre]) => <label key={campo} className={estilo}>{nombre}
-            <Input required type="number" min="0" step="0.01" {...register(`ConciliacionAhorro.${campo}`, { valueAsNumber: true })} />
-          </label>)}
-          <label className={estilo}>Líneas sin mapeo<Input required type="number" min="0" {...register('ConciliacionAhorro.LineasSinMapeo', { valueAsNumber: true })} /></label>
-        </div>
-        <label className={estilo}>Evidencia de conciliación<Input required maxLength={500} {...register('ConciliacionAhorro.Evidencia')} /></label>
-      </section>
-      {avisos.length > 0 && <Aviso tono="error"><ul>{avisos.map((aviso, i) => <li key={i}>{aviso}</li>)}</ul></Aviso>}
-      <Button className="justify-self-end" type="submit">Revisar manifiesto</Button>
-    </div>
-  </form>
+function ResumenSaldo({ etiqueta, valor, diferencia = false }: {
+  etiqueta: string
+  valor: string | number
+  diferencia?: boolean
+}) {
+  return <div>
+    <dt className="text-muted-foreground">{etiqueta}</dt>
+    <dd className={diferencia ? 'font-semibold text-destructive tabular-nums' : 'font-semibold tabular-nums'}>{valor}</dd>
+  </div>
 }

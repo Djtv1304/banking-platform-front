@@ -19,7 +19,7 @@ export function BovedasAgenciaDialog({ agencia, puedeEditar, onCerrar, onRestaur
   const t = useTranslate()
   return (
     <Dialog open={agencia !== null} onOpenChange={abierto => { if (!abierto) onCerrar() }}>
-      <DialogContent showLanguageMenu className="max-h-[90vh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={event => { event.preventDefault(); onRestaurarFoco() }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg" onCloseAutoFocus={event => { event.preventDefault(); onRestaurarFoco() }}>
         <DialogHeader>
           <DialogTitle>{t('Bóvedas de {codigo}', { codigo: agencia?.codigo ?? '' })}</DialogTitle>
           <DialogDescription>{t('Para activar la agencia, la Pulmón debe estar activa y vinculada a una Mayor activa de la misma agencia.')}</DialogDescription>

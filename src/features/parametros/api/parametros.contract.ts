@@ -18,6 +18,15 @@ export const listaSchema = z.object({ items: z.array(parametroSchema), total: z.
 export const pendienteSchema = aceptadaSchema
 export const registradoSchema = z.object({ idParametroValor: z.number().int().positive(), estado: z.literal('Registrado') })
 export const entradaSchema = z.object({ valor: z.string().max(500), vigenciaDesde: z.iso.date(), idAgencia: z.string().regex(/^\d{3}$/).nullable() }).strict()
+export const temaInstitucionalSchema = z.object({
+  colorTema: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  origen: z.enum(['PARAMETRO', 'DEFECTO']),
+})
+export const entradaColorTemaSchema = z.object({
+  valor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  vigenciaDesde: z.string().regex(/^\d{8}$/),
+}).strict()
 export type Parametro = z.infer<typeof parametroSchema>
 export type ValorParametro = z.infer<typeof valorSchema>
 export type EntradaValor = z.infer<typeof entradaSchema>
+export type TemaInstitucional = z.infer<typeof temaInstitucionalSchema>

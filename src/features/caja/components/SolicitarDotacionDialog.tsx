@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useRef } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -170,7 +171,7 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
                 <CuadriculaDenominaciones
                   denominaciones={catalogo.data}
                   cantidades={cantidades}
-                  registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
+                  registrar={id => ({ ...register(`cantidades.${claveDenominacion(id)}`), formatoNumerico: 'entero' as const })}
                   errores={erroresPorDenominacion(errors.cantidades)}
                   disponibles={disponibles}
                   deshabilitado={pendiente}
@@ -195,7 +196,7 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
 
           {envio.isError && (
             <div className="mt-6">
-              <Aviso tono="error">{mensajeErrorCaja(envio.error, 'solicitar dotaciones', SIN_CONFIRMAR_SOLICITUD)}</Aviso>
+              <ErrorApi error={envio.error} mensaje={mensajeErrorCaja(envio.error, 'solicitar dotaciones', SIN_CONFIRMAR_SOLICITUD)} />
             </div>
           )}
         </div>

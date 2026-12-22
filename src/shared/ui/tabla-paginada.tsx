@@ -110,7 +110,7 @@ export function TablaPaginada<T>({
   return (
     <div className="flex flex-col gap-4">
       {(filtros || exportar) && (
-        <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border p-4">
           {filtros && <div className="min-w-0 flex-1">{filtros}</div>}
           {exportar && (
             <div className="flex flex-col items-end gap-1">
@@ -135,8 +135,8 @@ export function TablaPaginada<T>({
       )}
 
       {sustituto ?? (
-        <div className="overflow-x-auto" aria-busy={estado?.cargando ? true : undefined}>
-          <table aria-label={etiqueta} className={cn('w-full text-left text-sm', anchoMinimo)}>
+        <div className="overflow-x-auto rounded-xl border" aria-busy={estado?.cargando ? true : undefined}>
+          <table aria-label={etiqueta} className={cn('w-full text-left text-sm tabular-nums', anchoMinimo)}>
             <thead className="border-b border-border text-muted-foreground">
               <tr>
                 {columnas.map(({ id, titulo, ordenable, derecha }) => {

@@ -7,7 +7,7 @@ import { Aviso, Button } from '@/shared/ui'
 import { descargarFormularioApertura } from '@/features/cuenta/api/apertura.api'
 import type { CuentaAbierta as Cuenta } from '@/features/cuenta/api/apertura.contract'
 import { EstadoCuentaBadge } from '@/features/cuenta/components/EstadoCuentaBadge'
-import { etiquetaTipoCuenta, formatearMonto } from '@/features/cuenta/lib/formato'
+import { esDeCertificados, etiquetaTipoCuenta, formatearMonto } from '@/features/cuenta/lib/formato'
 
 interface CuentaAbiertaProps {
   cuenta: Cuenta
@@ -17,6 +17,7 @@ interface CuentaAbiertaProps {
 
 /** Resultado de CTA-01: los datos tal como los devolvió el servidor */
 export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaProps) {
+  const certificado = esDeCertificados(cuenta)
   const titulo = useRef<HTMLHeadingElement>(null)
   const formulario = useMutation({ mutationFn: () => descargarFormularioApertura(cuenta.idCuenta) })
   // El formulario desaparece: el foco pasa al resultado para que el lector de pantalla lo anuncie
@@ -41,10 +42,10 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
       </span>
       <div className="flex flex-col items-center gap-2">
         <h2 ref={titulo} tabIndex={-1} className="text-2xl font-bold text-heading outline-none">
-          Cuenta abierta
+          {certificado ? 'Certificado de aportación abierto' : 'Cuenta abierta'}
         </h2>
         <p className="flex flex-wrap items-center justify-center gap-2 text-muted-foreground">
-          Estado: <EstadoCuentaBadge estado={cuenta.estado} />
+          Estado: <EstadoCuentaBadge estado={cuenta.estado} certificado={certificado} />
         </p>
       </div>
 
@@ -57,14 +58,14 @@ export function CuentaAbierta({ cuenta, nombreCliente, onNueva }: CuentaAbiertaP
         ))}
       </dl>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <Button variant="outline" disabled={formulario.isPending} onClick={() => formulario.mutate()}>
+      <div className="flex flex-col flex-wrap gap-3 sm:flex-row sm:items-stretch">
+        <Button variant="outline" disabled={formulario.isPending} className="h-[52px] rounded-xl px-6 text-base" onClick={() => formulario.mutate()}>
           <Download />
           {formulario.isPending ? 'Descargando…' : 'Descargar formulario'}
         </Button>
         <Button asChild variant="outline" className="h-[52px] rounded-xl px-6 text-base">
           <Link to={`/cuentas/${cuenta.idCuenta}`}>
-            Ver la cuenta
+            {certificado ? 'Ver el certificado' : 'Ver la cuenta'}
             <ArrowRight />
           </Link>
         </Button>

@@ -199,7 +199,8 @@ for (const [nombre, escenario] of [
     await page.goto('/caja/dotaciones')
     await expect(page.getByRole('heading', { name: /CAJA001 · \$\s?5[.,]000/ })).toBeVisible()
     await expect(page.getByText('Sale de BOV-CENTRO')).toBeVisible()
-    await expect(tarjetas(page)).toHaveCount(1)
+    await expect(page.getByText('Entra a BOV-CENTRO')).toBeVisible()
+    await expect(tarjetas(page)).toHaveCount(2)
     await sinErrorDeCarga(page)
     expect(registro.listados).toEqual(['001'])
     expect(registro.bovedas.every((id) => id === '001')).toBe(true)
@@ -225,7 +226,8 @@ test('confirma y rechaza dotaciones de la agencia operativa', async ({ page }) =
   await page.getByRole('button', { name: 'Confirmar entrega' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Confirmar entrega' }).click()
   await expect(page.getByText(/Entrega confirmada: \$\s?5[.,]000[.,]00 a CAJA001/)).toBeVisible()
-  await expect(page.getByText('No hay dotaciones por confirmar.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Confirmar entrega' })).toHaveCount(0)
+  await expect(page.getByText('Entra a BOV-CENTRO')).toBeVisible()
   expect(registro.escrituras.map((e) => e.ruta)).toEqual(['/caja/solicitudes-dotacion/31/confirmacion'])
 
   await page.unroute('**/api/v1/**')
@@ -261,17 +263,16 @@ test('autoriza la diferencia y confirma la devolución de la agencia operativa',
 test('al cambiar de agencia operativa las bandejas muestran solo la nueva agencia', async ({ page }) => {
   const registro = await preparar(page, MULTIAGENCIA)
   await page.goto('/caja/dotaciones')
-  await expect(page.getByRole('heading', { name: /CAJA001/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /CAJA001/ })).toHaveCount(2)
 
   const selector = page.getByLabel('Seleccionar agencia operativa')
   await selector.selectOption('002')
-  await selector.locator('..').getByRole('button', { name: 'Cambiar', exact: true }).click()
-  await expect(page).toHaveURL('/')
   registro.listados.length = 0
   registro.porJornada.length = 0
   registro.bovedas.length = 0
 
-  await page.goto('/caja/dotaciones')
+  await selector.locator('..').getByRole('button', { name: 'Cambiar', exact: true }).click()
+  await expect(page).toHaveURL('/caja/dotaciones')
   await expect(page.getByRole('heading', { name: /NORTE-01 · \$\s?3[.,]000/ })).toBeVisible()
   await expect(page.getByText('Sale de BOV-NORTE')).toBeVisible()
   await expect(page.getByRole('heading', { name: /CAJA001/ })).toHaveCount(0)
@@ -305,7 +306,7 @@ test('con jornadas abiertas sin pendientes las bandejas lo dicen', async ({ page
     return route.fulfill({ json: [] })
   })
   await page.goto('/caja/dotaciones')
-  await expect(page.getByText('No hay dotaciones por confirmar.')).toBeVisible()
+  await expect(page.getByText('No hay dotaciones ni devoluciones por confirmar.')).toBeVisible()
   await page.goto('/caja/cierres')
   await expect(page.getByText('No hay cierres por confirmar.')).toBeVisible()
   await sinErrorDeCarga(page)
@@ -315,7 +316,7 @@ test('un 404 legítimo dentro de la agencia operativa se sigue mostrando', async
   await preparar(page, { ...ADMIN_SUPERVISOR_CONTADOR, jornada57Inexistente: true })
   await page.goto('/caja/dotaciones')
   await expect(page.getByText(/No pudimos cargar las solicitudes de una ventanilla\. No encontramos la jornada/)).toBeVisible()
-  await expect(page.getByRole('heading', { name: /CAJA001/ })).toBeVisible()
+  await expect(page.getByRole('heading', { name: /CAJA001/ })).toHaveCount(2)
 
   await page.goto('/caja/cierres')
   await expect(page.getByText(/No pudimos cargar el cierre de una ventanilla/)).toBeVisible()

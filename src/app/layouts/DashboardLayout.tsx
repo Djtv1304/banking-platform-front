@@ -106,7 +106,7 @@ function DashboardLayoutInner() {
         <div className={cn('flex h-14 items-center gap-2 px-3', collapsed ? 'justify-center' : 'justify-between')}>
           {!collapsed && (
             <span className="flex min-w-0 items-center gap-2.5 pl-1">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-amber text-sm font-bold text-brand-ink">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-sm font-bold text-primary-foreground">
                 <Building2 className="size-4" aria-hidden="true" />
               </span>
               <span className="truncate text-[17px] font-bold tracking-tight text-heading" title={nombre}>
@@ -183,7 +183,7 @@ function DashboardLayoutInner() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="print:hidden flex h-14 shrink-0 items-center gap-3 border-b border-border bg-card px-4 sm:px-6">
+        <header className="print:hidden flex h-14 shrink-0 items-center gap-0 border-b border-border bg-card px-2 sm:gap-3 sm:px-6">
           {currentPage && (
             <p className="flex min-w-0 items-center gap-2 text-sm">
               {currentPage.sectionTitle && (
@@ -196,8 +196,7 @@ function DashboardLayoutInner() {
             </p>
           )}
 
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageMenu />
+          <div className="ml-auto flex items-center sm:gap-1 max-sm:[&_button]:ml-0 max-sm:[&_button]:size-8">
             <EstadoActualizacionAccesos />
             <Button
               variant="ghost"
@@ -210,6 +209,7 @@ function DashboardLayoutInner() {
             </Button>
             <NotificacionesAprobaciones />
             <HeaderUser />
+            <div className="md:ml-3"><LanguageMenu compacto /></div>
             <UserMenu />
           </div>
         </header>
@@ -287,7 +287,7 @@ function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t('Menú de usuario')}
-        className="ml-2 flex size-9 items-center justify-center rounded-full bg-brand-amber text-sm font-semibold text-brand-ink outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="ml-2 flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {displayName.slice(0, 1).toUpperCase() || '?'}
       </DropdownMenuTrigger>

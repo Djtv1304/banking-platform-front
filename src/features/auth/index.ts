@@ -20,7 +20,8 @@ export { formatRol, formatRoles } from '@/features/auth/lib/roles';
 export { SelectorAgencia } from '@/features/auth/components/SelectorAgencia';
 export { agenciaAsignadaSchema } from '@/features/auth/api/auth.contract';
 
-export { obtenerContextoAgencias } from '@/features/auth/api/auth.api';
+export { obtenerContextoAgencias, obtenerAtajos, guardarAtajos } from '@/features/auth/api/auth.api';
+export { MAX_ATAJOS } from '@/features/auth/api/auth.contract';
 export { permiteSeccion } from '@/features/auth/lib/accesos-secciones';
 export { ActualizarAccesosButton } from '@/features/auth/components/ActualizarAccesosButton';
 export { publicar as publicarEventoSesion } from '@/features/auth/lib/canal-sesion';

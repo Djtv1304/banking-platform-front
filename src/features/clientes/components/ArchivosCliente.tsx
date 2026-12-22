@@ -221,7 +221,7 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
       ))}
       {vista && puedeVer && (
         <Dialog open onOpenChange={(abierto) => { if (!abierto) setVista(undefined) }}>
-          <DialogContent showLanguageMenu>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t('Vista del archivo')}</DialogTitle>
               <DialogDescription className="break-all">{vista.archivo.nombreOriginal}</DialogDescription>

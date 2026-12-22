@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { LoaderCircle, RefreshCw, X } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -29,7 +30,7 @@ export function DevolucionPendiente({ idJornada, idCuadre, solicitud, consultand
       <Aviso>
         Devolución pendiente: falta que {supervisor} confirme que recibió {monto}.
       </Aviso>
-      {cancelacion.isError && <Aviso tono="error">{mensajeErrorCaja(cancelacion.error, 'cancelar la devolución', SIN_CONFIRMAR)}</Aviso>}
+      {cancelacion.isError && <ErrorApi error={cancelacion.error} mensaje={mensajeErrorCaja(cancelacion.error, 'cancelar la devolución', SIN_CONFIRMAR)} />}
       <div className="flex flex-wrap gap-3">
         <Button disabled={consultando || cancelacion.isPending} onClick={onConsultar} className="min-h-11 rounded-xl px-6 font-semibold">
           <RefreshCw className={cn(consultando && 'animate-spin')} />

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
 import { captura, prepararVista, VISTAS } from './vistas-capturas'
@@ -25,11 +26,13 @@ const aprobacion = (idSolicitud: number) => ({ idSolicitud, estado: 'Pendiente',
 const avisoAprobacion = 'La solicitud debe ser aprobada por otra persona'
 
 interface Escenario {
+  matriz?: boolean
+  sinEdicion?: boolean
   roles?: string[]
   permiso?: boolean
   permisoComprobante?: boolean
   sensible?: boolean
-  limite?: 'valido' | 'permisos' | 'minimo' | 'pendiente'
+  limite?: 'valido' | 'permisos' | 'matriz' | 'funcion' | 'minimo' | 'pendiente'
   transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada'
 }
 
@@ -53,13 +56,16 @@ async function preparar(page: Page, escenario: Escenario = {}) {
           idUsuario: 'usuario_qa', nombre: 'Operador de prueba', email: 'operador@example.invalid', roles,
           permisos: escenario.permiso ? ['caj-transferir', ...(escenario.permisoComprobante === false ? [] : ['trx-comprobante'])] : [],
           idOrganizacion: null, idAgencia: '001',
+          ...(escenario.sinEdicion && { autorizacion: { activa: true, version: 'a'.repeat(64), funciones: [], rutas: [] } }),
         } })
       case '/auth/agencias':
-        return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencias[0]], agenciasPermitidas: global ? agencias : [agencias[0]], requiereSeleccionAgencia: false, alcanceGlobal: global, accesoTodasAgencias: global, agenciaEsMatriz: true } })
+        return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencias[0]], agenciasPermitidas: global ? agencias : [agencias[0]], requiereSeleccionAgencia: false, alcanceGlobal: global, accesoTodasAgencias: global, agenciaEsMatriz: escenario.matriz ?? true } })
       case '/catalogos/agencias':
         return route.fulfill({ json: agencias.map(agencia => ({ ...agencia, tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito' })) })
       case '/catalogos/tipos-documento':
         return route.fulfill({ json: [documento] })
+      case '/aprobaciones':
+        return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 20, pendientesParaMi: 0, diasResaltar: 2 } })
       case '/aprobaciones/accesos':
         return route.fulfill({ json: { puedeVer: global, puedeSolicitar: global, pendientesParaMi: 0, diasResaltar: 5 } })
       case '/caja/cajas-fisicas':
@@ -70,6 +76,8 @@ async function preparar(page: Page, escenario: Escenario = {}) {
       case '/caja/cajas-fisicas/18/limite-efectivo':
         escrituras.push(request.postDataJSON())
         if (escenario.limite === 'permisos') return route.fulfill({ status: 403, json: { code: 'SIN_ACCESO_AGENCIA' } })
+        if (escenario.limite === 'matriz') return route.fulfill({ status: 403, json: { code: 'ACCESO_EXCLUSIVO_MATRIZ' } })
+        if (escenario.limite === 'funcion') return route.fulfill({ status: 403, json: { code: 'FUNCION_NO_AUTORIZADA' } })
         if (escenario.limite === 'minimo') return route.fulfill({ status: 422, json: { code: 'LIMITE_INFERIOR_AL_MINIMO' } })
         if (escenario.limite === 'pendiente') return route.fulfill({ status: 409, json: { code: 'SOLICITUD_YA_PENDIENTE' } })
         return route.fulfill({ status: 202, json: aprobacion(41) })
@@ -153,6 +161,99 @@ async function abrirCancelacion(page: Page) {
   await page.getByRole('button', { name: 'Cancelar programación' }).click()
 }
 
+for (const escenario of [{ matriz: false }, { sinEdicion: true }]) {
+  test('protege alta, límite y estado ' + (escenario.matriz === false ? 'fuera de Matriz' : 'sin agencias.editar'), async ({ page }) => {
+    await preparar(page, escenario)
+    await page.goto('/caja/cajas-fisicas')
+    await expect(page.getByText('VEN-01').first()).toBeVisible()
+    await expect(page.getByText('Nueva caja física')).toHaveCount(0)
+    await page.goto('/caja/cajas-fisicas/18')
+    await expect(page.getByText('Límite máximo vigente')).toBeVisible()
+    await expect(page.getByRole('button', { name: /Solicitar cambio de límite|Desactivar caja|Activar caja/ })).toHaveCount(0)
+  })
+}
+
+test('alta de caja valida motivo, duplicado y asociación sin límite', async ({ page }, info) => {
+  await prepararVista(page, 'dark', 1440, 1000)
+  await preparar(page)
+  const envios: unknown[] = []
+  await page.route('**/api/v1/caja/cajas-fisicas', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    const body = route.request().postDataJSON()
+    envios.push(body)
+    if (body.codigoCaja === 'VEN-02') return route.fulfill({ status: 409, json: {
+      status: 409, code: 'CODIGO_CAJA_DUPLICADO', detail: 'Ya existe una caja con ese código en la agencia.',
+      type: 'about:blank', title: 'Conflicto', traceId: 'prueba-e7',
+    } })
+    return route.fulfill({ status: 201, json: { ...body, idCajaFisica: 20, limiteEfectivoCaja: null } })
+  })
+  await page.goto('/caja/cajas-fisicas')
+  await expect(page.getByText('VEN-01').first()).toBeVisible()
+  await captura(page, info, 'enquo', 'cajas')
+  await page.getByRole('button', { name: 'Nueva caja física' }).click()
+  await page.getByLabel('Agencia destino').selectOption('002')
+  const codigo = page.getByLabel('Código de la nueva caja')
+  const crear = page.getByRole('button', { name: 'Crear caja' })
+  await codigo.fill('-01')
+  await expect(crear).toBeDisabled()
+  await codigo.fill('VEN-02')
+  await captura(page, info, 'enquo', 'alta')
+  await page.getByLabel('Estado inicial').selectOption('false')
+  await expect(crear).toBeDisabled()
+  await page.getByLabel('Motivo de inactividad').fill('Instalación pendiente')
+  await crear.click()
+  await expect(page.getByText(/Ya existe una caja/)).toBeVisible()
+  await expect(page.getByText('prueba-e7')).toBeVisible()
+  await codigo.fill('003_A')
+  await crear.click()
+  await expect(page.getByText(/Caja 003_A creada/)).toBeVisible()
+  expect(envios[1]).toEqual({ codigoCaja: '003_A', idAgencia: '002', estado: false, descripcionEstado: 'Instalación pendiente' })
+})
+
+test('un alta sin respuesta se consulta en la agencia destino sin volver a crear', async ({ page }) => {
+  await preparar(page)
+  let envios = 0
+  await page.route('**/api/v1/caja/cajas-fisicas', route => {
+    if (route.request().method() !== 'POST') return route.fallback()
+    envios++
+    return route.abort()
+  })
+  await page.goto('/caja/cajas-fisicas')
+  await page.getByRole('button', { name: 'Nueva caja física' }).click()
+  await page.getByLabel('Agencia destino').selectOption('002')
+  await page.getByLabel('Código de la nueva caja').fill('VEN-02')
+  const crear = page.getByRole('button', { name: 'Crear caja' })
+  await crear.click()
+  await expect(page.getByText(/No se pudo confirmar el alta/)).toBeVisible()
+  await expect(crear).toBeDisabled()
+  await page.getByRole('button', { name: 'Consultar caja en la agencia destino' }).click()
+  await expect(page.getByLabel('Agencia', { exact: true })).toHaveValue('002')
+  await expect(page.getByLabel('Código de caja')).toHaveValue('VEN-02')
+  await expect(page.getByRole('cell', { name: 'VEN-02' })).toBeVisible()
+  expect(envios).toBe(1)
+})
+
+test('valida el mínimo local y evita repetir una solicitud de límite incierta', async ({ page }) => {
+  await preparar(page)
+  let envios = 0
+  await page.route('**/cajas-fisicas/18/limite-efectivo', route => {
+    envios++
+    return route.abort()
+  })
+  await abrirLimite(page)
+  const monto = page.getByLabel('Nuevo límite solicitado')
+  const enviar = page.getByRole('button', { name: 'Enviar a aprobación' })
+  await monto.fill('199,99')
+  await enviar.click()
+  await expect(page.getByText('El límite debe cubrir la dotación mínima de apertura.')).toBeVisible()
+  expect(envios).toBe(0)
+  await monto.fill('6000')
+  await enviar.click()
+  await expect(page.getByRole('link', { name: 'Ir a aprobaciones' })).toBeVisible()
+  await expect(enviar).toBeDisabled()
+  expect(envios).toBe(1)
+})
+
 test('filtra cajas y conserva el límite mientras el cambio está pendiente', async ({ page }) => {
   const { escrituras } = await preparar(page)
   await page.goto('/caja/cajas-fisicas')
@@ -178,6 +279,8 @@ test('filtra cajas y conserva el límite mientras el cambio está pendiente', as
 
 for (const [limite, mensaje] of [
   ['permisos', /perfil o agencia/],
+  ['matriz', /Selecciona Matriz como agencia operativa/],
+  ['funcion', /permiso de edición de agencias/],
   ['minimo', /debe cubrir la dotación mínima/],
   ['pendiente', /Ya hay una solicitud pendiente/],
 ] as const) {
@@ -251,7 +354,7 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
   test(`transferencia ${transferencia} desde Mi ventanilla`, async ({ page }, info) => {
     const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia })
     await revisarTransferencia(page)
-    if (transferencia === 'inmediata') await captura(page, info, 'transferencia-confirmacion')
+    if (transferencia === 'inmediata') await captura(page, info, 'enquo', 'transferencia-confirmacion')
     await page.getByRole('button', { name: 'Confirmar transferencia' }).click()
     if (transferencia === 'apagada') {
       await expect(page.getByText('Las transferencias internas no están habilitadas en esta agencia.')).toBeVisible()
@@ -267,7 +370,7 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
     }
     if (transferencia === 'incierta') await page.getByRole('button', { name: 'Reintentar envío' }).click()
     await expect(page.getByText('VEN-001-0000090')).toBeVisible()
-    if (transferencia === 'inmediata') await captura(page, info, 'transferencia-comprobante')
+    if (transferencia === 'inmediata') await captura(page, info, 'enquo', 'transferencia-comprobante')
     await page.getByRole('button', { name: 'Imprimir comprobante' }).click()
     await expect.poll(escenario.impresiones).toBe(1)
     expect(escenario.escrituras[0]).toMatchObject({ idCuenta: cuenta.idCuenta, monto: 20, numeroCuentaDestino: '0010000602', registroUnico: expect.stringMatching(/^[A-Za-z0-9]{12}$/) })
@@ -275,6 +378,19 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
     if (transferencia !== 'inmediata') expect(escenario.escrituras[1]).toEqual(escenario.escrituras[0])
   })
 }
+
+test('descarga el archivo original una sola vez si el navegador bloquea la pestaña', async ({ page }) => {
+  const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia: 'inmediata' })
+  await page.addInitScript(() => { window.open = () => null })
+  await revisarTransferencia(page)
+  await page.getByRole('button', { name: 'Confirmar transferencia' }).click()
+  const pendiente = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Imprimir comprobante' }).click()
+  const archivo = await pendiente
+  expect(archivo.suggestedFilename()).toBe('comprobante-90.pdf')
+  expect(await readFile(await archivo.path())).toEqual(Buffer.from('%PDF-1.4\n%%EOF'))
+  expect(escenario.impresiones()).toBe(1)
+})
 
 test('un cajero sin permiso no puede abrir transferencias ni consultar jornadas generales', async ({ page }) => {
   await preparar(page, { roles: ['CAJERO'] })

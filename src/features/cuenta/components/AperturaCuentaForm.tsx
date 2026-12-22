@@ -168,10 +168,11 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
     formState: { errors },
   } = useForm<AperturaCuentaInput, unknown, AperturaCuentaData>({
     resolver: zodResolver(aperturaCuentaSchema),
-    defaultValues: aperturaVacia,
+    defaultValues: subproductos.length === 1 ? { ...aperturaVacia, idSubProducto: String(subproductos[0].idSubProducto) } : aperturaVacia,
   })
   const idSubProducto = useWatch({ control, name: 'idSubProducto' })
   const elegido = buscarSubproducto(idSubProducto)
+  const certificado = elegido ? esDeCertificados(elegido.producto) : false
   const ficha = useQuery({
     queryKey: ['productos', 'ficha', elegido?.idSubProducto],
     queryFn: () => obtenerFicha(Number(idSubProducto)),
@@ -230,13 +231,13 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
     { label: 'Cliente', valor: `${nombreCliente(cliente)} · ${cliente.identificacion}` },
     { label: 'Producto', valor: `${elegido.producto.nombreProducto} · ${elegido.nombreSubProducto}` },
     { label: 'Agencia', valor: etiquetaAgencia(agencia) },
-    { label: 'Estado inicial', valor: 'Pendiente de depósito' },
+    { label: 'Estado inicial', valor: certificado ? 'Pendiente del primer aporte' : 'Pendiente de depósito' },
   ]
 
   return (
     <form onSubmit={handleSubmit(revisar)} noValidate className="flex flex-col gap-10">
-      <FormSection numero={2} title="Producto" description="Elige el producto de cuenta y su variante.">
-        <div
+      <FormSection numero={2} title="Producto" description={subproductos.length > 1 ? "Elige el producto y su variante." : undefined}>
+        {subproductos.length === 1 && elegido ? <p className="font-medium">{elegido.producto.nombreProducto} · {elegido.nombreSubProducto}</p> : <div
           role="radiogroup"
           aria-label="Producto de cuenta"
           className="flex flex-col gap-2"
@@ -260,7 +261,7 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
               </span>
             </label>
           ))}
-        </div>
+        </div>}
         <FieldError id="idSubProducto" error={errors.idSubProducto?.message} />
         {elegido && ficha.isPending && <Cargando texto="Cargando las condiciones vigentes…" />}
         {elegido && ficha.isError && <Aviso tono="error">No pudimos consultar las condiciones vigentes.</Aviso>}
@@ -269,10 +270,10 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
           <div className="rounded-xl border border-border p-4">
             <h3 className="font-semibold text-heading">Condiciones vigentes</h3>
             <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-              <div><dt>Depósito mínimo</dt><dd>{formatearMonto(condiciones.montoAperturaMinimo)}</dd></div>
-              <div><dt>Saldo mínimo</dt><dd>{formatearMonto(condiciones.saldoMinimo)}</dd></div>
+              <div><dt>{certificado ? "Primer aporte mínimo" : "Depósito mínimo"}</dt><dd>{formatearMonto(condiciones.montoAperturaMinimo)}</dd></div>
+              {!certificado && <><div><dt>Saldo mínimo</dt><dd>{formatearMonto(condiciones.saldoMinimo)}</dd></div>
               <div><dt>Interés anual</dt><dd>{condiciones.tasaInteresAnual}%</dd></div>
-              <div><dt>Mantenimiento</dt><dd>{formatearMonto(condiciones.costoMantenimiento)}</dd></div>
+              <div><dt>Mantenimiento</dt><dd>{formatearMonto(condiciones.costoMantenimiento)}</dd></div></>}
               <div><dt>Vigente desde</dt><dd>{condiciones.vigenciaDesde}</dd></div>
               {condiciones.vigenciaHasta && <div><dt>Vigente hasta</dt><dd>{condiciones.vigenciaHasta}</dd></div>}
             </dl>
@@ -280,7 +281,7 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
         )}
       </FormSection>
 
-      <FormSection numero={3} title="Apertura" description="La cuenta se abre en tu agencia activa y queda pendiente del primer depósito.">
+      <FormSection numero={3} title={certificado ? "Apertura del certificado" : "Apertura"} description={certificado ? "El certificado se abre en tu agencia activa y queda pendiente del primer aporte." : "La cuenta se abre en tu agencia activa y queda pendiente del primer depósito."}>
         <p className="font-medium text-heading">{etiquetaAgencia(agencia)}</p>
         {esEmpresa && representacion.isPending && <Cargando texto="Consultando la representación vigente." />}
         {esEmpresa && representacion.isError && <Aviso tono="error">No pudimos consultar la representación. <Button type="button" onClick={() => void representacion.refetch()}>Reintentar</Button></Aviso>}
@@ -318,11 +319,12 @@ function FormularioApertura({ cliente, productos, agencia, onAbierta, onCancelar
         </Button>
         <Button type="submit" disabled={bloqueada || (!!elegido && !condiciones)} className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90">
           <WalletCards />
-          Revisar y abrir cuenta
+          {certificado ? "Revisar y abrir certificado" : "Revisar y abrir cuenta"}
         </Button>
       </div>
 
       <ConfirmarAperturaDialog
+        certificado={certificado}
         abierto={!!resumen}
         resumen={resumen || []}
         enviando={abrir.isPending}

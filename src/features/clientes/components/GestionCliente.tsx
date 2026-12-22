@@ -1,5 +1,4 @@
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
-import { LanguageMenu } from '@/shared/ui/language-menu'
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Ban, History, LockOpen, Pencil, PauseCircle, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
@@ -178,7 +177,6 @@ export function GestionCliente({ cliente, children, ref }: {
           <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-14 sm:px-6 sm:pr-14">
             <DialogTitle>{t(titulo)}</DialogTitle>
             <DialogDescription>{t('Ficha del cliente #{id}').replace('{id}', String(cliente.idCliente))}</DialogDescription>
-            <div className="self-start"><LanguageMenu /></div>
           </DialogHeader>
           <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 py-5 sm:px-6">
             {resultado}

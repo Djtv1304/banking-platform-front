@@ -49,7 +49,7 @@ export function EditarRegistroDialog({ catalogo, registro, modo = 'edicion', fij
   const alta = modo === 'alta'
   return (
     <Dialog open={registro !== null} onOpenChange={(a) => !a && onCerrar()}>
-      <DialogContent showLanguageMenu className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-xl">
+      <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-xl">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
             {t(alta ? 'Nuevo' : 'Editar')} · {descriptorCatalogo(language, catalogo.clave, 'nombre', catalogo.nombre)}

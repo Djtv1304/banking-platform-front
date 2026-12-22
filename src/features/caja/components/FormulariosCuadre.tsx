@@ -1,3 +1,4 @@
+import { ErrorApi } from '@/shared/ui/error-api'
 import { useEffect, useRef } from 'react'
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -62,7 +63,7 @@ function Piezas({
         <CuadriculaDenominaciones
           denominaciones={catalogo.data}
           cantidades={cantidades}
-          registrar={registrar}
+          registrar={id => ({ ...registrar(id), formatoNumerico: 'entero' as const })}
           errores={erroresPorDenominacion(errores)}
           deshabilitado={deshabilitado}
         />
@@ -129,7 +130,7 @@ export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jor
           {...register('observaciones')}
         />
       </Campo>
-      {conteo.isError && <Aviso tono="error">{mensajeErrorCaja(conteo.error, 'registrar el conteo', SIN_CONFIRMAR)}</Aviso>}
+      {conteo.isError && <ErrorApi error={conteo.error} mensaje={mensajeErrorCaja(conteo.error, 'registrar el conteo', SIN_CONFIRMAR)} />}
       <div className="flex flex-wrap justify-end gap-3">
         {onCancelar && (
           <Button type="button" variant="outline" disabled={pendiente} onClick={onCancelar} className="min-h-11 rounded-xl px-6">
@@ -213,7 +214,7 @@ export function FormularioDevolucion({ jornada, cuadre, onEnviar, onCorregirCont
         <Campo id="dev-observacion" label="Observación (opcional)" error={errors.observacion?.message}>
           <Textarea id="dev-observacion" rows={2} maxLength={OBSERVACION_CUADRE_MAXIMA} aria-invalid={!!errors.observacion} {...register('observacion')} />
         </Campo>
-        {envio.isError && <Aviso tono="error">{mensajeErrorCaja(envio.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR_SOLICITUD)}</Aviso>}
+        {envio.isError && <ErrorApi error={envio.error} mensaje={mensajeErrorCaja(envio.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR_SOLICITUD)} />}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" className="min-h-11 rounded-xl px-6 font-semibold">
             {pendiente ? <LoaderCircle className="animate-spin" /> : <Send />}
