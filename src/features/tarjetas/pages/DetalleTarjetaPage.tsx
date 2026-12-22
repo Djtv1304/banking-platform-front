@@ -1,3 +1,4 @@
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft } from 'lucide-react'
@@ -26,6 +27,8 @@ const cardClassName = 'flex flex-col gap-6 rounded-3xl border border-border bg-c
 
 /** TAR-03 · Datos de una tarjeta en cualquier estado; nunca el PAN ni el token */
 export function DetalleTarjetaPage() {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const { idTarjeta: param } = useParams()
   // Un id no numérico o ≤ 0 no llega a la API: se trata igual que una tarjeta inexistente
   const idTarjeta = leerId(param)
@@ -37,7 +40,7 @@ export function DetalleTarjetaPage() {
     if (idTarjeta === null || (tarjeta.isError && toApiError(tarjeta.error).status === 404)) {
       return (
         <SinDetalle>
-          <Aviso>{TARJETA_INEXISTENTE}</Aviso>
+          <Aviso>{t(TARJETA_INEXISTENTE)}</Aviso>
         </SinDetalle>
       )
     }
@@ -45,14 +48,14 @@ export function DetalleTarjetaPage() {
     if (tarjeta.isError) {
       return (
         <SinDetalle>
-          <Aviso tono="error">{mensajeErrorTarjetas(toApiError(tarjeta.error))}</Aviso>
+          <Aviso tono="error">{mensajeErrorTarjetas(toApiError(tarjeta.error), idioma)}</Aviso>
         </SinDetalle>
       )
     }
     if (tarjeta.isPending) {
       return (
         <SinDetalle>
-          <Cargando texto="Cargando la tarjeta…" />
+          <Cargando texto={t("Cargando la tarjeta…")} />
         </SinDetalle>
       )
     }
@@ -64,7 +67,7 @@ export function DetalleTarjetaPage() {
       <Button asChild variant="ghost" size="lg" className="-ml-2.5 w-fit rounded-lg text-muted-foreground">
         <Link to="/tarjetas">
           <ArrowLeft />
-          Volver a la búsqueda
+          {t("Volver a la búsqueda")}
         </Link>
       </Button>
       {contenido}
@@ -74,15 +77,18 @@ export function DetalleTarjetaPage() {
 
 /** Carga, error o tarjeta inexistente: mismo título, sin datos */
 function SinDetalle({ children }: { children: ReactNode }) {
+  const t = useTranslate()
   return (
     <>
-      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Detalle de la tarjeta</h1>
+      <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Detalle de la tarjeta")}</h1>
       {children}
     </>
   )
 }
 
 function DetalleTarjeta({ tarjeta }: { tarjeta: Tarjeta }) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const permisos = usePermisosTarjeta()
   const rolEmisor = useAuthStore((state) => state.user?.roles.some((rol) => rol === 'ASESOR' || rol === 'ADMIN') ?? false)
   const puedeEmitir = usePuedeFuncion('tarjetas.emitir', rolEmisor)
@@ -97,7 +103,7 @@ function DetalleTarjeta({ tarjeta }: { tarjeta: Tarjeta }) {
         {puedeEmitir && (reposicion || tarjeta.renovable) && (
           <Button asChild variant="outline">
             <Link to="/solicitar-tarjeta" state={{ idTarjetaReemplazada: tarjeta.idTarjeta }}>
-              {reposicion ? 'Reponer tarjeta' : 'Renovar tarjeta'}
+              {reposicion ? t("Reponer tarjeta") : t("Renovar tarjeta")}
             </Link>
           </Button>
         )}
@@ -106,41 +112,41 @@ function DetalleTarjeta({ tarjeta }: { tarjeta: Tarjeta }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <section aria-labelledby="datos-tarjeta" className={cardClassName}>
           <h2 id="datos-tarjeta" className="text-lg font-semibold text-heading">
-            Datos de la tarjeta
+            {t("Datos de la tarjeta")}
           </h2>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Dato label="Número">{tarjeta.numeroEnmascarado}</Dato>
-            <Dato label="Nombre impreso">{tarjeta.nombreTarjeta}</Dato>
-            <Dato label="Tipo">{etiquetaTipo(tarjeta.tipoTarjeta)}</Dato>
-            <Dato label="Estado">
+            <Dato label={t("Número")}>{tarjeta.numeroEnmascarado}</Dato>
+            <Dato label={t("Nombre impreso")}>{tarjeta.nombreTarjeta}</Dato>
+            <Dato label={t("Tipo")}>{etiquetaTipo(tarjeta.tipoTarjeta, idioma)}</Dato>
+            <Dato label={t("Estado")}>
               <EstadoTarjetaBadge estado={tarjeta.estadoActual} />
             </Dato>
-            <Dato label="Extensión">{descripcionExtension(tarjeta)}</Dato>
+            <Dato label={t("Extensión")}>{descripcionExtension(tarjeta, idioma)}</Dato>
             {tarjeta.idTarjetaTitular !== null && (
-              <Dato label="Tarjeta titular">
+              <Dato label={t("Tarjeta titular")}>
                 <Link to={`/tarjetas/${tarjeta.idTarjetaTitular}`} className="font-semibold text-link">
-                  Ver la tarjeta {tarjeta.idTarjetaTitular}
+                  {t('Ver la tarjeta {id}', { id: tarjeta.idTarjetaTitular })}
                 </Link>
               </Dato>
             )}
-            <Dato label="PIN asignado">{tarjeta.pinAsignado ? 'Sí' : 'No'}</Dato>
-            <Dato label="ID de la cuenta">{tarjeta.idCuenta}</Dato>
-            <Dato label="ID del cliente">{tarjeta.idCliente}</Dato>
+            <Dato label={t("PIN asignado")}>{tarjeta.pinAsignado ? t("Sí") : t("No")}</Dato>
+            <Dato label={t("ID de la cuenta")}>{tarjeta.idCuenta}</Dato>
+            <Dato label={t("ID del cliente")}>{tarjeta.idCliente}</Dato>
             {tarjeta.idTarjetaReemplazada && (
-              <Dato label="Tarjeta anterior"><Link className="text-link underline" to={`/tarjetas/${tarjeta.idTarjetaReemplazada}`}>Consultar tarjeta anterior</Link></Dato>
+              <Dato label={t("Tarjeta anterior")}><Link className="text-link underline" to={`/tarjetas/${tarjeta.idTarjetaReemplazada}`}>{t("Consultar tarjeta anterior")}</Link></Dato>
             )}
           </dl>
         </section>
 
         <section aria-labelledby="fechas-tarjeta" className={cardClassName}>
           <h2 id="fechas-tarjeta" className="text-lg font-semibold text-heading">
-            Fechas
+            {t("Fechas")}
           </h2>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Dato label="Solicitud">{formatearDia(tarjeta.fechaSolicitud)}</Dato>
-            <Dato label="Resolución">{formatearDia(tarjeta.fechaResolucion)}</Dato>
-            <Dato label="Emisión">{formatearDia(tarjeta.fechaEmision)}</Dato>
-            <Dato label="Expiración">{formatearDia(tarjeta.fechaExpiracion)}</Dato>
+            <Dato label={t("Solicitud")}>{formatearDia(tarjeta.fechaSolicitud, idioma)}</Dato>
+            <Dato label={t("Resolución")}>{formatearDia(tarjeta.fechaResolucion, idioma)}</Dato>
+            <Dato label={t("Emisión")}>{formatearDia(tarjeta.fechaEmision, idioma)}</Dato>
+            <Dato label={t("Expiración")}>{formatearDia(tarjeta.fechaExpiracion, idioma)}</Dato>
           </dl>
         </section>
       </div>
@@ -150,7 +156,7 @@ function DetalleTarjeta({ tarjeta }: { tarjeta: Tarjeta }) {
         <Aviso>
           <Link className="text-link underline" to={tarjeta.idSolicitudAprobacion
             ? `/aprobaciones/${tarjeta.idSolicitudAprobacion}` : '/aprobaciones?bandeja=mias'}>
-            {tarjeta.idSolicitudAprobacion ? `Ver solicitud #${tarjeta.idSolicitudAprobacion} en Aprobaciones` : 'Consultar la bandeja de Aprobaciones'}
+            {tarjeta.idSolicitudAprobacion ? t('Ver solicitud #{id} en Aprobaciones', { id: tarjeta.idSolicitudAprobacion }) : t("Consultar la bandeja de Aprobaciones")}
           </Link>
         </Aviso>
       ) : <AccionesTarjeta tarjeta={tarjeta} permisos={permisos} />}

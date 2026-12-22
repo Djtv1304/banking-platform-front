@@ -1,6 +1,7 @@
+import { useLanguage } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
-import { tonoEstado, type TonoEstado } from '@/features/tarjetas/lib/formato-consulta'
+import { etiquetaEstado, tonoEstado, type TonoEstado } from '@/features/tarjetas/lib/formato-consulta'
 
 const ESTILOS: Record<TonoEstado, string> = {
   pendiente: 'border-border bg-field text-heading',
@@ -13,5 +14,6 @@ const ESTILOS: Record<TonoEstado, string> = {
 
 /** El texto es el estado tal como llega: uno que no conocemos se ve igual, sin romper */
 export function EstadoTarjetaBadge({ estado }: { estado: string }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstado(estado)])}>{estado}</Badge>
+  const idioma = useLanguage()
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstado(estado)])}>{etiquetaEstado(estado, idioma)}</Badge>
 }

@@ -124,7 +124,7 @@ export function BuscarCliente({
       {cliente && cliente.estado !== 'Activo' && (
         <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
           <CircleAlert className="size-4" />
-          {avisoInactivo}
+          {localize(avisoInactivo)}
         </p>
       )}
     </div>

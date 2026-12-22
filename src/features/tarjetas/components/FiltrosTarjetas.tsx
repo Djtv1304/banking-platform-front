@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import type { FormEvent } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -27,6 +28,7 @@ interface FiltrosTarjetasProps {
 
 /** Filtros combinables de TAR-02: cliente y cuenta por su ID, y estado */
 export function FiltrosTarjetas({ buscando, onBuscar }: FiltrosTarjetasProps) {
+  const t = useTranslate()
   const {
     register,
     handleSubmit,
@@ -51,7 +53,7 @@ export function FiltrosTarjetas({ buscando, onBuscar }: FiltrosTarjetasProps) {
           id={name}
           inputMode="numeric"
           autoComplete="off"
-          placeholder="Ej. 125"
+          placeholder={t("Ej. 125")}
           className={fieldClassName}
           aria-invalid={!!error}
           aria-describedby={error ? `${name}-error` : undefined}
@@ -78,18 +80,18 @@ export function FiltrosTarjetas({ buscando, onBuscar }: FiltrosTarjetasProps) {
       {...busqueda.eventos}
       noValidate
       role="search"
-      aria-label="Filtros de búsqueda"
+      aria-label={t("Filtros de búsqueda")}
       className="flex flex-col gap-5"
     >
       <div className="grid gap-5 sm:grid-cols-3">
-        {campoId('idCliente', 'ID del cliente')}
-        {campoId('idCuenta', 'ID de la cuenta')}
-        <Field id="estado" label="Estado">
+        {campoId('idCliente', t('ID del cliente'))}
+        {campoId('idCuenta', t('ID de la cuenta'))}
+        <Field id="estado" label={t("Estado")}>
           <select id="estado" className={selectClassName} {...register('estado')}>
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {ESTADOS_TARJETA.map((estado) => (
               <option key={estado} value={estado}>
-                {estado}
+                {t(estado)}
               </option>
             ))}
           </select>
@@ -98,15 +100,15 @@ export function FiltrosTarjetas({ buscando, onBuscar }: FiltrosTarjetasProps) {
 
       <div className="flex justify-end gap-3">
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
-          Limpiar
+          {t("Limpiar")}
         </Button>
       </div>
       <p role="status" className="text-sm text-muted-foreground">
         {Object.keys(errors).length > 0
-          ? 'Corrige los filtros indicados para actualizar los resultados.'
+          ? t("Corrige los filtros indicados para actualizar los resultados.")
           : buscando
-            ? 'Actualizando resultados…'
-            : 'La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.'}
+            ? t("Actualizando resultados…")
+            : t("La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.")}
       </p>
     </form>
   )

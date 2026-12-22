@@ -24,15 +24,15 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/sistema/tareas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/registrar-cliente` | PENDIENTE | `src/app/router/router.tsx` |
-| `/solicitar-tarjeta` | PENDIENTE | `src/app/router/router.tsx` |
+| `/solicitar-tarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
 | `/cuentas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/cuentas/:idCuenta` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/cuentas/:idCuenta/cupos` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/clientes-busqueda` | CERRADO funcional local del corte (simulado), 2026-12-16 | [Informe Clientes consulta](localizacion-clientes-consulta.md): filtros/orden/página y retorno desde ficha ES→EN→ES |
 | `/clientes-busqueda/:idCliente` | DATOS GENERALES, RIESGO, DIRECCIONES, CORREOS/VERIFICACIÓN, DOCUMENTOS/ARCHIVOS, RELACIONADOS, ESTADO/REINCORPORACIÓN E HISTORIAL CERRADOS local (simulado); demás áreas pendientes | [Datos generales](localizacion-clientes-consulta.md), [Riesgo](localizacion-clientes-riesgo.md), [Direcciones](localizacion-clientes-direcciones.md) , [Correos/verificación](localizacion-clientes-correos.md) [Documentos/archivos](localizacion-clientes-archivos.md) y [Relaciones/tutores/representantes](localizacion-clientes-relaciones.md) y [Estado/reincorporación](localizacion-clientes-estado.md) y [Historial](localizacion-clientes-historial.md): cierres separados; no se declara cerrada toda la ficha |
 | `/cuentas/:idCuenta/movimientos` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
-| `/tarjetas` | PENDIENTE | `src/app/router/router.tsx` |
-| `/tarjetas/:idTarjeta` | PENDIENTE | `src/app/router/router.tsx` |
+| `/tarjetas` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
+| `/tarjetas/:idTarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
 | `/creditos` | PENDIENTE | `src/app/router/router.tsx` |
 | `/creditos/cobros` | PENDIENTE | `src/app/router/router.tsx` |
 | `/creditos/seguimiento` | PENDIENTE | `src/app/router/router.tsx` |
@@ -120,8 +120,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/organizacion/pages/ProgramacionSubProductoPage.tsx` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Enlace, diálogo, edición simulada y modo lectura. [Evidencia](localizacion-productos.md) |
 | `src/features/parametros/pages/ParametroDetallePage.tsx` | CERRADO funcional local (simulado) | Programación, validación exacta ES/EN, selección múltiple, cancelación e historial; ver informe Parámetros |
 | `src/features/seguridad/pages/FuncionesRolPage.tsx` | CERRADO funcional local (simulado) | Véase cierre de Seguridad; permisos conservados, sin escrituras de negocio |
-| `src/features/tarjetas/components/CambiarEstadoTarjetaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/tarjetas/components/PinTarjeta.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/tarjetas/components/CambiarEstadoTarjetaDialog.tsx` | VERIFICADO en diálogo simulado, borrador ES→EN→ES | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
+| `src/features/tarjetas/components/PinTarjeta.tsx` | IMPLEMENTADO y revisión estática/unitaria; sin recorrido Chrome propio | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
 | `src/features/transacciones/components/DetalleTransaccionDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/CrearUsuarioDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/CambiarAgenciaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -166,7 +166,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/organizacion/pages/AgenciasPage.tsx` | CERRADO funcional local (simulado) | Listado, filtros y valores propios conservados; ver informe Agencias |
 | `src/features/organizacion/pages/DetalleProductoPage.tsx` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Acceso a parámetros, alta de modelo y ficha. [Evidencia](localizacion-productos.md) |
 | `src/features/organizacion/pages/DirectoriosAuditoriaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/tarjetas/components/AccionesTarjeta.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/tarjetas/components/AccionesTarjeta.tsx` | IMPLEMENTADO; bloqueo verificado, otras acciones revisión estática/unitaria | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
 | `src/features/transacciones/pages/TransaccionesPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/AccesoUsuario.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/RolYAgencia.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
