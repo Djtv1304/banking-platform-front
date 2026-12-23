@@ -118,7 +118,7 @@ export function SolicitarDotacionDialog({ jornada, tipoDotacion, open, onCerrar,
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8">
           {jornadaSuperoCorte(jornada) && (
             <div className="mb-6">
-              <Aviso tono="error">La jornada superó su corte contable. Debe cerrarla antes de pedir efectivo.</Aviso>
+              <Aviso tono="error">La jornada superó su corte contable. Debes cerrarla antes de pedir efectivo.</Aviso>
             </div>
           )}
           <form

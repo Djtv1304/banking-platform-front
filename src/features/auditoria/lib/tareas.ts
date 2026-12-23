@@ -42,7 +42,7 @@ export function validarHorarioTarea(
 ): { horario: { hora: string } | { intervaloSegundos: number } } | { error: string } {
   const texto = valor.trim()
   if (tarea.tipoHorario === 'intervalo') {
-    if (!/^\d+$/.test(texto)) return { error: 'Indique los minutos como número entero.' }
+    if (!/^\d+$/.test(texto)) return { error: 'Indica los minutos como número entero.' }
     const minutos = Number(texto)
     if (minutos < 1 || minutos > 1440) return { error: 'El intervalo debe estar entre 1 y 1440 minutos.' }
     if (tarea.ventanaEsperadaMin != null && minutos > tarea.ventanaEsperadaMin) {
@@ -50,6 +50,6 @@ export function validarHorarioTarea(
     }
     return { horario: { intervaloSegundos: minutos * 60 } }
   }
-  if (!HORA_VALIDA.test(texto)) return { error: 'Indique la hora con formato HH:MM (de 00:00 a 23:59).' }
+  if (!HORA_VALIDA.test(texto)) return { error: 'Indica la hora con formato HH:MM (de 00:00 a 23:59).' }
   return { horario: { hora: texto } }
 }

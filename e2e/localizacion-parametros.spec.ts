@@ -89,7 +89,7 @@ test('programación conserva borrador, fecha, validación y agencias con diálog
   await dialog.getByRole('radio', { name: /^Varias agencias/ }).check()
   await dialog.getByRole('checkbox').first().check()
   await dialog.getByRole('button', { name: 'Guardar valor', exact: true }).click()
-  const errorEs = 'Ingrese un número válido para el tipo; hasta cuatro decimales.'
+  const errorEs = 'Ingresa un número válido para el tipo; hasta cuatro decimales.'
   await expect(dialog.getByRole('alert')).toHaveText(errorEs)
   await switchLanguage(page, 'en')
   await expect(dialog.getByRole('heading', { name: 'Schedule value', exact: true })).toBeVisible()

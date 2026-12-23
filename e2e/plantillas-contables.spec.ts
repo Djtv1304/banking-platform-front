@@ -189,7 +189,7 @@ test('impide abrir Contabilidad desde una agencia sucursal aunque el rol tenga p
 })
 
 async function verDetalle(page: Page) {
-  await page.getByRole('button', { name: 'Ver Depósito de caja, versión 2' }).click()
+  await page.getByRole('button', { name: 'Ver detalle: Depósito de caja, versión 2' }).click()
   await expect(page.getByRole('heading', { name: 'Depósito de caja' })).toBeVisible()
 }
 
@@ -305,7 +305,7 @@ test('muestra las siete columnas y permite consultar en móvil y con teclado', a
   // La ayuda contextual está antes del primer resultado en el orden del teclado.
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('button', { name: 'Ver Depósito de caja, versión 2' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Ver detalle: Depósito de caja, versión 2' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { name: 'Depósito de caja' })).toBeFocused()
 })

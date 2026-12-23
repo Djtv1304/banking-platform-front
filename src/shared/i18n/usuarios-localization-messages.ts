@@ -77,7 +77,7 @@ export const usuariosLocalizationMessages = {
   "Solo se muestran las agencias activas.": "Only active branches are shown.",
   "Elige la agencia donde operará": "Choose the operating branch",
   "¿Deseas agregar más agencias?": "Add more branches?",
-  "La primera agencia seleccionada será la principal. Seleccione las agencias adicionales.": "The first selected branch will be the primary branch. Select additional branches.",
+  "La primera agencia seleccionada será la principal. Selecciona las agencias adicionales.": "The first selected branch will be the primary branch. Select additional branches.",
   "Creando…": "Creating…",
   "Crear e invitar": "Create and invite",
   "Ingresa los nombres.": "Enter first names.",

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const reglaNumeracionSchema = z.object({
-  prefijo: z.string().regex(/^[0-9]{1,6}$/, 'Ingrese entre 1 y 6 dígitos para el prefijo.'),
+  prefijo: z.string().regex(/^[0-9]{1,6}$/, 'Ingresa entre 1 y 6 dígitos para el prefijo.'),
   incluyeAgencia: z.boolean(),
   longitudSecuencia: z.number().int().min(6, 'La secuencia requiere al menos 6 dígitos.').max(10, 'La secuencia admite hasta 10 dígitos.'),
   algoritmoVerificador: z.enum(['NINGUNO', 'MODULO_10', 'MODULO_11']),

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { ThemeToggle } from '@/shared/ui'
-import { HelpCenterCard } from '@/features/auth/components/HelpCenterCard'
 import { SignInButton } from '@/features/auth/components/SignInButton'
 import { SignupCard } from '@/features/auth/components/SignupCard'
 import { PromoSlider } from '@/features/auth/components/promo-slider/PromoSlider'
@@ -52,7 +51,6 @@ export function LoginPage() {
       <InstitucionDocumentTitle />
       <aside className="hidden w-120 shrink-0 flex-col gap-6 lg:flex">
         <PromoSlider />
-        <HelpCenterCard />
       </aside>
 
       <main className="flex flex-1 flex-col rounded-[28px] bg-panel p-6">

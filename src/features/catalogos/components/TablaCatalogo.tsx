@@ -187,7 +187,7 @@ export function TablaCatalogo({
                             size="sm"
                             disabled={eliminar.isPending}
                             onClick={() => confirmarEliminar(r)}
-                            aria-label={t('Confirmar eliminar registro {id}', { id: r.id })}
+                            aria-label={t('Sí, eliminar registro {id}', { id: r.id })}
                           >
                             {t('Sí, eliminar')}
                           </Button>

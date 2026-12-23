@@ -9,6 +9,8 @@ function ThemeToggle({ className }: { className?: string }) {
   const theme = useThemeStore((state) => state.theme)
   const toggleTheme = useThemeStore((state) => state.toggleTheme)
   const isDark = theme === "dark"
+  // El nombre accesible empieza por el texto visible (WCAG 2.5.3): así responde al control por voz
+  const visible = isDark ? t('Modo oscuro') : t('Modo claro')
 
   return (
     <Button
@@ -16,7 +18,7 @@ function ThemeToggle({ className }: { className?: string }) {
       variant="outline"
       size="preference"
       onClick={toggleTheme}
-      aria-label={t(isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro')}
+      aria-label={`${visible}. ${t(isDark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro')}`}
       className={className}
     >
       {isDark ? (
@@ -24,7 +26,7 @@ function ThemeToggle({ className }: { className?: string }) {
       ) : (
         <Sun className="size-[18px] text-link" />
       )}
-      {isDark ? t('Modo oscuro') : t('Modo claro')}
+      {visible}
     </Button>
   )
 }

@@ -127,7 +127,7 @@ export function CorreosCliente({ cliente, puedeGestionar, onBorrador, onProcesan
         {consulta.isSuccess && correos.length === 0 && <p className="text-sm text-muted-foreground">{t("El cliente no tiene correos secundarios.")}</p>}
         {consulta.isSuccess && correos.length > 0 && puedeVerSensible && revelacion.estado.fase === 'cerrado' &&
           <Button type="button" size="sm" variant="outline" className="self-start" onClick={revelacion.abrir}
-            aria-label={t("Mostrar completos los correos secundarios")}>{t("Mostrar valor completo")}</Button>}
+            aria-label={t("Mostrar valor completo: {etiqueta}").replace('{etiqueta}', t("los correos secundarios"))}>{t("Mostrar valor completo")}</Button>}
         <PanelRevelacion id={`revelar-secundarios-${id}`} etiqueta="los correos secundarios" control={revelacion} />
         {secundariosCompletos && <div className="flex flex-col gap-2 rounded-xl border border-border bg-muted p-3 text-sm">
           <p className="font-semibold text-heading">{t("Correos secundarios completos")}</p>

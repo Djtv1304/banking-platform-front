@@ -66,8 +66,8 @@ describe('PlanCuentasPage', () => {
     expect(salida).toContain('role="tree"')
     expect(salida).toContain('Fondos disponibles')
     expect(salida).not.toContain('Caja')
-    expect(salida).toMatch(/aria-label="1 Activo"[^>]*aria-expanded="true"/)
-    expect(salida).toMatch(/aria-label="11 Fondos disponibles"[^>]*aria-expanded="false"/)
+    expect(salida).toMatch(/aria-label="1 Activo, saldo \$100,00, naturaleza deudora, no imputable"[^>]*aria-expanded="true"/)
+    expect(salida).toMatch(/aria-label="11 Fondos disponibles, saldo \$100,00, naturaleza deudora, no imputable"[^>]*aria-expanded="false"/)
   })
 
   it('solo una fila entra en el orden de tabulación', () => {

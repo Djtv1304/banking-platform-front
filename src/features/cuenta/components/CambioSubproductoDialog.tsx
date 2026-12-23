@@ -66,7 +66,7 @@ export function CambioSubproductoDialog({ idCuenta }: { idCuenta: number }) {
                   Subproducto de destino
                   <select className="rounded-lg border border-border bg-background p-2" value={destinoId}
                     onChange={event => { setDestinoId(event.target.value); solicitud.reset() }}>
-                    <option value="">Seleccione un subproducto</option>
+                    <option value="">Selecciona un subproducto</option>
                     {destinos.data.destinos.map(ficha => (
                       <option key={ficha.subproducto.idSubProducto} value={ficha.subproducto.idSubProducto}>
                         {ficha.producto.nombreProducto} · {ficha.subproducto.nombreSubProducto}

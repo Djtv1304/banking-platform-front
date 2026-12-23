@@ -17,6 +17,17 @@ interface ArbolCuentasProps {
   onSeleccionar: (id: number) => void
 }
 
+/** Lo mismo que muestra la fila: el árbol se lee por el nombre del elemento, no por sus columnas. */
+function nombreAccesible(cuenta: NodoCuenta['cuenta'], activa: boolean): string {
+  return [
+    `${cuenta.codigoCuenta} ${cuenta.nombreCuenta}`,
+    ...(activa ? [] : ['inactiva']),
+    `saldo ${formatearSaldo(cuenta.saldo)}`,
+    ...(cuenta.naturaleza.trim() ? [`naturaleza ${etiquetaNaturaleza(cuenta.naturaleza).toLowerCase()}`] : []),
+    cuenta.esImputable ? 'imputable' : 'no imputable',
+  ].join(', ')
+}
+
 /**
  * Plan de cuentas como árbol accesible (patrón WAI-ARIA Tree View): una sola fila en el orden de
  * tabulación (tabindex itinerante) y el resto se recorre con las flechas. Las ramas cerradas no se
@@ -60,7 +71,7 @@ export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, selecc
             else elementos.current.delete(id)
           }}
           role="treeitem"
-          aria-label={`${cuenta.codigoCuenta} ${cuenta.nombreCuenta}${activa ? '' : ', inactiva'}`}
+          aria-label={nombreAccesible(cuenta, activa)}
           aria-level={nodo.nivel}
           aria-setsize={hermanos.length}
           aria-posinset={indice + 1}

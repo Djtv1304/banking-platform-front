@@ -40,7 +40,7 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
 
   return (
     <div className="flex flex-col gap-5">
-      {jornadaSuperoCorte(jornada) && <Aviso tono="error">La jornada superó su corte contable. Debe cerrarla.</Aviso>}
+      {jornadaSuperoCorte(jornada) && <Aviso tono="error">La jornada superó su corte contable. Debes cerrarla.</Aviso>}
 
       <Bloque id="jornada-resumen" titulo="Mi jornada">
         <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">

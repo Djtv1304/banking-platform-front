@@ -246,7 +246,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
               {t('¿Deseas agregar más agencias?')}
             </label>
             {agregarMas && <div className="space-y-2 rounded-xl border border-border p-4">
-              <p className="text-sm text-muted-foreground">{t("La primera agencia seleccionada será la principal. Seleccione las agencias adicionales.")}</p>
+              <p className="text-sm text-muted-foreground">{t("La primera agencia seleccionada será la principal. Selecciona las agencias adicionales.")}</p>
               {agenciasActivas.filter((a) => a.idAgencia !== principal).map((a) => <label key={a.idAgencia} className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={adicionales.includes(a.idAgencia)} onChange={(e) => setAdicionales(e.target.checked ? [...adicionales, a.idAgencia] : adicionales.filter((id) => id !== a.idAgencia))} />{etiquetaAgencia(a)}</label>)}
             </div>}
           </fieldset>}

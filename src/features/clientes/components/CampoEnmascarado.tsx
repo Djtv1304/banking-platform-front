@@ -37,7 +37,7 @@ export function CampoEnmascarado({ idCliente, campo, valor, etiqueta, formatear 
       <div className="flex flex-wrap items-center gap-2">
         <span className="break-all tabular-nums">{completo ?? valor}</span>
         {puede && fase === 'cerrado' && (
-          <Button type="button" size="sm" variant="outline" onClick={control.abrir} aria-label={t('Mostrar valor completo de {etiqueta}').replace('{etiqueta}', etiquetaVisible)}>
+          <Button type="button" size="sm" variant="outline" onClick={control.abrir} aria-label={t('Mostrar valor completo: {etiqueta}').replace('{etiqueta}', etiquetaVisible)}>
             {t("Mostrar valor completo")}
           </Button>
         )}
