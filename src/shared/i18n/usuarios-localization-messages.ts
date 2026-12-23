@@ -11,7 +11,7 @@ export const usuariosLocalizationMessages = {
   "Acción": "Action",
   "Agencia principal": "Primary agency",
   "Responsable (ID)": "Actor (ID)",
-  "Migracion": "Migration",
+  "Migración": "Migration",
   "Página {pagina}": "Page {pagina}",
   "Guardamos las asignaciones y la agencia principal.": "We saved the assignments and primary agency.",
   "Este usuario puede tener una sola agencia según sus roles.": "This user can have only one agency for their roles.",

@@ -51,7 +51,7 @@ test('listado conserva agencia, búsqueda, módulo, estado y página; detalle co
   await page.goto('/parametros?idAgencia=002')
   const main = page.getByRole('main')
   await main.getByLabel('Buscar parámetro', { exact: false }).fill('QA')
-  await main.getByRole('combobox', { name: /^Modulo/ }).selectOption('Modulo QA ñ')
+  await main.getByRole('combobox', { name: /^Módulo/ }).selectOption('Modulo QA ñ')
   await main.getByRole('combobox', { name: /^Estado/ }).selectOption('A')
   await expect.poll(() => api.queries.filter(u => u.pathname === '/api/v1/parametros').at(-1)?.searchParams.get('buscar')).toBe('QA')
   await main.getByRole('button', { name: 'Siguiente', exact: true }).click()

@@ -111,7 +111,7 @@ export const adminWaveMessages = {
   "Volver a parámetros": "Back to parameters",
   "Programar valor": "Schedule value",
   "Exportar historial CSV": "Export history as CSV",
-  "Definicion": "Definition",
+  "Definición": "Definition",
   "Tipo y unidad": "Type and unit",
   "Rango permitido": "Allowed range",
   "Sin mínimo": "No minimum",
