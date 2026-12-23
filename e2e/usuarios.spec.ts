@@ -87,10 +87,10 @@ test('E1-04 protege la edición propia y permite asignar varios roles a otro usu
   await expect(page.getByText('Acceso a todas las agencias').first()).toBeVisible()
   await selector.selectOption('002')
   await selector.locator('..').getByRole('button', { name: 'Cambiar', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await page.goto('/usuarios/30')
-  await page.reload()
+  // Cambiar de agencia recarga la misma pantalla con la agencia nueva
+  await expect(selector.locator('..').getByRole('button', { name: 'Cambiar', exact: true })).toBeDisabled()
   await expect(selector).toHaveValue('002')
+  await expect(page).toHaveURL('/usuarios/30')
   await expect(page.getByText('Acceso a todas las agencias').first()).toBeVisible()
 })
 
