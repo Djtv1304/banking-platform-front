@@ -28,7 +28,7 @@ test('permite votar con permiso y mantiene revision tras el primer voto', async 
     return route.fulfill({ status: 404 })
   })
   await simularSesionCredito(page, { idUsuario: 'user_aprobador_qa', nombre: 'Aprobador QA', email: 'aprobador@example.invalid', roles: ['APROBADOR_CREDITO'], permisos: ['cre-solicitar:aprobar'] }, agencia)
-  await page.goto('/')
+  await page.goto('/creditos/aprobaciones')
   await page.getByRole('button', { name: /QA-0007/ }).click()
   await page.getByLabel('Observación').fill('Revision QA')
   await page.getByLabel('Monto reducido, si corresponde').fill('900.00')
