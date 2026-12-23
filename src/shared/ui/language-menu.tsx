@@ -8,9 +8,6 @@ import {
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/shared/ui/dropdown-menu'
 
@@ -57,24 +54,5 @@ export function LanguageMenu({ compacto = false }: { compacto?: boolean }) {
         <LanguageOptions />
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-export function LanguageSubmenu() {
-  const t = useTranslate()
-  const language = useLanguageStore((state) => state.language)
-  const selected = language === 'es' ? 'Español' : 'English'
-
-  return (
-    <DropdownMenuSub>
-      <DropdownMenuSubTrigger className="h-9 gap-2.5 rounded-lg px-2.5">
-        <Languages aria-hidden className="size-4" />
-        {t('Idioma')}
-        <span className="ml-auto text-xs text-muted-foreground"><span lang={language}>{selected}</span></span>
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent>
-        <LanguageOptions />
-      </DropdownMenuSubContent>
-    </DropdownMenuSub>
   )
 }
