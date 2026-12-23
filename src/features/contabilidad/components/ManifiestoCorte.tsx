@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { PlanCorte } from '@/features/contabilidad/api/corte.contract'
+import { cn } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
 const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 const usd = (n: number) => dinero.format(n)
-function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
-  return <div className="min-w-0"><dt className="text-sm text-muted-foreground">{nombre}</dt>
+function Dato({ nombre, className, children }: { nombre: string; className?: string; children: ReactNode }) {
+  return <div className={cn('min-w-0', className)}><dt className="text-sm text-muted-foreground">{nombre}</dt>
     <dd className="mt-1 font-medium break-words tabular-nums">{children}</dd></div>
 }
 
@@ -28,7 +29,7 @@ export function IdentificacionPlan({ plan }: { plan: PlanCorte }) {
     <dl className="grid gap-4 sm:grid-cols-2">
       <Dato nombre="ID del plan"><code className="select-all">{plan.idPlan}</code></Dato>
       <Dato nombre="Preparador institucional">{plan.manifiesto.PreparadoPor}</Dato>
-      <div className="sm:col-span-2"><Dato nombre="Hash del plan (SHA-256)"><code className="break-all select-all">{plan.hashPlan}</code></Dato></div>
+      <Dato nombre="Hash del plan (SHA-256)" className="sm:col-span-2"><code className="break-all select-all">{plan.hashPlan}</code></Dato>
     </dl>
     <details><summary className="cursor-pointer font-medium">Manifiesto original (JSON)</summary>
       <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">{plan.contenido}</pre>
@@ -71,7 +72,7 @@ export function ManifiestoCorte({ datos }: { datos: PlanCorte["manifiesto"] }) {
       <Dato nombre="Libro PN">{usd(a.LibroPN)}</Dato><Dato nombre="Operativo PN">{usd(a.OperativoPN)}</Dato>
       <Dato nombre="Líneas sin mapeo">{a.LineasSinMapeo}</Dato>
       <Dato nombre="Libro PJ">{usd(a.LibroPJ)}</Dato><Dato nombre="Operativo PJ">{usd(a.OperativoPJ)}</Dato>
-      <div className="sm:col-span-3"><Dato nombre="Evidencia de conciliación">{a.Evidencia}</Dato></div>
+      <Dato nombre="Evidencia de conciliación" className="sm:col-span-3">{a.Evidencia}</Dato>
     </dl>
   </section>
 }

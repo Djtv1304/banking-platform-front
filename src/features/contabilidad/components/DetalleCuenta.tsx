@@ -21,9 +21,9 @@ interface DetalleCuentaProps {
   verMayor?: boolean
 }
 
-function Dato({ label, children }: { label: string; children: ReactNode }) {
+function Dato({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className={cn('flex flex-col gap-0.5', className)}>
       <dt className="text-xs font-semibold text-muted-foreground uppercase">{label}</dt>
       <dd className="text-sm text-heading">{children}</dd>
     </div>
@@ -61,11 +61,9 @@ export function DetalleCuenta({ nodo, padre, acciones, verMayor = false }: Detal
         <Dato label="Imputable">{cuenta.esImputable ? 'Sí, recibe movimientos' : 'No, agrupa subcuentas'}</Dato>
         <Dato label="Nivel">{nodo.nivel}</Dato>
         <Dato label="Subcuentas">{nodo.hijos.length}</Dato>
-        <div className="col-span-2">
-          <Dato label="Cuenta superior">
-            {padre ? `${padre.cuenta.codigoCuenta} · ${padre.cuenta.nombreCuenta}` : 'Ninguna (primer nivel)'}
-          </Dato>
-        </div>
+        <Dato label="Cuenta superior" className="col-span-2">
+          {padre ? `${padre.cuenta.codigoCuenta} · ${padre.cuenta.nombreCuenta}` : 'Ninguna (primer nivel)'}
+        </Dato>
       </dl>
 
       {verMayor && (
