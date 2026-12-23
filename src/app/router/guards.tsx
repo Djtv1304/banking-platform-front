@@ -10,8 +10,8 @@ import { Aviso, Cargando, ErrorApi } from '@/shared/ui'
 import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
-/** Mientras GET /api/v1/auth/me responde. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
-function SessionRestoring() {
+/** Mientras responde GET /api/v1/auth/me o se baja la primera pantalla. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
+export function SessionRestoring() {
   const t = useTranslate()
   return (
     <div className="flex min-h-svh items-center justify-center bg-shell">

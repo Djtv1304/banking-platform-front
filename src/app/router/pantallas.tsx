@@ -1,7 +1,8 @@
 import { Component, useEffect, useState, type ReactNode } from 'react'
 import { FileQuestion, ServerOff, TriangleAlert, type LucideIcon } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useRouteError } from 'react-router'
 
+import { PaginaSinDescargar } from '@/app/router/pagina'
 import { restoreSession } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { InstitucionDocumentTitle } from '@/shared/institucion'
@@ -58,23 +59,27 @@ export function ServidorSinRespuesta() {
   )
 }
 
-/**
- * `errorElement` de las rutas: un fallo al dibujar una pantalla. Dentro del menú sólo sustituye a la pantalla.
- * El detalle técnico queda en la consola. Las salidas recargan la página para partir de un estado limpio.
- */
-export function ErrorDePantalla({ completa = false }: { completa?: boolean }) {
+/** El detalle técnico queda en la consola. Las salidas recargan la página para partir de un estado limpio. */
+function Fallo({ completa, sinDescargar = false }: { completa: boolean; sinDescargar?: boolean }) {
   const t = useTranslate()
   const pantalla = (
     <Pantalla
       Icono={TriangleAlert}
       titulo={t('No pudimos mostrar esta pantalla')}
-      descripcion={t('Si estabas registrando una operación, comprueba que quedó guardada antes de repetirla.')}
+      descripcion={sinDescargar
+        ? t('Se cortó la conexión o hay una versión nueva del sistema.')
+        : t('Si estabas registrando una operación, comprueba que quedó guardada antes de repetirla.')}
     >
       <Button size="lg" onClick={() => window.location.reload()}>{t('Volver a cargar')}</Button>
       <Button size="lg" variant="outline" asChild><a href="/">{t('Volver al inicio')}</a></Button>
     </Pantalla>
   )
   return completa ? <VentanaCompleta>{pantalla}</VentanaCompleta> : pantalla
+}
+
+/** `errorElement` de las rutas: un fallo al bajar o al dibujar una pantalla. Dentro del menú sólo sustituye a la pantalla. */
+export function ErrorDePantalla({ completa = false }: { completa?: boolean }) {
+  return <Fallo completa={completa} sinDescargar={useRouteError() instanceof PaginaSinDescargar} />
 }
 
 /** Último recurso, para lo que falla fuera de las rutas: sin él la ventana queda en blanco. */
@@ -86,7 +91,7 @@ export class LimiteDeError extends Component<{ children: ReactNode }, { fallo: b
   }
 
   render() {
-    return this.state.fallo ? <ErrorDePantalla completa /> : this.props.children
+    return this.state.fallo ? <Fallo completa /> : this.props.children
   }
 }
 
