@@ -11,5 +11,7 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts', 'scripts/**/*.test.ts'],
     environment: 'node',
+    // La paleta se lee como texto para comprobar su contraste (src/styles/contraste.test.ts)
+    css: { include: [/styles\/index\.css/] },
   },
 })
