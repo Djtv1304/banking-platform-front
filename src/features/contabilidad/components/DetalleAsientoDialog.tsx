@@ -101,7 +101,7 @@ function ReversoDe({ idOriginal, onAbrir }: { idOriginal: number; onAbrir: (idAs
         variant="outline"
         size="sm"
         onClick={() => onAbrir(idOriginal)}
-        aria-label={`Abrir el asiento original ${numero ?? `n.º ${idOriginal}`}`}
+        aria-label={`Ver el asiento original ${numero ?? `n.º ${idOriginal}`}`}
         className="w-fit"
       >
         Ver el asiento original

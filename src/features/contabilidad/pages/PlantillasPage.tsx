@@ -111,8 +111,8 @@ function AyudaTraslado() {
 function accionDetalle(regla: ReglaContable) {
   const nombre = nombreRegla(regla)
   return regla.fuente === 'PLANTILLA_ASIENTO'
-    ? `Ver ${nombre}, versión ${regla.Version}`
-    : `Ver Bóveda, ${nombre}, ${regla.Naturaleza === 'I' ? 'ingreso' : 'egreso'}, agencia ${regla.IdAgencia}`
+    ? `Ver detalle: ${nombre}, versión ${regla.Version}`
+    : `Ver detalle: Bóveda, ${nombre}, ${regla.Naturaleza === 'I' ? 'ingreso' : 'egreso'}, agencia ${regla.IdAgencia}`
 }
 
 const columnas = ['Plantilla', 'Módulo contable', 'Desde', 'Hacia', 'Estado', 'Vigencia', 'Acción']
@@ -167,7 +167,7 @@ function TablaDesplazable({ etiqueta, children }: { etiqueta: string; children: 
       className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10" onClick={() => desplazar(1)}>
       Desplazar tabla a la derecha
     </Button>
-    <div ref={region} id={id} className="overflow-x-auto rounded-xl border border-border" role="region" aria-label={etiqueta}>
+    <div ref={region} id={id} className="overflow-x-auto rounded-xl border border-border" role="region" tabIndex={0} aria-label={etiqueta}>
       {children}
     </div>
   </div>
