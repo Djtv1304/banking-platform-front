@@ -83,7 +83,8 @@ describe('cuentas por producto', () => {
 
   it('localiza una etiqueta técnica y conserva el nombre contable personalizado', () => {
     const traducir = (etiqueta: string) => isMessage(etiqueta) ? translate('en', etiqueta) : etiqueta
-    expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: 'COMISION' }), traducir)).toBe('Fee')
+    expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: 'COMISION' }), traducir)).toBe('COMISION')
+    expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: '' }), traducir)).toBe('Fee')
     expect(descripcionClase(clase({ codigoRol: 'COMISION', nombreRol: 'Comisión propia ñ' }), traducir)).toBe('Comisión propia ñ')
   })
 

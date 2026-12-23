@@ -134,14 +134,9 @@ const origenCuenta: Readonly<Record<string, string>> = {
 }
 
 export function etiquetaContable(codigo?: string | null, descripcion?: string | null, traducir: (etiqueta: string) => string = etiqueta => etiqueta): string {
-  const valor = codigo?.trim() ?? ''
-  const clave = valor.toLocaleUpperCase('es')
-  const nombre = descripcion?.trim()
-  if (nombre && (/\s/.test(nombre) || nombre.toLocaleUpperCase('es') !== clave) && !/^[A-Z0-9]+(?:[_-][A-Z0-9]+)+$/.test(nombre)) return nombre
-  if (Object.hasOwn(etiquetas, clave)) return traducir(etiquetas[clave])
-  const legible = valor.replace(/([\p{Ll}\d])(\p{Lu})/gu, '$1 $2')
-    .replace(/[_-]+/g, ' ').trim().toLocaleLowerCase('es')
-  return legible ? legible.charAt(0).toLocaleUpperCase('es') + legible.slice(1) : traducir('Sin identificar')
+  if (descripcion != null && descripcion !== '') return descripcion
+  if (codigo == null || codigo === '') return traducir('Sin identificar')
+  return Object.hasOwn(etiquetas, codigo) ? traducir(etiquetas[codigo]) : codigo
 }
 
 export function etiquetaOrigenCuenta(codigo: string) {
@@ -193,9 +188,9 @@ export const presentacionSolicitudPlantilla = {
     }
     if (campo === 'codigoplantilla') {
       const nombre = datos.nombre ?? datos.Nombre
-      if (language === undefined) return etiquetaContable(valor, typeof nombre === 'string' ? nombre : undefined)
-      const codigo = valor.trim().toLocaleUpperCase('es')
-      if (typeof nombre === 'string' && nombre.trim() && (/\s/.test(nombre.trim()) || nombre.trim().toLocaleUpperCase('es') !== codigo) && !/^[A-Z0-9]+(?:[_-][A-Z0-9]+)+$/.test(nombre.trim())) return nombre.trim()
+      if (typeof nombre === 'string' && nombre !== '') return nombre
+      if (language === undefined) return etiquetaContable(valor)
+      const codigo = valor
       return Object.hasOwn(etiquetas, codigo) ? etiquetaSolicitud(etiquetas[codigo], language) : valor
     }
     if (['lado', 'tipomovimiento', 'base', 'componenteimporte', 'rol', 'codigorol', 'origen', 'estado', 'codigotipoasiento', 'codigoconcepto'].includes(campo)) {
@@ -205,4 +200,25 @@ export const presentacionSolicitudPlantilla = {
     }
     return undefined
   },
+}
+
+const codigosInterfaz: Readonly<Record<string, readonly [string, string]>> = {
+  ACTIVO: ['Activo', 'Asset'], PASIVO: ['Pasivo', 'Liability'], PATRIMONIO: ['Patrimonio', 'Equity'],
+  INGRESO: ['Ingreso', 'Income'], GASTO: ['Gasto', 'Expense'], CUENTA: ['Cuenta', 'Account'],
+  DEUDORA: ['Deudora', 'Debit'], ACREEDORA: ['Acreedora', 'Credit'],
+  CONTABILIZADO: ['Contabilizado', 'Posted'], REVERSADO: ['Reversado', 'Reversed'],
+  ANULADO: ['Anulado', 'Voided'], BORRADOR: ['Borrador', 'Draft'], PENDIENTE: ['Pendiente', 'Pending'],
+  APROBADO: ['Aprobado', 'Approved'], ACTIVA: ['Activa', 'Active'], INACTIVA: ['Inactiva', 'Inactive'],
+}
+
+/** Solo para códigos de enumeraciones contables conocidas; los desconocidos se conservan. */
+export function etiquetaCodigoContable(codigo: string | null | undefined, language: Language) {
+  if (!codigo) return '—'
+  if (Object.hasOwn(codigosInterfaz, codigo)) return codigosInterfaz[codigo][language === 'en' ? 1 : 0]
+  if (codigo === 'CREDITO') return language === 'en' ? 'Credit' : 'Crédito'
+  if (codigo === 'DEBITO') return language === 'en' ? 'Debit' : 'Débito'
+  return Object.hasOwn(etiquetas, codigo) ? etiquetaSolicitud(etiquetas[codigo], language) : codigo
+}
+export function etiquetaCodigoOrigen(codigo: string, language: Language) {
+  return Object.hasOwn(origenCuenta, codigo) ? etiquetaSolicitud(origenCuenta[codigo], language) : codigo
 }

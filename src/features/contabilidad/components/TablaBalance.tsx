@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
@@ -16,16 +17,18 @@ interface TablaBalanceProps {
 
 /** E4-02 · Filas del balance en orden de código, con sangría por nivel y la suma de débitos y créditos */
 export function TablaBalance({ cuentas, totales, enlaceMayor }: TablaBalanceProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <div className="overflow-x-auto">
-      <table aria-label="Cuentas del balance de comprobación" className="w-full min-w-[880px] text-left text-sm">
+      <table aria-label={t("Cuentas del balance de comprobación")} className="w-full min-w-[880px] text-left text-sm">
         <thead className="border-b border-border text-muted-foreground">
           <tr>
-            <th scope="col" className="px-3 py-3 font-medium">Cuenta</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Saldo inicial</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Débitos</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Créditos</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Saldo final</th>
+            <th scope="col" className="px-3 py-3 font-medium">{t("Cuenta")}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{t("Saldo inicial")}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{t("Débitos")}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{(language === 'en' ? 'Credits' : 'Créditos')}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{t("Saldo final")}</th>
           </tr>
         </thead>
         <tbody>
@@ -34,7 +37,7 @@ export function TablaBalance({ cuentas, totales, enlaceMayor }: TablaBalanceProp
             return (
               <tr key={c.idCuentaContable} className="border-b border-border">
                 <th scope="row" className={cn('py-3 pr-3 text-left font-normal text-heading', SANGRIA[sangriaNivel(c.nivel)], resaltada && 'font-semibold')}>
-                  <Link to={enlaceMayor(c.codigoCuenta)} aria-label={`Ver el libro mayor de ${c.codigoCuenta} ${c.nombreCuenta}`} className="rounded-md text-link tabular-nums underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
+                  <Link to={enlaceMayor(c.codigoCuenta)} aria-label={t('Ver el libro mayor de {codigo} {nombre}', { codigo: c.codigoCuenta, nombre: c.nombreCuenta })} className="rounded-md text-link tabular-nums underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
                     {c.codigoCuenta}
                   </Link>{' '}
                   {c.nombreCuenta}
@@ -49,7 +52,7 @@ export function TablaBalance({ cuentas, totales, enlaceMayor }: TablaBalanceProp
         </tbody>
         <tfoot className="border-t-2 border-border font-bold text-heading">
           <tr>
-            <th scope="row" className="px-3 py-3 text-left">Sumas</th>
+            <th scope="row" className="px-3 py-3 text-left">{t("Sumas")}</th>
             <td className="px-3 py-3" />
             <td className="px-3 py-3 text-right tabular-nums">{formatearSaldo(totales.debitos)}</td>
             <td className="px-3 py-3 text-right tabular-nums">{formatearSaldo(totales.creditos)}</td>

@@ -124,24 +124,24 @@ const MENSAJES: Record<string, string> = {
   AUTOAPROBACION_NO_PERMITIDA: 'No puedes aprobar un asiento que registraste tú: debe aprobarlo otra persona.',
 }
 
-export function mensajeErrorAsientoManual(error: ApiError, accion: 'guardar' | 'enviar' | 'anular' | 'reversar' = 'guardar') {
-  if (esNoDisponible(error)) return MENSAJE_ASIENTO_MANUAL_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
+export function mensajeErrorAsientoManual(error: ApiError, accion: 'guardar' | 'enviar' | 'anular' | 'reversar' = 'guardar', traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_ASIENTO_MANUAL_NO_DISPONIBLE)
+  if (MENSAJES[error.code]) return traducir(MENSAJES[error.code])
   if (error.status === 403) {
     return accion === 'reversar'
-      ? 'Tu rol no puede solicitar reversos de asientos.'
-      : 'Tu rol no puede registrar asientos manuales.'
+      ? traducir('Tu rol no puede solicitar reversos de asientos.')
+      : traducir('Tu rol no puede registrar asientos manuales.')
   }
   return error.message
 }
 
 /** «lineas[2].monto» → «Línea 3: …»; el resto de campos tal cual. Vacío si no hay errores de campo. */
-export function detalleErroresAsiento(error: ApiError): string[] {
+export function detalleErroresAsiento(error: ApiError, traducir: (texto: string) => string = texto => texto): string[] {
   return error.fields.map(({ field, message }) => {
     const linea = /^lineas\[(\d+)\]/.exec(field)
-    if (linea) return `Línea ${Number(linea[1]) + 1}: ${message}`
-    if (field === 'concepto') return `Concepto: ${message}`
-    if (field.startsWith('documentoSoporte')) return `Documento de soporte: ${message}`
+    if (linea) return `${traducir('Línea')} ${Number(linea[1]) + 1}: ${message}`
+    if (field === 'concepto') return `${traducir('Concepto')}: ${message}`
+    if (field.startsWith('documentoSoporte')) return `${traducir('Documento de soporte')}: ${message}`
     return message
   })
 }

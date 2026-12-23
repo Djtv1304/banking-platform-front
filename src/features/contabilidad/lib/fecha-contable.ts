@@ -1,3 +1,4 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { ApiError } from '@/shared/api'
 import type { FechaContable } from '@/features/contabilidad/api/fecha-contable.contract'
 
@@ -34,19 +35,19 @@ export function diasSiguientes(iso: string, cantidad = 7) {
   return dias
 }
 
-const formatoLargo = new Intl.DateTimeFormat('es-EC', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-const formatoCorto = new Intl.DateTimeFormat('es-EC', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
+const formatoLargo = (language: Language) => new Intl.DateTimeFormat(LOCALES[language], { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+const formatoCorto = (language: Language) => new Intl.DateTimeFormat(LOCALES[language], { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' })
 
 /** «martes, 17 de noviembre de 2026» */
-export function formatearFechaLarga(iso: string) {
+export function formatearFechaLarga(iso: string, language: Language = 'es') {
   const fecha = aUtc(iso)
-  return fecha ? formatoLargo.format(fecha) : iso
+  return fecha ? formatoLargo(language).format(fecha) : iso
 }
 
 /** «mar, 17 nov» */
-export function formatearFechaCorta(iso: string) {
+export function formatearFechaCorta(iso: string, language: Language = 'es') {
   const fecha = aUtc(iso)
-  return fecha ? formatoCorto.format(fecha) : iso
+  return fecha ? formatoCorto(language).format(fecha) : iso
 }
 
 /** `19:00:00` → `19:00` */
@@ -96,10 +97,10 @@ export const MENSAJE_CALENDARIO_SIN_FECHAS =
   'El calendario contable no tiene fechas cargadas para este período. Hay que generarlo antes de operar.'
 
 /** Mensaje de error al consultar una fecha del calendario */
-export function mensajeErrorFechaContable(error: ApiError) {
-  if (esFechaFueraDelCalendario(error)) return MENSAJE_FECHA_SIN_CALENDARIO
-  if (error.status === 400) return 'La fecha no es válida. Revisa el día, el mes y el año.'
-  if (error.status === 403) return 'Tu rol no tiene acceso a la fecha contable.'
-  if (error.code === 'CALENDARIO_SIN_FECHA') return MENSAJE_CALENDARIO_SIN_FECHAS
+export function mensajeErrorFechaContable(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  if (esFechaFueraDelCalendario(error)) return traducir(MENSAJE_FECHA_SIN_CALENDARIO)
+  if (error.status === 400) return traducir('La fecha no es válida. Revisa el día, el mes y el año.')
+  if (error.status === 403) return traducir('Tu rol no tiene acceso a la fecha contable.')
+  if (error.code === 'CALENDARIO_SIN_FECHA') return traducir(MENSAJE_CALENDARIO_SIN_FECHAS)
   return error.message
 }

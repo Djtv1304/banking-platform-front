@@ -14,7 +14,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/:clave` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/comisiones` | REDIRECCIÓN, sin interfaz propia | Router redirige a Productos; no es una pantalla adicional de este cierre |
-| `/contabilidad/plantillas` | PENDIENTE | `src/app/router/router.tsx` |
+| `/contabilidad/plantillas` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
 | `/aprobaciones` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/aprobaciones/:idSolicitud` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/auditoria` | PENDIENTE | `src/app/router/router.tsx` |
@@ -47,15 +47,15 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/productos/subproductos/:idSubProducto/condiciones` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Programación, configuración y acceso de solo lectura. [Evidencia](localizacion-productos.md) |
 | `/productos/subproductos/:idSubProducto/numeracion` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Prefijo y ejemplo simulado. [Evidencia](localizacion-productos.md) |
 | `/catalogos` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/importar-catalogo` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/cuentas-producto` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/fecha-contable` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/mayor` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/balance-comprobacion` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/asientos` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/asientos/nuevo` | PENDIENTE | `src/app/router/router.tsx` |
-| `/contabilidad/asientos/:idAsiento/editar` | PENDIENTE | `src/app/router/router.tsx` |
+| `/contabilidad` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/importar-catalogo` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/cuentas-producto` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/fecha-contable` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/mayor` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/balance-comprobacion` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/asientos` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/asientos/nuevo` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/contabilidad/asientos/:idAsiento/editar` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
 | `/usuarios` | PENDIENTE | `src/app/router/router.tsx` |
 | `/usuarios/:idUsuario` | PENDIENTE | `src/app/router/router.tsx` |
 | `/seguridad/roles` | CERRADO funcional local (simulado) | [Seguridad: evidencia](localizacion-seguridad.md); consulta clásica y por funciones, Chrome ES→EN→ES |
@@ -97,12 +97,12 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/clientes/components/GestionCliente.tsx` | EDICIÓN general verificada local; estado/historial fuera | Diálogo de edición, dos borradores independientes, error externo y éxito simulados ES/EN; ver informe Clientes consulta |
 | `src/features/clientes/components/GestionDirecciones.tsx` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Direcciones](localizacion-clientes-direcciones.md): listado, alta/edición, principal/retirada y consulta ES→EN→ES; borrador y máscaras conservados |
 | `src/features/clientes/components/RegistroClienteWizard.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/AsignarCuentaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/ConfirmarCuentaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/DetalleAsientoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/EditarNombreCuentaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/FeriadoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/NuevaSubcuentaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/contabilidad/components/AsignarCuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Alcance, resumen y avisos localizados; metadatos sin traducir datos API |
+| `src/features/contabilidad/components/ConfirmarCuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Títulos, botones y avisos reactivos; revisión de fuente |
+| `src/features/contabilidad/components/DetalleAsientoDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Etiquetas del detalle localizadas; revisión de fuente |
+| `src/features/contabilidad/components/EditarNombreCuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Prueba de borrador y validación preparada para Chrome |
+| `src/features/contabilidad/components/FeriadoDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Fuente localizada, variante no recorrida en Chrome |
+| `src/features/contabilidad/components/NuevaSubcuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Confirmación propia localizada y código preservado |
 | `src/features/cuenta/components/CambiarEstadoCuenta.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/cuenta/components/ConfirmarAperturaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/cuenta/components/EditarCupoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -152,13 +152,13 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/clientes/components/RepresentacionCliente.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/clientes/components/TutorCliente.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/clientes/components/VinculosPersonalesCliente.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/AccionesAsiento.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/CierreDiario.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/components/FeriadosAnio.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/pages/AsientosPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/pages/CuentasProductoPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/pages/LibroMayorPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
-| `src/features/contabilidad/pages/PlanCuentasPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/contabilidad/components/AccionesAsiento.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Confirmaciones y errores de código propio localizados; prueba focal |
+| `src/features/contabilidad/components/CierreDiario.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Tres estados en SSR y aviso de éxito preparado para Chrome |
+| `src/features/contabilidad/components/FeriadosAnio.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Etiquetas localizadas; revisión de fuente |
+| `src/features/contabilidad/pages/AsientosPage.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Listado, nota de exportación y acciones propias; prueba focal |
+| `src/features/contabilidad/pages/CuentasProductoPage.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Resumen de cambios y avisos localizados; prueba focal |
+| `src/features/contabilidad/pages/LibroMayorPage.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Consulta con datos simulados preparada para Chrome |
+| `src/features/contabilidad/pages/PlanCuentasPage.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Plan, filtro y edición preparados para Chrome |
 | `src/features/cuenta/components/AperturaCuentaForm.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/cuenta/components/CambioSubproductoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/cuenta/pages/CuposCuentaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -362,3 +362,7 @@ Cinco rutas implementadas; Chrome: un escenario ES→EN→ES pasó por las cinco
 | `/creditos/evidencias` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
 
 Los formularios propios, expediente, garantes, condiciones, firmas, mora y pagos incluidos se revisan en el corte. Seis escenarios Chrome simulados aprobados: filtros, condiciones, propósito y observación conservados, selección y datos propios; en configuración, cobros, seguimiento, refinanciaciones y evidencias se comprobó el título ES→EN→ES, con las demás variantes revisadas en código. 25 focales, tipos, build y lint aprobados; el informe conserva los fallos temporales de presupuesto de prueba y sus repeticiones focales. Ver [informe de Crédito](localizacion-credito.md) para cobertura, límites y pruebas focales. Sin publicación.
+
+## Contabilidad — cierre local verificado
+
+Se habilitó el idioma del módulo tras revisar los remates. Pasaron tipos/build, lint corregido de forma focal y las rondas unitarias afectadas documentadas (178 casos en la última tanda, con solo el archivo fallido repetido). Chrome aprobó cinco recorridos ES→EN→ES: plan/validación/borrador, mayor/filtros, asiento/concepto/cuenta/importes, cierre con respuesta ficticia y aviso reactivo, plantillas/nombre/filtro. Las demás variantes tienen revisión de fuente y pruebas aplicables, no se declaran ejecutadas en Chrome. Selector de encabezado e inicio intactos, ningún selector en diálogos. Datos personalizados y códigos desconocidos RAW. Ver [informe y límites](localizacion-contabilidad.md). No hubo escrituras reales ni publicación.

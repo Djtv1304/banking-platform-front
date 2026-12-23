@@ -58,7 +58,7 @@ export function motivoNoDesactivable(tipo: TipoAsiento): string | null {
 }
 
 const MODULOS: Record<string, string> = { Creditos: 'Créditos', Boveda: 'Bóveda' }
-export const etiquetaModulo = (modulo: string | null) => (modulo ? (MODULOS[modulo] ?? modulo) : 'Sin asignar')
+export const etiquetaModulo = (modulo: string | null, traducir: (texto: string) => string = texto => texto) => (modulo ? (Object.hasOwn(MODULOS, modulo) ? traducir(MODULOS[modulo]) : modulo) : traducir('Sin asignar'))
 
 /** Filtra por texto, sin distinguir tildes ni mayúsculas, en los campos indicados */
 export function filtrarPorTexto<T>(filas: readonly T[], busqueda: string, campos: (fila: T) => readonly string[]): readonly T[] {
@@ -76,10 +76,10 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
-export function mensajeErrorTiposConceptos(error: ApiError) {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
-  if (error.status === 403) return 'Tu rol no puede cambiar los tipos de asiento ni los conceptos.'
+export function mensajeErrorTiposConceptos(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_NO_DISPONIBLE)
+  if (Object.hasOwn(MENSAJES, error.code)) return traducir(MENSAJES[error.code])
+  if (error.status === 403) return traducir('Tu rol no puede cambiar los tipos de asiento ni los conceptos.')
   return error.message
 }
 

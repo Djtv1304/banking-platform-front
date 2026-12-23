@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { usePuedeFuncion } from '@/features/auth'
 import { FolderPlus, Pencil, Power, Trash2, type LucideIcon } from 'lucide-react'
 
@@ -14,13 +15,15 @@ interface AccionesCuentaProps {
 
 /** Acciones de quien tenga las funciones contabilidad.cuentas.editar y .eliminar (por defecto, CONTADOR). Una acción bloqueada queda deshabilitada con su motivo debajo */
 export function AccionesCuenta({ nodo, onAccion }: AccionesCuentaProps) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const { cuenta } = nodo
   const bloqueos = bloqueosCuenta(cuenta, nodo.hijos.length > 0)
   const activa = estaActiva(cuenta)
 
   const editar = usePuedeFuncion('contabilidad.cuentas.editar', true)
   const eliminar = usePuedeFuncion('contabilidad.cuentas.eliminar', true)
-  const acciones: { tipo: TipoAccion; label: string; Icono: LucideIcon; motivo: string | null; destructiva?: boolean }[] = [
+  const acciones: { tipo: TipoAccion; label: 'Nueva subcuenta' | 'Editar nombre' | 'Desactivar' | 'Activar' | 'Eliminar'; Icono: LucideIcon; motivo: string | null; destructiva?: boolean }[] = [
     { tipo: 'subcuenta', label: 'Nueva subcuenta', Icono: FolderPlus, motivo: bloqueos.nuevaSubcuenta },
     { tipo: 'nombre', label: 'Editar nombre', Icono: Pencil, motivo: bloqueos.renombrar },
     { tipo: 'estado', label: activa ? 'Desactivar' : 'Activar', Icono: Power, motivo: bloqueos.cambiarEstado, destructiva: activa },
@@ -28,7 +31,7 @@ export function AccionesCuenta({ nodo, onAccion }: AccionesCuentaProps) {
   ]
 
   return (
-    <section aria-label="Acciones de la cuenta" className="flex flex-col gap-3 border-t border-border pt-5">
+    <section aria-label={t("Acciones de la cuenta")} className="flex flex-col gap-3 border-t border-border pt-5">
       {acciones.filter((accion) => accion.tipo === 'eliminar' ? eliminar : editar).map(({ tipo, label, Icono, motivo, destructiva }) => {
         const idMotivo = `accion-${tipo}-motivo`
         return (
@@ -41,11 +44,11 @@ export function AccionesCuenta({ nodo, onAccion }: AccionesCuentaProps) {
               className="h-10 w-full justify-start rounded-lg px-3 font-semibold"
             >
               <Icono />
-              {label}
+              {tKnown(label)}
             </Button>
             {motivo && (
               <p id={idMotivo} className="text-xs text-muted-foreground">
-                {motivo}
+                {tKnown(motivo)}
               </p>
             )}
           </div>

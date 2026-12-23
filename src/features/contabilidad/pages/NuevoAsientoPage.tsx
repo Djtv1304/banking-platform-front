@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -39,6 +40,8 @@ const tarjeta = 'rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl
 
 /** E4-04 · Registrar (o seguir editando) un asiento manual y enviarlo a aprobación */
 export function NuevoAsientoPage() {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const { idAsiento: parametro } = useParams()
   const id = idDeRuta(parametro)
   const plan = usePlanCuentas()
@@ -49,17 +52,16 @@ export function NuevoAsientoPage() {
   const enviado = enviadoDeNavegacion(useLocation().state)
 
   const contenido = (() => {
-    if (id === undefined) return <Aviso tono="error">El enlace del asiento no es válido.</Aviso>
+    if (id === undefined) return <Aviso tono="error">{t("El enlace del asiento no es válido.")}</Aviso>
     // Antes que el aviso de «sólo borradores»: tras enviar, el asiento recargado ya no es borrador
     if (enviado) return <AsientoEnviado pendiente={enviado.pendiente} />
     if (plan.isError) return <Aviso tono="error">{mensajeErrorPlanCuentas(toApiError(plan.error), 'consulta')}</Aviso>
-    if (id !== null && asiento.isError) return <Aviso tono="error">{mensajeErrorAsientos(toApiError(asiento.error))}</Aviso>
+    if (id !== null && asiento.isError) return <Aviso tono="error">{mensajeErrorAsientos(toApiError(asiento.error), traducir)}</Aviso>
     if (id !== null && tipos.isError) return <Aviso tono="error">{toApiError(tipos.error).message}</Aviso>
-    if (plan.isPending || (id !== null && (asiento.isPending || tipos.isPending))) return <Cargando texto="Preparando el asiento…" />
+    if (plan.isPending || (id !== null && (asiento.isPending || tipos.isPending))) return <Cargando texto={t("Preparando el asiento…")} />
     if (asiento.data && !esBorrador(asiento.data.estado)) {
       return (
-        <Aviso>
-          Sólo se editan los borradores. El asiento {asiento.data.numeroAsiento} está «{etiquetaEstadoAsiento(asiento.data.estado)}».
+        <Aviso>{t("Sólo se editan los borradores. El asiento")} {asiento.data.numeroAsiento} está «{etiquetaEstadoAsiento(asiento.data.estado)}».
         </Aviso>
       )
     }
@@ -79,15 +81,12 @@ export function NuevoAsientoPage() {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <Link to="/contabilidad/asientos" className="w-fit text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">
-          ← Asientos contables
+        <Link to="/contabilidad/asientos" className="w-fit text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">{t("← Asientos contables")}
         </Link>
         <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">
-          {enviado ? 'Asiento manual' : id ? 'Editar borrador de asiento' : 'Nuevo asiento manual'}
+          {enviado ? t('Asiento manual') : id ? t('Editar borrador de asiento') : t('Nuevo asiento manual')}
         </h1>
-        <p className="text-base text-muted-foreground">
-          Registra las líneas, revisa que el debe y el haber cuadren y envíalo a aprobación. Otra persona lo aprueba en
-          Aprobaciones; mientras tanto no afecta los saldos.
+        <p className="text-base text-muted-foreground">{t("Registra las líneas, revisa que el debe y el haber cuadren y envíalo a aprobación. Otra persona lo aprueba en Aprobaciones; mientras tanto no afecta los saldos.")}
         </p>
       </header>
       {contenido}
@@ -118,25 +117,28 @@ function enviadoDeNavegacion(estado: unknown): { pendiente: boolean } | null {
 }
 
 function AsientoEnviado({ pendiente }: { pendiente: boolean }) {
+  const t = useTranslate()
   return (
     <section className={cn(tarjeta, 'flex flex-col gap-4')} aria-labelledby="asiento-enviado">
       <h2 id="asiento-enviado" className="text-xl font-semibold text-heading">
-        {pendiente ? 'Asiento enviado a aprobación' : 'Asiento registrado'}
+        {pendiente ? t('Asiento enviado a aprobación') : t('Asiento registrado')}
       </h2>
       <p className="text-muted-foreground">
         {pendiente
-          ? 'Queda pendiente hasta que otra persona lo apruebe en Aprobaciones. Al aprobarlo se contabiliza con su número, quién lo registró y quién lo aprobó.'
-          : 'El servidor lo registró sin pasar por aprobación.'}
+          ? t('Queda pendiente hasta que otra persona lo apruebe en Aprobaciones. Al aprobarlo se contabiliza con su número, quién lo registró y quién lo aprobó.')
+          : t('El servidor lo registró sin pasar por aprobación.')}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button asChild><Link to="/aprobaciones">Ver aprobaciones</Link></Button>
-        <Button asChild variant="outline"><Link to="/contabilidad/asientos">Volver a asientos</Link></Button>
+        <Button asChild><Link to="/aprobaciones">{t("Ver aprobaciones")}</Link></Button>
+        <Button asChild variant="outline"><Link to="/contabilidad/asientos">{t("Volver a asientos")}</Link></Button>
       </div>
     </section>
   )
 }
 
 function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContable[]; asiento?: AsientoDetalle; tipoInicial: TipoAsientoManual }) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const navigate = useNavigate()
   // Al guardar desde «nuevo» la ruta cambia y el formulario se monta de nuevo: el aviso llega por la navegación
   const guardadoAlNavegar = guardadoDeNavegacion(useLocation().state)
@@ -214,10 +216,10 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
   const verDocumento = intentado && fallaDocumento
 
   return (
-    <form className="flex flex-col gap-6" noValidate onSubmit={event => event.preventDefault()} aria-label="Asiento manual">
-      <section className={cn(tarjeta, 'grid gap-5 md:grid-cols-[2fr_1fr]')} aria-label="Datos del asiento">
+    <form className="flex flex-col gap-6" noValidate onSubmit={event => event.preventDefault()} aria-label={t("Asiento manual")}>
+      <section className={cn(tarjeta, 'grid gap-5 md:grid-cols-[2fr_1fr]')} aria-label={t("Datos del asiento")}>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={idConcepto} className="text-sm font-semibold text-heading">Concepto</Label>
+          <Label htmlFor={idConcepto} className="text-sm font-semibold text-heading">{t("Concepto")}</Label>
           <Textarea
             id={idConcepto}
             value={concepto}
@@ -231,15 +233,14 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
             onChange={event => setConcepto(event.target.value)}
           />
           {verConcepto ? (
-            <p id={`${idConcepto}-error`} className="text-sm text-destructive">{fallaConcepto}</p>
+            <p id={`${idConcepto}-error`} className="text-sm text-destructive">{fallaConcepto && traducir(fallaConcepto)}</p>
           ) : (
-            <p id={`${idConcepto}-ayuda`} className="text-xs text-muted-foreground">
-              Por qué se registra el asiento. {concepto.trim().length}/{CONCEPTO_ASIENTO_MAXIMO}
+            <p id={`${idConcepto}-ayuda`} className="text-xs text-muted-foreground">{t("Por qué se registra el asiento.")} {concepto.trim().length}/{CONCEPTO_ASIENTO_MAXIMO}
             </p>
           )}
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={idAgenciaCampo} className="text-sm font-semibold text-heading">Agencia</Label>
+          <Label htmlFor={idAgenciaCampo} className="text-sm font-semibold text-heading">{t("Agencia")}</Label>
           <select
             id={idAgenciaCampo}
             value={idAgencia}
@@ -250,21 +251,20 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
             className="h-11 w-full rounded-xl border border-border bg-field px-3 text-base text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-70 dark:scheme-dark"
             onChange={event => setAgenciaElegida(event.target.value)}
           >
-            <option value="">Elige la agencia</option>
+            <option value="">{t("Elige la agencia")}</option>
             {opcionesAgencia.map(agencia => (
               <option key={agencia.idAgencia} value={agencia.idAgencia}>{etiquetaAgencia(agencia)}</option>
             ))}
           </select>
           {verAgencia ? (
-            <p id={`${idAgenciaCampo}-error`} className="text-sm text-destructive">{fallaAgencia}</p>
+            <p id={`${idAgenciaCampo}-error`} className="text-sm text-destructive">{fallaAgencia && traducir(fallaAgencia)}</p>
           ) : (
-            <p id={`${idAgenciaCampo}-ayuda`} className="text-xs text-muted-foreground">
-              La fecha la pone el sistema: la fecha contable vigente.
+            <p id={`${idAgenciaCampo}-ayuda`} className="text-xs text-muted-foreground">{t("La fecha la pone el sistema: la fecha contable vigente.")}
             </p>
           )}
         </div>
         <fieldset className="flex flex-col gap-2 md:col-span-2" aria-describedby={tipo === 'APERTURA' ? 'asiento-tipo-ayuda' : undefined}>
-          <legend className="mb-2 text-sm font-semibold text-heading">Tipo de asiento</legend>
+          <legend className="mb-2 text-sm font-semibold text-heading">{t("Tipo de asiento")}</legend>
           <div className="flex flex-wrap gap-3">
             {OPCIONES_TIPO.map(opcion => (
               <label
@@ -280,20 +280,19 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
                   className="size-4 accent-primary"
                   onChange={() => setTipo(opcion.valor)}
                 />
-                {opcion.etiqueta}
+                {traducir(opcion.etiqueta)}
               </label>
             ))}
           </div>
           {tipo === 'APERTURA' && (
-            <p id="asiento-tipo-ayuda" className="text-xs text-muted-foreground">Registra los saldos iniciales de la cooperativa.</p>
+            <p id="asiento-tipo-ayuda" className="text-xs text-muted-foreground">{t("Registra los saldos iniciales de la cooperativa.")}</p>
           )}
         </fieldset>
         <fieldset
           className="flex flex-col gap-2 md:col-span-2"
           aria-describedby={verDocumento ? 'asiento-documento-error' : undefined}
         >
-          <legend className="mb-2 text-sm font-semibold text-heading">
-            Documento de soporte <span className="font-normal text-muted-foreground">(opcional)</span>
+          <legend className="mb-2 text-sm font-semibold text-heading">{t("Documento de soporte")} <span className="font-normal text-muted-foreground">{t("(opcional)")}</span>
           </legend>
           <div className="grid gap-3 sm:grid-cols-[1fr_2fr]">
             <Input
@@ -301,8 +300,8 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
               value={documento.tipo}
               maxLength={DOCUMENTO_TIPO_MAXIMO}
               autoComplete="off"
-              placeholder="Tipo, p. ej. Factura"
-              aria-label="Tipo de documento"
+              placeholder={t("Tipo, p. ej. Factura")}
+              aria-label={t("Tipo de documento")}
               aria-invalid={verDocumento && !documento.tipo.trim() ? true : undefined}
               disabled={ocupado}
               className="h-11 rounded-xl border-border bg-field text-base md:text-base dark:bg-field"
@@ -313,30 +312,30 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
               value={documento.numero}
               maxLength={DOCUMENTO_NUMERO_MAXIMO}
               autoComplete="off"
-              placeholder="Número, p. ej. 001-001-000012345"
-              aria-label="Número del documento"
+              placeholder={t("Número, p. ej. 001-001-000012345")}
+              aria-label={t("Número del documento")}
               aria-invalid={verDocumento && !documento.numero.trim() ? true : undefined}
               disabled={ocupado}
               className="h-11 rounded-xl border-border bg-field text-base md:text-base dark:bg-field"
               onChange={event => setDocumento(d => ({ ...d, numero: event.target.value }))}
             />
           </div>
-          {verDocumento && <p id="asiento-documento-error" className="text-sm text-destructive">{fallaDocumento}</p>}
+          {verDocumento && <p id="asiento-documento-error" className="text-sm text-destructive">{fallaDocumento && traducir(fallaDocumento)}</p>}
         </fieldset>
       </section>
 
       <section className={tarjeta} aria-labelledby="asiento-lineas">
-        <h2 id="asiento-lineas" className="mb-4 text-xl font-semibold text-heading">Líneas</h2>
+        <h2 id="asiento-lineas" className="mb-4 text-xl font-semibold text-heading">{t("Líneas")}</h2>
         <GrillaAsiento id="asiento" grilla={grilla} mostrarErrores={intentado} deshabilitada={ocupado} />
       </section>
 
-      {resultado?.tipo === 'guardado' && <Aviso>Borrador guardado. Puedes seguir editándolo o enviarlo a aprobación.</Aviso>}
+      {resultado?.tipo === 'guardado' && <Aviso>{t("Borrador guardado. Puedes seguir editándolo o enviarlo a aprobación.")}</Aviso>}
       {resultado?.tipo === 'error' && (
         <Aviso tono="error">
-          <span>{mensajeErrorAsientoManual(resultado.error, 'guardar')}</span>
-          {detalleErroresAsiento(resultado.error).length > 0 && (
+          <span>{mensajeErrorAsientoManual(resultado.error, 'guardar', traducir)}</span>
+          {detalleErroresAsiento(resultado.error, traducir).length > 0 && (
             <ul className="list-disc pl-5">
-              {detalleErroresAsiento(resultado.error).map(texto => <li key={texto}>{texto}</li>)}
+              {detalleErroresAsiento(resultado.error, traducir).map(texto => <li key={texto}>{texto}</li>)}
             </ul>
           )}
         </Aviso>
@@ -344,10 +343,10 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
         {motivoNoEnviar && (
-          <p id="asiento-motivo" className="text-sm text-muted-foreground sm:mr-auto">{motivoNoEnviar}</p>
+          <p id="asiento-motivo" className="text-sm text-muted-foreground sm:mr-auto">{traducir(motivoNoEnviar)}</p>
         )}
         <Button type="button" variant="outline" onClick={() => void alGuardar()} disabled={ocupado}>
-          {guardar.isPending && !enviar.isPending ? 'Guardando…' : 'Guardar borrador'}
+          {guardar.isPending && !enviar.isPending ? t('Guardando…') : t('Guardar borrador')}
         </Button>
         <Button
           type="button"
@@ -355,7 +354,7 @@ function FormularioAsiento({ plan, asiento, tipoInicial }: { plan: CuentaContabl
           disabled={!puedeEnviar}
           aria-describedby={motivoNoEnviar ? 'asiento-motivo' : undefined}
         >
-          {enviar.isPending ? 'Enviando…' : 'Enviar a aprobación'}
+          {enviar.isPending ? t('Enviando…') : t('Enviar a aprobación')}
         </Button>
       </div>
     </form>

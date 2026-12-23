@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { FechaContable } from '@/features/contabilidad/api/fecha-contable.contract'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
@@ -18,21 +19,22 @@ export interface ConsultaFecha {
  * Un 404 es el caso «fuera del calendario»: se explica, no es un fallo del sistema.
  */
 export function ResultadoConsultaFecha({ consulta }: { consulta: ConsultaFecha }) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   if (consulta.isError) {
     const error = toApiError(consulta.error)
     if (error.status === 400) return null
     return (
       <Aviso tono={error.status === 404 ? 'info' : 'error'}>
-        {mensajeErrorFechaContable(error)}
+        {mensajeErrorFechaContable(error, traducir)}
         {error.status !== 404 && (
           <Button variant="outline" size="sm" onClick={() => consulta.refetch()} className="w-fit">
-            Reintentar
-          </Button>
+            {t("Reintentar")}</Button>
         )}
       </Aviso>
     )
   }
-  if (consulta.isPending) return <Cargando texto="Consultando la fecha…" />
+  if (consulta.isPending) return <Cargando texto={t("Consultando la fecha…")} />
   if (!consulta.data) return null
   return (
     <div className="rounded-xl border border-border bg-field p-5">

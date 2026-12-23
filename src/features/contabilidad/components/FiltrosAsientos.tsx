@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
@@ -63,6 +64,7 @@ const PLAN_VACIO: readonly CuentaContable[] = []
  * (cuenta, número y montos), con «Consultar», Enter o al elegir la cuenta de la lista.
  */
 export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = false, agenciaFija, permitirTodas = true, agenciaInicial }: FiltrosAsientosProps) {
+  const t = useTranslate()
   const [borrador, setBorrador] = useState(() => borradorAsientosInicial())
   const [aplicados, setAplicados] = useState<Filtros>(() => filtrosAsientosIniciales())
   // Los errores de lo escrito salen al consultar, no a media palabra
@@ -122,13 +124,13 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
   )
 
   return (
-    <form onSubmit={enviar} noValidate aria-label="Filtros de asientos" className="flex flex-col gap-5">
+    <form onSubmit={enviar} noValidate aria-label={t("Filtros de asientos")} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         <div className="grid gap-5 sm:col-span-2 lg:col-span-3 lg:grid-cols-2">
           <RangoFechasLibro prefijo="asientos" rango={borrador} errores={visibles} onCambiar={({ fechaDesde, fechaHasta }) => aplicar({ fechaDesde, fechaHasta })} />
         </div>
 
-        <Campo id="agencia-asiento" label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
+        <Campo id="agencia-asiento" label={t("Agencia")} error={agencias.isError ? t('No pudimos cargar las agencias.') : undefined}>
           <select
             id="agencia-asiento"
             className={selectClassName}
@@ -136,8 +138,8 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
             value={bloquearAgencia ? agenciaFija ?? "" : borrador.idAgencia || (!permitirTodas ? agenciaInicial ?? "" : "")}
             onChange={(evento) => cambiar('idAgencia')(evento.target.value)}
           >
-            {!bloquearAgencia && permitirTodas && <option value="">Todas</option>}
-            {bloquearAgencia && !agenciaFija && <option value="">Verificando agencia...</option>}
+            {!bloquearAgencia && permitirTodas && <option value="">{t("Todas")}</option>}
+            {bloquearAgencia && !agenciaFija && <option value="">{t("Verificando agencia...")}</option>}
             {bloquearAgencia && agenciaFija && !agencias.data.some((a) => a.idAgencia === agenciaFija) && <option value={agenciaFija}>{agenciaFija}</option>}
             {agencias.data.filter((agencia) => !bloquearAgencia || agencia.idAgencia === agenciaFija).map((agencia) => (
               <option key={agencia.idAgencia} value={agencia.idAgencia}>
@@ -145,17 +147,17 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
               </option>
             ))}
           </select>
-          {bloquearAgencia && <p className="text-sm text-muted-foreground">Agencia definida por su contexto operativo.</p>}
+          {bloquearAgencia && <p className="text-sm text-muted-foreground">{t("Agencia definida por su contexto operativo.")}</p>}
         </Campo>
 
-        <Campo id="origen-asiento" label="Origen">
+        <Campo id="origen-asiento" label={t("Origen")}>
           <select
             id="origen-asiento"
             className={selectClassName}
             value={borrador.origen}
             onChange={(evento) => cambiar('origen')(evento.target.value)}
           >
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {ORIGENES_ASIENTO.map((origen) => (
               <option key={origen} value={origen}>
                 {etiquetaOrigenAsiento(origen)}
@@ -164,14 +166,14 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
           </select>
         </Campo>
 
-        <Campo id="estado-asiento" label="Estado">
+        <Campo id="estado-asiento" label={t("Estado")}>
           <select
             id="estado-asiento"
             className={selectClassName}
             value={borrador.estado}
             onChange={(evento) => cambiar('estado')(evento.target.value)}
           >
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {ESTADOS_ASIENTO.map((estado) => (
               <option key={estado} value={estado}>
                 {etiquetaEstadoAsiento(estado)}
@@ -183,23 +185,23 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
         <div className="sm:col-span-2 lg:col-span-3">
           <CuentaLibro
             id="cuenta-asiento"
-            label="Cuenta contable"
+            label={t("Cuenta contable")}
             plan={plan}
             valor={borrador.cuenta}
             onCambiar={escribirCuenta}
             disabled={!planCuentas.data}
-            error={planCuentas.isError ? 'No pudimos cargar el plan de cuentas.' : visibles.cuenta}
-            ayuda={cuenta && !cuenta.esImputable ? 'Es una cuenta de grupo: no incluye los asientos de sus subcuentas.' : undefined}
+            error={planCuentas.isError ? t('No pudimos cargar el plan de cuentas.') : visibles.cuenta}
+            ayuda={cuenta && !cuenta.esImputable ? t('Es una cuenta de grupo: no incluye los asientos de sus subcuentas.') : undefined}
           />
         </div>
 
-        <Campo id="numero-asiento" label="Número de asiento">
+        <Campo id="numero-asiento" label={t("Número de asiento")}>
           <Input
             id="numero-asiento"
             value={borrador.numeroAsiento}
             onChange={(evento) => escribir('numeroAsiento')(evento.target.value)}
             maxLength={NUMERO_ASIENTO_MAXIMO}
-            placeholder="Completo: 20261201-001-000001"
+            placeholder={t("Completo: 20261201-001-000001")}
             autoComplete="off"
             className={campoClassName}
           />
@@ -210,14 +212,12 @@ export function FiltrosAsientos({ consultando, onConsultar, bloquearAgencia = fa
 
       <div className="flex flex-wrap justify-end gap-3">
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
-          Limpiar filtros
-        </Button>
+          {t("Limpiar filtros")}</Button>
         <Button type="submit" disabled={consultando} className="h-[52px] rounded-xl px-6 text-base">
-          Consultar
-        </Button>
+          {t("Consultar")}</Button>
       </div>
       <p role="status" className="min-h-5 text-sm text-muted-foreground">
-        {consultando ? 'Actualizando resultados…' : porAplicar ? 'Pulsa «Consultar» para aplicar los cambios.' : ''}
+        {consultando ? t('Actualizando resultados…') : porAplicar ? t('Pulsa «Consultar» para aplicar los cambios.') : ''}
       </p>
     </form>
   )

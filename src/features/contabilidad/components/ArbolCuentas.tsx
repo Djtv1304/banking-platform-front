@@ -1,10 +1,13 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { formatCurrency } from '@/shared/i18n/formats'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { ChevronRight } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
 import { accionTeclado, aplanarVisibles, hijosVisibles, type NodoCuenta } from '@/features/contabilidad/lib/arbol'
-import { estaActiva, etiquetaNaturaleza, formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import { estaActiva } from '@/features/contabilidad/lib/cuenta-contable'
+import { etiquetaCodigoContable } from '@/features/contabilidad/lib/etiquetas'
 
 interface ArbolCuentasProps {
   raices: readonly NodoCuenta[]
@@ -23,6 +26,8 @@ interface ArbolCuentasProps {
  * pintan.
  */
 export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, seleccionada, onAlternar, onSeleccionar }: ArbolCuentasProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   const filas = useMemo(() => aplanarVisibles(raices, abiertos, visibles), [raices, abiertos, visibles])
   const [foco, setFoco] = useState<number | null>(null)
   const elementos = useRef(new Map<number, HTMLLIElement>())
@@ -60,7 +65,7 @@ export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, selecc
             else elementos.current.delete(id)
           }}
           role="treeitem"
-          aria-label={`${cuenta.codigoCuenta} ${cuenta.nombreCuenta}${activa ? '' : ', inactiva'}`}
+          aria-label={`${cuenta.codigoCuenta} ${cuenta.nombreCuenta}${activa ? '' : t(', inactiva')}`}
           aria-level={nodo.nivel}
           aria-setsize={hermanos.length}
           aria-posinset={indice + 1}
@@ -94,14 +99,14 @@ export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, selecc
                 {cuenta.nombreCuenta}
               </span>
             </div>
-            <span className="hidden w-20 shrink-0 text-muted-foreground lg:block">{etiquetaNaturaleza(cuenta.naturaleza)}</span>
-            <span className="hidden w-20 shrink-0 text-muted-foreground md:block">{cuenta.esImputable ? 'Sí' : 'No'}</span>
+            <span className="hidden w-20 shrink-0 text-muted-foreground lg:block">{cuenta.naturaleza.trim() ? etiquetaCodigoContable(cuenta.naturaleza, language) : '—'}</span>
+            <span className="hidden w-20 shrink-0 text-muted-foreground md:block">{cuenta.esImputable ? t('Sí') : t('No')}</span>
             <span className="hidden w-20 shrink-0 sm:block">
               <Badge className={cn('h-6 px-2.5', activa ? 'bg-primary/15 text-foreground' : 'bg-muted text-muted-foreground')}>
-                {activa ? 'Activa' : 'Inactiva'}
+                {activa ? t('Activa') : t('Inactiva')}
               </Badge>
             </span>
-            <span className="w-28 shrink-0 text-right font-medium text-heading tabular-nums">{formatearSaldo(cuenta.saldo)}</span>
+            <span className="w-28 shrink-0 text-right font-medium text-heading tabular-nums">{formatCurrency(language, cuenta.saldo, 'USD')}</span>
           </div>
           {abierto && <ul role="group">{pintar(hijos)}</ul>}
         </li>
@@ -113,13 +118,13 @@ export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, selecc
   return (
     <div className="flex flex-col gap-1">
       <div aria-hidden="true" className="flex items-center gap-3 border-b border-border pr-3 pb-2 text-xs font-semibold text-muted-foreground uppercase">
-        <span className="flex-1 pl-8">Código y nombre</span>
-        <span className="hidden w-20 lg:block">Naturaleza</span>
-        <span className="hidden w-20 md:block">Imputable</span>
-        <span className="hidden w-20 sm:block">Estado</span>
-        <span className="w-28 text-right">Saldo</span>
+        <span className="flex-1 pl-8">{t("Código y nombre")}</span>
+        <span className="hidden w-20 lg:block">{t("Naturaleza")}</span>
+        <span className="hidden w-20 md:block">{t("Imputable")}</span>
+        <span className="hidden w-20 sm:block">{t("Estado")}</span>
+        <span className="w-28 text-right">{t("Saldo")}</span>
       </div>
-      <ul role="tree" aria-label="Plan de cuentas" onKeyDown={alPulsar} className="max-h-[65vh] overflow-y-auto py-1">
+      <ul role="tree" aria-label={t("Plan de cuentas")} onKeyDown={alPulsar} className="max-h-[65vh] overflow-y-auto py-1">
         {pintar(primerNivel)}
       </ul>
     </div>

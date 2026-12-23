@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 
@@ -13,17 +14,20 @@ import {
 } from '@/features/contabilidad/components/CatalogoContable'
 import { ConceptoDialog, type ConceptoEnEdicion } from '@/features/contabilidad/components/ConceptoDialog'
 import { useConceptos, useEditarConcepto } from '@/features/contabilidad/hooks/useTiposConceptos'
-import { estadoContrario, filtrarPorTexto, mensajeErrorTiposConceptos } from '@/features/contabilidad/lib/tipos-conceptos'
+import { estadoContrario, filtrarPorTexto } from '@/features/contabilidad/lib/tipos-conceptos'
 
-const COLUMNAS: readonly ColumnaTabla<ConceptoContable>[] = [
-  { id: 'codigo', titulo: 'Código', celda: (concepto) => <span className="font-mono">{concepto.codigo}</span> },
-  { id: 'detalle', titulo: 'Detalle', celda: (concepto) => concepto.detalle },
-  { id: 'asientos', titulo: 'Con asientos', celda: (concepto) => (concepto.tieneAsientos ? 'Sí' : 'No') },
-  { id: 'estado', titulo: 'Estado', celda: (concepto) => <EstadoCatalogoBadge estado={concepto.estado} /> },
-]
+function columnas(t: ReturnType<typeof useTranslate>): readonly ColumnaTabla<ConceptoContable>[] {
+  return [
+  { id: 'codigo', titulo: t('Código'), celda: (concepto) => <span className="font-mono">{concepto.codigo}</span> },
+  { id: 'detalle', titulo: t('Detalle'), celda: (concepto) => concepto.detalle },
+  { id: 'asientos', titulo: t('Con asientos'), celda: (concepto) => (concepto.tieneAsientos ? t('Sí') : t('No')) },
+  { id: 'estado', titulo: t('Estado'), celda: (concepto) => <EstadoCatalogoBadge estado={concepto.estado} /> },
+  ]
+}
 
 /** E2-04 · Catálogo libre: se crean, se editan y se desactivan; no se eliminan */
 export function Conceptos({ puedeEditar }: { puedeEditar: boolean }) {
+  const t = useTranslate()
   const conceptos = useConceptos()
   const editar = useEditarConcepto()
   const [busqueda, setBusqueda] = useState('')
@@ -37,8 +41,8 @@ export function Conceptos({ puedeEditar }: { puedeEditar: boolean }) {
     editar.mutate(
       { id: concepto.idConceptoContable, cambios: { estado } },
       {
-        onSuccess: () => setAviso({ texto: `${estado === 'Activo' ? 'Activamos' : 'Desactivamos'} el concepto ${concepto.codigo}.` }),
-        onError: (error) => setAviso({ tono: 'error', texto: mensajeErrorTiposConceptos(toApiError(error)) }),
+        onSuccess: () => setAviso({ mensaje: { clave: estado === 'Activo' ? 'Activamos el concepto {codigo}.' : 'Desactivamos el concepto {codigo}.', valores: { codigo: concepto.codigo } } }),
+        onError: (error) => setAviso({ tono: 'error', error: toApiError(error) }),
         onSettled: () => setPorDesactivar(null),
       },
     )
@@ -46,7 +50,7 @@ export function Conceptos({ puedeEditar }: { puedeEditar: boolean }) {
 
   const acciones: ColumnaTabla<ConceptoContable> = {
     id: 'acciones',
-    titulo: 'Acciones',
+    titulo: t('Acciones'),
     derecha: true,
     celda: (concepto) => (
       <AccionesCatalogo
@@ -61,44 +65,44 @@ export function Conceptos({ puedeEditar }: { puedeEditar: boolean }) {
 
   return (
     <SeccionCatalogo
-      titulo="Conceptos contables"
+      titulo={t("Conceptos contables")}
       aviso={aviso}
       accion={
         puedeEditar && (
           <Button onClick={() => setEnEdicion(null)} className="font-semibold">
-            <Plus /> Nuevo concepto
+            <Plus />{t("Nuevo concepto")}
           </Button>
         )
       }
     >
       <TablaPaginada
-        etiqueta="Conceptos contables"
-        columnas={puedeEditar ? [...COLUMNAS, acciones] : COLUMNAS}
+        etiqueta={t('Conceptos contables')}
+        columnas={puedeEditar ? [...columnas(t), acciones] : columnas(t)}
         filas={filtrarPorTexto(conceptos.data ?? [], busqueda, (c) => [c.codigo, c.detalle])}
         claveFila={(concepto) => concepto.idConceptoContable}
-        filtros={<BuscadorCatalogo etiqueta="Buscar concepto" valor={busqueda} onCambiar={setBusqueda} />}
+        filtros={<BuscadorCatalogo etiqueta={t('Buscar concepto')} valor={busqueda} onCambiar={setBusqueda} />}
         estado={{
           cargando: conceptos.isPending,
           error: conceptos.error,
           reintentar: () => void conceptos.refetch(),
-          vacio: { titulo: busqueda ? 'Ningún concepto coincide con la búsqueda' : 'No hay conceptos registrados', descripcion: '' },
+          vacio: { titulo: busqueda ? t('Ningún concepto coincide con la búsqueda') : t('No hay conceptos registrados'), descripcion: '' },
         }}
       />
 
       <ConceptoDialog
         concepto={enEdicion}
         onCerrar={() => setEnEdicion(undefined)}
-        onHecho={(texto) => {
+        onHecho={(mensaje) => {
           setEnEdicion(undefined)
-          setAviso({ texto })
+          setAviso({ mensaje })
         }}
       />
       <DialogoConfirmacion
         abierto={porDesactivar !== null}
         onAbiertoChange={(abierto) => !abierto && setPorDesactivar(null)}
-        titulo={`Desactivar ${porDesactivar?.codigo ?? ''}`}
-        descripcion="No se podrá usar en plantillas nuevas. Las plantillas que ya lo usan no cambian."
-        textoConfirmar="Desactivar"
+        titulo={t('Desactivar {nombre}', { nombre: porDesactivar?.codigo ?? '' })}
+        descripcion={t("No se podrá usar en plantillas nuevas. Las plantillas que ya lo usan no cambian.")}
+        textoConfirmar={t('Desactivar')}
         procesando={editar.isPending}
         onConfirmar={() => {
           if (porDesactivar) cambiarEstado(porDesactivar)

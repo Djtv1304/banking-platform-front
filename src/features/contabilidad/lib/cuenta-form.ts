@@ -1,3 +1,5 @@
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { z } from 'zod'
 
 import { admiteSubcuentas, LARGO_CODIGO_PADRE, LARGO_CODIGO_SUBCUENTA } from '@/features/contabilidad/lib/cuenta-contable'
@@ -68,3 +70,18 @@ export const a11yCampoCuenta = (id: string, error?: string, ayuda?: string) => (
   'aria-invalid': !!error,
   'aria-describedby': error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined,
 })
+
+/** Solo los errores de Zod del formulario se presentan en el idioma elegido. */
+export function mensajeValidacionCuenta(error: { type?: string; message?: string } | undefined, language: Language) {
+  const mensaje = error?.message
+  if (!mensaje || error?.type === 'server') return mensaje
+  if (mensaje === 'Escribe el nombre de la cuenta.') return translate(language, 'Escribe el nombre de la cuenta.')
+  if (mensaje === 'Escribe el código de la cuenta.') return translate(language, 'Escribe el código de la cuenta.')
+  if (mensaje === 'Usa solo dígitos, sin puntos ni espacios.') return translate(language, 'Usa solo dígitos, sin puntos ni espacios.')
+  if (mensaje === `Usa ${LARGO_MAXIMO_NOMBRE} caracteres como máximo.`) return translate(language, 'Usa {maximo} caracteres como máximo.', { maximo: LARGO_MAXIMO_NOMBRE })
+  const duplicada = /^Ya existe la cuenta (\d+)\.$/.exec(mensaje)
+  if (duplicada) return translate(language, 'Ya existe la cuenta {codigo}.', { codigo: duplicada[1] })
+  const rango = /^El código tiene (\d+) dígitos: el de la cuenta superior más (\d+) \(de (\d+) a (\d+)\)\.$/.exec(mensaje)
+  if (rango) return translate(language, 'El código tiene {largo} dígitos: el de la cuenta superior más {digitos} (de {desde} a {hasta}).', { largo: rango[1], digitos: rango[2], desde: rango[3], hasta: rango[4] })
+  return mensaje
+}

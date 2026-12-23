@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Tabs } from 'radix-ui'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
@@ -13,20 +14,21 @@ import { mensajeErrorFechaContable } from '@/features/contabilidad/lib/fecha-con
 
 /** E4-05 · Fecha contable vigente, estado de los próximos días y feriados del año */
 export function FechaContablePage() {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const actual = useFechaContableActual()
 
   const contenido = (() => {
     if (actual.isError) {
       return (
         <Aviso tono="error">
-          {mensajeErrorFechaContable(toApiError(actual.error))}
+          {mensajeErrorFechaContable(toApiError(actual.error), traducir)}
           <Button variant="outline" size="sm" onClick={() => actual.refetch()} className="w-fit">
-            Reintentar
-          </Button>
+            {t("Reintentar")}</Button>
         </Aviso>
       )
     }
-    if (actual.isPending) return <Cargando texto="Consultando la fecha contable…" />
+    if (actual.isPending) return <Cargando texto={t("Consultando la fecha contable…")} />
     return (
       <>
         <FechaVigente fecha={actual.data} />
@@ -39,20 +41,19 @@ export function FechaContablePage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header>
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Fecha contable</h1>
-        <p className="mt-2 text-base text-muted-foreground">
-          Consulta con qué fecha se registran hoy las operaciones y qué días del calendario se puede operar.
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Fecha contable")}</h1>
+        <p className="mt-2 text-base text-muted-foreground">{t("Consulta con qué fecha se registran hoy las operaciones y qué días del calendario se puede operar.")}
         </p>
       </header>
       <Tabs.Root defaultValue="calendario" activationMode="manual" className="grid min-w-0 grid-cols-1 gap-4 [&_[role=tabpanel]]:min-w-0">
-        <Tabs.List aria-label="Fecha contable" className="flex flex-wrap gap-2 border-b border-border pb-2">
+        <Tabs.List aria-label={t("Fecha contable")} className="flex flex-wrap gap-2 border-b border-border pb-2">
           {([
             ['calendario', 'Calendario y feriados'], ['diario', 'Cierre diario'],
             ['mensual', 'Cierre mensual'], ['seguro', 'Seguro de depósitos'],
             ['redenciones', 'Redenciones de certificados de aportación'],
           ] as const).map(([id, etiqueta]) => <Tabs.Trigger key={id} value={id}
             className="rounded-md px-3 py-2 text-left text-sm font-medium text-muted-foreground data-[state=active]:bg-muted data-[state=active]:text-heading">
-            {etiqueta}
+            {t(etiqueta)}
           </Tabs.Trigger>)}
         </Tabs.List>
         <Tabs.Content value="calendario" className="flex flex-col gap-6">{contenido}<ConsultarFecha /></Tabs.Content>

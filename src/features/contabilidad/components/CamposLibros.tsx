@@ -1,10 +1,11 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useId, useMemo, type ReactNode } from 'react'
 
 import { FechaInput, Input, Label } from '@/shared/ui'
 import { useAgencias } from '@/features/catalogos'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import { etiquetaAgencia } from '@/features/contabilidad/lib/asientos'
-import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import { importeLibro } from '@/features/contabilidad/lib/localizacion-libros'
 import { opcionCuenta } from '@/features/contabilidad/lib/grilla-asiento'
 import type { AgenciaLibroProps, ErroresRango } from '@/features/contabilidad/lib/libros'
 
@@ -45,10 +46,12 @@ interface CuentaLibroProps {
 
 /** Cuenta del plan: se escribe el código o se elige de la lista */
 export function CuentaLibro({ id, label, plan, valor, onCambiar, error, ayuda, disabled }: CuentaLibroProps) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const listaId = useId()
   const opciones = useMemo(() => [...plan].sort((a, b) => a.codigoCuenta.localeCompare(b.codigoCuenta)), [plan])
   return (
-    <CampoLibro id={id} label={label} error={error} ayuda={ayuda}>
+    <CampoLibro id={id} label={label} error={error && traducir(error)} ayuda={ayuda && traducir(ayuda)}>
       <datalist id={listaId}>
         {opciones.map(c => (
           <option key={c.idCuentaContable} value={opcionCuenta(c)} />
@@ -59,7 +62,7 @@ export function CuentaLibro({ id, label, plan, valor, onCambiar, error, ayuda, d
         list={listaId}
         value={valor}
         onChange={evento => onCambiar(evento.target.value)}
-        placeholder="Código o nombre, por ejemplo 110105"
+        placeholder={t("Código o nombre, por ejemplo 110105")}
         autoComplete="off"
         disabled={disabled}
         aria-invalid={!!error}
@@ -77,6 +80,12 @@ export interface Rango {
 
 /** Desde y Hasta, cada uno con su error debajo */
 export function RangoFechasLibro({ prefijo, rango, errores, onCambiar }: { prefijo: string; rango: Rango; errores: ErroresRango; onCambiar: (rango: Rango) => void }) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
+  const mensajeError = (mensaje: string) => {
+    const rango = /^El rango no puede pasar de (\d+) días; este tiene (\d+)\.$/.exec(mensaje)
+    return rango ? t('El rango no puede pasar de {maximo} días; este tiene {dias}.', { maximo: rango[1], dias: rango[2] }) : tKnown(mensaje)
+  }
   const fecha = (campo: keyof Rango, label: string) => {
     const id = `${campo === 'fechaDesde' ? 'desde' : 'hasta'}-${prefijo}`
     return (
@@ -91,24 +100,25 @@ export function RangoFechasLibro({ prefijo, rango, errores, onCambiar }: { prefi
           invalid={!!errores[campo]}
           errorId={errores[campo] ? `${id}-error` : undefined}
         />
-        {errores[campo] && <p id={`${id}-error`} className="text-sm text-destructive">{errores[campo]}</p>}
+        {errores[campo] && <p id={`${id}-error`} className="text-sm text-destructive">{mensajeError(errores[campo])}</p>}
       </div>
     )
   }
   return (
     <>
-      {fecha('fechaDesde', 'Desde')}
-      {fecha('fechaHasta', 'Hasta')}
+      {fecha('fechaDesde', t('Desde'))}
+      {fecha('fechaHasta', t('Hasta'))}
     </>
   )
 }
 
 export function SelectAgenciaLibro({ id, valor, onCambiar, bloquearAgencia = false, agenciaFija, permitirTodas = true }: AgenciaLibroProps & { id: string; valor: string; onCambiar: (idAgencia: string) => void }) {
+  const t = useTranslate()
   const agencias = useAgencias()
   return (
-    <CampoLibro id={id} label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
+    <CampoLibro id={id} label={t('Agencia')} error={agencias.isError ? t('No pudimos cargar las agencias.') : undefined}>
       <select id={id} className={selectLibroClassName} disabled={bloquearAgencia} value={valor} onChange={evento => onCambiar(evento.target.value)}>
-        {!bloquearAgencia && permitirTodas && <option value="">Todas</option>}
+        {!bloquearAgencia && permitirTodas && <option value="">{t('Todas')}</option>}
         {bloquearAgencia && agenciaFija && !agencias.data.some(a => a.idAgencia === agenciaFija) && <option value={agenciaFija}>{agenciaFija}</option>}
         {agencias.data.filter(a => !bloquearAgencia || a.idAgencia === agenciaFija).map(a => (
           <option key={a.idAgencia} value={a.idAgencia}>
@@ -121,11 +131,12 @@ export function SelectAgenciaLibro({ id, valor, onCambiar, bloquearAgencia = fal
 }
 
 export function CifraLibro({ titulo, valor, destacada = false }: { titulo: string; valor: number; destacada?: boolean }) {
+  const language = useLanguage()
   return (
     <div className="rounded-2xl border border-border bg-background/40 p-4">
       <dt className="text-sm text-muted-foreground">{titulo}</dt>
       <dd className={destacada ? 'mt-1 text-2xl font-bold text-heading tabular-nums' : 'mt-1 text-xl font-semibold text-heading tabular-nums'}>
-        {formatearSaldo(valor)}
+        {importeLibro(language, valor)}
       </dd>
     </div>
   )

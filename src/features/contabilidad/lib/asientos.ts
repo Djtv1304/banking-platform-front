@@ -153,7 +153,7 @@ export function etiquetaUsuarioAsiento(nombre: string | null | undefined, id: nu
   return id == null ? null : `Usuario n.º ${id}`
 }
 
-/** «PENDIENTE_APROBACION» → «Pendiente aprobación»; un valor nuevo se muestra legible igual */
+/** «PENDIENTE_APROBACION» → «Pendiente de aprobación»; conserva los códigos desconocidos */
 export const etiquetaTexto = (valor: string) => valor.trim() ? etiquetaContable(valor) : '—'
 
 export const etiquetaEstadoAsiento = etiquetaTexto
@@ -222,8 +222,8 @@ const MENSAJES: Record<string, string> = {
   ASIENTO_NO_ENCONTRADO: 'El asiento ya no existe. Vuelve a consultar la lista.',
 }
 
-export function mensajeErrorAsientos(error: ApiError) {
-  if (esNoDisponible(error)) return MENSAJE_ASIENTOS_NO_DISPONIBLE
-  if (error.status === 403) return 'Tu rol no tiene acceso a los asientos contables.'
-  return MENSAJES[error.code] ?? error.message
+export function mensajeErrorAsientos(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_ASIENTOS_NO_DISPONIBLE)
+  if (error.status === 403) return traducir('Tu rol no tiene acceso a los asientos contables.')
+  return Object.hasOwn(MENSAJES, error.code) ? traducir(MENSAJES[error.code]) : error.message
 }

@@ -24,8 +24,8 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está vinculado a un funcionario: pide a un administrador que lo vincule.',
 }
 
-export function mensajeErrorApertura(error: ApiError): string {
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
-  if (error.status === 403) return 'Tu rol no puede confirmar el inicio de la contabilidad.'
+export function mensajeErrorApertura(error: ApiError, traducir: (texto: string) => string = texto => texto): string {
+  if (Object.hasOwn(MENSAJES, error.code)) return traducir(MENSAJES[error.code])
+  if (error.status === 403) return traducir('Tu rol no puede confirmar el inicio de la contabilidad.')
   return error.message
 }

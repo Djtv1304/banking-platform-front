@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -18,24 +19,25 @@ import {
 import { CampoCuenta, inputCuentaClassName } from '@/features/contabilidad/components/CampoCuenta'
 import { useRenombrarCuenta } from '@/features/contabilidad/hooks/useMantenimientoCuentas'
 import type { NodoCuenta } from '@/features/contabilidad/lib/arbol'
-import { LARGO_MAXIMO_NOMBRE, a11yCampoCuenta, nombreFormSchema, type NombreFormData, type NombreFormInput } from '@/features/contabilidad/lib/cuenta-form'
-import { erroresDeCampo, mensajeErrorPlanCuentas, mensajeResultado } from '@/features/contabilidad/lib/mensajes'
+import { mensajeValidacionCuenta, LARGO_MAXIMO_NOMBRE, a11yCampoCuenta, nombreFormSchema, type NombreFormData, type NombreFormInput } from '@/features/contabilidad/lib/cuenta-form'
+import { erroresDeCampo, mensajeErrorPlanCuentas, type ResultadoCuenta } from '@/features/contabilidad/lib/mensajes'
 
 interface EditarNombreCuentaDialogProps {
   /** null = cerrado */
   nodo: NodoCuenta | null
   onCerrar: () => void
-  onHecho: (mensaje: string) => void
+  onHecho: (resultado: ResultadoCuenta) => void
 }
 
 /** Cambio de nombre (PATCH propuesto). El código, la naturaleza y el superior no se editan */
 export function EditarNombreCuentaDialog({ nodo, onCerrar, onHecho }: EditarNombreCuentaDialogProps) {
+  const t = useTranslate()
   return (
     <Dialog open={nodo !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-heading">{nodo && `Editar nombre de ${nodo.cuenta.codigoCuenta}`}</DialogTitle>
-          <DialogDescription>El código, la naturaleza y la cuenta superior no cambian.</DialogDescription>
+          <DialogTitle className="text-lg font-semibold text-heading">{nodo && t('Editar nombre de {codigo}', { codigo: nodo.cuenta.codigoCuenta })}</DialogTitle>
+          <DialogDescription>{t("El código, la naturaleza y la cuenta superior no cambian.")}</DialogDescription>
         </DialogHeader>
         {nodo && <FormularioNombre key={nodo.cuenta.idCuentaContable} nodo={nodo} onCancelar={onCerrar} onHecho={onHecho} />}
       </DialogContent>
@@ -43,7 +45,9 @@ export function EditarNombreCuentaDialog({ nodo, onCerrar, onHecho }: EditarNomb
   )
 }
 
-function FormularioNombre({ nodo, onCancelar, onHecho }: { nodo: NodoCuenta; onCancelar: () => void; onHecho: (mensaje: string) => void }) {
+function FormularioNombre({ nodo, onCancelar, onHecho }: { nodo: NodoCuenta; onCancelar: () => void; onHecho: (resultado: ResultadoCuenta) => void }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const { cuenta } = nodo
   const renombrar = useRenombrarCuenta()
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null)
@@ -62,12 +66,12 @@ function FormularioNombre({ nodo, onCancelar, onHecho }: { nodo: NodoCuenta; onC
     renombrar.mutate(
       { id: cuenta.idCuentaContable, nombreCuenta },
       {
-        onSuccess: ({ pendiente }) => onHecho(mensajeResultado(pendiente, `Actualizamos el nombre de la cuenta ${cuenta.codigoCuenta}.`)),
+        onSuccess: ({ pendiente }) => onHecho({ pendiente, accion: 'nombre', codigo: cuenta.codigoCuenta }),
         onError: (error) => {
           const apiError = toApiError(error)
           const mensajeCampo = erroresDeCampo(apiError, ['nombreCuenta']).get('nombreCuenta')
-          if (mensajeCampo) setError('nombreCuenta', { message: mensajeCampo }, { shouldFocus: true })
-          else setErrorGeneral(mensajeErrorPlanCuentas(apiError, 'mantenimiento'))
+          if (mensajeCampo) setError('nombreCuenta', { type: 'server', message: mensajeCampo }, { shouldFocus: true })
+          else setErrorGeneral(mensajeErrorPlanCuentas(apiError, 'mantenimiento', language))
         },
       },
     )
@@ -75,7 +79,7 @@ function FormularioNombre({ nodo, onCancelar, onHecho }: { nodo: NodoCuenta; onC
 
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
-      <CampoCuenta id="cuenta-nombre" label="Nombre" error={errors.nombreCuenta?.message}>
+      <CampoCuenta id="cuenta-nombre" label={t("Nombre")} error={mensajeValidacionCuenta(errors.nombreCuenta, language)}>
         <Input
           id="cuenta-nombre"
           autoComplete="off"
@@ -90,11 +94,9 @@ function FormularioNombre({ nodo, onCancelar, onHecho }: { nodo: NodoCuenta; onC
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
-        </Button>
+          {t("Cancelar")}</Button>
         <Button type="submit" size="lg" disabled={renombrar.isPending} className="rounded-lg px-4 font-semibold">
-          {renombrar.isPending && <LoaderCircle className="animate-spin" />}
-          Guardar
+          {renombrar.isPending && <LoaderCircle className="animate-spin" />}{t("Guardar")}
         </Button>
       </DialogFooter>
     </form>

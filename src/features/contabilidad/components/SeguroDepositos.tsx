@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Link } from 'react-router'
 
 import { toApiError } from '@/shared/api'
@@ -21,16 +22,17 @@ export function SeguroDepositos({ mes }: { mes: Mes }) {
 }
 
 function SeguroDelMes({ mes }: { mes: Mes }) {
+  const t = useTranslate()
   const seguro = useSeguroDepositos(mes)
   const error = seguro.isError ? toApiError(seguro.error) : null
-  if (error?.code === 'PERIODO_NO_ENCONTRADO') return <Aviso>El período seleccionado aún no está registrado.</Aviso>
+  if (error?.code === 'PERIODO_NO_ENCONTRADO') return <Aviso>{t("El período seleccionado aún no está registrado.")}</Aviso>
 
   return (
     <section aria-labelledby="seguro-depositos-titulo" className="mt-6 flex flex-col gap-4 border-t border-border pt-6">
       <div>
         <h3 id="seguro-depositos-titulo" className="font-semibold text-heading">Seguro de depósitos</h3>
         {seguro.data && !error && (
-          <p className="mt-1 text-sm text-muted-foreground">Fecha de corte: {formatearFechaLarga(seguro.data.fechaCorte)}.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Fecha de corte:")} {formatearFechaLarga(seguro.data.fechaCorte)}.</p>
         )}
       </div>
       {error ? (
@@ -44,13 +46,12 @@ function SeguroDelMes({ mes }: { mes: Mes }) {
             </ul>
           )}
           <Button variant="outline" size="sm" onClick={() => seguro.refetch()} className="w-fit">
-            Reintentar
-          </Button>
+            {t("Reintentar")}</Button>
         </Aviso>
       ) : seguro.data ? (
         <Calculo datos={seguro.data} />
       ) : (
-        <Cargando texto="Calculando el seguro de depósitos…" />
+        <Cargando texto={t("Calculando el seguro de depósitos…")} />
       )}
     </section>
   )
@@ -61,9 +62,8 @@ const tablaClassName =
 const marcoClassName = 'overflow-x-auto rounded-xl border border-border'
 const numeroClassName = 'text-right tabular-nums'
 
-const contarClientes = (total: number) => (total === 1 ? '1 cliente' : `${total} clientes`)
-
 function Calculo({ datos }: { datos: DatosSeguro }) {
+  const t = useTranslate()
   const plan = usePlanCuentas()
   const nombreCuenta = (id: number) => {
     const cuenta = plan.data?.find((c) => c.idCuentaContable === id)
@@ -74,49 +74,49 @@ function Calculo({ datos }: { datos: DatosSeguro }) {
   return (
     <>
       <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <CifraLibro titulo={`Depósitos de ${contarClientes(datos.clientes)}`} valor={datos.base} />
-        <CifraLibro titulo="Prima del mes" valor={datos.primaTotal} destacada />
-        <CifraLibro titulo="Cobertura por cliente" valor={datos.cobertura} />
-        <CifraLibro titulo={`No cubierto de ${contarClientes(datos.clientesNoCubiertos)}`} valor={datos.totalNoCubierto} />
+        <CifraLibro titulo={t(datos.clientes === 1 ? 'Depósitos de {cantidad} cliente' : 'Depósitos de {cantidad} clientes', { cantidad: datos.clientes })} valor={datos.base} />
+        <CifraLibro titulo={t("Prima del mes")} valor={datos.primaTotal} destacada />
+        <CifraLibro titulo={t("Cobertura por cliente")} valor={datos.cobertura} />
+        <CifraLibro titulo={t(datos.clientesNoCubiertos === 1 ? 'No cubierto de {cantidad} cliente' : 'No cubierto de {cantidad} clientes', { cantidad: datos.clientesNoCubiertos })} valor={datos.totalNoCubierto} />
       </dl>
 
-      {sinRegistrar && <Aviso>Los asientos se registran al cerrar el último día contable del mes.</Aviso>}
+      {sinRegistrar && <Aviso>{t("Los asientos se registran al cerrar el último día contable del mes.")}</Aviso>}
 
       <div className={marcoClassName}>
-        <table aria-label="Prima del seguro de depósitos" className={tablaClassName}>
+        <table aria-label={t("Prima del seguro de depósitos")} className={tablaClassName}>
           <thead className="text-muted-foreground">
             <tr>
-              <th scope="col">Prima</th>
-              <th scope="col" className="text-right">Tasa anual</th>
-              <th scope="col" className="text-right">Valor del mes</th>
+              <th scope="col">{t("Prima")}</th>
+              <th scope="col" className="text-right">{t("Tasa anual")}</th>
+              <th scope="col" className="text-right">{t("Valor del mes")}</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <th scope="row" className="font-medium">Fija</th>
+              <th scope="row" className="font-medium">{t("Fija")}</th>
               <td className={numeroClassName}>{formatearTasaSeguro(datos.tasaPrimaFija)}</td>
               <td className={numeroClassName}>{formatearSaldo(datos.primaFija)}</td>
             </tr>
             <tr>
-              <th scope="row" className="font-medium">Variable</th>
+              <th scope="row" className="font-medium">{t("Variable")}</th>
               <td className={numeroClassName}>{formatearTasaSeguro(datos.tasaPrimaVariable)}</td>
               <td className={numeroClassName}>{formatearSaldo(datos.primaVariable)}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      {datos.asientoPrima && <p className="text-sm text-muted-foreground">Asiento de la prima: <EnlaceAsiento asiento={datos.asientoPrima} /></p>}
+      {datos.asientoPrima && <p className="text-sm text-muted-foreground">{t("Asiento de la prima:")} <EnlaceAsiento asiento={datos.asientoPrima} /></p>}
 
       {datos.noCubiertosPorCuenta.length > 0 && (
         <div className={marcoClassName}>
-          <table aria-label="Depósitos no cubiertos por cuenta contable" className={tablaClassName}>
+          <table aria-label={t("Depósitos no cubiertos por cuenta contable")} className={tablaClassName}>
             <thead className="text-muted-foreground">
               <tr>
-                <th scope="col">Cuenta de no cubiertos</th>
-                <th scope="col" className="text-right">Saldo anterior</th>
-                <th scope="col" className="text-right">Ajuste</th>
-                <th scope="col" className="text-right">Saldo del mes</th>
-                <th scope="col">Asiento</th>
+                <th scope="col">{t("Cuenta de no cubiertos")}</th>
+                <th scope="col" className="text-right">{t("Saldo anterior")}</th>
+                <th scope="col" className="text-right">{t("Ajuste")}</th>
+                <th scope="col" className="text-right">{t("Saldo del mes")}</th>
+                <th scope="col">{t("Asiento")}</th>
               </tr>
             </thead>
             <tbody>
