@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from 'axios'
 
-import { esLectura, toApiError, type ApiError } from '@/shared/api/errors'
+import { CONTEXTO_AGENCIA_DESACTUALIZADO, esLectura, toApiError, type ApiError } from '@/shared/api/errors'
 
 /**
  * `shared` no conoce la feature de autenticación: ella registra aquí qué hacer cuando la API
@@ -16,6 +16,7 @@ export function limpiarContextoAgencia() { agenciaPagina = undefined }
 
 let onUnauthorized: ((error: ApiError) => void) | null = null
 let onForbidden: ((url?: string) => Promise<void>) | null = null
+let onAgenciaCambiada: (() => void) | null = null
 
 export function setUnauthorizedHandler(handler: (error: ApiError) => void) {
   onUnauthorized = handler
@@ -23,6 +24,10 @@ export function setUnauthorizedHandler(handler: (error: ApiError) => void) {
 
 export function setForbiddenHandler(handler: (url?: string) => Promise<void>) {
   onForbidden = handler
+}
+
+export function setAgenciaCambiadaHandler(handler: () => void) {
+  onAgenciaCambiada = handler
 }
 
 /**
@@ -71,6 +76,7 @@ apiClient.interceptors.response.use(
     if (apiError.status === 401) onUnauthorized?.(apiError)
     // Releer el acceso no repite la petición que falló (podría ser una escritura).
     if (apiError.status === 403) await onForbidden?.(error.config?.url)
+    if (apiError.code === CONTEXTO_AGENCIA_DESACTUALIZADO) onAgenciaCambiada?.()
     return Promise.reject(apiError)
   },
 )

@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
+import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
 import { AUTH_ENDPOINTS, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
 import { iniciarControlInactividad, permiteActualizarAccesos } from '@/features/auth/inactividad'
@@ -47,6 +47,18 @@ function cerrarSesionLocal(motivo: MotivoCierre | null) {
   if (teniaSesion) publicar({ tipo: 'cerrada', motivo })
 }
 
+/**
+ * La página trabaja con una sola agencia desde que se abre. Si la sesión pasó a otra, se avisa y la
+ * página sigue en la suya: aplicar la nueva aquí borraría lo que la persona estaba escribiendo.
+ */
+function conservarAgencia(previous: MeResponse, current: MeResponse): MeResponse {
+  if (previous.idUsuario !== current.idUsuario) return current
+  const agenciaCambiada = previous.idAgencia !== current.idAgencia
+  useEstadoAccesos.setState({ agenciaCambiada })
+  if (!agenciaCambiada) return current
+  return { ...current, idAgencia: previous.idAgencia, nombreAgencia: previous.nombreAgencia }
+}
+
 /** Relee /me tras una acción del usuario (403, cambio de rol propio). Nunca con temporizador. */
 export function refreshSession(): Promise<boolean> {
   const previous = useAuthStore.getState().user
@@ -55,9 +67,10 @@ export function refreshSession(): Promise<boolean> {
 
   const promise = (async () => {
     try {
-      const current = await getMe()
+      const leida = await getMe()
       // Un logout o una sesión nueva prevalecen sobre una respuesta antigua.
       if (useAuthStore.getState().user !== previous) return false
+      const current = conservarAgencia(previous, leida)
       if (accessKey(previous) !== accessKey(current)) sessionCache?.clear()
       useAuthStore.getState().setSession(current)
       ultimaRevisionAccesos = Date.now()
@@ -137,6 +150,10 @@ export function startSessionSync() {
       sessionCache?.clear()
     }
     if (mensaje.tipo === 'iniciada' && (status === 'anonymous' || status === 'unavailable')) void restoreSession()
+    if (mensaje.tipo === 'agencia-cambiada' && status === 'authenticated') {
+      // Si vuelve a la agencia de esta página, el aviso ya no hace falta
+      useEstadoAccesos.setState({ agenciaCambiada: mensaje.idAgencia !== useAuthStore.getState().user?.idAgencia })
+    }
     if (mensaje.tipo === 'accesos-cambiados' && status === 'authenticated' && permiteActualizarAccesos()) void refreshSession()
   })
 
@@ -172,7 +189,7 @@ export async function restoreSession() {
   try {
     useAuthStore.getState().setSession(await getMe())
     ultimaRevisionAccesos = Date.now()
-    useEstadoAccesos.setState({ fallo: false })
+    useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
     publicar({ tipo: 'iniciada' })
   } catch (error) {
     const { status, clearSession, marcarSinRespuesta } = useAuthStore.getState()
@@ -223,4 +240,5 @@ export function registerAuthHandlers(queryClient: Pick<QueryClient, 'clear'>) {
     // /me también puede rechazar un usuario desactivado: no volver a llamarse a sí mismo.
     if (url !== AUTH_ENDPOINTS.me) await refreshSession()
   })
+  setAgenciaCambiadaHandler(() => useEstadoAccesos.setState({ agenciaCambiada: true }))
 }
