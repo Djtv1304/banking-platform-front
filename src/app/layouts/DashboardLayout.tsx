@@ -1,7 +1,7 @@
 import { NotificacionesAprobaciones, useAccesosAprobaciones } from '@/features/aprobaciones'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigation } from 'react-router'
 import {
   Building2,
   LogOut,
@@ -220,6 +220,7 @@ function DashboardLayoutInner() {
         </header>
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
+        <BajandoPantalla />
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
         <main ref={contenido} id="contenido" tabIndex={-1} lang={translatedPage ? undefined : 'es'} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           <TranslationScope.Provider value={translatedPage ? null : 'es'}>
@@ -229,6 +230,22 @@ function DashboardLayoutInner() {
         </main>
       </div>
       <AvisoInactividad />
+    </div>
+  )
+}
+
+/** La pantalla pedida se está bajando y la anterior sigue a la vista: la línea sale sólo si tarda. */
+function BajandoPantalla() {
+  const t = useTranslate()
+  const bajando = useNavigation().state === 'loading'
+  return (
+    <div aria-live="polite" className="relative z-10 h-0 print:hidden">
+      {bajando && (
+        <div className="absolute inset-x-0 top-0 h-0.5 animate-in fade-in-0 fill-mode-backwards delay-300">
+          <div className="size-full animate-pulse bg-primary motion-reduce:animate-none" />
+          <span className="sr-only">{t('Cargando información…')}</span>
+        </div>
+      )}
     </div>
   )
 }
