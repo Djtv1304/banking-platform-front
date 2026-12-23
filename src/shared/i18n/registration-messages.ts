@@ -1,4 +1,12 @@
 export const registrationMessages = {
+  "El número de documento no puede superar 20 caracteres": "The document number cannot exceed 20 characters",
+  "La reincorporación de empresas aún no está disponible en este formulario.": "Company reinstatement is not yet available in this form.",
+  "Registra una sola dirección principal. Las adicionales se gestionan después.": "Enter a single primary address. Manage additional addresses later.",
+  "Completa la representación, el consentimiento y la dirección principal.": "Complete representation, consent and the primary address.",
+  "Completa la verificación de antecedentes antes de registrar al cliente.": "Complete the background check before registering the client.",
+  "Completa la verificación de antecedentes antes de solicitar la reincorporación.": "Complete the background check before requesting reinstatement.",
+  "No pudimos confirmar el registro. Busca la identificación en Consultar clientes antes de volver a enviarlo.": "We couldn't confirm registration. Look up the identification in Find clients before submitting again.",
+  "No pudimos leer la respuesta del servidor.": "We couldn't read the server response.",
   "Archivo de nombramiento": "Appointment document",
   "Sin archivo vinculado": "No file linked",
   "Documentos de respaldo": "Supporting documents",

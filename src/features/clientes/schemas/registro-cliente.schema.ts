@@ -73,8 +73,8 @@ const texto = (max: number, mensajeMax: string) => z.string().trim().max(max, me
 export const datosClienteSchema = z
   .object({
     tipoCliente: z.enum(['NATURAL', 'JURIDICO'], { error: 'Selecciona el tipo de cliente' }),
-    tipoDocumento: z.string().min(1),
-    identificacion: z.string().trim().max(20),
+    tipoDocumento: z.string().min(1, 'Selecciona el documento'),
+    identificacion: z.string().trim().max(20, 'El número de documento no puede superar 20 caracteres'),
     codigoPaisEmision: z.string().optional(),
     fechaVencimiento: z.string().optional(),
     // Persona natural

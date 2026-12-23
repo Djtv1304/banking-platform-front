@@ -23,7 +23,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/alertas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/sistema/tareas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
-| `/registrar-cliente` | PENDIENTE | `src/app/router/router.tsx` |
+| `/registrar-cliente` | CERRADO local representativo (simulado) | [Registro de clientes](localizacion-registro-clientes.md): tipos, build, lint, 75 focales y dos Chrome ES→EN→ES aprobados, borradores y valores propios conservados |
 | `/solicitar-tarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
 | `/cuentas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/cuentas/:idCuenta` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
@@ -96,7 +96,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/clientes/components/EvaluacionRiesgoForm.tsx` | CERRADO Riesgo autónomo local (simulado), 2026-12-16 | PEP/antecedentes/observaciones y confirmación anidada ES→EN→ES; alta/reincorporación fuera de esta prueba |
 | `src/features/clientes/components/GestionCliente.tsx` | EDICIÓN general verificada local; estado/historial fuera | Diálogo de edición, dos borradores independientes, error externo y éxito simulados ES/EN; ver informe Clientes consulta |
 | `src/features/clientes/components/GestionDirecciones.tsx` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Direcciones](localizacion-clientes-direcciones.md): listado, alta/edición, principal/retirada y consulta ES→EN→ES; borrador y máscaras conservados |
-| `src/features/clientes/components/RegistroClienteWizard.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/clientes/components/RegistroClienteWizard.tsx` | IMPLEMENTADO y VERIFICADO en recorrido representativo | [Registro](localizacion-registro-clientes.md): natural hasta evaluación, jurídica con borrador; modal usa simulación explícita de idioma, sin alta real; otros ramales revisados en fuente |
 | `src/features/contabilidad/components/AsignarCuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Alcance, resumen y avisos localizados; metadatos sin traducir datos API |
 | `src/features/contabilidad/components/ConfirmarCuentaDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Títulos, botones y avisos reactivos; revisión de fuente |
 | `src/features/contabilidad/components/DetalleAsientoDialog.tsx` | IMPLEMENTACIÓN EN REVISIÓN | [Contabilidad](localizacion-contabilidad.md): Etiquetas del detalle localizadas; revisión de fuente |

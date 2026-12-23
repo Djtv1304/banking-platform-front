@@ -129,7 +129,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
                   setValue('fechaVencimiento', '')
                   clearErrors(['identificacion', 'codigoPaisEmision', 'fechaVencimiento'])
                 }}
-                options={opciones.map((tipo) => ({ value: tipo.codigo, label: tipo.codigo === 'CED' ? t('Cédula') : tipo.codigo === 'PAS' ? t('Pasaporte') : tipo.nombre }))} placeholder={t('Selecciona el documento')} error={fieldState.error?.message} />
+                options={opciones.map((tipo) => ({ value: tipo.codigo, label: tipo.codigo === 'CED' && tipo.nombre === 'Cédula' ? t('Cédula') : tipo.codigo === 'PAS' && tipo.nombre === 'Pasaporte' ? t('Pasaporte') : tipo.nombre }))} placeholder={t('Selecciona el documento')} error={fieldState.error?.message} />
             </Field>
           )} />}
           <Field id="identificacion" label={t('Número de documento')} error={errors.identificacion?.message}>

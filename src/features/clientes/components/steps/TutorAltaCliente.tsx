@@ -31,6 +31,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
   const consulta = datos.documentoConsulta ?? DOCUMENTO_VACIO
   const { tipo, numero, pais } = consulta
   const [aviso, setAviso] = useState('')
+  const [errorConsulta, setErrorConsulta] = useState('')
   const paises = usePaises()
   const busqueda = useMutation({ mutationFn: comprobarDocumento, retry: false })
   const inFlight = useRef(false)
@@ -41,6 +42,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
     const doc = numero.trim().toUpperCase()
     cambiar(actual => ({ ...actual, idClienteRelacionado: null, documento: '' }))
     setAviso('')
+    setErrorConsulta('')
     try {
       const r = await busqueda.mutateAsync({
         tipoDocumento: tipo, numero: doc, ...(tipo === 'PAS' ? { codigoPaisEmision: pais } : {}),
@@ -57,7 +59,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
           : 'No encontramos un tutor con ese documento.')
       }
     } catch (error) {
-      setAviso(toApiError(error).message)
+      setErrorConsulta(toApiError(error).message)
     } finally {
       inFlight.current = false
     }
@@ -65,6 +67,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
   const cambiarDocumento = (cambio: Partial<BorradorTutor['documentoConsulta']>) => {
     invalidarCorreo?.()
     setAviso('')
+    setErrorConsulta('')
     cambiar(actual => ({
       ...actual,
       documentoConsulta: { ...(actual.documentoConsulta ?? DOCUMENTO_VACIO), ...cambio },
@@ -106,7 +109,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
                 {t('Tutor seleccionado · documento terminado en {documento}', { documento: datos.documento })}
               </p>
             )}
-            {aviso && <p role="alert" className="text-sm text-destructive">{localize(aviso)}</p>}
+            {(aviso || errorConsulta) && <p role="alert" className="text-sm text-destructive">{errorConsulta || localize(aviso)}</p>}
           </div>
         </fieldset>
       </FormSection>
