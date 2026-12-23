@@ -101,7 +101,7 @@ export function SituacionFinanciera({ id, editable }: { id: number; editable: bo
             <label className="grid gap-1">
               Relación laboral
               <select className="rounded-md border border-border bg-card p-2" name="relacionLaboral" required defaultValue="">
-                <option value="" disabled>Seleccione la relación</option>
+                <option value="" disabled>Selecciona la relación</option>
                 <option value={relacionesLaborales[0]}>Dependiente</option>
                 <option value={relacionesLaborales[1]}>Independiente</option>
                 <option value={relacionesLaborales[2]}>Empresarial</option>
@@ -120,7 +120,7 @@ export function SituacionFinanciera({ id, editable }: { id: number; editable: bo
               </label>
             ))}
           </fieldset>
-          {cambio.isError && <p role="alert">No se pudo guardar. Verifique los datos y su acceso a la agencia del cliente.</p>}
+          {cambio.isError && <p role="alert">No se pudo guardar. Verifica los datos y tu acceso a la agencia del cliente.</p>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={cambio.isPending}>Guardar situación financiera</Button>
             <Button type="button" variant="outline" disabled={cambio.isPending} onClick={() => setAbierto(false)}>Cancelar</Button>

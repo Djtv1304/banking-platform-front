@@ -225,7 +225,7 @@ function DashboardLayoutInner() {
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
         <main ref={contenido} id="contenido" tabIndex={-1} lang={translatedPage ? undefined : 'es'} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           <TranslationScope.Provider value={translatedPage ? null : 'es'}>
-            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tiene acceso a esta sección.</Aviso>}
+            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tienes acceso a esta sección.</Aviso>}
             <Outlet />
           </TranslationScope.Provider>
         </main>

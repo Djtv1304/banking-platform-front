@@ -82,7 +82,7 @@ export function RequireMatriz() {
 }
 
 /** Dentro de RequireAuth: la URL directa respeta los mismos roles que el menú. */
-/** Estado de navegación que el layout lee para avisar «No tiene acceso a esta sección». */
+/** Estado de navegación que el layout lee para avisar «No tienes acceso a esta sección». */
 const SIN_ACCESO = { sinAcceso: true } as const
 
 export function RequireRoles({ allowed, sinAcceso, permisoAlternativo }: { allowed: readonly string[]; sinAcceso?: ReactNode; permisoAlternativo?: Permiso }) {

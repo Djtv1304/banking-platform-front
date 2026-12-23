@@ -32,7 +32,7 @@ export function FirmasCredito({ id, version }: { id: number; version: number }) 
       } else {
         const archivo = formulario.get('archivo')
         if (!(archivo instanceof File) || archivo.size <= 0 || archivo.size > 5 * 1024 * 1024) {
-          throw new Error('Seleccione un PDF de hasta 5 MB.')
+          throw new Error('Selecciona un PDF de hasta 5 MB.')
         }
         await apiClient.post(destino + '/pdf', archivo, { headers: { 'Content-Type': 'application/pdf' } })
       }

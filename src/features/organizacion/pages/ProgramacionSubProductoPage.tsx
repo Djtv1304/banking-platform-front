@@ -57,7 +57,7 @@ function ProgramacionConVigencias() {
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">{ficha.data.producto.nombreProducto}</p><h1 className="text-3xl font-bold text-heading">{ficha.data.subproducto.nombreSubProducto}</h1><p className="mt-2 text-muted-foreground">Condiciones, cupos y restricciones con vigencia.</p></div><Button variant="outline" onClick={() => void refrescar()} disabled={vigencias.isFetching}>Actualizar</Button></header>
     {solicitud && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
     {pendientes.map(s => <Aviso key={s.idSolicitud}>Hay una solicitud {s.estado.toLowerCase()} para este subproducto. <Link className="underline" to={`/aprobaciones/${s.idSolicitud}`}>Ver solicitud #{s.idSolicitud}</Link></Aviso>)}
-    {!puede && <Aviso>Solo tiene permisos de lectura.</Aviso>}
+    {!puede && <Aviso>Solo tienes permisos de lectura.</Aviso>}
     <PestanasSubProducto id={id} tipo={tipo} activa={tab} onSeleccionar={setTab} />
     <section role="tabpanel" aria-label={NOMBRES[tab]} className="min-w-0 rounded-3xl border border-border bg-card p-4 sm:p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold">{NOMBRES[tab]}</h2>{puede && <Button className="h-auto min-h-9 whitespace-normal py-2" disabled={pendientes.length > 0 || (tab === 'cupos' && !canales.isSuccess)} onClick={() => { programar.reset(); setFormulario(true) }}>Programar nuevo conjunto</Button>}</div>

@@ -92,7 +92,7 @@ test('respeta herencia, exoneracion propia y no elimina asociaciones comunes', a
 test('sin permiso solo consulta; conserva las pestanas de vigencias y numeracion', async ({ page }) => {
   const estado = await simular(page, { lectura: true, tipo: 'Cuenta', herencia: true })
   await page.goto('/productos/subproductos/41/condiciones?tab=configuracion')
-  await expect(page.getByText('Solo tiene permisos de lectura.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Solo tienes permisos de lectura.', { exact: true })).toBeVisible()
   await expect(page.locator('#vin-tasa-1')).toBeDisabled()
   await expect(page.getByRole('button', { name: /Guardar v/ })).toHaveCount(0)
   for (const nombre of ['Condiciones', 'Cupos por canal', 'Restricciones', 'Numeración']) await expect(page.getByRole('tab', { name: nombre, exact: true })).toBeVisible()

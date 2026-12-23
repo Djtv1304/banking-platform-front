@@ -30,7 +30,7 @@ export function ConfiguracionSubProducto() {
     <header><p className="text-sm text-muted-foreground">{producto.nombreProducto}</p><h1 className="text-3xl font-bold text-heading">{subproducto.nombreSubProducto}</h1></header>
     <PestanasSubProducto id={id} tipo={producto.tipoProducto} activa="configuracion" />
     {mensaje && <Aviso>{mensaje}</Aviso>}
-    {soloLectura && <Aviso>Solo tiene permisos de lectura.</Aviso>}
+    {soloLectura && <Aviso>Solo tienes permisos de lectura.</Aviso>}
     {subproducto.estadoCatalogo !== 'Activo' && subproducto.estadoCatalogo !== 'Retirado' && (
       <div className="rounded-3xl border border-border bg-card p-4 sm:p-6"><ListaActivacion idSubProducto={id} /></div>
     )}

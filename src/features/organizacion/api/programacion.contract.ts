@@ -22,9 +22,9 @@ export function centavos(valor: string): bigint | null {
 export function validarGrilla(filas: EntradaCupoVigencia[]): string | null {
   for (const f of filas.filter(f => f.habilitado)) {
     const diario = centavos(f.cupoDiarioMaximo), mensual = centavos(f.cupoMensualMaximo), transaccion = centavos(f.montoMaxTransaccion)
-    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return `${f.nombreCanal}: ingrese importes positivos de hasta dos decimales.`
-    if (transaccion > diario || diario > mensual) return `${f.nombreCanal}: el maximo por transaccion no puede superar el diario ni este el mensual.`
-    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return `${f.nombreCanal}: ingrese de 1 a 10000 transacciones por dia.`
+    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return `${f.nombreCanal}: ingresa importes positivos de hasta dos decimales.`
+    if (transaccion > diario || diario > mensual) return `${f.nombreCanal}: el máximo por transacción no puede superar el diario ni este el mensual.`
+    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return `${f.nombreCanal}: ingresa de 1 a 10000 transacciones por día.`
   }
   return null
 }
