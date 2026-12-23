@@ -9,7 +9,7 @@ import { PromoSlider } from '@/features/auth/components/promo-slider/PromoSlider
 import { borrarCierrePendiente, leerCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
 import { getLoginErrorMessage, getMotivoCierreMessage, type AvisoLogin } from '@/features/auth/lib/login-errors'
 import { sanitizeReturnTo } from '@/features/auth/lib/return-to'
-import { useAuthStore } from '@/features/auth/store/auth.store'
+import { useAuthStatus, useAuthStore } from '@/features/auth/store/auth.store'
 import { InstitucionDocumentTitle } from '@/shared/institucion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LanguageMenu } from '@/shared/ui/language-menu'
@@ -27,6 +27,9 @@ export function LoginPage() {
   const [cierre] = useState(() =>
     getMotivoCierreMessage(useAuthStore.getState().motivoCierre ?? pendiente?.motivo ?? null),
   )
+
+  const sinRespuesta = useAuthStatus() === 'unavailable'
+  const avisoError = error ?? (sinRespuesta ? getLoginErrorMessage('AUTENTICACION_NO_DISPONIBLE') : null)
 
   useEffect(() => {
     if (useAuthStore.getState().motivoCierre) useAuthStore.getState().consumirMotivoCierre()
@@ -66,8 +69,8 @@ export function LoginPage() {
                 {t('Ingresa con tu usuario de funcionario para atender a los clientes de la cooperativa.')}
               </p>
 
-              {error ? (
-                <LoginNotice aviso={error} tono="error" />
+              {avisoError ? (
+                <LoginNotice aviso={avisoError} tono="error" />
               ) : (
                 cierre && <LoginNotice aviso={cierre} tono="info" />
               )}

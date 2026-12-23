@@ -4,7 +4,7 @@ const api = vi.hoisted(() => ({ getMe: vi.fn(), refresh: vi.fn() }))
 vi.mock('@/features/auth/api/auth.api', () => ({ ...api, logout: vi.fn() }))
 
 import { apiClient, ApiError } from '@/shared/api'
-import { registerAuthHandlers, refreshSession, startSessionSync } from '@/features/auth/session'
+import { registerAuthHandlers, refreshSession, restoreSession, startSessionSync } from '@/features/auth/session'
 import { leerCierrePendiente, borrarCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import type { MeResponse } from '@/features/auth/api/auth.contract'
@@ -142,5 +142,46 @@ describe('sincronización del acceso de la sesión', () => {
     const adapter = vi.fn().mockRejectedValue({ isAxiosError: true, response: { status: 403, data: {} }, config: { url: '/api/v1/auth/me' } })
     await expect(apiClient.get('/api/v1/auth/me', { adapter })).rejects.toMatchObject({ status: 403 })
     expect(api.getMe).not.toHaveBeenCalled()
+  })
+})
+
+describe('al abrir la aplicación', () => {
+  const abrir = (error: unknown, status: 'restoring' | 'unavailable' = 'restoring') => {
+    useAuthStore.setState({ status, user: null, motivoCierre: null })
+    api.getMe.mockRejectedValueOnce(error)
+    return restoreSession()
+  }
+
+  it.each([
+    ['sin red', new ApiError('Sin red', null, 'network_error')],
+    ['tiempo agotado', new ApiError('Tarde', null, 'tiempo_agotado')],
+    ['el Worker sin backend', new ApiError('Caído', 502, 'BACKEND_NO_DISPONIBLE')],
+    ['límite de peticiones', new ApiError('Espera', 429, 'http_429')],
+    ['una página que no es del backend', new ApiError('Otra cosa', 200, 'respuesta_invalida')],
+  ])('un corte (%s) no se confunde con una sesión cerrada', async (_nombre, error) => {
+    await abrir(error)
+    expect(useAuthStore.getState().status).toBe('unavailable')
+  })
+
+  it('un rechazo del servidor sí lleva al inicio de sesión', async () => {
+    await abrir(new ApiError('Usuario inactivo', 403, 'USUARIO_INACTIVO'))
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+
+  it('al reintentar entra si la sesión seguía abierta y, si no, pide iniciarla', async () => {
+    await abrir(new ApiError('Sin red', null, 'network_error'))
+    api.getMe.mockResolvedValueOnce(perfil)
+    await restoreSession()
+    expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', user: perfil })
+
+    await abrir(new ApiError('Prohibido', 403, 'SIN_PERMISO'), 'unavailable')
+    expect(useAuthStore.getState().status).toBe('anonymous')
+  })
+
+  it('un intento lento que falla no cierra la sesión que otro ya abrió', async () => {
+    useAuthStore.getState().setSession(perfil)
+    api.getMe.mockRejectedValueOnce(new ApiError('Sin red', null, 'network_error'))
+    await restoreSession()
+    expect(useAuthStore.getState().status).toBe('authenticated')
   })
 })

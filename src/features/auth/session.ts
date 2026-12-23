@@ -136,7 +136,7 @@ export function startSessionSync() {
       useAuthStore.getState().clearSession(mensaje.motivo)
       sessionCache?.clear()
     }
-    if (mensaje.tipo === 'iniciada' && status === 'anonymous') void restoreSession()
+    if (mensaje.tipo === 'iniciada' && (status === 'anonymous' || status === 'unavailable')) void restoreSession()
     if (mensaje.tipo === 'accesos-cambiados' && status === 'authenticated' && permiteActualizarAccesos()) void refreshSession()
   })
 
@@ -154,6 +154,12 @@ export function startSessionSync() {
   }
 }
 
+/** Red caída, tiempo agotado, 5xx, límite de peticiones o una respuesta que no es del backend */
+function servidorSinRespuesta(error: unknown) {
+  const { status, code } = toApiError(error)
+  return status === null || status >= 500 || status === 429 || code === 'respuesta_invalida'
+}
+
 /**
  * Al cargar la app pregunta al backend quién es el usuario.
  *
@@ -168,10 +174,13 @@ export async function restoreSession() {
     ultimaRevisionAccesos = Date.now()
     useEstadoAccesos.setState({ fallo: false })
     publicar({ tipo: 'iniciada' })
-  } catch {
-    // Error de red/servidor: se trata como anónimo y el guard lleva a /login. Un 401 ya lo atendió
-    // el interceptor y no se pisa su motivo.
-    if (useAuthStore.getState().status === 'restoring') useAuthStore.getState().clearSession()
+  } catch (error) {
+    const { status, clearSession, marcarSinRespuesta } = useAuthStore.getState()
+    // Un 401 ya lo atendió el interceptor y no se pisa su motivo.
+    if (status !== 'restoring' && status !== 'unavailable') return
+    // Un corte no dice nada de la sesión: se avisa y se puede reintentar, sin mandar a /login.
+    if (servidorSinRespuesta(error)) marcarSinRespuesta()
+    else clearSession()
   }
 }
 

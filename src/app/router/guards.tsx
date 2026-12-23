@@ -5,13 +5,19 @@ import { useQuery } from '@tanstack/react-query'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
 import { actualizarAccesosPorActividad } from '@/features/auth/session'
 
-import { Aviso } from '@/shared/ui'
+import { ServidorSinRespuesta } from '@/app/router/pantallas'
+import { Aviso, Cargando, ErrorApi } from '@/shared/ui'
 import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
-// Pantalla vacía mientras GET /api/v1/auth/me responde
+/** Mientras GET /api/v1/auth/me responde. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
 function SessionRestoring() {
-  return <div className="min-h-svh bg-shell" aria-busy="true" />
+  const t = useTranslate()
+  return (
+    <div className="flex min-h-svh items-center justify-center bg-shell">
+      <div className="animate-in rounded-2xl bg-card px-6 fade-in-0 fill-mode-backwards delay-700"><Cargando texto={t('Cargando información…')} /></div>
+    </div>
+  )
 }
 
 /**
@@ -27,6 +33,7 @@ export function RequireAuth() {
   useEffect(() => { void actualizarAccesosPorActividad() }, [pathname])
 
   if (status === 'restoring') return <SessionRestoring />
+  if (status === 'unavailable') return <ServidorSinRespuesta />
   if (status === 'anonymous') {
     return <Navigate to={rutaLoginConRetorno(pathname, search)} replace />
   }
@@ -66,7 +73,10 @@ export function RequireMatriz() {
   const t = useTranslate()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   if (contexto.isPending) return <div aria-busy="true" />
-  return contexto.data?.agenciaEsMatriz
+  // Sin respuesta no se sabe qué agencia es: pedir que elija la matriz sería falso. Si ya se sabía, un
+  // fallo al actualizar no quita la pantalla.
+  if (!contexto.data) return <ErrorApi error={contexto.error} reintentar={() => void contexto.refetch()} />
+  return contexto.data.agenciaEsMatriz
     ? <Outlet />
     : <Aviso tono="error">{t('Selecciona la agencia matriz para acceder a esta sección.')}</Aviso>
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ApiError, toApiError } from '@/shared/api/errors'
+import { ApiError, mensajePropio, toApiError } from '@/shared/api/errors'
 
 /** Lo mínimo que `isAxiosError` reconoce como error de Axios */
 function axiosError(status?: number, data?: unknown) {
@@ -112,6 +112,23 @@ describe('toApiError', () => {
     const error = toApiError(axiosError())
     expect(error.status).toBeNull()
     expect(error.code).toBe('network_error')
+  })
+
+  it('un tiempo agotado sigue sin estado HTTP, y en una escritura avisa de que pudo quedar registrada', () => {
+    const agotado = (method?: string) => toApiError({ ...axiosError(), code: 'ETIMEDOUT', config: { method } })
+    for (const metodo of ['get', 'post', 'put', 'patch', 'delete']) {
+      // `status: null` es lo que caja, bóveda y registro ya tratan como resultado incierto
+      expect(agotado(metodo)).toMatchObject({ status: null, code: 'tiempo_agotado' })
+    }
+    expect(agotado('get').message).toBe('El servidor tardó demasiado en responder. Inténtalo de nuevo.')
+    expect(agotado('post').message).toContain('comprueba si la operación quedó registrada')
+  })
+
+  it('sólo reconoce como propios los textos que escribió el front', () => {
+    expect(mensajePropio(toApiError(axiosError()))).toBe('No pudimos conectarnos con el servidor. Revisa tu conexión.')
+    expect(mensajePropio(toApiError(new Error('x')))).toBe('Ocurrió un error inesperado. Inténtalo nuevamente.')
+    expect(mensajePropio(new ApiError('Otro texto', null, 'network_error'))).toBeUndefined()
+    expect(mensajePropio(new ApiError('Ocurrió un error inesperado. Inténtalo nuevamente.', 500, 'http_500'))).toBeUndefined()
   })
 
   it('un error que no es de Axios queda como desconocido y un ApiError pasa igual', () => {

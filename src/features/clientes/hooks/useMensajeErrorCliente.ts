@@ -1,4 +1,4 @@
-import { toApiError } from '@/shared/api'
+import { mensajePropio, toApiError } from '@/shared/api'
 import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
@@ -22,14 +22,7 @@ export function useMensajeErrorCliente() {
         normalizado.message === 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.')) {
       return t('No pudimos leer la respuesta del servidor. Inténtalo más tarde.')
     }
-    if (normalizado.status === null) {
-      if (normalizado.code === 'network_error' && normalizado.message === 'No pudimos conectarnos con el servidor. Revisa tu conexión.') {
-        return t('No pudimos conectarnos con el servidor. Revisa tu conexión.')
-      }
-      if (normalizado.code === 'unknown' && normalizado.message === 'Ocurrió un error inesperado. Inténtalo nuevamente.') {
-        return t('Ocurrió un error inesperado. Inténtalo nuevamente.')
-      }
-    }
-    return normalizado.message
+    const propio = mensajePropio(normalizado)
+    return propio ? t(propio) : normalizado.message
   }
 }

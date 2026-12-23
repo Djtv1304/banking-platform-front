@@ -155,4 +155,12 @@ export const interfaceMessages = {
   "Oficial de Cumplimiento": "Compliance officer",
   "Ocurrió un error inesperado. Inténtalo nuevamente.": "An unexpected error occurred. Try again.",
   "No pudimos conectarnos con el servidor. Revisa tu conexión.": "Couldn't connect to the server. Check your connection.",
+  "El servidor tardó demasiado en responder. Inténtalo de nuevo.": "The server took too long to respond. Try again.",
+  "El servidor tardó demasiado en responder. Antes de repetir, comprueba si la operación quedó registrada.": "The server took too long to respond. Before trying again, check whether the operation was recorded.",
+  "El servidor no responde": "The server isn't responding",
+  "Revisa tu conexión o inténtalo de nuevo en unos minutos.": "Check your connection or try again in a few minutes.",
+  "Reintentando…": "Retrying…",
+  "No pudimos mostrar esta pantalla": "We couldn't display this page",
+  "Si estabas registrando una operación, comprueba que quedó guardada antes de repetirla.": "If you were recording an operation, check that it was saved before repeating it.",
+  "Esta página no existe": "This page doesn't exist",
 } as const
