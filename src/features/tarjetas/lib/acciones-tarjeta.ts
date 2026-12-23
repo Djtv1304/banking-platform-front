@@ -224,6 +224,9 @@ const DATOS_INVALIDOS: Record<AccionTarjeta, string> = {
 
 /** Errores de TAR-04 a TAR-07 por `code`; los demás muestran el mensaje del backend */
 export function mensajeErrorAccionTarjeta(error: ApiError, accion: AccionTarjeta) {
+  if (accion === 'estado' && error.code === 'AUTOAPROBACION_NO_PERMITIDA') {
+    return 'Otra persona con permiso de aprobación debe completar este cambio de estado.'
+  }
   if (error.status === 403) return SIN_PERMISO[accion]
   if (error.code === 'DATOS_INVALIDOS') return DATOS_INVALIDOS[accion]
   if (MENSAJES[error.code]) return MENSAJES[error.code]
