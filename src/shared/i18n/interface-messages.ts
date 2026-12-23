@@ -164,5 +164,6 @@ export const interfaceMessages = {
   "Reintentando…": "Retrying…",
   "No pudimos mostrar esta pantalla": "We couldn't display this page",
   "Si estabas registrando una operación, comprueba que quedó guardada antes de repetirla.": "If you were recording an operation, check that it was saved before repeating it.",
+  "Se cortó la conexión o hay una versión nueva del sistema.": "The connection was lost or there is a new version of the system.",
   "Esta página no existe": "This page doesn't exist",
 } as const

@@ -1,0 +1,12 @@
+// Pantallas del módulo: el enrutador las baja al entrar (src/app/router/router.tsx). No importar desde otro sitio.
+export { PlanCuentasPage } from '@/features/contabilidad/pages/PlanCuentasPage'
+export { AsientosPage } from '@/features/contabilidad/pages/AsientosPage'
+export { BalanceComprobacionPage } from '@/features/contabilidad/pages/BalanceComprobacionPage'
+export { LibroMayorPage } from '@/features/contabilidad/pages/LibroMayorPage'
+export { NuevoAsientoPage } from '@/features/contabilidad/pages/NuevoAsientoPage'
+export { FechaContablePage } from '@/features/contabilidad/pages/FechaContablePage'
+export { CuentasProductoPage } from '@/features/contabilidad/pages/CuentasProductoPage'
+export { TiposConceptosPage } from '@/features/contabilidad/pages/TiposConceptosPage'
+export { CortePage } from '@/features/contabilidad/pages/CortePage'
+export { PlantillasPage } from '@/features/contabilidad/pages/PlantillasPage'
+export { ImportarCatalogoPage } from '@/features/contabilidad/pages/ImportarCatalogoPage'
