@@ -41,7 +41,7 @@ export async function resolverSolicitud(id: number, accion: Accion, comentario: 
 }
 export async function solicitarAprobacion(datos: SolicitudEntrada) {
   const respuesta = await apiClient.post(BASE, datos)
-  if (respuesta.status !== 202) throw new ApiError('El servidor no confirmo una solicitud pendiente. Consulta el estado antes de repetir.', respuesta.status, 'RESPUESTA_APROBACION_INVALIDA')
+  if (respuesta.status !== 202) throw new ApiError('El servidor no confirmó una solicitud pendiente. Consulta el estado antes de repetir.', respuesta.status, 'RESPUESTA_APROBACION_INVALIDA')
   return aceptadaSchema.parse(respuesta.data)
 }
 

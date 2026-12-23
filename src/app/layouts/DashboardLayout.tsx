@@ -143,7 +143,7 @@ function DashboardLayoutInner() {
                   to={to}
                   aria-label={
                     to === '/aprobaciones'
-                      ? t('Aprobaciones: {v1} pendientes para mi', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
+                      ? t('Aprobaciones: {v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
                       : to === '/auditoria/alertas' && alertasNuevas.data
                         ? t('Alertas de seguridad: {v1} nuevas', { v1: alertasNuevas.data.nuevas })
                         : undefined

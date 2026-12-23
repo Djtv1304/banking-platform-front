@@ -11,7 +11,7 @@ describe('E3-03: solicitudes pendientes, sin simular integracion SQL', () => {
   beforeEach(() => vi.clearAllMocks())
   it('solo acepta el contrato 202 de la cola', async () => {
     vi.mocked(apiClient.post).mockResolvedValue({ status: 200, data: { idSolicitud: 1 } })
-    await expect(programarConjunto(1, 'condiciones', {})).rejects.toThrow('No se recibio')
+    await expect(programarConjunto(1, 'condiciones', {})).rejects.toThrow('No se recibió')
     vi.mocked(apiClient.post).mockResolvedValue({ status: 202, data: { idSolicitud: 1, estado: 'Pendiente', requiereAprobacion: true } })
     await expect(programarConjunto(1, 'condiciones', {})).resolves.toMatchObject({ idSolicitud: 1 })
   })

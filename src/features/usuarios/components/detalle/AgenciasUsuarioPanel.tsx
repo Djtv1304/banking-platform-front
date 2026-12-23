@@ -28,8 +28,8 @@ export function AgenciasUsuarioPanel({ idUsuario, roles, esPropio, onGuardado }:
       {cambios.isPending && <Cargando texto={t("Consultando historial...")} />}
       {cambios.isError && <ErrorApi error={cambios.error} />}
       {cambios.data && <>
-        {cambios.data.total === 0 ? <Aviso>{t("No hay cambios registrados.")}</Aviso> : <table className="w-full text-left text-sm"><caption className="sr-only">{t("Historial de asignaciones por usuario")}</caption><thead><tr><th>{t("Fecha UTC")}</th><th>{t("Accion")}</th><th>{t('Agencia')}</th><th>{t("Agencia principal")}</th><th>{t("Responsable (ID)")}</th></tr></thead><tbody>{cambios.data.items.map((c) => <tr key={c.idHistorial} className="border-t border-border"><td className="p-2">{c.fechaUtc}</td><td>{c.accion}</td><td>{c.idAgencia ?? '-'}</td><td>{c.principalNueva ?? '-'}</td><td>{c.realizadoPor === null ? t("Migracion") : (c.nombreActor?.trim() || t("Usuario")) + ' (' + c.realizadoPor + ')'}</td></tr>)}</tbody></table>}
-        <div className="flex items-center gap-3"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Anterior")}</Button><span>{t('Pagina {pagina}', { pagina: page })}</span><Button variant="outline" disabled={page * 20 >= cambios.data.total} onClick={() => setPage(page + 1)}>{t("Siguiente")}</Button></div>
+        {cambios.data.total === 0 ? <Aviso>{t("No hay cambios registrados.")}</Aviso> : <table className="w-full text-left text-sm"><caption className="sr-only">{t("Historial de asignaciones por usuario")}</caption><thead><tr><th>{t("Fecha UTC")}</th><th>{t("Acción")}</th><th>{t('Agencia')}</th><th>{t("Agencia principal")}</th><th>{t("Responsable (ID)")}</th></tr></thead><tbody>{cambios.data.items.map((c) => <tr key={c.idHistorial} className="border-t border-border"><td className="p-2">{c.fechaUtc}</td><td>{c.accion}</td><td>{c.idAgencia ?? '-'}</td><td>{c.principalNueva ?? '-'}</td><td>{c.realizadoPor === null ? t("Migracion") : (c.nombreActor?.trim() || t("Usuario")) + ' (' + c.realizadoPor + ')'}</td></tr>)}</tbody></table>}
+        <div className="flex items-center gap-3"><Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>{t("Anterior")}</Button><span>{t('Página {pagina}', { pagina: page })}</span><Button variant="outline" disabled={page * 20 >= cambios.data.total} onClick={() => setPage(page + 1)}>{t("Siguiente")}</Button></div>
       </>}
     </div>}
   </section>
@@ -61,7 +61,7 @@ function EditorAsignaciones({ asignaciones, roles, esPropio, onGuardado }: { asi
   const opciones = [...catalogo.data.map((a) => ({ idAgencia: a.idAgencia, codigo: a.nombre, estado: a.estado })), ...asignaciones.agencias.filter((a) => !ids.has(a.idAgencia))]
   return <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (puedeEditar && !recuperacion && !consultar && !recargando && !edicion.isPending) edicion.mutate() }}>
     <p className="text-sm text-muted-foreground">{simple ? t('Este usuario puede tener una sola agencia según sus roles.') : t('Puede operar en las agencias asignadas según sus roles y permisos.')} {esCajero && t('El traslado se realiza con Cambiar agencia y exige no tener jornada abierta.')}</p>
-    {catalogo.isError && <Aviso tono="error">{t("No pudimos cargar el catalogo de agencias.")}</Aviso>}
+    {catalogo.isError && <Aviso tono="error">{t("No pudimos cargar el catálogo de agencias.")}</Aviso>}
     <fieldset disabled={!puedeEditar || edicion.isPending} className="space-y-2"><legend className="font-medium">{t("Asignaciones vigentes")}</legend>
       {opciones.map((a) => <label key={a.idAgencia} className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={seleccion.includes(a.idAgencia)} disabled={a.estado !== 'A' && !seleccion.includes(a.idAgencia)} onChange={(e) => {
         const nuevas = e.target.checked ? (simple ? [a.idAgencia] : [...seleccion, a.idAgencia]) : seleccion.filter((id) => id !== a.idAgencia)

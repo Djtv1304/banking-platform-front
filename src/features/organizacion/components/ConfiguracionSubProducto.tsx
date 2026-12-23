@@ -19,8 +19,8 @@ export function ConfiguracionSubProducto() {
   const puedeEditar = usePuedeFuncion('productos.editar', permiso)
   const [mensaje, setMensaje] = useState('')
 
-  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">El identificador del subproducto no es valido.</Aviso>
-  if (ficha.isPending) return <Cargando texto="Cargando configuracion del subproducto..." />
+  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">El identificador del subproducto no es válido.</Aviso>
+  if (ficha.isPending) return <Cargando texto="Cargando configuración del subproducto..." />
   if (ficha.isError) return <Aviso tono="error">{toApiError(ficha.error).message}</Aviso>
 
   const { producto, subproducto } = ficha.data
