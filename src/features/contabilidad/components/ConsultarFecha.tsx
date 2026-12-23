@@ -7,7 +7,7 @@ import { useFechaContable } from '@/features/contabilidad/hooks/useFechaContable
 import { esFechaIsoValida } from '@/features/contabilidad/lib/asientos'
 import { mensajeErrorFechaContable } from '@/features/contabilidad/lib/fecha-contable'
 
-const campoClassName = 'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+const campoClassName = 'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field'
 
 const MENSAJE_FECHA_INCOMPLETA = 'Escribe una fecha válida: día, mes y año.'
 

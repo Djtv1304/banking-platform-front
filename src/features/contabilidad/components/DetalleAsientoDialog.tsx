@@ -32,7 +32,7 @@ import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
 /** Aviso que no es error: algo a tener en cuenta (mismo tratamiento ámbar que otras confirmaciones) */
 function AvisoAdvertencia({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex items-start gap-3 rounded-xl border border-brand-amber/40 bg-brand-amber/10 px-4 py-3 text-sm text-heading">
+    <div role="status" className="flex items-start gap-3 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-heading">
       <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-link" />
       <div className="flex flex-col gap-2">{children}</div>
     </div>

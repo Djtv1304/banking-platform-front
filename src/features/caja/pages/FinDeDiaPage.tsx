@@ -49,7 +49,7 @@ function Punto({ punto, acceso }: { punto: PuntoFinDeDia; acceso: AccesoPendient
             return (
               <li key={`${pendiente.tipo}-${pendiente.id}`}>
                 {ruta ? (
-                  <Link to={ruta} className="font-medium text-primary underline-offset-4 hover:underline">
+                  <Link to={ruta} className="font-medium text-link underline-offset-4 hover:underline">
                     {texto}
                   </Link>
                 ) : (

@@ -11,7 +11,7 @@ import { a11y } from '@/features/tarjetas/lib/formulario'
  */
 
 export const fieldClassName =
-  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field'
 
 const selectClassName =
   'w-full rounded-xl border-border bg-field px-4 text-base data-[size=default]:h-[52px] dark:bg-field dark:hover:bg-field'

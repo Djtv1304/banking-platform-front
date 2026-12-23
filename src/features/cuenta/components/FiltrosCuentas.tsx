@@ -16,7 +16,7 @@ import { etiquetaAgencia, OPCIONES_ESTADO } from '@/features/cuenta/lib/formato'
 
 /* Mismo estilo de campo que los formularios de clientes y tarjetas; los selects son nativos */
 const campoClassName =
-  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field'
 
 const selectClassName = cn(
   campoClassName,

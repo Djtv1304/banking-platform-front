@@ -48,7 +48,7 @@ export function ConfirmarAperturaDialog({
           ))}
         </dl>
 
-        <p className="flex gap-2 rounded-xl border border-brand-amber/40 bg-brand-amber/10 px-4 py-3 text-sm text-heading">
+        <p className="flex gap-2 rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 text-sm text-heading">
           <TriangleAlert className="mt-0.5 size-4 shrink-0 text-link" />
           {certificado ? "El certificado se abre con saldo cero y queda pendiente del primer aporte." : "La cuenta se abre con saldo cero y queda pendiente del primer depósito."}
         </p>

@@ -13,7 +13,7 @@ import {
 
 /* Mismo estilo de campo que los demás filtros de cuentas */
 const campoClassName =
-  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field dark:scheme-dark'
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field dark:scheme-dark'
 
 function Campo({ id, label, error, children }: { id: string; label: string; error?: string; children: ReactNode }) {
   return (

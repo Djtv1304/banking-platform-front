@@ -163,9 +163,9 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
             <p>{mensajeErrorAtm(alerta.error, 'consultar la alerta de integridad')}</p>
           ) : alerta.data ? (
             <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
-              <div><dt className="text-xs opacity-80">Saldo de gavetas</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoGavetasArqueo)}</dd></div>
-              <div><dt className="text-xs opacity-80">Saldo físico declarado</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoFisicoDeclarado)}</dd></div>
-              <div><dt className="text-xs opacity-80">Diferencia de integridad</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.diferenciaIntegridad)}</dd></div>
+              <div><dt className="text-xs">Saldo de gavetas</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoGavetasArqueo)}</dd></div>
+              <div><dt className="text-xs">Saldo físico declarado</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoFisicoDeclarado)}</dd></div>
+              <div><dt className="text-xs">Diferencia de integridad</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.diferenciaIntegridad)}</dd></div>
             </dl>
           ) : null}
         </Aviso>

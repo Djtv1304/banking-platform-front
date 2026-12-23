@@ -57,8 +57,8 @@ export function CambiarEstadoTarjetaDialog({ tarjeta, accion, onCerrar, onCambia
               </DialogDescription>
             </DialogHeader>
             {esIrreversible(accion.destino) && (
-              <p role="note" className="flex items-start gap-2 rounded-xl bg-brand-amber/15 px-4 py-3 text-sm text-heading">
-                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-brand-amber" />
+              <p role="note" className="flex items-start gap-2 rounded-xl bg-primary/15 px-4 py-3 text-sm text-heading">
+                <TriangleAlert className="mt-0.5 size-4 shrink-0 text-link" />
                 Este cambio no se puede deshacer: la tarjeta no volverá a usarse.
               </p>
             )}

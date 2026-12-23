@@ -11,7 +11,7 @@ import type { AgenciaLibroProps, ErroresRango } from '@/features/contabilidad/li
 /* E4-02 · Piezas comunes de las consultas del mayor y del balance */
 
 export const campoLibroClassName =
-  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field'
 
 export const selectLibroClassName =
   'h-[52px] w-full rounded-xl border border-border bg-field px-4 text-base text-foreground outline-none transition-colors md:text-base focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-field dark:scheme-dark'
