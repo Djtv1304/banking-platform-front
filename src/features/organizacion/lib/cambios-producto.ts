@@ -2,14 +2,14 @@ import type { VigenciasProducto } from '@/features/organizacion/api/programacion
 import type { DetalleSolicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { valoresIguales } from '@/shared/ui/comparador-cambios'
 
-export const TIPOS_RESTRICCION: Record<string, string> = { SIN_RETIROS: 'Sin retiros', SIN_RETIROS_DIAS: 'Sin retiros durante los primeros dias', SALDO_MINIMO: 'Saldo minimo', SALDO_MAXIMO: 'Saldo maximo', MAXIMO_CUENTAS_CLIENTE: 'Maximo de cuentas por cliente', SIN_TRANSFERENCIAS_SALIDA: 'Sin transferencias de salida' }
+export const TIPOS_RESTRICCION: Record<string, string> = { SIN_RETIROS: 'Sin retiros', SIN_RETIROS_DIAS: 'Sin retiros durante los primeros días', SALDO_MINIMO: 'Saldo mínimo', SALDO_MAXIMO: 'Saldo máximo', MAXIMO_CUENTAS_CLIENTE: 'Máximo de cuentas por cliente', SIN_TRANSFERENCIAS_SALIDA: 'Sin transferencias de salida' }
 export const CAMPOS_CONDICION = ['montoAperturaMinimo', 'saldoMinimo', 'tasaInteresAnual', 'periodicidadInteres', 'costoMantenimiento', 'periodicidadCosto', 'mesesInactividad', 'aplicaACuentasExistentes']
 export const CAMPOS_CUPO = ['cupoDiarioMaximo', 'cupoMensualMaximo', 'montoMaxTransaccion', 'maxTransaccionesDia']
 export function objeto(v: unknown): Record<string, unknown> { return v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {} }
 export const pascal = (c: string) => c[0].toUpperCase() + c.slice(1)
 export function leer(f: Record<string, unknown>, c: string): unknown { return c in f ? f[c] : f[pascal(c)] }
 export function tipoCanonico(f: Record<string, unknown>) { return leer(f, 'tipoRestriccion') === 'SIN_RETIROS' && leer(f, 'dias') != null ? 'SIN_RETIROS_DIAS' : String(leer(f, 'tipoRestriccion')) }
-export const ETIQUETAS: Record<string, string> = { montoAperturaMinimo: 'Monto minimo de apertura (USD)', saldoMinimo: 'Saldo minimo requerido (USD)', tasaInteresAnual: 'Tasa de interes anual (%)', periodicidadInteres: 'Periodicidad del interes', costoMantenimiento: 'Costo de mantenimiento (USD)', periodicidadCosto: 'Periodicidad del mantenimiento', mesesInactividad: 'Periodo de inactividad (meses)', aplicaACuentasExistentes: 'Aplica a cuentas existentes', cupoDiarioMaximo: 'Limite diario (USD)', cupoMensualMaximo: 'Limite mensual (USD)', montoMaxTransaccion: 'Monto maximo por transaccion (USD)', maxTransaccionesDia: 'Numero maximo de transacciones por dia', descripcion: 'Descripcion', dias: 'Dias de restriccion desde la apertura', monto: 'Monto de la restriccion (USD)', cantidad: 'Cantidad permitida', vigenciaDesde: 'Inicio de vigencia', vigenciaHasta: 'Fin de vigencia', habilitado: 'Canal habilitado' }
+export const ETIQUETAS: Record<string, string> = { montoAperturaMinimo: 'Monto mínimo de apertura (USD)', saldoMinimo: 'Saldo mínimo requerido (USD)', tasaInteresAnual: 'Tasa de interés anual (%)', periodicidadInteres: 'Periodicidad del interés', costoMantenimiento: 'Costo de mantenimiento (USD)', periodicidadCosto: 'Periodicidad del mantenimiento', mesesInactividad: 'Período de inactividad (meses)', aplicaACuentasExistentes: 'Aplica a cuentas existentes', cupoDiarioMaximo: 'Límite diario (USD)', cupoMensualMaximo: 'Límite mensual (USD)', montoMaxTransaccion: 'Monto máximo por transacción (USD)', maxTransaccionesDia: 'Número máximo de transacciones por día', descripcion: 'Descripción', dias: 'Días de restricción desde la apertura', monto: 'Monto de la restricción (USD)', cantidad: 'Cantidad permitida', vigenciaDesde: 'Inicio de vigencia', vigenciaHasta: 'Fin de vigencia', habilitado: 'Canal habilitado' }
 export interface FichaValores { titulo: string; valores: Record<string, unknown> }
 export interface ComparacionProducto { antes: FichaValores[]; despues: FichaValores[]; cambios: { campo: string; etiqueta: string; valor: unknown; grupo: string }[]; titulo: string }
 function ficha(f: Record<string, unknown>, clase: string, canal: (id: number) => string): FichaValores {
@@ -24,7 +24,7 @@ export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number
   const registros = Array.isArray(s.antes.registros) ? s.antes.registros.map(objeto) : []
   const canal = (id: number) => canales.find(c => c.idCanal === id)?.nombreCanal ?? `Canal ${id}`
   const desde = typeof datos.vigenciaDesde === 'string' ? datos.vigenciaDesde : null
-  const nombres: Record<string, string> = { condiciones: 'las condiciones', cupos: 'los limites por canal', restricciones: 'las restricciones' }
+  const nombres: Record<string, string> = { condiciones: 'las condiciones', cupos: 'los límites por canal', restricciones: 'las restricciones' }
   let antes: FichaValores[], despues: FichaValores[]
   if (p.accion === 'cancelar') {
     const llave = clase === 'condiciones' ? 'IdCondicion' : clase === 'cupos' ? 'IdProductoCanalCupo' : 'IdRestriccion'
@@ -32,7 +32,7 @@ export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number
     antes = registros.filter(r => ids.includes(r[llave])).map(r => ficha(r, clase, canal))
     const restaurar = Array.isArray(p._restaurar) ? p._restaurar.map(objeto) : []
     despues = restaurar.flatMap(v => { const r = registros.find(r => r[llave] === v.id); return r ? [ficha({ ...r, VigenciaHasta: v.hasta }, clase, canal)] : [] })
-    return { antes, despues, cambios: [], titulo: `Se cancelo una programacion futura de ${nombres[clase] ?? 'la configuracion'}` }
+    return { antes, despues, cambios: [], titulo: `Se canceló una programación futura de ${nombres[clase] ?? 'la configuración'}` }
   }
   if (p.accion === 'fin') {
     const r = registros.find(r => r.IdRestriccion === p.id)
@@ -52,7 +52,7 @@ export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number
     }
   }
   const valores = cambios.filter(c => !['vigenciaDesde', 'vigenciaHasta'].includes(c.campo))
-  return { antes, despues, cambios: valores.length ? valores : cambios, titulo: p.accion === 'fin' ? 'Se programo el fin de una restriccion' : `Se actualizaron ${nombres[clase] ?? 'los valores'}` }
+  return { antes, despues, cambios: valores.length ? valores : cambios, titulo: p.accion === 'fin' ? 'Se programo el fin de una restricción' : `Se actualizaron ${nombres[clase] ?? 'los valores'}` }
 }
 
 

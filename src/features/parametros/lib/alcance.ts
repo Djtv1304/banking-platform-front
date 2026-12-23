@@ -5,7 +5,7 @@ export type Destino = string | null
 
 export const MODOS_ALCANCE = [
   { modo: 'global', etiqueta: 'Global', ayuda: 'Aplica a todas las agencias que no tengan un valor propio.' },
-  { modo: 'matriz', etiqueta: 'Solo matriz', ayuda: 'Aplica unicamente a la agencia matriz.' },
+  { modo: 'matriz', etiqueta: 'Solo matriz', ayuda: 'Aplica únicamente a la agencia matriz.' },
   { modo: 'una', etiqueta: 'Una agencia', ayuda: 'Aplica a una agencia especifica.' },
   { modo: 'varias', etiqueta: 'Varias agencias', ayuda: 'Registra el mismo valor en cada agencia seleccionada.' },
 ] as const satisfies readonly { modo: ModoAlcance; etiqueta: string; ayuda: string }[]

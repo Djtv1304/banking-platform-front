@@ -1,9 +1,8 @@
 import { NotificacionesAprobaciones, useAccesosAprobaciones } from '@/features/aprobaciones'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import {
-  CircleHelp,
   Building2,
   LogOut,
   Moon,
@@ -66,6 +65,7 @@ function DashboardLayoutInner() {
   const { nombre, sitioWeb } = useInstitucion()
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const { pathname, state } = useLocation()
+  const contenido = useRef<HTMLElement>(null)
   const roles = useAuthStore((state) => state.user?.roles)
   const permisos = usePermisos()
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
@@ -96,7 +96,18 @@ function DashboardLayoutInner() {
 
   return (
     <div className="flex h-svh bg-panel print:block print:h-auto print:bg-white">
-      <InstitucionDocumentTitle />
+      <InstitucionDocumentTitle pagina={currentPage && localize(currentPage.label)} />
+      <a
+        href="#contenido"
+        // Sin cambiar la dirección: el enrutador lo tomaría como una navegación
+        onClick={(event) => {
+          event.preventDefault()
+          contenido.current?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:ring-3 focus:ring-ring/50 focus:outline-none print:hidden"
+      >
+        {t('Saltar al contenido')}
+      </a>
       <aside
         className={cn(
           'flex shrink-0 flex-col print:hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200',
@@ -141,9 +152,10 @@ function DashboardLayoutInner() {
                 <NavLink
                   key={to}
                   to={to}
+                  // Con el menú abierto el nombre sale del texto visible; plegado sólo queda el icono
                   aria-label={
-                    to === '/aprobaciones'
-                      ? t('Aprobaciones: {v1} pendientes para mi', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
+                    !collapsed ? undefined : to === '/aprobaciones'
+                      ? t('Aprobaciones: {v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
                       : to === '/auditoria/alertas' && alertasNuevas.data
                         ? t('Alertas de seguridad: {v1} nuevas', { v1: alertasNuevas.data.nuevas })
                         : undefined
@@ -164,9 +176,11 @@ function DashboardLayoutInner() {
                     <>
                       <Icon className={cn('size-[18px] shrink-0', isActive && currentPage?.to === to && 'text-link')} />
                       {!collapsed && <span className={to.startsWith('/creditos') ? 'min-w-0 whitespace-normal leading-snug' : 'truncate'}>{localize(label)}</span>}
-                      {!collapsed && to === '/aprobaciones' && <Badge variant="secondary" aria-hidden="true">{aprobaciones.data?.pendientesParaMi ?? 0}</Badge>}
+                      {!collapsed && to === '/aprobaciones' && (
+                        <Conteo numero={aprobaciones.data?.pendientesParaMi ?? 0} texto={t('{v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })} />
+                      )}
                       {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
-                        <Badge variant="secondary" aria-hidden="true">{alertasNuevas.data.nuevas}</Badge>
+                        <Conteo numero={alertasNuevas.data.nuevas} texto={t('{v1} nuevas', { v1: alertasNuevas.data.nuevas })} />
                       )}
                       {!collapsed && enPreparacion && (
                         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
@@ -198,15 +212,6 @@ function DashboardLayoutInner() {
 
           <div className="ml-auto flex items-center sm:gap-1 max-sm:[&_button]:ml-0 max-sm:[&_button]:size-8">
             <EstadoActualizacionAccesos />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('Ayuda')}
-              title={t('Ayuda')}
-              className="size-9 rounded-lg text-muted-foreground"
-            >
-              <CircleHelp className="size-[18px]" />
-            </Button>
             <NotificacionesAprobaciones />
             <HeaderUser />
             <div className="md:ml-3"><LanguageMenu compacto /></div>
@@ -216,7 +221,7 @@ function DashboardLayoutInner() {
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
-        <main lang={translatedPage ? undefined : 'es'} className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+        <main ref={contenido} id="contenido" tabIndex={-1} lang={translatedPage ? undefined : 'es'} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
           <TranslationScope.Provider value={translatedPage ? null : 'es'}>
             {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tiene acceso a esta sección.</Aviso>}
             <Outlet />
@@ -225,6 +230,16 @@ function DashboardLayoutInner() {
       </div>
       <AvisoInactividad />
     </div>
+  )
+}
+
+/** Insignia del menú: se ve el número y el lector de pantalla oye qué cuenta */
+function Conteo({ numero, texto }: { numero: number; texto: string }) {
+  return (
+    <>
+      <Badge variant="secondary" aria-hidden="true">{numero}</Badge>
+      <span className="sr-only">{texto}</span>
+    </>
   )
 }
 

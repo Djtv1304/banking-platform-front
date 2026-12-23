@@ -70,7 +70,7 @@ function DatosBorrador({ producto, subproducto, soloLectura, onCerrar, onGuardad
   const canales = useQuery({ queryKey: ['productos', 'cupos', id], queryFn: () => obtenerCupos(id), enabled: producto.tipoProducto !== 'Credito' })
   const [solicitud, setSolicitud] = useState<number | null>(null)
   const programar = useMutation({ mutationFn: ({ clase, datos }: { clase: ClaseConjunto; datos: Record<string, unknown> }) => programarConjunto(id, clase, datos), onSuccess: async r => { setSolicitud(r.idSolicitud); await Promise.all([cliente.invalidateQueries({ queryKey: ['productos'] }), cliente.invalidateQueries({ queryKey: ['aprobaciones'] })]) } })
-  if (vigencias.isPending) return <Cargando texto="Cargando parametros del borrador..." />
+  if (vigencias.isPending) return <Cargando texto="Cargando parámetros del borrador..." />
   if (vigencias.isError) return <Aviso tono="error">{toApiError(vigencias.error).message}</Aviso>
   // Cada clase es una solicitud independiente: solo espera la clase que ya tiene una en curso
   const enCurso = new Set(vigencias.data.solicitudes.filter(s => s.estado === 'Pendiente' || s.estado === 'Aprobada').map(s => s.clase))

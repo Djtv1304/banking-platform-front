@@ -107,7 +107,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
   const segurosDelProducto = segurosPermitidos(producto, seguros.data)
 
   const fallos = [tasas, comisiones, seguros, ...(esCredito ? [sistemas] : [])].filter(q => q.isError)
-  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">No se cargaron todos los catalogos. {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>Reintentar catalogos</Button></div>
+  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">No se cargaron todos los catálogos. {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>Reintentar catálogos</Button></div>
   if (tasas.isPending || comisiones.isPending || seguros.isPending || (esCredito && sistemas.isPending)) return <Cargando texto="Cargando catálogos…" />
 
   const enviar = () => {

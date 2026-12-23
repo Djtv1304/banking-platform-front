@@ -18,13 +18,13 @@ function solicitud(propuesta: Record<string, unknown> = { clase: 'condiciones', 
 
 describe('fichas verticales de vigencias', () => {
   it('muestra pares de etiqueta y valor sin tabla ancha ni redondear importes', () => {
-    const html = renderToStaticMarkup(<LineaVigencias eventos={[{ id: 1, titulo: 'Ventanilla', desde: '2026-11-19', hasta: null, estado: 'Vigente', responsable: 'Persona QA (12)', valores: { 'Monto maximo por transaccion (USD)': '9007199254740991.99' } }]} />)
-    for (const valor of ['<dl', '<dt', '<dd', 'Monto maximo por transaccion (USD)', '9007199254740991.99', 'Sin fecha final', '19/11/2026', 'Vigente', 'Persona QA (12)']) expect(html).toContain(valor)
+    const html = renderToStaticMarkup(<LineaVigencias eventos={[{ id: 1, titulo: 'Ventanilla', desde: '2026-11-19', hasta: null, estado: 'Vigente', responsable: 'Persona QA (12)', valores: { 'Monto máximo por transacción (USD)': '9007199254740991.99' } }]} />)
+    for (const valor of ['<dl', '<dt', '<dd', 'Monto máximo por transacción (USD)', '9007199254740991.99', 'Sin fecha final', '19/11/2026', 'Vigente', 'Persona QA (12)']) expect(html).toContain(valor)
     expect(html).not.toContain('<table')
     expect(html).not.toContain('overflow-x-auto')
   })
   it('conserva cancelar junto al conjunto programado', () => {
-    const html = renderToStaticMarkup(<LineaVigencias eventos={[{ id: 2, titulo: 'Ventanilla', desde: '2026-12-01', hasta: '2026-12-31', estado: 'Programado', responsable: 'Persona QA (12)' }]} acciones={v => <button data-id={v.id}>Cancelar programacion</button>} />)
+    const html = renderToStaticMarkup(<LineaVigencias eventos={[{ id: 2, titulo: 'Ventanilla', desde: '2026-12-01', hasta: '2026-12-31', estado: 'Programado', responsable: 'Persona QA (12)' }]} acciones={v => <button data-id={v.id}>Cancelar programación</button>} />)
     expect(html).toContain('data-id="2"')
     expect(html).toContain('31/12/2026')
   })
@@ -35,13 +35,13 @@ describe('historial breve con ficha completa congelada', () => {
     const cliente = new QueryClient()
     cliente.setQueryData(['aprobaciones', 'detalle', 9], solicitud())
     const html = renderToStaticMarkup(<QueryClientProvider client={cliente}><MemoryRouter><HistorialSolicitudesProducto solicitudes={[{ idSolicitud: 9, estado: 'Ejecutada', fecha: '2026-11-18T15:00:00Z', responsable: 'Persona QA (12)', clase: 'condiciones', accion: 'programar', datos }]} /></MemoryRouter></QueryClientProvider>)
-    for (const valor of ['Monto minimo de apertura (USD)', '75', 'Ver detalle', '2026-11-19T15:01:00Z', 'Aplicado el']) expect(html).toContain(valor)
-    expect(html).not.toContain('Saldo minimo requerido')
+    for (const valor of ['Monto mínimo de apertura (USD)', '75', 'Ver detalle', '2026-11-19T15:01:00Z', 'Aplicado el']) expect(html).toContain(valor)
+    expect(html).not.toContain('Saldo mínimo requerido')
     expect(html).not.toContain('<table')
   })
   it('la ficha completa conserva tambien los valores que no cambiaron', () => {
     const html = renderToStaticMarkup(<FichaCambioProducto solicitud={solicitud()} canales={[]} />)
-    for (const valor of ['Antes del cambio', 'Despues del cambio', 'Saldo minimo requerido (USD)', '10.00', 'Tasa de interes anual (%)', '1.5000', 'Periodicidad del interes', 'Mensual', '50.00', '75', 'Supervisor QA (13)']) expect(html).toContain(valor)
+    for (const valor of ['Antes del cambio', 'Después del cambio', 'Saldo mínimo requerido (USD)', '10.00', 'Tasa de interés anual (%)', '1.5000', 'Periodicidad del interés', 'Mensual', '50.00', '75', 'Supervisor QA (13)']) expect(html).toContain(valor)
     expect(html).not.toContain('IdCondicion')
     expect(html).not.toContain('<table')
   })

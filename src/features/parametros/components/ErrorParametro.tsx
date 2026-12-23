@@ -3,8 +3,8 @@ import { useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui'
 
 const mensajesRespuestaInvalida = {
-  'La respuesta del servicio de parametros no es valida.': 'La respuesta del servicio de parámetros no es válida.',
-  'El servidor no confirmo el registro ni una solicitud de aprobacion.': 'El servidor no confirmó el registro ni una solicitud de aprobación.',
+  'La respuesta del servicio de parámetros no es válida.': 'La respuesta del servicio de parámetros no es válida.',
+  'El servidor no confirmó el registro ni una solicitud de aprobación.': 'El servidor no confirmó el registro ni una solicitud de aprobación.',
   'No se pudo confirmar la cancelación. Consulta el estado antes de volver a intentarlo.': 'No se pudo confirmar la cancelación. Consulta el estado antes de volver a intentarlo.',
 } as const
 

@@ -50,8 +50,8 @@ test('listado conserva agencia, búsqueda, módulo, estado y página; detalle co
   const api = await parametros(page)
   await page.goto('/parametros?idAgencia=002')
   const main = page.getByRole('main')
-  await main.getByLabel('Buscar parametro', { exact: false }).fill('QA')
-  await main.getByRole('combobox', { name: /^Modulo/ }).selectOption('Modulo QA ñ')
+  await main.getByLabel('Buscar parámetro', { exact: false }).fill('QA')
+  await main.getByRole('combobox', { name: /^Módulo/ }).selectOption('Modulo QA ñ')
   await main.getByRole('combobox', { name: /^Estado/ }).selectOption('A')
   await expect.poll(() => api.queries.filter(u => u.pathname === '/api/v1/parametros').at(-1)?.searchParams.get('buscar')).toBe('QA')
   await main.getByRole('button', { name: 'Siguiente', exact: true }).click()
@@ -89,7 +89,7 @@ test('programación conserva borrador, fecha, validación y agencias con diálog
   await dialog.getByRole('radio', { name: /^Varias agencias/ }).check()
   await dialog.getByRole('checkbox').first().check()
   await dialog.getByRole('button', { name: 'Guardar valor', exact: true }).click()
-  const errorEs = 'Ingrese un numero valido para el tipo; hasta cuatro decimales.'
+  const errorEs = 'Ingrese un número válido para el tipo; hasta cuatro decimales.'
   await expect(dialog.getByRole('alert')).toHaveText(errorEs)
   await switchLanguage(page, 'en')
   await expect(dialog.getByRole('heading', { name: 'Schedule value', exact: true })).toBeVisible()

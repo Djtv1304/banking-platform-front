@@ -107,11 +107,11 @@ test('sin permiso solo consulta; conserva las pestanas de vigencias y numeracion
 test('un catalogo fallido impide vaciar vinculos y el error de guardado queda visible', async ({ page }) => {
   const estado = await simular(page, { falloCatalogo: true })
   await page.goto('/productos/subproductos/41/condiciones?tab=configuracion')
-  await expect(page.getByRole('button', { name: 'Reintentar catalogos', exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Reintentar catálogos', exact: true })).toBeVisible({ timeout: 15000 })
   await expect(page.getByRole('button', { name: /Guardar v/ })).toHaveCount(0)
   expect(estado.escrituras).toHaveLength(0)
   estado.falloCatalogo = false
-  await page.getByRole('button', { name: 'Reintentar catalogos', exact: true }).click()
+  await page.getByRole('button', { name: 'Reintentar catálogos', exact: true }).click()
   await page.locator('#vin-tasa-1').check()
   estado.rechazo = true
   await page.getByRole('button', { name: /Guardar v/ }).click()
