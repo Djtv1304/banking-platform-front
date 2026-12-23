@@ -20,20 +20,23 @@
     --brand-amber-ink: #420845;    /* Enlaces sobre fondos claros (contraste AA) */
     --brand-amber-light: #CF66D5;  /* Enlaces sobre fondos oscuros (.dark, contraste AA) */
     --brand-on-primary: #FFFFFF;   /* Texto sobre el color primario */
+    --brand-amber-night: #B332BB;  /* Acción principal en modo oscuro (se distingue del fondo) */
+    --brand-on-primary-night: #FFFFFF; /* Texto sobre el color primario en modo oscuro */
     --brand-ink: #0F172A;          /* Texto sobre fondos claros */
     --brand-navy: #21283A;         /* Azul carbón marino */
     --brand-navy-deep: #1C3B5E;    /* Azul profundo */
     --brand-sky: #85C8FF;          /* Celeste: info, badges, checks */
     --brand-sky-soft: #E3EFFC;     /* Celeste muy claro */
-    --brand-red: #DC2626;
-    --brand-red-soft: #F87171;
+    --brand-red: #BE1E3C;          /* Error sobre fondos claros y sobre su propio fondo suave (AA) */
+    --brand-red-soft: #FF7A8A;     /* Error sobre fondos oscuros (AA) */
 
     /* Neutros claros */
     --brand-white: #FFFFFF;
     --brand-surface: #F8FAFC;
     --brand-mist: #EEF2F6;
     --brand-border: #E9ECEF;
-    --brand-slate: #64748B;
+    --brand-slate: #565B70;        /* Texto secundario (AA también sobre fondos suaves) */
+    --brand-field-border: #7F8BA0; /* Borde de los campos (3:1 contra cualquier fondo claro) */
     --brand-shell: #262C3D;        /* Fondo exterior en modo claro */
 
     /* Neutros oscuros */
@@ -43,6 +46,7 @@
     --brand-night-field: #0E0E10;  /* Campos de formulario */
     --brand-night-muted: #232427;  /* Hover, ítem activo, fondos suaves */
     --brand-night-border: #2B2C30;
+    --brand-night-field-border: #6B6D76; /* Borde de los campos (3:1 contra cualquier fondo oscuro) */
     --brand-cloud: #F4F4F5;        /* Texto principal */
     --brand-fog: #A1A1AA;          /* Texto secundario */
 }
@@ -72,7 +76,7 @@
     --accent-foreground: var(--brand-ink);
     --destructive: var(--brand-red);
     --border: var(--brand-border);
-    --input: var(--brand-border);
+    --input: var(--brand-field-border);
     --ring: var(--brand-amber);
     --chart-1: var(--brand-amber);
     --chart-2: var(--brand-sky);
@@ -103,6 +107,8 @@
     --card-foreground: var(--brand-cloud);
     --popover: var(--brand-night-card);
     --popover-foreground: var(--brand-cloud);
+    --primary: var(--brand-amber-night);
+    --primary-foreground: var(--brand-on-primary-night);
     --secondary: var(--brand-night-muted);
     --secondary-foreground: var(--brand-cloud);
     --muted: var(--brand-night-muted);
@@ -111,12 +117,17 @@
     --accent-foreground: var(--brand-cloud);
     --destructive: var(--brand-red-soft);
     --border: var(--brand-night-border);
-    --input: var(--brand-night-border);
+    --input: var(--brand-night-field-border);
+    --ring: var(--brand-amber-light);
+    --chart-1: var(--brand-amber-night);
     --sidebar: var(--brand-night-card);
     --sidebar-foreground: var(--brand-cloud);
+    --sidebar-primary: var(--brand-amber-night);
+    --sidebar-primary-foreground: var(--brand-on-primary-night);
     --sidebar-accent: var(--brand-night-muted);
     --sidebar-accent-foreground: var(--brand-cloud);
     --sidebar-border: var(--brand-night-border);
+    --sidebar-ring: var(--brand-amber-light);
 }
 
 /* ── 3. Utilidades de Tailwind ──────────────────────────────────────── */
@@ -197,6 +208,10 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Un campo se reconoce por su borde: dentro de ellos, «border-border» usa el tono con contraste. */
+  input, select, textarea, [data-slot='select-trigger'] {
+    --border: var(--input);
   }
   body {
     @apply bg-shell text-foreground antialiased;

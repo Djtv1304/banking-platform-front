@@ -165,7 +165,7 @@ export function DirectoriosAuditoriaPage() {
             const activa = orden.campo === campo
             const Icono = !activa ? ChevronsUpDown : orden.direccion === 'asc' ? ArrowUp : ArrowDown
             return <th scope="col" key={campo} className="p-3" aria-sort={activa ? (orden.direccion === 'asc' ? 'ascending' : 'descending') : undefined}>
-              <button type="button" className="inline-flex items-center gap-1 rounded-sm hover:text-primary focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setOrden(siguienteOrden(orden, campo)); setPage(1) }}>
+              <button type="button" className="inline-flex items-center gap-1 rounded-sm hover:text-link focus-visible:ring-2 focus-visible:ring-ring" onClick={() => { setOrden(siguienteOrden(orden, campo)); setPage(1) }}>
                 {t(etiqueta)}<Icono aria-hidden className="size-4" />
               </button>
             </th>

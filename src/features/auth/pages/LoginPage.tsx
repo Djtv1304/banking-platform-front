@@ -104,7 +104,7 @@ function LoginNotice({ aviso, tono }: { aviso: AvisoLogin; tono: 'error' | 'info
       }
     >
       <p>{localize(aviso.mensaje)}</p>
-      {aviso.nota && <p className="mt-2 text-xs opacity-80">{localize(aviso.nota)}</p>}
+      {aviso.nota && <p className="mt-2 text-xs">{localize(aviso.nota)}</p>}
     </div>
   )
 }

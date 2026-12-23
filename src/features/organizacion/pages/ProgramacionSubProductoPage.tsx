@@ -53,7 +53,7 @@ function ProgramacionConVigencias() {
   const futuros = filas.filter(v => v.estado === 'Programado')
   const cancelar = (idRegistro: number, titulo: string, accion: 'cancelar' | 'fin' = 'cancelar') => { confirmar.reset(); setFechaFinal(data.fechaConsulta); setConfirmacion({ clase: tab, id: idRegistro, titulo, accion }) }
   return <div className="mx-auto flex min-w-0 w-full max-w-6xl flex-col gap-6">
-    <Link className="text-primary underline" to={`/productos/${ficha.data.producto.idProducto}`}>Volver al producto</Link>
+    <Link className="text-link underline" to={`/productos/${ficha.data.producto.idProducto}`}>Volver al producto</Link>
     <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">{ficha.data.producto.nombreProducto}</p><h1 className="text-3xl font-bold text-heading">{ficha.data.subproducto.nombreSubProducto}</h1><p className="mt-2 text-muted-foreground">Condiciones, cupos y restricciones con vigencia.</p></div><Button variant="outline" onClick={() => void refrescar()} disabled={vigencias.isFetching}>Actualizar</Button></header>
     {solicitud && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
     {pendientes.map(s => <Aviso key={s.idSolicitud}>Hay una solicitud {s.estado.toLowerCase()} para este subproducto. <Link className="underline" to={`/aprobaciones/${s.idSolicitud}`}>Ver solicitud #{s.idSolicitud}</Link></Aviso>)}

@@ -6,6 +6,8 @@ export const CLAVE_COLOR_TEMA = 'APARIENCIA_COLOR_TEMA'
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 const SUPERFICIE_CLARA = '#F8FAFC'
 const SUPERFICIE_OSCURA = '#18191B'
+const FONDO_SUAVE_OSCURO = '#232427'
+const SATURACION_MAXIMA_OSCURA = 58
 
 export function esHexColor(valor: string): boolean {
   return HEX_COLOR_RE.test(valor.trim())
@@ -107,6 +109,28 @@ export function calcularVarianteClara(hex: string): string {
   return candidate
 }
 
+/**
+ * Color primario para el modo oscuro: el institucional, aclarado sólo lo necesario para que un botón
+ * se distinga de cualquier fondo oscuro (>= 3:1) y su texto se lea (>= 4.5:1). Al aclararlo se limita
+ * la saturación: un tono intenso sobre fondo casi negro deslumbra.
+ */
+export function calcularPrimarioOscuro(hex: string): string {
+  const { r, g, b } = hexToRgb(hex)
+  const { h, s: saturacion, l } = rgbToHsl(r, g, b)
+  const s = Math.min(saturacion, SATURACION_MAXIMA_OSCURA)
+  let candidate = normalizarHexColor(hex)
+  let targetL = l
+  while (
+    targetL < 96 &&
+    (contrastRatio(candidate, FONDO_SUAVE_OSCURO) < 3 ||
+      contrastRatio(candidate, calcularTextoSobrePrimario(candidate)) < 4.5)
+  ) {
+    targetL += 0.5
+    candidate = hslToHex(h, s, targetL)
+  }
+  return candidate
+}
+
 /** Texto legible (#FFFFFF o #0F172A) sobre el color primario elegido. */
 export function calcularTextoSobrePrimario(hex: string): '#FFFFFF' | '#0F172A' {
   const normalized = normalizarHexColor(hex)
@@ -119,6 +143,9 @@ export function aplicarTemaInstitucional(colorHex: string, target: HTMLElement =
   target.style.setProperty('--brand-amber-ink', calcularVarianteInk(color))
   target.style.setProperty('--brand-amber-light', calcularVarianteClara(color))
   target.style.setProperty('--brand-on-primary', calcularTextoSobrePrimario(color))
+  const primarioOscuro = calcularPrimarioOscuro(color)
+  target.style.setProperty('--brand-amber-night', primarioOscuro)
+  target.style.setProperty('--brand-on-primary-night', calcularTextoSobrePrimario(primarioOscuro))
 }
 
 export function limpiarTemaInstitucional(target: HTMLElement = document.documentElement) {
@@ -126,4 +153,6 @@ export function limpiarTemaInstitucional(target: HTMLElement = document.document
   target.style.removeProperty('--brand-amber-ink')
   target.style.removeProperty('--brand-amber-light')
   target.style.removeProperty('--brand-on-primary')
+  target.style.removeProperty('--brand-amber-night')
+  target.style.removeProperty('--brand-on-primary-night')
 }

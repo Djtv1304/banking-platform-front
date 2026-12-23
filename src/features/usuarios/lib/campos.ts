@@ -2,7 +2,7 @@ import { cn } from '@/shared/lib'
 
 /* Mismo estilo de campo que los formularios de clientes, cuentas y tarjetas; los selects son nativos */
 export const campoClassName =
-  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground/80 dark:bg-field'
+  'h-[52px] rounded-xl border-border bg-field px-4 text-base md:text-base placeholder:text-muted-foreground dark:bg-field'
 
 export const selectClassName = cn(
   campoClassName,

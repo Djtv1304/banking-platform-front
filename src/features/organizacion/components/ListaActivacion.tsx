@@ -19,7 +19,7 @@ export function ListaActivacion({ idSubProducto }: { idSubProducto: number }) {
         {lista.data.puntos.map((p) => (
           <li key={p.codigo} className="flex items-start gap-2">
             {p.cumple === true ? (
-              <CircleCheck aria-label="Cumple" className="mt-0.5 size-4 shrink-0 text-primary" />
+              <CircleCheck aria-label="Cumple" className="mt-0.5 size-4 shrink-0 text-link" />
             ) : p.cumple === false ? (
               <CircleX aria-label="Falta" className="mt-0.5 size-4 shrink-0 text-destructive" />
             ) : (

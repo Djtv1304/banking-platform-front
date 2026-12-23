@@ -26,7 +26,7 @@ export function ConfiguracionSubProducto() {
   const { producto, subproducto } = ficha.data
   const soloLectura = !puedeVincular || subproducto.estadoCatalogo === 'Retirado'
   return <div className="mx-auto flex min-w-0 w-full max-w-6xl flex-col gap-6">
-    <Link className="text-primary underline" to={`/productos/${producto.idProducto}`}>Volver al producto</Link>
+    <Link className="text-link underline" to={`/productos/${producto.idProducto}`}>Volver al producto</Link>
     <header><p className="text-sm text-muted-foreground">{producto.nombreProducto}</p><h1 className="text-3xl font-bold text-heading">{subproducto.nombreSubProducto}</h1></header>
     <PestanasSubProducto id={id} tipo={producto.tipoProducto} activa="configuracion" />
     {mensaje && <Aviso>{mensaje}</Aviso>}

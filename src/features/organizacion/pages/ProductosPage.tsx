@@ -155,7 +155,7 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
                   ))}
                 </ul>
               )}
-              <span className="mt-auto flex items-center gap-1 text-sm font-medium text-primary">
+              <span className="mt-auto flex items-center gap-1 text-sm font-medium text-link">
                 {p.subproductos.length} {p.subproductos.length === 1 ? 'modelo comercial' : 'modelos comerciales'}
                 <ChevronRight className="size-4" aria-hidden />
               </span>

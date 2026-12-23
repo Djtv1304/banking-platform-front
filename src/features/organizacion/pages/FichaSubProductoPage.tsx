@@ -134,7 +134,7 @@ export function FichaSubProductoPage() {
           </Bloque>
           <div className="flex flex-col gap-2 print:hidden">
             {canales.data && <AvisoCanalSinCupo canales={canales.data} idSubProducto={sub.idSubProducto} />}
-            <Link to={rutaCuposCanal(sub.idSubProducto)} className="text-sm text-primary underline">Configurar cupos por canal</Link>
+            <Link to={rutaCuposCanal(sub.idSubProducto)} className="text-sm text-link underline">Configurar cupos por canal</Link>
           </div>
           </>
         )}
