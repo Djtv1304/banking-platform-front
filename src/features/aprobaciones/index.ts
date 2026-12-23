@@ -1,5 +1,3 @@
-export { AprobacionesPage } from '@/features/aprobaciones/pages/AprobacionesPage'
-export { DetalleAprobacionPage } from '@/features/aprobaciones/pages/DetalleAprobacionPage'
 export { NotificacionesAprobaciones } from '@/features/aprobaciones/components/NotificacionesAprobaciones'
 export { PendientesInicio } from '@/features/aprobaciones/components/PendientesInicio'
 export { useAccesosAprobaciones } from '@/features/aprobaciones/hooks/useAprobaciones'
