@@ -22,7 +22,7 @@ function ThemeToggle({ className }: { className?: string }) {
       {isDark ? (
         <Moon className="size-[18px] text-info" />
       ) : (
-        <Sun className="size-[18px] text-brand-amber" />
+        <Sun className="size-[18px] text-link" />
       )}
       {isDark ? t('Modo oscuro') : t('Modo claro')}
     </Button>
