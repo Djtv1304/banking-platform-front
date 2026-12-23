@@ -37,8 +37,6 @@ export const interfaceMessages = {
   "Acceso para funcionarios": "Staff access",
   "Tu usuario lo crea el administrador del sistema de la cooperativa. Pídele que te envíe la invitación a tu correo: al aceptarla, eliges tu contraseña.": "The credit union's system administrator creates your account. Ask them to email you an invitation so you can set your password when you accept it.",
   "Entendido": "Got it",
-  "¿Tienes alguna duda?": "Need help?",
-  "Visita nuestro Centro de ayuda": "Visit our Help Center",
   "Verificando agencia...": "Checking branch…",
   "Agencia operativa:": "Operating branch:",
   "Ninguna elegida": "None selected",
