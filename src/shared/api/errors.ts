@@ -51,9 +51,13 @@ export function mensajePropio({ status, message }: Pick<ApiError, 'status' | 'me
 /** E4-08 (#386) · Lo responde cualquier operación de dinero mientras la contabilidad no tenga inicio */
 export const MENSAJE_APERTURA_REQUERIDA = 'Falta el asiento de apertura o confirmar el inicio desde cero.'
 
+/** La sesión ya trabaja en otra agencia: el servidor no acepta escrituras de una página abierta en la anterior */
+export const CONTEXTO_AGENCIA_DESACTUALIZADO = 'CONTEXTO_AGENCIA_DESACTUALIZADO'
+
 /** Códigos que pueden salir de cualquier módulo: el mismo texto en toda la aplicación */
 const MENSAJES_GLOBALES: Readonly<Record<string, string>> = {
   APERTURA_REQUERIDA: MENSAJE_APERTURA_REQUERIDA,
+  [CONTEXTO_AGENCIA_DESACTUALIZADO]: 'Cambió tu agencia de trabajo. Recarga la página y vuelve a intentarlo.',
 }
 
 interface ApiErrorBody {

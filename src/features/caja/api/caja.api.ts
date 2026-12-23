@@ -445,7 +445,7 @@ const MENSAJES_CODIGO: Record<string, string> = {
   USUARIO_NO_REGISTRADO: 'Tu usuario todavía no está registrado en la cooperativa. Pide a quien administra los accesos que lo habilite.',
   AGENCIA_NO_ASIGNADA: 'No tienes una agencia asignada. Pide a tu supervisor que te asigne a una.',
   SIN_ACCESO_AGENCIA: 'No tienes acceso a la agencia de esa ventanilla. Pide a tu supervisor que revise tu asignación.',
-  CONTEXTO_AGENCIA_DESACTUALIZADO: 'Cambió tu agencia de trabajo. Recarga la pantalla y vuelve a intentarlo.',
+  CONTEXTO_AGENCIA_DESACTUALIZADO: 'Cambió tu agencia de trabajo. Recarga la página y vuelve a intentarlo.',
   // Dotación en dos pasos (E7-02)
   JORNADA_NO_ABIERTA: 'Tu jornada ya no está abierta. Actualiza la pantalla.',
   AUTORIZADOR_NO_VALIDO: 'Ese supervisor ya no está habilitado. Actualiza la lista y elige otro.',

@@ -10,7 +10,7 @@ import {
   Sun,
 } from 'lucide-react'
 
-import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, hasAnyRole, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { AvisoCambioAgencia, EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, hasAnyRole, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
 import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
@@ -220,6 +220,7 @@ function DashboardLayoutInner() {
         </header>
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
+        <AvisoCambioAgencia />
         <BajandoPantalla />
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
         <main ref={contenido} id="contenido" tabIndex={-1} lang={translatedPage ? undefined : 'es'} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">

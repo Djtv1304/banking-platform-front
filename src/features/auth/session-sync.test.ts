@@ -7,6 +7,7 @@ import { apiClient, ApiError } from '@/shared/api'
 import { registerAuthHandlers, refreshSession, restoreSession, startSessionSync } from '@/features/auth/session'
 import { leerCierrePendiente, borrarCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
 import { useAuthStore } from '@/features/auth/store/auth.store'
+import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
 import type { MeResponse } from '@/features/auth/api/auth.contract'
 
 const perfil: MeResponse = {
@@ -19,6 +20,7 @@ describe('sincronización del acceso de la sesión', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     useAuthStore.getState().setSession(perfil)
+    useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
     registerAuthHandlers(cache)
   })
   afterEach(() => {
@@ -106,13 +108,59 @@ describe('sincronización del acceso de la sesión', () => {
     expect(cache.clear).not.toHaveBeenCalled()
   })
 
-  it.each([
-    { idAgencia: '002' },
-    { permisos: ['clientes:consultar'] },
-  ])('limpia la caché al cambiar el alcance o los permisos: %j', async (cambios) => {
-    api.getMe.mockResolvedValue({ ...perfil, ...cambios })
+  it('limpia la caché al cambiar los permisos', async () => {
+    api.getMe.mockResolvedValue({ ...perfil, permisos: ['clientes:consultar'] })
     await refreshSession()
     expect(cache.clear).toHaveBeenCalledOnce()
+    expect(useEstadoAccesos.getState().agenciaCambiada).toBe(false)
+  })
+
+  it('si la sesión pasó a otra agencia avisa, y la página sigue en la suya sin perder lo escrito', async () => {
+    api.getMe.mockResolvedValue({ ...perfil, idAgencia: '002', nombreAgencia: 'Norte' })
+    await refreshSession()
+    expect(useEstadoAccesos.getState().agenciaCambiada).toBe(true)
+    expect(useAuthStore.getState().user?.idAgencia).toBe('001')
+    expect(cache.clear).not.toHaveBeenCalled()
+  })
+
+  it('un cambio de permisos se aplica aunque la agencia también haya cambiado', async () => {
+    api.getMe.mockResolvedValue({ ...perfil, idAgencia: '002', roles: ['ASESOR'] })
+    await refreshSession()
+    expect(useAuthStore.getState().user).toMatchObject({ idAgencia: '001', roles: ['ASESOR'] })
+    expect(cache.clear).toHaveBeenCalledOnce()
+  })
+
+  it('si entró otra persona, su sesión reemplaza a la anterior con su agencia', async () => {
+    const otra = { ...perfil, idUsuario: 'user_otro', idAgencia: '002' }
+    api.getMe.mockResolvedValue(otra)
+    await refreshSession()
+    expect(useAuthStore.getState().user).toEqual(otra)
+    expect(useEstadoAccesos.getState().agenciaCambiada).toBe(false)
+    expect(cache.clear).toHaveBeenCalledOnce()
+  })
+
+  it.each([['002', true], ['001', false]])('otra pestaña eligió la agencia %s: avisa = %s', async (idAgencia, avisa) => {
+    vi.stubGlobal('window', new EventTarget())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+    useEstadoAccesos.setState({ agenciaCambiada: !avisa })
+    const detener = startSessionSync()
+    const otraPestana = new BroadcastChannel('enquocoop-sesion')
+    try {
+      otraPestana.postMessage({ tipo: 'agencia-cambiada', idAgencia })
+      // El canal entrega en orden: cuando llega el cierre, el mensaje anterior ya se atendió
+      otraPestana.postMessage({ tipo: 'cerrada', motivo: null })
+      await vi.waitFor(() => expect(useAuthStore.getState().status).toBe('anonymous'))
+      expect(useEstadoAccesos.getState().agenciaCambiada).toBe(avisa)
+    } finally {
+      otraPestana.close()
+      detener()
+    }
+  })
+
+  it('avisa si el servidor rechaza guardar desde la agencia anterior', async () => {
+    const adapter = vi.fn().mockRejectedValue({ isAxiosError: true, response: { status: 409, data: { code: 'CONTEXTO_AGENCIA_DESACTUALIZADO', detail: 'La agencia operativa cambio.' } }, config: { url: '/api/v1/clientes', method: 'post' } })
+    await expect(apiClient.post('/api/v1/clientes', {}, { adapter })).rejects.toMatchObject({ status: 409, message: 'Cambió tu agencia de trabajo. Recarga la página y vuelve a intentarlo.' })
+    expect(useEstadoAccesos.getState().agenciaCambiada).toBe(true)
   })
 
   it('cierra la sesión si /me confirma que el usuario ya no puede acceder', async () => {
@@ -171,8 +219,10 @@ describe('al abrir la aplicación', () => {
   it('al reintentar entra si la sesión seguía abierta y, si no, pide iniciarla', async () => {
     await abrir(new ApiError('Sin red', null, 'network_error'))
     api.getMe.mockResolvedValueOnce(perfil)
+    useEstadoAccesos.setState({ agenciaCambiada: true })
     await restoreSession()
     expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', user: perfil })
+    expect(useEstadoAccesos.getState().agenciaCambiada).toBe(false)
 
     await abrir(new ApiError('Prohibido', 403, 'SIN_PERMISO'), 'unavailable')
     expect(useAuthStore.getState().status).toBe('anonymous')

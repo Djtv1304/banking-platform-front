@@ -1,43 +1,40 @@
-import { escuchar, publicar } from '@/features/auth/lib/canal-sesion'
+import { publicar } from '@/features/auth/lib/canal-sesion'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { obtenerContextoAgencias, seleccionarAgencia } from '@/features/auth/api/auth.api'
 import { useAuthStore } from '@/features/auth/store/auth.store'
+import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
 import { toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
-/** La seleccion solo cambia despues de confirmacion del BFF. Recarga la pagina actual con la cache limpia: no vuelve a Inicio. */
+/**
+ * La selección sólo cambia después de la confirmación del BFF. Recarga la página actual con la caché
+ * limpia: no vuelve a Inicio. Las demás pestañas no se recargan solas (ver AvisoCambioAgencia).
+ */
 export function SelectorAgencia() {
   const t = useTranslate()
   const [elegida, setElegida] = useState<string | null>(null)
   const cache = useQueryClient()
   const agenciaSesion = useAuthStore((s) => s.user?.idAgencia)
   const inicial = useRef(agenciaSesion)
+  // Con la misma persona la agencia de la página no cambia: aquí sólo llega si entró otra
   useEffect(() => {
     if (inicial.current !== agenciaSesion && inicial.current !== undefined) {
       void cache.cancelQueries().then(() => { cache.clear(); window.location.reload() })
     }
   }, [agenciaSesion, cache])
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
-  useEffect(() => escuchar((mensaje) => {
-    if (mensaje.tipo === 'agencia-cambiada') {
-      void cache.cancelQueries().then(() => { cache.clear(); window.location.reload() })
-    }
-  }), [cache])
-  const cambio = useMutation({ mutationFn: (id: string | null) => seleccionarAgencia(id), retry: false, onSuccess: async () => {
-    publicar({ tipo: "agencia-cambiada" })
+  const cambio = useMutation({ mutationFn: (id: string | null) => seleccionarAgencia(id), retry: false, onSuccess: async ({ idAgencia }) => {
+    publicar({ tipo: 'agencia-cambiada', idAgencia })
     await cache.cancelQueries()
     cache.clear()
     window.location.reload()
   } })
   useEffect(() => {
     if (!contexto.data) return
-    const { user, setSession } = useAuthStore.getState()
-    if (user && user.idAgencia !== contexto.data.idAgencia) {
-      const agencia = contexto.data.agenciasPermitidas.find((item) => item.idAgencia === contexto.data?.idAgencia)
-      setSession({ ...user, idAgencia: contexto.data.idAgencia, nombreAgencia: agencia?.codigo ?? null })
-    }
+    const { user } = useAuthStore.getState()
+    if (user && user.idAgencia !== contexto.data.idAgencia) useEstadoAccesos.setState({ agenciaCambiada: true })
   }, [contexto.data])
   if (contexto.isPending) return <span role="status" className="text-xs">{t('Verificando agencia...')}</span>
   if (contexto.isError) return <span role="alert" className="max-w-48 text-xs text-destructive">{toApiError(contexto.error).message}</span>
