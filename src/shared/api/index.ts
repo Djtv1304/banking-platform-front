@@ -2,6 +2,6 @@
 // Sirve para exportar únicamente los componentes, hooks o tipos que otros módulos necesitan usar, ocultando los archivos internos.
 
 export { apiClient, fijarContextoAgencia, limpiarContextoAgencia, setUnauthorizedHandler, setForbiddenHandler } from '@/shared/api/client';
-export { ApiError, MENSAJE_APERTURA_REQUERIDA, toApiError } from '@/shared/api/errors';
+export { ApiError, MENSAJE_APERTURA_REQUERIDA, mensajePropio, toApiError } from '@/shared/api/errors';
 export type { ApiFieldError } from '@/shared/api/errors';
 export { aceptadaSchema } from '@/shared/api/aprobaciones.contract'

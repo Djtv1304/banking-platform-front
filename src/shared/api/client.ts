@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from 'axios'
 
-import { toApiError, type ApiError } from '@/shared/api/errors'
+import { esLectura, toApiError, type ApiError } from '@/shared/api/errors'
 
 /**
  * `shared` no conoce la feature de autenticación: ella registra aquí qué hacer cuando la API
@@ -32,11 +32,24 @@ export function setForbiddenHandler(handler: (url?: string) => Promise<void>) {
  */
 export const apiClient = axios.create({
   headers: { 'Content-Type': 'application/json' },
+  // Distingue el tiempo agotado (ETIMEDOUT) de una petición que el navegador interrumpió
+  transitional: { ...axios.defaults.transitional, clarifyTimeoutError: true },
 })
+
+const ESPERA_LECTURA_MS = 60_000
+/**
+ * Escrituras y archivos. Azure corta a los 230 s: el navegador espera un poco más para no darse por
+ * vencido con una operación que el servidor todavía puede terminar.
+ */
+const ESPERA_LARGA_MS = 240_000
 
 apiClient.interceptors.request.use((config) => {
   if (agenciaPagina !== undefined && ['post', 'put', 'patch', 'delete'].includes((config.method ?? 'get').toLowerCase())) {
     config.headers.set('X-Agencia-Contexto', agenciaPagina ?? 'global')
+  }
+  if (!config.timeout) {
+    const esArchivo = config.responseType === 'blob' || config.responseType === 'text'
+    config.timeout = esLectura(config.method) && !esArchivo ? ESPERA_LECTURA_MS : ESPERA_LARGA_MS
   }
   return config
 })
