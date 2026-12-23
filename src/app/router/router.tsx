@@ -38,6 +38,7 @@ import { AsientosPage, BalanceComprobacionPage, CONTABILIDAD_ROLES, ConAvisoAper
 import { ALERTAS_ROLES, AlertasPage, BitacoraPage, DetalleEventoPage, IntegridadPage, TareasPage, TAREAS_ROLES } from '@/features/auditoria'
 import { ReportesPage } from '@/features/reportes'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles } from '@/app/router/guards'
+import { ErrorDePantalla, PaginaNoEncontrada } from '@/app/router/pantallas'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { ConfiguracionCreditoPage } from '@/features/credito'
 import { RefinanciacionCredito } from '@/features/credito/RefinanciacionCredito'
@@ -51,10 +52,12 @@ import { Aviso } from '@/shared/ui'
 export const router = createBrowserRouter([
   {
     element: <GuestOnly />,
+    errorElement: <ErrorDePantalla completa />,
     children: [{ path: '/login', element: <LoginPage /> }],
   },
   {
     element: <RequireAuth />,
+    errorElement: <ErrorDePantalla completa />,
     children: [
       // Simulador de ATM (HSM simulado): el permiso atm-simular lo acota a quien deba probarlo; el servidor
       // además rechaza estas rutas fuera de app_env=development (ver noDev en SimuladorAtmPage).
@@ -64,7 +67,8 @@ export const router = createBrowserRouter([
       },
       {
         element: <DashboardLayout />,
-        children: [
+        // El fallo de una pantalla no se lleva el menú
+        children: [{ errorElement: <ErrorDePantalla />, children: [
           { path: '/', element: <HomePage /> },
           { element: <RequireRoles allowed={PARAMETROS_ROLES} />, children: [
             { path: '/parametros', element: <ParametrosPage /> },
@@ -351,9 +355,11 @@ export const router = createBrowserRouter([
           },
           { path: '/reportes', element: <ReportesPage /> },
           { path: '/reportes/:codigo', element: <ReportesPage /> },
-        ],
+          // Módulo retirado: sus enlaces guardados vuelven al inicio
+          { path: '/interbancarias/*', element: <Navigate to="/" replace /> },
+          { path: '*', element: <PaginaNoEncontrada /> },
+        ] }],
       },
     ],
   },
-  { path: '*', element: <Navigate to="/" replace /> },
 ])

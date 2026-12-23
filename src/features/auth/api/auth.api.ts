@@ -13,10 +13,10 @@ export function buildLoginUrl(returnTo?: string) {
 /**
  * Usuario de la sesión actual (la cookie viaja sola gracias a `withCredentials`).
  * Si la respuesta no tiene la forma esperada (p. ej. HTML porque el backend no está conectado),
- * se rechaza y la sesión queda anónima en lugar de romper la app.
+ * se rechaza y la app avisa de que el servidor no responde.
  */
 export async function getMe() {
-  const { data, status } = await apiClient.get<unknown>(AUTH_ENDPOINTS.me)
+  const { data, status } = await apiClient.get<unknown>(AUTH_ENDPOINTS.me, { timeout: 30_000 })
   const result = meResponseSchema.safeParse(data)
   if (!result.success) {
     throw new ApiError('No pudimos verificar tu sesión. Inténtalo más tarde.', status, 'respuesta_invalida')
