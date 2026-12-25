@@ -69,6 +69,12 @@ export function RequireProfile({ allowed }: { allowed: readonly AccessProfile[] 
   return <Outlet />
 }
 
+/** Administrador de plataforma: no lo da ningún rol; la API valida la misma concesión. */
+export function RequirePlataforma() {
+  const concedido = useAuthStore((s) => s.user?.administradorPlataforma)
+  return concedido ? <Outlet /> : <Navigate to="/" replace state={SIN_ACCESO} />
+}
+
 export function RequireMatriz() {
   const t = useTranslate()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })

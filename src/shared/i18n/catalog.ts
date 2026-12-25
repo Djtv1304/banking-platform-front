@@ -9,6 +9,7 @@ import { clientesConsultaLocalizationMessages } from '@/shared/i18n/clientes-con
 import { aprobacionesLocalizationMessages } from '@/shared/i18n/aprobaciones-localization-messages'
 import { parametrosLocalizationMessages } from '@/shared/i18n/parametros-localization-messages'
 import { directoriosLocalizationMessages } from '@/shared/i18n/directorios-localization-messages'
+import { plataformaLocalizationMessages } from '@/shared/i18n/plataforma-localization-messages'
 import { entidadLocalizationMessages } from '@/shared/i18n/entidad-localization-messages'
 import { agenciasLocalizationMessages } from '@/shared/i18n/agencias-localization-messages'
 import { usuariosLocalizationMessages } from '@/shared/i18n/usuarios-localization-messages'
@@ -39,6 +40,7 @@ export const messageCatalogs = [
   parametrosLocalizationMessages,
   directoriosLocalizationMessages,
   entidadLocalizationMessages,
+  plataformaLocalizationMessages,
   agenciasLocalizationMessages,
   usuariosLocalizationMessages,
   adminWaveMessages, navigation, interfaceMessages, registrationMessages,
@@ -58,6 +60,7 @@ export const english = {
   ...parametrosLocalizationMessages,
   ...directoriosLocalizationMessages,
   ...entidadLocalizationMessages,
+  ...plataformaLocalizationMessages,
   ...agenciasLocalizationMessages,
   ...usuariosLocalizationMessages,
   ...adminWaveMessages, ...navigation, ...interfaceMessages, ...registrationMessages,
