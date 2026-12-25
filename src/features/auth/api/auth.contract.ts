@@ -61,6 +61,8 @@ export const meResponseSchema = z.object({
   idAgencia: z.string().nullable(),
   nombreAgencia: z.string().nullable().optional(),
   ultimaConexion: z.iso.datetime().nullable().optional(),
+  /** Solo llega (true) para el administrador de plataforma; sin el campo, no lo es */
+  administradorPlataforma: z.boolean().optional(),
   accesosSecciones: z.object({
     version: z.string().regex(/^[a-f0-9]{64}$/),
     habilitadas: z.array(z.string()),

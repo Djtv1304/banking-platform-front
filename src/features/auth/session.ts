@@ -31,6 +31,7 @@ function accessKey(user: MeResponse) {
     permissions,
     user.accesosSecciones?.version ?? null,
     user.autorizacion?.version ?? null,
+    user.administradorPlataforma ?? false,
   ])
 }
 

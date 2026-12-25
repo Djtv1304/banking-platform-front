@@ -19,7 +19,7 @@ import { funcionesDeRuta } from '@/app/router/funciones-ruta'
 import { permiteSeccion, type MeResponse } from '@/features/auth'
 
 export interface NavItem {
-  capacidad?: 'aprobaciones'
+  capacidad?: 'aprobaciones' | 'plataforma'
   to: string
   label: string
   Icon: LucideIcon
@@ -39,6 +39,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: 'Organización',
     items: [
+      { to: '/plataforma/entidades', label: 'Entidades', Icon: Landmark, capacidad: 'plataforma' },
       { to: '/organizacion/entidad', label: 'Datos de la cooperativa', Icon: Building2, profiles: ROUTE_ACCESS.datosCooperativa, roles: ORGANIZACION_ROLES.entidad },
       { to: '/parametros', label: 'Parámetros', Icon: SlidersHorizontal, roles: PARAMETROS_ROLES },
       { to: '/organizacion/agencias', label: 'Agencias', Icon: Building2, profiles: ROUTE_ACCESS.agencias, roles: ORGANIZACION_ROLES.agencias },
@@ -233,7 +234,7 @@ function rolPuedeVer(item: NavItem, roles: readonly string[], pestanas?: Pestana
  * (vista de un rol en «Roles y accesos») no se filtra por permiso: eso se configura en WorkOS.
  * Solo decide qué se muestra: cada API valida su propio rol o permiso.
  */
-export function getVisibleSections(profile: AccessProfile | null, roles: readonly string[], permisos?: readonly string[], pestanas?: PestanasPorRol, accesos?: MeResponse['accesosSecciones'], capacidades: { aprobaciones?: boolean; matriz?: boolean } = {}, autorizacion?: MeResponse['autorizacion']) {
+export function getVisibleSections(profile: AccessProfile | null, roles: readonly string[], permisos?: readonly string[], pestanas?: PestanasPorRol, accesos?: MeResponse['accesosSecciones'], capacidades: { aprobaciones?: boolean; matriz?: boolean; plataforma?: boolean } = {}, autorizacion?: MeResponse['autorizacion']) {
   if (!profile) return []
   const visibles = NAV_SECTIONS.map((section) => ({
     ...section,

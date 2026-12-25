@@ -15,7 +15,7 @@ import { BOVEDA_ROLES } from '@/features/boveda'
 import { RetornoBusquedaClientes } from '@/features/clientes'
 import { CONTABILIDAD_ROLES, ConAvisoApertura, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { ALERTAS_ROLES, TAREAS_ROLES } from '@/features/auditoria'
-import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequireProfile, RequireRoles, SessionRestoring } from '@/app/router/guards'
+import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequirePlataforma, RequireProfile, RequireRoles, SessionRestoring } from '@/app/router/guards'
 import { ErrorDePantalla, PaginaNoEncontrada } from '@/app/router/pantallas'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { pagina } from '@/app/router/pagina'
@@ -99,6 +99,10 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={TAREAS_ROLES} />,
             children: [{ path: '/sistema/tareas', ...pagina(auditoria, (m) => <m.TareasPage />) }],
+          },
+          {
+            element: <RequirePlataforma />,
+            children: [{ path: '/plataforma/entidades', ...pagina(organizacion, (m) => <m.EntidadesPlataformaPage />) }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.entidad} />,

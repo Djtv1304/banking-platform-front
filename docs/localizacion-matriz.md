@@ -23,6 +23,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/alertas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/sistema/tareas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
+| `/plataforma/entidades` | IMPLEMENTADO, 2026-12-25 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
 | `/registrar-cliente` | PENDIENTE | `src/app/router/router.tsx` |
 | `/solicitar-tarjeta` | PENDIENTE | `src/app/router/router.tsx` |
 | `/cuentas` | PENDIENTE | `src/app/router/router.tsx` |

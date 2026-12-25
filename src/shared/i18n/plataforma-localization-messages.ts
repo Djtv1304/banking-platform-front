@@ -1,0 +1,18 @@
+export const plataformaLocalizationMessages = {
+  "Entidades": "Entities",
+  "Registra y administra las entidades de la plataforma.": "Register and manage the platform's entities.",
+  "Nueva entidad": "New entity",
+  "Entidad guardada.": "Entity saved.",
+  "La entidad se guardó, pero su organización en WorkOS quedó pendiente. Puedes crearla desde la lista.": "The entity was saved, but its WorkOS organization is still pending. You can create it from the list.",
+  "Todavía no hay entidades registradas.": "No entities have been registered yet.",
+  "Organización en WorkOS": "WorkOS organization",
+  "Editar entidad {id}": "Edit entity {id}",
+  "Crear organización": "Create organization",
+  "Crear la organización de la entidad {id}": "Create the organization for entity {id}",
+  "Cambia solo lo que necesites.": "Change only what you need.",
+  "La entidad se crea inactiva y con su organización en WorkOS.": "The entity is created inactive, together with its WorkOS organization.",
+  "Ya existe una entidad con ese RUC.": "An entity with that RUC already exists.",
+  "Todavía no se pueden activar entidades adicionales.": "Additional entities cannot be activated yet.",
+  "La entidad principal no se puede desactivar.": "The main entity cannot be deactivated.",
+  "No se pudo crear la organización en WorkOS. Intente de nuevo.": "The WorkOS organization could not be created. Try again.",
+} as const
