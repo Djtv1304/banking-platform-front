@@ -1,3 +1,4 @@
+import { useAtmText, localError } from '@/features/atm/lib/use-atm-text'
 import { Input as CampoNumerico } from '@/shared/ui'
 import { useState, type FormEvent } from 'react'
 
@@ -6,7 +7,6 @@ import { useBovedas } from '@/features/boveda'
 import { mensajeErrorAtm } from '@/features/atm/api/atm.api'
 import { OBSERVACIONES_SOLICITUD_MAX, type Gaveta, type Terminal } from '@/features/atm/api/atm.contract'
 import { useSolicitarEfectivo } from '@/features/atm/hooks/useAtm'
-import { formatearMonto } from '@/features/atm/lib/acceso'
 import { armarSolicitud } from '@/features/atm/lib/formularios'
 
 const campo = 'h-10 rounded-xl border border-border bg-field px-3 text-sm'
@@ -15,6 +15,7 @@ const SIN_FILTROS: Record<string, string> = {}
 
 /** Pide abastecer o descargar el ATM; queda pendiente hasta que otra persona confirme */
 export function SolicitarEfectivo({ terminal, gavetas, enDescarga }: { terminal: Terminal; gavetas: Gaveta[]; enDescarga: Map<number, number> }) {
+  const { t, formatearMonto } = useAtmText()
   const bovedas = useBovedas(SIN_FILTROS, true)
   const solicitar = useSolicitarEfectivo()
   const [tipo, setTipo] = useState<'Abastecimiento' | 'Descarga'>('Abastecimiento')
@@ -32,21 +33,21 @@ export function SolicitarEfectivo({ terminal, gavetas, enDescarga }: { terminal:
     }
   }
   return (
-    <form onSubmit={enviar} className="flex flex-wrap items-end gap-3" aria-label="Solicitar efectivo">
-      <label className={etiqueta}>Operación
+    <form onSubmit={enviar} className="flex flex-wrap items-end gap-3" aria-label={t('Solicitar efectivo')}>
+      <label className={etiqueta}>{t('Operación')}
         <select value={tipo} onChange={(e) => setTipo(e.target.value as 'Abastecimiento' | 'Descarga')} className={campo}>
-          <option value="Abastecimiento">Abastecer</option>
-          <option value="Descarga">Descargar</option>
+          <option value="Abastecimiento">{t('Abastecer')}</option>
+          <option value="Descarga">{t('Descargar')}</option>
         </select>
       </label>
-      <label className={etiqueta}>Bóveda
+      <label className={etiqueta}>{t('Bóveda')}
         <select value={idBoveda} onChange={(e) => setIdBoveda(e.target.value)} className={campo}>
-          <option value="">Elige una bóveda</option>
+          <option value="">{t('Elige una bóveda')}</option>
           {propias.map((b) => <option key={b.idBoveda} value={b.idBoveda}>{b.codigoBoveda}</option>)}
         </select>
       </label>
       {gavetas.filter((g) => g.estado === 'A').map((g) => (
-        <label key={g.idGaveta} className={etiqueta}>Gaveta {g.numeroGaveta} · {formatearMonto(g.valor)} (piezas)
+        <label key={g.idGaveta} className={etiqueta}>{t('Gaveta')} {g.numeroGaveta} · {formatearMonto(g.valor)} {t('(piezas)')}
           <CampoNumerico
             type="number"
             min="0"
@@ -56,14 +57,14 @@ export function SolicitarEfectivo({ terminal, gavetas, enDescarga }: { terminal:
           />
         </label>
       ))}
-      <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">Observaciones
+      <label className="flex min-w-64 flex-1 flex-col gap-1 text-sm">{t('Observaciones')}
         <input value={observaciones} maxLength={OBSERVACIONES_SOLICITUD_MAX} onChange={(e) => setObservaciones(e.target.value)} className={campo} />
       </label>
-      <Button type="submit" disabled={!cuerpo || excede || solicitar.isPending}>{solicitar.isPending ? 'Enviando…' : 'Enviar solicitud'}</Button>
-      {excede && <Aviso tono="error" className="w-full">{excedidas.map((g) => `Gaveta ${g.numeroGaveta}: solo hay ${g.cantidadActual - (enDescarga.get(g.numeroGaveta) ?? 0)} piezas sin comprometer en descargas pendientes.`).join(' ')}</Aviso>}
-      {solicitar.isSuccess && <Aviso className="w-full">Solicitud n.º {solicitar.data.idSolicitud} registrada. Debe confirmarla otra persona en «Solicitudes de efectivo».</Aviso>}
-      {bovedas.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(bovedas.error, 'consultar las bóvedas')}</Aviso>}
-      {solicitar.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(solicitar.error, 'solicitar el efectivo')}</Aviso>}
+      <Button type="submit" disabled={!cuerpo || excede || solicitar.isPending}>{solicitar.isPending ? t('Enviando…') : t('Enviar solicitud')}</Button>
+      {excede && <Aviso tono="error" className="w-full">{excedidas.map((g) => t('Gaveta {numero}: solo hay {cantidad} piezas sin comprometer en descargas pendientes.', { numero: g.numeroGaveta, cantidad: g.cantidadActual - (enDescarga.get(g.numeroGaveta) ?? 0) })).join(' ')}</Aviso>}
+      {solicitar.isSuccess && <Aviso className="w-full">{t('Solicitud n.º {id} registrada. Debe confirmarla otra persona en «Solicitudes de efectivo».', { id: solicitar.data.idSolicitud })}</Aviso>}
+      {bovedas.isError && <Aviso tono="error" className="w-full">{localError(bovedas.error, t('consultar las bóvedas'), mensajeErrorAtm, t)}</Aviso>}
+      {solicitar.isError && <Aviso tono="error" className="w-full">{localError(solicitar.error, t('solicitar el efectivo'), mensajeErrorAtm, t)}</Aviso>}
     </form>
   )
 }

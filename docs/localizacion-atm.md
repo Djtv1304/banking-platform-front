@@ -1,0 +1,17 @@
+# Cajeros automáticos ES/EN
+
+El panel de ATM incluye terminales, edición, estado e historial, gavetas y efectivo, solicitudes, cuadres y arqueos, movimientos y redes de pago. El simulador hereda el idioma al entrar. La interfaz traduce el teclado, las pantallas, los avisos propios y las etiquetas de los recibos. Se conservan nombres, ubicaciones, referencias, comentarios, motivos, detalles externos y códigos desconocidos. El ejemplo del filtro de estado «Completada» se conserva como valor literal de consulta. El CSV requiere sus cabeceras originales. Los campos nativos de fecha y archivo dependen del navegador.
+
+## Verificación local
+
+- Tipos correctos tras corregir la posición de dos hooks en el teclado y la entrada numérica, y el mínimo opcional en la alerta de efectivo. En componentes con parámetros tipados, los hooks deben insertarse en el cuerpo de la función, después del cierre del tipo.
+- Vitest ATM y catálogo, nueve archivos. Primera ejecución con 60 de 62 casos correctos. Las dos verificaciones nuevas en inglés usaron inicialmente el idioma predeterminado del servidor. Al proporcionar el ámbito EN de la aplicación, los dos archivos afectados pasaron sus 13 casos. Cobertura acumulada de 62 casos. Renderizado estático de terminales ADMIN con ubicación propia y de la pantalla inicial del simulador, además de pruebas preexistentes. Sin conexión a la base de datos.
+- Chrome nativo con todas las API interceptadas: dos escenarios distintos aprobados. Administración (8,144 s): edición de ubicación, motivo con validación en diálogo abierto, gavetas, cinco secciones y filtros de movimientos. Simulador (4,492 s): idioma heredado al navegar y conservación exacta de código, credencial y tarjeta ficticios, con campos sensibles enmascarados. Ninguna autenticación de tarjeta ni operación de negocio; cero solicitudes de escritura. No hubo recarga. El cambio de idioma por estado durante un diálogo o en el simulador es una simulación explícita, no un selector dentro de esas superficies.
+- El primer escenario falló al buscar mediante roles un campo del fondo oculto por el modal. Sólo se corrigió esa comprobación del test y se repitió administración; el simulador aprobado no se repitió. La aplicación no cambió por ese fallo.
+- Compilación y lint del diff (20 archivos): código 0. Tras corregir el localizador, lint exclusivo del spec: código 0. Guard de atributos y estilos: 16 fuentes, sin cambios de estilos ni argumentos de mutación; la opción de estado ahora declara el mismo valor original que antes derivaba de su texto. UTF-8: 22 archivos sin errores.
+- Terra revisó el diff y las correcciones de hooks, errores propios y valores de opciones. Moneda USD, signos, permisos, filtros y contratos conservados; `canal.ts` permanece intacto. No se ejecutaron pruebas duplicadas por el revisor.
+- Sin verificación operativa de aperturas y cierres, solicitudes, importación, aprobación, sesión, operaciones y comprobantes del simulador. Se mantienen los permisos y contratos de la aplicación. No se utilizaron credenciales ni transacciones reales.
+
+## Evidencia y alcance
+
+Base local `bc558d0c310041eb9770f11503db80fdda819618`, rama `feat/frontend-atm-idioma-local`. Los resultados están en outputs del proyecto: `atm-focal.log`, `atm-focal.log.types.json`, `atm-ssr-fix.log`, `atm-build-final.json`, `atm-lint-final.json`, `atm-guards-final.json`, `atm-chrome.json` y `atm-chrome-administracion.json`. El panel `/atm` ya sigue el idioma; `/cajeros` conserva su redirección. No se ha publicado ni se ofrece una sesión de demo persistente.

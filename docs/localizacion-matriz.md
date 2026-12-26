@@ -61,7 +61,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/seguridad/roles` | CERRADO funcional local (simulado) | [Seguridad: evidencia](localizacion-seguridad.md); consulta clásica y por funciones, Chrome ES→EN→ES |
 | `/seguridad/pestanas` | CERRADO funcional local (simulado) | [Seguridad: evidencia](localizacion-seguridad.md); rol, filtro, permisos, motivo y confirmación abiertos ES→EN→ES |
 | `/caja/tipos-movimiento` | PENDIENTE | `src/app/router/router.tsx` |
-| `/cajeros` | PENDIENTE | `src/app/router/router.tsx` |
+| `/cajeros` · `/atm` · `/atm-simulador` | ES/EN local · 62 casos focales · Chrome 2 escenarios aprobados | [Cajeros y simulador](localizacion-atm.md) |
 | `/bovedas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
 | `/bovedas/:idBoveda` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
 | `/bovedas/solicitudes/:idSolicitud` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Bóveda](localizacion-boveda.md), `e2e/localizacion-boveda.spec.ts` |
