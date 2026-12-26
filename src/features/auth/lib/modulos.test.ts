@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
-import { getVisibleSections } from '@/app/navigation/navigation'
+import { getRoleNavigation, getVisibleSections } from '@/app/navigation/navigation'
 import { buildLoginUrl } from '@/features/auth/api/auth.api'
 import { getAccessProfile } from '@/features/auth/lib/access'
 import { permiteModulo } from '@/features/auth/lib/modulos'
@@ -31,6 +31,12 @@ describe('módulos contratados', () => {
     const autorizacion = { version: 'a'.repeat(64), activa: true as const, funciones: ['cuentas.consultar'], rutas: [] }
     expect(menu(undefined, autorizacion)).toContain('/cuentas')
     expect(menu(['clientes'], autorizacion)).not.toContain('/cuentas')
+  })
+
+  it('la vista de un rol en «Roles y accesos» tampoco muestra lo no contratado', () => {
+    const titulos = (modulos?: string[]) => getRoleNavigation('ADMIN', undefined, undefined, modulos).map((seccion) => seccion.titulo)
+    expect(titulos()).toContain('Caja')
+    expect(titulos(['clientes'])).not.toContain('Caja')
   })
 
   it('el login sin destino concreto termina en la elección de espacio; con destino, lo respeta', () => {

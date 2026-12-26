@@ -16,7 +16,7 @@ import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
-import { permiteModulo, permiteSeccion, type MeResponse } from '@/features/auth'
+import { permiteModulo, permiteSeccion, useAuthStore, type MeResponse } from '@/features/auth'
 
 export interface NavItem {
   capacidad?: 'aprobaciones'
@@ -285,9 +285,9 @@ export function getPestanasConfigurables(): PestanaConfigurable[] {
 }
 
 /** Opciones del menú para un rol reconocido. No sustituye la autorización de las APIs. */
-export function getRoleNavigation(role: string, pestanas?: PestanasPorRol, autorizacion?: MeResponse['autorizacion']) {
+export function getRoleNavigation(role: string, pestanas?: PestanasPorRol, autorizacion?: MeResponse['autorizacion'], modulos = useAuthStore.getState().user?.modulos) {
   if (!(ROLES_USUARIO as readonly string[]).includes(role)) return []
-  return getVisibleSections(getAccessProfile([role]), [role], [], pestanas, undefined, {}, autorizacion).map((section) => ({
+  return getVisibleSections(getAccessProfile([role]), [role], [], pestanas, undefined, {}, autorizacion, modulos).map((section) => ({
     titulo: section.title ?? 'General',
     opciones: section.items.map((item) => ({
       titulo: item.label,
