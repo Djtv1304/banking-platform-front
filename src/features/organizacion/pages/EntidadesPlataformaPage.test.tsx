@@ -5,7 +5,7 @@ import { getVisibleSections } from '@/app/navigation/navigation'
 import { getAccessProfile } from '@/features/auth'
 import { apiClient } from '@/shared/api'
 import { ApiError } from '@/shared/api'
-import { cambiosEntidadPlataforma, editarEntidadPlataforma, entidadPlataformaFormSchema, registrarEntidad } from '@/features/organizacion/api/plataforma-entidades'
+import { alternarModulo, cambiosEntidadPlataforma, editarEntidadPlataforma, entidadPlataformaFormSchema, registrarEntidad } from '@/features/organizacion/api/plataforma-entidades'
 import { EntidadesPlataformaPage } from '@/features/organizacion/pages/EntidadesPlataformaPage'
 
 const consulta = vi.hoisted(() => ({ data: undefined as unknown, error: null as unknown, pendiente: false }))
@@ -42,16 +42,30 @@ describe('Entidades de la plataforma', () => {
     expect(html()).toContain('Sin permiso')
   })
 
-  it('el menú solo aparece con la concesión, no por ser ADMIN', () => {
-    const rutas = (plataforma?: boolean) => getVisibleSections(getAccessProfile(['ADMIN']), ['ADMIN'], [], undefined, undefined, { plataforma })
-      .flatMap((s) => s.items.map((i) => i.to))
-    expect(rutas()).not.toContain('/plataforma/entidades')
-    expect(rutas(false)).not.toContain('/plataforma/entidades')
-    expect(rutas(true)).toContain('/plataforma/entidades')
+  it('la consola no está en el menú del core', () => {
+    const rutas = getVisibleSections(getAccessProfile(['ADMIN']), ['ADMIN'], []).flatMap((s) => s.items.map((i) => i.to))
+    expect(rutas).not.toContain('/plataforma/entidades')
+    expect(html()).toContain('aria-label="Módulos de la entidad 2"')
+  })
+
+  it('marcar un módulo incluye sus dependencias y quitarlo, a quienes dependen de él', () => {
+    const catalogo = [
+      { codigo: 'clientes', nombre: 'Clientes', base: false, dependencias: [] },
+      { codigo: 'cuentas', nombre: 'Cuentas', base: false, dependencias: ['clientes'] },
+      { codigo: 'caja', nombre: 'Caja', base: false, dependencias: ['cuentas'] },
+    ]
+    const todo = alternarModulo(catalogo, new Set(), 'caja', true)
+    expect([...todo].sort()).toEqual(['caja', 'clientes', 'cuentas'])
+    expect([...alternarModulo(catalogo, todo, 'clientes', false)]).toEqual([])
   })
 
   it('valida el RUC y envía solo lo necesario', async () => {
-    expect(entidadPlataformaFormSchema.safeParse({ nombre: 'x', ruc: '1790000000002', estado: 'I' }).success).toBe(false)
+    const valida = (ruc: string, registrado?: string) => entidadPlataformaFormSchema(registrado).safeParse({ nombre: 'x', ruc, estado: 'I' }).success
+    expect(valida('1790000000002')).toBe(false)
+    // Dígito verificador de persona natural incorrecto: se rechaza al registrarlo, no al conservarlo
+    expect(valida('1711111111001')).toBe(false)
+    expect(valida('1711111111001', '1790000000001')).toBe(false)
+    expect(valida('1711111111001', '1711111111001')).toBe(true)
     expect(cambiosEntidadPlataforma(nueva, { nombre: nueva.nombre, ruc: nueva.ruc, estado: 'A' })).toEqual({ estado: 'A' })
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: nueva })
     await registrarEntidad({ nombre: 'x', ruc: nueva.ruc, estado: 'I' })

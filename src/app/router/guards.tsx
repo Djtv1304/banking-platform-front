@@ -2,12 +2,13 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { RUTA_ELEGIR_ESPACIO } from '@/app/router/espacios'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
 import { actualizarAccesosPorActividad } from '@/features/auth/session'
 
 import { ServidorSinRespuesta } from '@/app/router/pantallas'
 import { Aviso, Cargando, ErrorApi } from '@/shared/ui'
-import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
+import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteModulo, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
 /** Mientras responde GET /api/v1/auth/me o se baja la primera pantalla. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
@@ -30,6 +31,7 @@ export function RequireAuth() {
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
   const { pathname, search } = useLocation()
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
+  const modulos = useAuthStore((s) => s.user?.modulos)
   useEffect(() => { void actualizarAccesosPorActividad() }, [pathname])
 
   if (status === 'restoring') return <SessionRestoring />
@@ -37,6 +39,8 @@ export function RequireAuth() {
   if (status === 'anonymous') {
     return <Navigate to={rutaLoginConRetorno(pathname, search)} replace />
   }
+  // Lo contratado por la entidad limita a cualquier rol
+  if (!permiteModulo(pathname, modulos)) return <Navigate to="/" replace state={SIN_ACCESO} />
   if (!autorizacion && !permiteSeccion(pathname, accesos)) {
     return pathname.replace(/\/$/, '').toLowerCase() === '/organizacion/agencias'
       ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">{t('No tienes permiso para administrar agencias.')}</Aviso></div>
@@ -52,7 +56,7 @@ export function GuestOnly() {
 
   if (status === 'restoring') return <SessionRestoring />
   if (status === 'authenticated') {
-    return <Navigate to={sanitizeReturnTo(searchParams.get('return_to')) ?? '/'} replace />
+    return <Navigate to={sanitizeReturnTo(searchParams.get('return_to')) ?? RUTA_ELEGIR_ESPACIO} replace />
   }
   return <Outlet />
 }

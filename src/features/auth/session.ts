@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
-import { AUTH_ENDPOINTS, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
+import { AUTH_ENDPOINTS, ORGANIZACION_NO_AUTORIZADA, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
 import { iniciarControlInactividad, permiteActualizarAccesos } from '@/features/auth/inactividad'
 import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
 import { escuchar, publicar } from '@/features/auth/lib/canal-sesion'
@@ -32,6 +32,7 @@ function accessKey(user: MeResponse) {
     user.accesosSecciones?.version ?? null,
     user.autorizacion?.version ?? null,
     user.administradorPlataforma ?? false,
+    user.modulos ? [...user.modulos].sort(compareAccessValues) : null,
   ])
 }
 
@@ -80,7 +81,8 @@ export function refreshSession(): Promise<boolean> {
     } catch (error) {
       // Un 401 ya lo atendió el interceptor (con su motivo)
       if (useAuthStore.getState().user !== previous) return false
-      if (toApiError(error).status === 403) cerrarSesionLocal(null)
+      if (toApiError(error).code === ORGANIZACION_NO_AUTORIZADA) await salir(ORGANIZACION_NO_AUTORIZADA)
+      else if (toApiError(error).status === 403) cerrarSesionLocal(null)
       if (useAuthStore.getState().status === 'authenticated') useEstadoAccesos.setState({ fallo: true })
       // Una caída temporal no significa que la sesión haya terminado.
       return false
@@ -103,25 +105,26 @@ export async function actualizarAccesosPorActividad() {
 }
 
 /**
- * Cierre por inactividad detectado en el navegador. Como el front cierra antes que WorkOS, la
- * sesión sigue viva allí: hay que navegar a su logout URL (POST /logout solo borra la cookie) o el
+ * Cierre decidido en el navegador, por inactividad o porque la organización ya no tiene entidad activa.
+ * La sesión sigue viva en WorkOS: hay que navegar a su logout URL (POST /logout solo borra la cookie) o el
  * siguiente "Iniciar sesión" entraría sin pedir credenciales. El aviso y la ruta actual se guardan
  * para mostrarlos al volver a /login.
  */
-async function expirarPorInactividad() {
+async function salir(motivo: MotivoCierre) {
   guardarCierrePendiente({
-    motivo: 'SESION_INACTIVA',
+    motivo,
     returnTo: sanitizeReturnTo(`${window.location.pathname}${window.location.search}`),
   })
   // Deja de mostrar datos ya, sin esperar al backend
-  cerrarSesionLocal('SESION_INACTIVA')
+  cerrarSesionLocal(motivo)
   let logoutUrl: string | null = null
   try {
     ;({ logoutUrl } = await logout())
   } catch {
     // Sin respuesta: la cookie queda y WorkOS cierra la sesión por inactividad en minutos
   }
-  window.location.href = logoutUrl ?? '/login'
+  // Sin URL de salida y ya en /login, recargar repetiría el mismo cierre sin fin
+  if (logoutUrl || window.location.pathname !== '/login') window.location.href = logoutUrl ?? '/login'
 }
 
 /**
@@ -134,7 +137,7 @@ export function startSessionSync() {
   let detenerInactividad: (() => void) | null = null
   const alCambiarEstado = (status: string) => {
     if (status === 'authenticated' && !detenerInactividad) {
-      detenerInactividad = iniciarControlInactividad(() => void expirarPorInactividad())
+      detenerInactividad = iniciarControlInactividad(() => void salir('SESION_INACTIVA'))
     } else if (status !== 'authenticated' && detenerInactividad) {
       detenerInactividad()
       detenerInactividad = null
@@ -196,6 +199,10 @@ export async function restoreSession() {
     const { status, clearSession, marcarSinRespuesta } = useAuthStore.getState()
     // Un 401 ya lo atendió el interceptor y no se pisa su motivo.
     if (status !== 'restoring' && status !== 'unavailable') return
+    if (toApiError(error).code === ORGANIZACION_NO_AUTORIZADA) {
+      await salir(ORGANIZACION_NO_AUTORIZADA)
+      return
+    }
     // Un corte no dice nada de la sesión: se avisa y se puede reintentar, sin mandar a /login.
     if (servidorSinRespuesta(error)) marcarSinRespuesta()
     else clearSession()

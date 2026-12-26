@@ -27,3 +27,6 @@ export { permiteSeccion } from '@/features/auth/lib/accesos-secciones';
 export { ActualizarAccesosButton } from '@/features/auth/components/ActualizarAccesosButton';
 export { publicar as publicarEventoSesion } from '@/features/auth/lib/canal-sesion';
 export { rutaLoginConRetorno } from '@/features/auth/lib/return-to';
+
+export { RUTA_ELEGIR_ESPACIO } from '@/features/auth/lib/espacios';
+export { permiteModulo } from '@/features/auth/lib/modulos';

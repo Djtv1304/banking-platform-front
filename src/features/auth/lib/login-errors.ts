@@ -33,6 +33,7 @@ const MOTIVO_CIERRE_MESSAGES: Record<MotivoCierre, string> = {
   SESION_INACTIVA: 'Tu sesión se cerró por inactividad. Vuelve a iniciar sesión para continuar.',
   SESION_EXPIRADA: 'Tu sesión llegó al tiempo máximo permitido. Vuelve a iniciar sesión para continuar.',
   SESION_REVOCADA: 'Un administrador cerró tu sesión o cambió tus permisos. Vuelve a iniciar sesión para continuar.',
+  ORGANIZACION_NO_AUTORIZADA: 'Tu organización no tiene una entidad activa en el sistema. Contacta al administrador o ingresa con otra organización.',
 }
 
 /** Por qué terminó la sesión (`code` del 401) */

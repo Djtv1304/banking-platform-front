@@ -63,6 +63,8 @@ export const meResponseSchema = z.object({
   ultimaConexion: z.iso.datetime().nullable().optional(),
   /** Solo llega (true) para el administrador de plataforma; sin el campo, no lo es */
   administradorPlataforma: z.boolean().optional(),
+  /** Módulos contratados por la entidad, base incluidos */
+  modulos: z.array(z.string()).optional(),
   accesosSecciones: z.object({
     version: z.string().regex(/^[a-f0-9]{64}$/),
     habilitadas: z.array(z.string()),
@@ -97,10 +99,13 @@ export type LoginErrorCode =
  */
 export type MotivoSesion = 'NO_AUTENTICADO' | 'SESION_EXPIRADA' | 'SESION_INACTIVA' | 'SESION_REVOCADA'
 
-/** Motivos que se explican en /login */
-export type MotivoCierre = Exclude<MotivoSesion, 'NO_AUTENTICADO'>
+/** 403 de una sesión abierta cuya organización ya no corresponde a una entidad activa */
+export const ORGANIZACION_NO_AUTORIZADA = 'ORGANIZACION_NO_AUTORIZADA'
 
-const MOTIVOS_CIERRE: readonly string[] = ['SESION_EXPIRADA', 'SESION_INACTIVA', 'SESION_REVOCADA'] satisfies MotivoCierre[]
+/** Motivos que se explican en /login */
+export type MotivoCierre = Exclude<MotivoSesion, 'NO_AUTENTICADO'> | typeof ORGANIZACION_NO_AUTORIZADA
+
+const MOTIVOS_CIERRE: readonly string[] = ['SESION_EXPIRADA', 'SESION_INACTIVA', 'SESION_REVOCADA', ORGANIZACION_NO_AUTORIZADA] satisfies MotivoCierre[]
 
 export function esMotivoCierre(code: unknown): code is MotivoCierre {
   return typeof code === 'string' && MOTIVOS_CIERRE.includes(code)
