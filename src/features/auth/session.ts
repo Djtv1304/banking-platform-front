@@ -111,10 +111,8 @@ export async function actualizarAccesosPorActividad() {
  * para mostrarlos al volver a /login.
  */
 async function salir(motivo: MotivoCierre) {
-  guardarCierrePendiente({
-    motivo,
-    returnTo: sanitizeReturnTo(`${window.location.pathname}${window.location.search}`),
-  })
+  const cierre = { motivo, returnTo: sanitizeReturnTo(`${window.location.pathname}${window.location.search}`) }
+  guardarCierrePendiente(cierre)
   // Deja de mostrar datos ya, sin esperar al backend
   cerrarSesionLocal(motivo)
   let logoutUrl: string | null = null
@@ -123,6 +121,8 @@ async function salir(motivo: MotivoCierre) {
   } catch {
     // Sin respuesta: la cookie queda y WorkOS cierra la sesión por inactividad en minutos
   }
+  // /login pudo mostrarse (y borrar el aviso) mientras respondía el backend: se guarda otra vez antes de salir
+  guardarCierrePendiente(cierre)
   // Sin URL de salida y ya en /login, recargar repetiría el mismo cierre sin fin
   if (logoutUrl || window.location.pathname !== '/login') window.location.href = logoutUrl ?? '/login'
 }

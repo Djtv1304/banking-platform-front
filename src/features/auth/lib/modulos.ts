@@ -16,9 +16,6 @@ const PANTALLAS: readonly (readonly [modulo: string, prefijos: readonly string[]
   ['reportes', ['/reportes']],
 ]
 
-/** Dentro de /caja, pero es un catálogo base */
-const BASE_DENTRO_DE_MODULO = ['/caja/tipos-movimiento']
-
 const dentro = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`)
 
 /** Sin `modulos` en la sesión no se oculta nada. */
@@ -26,7 +23,6 @@ export function permiteModulo(ruta: string, modulos: readonly string[] | undefin
   if (!modulos) return true
   // El enrutador no distingue mayúsculas ni barra final: aquí tampoco
   const normalizada = ruta.split(/[?#]/)[0].toLowerCase().replace(/\/+$/, '')
-  if (BASE_DENTRO_DE_MODULO.some((prefijo) => dentro(normalizada, prefijo))) return true
   const pantalla = PANTALLAS.find(([, prefijos]) => prefijos.some((prefijo) => dentro(normalizada, prefijo)))
   return !pantalla || modulos.includes(pantalla[0])
 }

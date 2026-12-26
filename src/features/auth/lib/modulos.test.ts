@@ -18,10 +18,10 @@ describe('módulos contratados', () => {
   })
 
   it('bloquea la URL aunque cambien mayúsculas o barra final, sin confundir prefijos', () => {
-    for (const ruta of ['/caja', '/CAJA/', '/caja/retiros?x=1', '/atm-simulador', '/cajeros', '/solicitar-tarjeta']) {
+    for (const ruta of ['/caja', '/CAJA/', '/caja/retiros?x=1', '/atm-simulador', '/cajeros', '/solicitar-tarjeta', '/caja/tipos-movimiento']) {
       expect(permiteModulo(ruta, ['clientes']), ruta).toBe(false)
     }
-    for (const ruta of ['/', '/clientes-busqueda/5', '/caja/tipos-movimiento', '/catalogos', '/plataforma/entidades']) {
+    for (const ruta of ['/', '/clientes-busqueda/5', '/catalogos', '/plataforma/entidades']) {
       expect(permiteModulo(ruta, ['clientes']), ruta).toBe(true)
     }
   })

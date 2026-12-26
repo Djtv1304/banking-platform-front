@@ -1,10 +1,12 @@
 import { Landmark, Settings2 } from 'lucide-react'
 import { Link, Navigate } from 'react-router'
 
+import { UserMenu } from '@/app/layouts/encabezado'
 import { RUTA_CONSOLA } from '@/app/router/espacios'
-import { useAuthStore } from '@/features/auth'
+import { AvisoInactividad, useAuthStore } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { InstitucionDocumentTitle } from '@/shared/institucion'
+import { LanguageMenu } from '@/shared/ui/language-menu'
 
 const opcion = 'flex flex-col items-start gap-3 rounded-2xl border border-border bg-card p-6 text-left transition-colors hover:border-primary/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
 
@@ -20,6 +22,10 @@ export function ElegirEspacioPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-shell p-4">
       <InstitucionDocumentTitle />
+      <div className="fixed top-3 right-3 flex items-center gap-1">
+        <LanguageMenu compacto />
+        <UserMenu />
+      </div>
       <h1 className="text-center text-2xl font-bold tracking-tight text-heading">{t('¿Dónde quieres entrar?')}</h1>
       <ul className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
         {espacios.map(({ to, Icono, titulo, descripcion }) => (
@@ -32,6 +38,7 @@ export function ElegirEspacioPage() {
           </li>
         ))}
       </ul>
+      <AvisoInactividad />
     </main>
   )
 }
