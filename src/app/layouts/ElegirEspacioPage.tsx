@@ -22,7 +22,7 @@ export function ElegirEspacioPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-shell p-4">
       <InstitucionDocumentTitle />
-      <div className="fixed top-3 right-3 flex items-center gap-1 text-white">
+      <div className="fixed top-3 right-3 flex items-center gap-1 [&>button]:text-white [&>button:hover]:bg-white/10 [&>button:hover]:text-white">
         <LanguageMenu compacto />
         <UserMenu />
       </div>
