@@ -9,6 +9,7 @@ import {
   describirImpuesto,
   diaLocal,
   documentoPersona,
+  errorConsulta,
   erroresFiltros,
   etiquetaMovimientoCaja,
   etiquetaMovimientoCuenta,
@@ -114,7 +115,7 @@ describe('filas de la lista', () => {
     expect(etiquetaTipo('Desembolso_Credito')).toBe('Desembolso de crédito')
     expect(etiquetaTipo('Pago_Interes')).toBe('Pago de intereses')
     expect(etiquetaTipo('Cobro_Comision')).toBe('Cobro de comisión')
-    expect(etiquetaTipo('Otro_Tipo')).toBe('Otro Tipo')
+    expect(etiquetaTipo('Otro_Tipo')).toBe('Otro_Tipo')
     expect(tonoEstado('Completada')).toBe('exito')
     expect(tonoEstado('Reversada')).toBe('advertencia')
     expect(tonoEstado(null)).toBe('neutro')
@@ -155,13 +156,13 @@ describe('qué se puede reversar', () => {
 })
 
 describe('detalle ampliado (E7-12)', () => {
-  it('nombra los movimientos y deja legible un código nuevo', () => {
+  it('nombra los movimientos y preserva un código nuevo', () => {
     expect(etiquetaMovimientoCuenta('D')).toBe('Débito')
     expect(etiquetaMovimientoCuenta('C')).toBe('Crédito')
     expect(etiquetaNaturaleza('I')).toBe('Ingreso')
     expect(etiquetaNaturaleza('E')).toBe('Egreso')
     expect(etiquetaMovimientoCaja('REVERSO_DEPOSITO')).toBe('Reverso de depósito')
-    expect(etiquetaMovimientoCaja('AJUSTE_SOBRANTE')).toBe('Ajuste sobrante')
+    expect(etiquetaMovimientoCaja('AJUSTE_SOBRANTE')).toBe('AJUSTE_SOBRANTE')
   })
 
   it('describe el impuesto de la comisión según su tratamiento', () => {
@@ -189,5 +190,34 @@ describe('detalle ampliado (E7-12)', () => {
     expect(formatearFecha('2026-12-01')).toMatch(/^1 dic/)
     expect(formatearFecha('no es fecha')).toBe('—')
     expect(formatearFecha(null)).toBe('—')
+  })
+})
+
+describe('Presentación ES/EN de transacciones', () => {
+  it('traduce valores controlados y conserva códigos y texto externo', () => {
+    expect(etiquetaTipo('Pago_Credito', 'en')).toBe('Loan payment')
+    expect(etiquetaTipo('Estado', 'en')).toBe('Estado')
+    expect(etiquetaMovimientoCaja('Pago_Singular', 'en')).toBe('Pago_Singular')
+    expect(mensajeError(new ApiError('Estado', 422, 'EXTERNO'), 'consultar', 'en')).toBe('Estado')
+    expect(mensajeError(new ApiError('Estado', 409, 'TRANSACCION_YA_REVERSADA'), 'reversar', 'en')).toBe('This transaction has already been reversed.')
+  })
+
+  it('preserva el identificador de soporte y deja pasar el error externo sin modificarlo', () => {
+    const externo = new ApiError('Estado', 403, 'EXTERNO')
+    expect(errorConsulta(externo, 'en')).toBe(externo)
+    expect(errorConsulta(null, 'en')).toBeNull()
+    const propio = new ApiError('Estado', 409, 'TRANSACCION_YA_REVERSADA', [], 'QA-0001')
+    expect(errorConsulta(propio, 'en')).toMatchObject({
+      message: 'This transaction has already been reversed.',
+      code: propio.code,
+      traceId: propio.traceId,
+      status: propio.status,
+    })
+  })
+
+  it('mantiene fechas y montos originales al formatear', () => {
+    expect(formatearFecha('2026-12-15', 'en')).toBe('Dec 15, 2026')
+    expect(describirImpuesto({ tratamiento: ' gravada ', porcentaje: 15, monto: 0.15 }, 'en')).toBe('VAT 15 %: $0.15')
+    expect(resumenImpresiones({ total: 2, reimpresiones: 1 }, 'en')).toBe('Printed 2 times (1 reprint)')
   })
 })

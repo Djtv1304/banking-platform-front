@@ -1,3 +1,4 @@
+import { transaccionesMessages } from '@/shared/i18n/transacciones-messages'
 import { contabilidadMessages } from '@/shared/i18n/contabilidad-messages'
 import { creditoMessages } from '@/shared/i18n/credito-messages'
 import { tarjetasMessages } from '@/shared/i18n/tarjetas-messages'
@@ -35,6 +36,7 @@ import { securityMessages } from '@/shared/i18n/security-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
+  transaccionesMessages,
   contabilidadMessages,
   creditoMessages,
   tarjetasMessages,
@@ -62,6 +64,7 @@ export const messageCatalogs = [
 ] as const
 
 export const english = {
+  ...transaccionesMessages,
   ...contabilidadMessages,
   ...creditoMessages,
   ...tarjetasMessages,

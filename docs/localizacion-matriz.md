@@ -70,7 +70,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/caja/retiros` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/dotaciones` | PENDIENTE | `src/app/router/router.tsx` |
 | `/caja/cierres` | PENDIENTE | `src/app/router/router.tsx` |
-| `/transacciones` | PENDIENTE | `src/app/router/router.tsx` |
+| `/transacciones` | ES/EN local · 49 pruebas focales · Chrome 1 escenario aprobado | [Consulta, detalle y reverso](localizacion-transacciones.md) |
 | `/cuentas/abrir` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
 | `/reportes` | PENDIENTE | `src/app/router/router.tsx` |
 | `/reportes/:codigo` | PENDIENTE | `src/app/router/router.tsx` |
@@ -122,7 +122,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/seguridad/pages/FuncionesRolPage.tsx` | CERRADO funcional local (simulado) | Véase cierre de Seguridad; permisos conservados, sin escrituras de negocio |
 | `src/features/tarjetas/components/CambiarEstadoTarjetaDialog.tsx` | VERIFICADO en diálogo simulado, borrador ES→EN→ES | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
 | `src/features/tarjetas/components/PinTarjeta.tsx` | IMPLEMENTADO y revisión estática/unitaria; sin recorrido Chrome propio | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
-| `src/features/transacciones/components/DetalleTransaccionDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/transacciones/components/DetalleTransaccionDialog.tsx` | ES/EN local · 49 pruebas focales · Chrome 1 escenario aprobado | [Consulta, detalle y reverso](localizacion-transacciones.md) |
 | `src/features/usuarios/components/CrearUsuarioDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/CambiarAgenciaDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/CambiarEstadoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
@@ -167,7 +167,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `src/features/organizacion/pages/DetalleProductoPage.tsx` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Acceso a parámetros, alta de modelo y ficha. [Evidencia](localizacion-productos.md) |
 | `src/features/organizacion/pages/DirectoriosAuditoriaPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/tarjetas/components/AccionesTarjeta.tsx` | IMPLEMENTADO; bloqueo verificado, otras acciones revisión estática/unitaria | [Tarjetas](localizacion-tarjetas.md), pruebas focalizadas |
-| `src/features/transacciones/pages/TransaccionesPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/transacciones/pages/TransaccionesPage.tsx` | ES/EN local · 49 pruebas focales · Chrome 1 escenario aprobado | [Consulta, detalle y reverso](localizacion-transacciones.md) |
 | `src/features/usuarios/components/detalle/AccesoUsuario.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/components/detalle/RolYAgencia.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/usuarios/pages/UsuariosPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |

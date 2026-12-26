@@ -1,9 +1,10 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 
 import { cn } from '@/shared/lib'
 import { Button, FechaInput, Label } from '@/shared/ui'
 import { ESTADOS_TRANSACCION, TIPOS_TRANSACCION } from '@/features/transacciones/api/transacciones.contract'
-import { erroresFiltros, etiquetaTipo, filtrosIniciales, type FiltrosTransacciones as Filtros } from '@/features/transacciones/lib/transacciones'
+import { erroresFiltros, etiquetaCodigo, etiquetaTipo, filtrosIniciales, type FiltrosTransacciones as Filtros } from '@/features/transacciones/lib/transacciones'
 
 export interface Opcion {
   valor: string
@@ -11,9 +12,6 @@ export interface Opcion {
 }
 
 const CAMPO = 'h-[52px] rounded-xl border border-border bg-field px-4 text-base text-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark'
-
-const TIPOS: Opcion[] = TIPOS_TRANSACCION.map((tipo) => ({ valor: tipo, texto: etiquetaTipo(tipo) }))
-const ESTADOS: Opcion[] = ESTADOS_TRANSACCION.map((estado) => ({ valor: estado, texto: estado }))
 
 interface SeleccionProps {
   id: string
@@ -53,9 +51,13 @@ interface FiltrosTransaccionesProps {
 
 /** Se aplican al cambiar un filtro, siempre que las dos fechas sean válidas */
 export function FiltrosTransacciones({ agencias, canales, consultando, onAplicar }: FiltrosTransaccionesProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
+  const tipos: Opcion[] = TIPOS_TRANSACCION.map((tipo) => ({ valor: tipo, texto: etiquetaTipo(tipo, idioma) }))
+  const estados: Opcion[] = ESTADOS_TRANSACCION.map((estado) => ({ valor: estado, texto: etiquetaCodigo(estado, idioma) }))
   const [borrador, setBorrador] = useState<Filtros>(filtrosIniciales)
   const [tocadas, setTocadas] = useState<{ desde?: boolean; hasta?: boolean }>({})
-  const errores = erroresFiltros(borrador)
+  const errores = erroresFiltros(borrador, idioma)
 
   const cambiar = (campo: keyof Filtros) => (valor: string) => {
     const siguientes = { ...borrador, [campo]: valor }
@@ -95,23 +97,23 @@ export function FiltrosTransacciones({ agencias, canales, consultando, onAplicar
   }
 
   return (
-    <form onSubmit={(evento) => evento.preventDefault()} noValidate aria-label="Filtros de transacciones" className="flex flex-col gap-5">
+    <form onSubmit={(evento) => evento.preventDefault()} noValidate aria-label={t('Filtros de transacciones')} className="flex flex-col gap-5">
       <div className="grid gap-5 lg:grid-cols-2">
-        {fecha('desde', 'Desde')}
-        {fecha('hasta', 'Hasta')}
+        {fecha('desde', t('Desde'))}
+        {fecha('hasta', t('Hasta'))}
       </div>
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-        {agencias && <Seleccion id="trx-agencia" etiqueta="Agencia" valor={borrador.idAgencia} opciones={agencias} todas="Todas" onCambiar={cambiar('idAgencia')} />}
-        <Seleccion id="trx-tipo" etiqueta="Tipo" valor={borrador.tipoTransaccion} opciones={TIPOS} todas="Todos" onCambiar={cambiar('tipoTransaccion')} />
-        <Seleccion id="trx-estado" etiqueta="Estado" valor={borrador.estado} opciones={ESTADOS} todas="Todos" onCambiar={cambiar('estado')} />
-        <Seleccion id="trx-canal" etiqueta="Canal" valor={borrador.idCanal} opciones={canales} todas="Todos" onCambiar={cambiar('idCanal')} />
+        {agencias && <Seleccion id="trx-agencia" etiqueta={t('Agencia')} valor={borrador.idAgencia} opciones={agencias} todas={t('Todas')} onCambiar={cambiar('idAgencia')} />}
+        <Seleccion id="trx-tipo" etiqueta={t('Tipo')} valor={borrador.tipoTransaccion} opciones={tipos} todas={t('Todos')} onCambiar={cambiar('tipoTransaccion')} />
+        <Seleccion id="trx-estado" etiqueta={t('Estado')} valor={borrador.estado} opciones={estados} todas={t('Todos')} onCambiar={cambiar('estado')} />
+        <Seleccion id="trx-canal" etiqueta={t('Canal')} valor={borrador.idCanal} opciones={canales} todas={t('Todos')} onCambiar={cambiar('idCanal')} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p role="status" className="text-sm text-muted-foreground">
-          {consultando ? 'Actualizando resultados…' : ''}
+          {consultando ? t('Actualizando resultados…') : ''}
         </p>
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
-          Limpiar filtros
+          {t('Limpiar filtros')}
         </Button>
       </div>
     </form>
