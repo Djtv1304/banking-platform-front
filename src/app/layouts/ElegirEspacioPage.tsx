@@ -22,11 +22,11 @@ export function ElegirEspacioPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-shell p-4">
       <InstitucionDocumentTitle />
-      <div className="fixed top-3 right-3 flex items-center gap-1">
+      <div className="fixed top-3 right-3 flex items-center gap-1 text-white">
         <LanguageMenu compacto />
         <UserMenu />
       </div>
-      <h1 className="text-center text-2xl font-bold tracking-tight text-heading">{t('¿Dónde quieres entrar?')}</h1>
+      <h1 className="text-center text-2xl font-bold tracking-tight text-white">{t('¿Dónde quieres entrar?')}</h1>
       <ul className="grid w-full max-w-2xl gap-4 sm:grid-cols-2">
         {espacios.map(({ to, Icono, titulo, descripcion }) => (
           <li key={to} className="flex">
