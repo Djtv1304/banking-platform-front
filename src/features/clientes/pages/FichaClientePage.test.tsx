@@ -8,12 +8,13 @@ import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { FichaClientePage } from '@/features/clientes/pages/FichaClientePage'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 
-const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[] }))
+const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[], modulos: undefined as string[] | undefined }))
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
-vi.mock('@/features/auth', () => ({
+vi.mock('@/features/auth', async () => ({
+  permiteModulo: (await import('@/features/auth/lib/modulos')).permiteModulo,
   usePuedeFuncion: (funcion: string) => h.funciones.includes(funcion),
-  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: h.roles } }),
+  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: h.roles, modulos: h.modulos } }),
   usePermisos: () => [],
 }))
 vi.mock('@/features/catalogos', () => ({ useAgencias: () => ({ data: [{ idAgencia: '001', nombre: 'Matriz Quito' }] }) }))
@@ -87,6 +88,14 @@ describe('E5-05 · ficha con datos enmascarados por sección', () => {
     expect(render()).toContain('Abrir solicitudes en Créditos')
     expect(render()).not.toContain('Verificando si hay un reporte vigente')
     expect(render('#ficha-buro')).not.toContain('Verificando si hay un reporte vigente')
+  })
+
+  it('sin el módulo de créditos no ofrece solicitudes ni situación financiera', () => {
+    h.modulos = ['clientes']
+    const html = render()
+    h.modulos = undefined
+    expect(html).not.toContain('Abrir solicitudes en Créditos')
+    expect(html).not.toContain('Situación financiera')
   })
 
   it('con las funciones correspondientes muestra direcciones y riesgo', () => {

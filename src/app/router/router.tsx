@@ -2,6 +2,9 @@ import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacio
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardLayout } from '@/app/layouts/DashboardLayout'
+import { ElegirEspacioPage } from '@/app/layouts/ElegirEspacioPage'
+import { PlataformaLayout } from '@/app/layouts/PlataformaLayout'
+import { RUTA_CONSOLA, RUTA_ELEGIR_ESPACIO } from '@/app/router/espacios'
 import { CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, CREDITOS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, LoginPage, PERMISOS } from '@/features/auth'
 import { HomePage } from '@/features/dashboard'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion'
@@ -58,6 +61,21 @@ export const router = createBrowserRouter([
         element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
         children: [{ path: '/atm-simulador', ...pagina(atm, (m) => <m.SimuladorAtmPage />) }],
       },
+      // Destino del login: quien no administra la plataforma pasa directo al core
+      { path: RUTA_ELEGIR_ESPACIO, element: <ElegirEspacioPage /> },
+      // Consola de administración SaaS: rutas y layout propios, fuera del core
+      {
+        element: <RequirePlataforma />,
+        children: [
+          {
+            element: <PlataformaLayout />,
+            children: [{ errorElement: <ErrorDePantalla />, children: [
+              { path: '/plataforma', element: <Navigate to={RUTA_CONSOLA} replace /> },
+              { path: RUTA_CONSOLA, ...pagina(organizacion, (m) => <m.EntidadesPlataformaPage />) },
+            ] }],
+          },
+        ],
+      },
       {
         element: <DashboardLayout />,
         // El fallo de una pantalla no se lleva el menú
@@ -99,10 +117,6 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={TAREAS_ROLES} />,
             children: [{ path: '/sistema/tareas', ...pagina(auditoria, (m) => <m.TareasPage />) }],
-          },
-          {
-            element: <RequirePlataforma />,
-            children: [{ path: '/plataforma/entidades', ...pagina(organizacion, (m) => <m.EntidadesPlataformaPage />) }],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.entidad} />,

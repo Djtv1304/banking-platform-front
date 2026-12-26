@@ -29,6 +29,7 @@ import {
   hasAnyRole,
   MAX_ATAJOS,
   permiteFuncion,
+  permiteModulo,
   permiteSeccion,
   PERMISOS,
   TARJETAS_ROLES,
@@ -82,11 +83,11 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
 
 export function filtrarAtajosDisponibles(user: MeResponse, permisos: readonly Permiso[]): QuickAction[] {
   return QUICK_ACTIONS.filter((action) =>
-    action.funcion && user.autorizacion?.activa
+    permiteModulo(action.to, user.modulos) && (action.funcion && user.autorizacion?.activa
       ? permiteFuncion(user.autorizacion, action.funcion, false)
       : (!action.roles || hasAnyRole(user.roles, action.roles)) &&
         (!action.permiso || permisos.includes(action.permiso)) &&
-        permiteSeccion(action.to, user.accesosSecciones),
+        permiteSeccion(action.to, user.accesosSecciones)),
   )
 }
 

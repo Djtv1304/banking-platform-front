@@ -5,7 +5,7 @@ import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
 import { CancelacionEfectivo } from '@/features/credito/CancelacionEfectivo'
 import { cobroEnEfectivo } from '@/features/credito/cobro-efectivo'
-import { useAuthStore } from '@/features/auth'
+import { permiteModulo, useAuthStore } from '@/features/auth'
 
 type Aplicacion = {
   idCuota: number
@@ -77,7 +77,8 @@ export function PagosCredito() {
   const [efectivoEnCurso, setEfectivoEnCurso] = useState(false)
   const roles = useAuthStore(s => s.user?.roles)
   const permisos = useAuthStore(s => s.user?.permisos)
-  const efectivoPermitido = cobroEnEfectivo(roles ?? [], permisos ?? [])
+  const conCaja = useAuthStore(s => permiteModulo('/caja', s.user?.modulos))
+  const efectivoPermitido = conCaja ? cobroEnEfectivo(roles ?? [], permisos ?? []) : { cuota: false, cancelacion: false }
   const ultimaPeticion = useRef<{ firma: string; clave: string } | undefined>(undefined)
   const vista = useMutation({
     mutationFn: async (entrada: EntradaPago) => {

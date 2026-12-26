@@ -1,4 +1,5 @@
 import { ApiError, apiClient, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
+import { RUTA_ELEGIR_ESPACIO } from '@/features/auth/lib/espacios'
 import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgenciasSchema, meResponseSchema, type LogoutResponse } from '@/features/auth/api/auth.contract'
 
 /**
@@ -6,8 +7,8 @@ import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgen
  * hacia el dominio de WorkOS, algo que un fetch/XHR no puede seguir.
  */
 export function buildLoginUrl(returnTo?: string) {
-  const query = returnTo && returnTo !== '/' ? `?${new URLSearchParams({ return_to: returnTo })}` : ''
-  return `${AUTH_ENDPOINTS.login}${query}`
+  const destino = returnTo && returnTo !== '/' ? returnTo : RUTA_ELEGIR_ESPACIO
+  return `${AUTH_ENDPOINTS.login}?${new URLSearchParams({ return_to: destino })}`
 }
 
 /**

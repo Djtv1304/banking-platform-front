@@ -1,4 +1,4 @@
-import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
+import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
@@ -173,6 +173,7 @@ interface TablaAgenciasProps {
 }
 
 function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas }: TablaAgenciasProps) {
+  const conBoveda = useAuthStore(state => permiteModulo('/bovedas', state.user?.modulos))
   const t = useTranslate()
   return (
     <div className="overflow-x-auto">
@@ -218,10 +219,10 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                 <td className="px-3 py-3">
                   {accion ? (
                     <div className="flex flex-wrap justify-end gap-2">
-                      <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={t('Configurar bóvedas de {codigo}', { codigo: agencia.codigo })}>
+                      {conBoveda && <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={t('Configurar bóvedas de {codigo}', { codigo: agencia.codigo })}>
                         <Landmark />
                         {t('Bóvedas')}
-                      </Button>
+                      </Button>}
                       {puedeEditar && <Button variant="ghost" size="sm" onClick={() => onEditar(agencia)} aria-label={t('Editar {codigo}', { codigo: agencia.codigo })}>
                         <Pencil />
                         {t('Editar')}

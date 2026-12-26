@@ -2,11 +2,12 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { LoaderCircle, Pencil, Plus, RefreshCw, Save } from 'lucide-react'
+import { Blocks, LoaderCircle, Pencil, Plus, RefreshCw, Save } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { ModulosEntidadDialog } from '@/features/organizacion/components/ModulosEntidadDialog'
 import {
   PLATAFORMA_ENTIDADES_KEY,
   ID_ENTIDAD_PRINCIPAL,
@@ -42,7 +43,8 @@ export function EntidadesPlataformaPage() {
   const organizacion = useMutation({ mutationFn: crearOrganizacionEntidad, onSettled: actualizar })
   /** null = cerrado; 'nueva' = alta */
   const [formulario, setFormulario] = useState<EntidadPlataforma | 'nueva' | null>(null)
-  const [aviso, setAviso] = useState<'guardada' | 'pendiente' | null>(null)
+  const [aviso, setAviso] = useState<'guardada' | 'pendiente' | 'modulos' | null>(null)
+  const [modulosDe, setModulosDe] = useState<EntidadPlataforma | null>(null)
   const disparador = useRef<HTMLElement | null>(null)
 
   const abrir = (valor: EntidadPlataforma | 'nueva') => {
@@ -72,6 +74,18 @@ export function EntidadesPlataformaPage() {
           <Button variant="outline" size="sm" aria-label={t('Editar entidad {id}', { id: e.idEntidad })} onClick={() => abrir(e)}>
             <Pencil aria-hidden />{t('Editar')}
           </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={t('Módulos de la entidad {id}', { id: e.idEntidad })}
+            onClick={() => {
+              disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+              setAviso(null)
+              setModulosDe(e)
+            }}
+          >
+            <Blocks aria-hidden />{t('Módulos')}
+          </Button>
           {e.organizacionPendiente && e.idEntidad !== ID_ENTIDAD_PRINCIPAL && (
             <Button variant="outline" size="sm" disabled={organizacion.isPending} aria-label={t('Crear la organización de la entidad {id}', { id: e.idEntidad })} onClick={() => { setAviso(null); organizacion.mutate(e.idEntidad) }}>
               <RefreshCw aria-hidden />{t('Crear organización')}
@@ -95,6 +109,7 @@ export function EntidadesPlataformaPage() {
       </header>
       {aviso === 'guardada' && <Aviso>{t('Entidad guardada.')}</Aviso>}
       {aviso === 'pendiente' && <Aviso>{t('La entidad se guardó, pero su organización en WorkOS quedó pendiente. Puedes crearla desde la lista.')}</Aviso>}
+      {aviso === 'modulos' && <Aviso>{t('Módulos guardados.')}</Aviso>}
       {organizacion.isError && <ErrorEntidad error={organizacion.error} />}
       <TablaPaginada
         etiqueta={t('Entidades')}
@@ -103,6 +118,14 @@ export function EntidadesPlataformaPage() {
         claveFila={(e) => e.idEntidad}
         estado={{ cargando: entidades.isPending, error: entidades.error, reintentar: () => void entidades.refetch(), vacio: { titulo: t('Todavía no hay entidades registradas.') } }}
       />
+      {modulosDe && (
+        <ModulosEntidadDialog
+          idEntidad={modulosDe.idEntidad}
+          onCerrar={() => setModulosDe(null)}
+          onGuardados={() => { setModulosDe(null); setAviso('modulos') }}
+          onRestaurarFoco={() => disparador.current?.focus()}
+        />
+      )}
       {formulario && (
         <DialogoEntidad
           entidad={formulario === 'nueva' ? null : formulario}
@@ -139,7 +162,7 @@ function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actual
     onSettled: actualizar,
   })
   const { register, handleSubmit, formState: { errors } } = useForm<EntidadPlataformaForm>({
-    resolver: zodResolver(entidadPlataformaFormSchema),
+    resolver: zodResolver(entidadPlataformaFormSchema(entidad?.ruc)),
     defaultValues: { nombre: entidad?.nombre ?? '', ruc: entidad?.ruc ?? '', estado: entidad?.estado ?? 'I' },
   })
   const principal = entidad?.idEntidad === ID_ENTIDAD_PRINCIPAL

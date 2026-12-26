@@ -3,7 +3,7 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { presentarEstadoSolicitud } from '@/features/catalogos/lib/estado-solicitud'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import { hasAnyRole, useAuthStore, usePuedeFuncion } from '@/features/auth'
+import { hasAnyRole, permiteModulo, useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { useDetalleAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
 import { cambiarComision, cambiosMetadatos, CLAVE_GESTION_COMISIONES, consultarTarifa, invalidarComisiones, listarComisiones, type Comision } from '@/features/catalogos/api/comisiones.api'
 import { getCuentasContables } from '@/features/contabilidad/api/contabilidad.api'
@@ -44,7 +44,8 @@ function DetalleComision({ comision, puedeEditar }: { comision: Comision; puedeE
   const [solicitud, setSolicitud] = useState(0)
   const cliente = useQueryClient()
   const roles = useAuthStore(s => s.user?.roles)
-  const accesoPlan = usePuedeFuncion('contabilidad.cuentas.consultar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.consultar))
+  const conContabilidad = useAuthStore(s => permiteModulo('/contabilidad', s.user?.modulos))
+  const accesoPlan = usePuedeFuncion('contabilidad.cuentas.consultar', hasAnyRole(roles ?? [], CONTABILIDAD_ROLES.consultar)) && conContabilidad
   const cuentas = useQuery({ queryKey: CLAVE_PLAN_CUENTAS, queryFn: getCuentasContables, enabled: puedeEditar && accesoPlan, retry: false })
   const validas = cuentas.data?.filter(c => c.esImputable && c.estado === 'Activo') ?? []
   const detalleSolicitud = useDetalleAprobacion(solicitud)
