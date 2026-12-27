@@ -1,3 +1,4 @@
+import { auditoriaMessages } from '@/shared/i18n/auditoria-messages'
 import { atmMessages } from '@/shared/i18n/atm-messages'
 import { transaccionesMessages } from '@/shared/i18n/transacciones-messages'
 import { contabilidadMessages } from '@/shared/i18n/contabilidad-messages'
@@ -37,6 +38,7 @@ import { securityMessages } from '@/shared/i18n/security-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
+  auditoriaMessages,
   atmMessages,
   transaccionesMessages,
   contabilidadMessages,
@@ -66,6 +68,7 @@ export const messageCatalogs = [
 ] as const
 
 export const english = {
+  ...auditoriaMessages,
   ...atmMessages,
   ...transaccionesMessages,
   ...contabilidadMessages,

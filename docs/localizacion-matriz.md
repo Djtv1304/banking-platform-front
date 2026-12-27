@@ -17,10 +17,10 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/contabilidad/plantillas` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
 | `/aprobaciones` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/aprobaciones/:idSolicitud` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
-| `/auditoria` | PENDIENTE | `src/app/router/router.tsx` |
-| `/auditoria/eventos/:idEvento` | PENDIENTE | `src/app/router/router.tsx` |
-| `/auditoria/integridad` | PENDIENTE | `src/app/router/router.tsx` |
-| `/auditoria/alertas` | PENDIENTE | `src/app/router/router.tsx` |
+| `/auditoria` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Filtros y búsquedas. [Pruebas y límites](localizacion-auditoria.md) |
+| `/auditoria/eventos/:idEvento` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Detalle, estados, descripción y códigos desconocidos. SSR ES/EN verificado. [Pruebas y límites](localizacion-auditoria.md) |
+| `/auditoria/integridad` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Rango, validación y resultados. [Pruebas y límites](localizacion-auditoria.md) |
+| `/auditoria/alertas` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Bandeja, detalle y reglas. [Pruebas y límites](localizacion-auditoria.md) |
 | `/sistema/tareas` | PENDIENTE | `src/app/router/router.tsx` |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/registrar-cliente` | CERRADO local representativo (simulado) | [Registro de clientes](localizacion-registro-clientes.md): tipos, build, lint, 75 focales y dos Chrome ES→EN→ES aprobados, borradores y valores propios conservados |
@@ -81,7 +81,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | Archivo | Estado | Evidencia y pendiente |
 |---|---|---|
 | `src/features/aprobaciones/pages/DetalleAprobacionPage.tsx` | CERRADO funcional local (simulado) | Tres diálogos de decisión y validación exacta ES/EN, flags conservados; ver informe Aprobaciones |
-| `src/features/auditoria/pages/AlertasPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/auditoria/pages/AlertasPage.tsx` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Revisión de alertas y edición de regla. [Pruebas y límites](localizacion-auditoria.md) |
 | `src/features/auth/components/AvisoInactividad.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/auth/components/SignupCard.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/boveda/components/operaciones/DialogoOperacion.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |

@@ -1,3 +1,5 @@
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { Verificacion } from '@/features/auditoria/api/auditoria.contract'
 import type { TonoInsignia } from '@/shared/ui'
 
@@ -26,15 +28,15 @@ export function fechaEcuador(dias = 0, ahora = new Date()): string {
 }
 
 /** Texto del resultado: la primera secuencia rota es lo que el auditor necesita investigar. */
-export function textoResultado(v: Pick<Verificacion, 'resultado' | 'primeraRota'>): string {
-  return v.resultado === 'Integra' ? 'Íntegra' : `Rota desde la secuencia ${v.primeraRota ?? '—'}`
+export function textoResultado(v: Pick<Verificacion, 'resultado' | 'primeraRota'>, idioma: Language = 'es'): string {
+  return v.resultado === 'Integra' ? translate(idioma, 'Íntegra') : translate(idioma, 'Rota desde la secuencia {numero}', { numero: v.primeraRota ?? '—' })
 }
 
-const MODULOS: Record<string, string> = {
+const MODULOS = {
   aprobaciones: 'Aprobaciones', atm: 'ATM', auditoria: 'Auditoría', boveda: 'Bóveda', caja: 'Caja', canales: 'Canales', catalogos: 'Catálogos',
   clientes: 'Clientes', contabilidad: 'Contabilidad', creditos: 'Créditos', cuentas: 'Cuentas', general: 'General', organizacion: 'Organización',
   parametros: 'Parámetros', productos: 'Productos', reportes: 'Reportes', seguridad: 'Seguridad', sistema: 'Sistema', tarjetas: 'Tarjetas', transacciones: 'Transacciones',
-}
+} as const
 const SIGLAS: Record<string, string> = {
   APR: 'Aprobación', ATM: 'ATM', REP: 'Reporte', SEG: 'Seguridad', SIS: 'Sistema', AUD: 'Auditoría', CLI: 'Cliente', CTA: 'Cuenta', TAR: 'Tarjeta',
   CAJ: 'Caja', PRD: 'Producto', CRE: 'Crédito', CON: 'Contabilidad', APO: 'Aportes', PAR: 'Parámetros', ORG: 'Organización', TIB: 'Interbancaria',
@@ -57,36 +59,38 @@ const PALABRAS: Record<string, string> = {
   NOTIFICACION: 'notificación', GENERACION: 'generación', TRANSITO: 'tránsito', APROBACIONES: 'aprobaciones', INACTIVIDAD: 'inactividad',
 }
 
-const OPERACIONES: Record<string, string> = {
+const OPERACIONES = {
   insert: 'Alta', crear: 'Alta', alta: 'Alta', update: 'Modificación', actualizar: 'Modificación', editar: 'Modificación', delete: 'Baja', eliminar: 'Baja',
   cancelar: 'Cancelación', vincular: 'Vinculación', desvincular: 'Desvinculación', aprobar: 'Aprobación', rechazar: 'Rechazo', activar: 'Activación', desactivar: 'Desactivación',
   condicion: 'Condición', programar: 'Programación', registrar: 'Registro', anular: 'Anulación', reversar: 'Reverso', consultar: 'Consulta', exportar: 'Exportación',
-}
+} as const
 
 /** Operación de una aprobación en español («Insert» → «Alta»); «PAR-EDITAR» → «Parámetros · modificación». Lo desconocido se muestra tal cual. */
-export function nombreOperacion(operacion: string | null): string | null {
+export function nombreOperacion(operacion: string | null, idioma: Language = 'es'): string | null {
   if (operacion == null) return null
-  const directa = OPERACIONES[operacion.toLowerCase()]
-  if (directa) return directa
+  const clave = operacion.toLowerCase()
+  if (Object.hasOwn(OPERACIONES, clave)) return translate(idioma, OPERACIONES[clave as keyof typeof OPERACIONES])
+  if (idioma === 'en') return operacion === 'PAR-EDITAR' ? translate(idioma, 'Parámetros · modificación') : operacion
   const partes = operacion.split(/[-_]/)
   if (partes.length < 2) return operacion
   const sigla = SIGLAS[partes[0].toUpperCase()]
   if (!sigla) return operacion
-  const resto = partes.slice(1).map((p) => OPERACIONES[p.toLowerCase()]?.toLowerCase() ?? PALABRAS[p.toUpperCase()] ?? p.toLowerCase()).join(' ')
+  const resto = partes.slice(1).map((p) => OPERACIONES[p.toLowerCase() as keyof typeof OPERACIONES]?.toLowerCase() ?? PALABRAS[p.toUpperCase()] ?? p.toLowerCase()).join(' ')
   return `${sigla} · ${resto}`
 }
 /** Módulo con su nombre en español; si no está en la lista, el código con la primera letra en mayúscula. */
-export function nombreModulo(modulo: string): string {
-  return MODULOS[modulo] ?? modulo.charAt(0).toUpperCase() + modulo.slice(1)
+export function nombreModulo(modulo: string, idioma: Language = 'es'): string {
+  if (Object.hasOwn(MODULOS, modulo)) return translate(idioma, MODULOS[modulo as keyof typeof MODULOS])
+  return idioma === 'en' ? modulo : modulo.charAt(0).toUpperCase() + modulo.slice(1)
 }
 
-const EXACTOS: Record<string, string> = {
+const EXACTOS = {
   ACCESOS_DENEGADOS_USUARIO: 'Accesos denegados por usuario', ACCESO_DENEGADO: 'Acceso denegado', GLOBAL: 'Global', ATM06_RECUPERACION: 'ATM · recuperación',
   AUTOAPROBACION_INTENTO: 'Intento de autoaprobación', E303_AZURE_APROBADA: 'Azure aprobada', LOGIN_FALLIDO_ORIGEN: 'Inicio de sesión fallido por origen',
   REVERSOS_CAJERO_DIA: 'Reversos de cajero en el día', RAFAGA_RECHAZOS_LIMITE: 'Ráfaga de rechazos por límite', TAREA_O_RELEVO_ATRASADO: 'Tarea o relevo atrasado',
   CLI_ARCHIVOS_HUERFANOS: 'Cliente · archivos huérfanos', APR_AUD_RELEVO: 'Aprobación · relevo de auditoría',
   TAREA_ERROR: 'Error al ejecutar la tarea', INTEGRIDAD_BITACORA_ROTA: 'Integridad de la bitácora rota', PROCESO_VENCIMIENTO: 'Proceso de vencimiento',
-}
+} as const
 
 /** Valores internos (en_revision, CON_DIFERENCIA, workos) en palabras; solo presentación. */
 export function textoValor(valor: string): string {
@@ -114,8 +118,9 @@ export function textoFiltro(filtro: string): string {
 }
 
 /** APR_SOLICITUD_CREADA → «Aprobación · solicitud creada». El código original se conserva aparte. */
-export function nombreEvento(codigo: string): string {
-  if (EXACTOS[codigo]) return EXACTOS[codigo]
+export function nombreEvento(codigo: string, idioma: Language = 'es'): string {
+  if (Object.hasOwn(EXACTOS, codigo)) return translate(idioma, EXACTOS[codigo as keyof typeof EXACTOS])
+  if (idioma === 'en') return codigo === 'APR_SOLICITUD_CREADA' ? translate(idioma, 'Aprobación · solicitud creada') : codigo
   const [primera, ...resto] = codigo.split('_')
   const sigla = SIGLAS[primera]
   const palabras = (sigla ? resto : [primera, ...resto]).map((p) => PALABRAS[p] ?? p.toLowerCase()).join(' ')

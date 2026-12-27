@@ -1,4 +1,4 @@
-import { useTranslate } from '@/shared/i18n/use-translate'
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { Link } from 'react-router'
 
 import { InsigniaEstado } from '@/shared/ui'
@@ -8,6 +8,7 @@ import { nombreEvento, textoDescripcion, textoFechaLocal, tonoResultado, tonoSev
 /** Lista de eventos con enlace al detalle (por AuditoriaID, el identificador que acepta la API). */
 export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos: EventoItem[]; titulo: string; conAgencia?: boolean }) {
   const t = useTranslate()
+  const idioma = useLanguage()
   const columnas = conAgencia ? (['Fecha', 'Evento', 'Severidad', 'Usuario', 'Agencia', 'Resultado', 'Descripción'] as const) : (['Fecha', 'Evento', 'Severidad', 'Usuario', 'Resultado', 'Descripción'] as const)
   return (
     <div className="overflow-x-auto">
@@ -26,7 +27,7 @@ export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos:
               </td>
               <td className="p-2">
                 <Link to={`/auditoria/eventos/${evento.id}`} title={evento.codigoEvento ?? undefined} className="font-medium text-link underline">
-                  {evento.codigoEvento ? nombreEvento(evento.codigoEvento) : t('Evento #{id}', { id: evento.id })}
+                  {evento.codigoEvento ? nombreEvento(evento.codigoEvento, idioma) : t('Evento #{id}', { id: evento.id })}
                 </Link>
                 {evento.formatoAnterior && <span className="ml-2 text-xs text-muted-foreground">{t('(formato anterior)')}</span>}
               </td>
@@ -38,7 +39,7 @@ export function TablaEventos({ eventos, titulo, conAgencia = false }: { eventos:
               <td className="p-2">
                 <InsigniaEstado tono={tonoResultado(evento.resultado)}>{evento.resultado === 'Exitoso' ? t('Exitoso') : evento.resultado === 'Fallido' ? t('Fallido') : evento.resultado ?? '—'}</InsigniaEstado>
               </td>
-              <td className="p-2 wrap-break-word">{textoDescripcion(evento.descripcion) ?? '—'}</td>
+              <td className="p-2 wrap-break-word">{(idioma === 'en' ? evento.descripcion : textoDescripcion(evento.descripcion)) ?? '—'}</td>
             </tr>
           ))}
         </tbody>

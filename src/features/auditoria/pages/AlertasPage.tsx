@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown, useLanguage } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
@@ -56,6 +57,8 @@ const SELECT =
 
 /** E8-09 · Alertas de seguridad: bandeja de alertas, detalle con eventos, revisión y reglas (solo ADMIN). */
 export function AlertasPage() {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const cliente = useQueryClient()
   const roles = useAuthStore((state) => state.user?.roles) ?? []
 
@@ -114,14 +117,14 @@ export function AlertasPage() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex flex-col gap-2">
-          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Alertas de seguridad</h1>
+          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Alertas de seguridad')}</h1>
           <p className="text-muted-foreground">
-            Monitoreo de alertas detectadas en la bitácora, detalle de eventos y configuración de reglas. Fechas en hora de Ecuador.
+            {t('Monitoreo de alertas detectadas en la bitácora, detalle de eventos y configuración de reglas. Fechas en hora de Ecuador.')}
           </p>
         </div>
         {alertas.data && (
           <Badge variant={alertas.data.nuevas > 0 ? 'default' : 'secondary'} className="text-sm">
-            {alertas.data.nuevas} {alertas.data.nuevas === 1 ? 'alerta nueva' : 'alertas nuevas'}
+            {alertas.data.nuevas} {alertas.data.nuevas === 1 ? t('alerta nueva') : t('alertas nuevas')}
           </Badge>
         )}
       </div>
@@ -131,9 +134,9 @@ export function AlertasPage() {
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold text-heading">Alertas detectadas</h2>
+          <h2 className="text-xl font-semibold text-heading">{t('Alertas detectadas')}</h2>
           <div className="flex items-center gap-2">
-            <Label htmlFor="alertas-estado">Estado</Label>
+            <Label htmlFor="alertas-estado">{t('Estado')}</Label>
             <select
               id="alertas-estado"
               className={SELECT}
@@ -143,26 +146,26 @@ export function AlertasPage() {
                 setPage(1)
               }}
             >
-              <option value="Todas">Todas</option>
+              <option value="Todas">{t('Todas')}</option>
               {ESTADOS_ALERTA.map((estado) => (
-                <option key={estado} value={estado}>{estado}</option>
+                <option key={estado} value={estado}>{t(estado)}</option>
               ))}
             </select>
           </div>
         </div>
 
-        {alertas.isPending && <p role="status">Cargando alertas…</p>}
+        {alertas.isPending && <p role="status">{t('Cargando alertas…')}</p>}
         {alertas.isError && <ErrorApi error={alertas.error} reintentar={() => void alertas.refetch()} />}
         {alertas.data && (
           <>
             {alertas.data.items.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <caption className="sr-only">Listado de alertas de seguridad</caption>
+                  <caption className="sr-only">{t('Listado de alertas de seguridad')}</caption>
                   <thead>
                     <tr className="border-b border-border">
-                      {['ID', 'Regla', 'Grupo', 'Ventana', 'Eventos', 'Estado', 'Creada', 'Acciones'].map((titulo) => (
-                        <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                      {(['ID', 'Regla', 'Grupo', 'Ventana', 'Eventos', 'Estado', 'Creada', 'Acciones'] as const).map((titulo) => (
+                        <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -173,19 +176,19 @@ export function AlertasPage() {
                         <tr key={alerta.idAlerta} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                           <td className="p-2 tabular-nums">#{alerta.idAlerta}</td>
                           <td className="p-2">
-                            <div className="font-medium text-heading">{alerta.nombreRegla ?? nombreEvento(alerta.codigoRegla)}</div>
+                            <div className="font-medium text-heading">{alerta.nombreRegla ?? nombreEvento(alerta.codigoRegla, idioma)}</div>
                             <div className="text-xs text-muted-foreground">{alerta.codigoRegla}</div>
                           </td>
                           <td className="p-2 wrap-break-word">{textoGrupo(alerta.valorGrupo)}</td>
                           <td className="p-2 whitespace-nowrap text-xs">
-                            <div>{formatearFechaGuayaquil(alerta.inicioVentanaUtc)}</div>
-                            <div className="text-muted-foreground">{formatearFechaGuayaquil(alerta.finVentanaUtc)}</div>
+                            <div>{formatearFechaGuayaquil(alerta.inicioVentanaUtc, idioma)}</div>
+                            <div className="text-muted-foreground">{formatearFechaGuayaquil(alerta.finVentanaUtc, idioma)}</div>
                           </td>
                           <td className="p-2 tabular-nums">{alerta.cantidadEventos}</td>
                           <td className="p-2">
-                            <InsigniaEstado tono={tonoEstadoAlerta(alerta.estado)}>{alerta.estado}</InsigniaEstado>
+                            <InsigniaEstado tono={tonoEstadoAlerta(alerta.estado)}>{t(alerta.estado)}</InsigniaEstado>
                           </td>
-                          <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(alerta.fechaCreacionUtc)}</td>
+                          <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(alerta.fechaCreacionUtc, idioma)}</td>
                           <td className="p-2">
                             <div className="flex flex-wrap gap-2">
                               <Button
@@ -195,7 +198,7 @@ export function AlertasPage() {
                                 onClick={() => setAlertaSeleccionada(alerta.idAlerta)}
                               >
                                 <Eye className="size-4" />
-                                Detalle
+                                {t('Detalle')}
                               </Button>
                               {puedeRevisarAlerta(roles, alerta) && (
                                 <Button
@@ -208,7 +211,7 @@ export function AlertasPage() {
                                   }}
                                 >
                                   <CheckCircle2 className="size-4" />
-                                  Revisar
+                                  {t('Revisar')}
                                 </Button>
                               )}
                             </div>
@@ -220,10 +223,10 @@ export function AlertasPage() {
                 </table>
               </div>
             ) : (
-              <p role="status">No hay alertas para el filtro seleccionado.</p>
+              <p role="status">{t('No hay alertas para el filtro seleccionado.')}</p>
             )}
             <Paginacion
-              resumen={`Página ${page} de ${totalPaginas} · ${alertas.data.total} alertas`}
+              resumen={t('Página {page} de {totalPaginas} · {total} alertas', { page, totalPaginas, total: alertas.data.total })}
               page={page}
               totalPaginas={totalPaginas}
               ocupado={alertas.isFetching}
@@ -235,12 +238,12 @@ export function AlertasPage() {
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold text-heading">
-          {alertaSeleccionada !== null ? `Detalle de la alerta #${alertaSeleccionada}` : 'Detalle de alerta'}
+          {alertaSeleccionada !== null ? t('Detalle de la alerta #{id}', { id: alertaSeleccionada }) : t('Detalle de alerta')}
         </h2>
         {alertaSeleccionada === null && (
-          <p className="text-sm text-muted-foreground">Selecciona una alerta para consultar sus eventos asociados.</p>
+          <p className="text-sm text-muted-foreground">{t('Selecciona una alerta para consultar sus eventos asociados.')}</p>
         )}
-        {alertaSeleccionada !== null && detalle.isPending && <p role="status">Cargando detalle de la alerta…</p>}
+        {alertaSeleccionada !== null && detalle.isPending && <p role="status">{t('Cargando detalle de la alerta…')}</p>}
         {alertaSeleccionada !== null && detalle.isError && (
           <ErrorApi error={detalle.error} reintentar={() => void detalle.refetch()} />
         )}
@@ -248,10 +251,10 @@ export function AlertasPage() {
           <div className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <InsigniaEstado tono={tonoEstadoAlerta(detalle.data.estado)}>{detalle.data.estado}</InsigniaEstado>
-                <span className="font-medium text-heading">{detalle.data.nombreRegla ?? nombreEvento(detalle.data.codigoRegla)}</span>
-                <span className="text-muted-foreground">· Grupo: {textoGrupo(detalle.data.valorGrupo)}</span>
-                <span className="text-muted-foreground">· Eventos: {detalle.data.cantidadEventos}</span>
+                <InsigniaEstado tono={tonoEstadoAlerta(detalle.data.estado)}>{t(detalle.data.estado)}</InsigniaEstado>
+                <span className="font-medium text-heading">{detalle.data.nombreRegla ?? nombreEvento(detalle.data.codigoRegla, idioma)}</span>
+                <span className="text-muted-foreground">· {t('Grupo')}: {textoGrupo(detalle.data.valorGrupo)}</span>
+                <span className="text-muted-foreground">· {t('Eventos')}: {detalle.data.cantidadEventos}</span>
               </div>
               {puedeRevisarAlerta(roles, detalle.data) && (
                 <Button
@@ -264,40 +267,40 @@ export function AlertasPage() {
                   }}
                 >
                   <CheckCircle2 className="size-4" />
-                  Marcar como revisada
+                  {t('Marcar como revisada')}
                 </Button>
               )}
             </div>
 
             <dl className="grid gap-3 rounded-xl border border-border bg-muted/30 p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
               <div>
-                <dt className="text-xs text-muted-foreground">Inicio de ventana</dt>
-                <dd>{formatearFechaGuayaquil(detalle.data.inicioVentanaUtc)}</dd>
+                <dt className="text-xs text-muted-foreground">{t('Inicio de ventana')}</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.inicioVentanaUtc, idioma)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Fin de ventana</dt>
-                <dd>{formatearFechaGuayaquil(detalle.data.finVentanaUtc)}</dd>
+                <dt className="text-xs text-muted-foreground">{t('Fin de ventana')}</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.finVentanaUtc, idioma)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Fecha de creación</dt>
-                <dd>{formatearFechaGuayaquil(detalle.data.fechaCreacionUtc)}</dd>
+                <dt className="text-xs text-muted-foreground">{t('Fecha de creación')}</dt>
+                <dd>{formatearFechaGuayaquil(detalle.data.fechaCreacionUtc, idioma)}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted-foreground">Rango de eventos</dt>
+                <dt className="text-xs text-muted-foreground">{t('Rango de eventos')}</dt>
                 <dd className="tabular-nums">#{detalle.data.primerEventoId} – #{detalle.data.ultimoEventoId}</dd>
               </div>
               {detalle.data.estado === 'Revisada' && (
                 <>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Revisada por</dt>
-                    <dd>{detalle.data.nombreRevisor ?? (detalle.data.revisadaPor != null ? `Usuario #${detalle.data.revisadaPor}` : '—')}</dd>
+                    <dt className="text-xs text-muted-foreground">{t('Revisada por')}</dt>
+                    <dd>{detalle.data.nombreRevisor ?? (detalle.data.revisadaPor != null ? t('Usuario #{id}', { id: detalle.data.revisadaPor }) : '—')}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs text-muted-foreground">Fecha de revisión</dt>
-                    <dd>{formatearFechaGuayaquil(detalle.data.fechaRevisionUtc)}</dd>
+                    <dt className="text-xs text-muted-foreground">{t('Fecha de revisión')}</dt>
+                    <dd>{formatearFechaGuayaquil(detalle.data.fechaRevisionUtc, idioma)}</dd>
                   </div>
                   <div className="sm:col-span-2">
-                    <dt className="text-xs text-muted-foreground">Nota de revisión</dt>
+                    <dt className="text-xs text-muted-foreground">{t('Nota de revisión')}</dt>
                     <dd className="wrap-break-word">{detalle.data.notaRevision ?? '—'}</dd>
                   </div>
                 </>
@@ -307,29 +310,29 @@ export function AlertasPage() {
             {detalle.data.eventos.length ? (
               <TablaEventos
                 eventos={detalle.data.eventos}
-                titulo={`Eventos de la alerta #${detalle.data.idAlerta}`}
+                titulo={t('Eventos de la alerta #{id}', { id: detalle.data.idAlerta })}
                 conAgencia
               />
             ) : (
-              <p role="status">No hay eventos asociados a esta alerta.</p>
+              <p role="status">{t('No hay eventos asociados a esta alerta.')}</p>
             )}
           </div>
         )}
       </section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold text-heading">Reglas de alerta</h2>
-        {reglas.isPending && <p role="status">Cargando reglas…</p>}
+        <h2 className="text-xl font-semibold text-heading">{t('Reglas de alerta')}</h2>
+        {reglas.isPending && <p role="status">{t('Cargando reglas…')}</p>}
         {reglas.isError && <ErrorApi error={reglas.error} reintentar={() => void reglas.refetch()} />}
         {reglas.data && (
           reglas.data.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Reglas configuradas para alertas de seguridad</caption>
+                <caption className="sr-only">{t('Reglas configuradas para alertas de seguridad')}</caption>
                 <thead>
                   <tr className="border-b border-border">
-                    {['Regla', 'Evento', 'Umbral', 'Ventana', 'Agrupar por', 'Estado', 'Actualizada', 'Acciones'].map((titulo) => (
-                      <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                    {(['Regla', 'Evento', 'Umbral', 'Ventana', 'Agrupar por', 'Estado', 'Actualizada', 'Acciones'] as const).map((titulo) => (
+                      <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -341,22 +344,22 @@ export function AlertasPage() {
                         <div className="text-xs text-muted-foreground">{regla.codigo} · {regla.descripcion}</div>
                       </td>
                       <td className="p-2">
-                        <div title={regla.codigoEvento}>{nombreEvento(regla.codigoEvento)}</div>
+                        <div title={regla.codigoEvento}>{nombreEvento(regla.codigoEvento, idioma)}</div>
                         {(regla.filtroResultado || regla.filtroTexto) && (
                           <div className="text-xs text-muted-foreground">
-                            {[regla.filtroResultado, regla.filtroTexto && textoFiltro(regla.filtroTexto)].filter(Boolean).join(' · ')}
+                            {[regla.filtroResultado === 'Exitoso' || regla.filtroResultado === 'Fallido' ? t(regla.filtroResultado) : regla.filtroResultado, regla.filtroTexto && (idioma === 'en' ? regla.filtroTexto : textoFiltro(regla.filtroTexto))].filter(Boolean).join(' · ')}
                           </div>
                         )}
                       </td>
                       <td className="p-2 tabular-nums">{regla.cantidadMinima}</td>
                       <td className="p-2 tabular-nums">{regla.ventanaMinutos} min</td>
-                      <td className="p-2">{regla.agruparPor}</td>
+                      <td className="p-2">{t(regla.agruparPor)}</td>
                       <td className="p-2">
                         <InsigniaEstado tono={regla.estado === 'A' ? 'exito' : 'neutro'}>
-                          {textoEstadoRegla(regla.estado)}
+                          {t(textoEstadoRegla(regla.estado))}
                         </InsigniaEstado>
                       </td>
-                      <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(regla.fechaActualizacionUtc)}</td>
+                      <td className="p-2 whitespace-nowrap">{formatearFechaGuayaquil(regla.fechaActualizacionUtc, idioma)}</td>
                       <td className="p-2">
                         <Button
                           type="button"
@@ -368,7 +371,7 @@ export function AlertasPage() {
                           }}
                         >
                           <Pencil className="size-4" />
-                          Editar
+                          {t('Editar')}
                         </Button>
                       </td>
                     </tr>
@@ -377,7 +380,7 @@ export function AlertasPage() {
               </table>
             </div>
           ) : (
-            <p role="status">No hay reglas configuradas.</p>
+            <p role="status">{t('No hay reglas configuradas.')}</p>
           )
         )}
       </section>
@@ -388,10 +391,10 @@ export function AlertasPage() {
         onAbiertoChange={(abierto) => {
           if (!abierto && !revisar.isPending) setAlertaRevisar(null)
         }}
-        titulo={`Revisar alerta #${alertaRevisar?.idAlerta ?? ''}`}
-        descripcion={`Registra la nota de revisión para ${alertaRevisar?.nombreRegla ?? alertaRevisar?.codigoRegla ?? 'esta alerta'}.`}
-        textoConfirmar={revisar.isPending ? 'Guardando…' : 'Marcar como revisada'}
-        motivo={NOTA_REVISION}
+        titulo={t('Revisar alerta #{id}', { id: alertaRevisar?.idAlerta ?? '' })}
+        descripcion={t('Registra la nota de revisión para {alerta}.', { alerta: alertaRevisar?.nombreRegla ?? alertaRevisar?.codigoRegla ?? t('esta alerta') })}
+        textoConfirmar={revisar.isPending ? t('Guardando…') : t('Marcar como revisada')}
+        motivo={{ ...NOTA_REVISION, etiqueta: t('Nota de revisión') }}
         procesando={revisar.isPending}
         onConfirmar={async (nota) => {
           if (!alertaRevisar || !nota) return
@@ -433,6 +436,8 @@ function DialogoEditarRegla({
   onCerrar: () => void
   onGuardar: (entrada: ActualizarReglaInput) => void
 }) {
+  const t = useTranslate()
+  const validar = useTranslateKnown()
   const {
     register,
     handleSubmit,
@@ -455,10 +460,10 @@ function DialogoEditarRegla({
         <form noValidate onSubmit={handleSubmit(onGuardar)} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-heading">
-              Editar regla {regla?.codigo ?? ''}
+              {t('Editar regla {codigo}', { codigo: regla?.codigo ?? '' })}
             </DialogTitle>
             <DialogDescription>
-              {regla?.nombre ?? 'El cambio requiere aprobación antes de aplicarse.'}
+              {regla?.nombre ?? t('El cambio requiere aprobación antes de aplicarse.')}
             </DialogDescription>
           </DialogHeader>
 
@@ -466,7 +471,7 @@ function DialogoEditarRegla({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="regla-cantidadMinima">Cantidad mínima (1–100000)</Label>
+              <Label htmlFor="regla-cantidadMinima">{t('Cantidad mínima (1–100000)')}</Label>
               <Input
                 id="regla-cantidadMinima"
                 type="number"
@@ -476,12 +481,12 @@ function DialogoEditarRegla({
                 {...register('cantidadMinima', { valueAsNumber: true })}
               />
               {errors.cantidadMinima && (
-                <p role="alert" className="text-xs text-destructive">{errors.cantidadMinima.message}</p>
+                <p role="alert" className="text-xs text-destructive">{validar(errors.cantidadMinima.message ?? '')}</p>
               )}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="regla-ventanaMinutos">Ventana en minutos (1–43200)</Label>
+              <Label htmlFor="regla-ventanaMinutos">{t('Ventana en minutos (1–43200)')}</Label>
               <Input
                 id="regla-ventanaMinutos"
                 type="number"
@@ -491,34 +496,34 @@ function DialogoEditarRegla({
                 {...register('ventanaMinutos', { valueAsNumber: true })}
               />
               {errors.ventanaMinutos && (
-                <p role="alert" className="text-xs text-destructive">{errors.ventanaMinutos.message}</p>
+                <p role="alert" className="text-xs text-destructive">{validar(errors.ventanaMinutos.message ?? '')}</p>
               )}
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="regla-agruparPor">Agrupar por</Label>
+              <Label htmlFor="regla-agruparPor">{t('Agrupar por')}</Label>
               <select id="regla-agruparPor" className={SELECT} {...register('agruparPor')}>
                 {AGRUPAR_POR_OPCIONES.map((opcion) => (
-                  <option key={opcion} value={opcion}>{opcion}</option>
+                  <option key={opcion} value={opcion}>{t(opcion)}</option>
                 ))}
               </select>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="regla-estado">Estado</Label>
+              <Label htmlFor="regla-estado">{t('Estado')}</Label>
               <select id="regla-estado" className={SELECT} {...register('estado')}>
-                <option value="A">Activa</option>
-                <option value="I">Inactiva</option>
+                <option value="A">{t('Activa')}</option>
+                <option value="I">{t('Inactiva')}</option>
               </select>
             </div>
           </div>
 
           <DialogFooter className="-mx-6 -mb-6 px-6">
             <Button type="button" variant="outline" disabled={procesando} onClick={onCerrar}>
-              Cancelar
+              {t('Cancelar')}
             </Button>
             <Button type="submit" disabled={procesando} aria-busy={procesando}>
-              {procesando ? 'Enviando…' : 'Solicitar cambio'}
+              {procesando ? t('Enviando…') : t('Solicitar cambio')}
             </Button>
           </DialogFooter>
         </form>
