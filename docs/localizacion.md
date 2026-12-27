@@ -14,15 +14,15 @@ La matriz distingue implementación de verificación y debe actualizarse con esc
 
 La matriz conserva un inventario histórico orientativo; no certifica cobertura. La prueba language.test.ts comprueba integridad del catálogo y resolución de preferencia.
 
-Los escenarios de localización de este corte usan E104_SIMULADO=1, Vite y Chrome con API interceptadas. No equivalen a una demo persistente ni a una integración real. Consulta el informe del PR para los resultados del conjunto integrado.
+Los escenarios de localización de este corte usan E104_SIMULADO=1, Vite y Chrome con API interceptadas. No equivalen a una demo persistente ni a una integración real. Consulta el informe de cierre local para los resultados actuales; el informe del PR conserva su alcance histórico.
 
-## Corte validado preparado para revisión
+## Cortes validados
 
-El alcance de la rama y su integración se documentan en [localizacion-pr.md](localizacion-pr.md). Los informes individuales y la matriz conservan evidencia histórica; no sustituyen las comprobaciones del conjunto integrado.
+El [recorte histórico del PR](localizacion-pr.md) y el [cierre local posterior](localizacion-cierre.md) tienen bases distintas. Los informes individuales y la matriz conservan evidencia histórica; no sustituyen las comprobaciones del conjunto integrado.
 
-Las pruebas de los bloques cerrados se reutilizan en e2e/localizacion-*.spec.ts. Para ejecutarlas con Vite y Chrome, usa E104_SIMULADO=1 y selecciona los escenarios del bloque. Todas las API de esos escenarios se interceptan y las escrituras de negocio se responden en memoria o se bloquean. No conectan con WorkOS o el backend real.
+Las pruebas de los bloques cerrados se reutilizan en e2e/localizacion-*.spec.ts. Para ejecutarlas con Vite y Chrome, usa E104_SIMULADO=1 y selecciona los escenarios del bloque. Los escenarios usan respuestas simuladas. La ronda final aislada añade un destino local que deniega peticiones no cubiertas por los mocks y un proxy de Chrome que bloquea los demás destinos. El informe final registra las comprobaciones y los rechazos observados; no se presupone una interceptación universal de los fixtures históricos. Las pruebas no acreditan WorkOS real ni operaciones de negocio.
 
-No se ofrece una URL de demo persistente. Las referencias anteriores a la sesión de demo de Productos/Canales no se aplican a esta rama: Productos queda fuera y su PR #242 se conserva sin cambios.
+Los escenarios de Productos se describen en [su informe](localizacion-productos.md). Las pruebas usan sesiones simuladas temporales.
 
 La validación de integración usa los comandos del repositorio: npm run typecheck, npm run lint -- --max-warnings=0, npm test y npm run build. Se ejecutan una vez sobre el conjunto final y se repiten solo los checks afectados por una corrección.
 ## Selector de idioma aprobado

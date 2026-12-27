@@ -1,4 +1,5 @@
-import { useTranslate } from '@/shared/i18n/use-translate'
+import { formatCurrency } from '@/shared/i18n/formats'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Link } from 'react-router'
 
 import { toApiError } from '@/shared/api'
@@ -23,6 +24,8 @@ export function SeguroDepositos({ mes }: { mes: Mes }) {
 
 function SeguroDelMes({ mes }: { mes: Mes }) {
   const t = useTranslate()
+  const language = useLanguage()
+  const known = useTranslateKnown()
   const seguro = useSeguroDepositos(mes)
   const error = seguro.isError ? toApiError(seguro.error) : null
   if (error?.code === 'PERIODO_NO_ENCONTRADO') return <Aviso>{t("El período seleccionado aún no está registrado.")}</Aviso>
@@ -30,17 +33,17 @@ function SeguroDelMes({ mes }: { mes: Mes }) {
   return (
     <section aria-labelledby="seguro-depositos-titulo" className="mt-6 flex flex-col gap-4 border-t border-border pt-6">
       <div>
-        <h3 id="seguro-depositos-titulo" className="font-semibold text-heading">Seguro de depósitos</h3>
+        <h3 id="seguro-depositos-titulo" className="font-semibold text-heading">{t("Seguro de depósitos")}</h3>
         {seguro.data && !error && (
-          <p className="mt-1 text-sm text-muted-foreground">{t("Fecha de corte:")} {formatearFechaLarga(seguro.data.fechaCorte)}.</p>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Fecha de corte:")} {formatearFechaLarga(seguro.data.fechaCorte, language)}.</p>
         )}
       </div>
       {error ? (
         <Aviso tono="error">
-          {mensajeErrorSeguro(error)}
+          {mensajeErrorSeguro(error, known)}
           {error.bloqueos.length > 0 && (
             <ul className="list-disc pl-5">
-              {faltantesSeguro(error).map((faltante) => (
+              {faltantesSeguro(error, known).map((faltante) => (
                 <li key={faltante} className="first-letter:uppercase">{faltante}</li>
               ))}
             </ul>
@@ -64,10 +67,15 @@ const numeroClassName = 'text-right tabular-nums'
 
 function Calculo({ datos }: { datos: DatosSeguro }) {
   const t = useTranslate()
+  const language = useLanguage()
+  const saldo = (valor: number) => language === 'en' ? formatCurrency(language, valor, 'USD') : formatearSaldo(valor)
+  const tasa = (valor: number) => language === 'en'
+    ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 }).format(valor) + ' %'
+    : formatearTasaSeguro(valor)
   const plan = usePlanCuentas()
   const nombreCuenta = (id: number) => {
     const cuenta = plan.data?.find((c) => c.idCuentaContable === id)
-    return cuenta ? `${cuenta.codigoCuenta} · ${cuenta.nombreCuenta}` : `Cuenta ${id}`
+    return cuenta ? `${cuenta.codigoCuenta} · ${cuenta.nombreCuenta}` : t('Cuenta {id}', { id })
   }
   const sinRegistrar = !datos.asientoPrima && datos.primaTotal > 0
 
@@ -94,13 +102,13 @@ function Calculo({ datos }: { datos: DatosSeguro }) {
           <tbody>
             <tr>
               <th scope="row" className="font-medium">{t("Fija")}</th>
-              <td className={numeroClassName}>{formatearTasaSeguro(datos.tasaPrimaFija)}</td>
-              <td className={numeroClassName}>{formatearSaldo(datos.primaFija)}</td>
+              <td className={numeroClassName}>{tasa(datos.tasaPrimaFija)}</td>
+              <td className={numeroClassName}>{saldo(datos.primaFija)}</td>
             </tr>
             <tr>
               <th scope="row" className="font-medium">{t("Variable")}</th>
-              <td className={numeroClassName}>{formatearTasaSeguro(datos.tasaPrimaVariable)}</td>
-              <td className={numeroClassName}>{formatearSaldo(datos.primaVariable)}</td>
+              <td className={numeroClassName}>{tasa(datos.tasaPrimaVariable)}</td>
+              <td className={numeroClassName}>{saldo(datos.primaVariable)}</td>
             </tr>
           </tbody>
         </table>
@@ -123,9 +131,9 @@ function Calculo({ datos }: { datos: DatosSeguro }) {
               {datos.noCubiertosPorCuenta.map((grupo) => (
                 <tr key={`${grupo.idCuentaNoCubierto}-${grupo.idCuentaContra}`}>
                   <th scope="row" className="font-medium">{nombreCuenta(grupo.idCuentaNoCubierto)}</th>
-                  <td className={numeroClassName}>{formatearSaldo(grupo.saldoAnterior)}</td>
-                  <td className={numeroClassName}>{formatearSaldo(grupo.ajuste)}</td>
-                  <td className={numeroClassName}>{formatearSaldo(grupo.total)}</td>
+                  <td className={numeroClassName}>{saldo(grupo.saldoAnterior)}</td>
+                  <td className={numeroClassName}>{saldo(grupo.ajuste)}</td>
+                  <td className={numeroClassName}>{saldo(grupo.total)}</td>
                   <td>{grupo.asiento ? <EnlaceAsiento asiento={grupo.asiento} /> : '—'}</td>
                 </tr>
               ))}

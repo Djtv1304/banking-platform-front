@@ -15,14 +15,14 @@ const PARAMETROS: Record<string, string> = {
 }
 
 /** Qué falta para poder calcular: los parámetros por su nombre y lo demás como lo describe el backend */
-export const faltantesSeguro = (error: ApiError) => error.bloqueos.map((bloqueo) => PARAMETROS[bloqueo] ?? bloqueo)
+export const faltantesSeguro = (error: ApiError, traducir: (texto: string) => string = texto => texto) => error.bloqueos.map((bloqueo) => PARAMETROS[bloqueo] ? traducir(PARAMETROS[bloqueo]) : bloqueo)
 
-export function mensajeErrorSeguro(error: ApiError) {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (error.code === 'PARAMETRO_SIN_VALOR') return 'No se puede calcular: faltan parámetros con un valor vigente al último día contable del mes.'
-  if (error.code === 'MES_SIN_DIAS_CONTABLES') return 'El calendario no tiene días contables en ese mes.'
-  if (error.code === 'ACCESO_EXCLUSIVO_MATRIZ') return 'El seguro de depósitos solo se consulta desde la agencia Matriz.'
-  if (error.status === 403) return 'Tu rol no tiene acceso al seguro de depósitos.'
+export function mensajeErrorSeguro(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_NO_DISPONIBLE)
+  if (error.code === 'PARAMETRO_SIN_VALOR') return traducir('No se puede calcular: faltan parámetros con un valor vigente al último día contable del mes.')
+  if (error.code === 'MES_SIN_DIAS_CONTABLES') return traducir('El calendario no tiene días contables en ese mes.')
+  if (error.code === 'ACCESO_EXCLUSIVO_MATRIZ') return traducir('El seguro de depósitos solo se consulta desde la agencia Matriz.')
+  if (error.status === 403) return traducir('Tu rol no tiene acceso al seguro de depósitos.')
   // NO_CUBIERTOS_SIN_CUENTA: el backend distingue tres causas en su propio mensaje
   return error.message
 }

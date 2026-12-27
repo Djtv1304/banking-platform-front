@@ -20,7 +20,7 @@ export function ResultadoMayor({ mayor, page, ocupado, agencias, onCambiarPagina
   const t = useTranslate()
   const language = useLanguage()
   const naturaleza = mayor.naturaleza.trim().toUpperCase()
-  const naturalezaEtiqueta = naturaleza === 'DEUDORA' ? t('deudora') : naturaleza === 'ACREEDORA' ? t('acreedora') : etiquetaNaturaleza(mayor.naturaleza).toLowerCase()
+  const naturalezaEtiqueta = naturaleza === 'DEUDORA' ? t('deudora') : naturaleza === 'ACREEDORA' ? t('acreedora') : etiquetaNaturaleza(mayor.naturaleza, language)
   return (
     <div className="flex flex-col gap-5">
       <div>

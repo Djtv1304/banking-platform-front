@@ -25,14 +25,14 @@ export async function consultarCorte(id: string, signal?: AbortSignal) {
 
 export const mensajeMatrizCorte = 'Selecciona una agencia Matriz activa para acceder al corte contable.'
 
-export function errorCorte(error: unknown, escritura: boolean) {
+export function errorCorte(error: unknown, escritura: boolean, traducir: (texto: string) => string = texto => texto) {
   const e = toApiError(error)
-  if (e.code === 'ACCESO_EXCLUSIVO_MATRIZ') return mensajeMatrizCorte
-  if (e.code === 'PLAN_NO_ENCONTRADO') return 'No se encontró el manifiesto del corte.'
-  if (e.code === 'PLAN_NO_APROBABLE') return 'La clave de preparación ya se usó con otros datos. Prepara un nuevo corte.'
-  if (e.status === 403) return 'No tienes permiso para esta operación.'
+  if (e.code === 'ACCESO_EXCLUSIVO_MATRIZ') return traducir(mensajeMatrizCorte)
+  if (e.code === 'PLAN_NO_ENCONTRADO') return traducir('No se encontró el manifiesto del corte.')
+  if (e.code === 'PLAN_NO_APROBABLE') return traducir('La clave de preparación ya se usó con otros datos. Prepara un nuevo corte.')
+  if (e.status === 403) return traducir('No tienes permiso para esta operación.')
   if (e.status !== null && e.status < 500) return [e.message, ...e.bloqueos].join(' ')
   return escritura
-    ? 'No se pudo confirmar la preparación. Reintenta con los mismos controles y evidencias para recuperar la solicitud.'
-    : 'No se pudo verificar el manifiesto del corte.'
+    ? traducir('No se pudo confirmar la preparación. Reintenta con los mismos controles y evidencias para recuperar la solicitud.')
+    : traducir('No se pudo verificar el manifiesto del corte.')
 }

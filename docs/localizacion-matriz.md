@@ -1,16 +1,27 @@
-> **Alcance del PR en preparación (17/12/2026):** esta matriz conserva el inventario y las pruebas históricas del checkout de localización. Los cierres siguientes no equivalen a validar automáticamente el recorte integrado sobre develop. El estado de integración, base y pruebas actuales se registra en [localizacion-pr.md](localizacion-pr.md). Productos, Caja, Bóveda, Crédito y pantallas contables quedan fuera de este PR; sus registros históricos no declaran cobertura publicada.
+> **Estado actual local:** ver [cierre consolidado](localizacion-cierre.md): 2183 pruebas unitarias y 120 escenarios Chrome aprobados, sin omisiones. Las filas iniciales conservan el historial; PENDIENTE en ese inventario antiguo no acredita una deuda actual ni convierte cada archivo, wrapper o variante en un requisito adicional. La síntesis actual y los informes por bloques prevalecen para este cierre. Ninguna publicación de este conjunto está autorizada.
+
+> **Referencia histórica del recorte del PR #338 (17/12/2026):** esta matriz conserva el inventario y las pruebas históricas del checkout de localización. Los cierres siguientes no equivalen a validar automáticamente el recorte integrado sobre develop. El estado de integración, base y pruebas actuales se registra en [localizacion-pr.md](localizacion-pr.md). Productos, Caja, Bóveda, Crédito y pantallas contables quedan fuera de este PR; sus registros históricos no declaran cobertura publicada.
 # Matriz de localización ES/EN
 
 Inventario inicial generado de `src/app/router/router.tsx` y archivos TSX que usan `Dialog` o `AlertDialog`. **PENDIENTE** significa que no se ha acreditado cobertura funcional completa ni prueba de cambio ES→EN→ES. La presencia en esta lista no constituye verificación. Un archivo puede contener varios diálogos. Cada título, acción de apertura y escenario debe identificarse durante la revisión; faltan portales y diálogos con otros nombres.
 
 Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funcional completa; VERIFICADO = escenario documentado con evidencia; PENDIENTE = sin evidencia suficiente.
 
-## Rutas
+## Síntesis del cierre actual
+
+- Administración, seguridad, organización, parámetros y aprobaciones: informes individuales más remates y validación global del [cierre](localizacion-cierre.md).
+- Clientes: registro, consulta y ficha, incluyendo riesgo, datos de contacto, documentos, relaciones, estado, historial, situación financiera e indicador de productos; se conservan entradas y detalles externos.
+- [Productos](localizacion-productos.md), [Ventanilla](localizacion-ventanilla.md), [Caja administrativa](localizacion-caja-admin.md), [Bóveda](localizacion-boveda.md), [Cuentas](localizacion-cuentas.md), [Tarjetas](localizacion-tarjetas.md), [Crédito](localizacion-credito.md) y [Contabilidad](localizacion-contabilidad.md).
+- [Transacciones](localizacion-transacciones.md), [ATM](localizacion-atm.md), [Auditoría](localizacion-auditoria.md), [Tareas](localizacion-tareas.md) y [Reportes](localizacion-reportes.md).
+- Inicio, acceso, navegación y compartidos: revisión de fuente, [selector aprobado](selector-idioma.md) y pruebas del [conjunto](localizacion-cierre.md). Las verificaciones son representativas, no una certificación de todas las combinaciones posibles.
+
+## Inventario histórico de rutas
+
 
 | Ruta | Estado | Evidencia |
 |---|---|---|
-| `/login` | PENDIENTE | `src/app/router/router.tsx` |
-| `/` | PENDIENTE | `src/app/router/router.tsx` |
+| `/login` | Localizado; revisión de fuente y selector compartido | [Cierre local](localizacion-cierre.md) · Sin autenticar WorkOS real |
+| `/` | Localizado; revisión de fuente y componentes compartidos | [Cierre local](localizacion-cierre.md) · Ver límites de cobertura representativa |
 | `/parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/:clave` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/comisiones` | REDIRECCIÓN, sin interfaz propia | Router redirige a Productos; no es una pantalla adicional de este cierre |
@@ -366,3 +377,7 @@ Los formularios propios, expediente, garantes, condiciones, firmas, mora y pagos
 ## Contabilidad — cierre local verificado
 
 Se habilitó el idioma del módulo tras revisar los remates. Pasaron tipos/build, lint corregido de forma focal y las rondas unitarias afectadas documentadas (178 casos en la última tanda, con solo el archivo fallido repetido). Chrome aprobó cinco recorridos ES→EN→ES: plan/validación/borrador, mayor/filtros, asiento/concepto/cuenta/importes, cierre con respuesta ficticia y aviso reactivo, plantillas/nombre/filtro. Las demás variantes tienen revisión de fuente y pruebas aplicables, no se declaran ejecutadas en Chrome. Selector de encabezado e inicio intactos, ningún selector en diálogos. Datos personalizados y códigos desconocidos RAW. Ver [informe y límites](localizacion-contabilidad.md). No hubo escrituras reales ni publicación.
+
+### Remates de interfaz posteriores al recorte
+
+[Registro de cierre local](localizacion-cierre.md). El encabezado y la navegación, las pestañas de Situación financiera y Productos, y los remates compartidos quedan implementados. Pruebas focales aprobadas. La alternancia en Chrome con asesor y datos ficticios queda sujeta al resultado del conjunto integrado.

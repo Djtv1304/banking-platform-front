@@ -313,7 +313,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
-  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-relacionados', 'riesgo-titulo'].includes(id)
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
 
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}

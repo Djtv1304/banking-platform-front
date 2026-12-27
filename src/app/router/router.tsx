@@ -46,7 +46,7 @@ import { SimuladorCredito } from '@/features/credito/SimuladorCredito'
 import { PagosCredito } from '@/features/credito/PagosCredito'
 import { SeguimientoCredito } from '@/features/credito/SeguimientoCredito'
 import { ValidacionEvidenciaCredito } from '@/features/credito/ValidacionEvidenciaCredito'
-import { Aviso } from '@/shared/ui'
+import { SinPermisoAgencias } from '@/app/router/SinPermisoAgencias'
 
 export const router = createBrowserRouter([
   {
@@ -197,7 +197,7 @@ export const router = createBrowserRouter([
             }],
           },
           {
-            element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
+            element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<SinPermisoAgencias />} />,
             children: [{ path: '/organizacion/agencias', element: <AgenciasPage /> }],
           },
           {

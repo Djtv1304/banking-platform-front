@@ -32,7 +32,6 @@ import {
 } from '@/shared/ui'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LOCALES } from '@/shared/i18n/language-store'
-import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LanguageMenu } from '@/shared/ui/language-menu'
 
 const SIDEBAR_STORAGE_KEY = 'enquocoop-sidebar-collapsed'
@@ -49,20 +48,7 @@ function useSidebarCollapsed() {
 }
 
 // Layout exclusivo para usuarios autenticados (lo protege RequireAuth en el router)
-const cajaLocalizada = (pathname: string) => /^\/caja(?:\/(?:depositos|aportes|retiros|transferencias|tipos-movimiento|cajas-fisicas(?:\/[^/]+)?|jornadas|dotaciones|cierres|fin-de-dia))?\/?$/i.test(pathname)
-
-/** Las rutas de ATM y auditoría mantienen su alcance anterior. */
 export function DashboardLayout() {
-  const { pathname } = useLocation()
-  const enEspanol = /^\/(?:caja|atm|auditoria)(?:\/|$)/i.test(pathname) && !cajaLocalizada(pathname)
-  return (
-    <TranslationScope.Provider value={enEspanol ? 'es' : null}>
-      <DashboardLayoutInner />
-    </TranslationScope.Provider>
-  )
-}
-
-function DashboardLayoutInner() {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const { nombre, sitioWeb } = useInstitucion()
@@ -86,7 +72,6 @@ function DashboardLayoutInner() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
-    const translatedPage = /^\/reportes(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/sistema\/tareas\/?$/i.test(pathname) || /^\/auditoria(?:\/(?:eventos\/[^/]+|integridad|alertas))?\/?$/i.test(pathname) || /^\/atm\/?$/i.test(pathname) || /^\/transacciones\/?$/i.test(pathname) || /^\/contabilidad(?:\/|$)/i.test(pathname) || /^\/creditos(?:\/(?:configuracion|simulador|solicitudes(?:\/[^/]+)?|aprobaciones|desembolsos|cobros|seguimiento|refinanciaciones|evidencias))?\/?$/i.test(pathname) || /^\/(?:solicitar-tarjeta|tarjetas(?:\/[^/]+)?)\/?$/i.test(pathname) || /^\/cuentas(?:\/abrir|\/[^/]+(?:\/(?:cupos|movimientos))?)?\/?$/i.test(pathname) || /^\/bovedas(?:\/[^/]+|\/solicitudes\/[^/]+)?\/?$/i.test(pathname) || cajaLocalizada(pathname) || /^\/productos(?:\/(?:[^/]+|subproductos\/[^/]+\/(?:ficha|condiciones|numeracion)))?\/?$/i.test(pathname) || /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -218,11 +203,9 @@ function DashboardLayoutInner() {
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
-        <main lang={translatedPage ? undefined : 'es'} className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          <TranslationScope.Provider value={translatedPage ? null : 'es'}>
-            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tiene acceso a esta sección.</Aviso>}
-            <Outlet />
-          </TranslationScope.Provider>
+        <main className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+          {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tiene acceso a esta sección.')}</Aviso>}
+          <Outlet />
         </main>
       </div>
       <AvisoInactividad />

@@ -110,12 +110,13 @@ export function cambiosExoneracion(actual: Exoneracion, nueva: EntradaExoneracio
 export function alcanceExoneracion(
   regla: Pick<Exoneracion, 'idProducto' | 'idSubProducto' | 'tipoCliente'>,
   nombres: { producto: (id: number) => string; subproducto: (id: number) => string },
+  traducir: (texto: string) => string = (texto) => texto,
 ) {
   const partes = [
     regla.idSubProducto != null ? nombres.subproducto(regla.idSubProducto) : regla.idProducto != null ? nombres.producto(regla.idProducto) : null,
-    regla.tipoCliente === 'Juridico' ? 'Persona jurídica' : regla.tipoCliente === 'Natural' ? 'Persona natural' : null,
+    regla.tipoCliente === 'Juridico' ? traducir('Persona jurídica') : regla.tipoCliente === 'Natural' ? traducir('Persona natural') : null,
   ].filter(Boolean)
-  return partes.length ? partes.join(' · ') : 'Todos los clientes'
+  return partes.length ? partes.join(' · ') : traducir('Todos los clientes')
 }
 
 /** El backend vuelve a validar todo menos el estado contra la fecha: una regla que ya empezó solo se desactiva */
