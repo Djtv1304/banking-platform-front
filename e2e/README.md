@@ -38,6 +38,31 @@ se sustituye en el navegador de prueba, después de verificar el endpoint real.
 Los trazados de fallo y la captura de la ficha se guardan en `test-results/`,
 excluido de Git. No contienen datos reales.
 
+## E11-03 · Flujos críticos
+
+Recorren el ambiente de desarrollo con su backend real, un archivo por flujo en
+`e2e/criticos/`. No forman parte de `npm run test:e2e` ni del CI.
+
+```bash
+npm run test:criticos                                  # la develop
+E2E_URL=https://<rama>-banking-platform-front.diegosebastia94.workers.dev npm run test:criticos
+```
+
+Se abre una ventana de Chrome y la persona ingresa con su usuario y su segundo
+factor (hasta 5 minutos). Los flujos corren después solos. La sesión se guarda en
+una carpeta temporal del equipo y se borra al terminar. Producción y cualquier otro
+destino se rechazan antes de abrir la ventana.
+
+El informe queda en `playwright-report/criticos/` y `playwright-report/criticos.json`,
+excluidos de Git. Un flujo que falla lleva la captura y `errores-del-api.json`, con
+la ruta, el estado y el `X-Request-Id` para buscarlo en los registros del backend.
+Las capturas pueden mostrar datos del ambiente: se revisan antes de compartirlas.
+
+| Flujo | Rol mínimo | Deja en el ambiente |
+|---|---|---|
+| Ingresar | Cualquiera | Nada |
+| Registrar un cliente | Quien registra clientes | Un cliente «PRUEBA Flujo Crítico» por corrida |
+
 ## Límites y comprobaciones manuales
 
 - El login, renovación y cookies reales de WorkOS requieren una sesión de
