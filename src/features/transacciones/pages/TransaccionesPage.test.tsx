@@ -9,6 +9,8 @@ const estado = vi.hoisted(() => ({
   roles: ['SUPERVISOR'] as string[],
   lista: {} as Record<string, unknown>,
   params: [] as Record<string, string>[],
+  /** Lo que pide el detalle; null = diálogo cerrado */
+  detalle: null as number | null,
 }))
 
 // El barril de UI trae el selector de tema, que lee `window` al cargarse
@@ -41,7 +43,10 @@ vi.mock('@/features/transacciones/hooks/useTransacciones', () => ({
     estado.params.push(params)
     return estado.lista
   },
-  useTransaccion: () => ({ isPending: true }),
+  useTransaccion: (id: number | null) => {
+    estado.detalle = id
+    return { isPending: true }
+  },
 }))
 
 const PAGINA = {
@@ -54,9 +59,9 @@ const PAGINA = {
   total: 2,
 }
 
-const pintar = () =>
+const pintar = (ruta = '/transacciones') =>
   renderToStaticMarkup(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[ruta]}>
       <TransaccionesPage />
     </MemoryRouter>,
   )
@@ -66,6 +71,7 @@ beforeEach(() => {
   estado.roles = ['SUPERVISOR']
   estado.lista = { data: PAGINA, isPending: false, isFetching: false, error: null }
   estado.params = []
+  estado.detalle = null
 })
 
 describe('TransaccionesPage', () => {
@@ -114,6 +120,16 @@ describe('TransaccionesPage', () => {
     expect(html).toContain('id="trx-agencia"')
     expect(html).toMatch(/<option value=""[^>]*>Todas<\/option>/)
     expect(html).not.toContain('<p class="mt-2 text-base text-muted-foreground">Agencia')
+  })
+
+  it('abre la transacción que trae el enlace del asiento', () => {
+    pintar('/transacciones?transaccion=77')
+    expect(estado.detalle).toBe(77)
+  })
+
+  it.each(['', '0', '-3', '1.5', 'abc'])('ignora un número de transacción que no vale: «%s»', (valor) => {
+    pintar(`/transacciones?transaccion=${valor}`)
+    expect(estado.detalle).toBeNull()
   })
 
   it('avisa cuando no hay resultados', () => {

@@ -1,9 +1,12 @@
 import { useMemo, type ReactNode } from 'react'
 import { TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
 
 import { toApiError } from '@/shared/api'
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui'
+import { hasAnyRole, useAuthStore } from '@/features/auth'
+import { TRANSACCIONES_ROLES } from '@/features/transacciones'
 import { useAsiento } from '@/features/contabilidad/hooks/useAsientos'
 import { AccionesAsiento } from '@/features/contabilidad/components/AccionesAsiento'
 import { EstadoAsientoBadge } from '@/features/contabilidad/components/EstadoAsientoBadge'
@@ -87,6 +90,18 @@ function Responsable({ label, nombre, id, fechaHora }: {
       <span className="block">{usuario}</span>
       {fechaHora && <span className="text-xs text-muted-foreground tabular-nums">{formatearFechaHoraAsiento(fechaHora)}</span>}
     </Dato>
+  )
+}
+
+/** E7-08 · La transacción que originó la línea; el enlace solo si el usuario puede consultarla */
+function TransaccionDeLinea({ idTransaccion }: { idTransaccion: number }) {
+  const roles = useAuthStore((estado) => estado.user?.roles)
+  const texto = `Transacción n.º ${idTransaccion}`
+  if (!hasAnyRole(roles ?? [], TRANSACCIONES_ROLES)) return <span className="text-xs text-muted-foreground">{texto}</span>
+  return (
+    <Link to={`/transacciones?transaccion=${idTransaccion}`} className="text-xs font-medium text-link underline-offset-4 hover:underline">
+      {texto}
+    </Link>
   )
 }
 
@@ -219,7 +234,7 @@ function Detalle({ idAsiento, agencias, onAbrir }: Pick<DetalleAsientoDialogProp
                       </span>
                     )}
                     {linea.idTransaccion !== null && (
-                      <span className="text-xs text-muted-foreground">Transacción n.º {linea.idTransaccion}</span>
+                      <TransaccionDeLinea idTransaccion={linea.idTransaccion} />
                     )}
                   </th>
                   <td className="px-3 py-3 text-right text-heading tabular-nums">
