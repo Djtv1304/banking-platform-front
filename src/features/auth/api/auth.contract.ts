@@ -117,9 +117,9 @@ export const contextoAgenciasSchema = z.object({ idAgencia: z.string().nullable(
 
 export const CLAVE_ATAJO_RE = /^[a-z0-9_-]{1,40}$/
 export const MAX_ATAJOS = 12
-export const atajosResponseSchema = z.object({ claves: z.array(z.string()) })
+export const atajosResponseSchema = z.object({ atajos: z.array(z.string()) })
 export const atajosEntradaSchema = z.object({
-  claves: z.array(z.string().regex(CLAVE_ATAJO_RE)).max(MAX_ATAJOS).refine(
+  atajos: z.array(z.string().regex(CLAVE_ATAJO_RE)).max(MAX_ATAJOS).refine(
     (items) => new Set(items).size === items.length,
     'No se permiten atajos duplicados.',
   ),
