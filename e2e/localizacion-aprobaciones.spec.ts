@@ -167,3 +167,54 @@ test('historial conserva filtros aplicados y borrador, página e indicadores sin
   expect(new URL(consulta.url).search).toBe('')
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
+
+const FALLIDA = 'SOLICITUD_DESACTUALIZADA'
+async function aprobadaSinAplicar(page: Page, { codigoError = FALLIDA as string | null, solicitante = 'qa-solicitante', roles = ['ADMIN'], rechazo = '' } = {}) {
+  await aprobaciones(page)
+  const cierres: unknown[] = []
+  let estado = 'Aprobada'
+  const actor = { sujeto: solicitante, nombre: 'Persona QA', idInterno: 7 }
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: { idUsuario: 'qa-aprobaciones', nombre: 'Personal QA', email: 'qa@example.invalid', roles, permisos: [], idOrganizacion: null, idAgencia: '001' } }))
+  await page.route('**/api/v1/aprobaciones/77', route => route.fulfill({ json: { idSolicitud: 77, codigoTransaccion: 'QA-OPERACION', tipoObjetivo: 'Objeto QA', idObjetivo: 'COD-QA', idAgencia: '002', estado, fechaSolicitud: '2026-12-16T10:00:00-05:00', solicitante: actor, resolutor: actor, fechaResolucion: '2026-12-16T11:00:00-05:00', comentario: null, codigoError, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false, antes: { nota: 'A' }, despues: { nota: 'B' }, eventos: [] } }))
+  await page.route('**/api/v1/aprobaciones/77/cerrar-fallida', route => {
+    cierres.push(route.request().postDataJSON())
+    if (rechazo) return route.fulfill({ status: rechazo === 'SIN_PERMISO' ? 403 : 409, json: { code: rechazo, detail: 'Detalle del servidor' } })
+    estado = 'Fallida'
+    return route.fulfill({ json: { idSolicitud: 77, estado } })
+  })
+  await page.goto('/aprobaciones/77')
+  const main = page.getByRole('main')
+  await expect(main.getByRole('heading', { name: 'Solicitud #77', exact: true })).toBeVisible()
+  return { main, cierres, cerrar: main.getByRole('button', { name: 'Cerrar sin aplicar', exact: true }) }
+}
+
+test('cierra con motivo una aprobada que no se pudo aplicar', async ({ page }) => {
+  const { main, cierres, cerrar } = await aprobadaSinAplicar(page)
+  await cerrar.click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByRole('button', { name: 'Cerrar sin aplicar', exact: true }).click()
+  await expect(dialogo.getByRole('alert')).toHaveText('Escribe un comentario.')
+  expect(cierres).toEqual([])
+  await dialogo.locator('#comentario-aprobacion').fill(motivo)
+  await dialogo.getByRole('button', { name: 'Cerrar sin aplicar', exact: true }).click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(main.locator('header').getByText('Fallida', { exact: true })).toBeVisible()
+  await expect(cerrar).toHaveCount(0)
+  expect(cierres).toEqual([{ comentario: motivo }])
+})
+
+for (const [rechazo, texto] of [['APROBACION_APLICADA', 'El cambio ya se aplicó.'], ['SIN_PERMISO', 'Debe cerrarla otra persona']] as const) test(`si el servidor no la cierra (${rechazo}) explica la causa`, async ({ page }) => {
+  const { main, cerrar } = await aprobadaSinAplicar(page, { rechazo })
+  await cerrar.click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.locator('#comentario-aprobacion').fill(motivo)
+  await dialogo.getByRole('button', { name: 'Cerrar sin aplicar', exact: true }).click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(main.getByText(texto)).toBeVisible()
+  await expect(main.locator('header').getByText('Aprobada', { exact: true })).toBeVisible()
+})
+
+for (const [caso, opciones] of [['sin intentos fallidos', { codigoError: null }], ['para quien la solicitó', { solicitante: 'qa-aprobaciones' }], ['para auditoría', { roles: ['AUDITOR'] }]] as const) test(`no ofrece cerrar la aprobada ${caso}`, async ({ page }) => {
+  const { cerrar } = await aprobadaSinAplicar(page, { ...opciones, roles: 'roles' in opciones ? [...opciones.roles] : undefined })
+  await expect(cerrar).toHaveCount(0)
+})

@@ -14,6 +14,10 @@ describe('contrato de doble autorizacion', () => {
   it.each(['', ' ', '\n\t'])('rechazo exige un comentario con contenido: %j', (comentario) => {
     expect(comentarioSchema('rechazar').safeParse({ comentario }).success).toBe(false)
   })
+  it.each(['', '  '])('cerrar una aprobada que no se aplicó exige el motivo: %j', (comentario) => {
+    expect(comentarioSchema('cerrar-fallida').safeParse({ comentario }).success).toBe(false)
+    expect(comentarioSchema('cerrar-fallida').safeParse({ comentario: 'El objetivo cambió' }).success).toBe(true)
+  })
   it('aprobar y cancelar permiten comentario vacio; todos limitan su longitud', () => {
     expect(comentarioSchema('aprobar').safeParse({ comentario: '' }).success).toBe(true)
     expect(comentarioSchema('cancelar').safeParse({ comentario: '' }).success).toBe(true)
