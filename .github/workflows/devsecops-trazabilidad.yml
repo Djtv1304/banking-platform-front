@@ -1,0 +1,33 @@
+# Requisitos ASVS del frontend con prueba. El resto (lint, semgrep, gitleaks, npm audit, SBOM) ya está en ci-calidad-y-seguridad.yml.
+name: DevSecOps · trazabilidad
+
+on:
+  pull_request:
+    branches: [master, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  trazabilidad:
+    name: Requisitos con prueba (el número solo sube)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: El piso no baja
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          set -euo pipefail
+          antes=$(git show "origin/$BASE_REF:.github/devsecops_req_floor" 2>/dev/null || echo 0)
+          ahora=$(cat .github/devsecops_req_floor)
+          echo "piso: $antes -> $ahora"
+          [ "$ahora" -ge "$antes" ]
+      - run: python .github/devsecops_req_tests.py
