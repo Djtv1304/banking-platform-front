@@ -49,10 +49,10 @@ export async function refresh() {
 
 export async function obtenerAtajos(signal?: AbortSignal): Promise<string[]> {
   const { data } = await apiClient.get<unknown>(AUTH_ENDPOINTS.atajos, { signal })
-  return atajosResponseSchema.parse(data).claves
+  return atajosResponseSchema.parse(data).atajos
 }
 
-export async function guardarAtajos(claves: string[]): Promise<void> {
-  const body = atajosEntradaSchema.parse({ claves })
+export async function guardarAtajos(atajos: string[]): Promise<void> {
+  const body = atajosEntradaSchema.parse({ atajos })
   await apiClient.put(AUTH_ENDPOINTS.atajos, body)
 }

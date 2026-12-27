@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
@@ -38,6 +39,12 @@ const estado = vi.hoisted(() => ({
   /** Respuesta de `useAsiento` por id cuando no es el asiento abierto (p. ej. el original de un reverso) */
   porId: {} as Record<number, Record<string, unknown>>,
   plan: {} as Record<string, unknown>,
+  roles: ['CONTADOR'] as string[],
+}))
+
+vi.mock('@/features/auth', () => ({
+  hasAnyRole: (roles: string[], permitidos: readonly string[]) => roles.some((rol) => permitidos.includes(rol)),
+  useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
 }))
 
 vi.mock('@/features/contabilidad/hooks/useAsientos', () => ({
@@ -71,10 +78,13 @@ const cuenta = (id: number, codigo: string, nombre: string, esImputable = true):
 
 const html = (idAsiento: number | null = 3) =>
   renderToStaticMarkup(
-    <DetalleAsientoDialog idAsiento={idAsiento} agencias={new Map([['001', '001 · Matriz']])} onCerrar={vi.fn()} onAbrir={vi.fn()} />,
+    <MemoryRouter>
+      <DetalleAsientoDialog idAsiento={idAsiento} agencias={new Map([['001', '001 · Matriz']])} onCerrar={vi.fn()} onAbrir={vi.fn()} />
+    </MemoryRouter>,
   )
 
 beforeEach(() => {
+  estado.roles = ['CONTADOR']
   estado.asiento = { isPending: false, isError: false, data: ASIENTO }
   estado.porId = {}
   estado.plan = { data: [cuenta(10, '110105', 'Caja general'), cuenta(20, '210135', 'Depósitos a la vista')] }
@@ -96,6 +106,17 @@ describe('DetalleAsientoDialog', () => {
     expect(salida).toContain('scope="col"')
     expect(salida).toContain('Totales')
     expect(salida).not.toContain('no cuadra')
+  })
+
+  it('enlaza la línea con la transacción que la originó', () => {
+    expect(html()).toMatch(/href="\/transacciones\?transaccion=77"[^>]*>Transacción n\.º 77<\/a>/)
+  })
+
+  it('sin permiso para consultar transacciones deja el número sin enlace', () => {
+    estado.roles = ['ASESOR']
+    const salida = html()
+    expect(salida).toContain('Transacción n.º 77')
+    expect(salida).not.toContain('href="/transacciones')
   })
 
   it('un asiento manual aprobado muestra quién lo registró y aprobó, su documento y la glosa (#456)', () => {
