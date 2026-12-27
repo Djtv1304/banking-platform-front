@@ -1,3 +1,5 @@
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Search } from 'lucide-react'
@@ -22,14 +24,16 @@ interface FiltrosMovimientosProps {
 
 /** Tipo de movimiento y rango de fechas de BOV-03; todos opcionales */
 export function FiltrosMovimientos({ consultando, aplicados, onConsultar }: FiltrosMovimientosProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const {
     register,
     handleSubmit,
     reset,
     formState: { errors },
   } = useForm<Filtros>({ resolver: zodResolver(filtrosMovimientosSchema), defaultValues: FILTROS_MOVIMIENTOS_VACIOS })
-  const errorDesde = errors.desde?.message
-  const errorHasta = errors.hasta?.message
+  const errorDesde = errorCampoBoveda(errors.desde, language)
+  const errorHasta = errorCampoBoveda(errors.hasta, language)
 
   const limpiar = () => {
     reset(FILTROS_MOVIMIENTOS_VACIOS)
@@ -40,21 +44,21 @@ export function FiltrosMovimientos({ consultando, aplicados, onConsultar }: Filt
     <form
       onSubmit={handleSubmit(onConsultar)}
       noValidate
-      aria-label="Filtros de movimientos"
+      aria-label={t("Filtros de movimientos")}
       className="grid items-start gap-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
     >
-      <Campo id="mov-tipo" label="Tipo de movimiento">
+      <Campo id="mov-tipo" label={t("Tipo de movimiento")}>
         <select id="mov-tipo" className={selectClassName} {...register('tipoMovimiento')}>
-          <option value="">Todos</option>
+          <option value="">{t("Todos")}</option>
           {TIPOS_MOVIMIENTO.map((tipo) => (
             <option key={tipo} value={tipo}>
-              {etiquetaMovimiento(tipo)}
+              {etiquetaMovimiento(tipo, language)}
             </option>
           ))}
         </select>
       </Campo>
 
-      <Campo id="mov-desde" label="Desde" error={errorDesde}>
+      <Campo id="mov-desde" label={t("Desde")} error={errorDesde}>
         <Input
           id="mov-desde"
           type="date"
@@ -65,7 +69,7 @@ export function FiltrosMovimientos({ consultando, aplicados, onConsultar }: Filt
         />
       </Campo>
 
-      <Campo id="mov-hasta" label="Hasta" error={errorHasta}>
+      <Campo id="mov-hasta" label={t("Hasta")} error={errorHasta}>
         <Input
           id="mov-hasta"
           type="date"
@@ -80,12 +84,10 @@ export function FiltrosMovimientos({ consultando, aplicados, onConsultar }: Filt
       <div className="flex gap-3 sm:col-span-2 sm:justify-end xl:col-span-1 xl:mt-[32px]">
         {aplicados && (
           <Button type="button" variant="outline" disabled={consultando} onClick={limpiar} className="h-[52px] rounded-xl px-5 text-base">
-            Limpiar
-          </Button>
+            {t("Limpiar")}</Button>
         )}
         <Button type="submit" disabled={consultando} className="h-[52px] rounded-xl px-6 text-base font-semibold">
-          {consultando ? <LoaderCircle className="animate-spin" /> : <Search />}
-          Consultar
+          {consultando ? <LoaderCircle className="animate-spin" /> : <Search />}{t("Consultar")}
         </Button>
       </div>
     </form>

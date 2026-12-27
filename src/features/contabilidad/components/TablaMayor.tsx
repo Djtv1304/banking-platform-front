@@ -1,6 +1,6 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { MovimientoMayor } from '@/features/contabilidad/api/libros.contract'
-import { formatearFechaAsiento } from '@/features/contabilidad/lib/asientos'
-import { formatearSaldo } from '@/features/contabilidad/lib/cuenta-contable'
+import { creditoContable, fechaLibro, importeLibro } from '@/features/contabilidad/lib/localizacion-libros'
 import { esDebito } from '@/features/contabilidad/lib/libros'
 
 interface TablaMayorProps {
@@ -13,30 +13,32 @@ interface TablaMayorProps {
 
 /** E4-02 · Líneas del mayor en orden de fecha con el saldo después de cada una */
 export function TablaMayor({ movimientos, mostrarCuenta, agencias, onVerAsiento }: TablaMayorProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <div className="overflow-x-auto">
-      <table aria-label="Movimientos del libro mayor" className="w-full min-w-[960px] text-left text-sm">
+      <table aria-label={t('Movimientos del libro mayor')} className="w-full min-w-[960px] text-left text-sm">
         <thead className="border-b border-border text-muted-foreground">
           <tr>
-            <th scope="col" className="px-3 py-3 font-medium">Fecha</th>
-            <th scope="col" className="px-3 py-3 font-medium">Asiento</th>
-            <th scope="col" className="px-3 py-3 font-medium">Concepto</th>
-            {mostrarCuenta && <th scope="col" className="px-3 py-3 font-medium">Cuenta</th>}
-            <th scope="col" className="px-3 py-3 font-medium">Agencia</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Débito</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Crédito</th>
-            <th scope="col" className="px-3 py-3 text-right font-medium">Saldo</th>
+            <th scope="col" className="px-3 py-3 font-medium">{t('Fecha')}</th>
+            <th scope="col" className="px-3 py-3 font-medium">{t('Asiento')}</th>
+            <th scope="col" className="px-3 py-3 font-medium">{t('Concepto')}</th>
+            {mostrarCuenta && <th scope="col" className="px-3 py-3 font-medium">{t('Cuenta')}</th>}
+            <th scope="col" className="px-3 py-3 font-medium">{t('Agencia')}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{t('Débito')}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{creditoContable(language)}</th>
+            <th scope="col" className="px-3 py-3 text-right font-medium">{t('Saldo')}</th>
           </tr>
         </thead>
         <tbody>
           {movimientos.map((m, posicion) => (
             <tr key={`${m.idAsientoContable}-${posicion}`} className="border-b border-border">
-              <td className="px-3 py-3 whitespace-nowrap text-heading">{formatearFechaAsiento(m.fechaAsiento)}</td>
+              <td className="px-3 py-3 whitespace-nowrap text-heading">{fechaLibro(language, m.fechaAsiento)}</td>
               <th scope="row" className="px-3 py-3 text-left font-medium whitespace-nowrap">
                 <button
                   type="button"
                   onClick={() => onVerAsiento(m.idAsientoContable)}
-                  aria-label={`Ver el asiento ${m.numeroAsiento}`}
+                  aria-label={t('Ver el asiento {numero}', { numero: m.numeroAsiento })}
                   className="rounded-md text-link underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   {m.numeroAsiento}
@@ -47,9 +49,9 @@ export function TablaMayor({ movimientos, mostrarCuenta, agencias, onVerAsiento 
               </td>
               {mostrarCuenta && <td className="px-3 py-3 whitespace-nowrap text-heading tabular-nums">{m.codigoCuenta}</td>}
               <td className="px-3 py-3 whitespace-nowrap text-heading">{m.idAgencia ? agencias.get(m.idAgencia) ?? m.idAgencia : '—'}</td>
-              <td className="px-3 py-3 text-right text-heading tabular-nums">{esDebito(m.tipoMovimiento) ? formatearSaldo(m.monto) : ''}</td>
-              <td className="px-3 py-3 text-right text-heading tabular-nums">{esDebito(m.tipoMovimiento) ? '' : formatearSaldo(m.monto)}</td>
-              <td className="px-3 py-3 text-right font-medium text-heading tabular-nums">{formatearSaldo(m.saldoAcumulado)}</td>
+              <td className="px-3 py-3 text-right text-heading tabular-nums">{esDebito(m.tipoMovimiento) ? importeLibro(language, m.monto) : ''}</td>
+              <td className="px-3 py-3 text-right text-heading tabular-nums">{esDebito(m.tipoMovimiento) ? '' : importeLibro(language, m.monto)}</td>
+              <td className="px-3 py-3 text-right font-medium text-heading tabular-nums">{importeLibro(language, m.saldoAcumulado)}</td>
             </tr>
           ))}
         </tbody>

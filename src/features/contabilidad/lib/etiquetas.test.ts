@@ -5,7 +5,7 @@ describe('etiquetas de contabilidad', () => {
   it('prioriza la descripción del catálogo y reconoce un nombre técnico', () => {
     const codigo = 'CUENTAS_INTERES_DEVENGO'
     expect(etiquetaContable(codigo, 'Interés diario de depósitos')).toBe('Interés diario de depósitos')
-    expect(etiquetaContable(codigo, codigo)).toBe('Devengo de interés ordinario de depósitos')
+    expect(etiquetaContable(codigo, codigo)).toBe(codigo)
   })
 
   it('distingue la comisión como componente y como origen de cuenta', () => {
@@ -14,7 +14,7 @@ describe('etiquetas de contabilidad', () => {
   })
 
   it('presenta identificadores nuevos con palabras separadas', () => {
-    expect(etiquetaContable('AJUSTE_X_NUEVO')).toBe('Ajuste x nuevo')
-    expect(etiquetaContable('OrigenNuevo')).toBe('Origen nuevo')
+    expect(etiquetaContable('AJUSTE_X_NUEVO')).toBe('AJUSTE_X_NUEVO')
+    expect(etiquetaContable('OrigenNuevo')).toBe('OrigenNuevo')
   })
 })

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
+import { isMessage, translate } from '@/shared/i18n/catalog'
 import { campoErrorApertura, mensajeErrorApertura } from '@/features/cuenta/lib/apertura'
 import {
   aCuentaCreate,
@@ -46,5 +47,19 @@ describe('mensajeErrorApertura', () => {
     expect(campoErrorApertura(error(422, 'MONTO_APERTURA_INSUFICIENTE'))).toBeNull()
     expect(campoErrorApertura(error(409, 'AGENCIA_INACTIVA'))).toBeNull()
     expect(campoErrorApertura(error(409, 'CLIENTE_NO_ACTIVO'))).toBeNull()
+  })
+})
+
+describe('mensajes de apertura en inglés', () => {
+  const localize = (source: string) => isMessage(source) ? translate('en', source) : source
+
+  it('localiza errores conocidos por código', () => {
+    expect(mensajeErrorApertura(new ApiError('Servidor', 403, 'PERMISO'), localize))
+      .toBe('You do not have permission to open accounts.')
+  })
+
+  it('preserva un mensaje externo incluso cuando coincide con una clave del catálogo', () => {
+    const raw = 'No tienes permiso para abrir cuentas.'
+    expect(mensajeErrorApertura(new ApiError(raw, 500, 'ERROR_DESCONOCIDO'), localize)).toBe(raw)
   })
 })

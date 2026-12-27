@@ -1,4 +1,7 @@
-﻿import { useRef, useState } from 'react'
+import type { Message, MessageValues } from '@/shared/i18n/catalog'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
@@ -20,16 +23,19 @@ type Decision = {
   aprobaciones: number
   aprobacionesRequeridas: number
 }
+type Mensaje = { key: Message; values?: MessageValues }
 type Accion = 'APROBAR' | 'RECHAZAR' | 'APLICAR'
 const clave = ['creditos', 'revision-condiciones'] as const
-const usd = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 const estado = (revision: Revision) => revision.estado === 'PENDIENTE_APLICACION'
   ? 'Aprobada, pendiente de aplicación' : 'Pendiente de decisión'
 
 export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
+  const locale = LOCALES[useLanguage()]
+  const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
+  const t = useTranslate()
   const cache = useQueryClient()
   const [seleccion, seleccionar] = useState<number>()
-  const [mensaje, informar] = useState('')
+  const [mensaje, informar] = useState<Mensaje | null>(null)
   const enCurso = useRef(false)
   const bandeja = useQuery({
     queryKey: [...clave, agencia],
@@ -37,18 +43,18 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
     retry: false,
   })
   const accion = useMutation({
-    mutationFn: async ({ revision, decision, observacion }: { revision: Revision; decision: Accion; observacion: string }) => {
+    mutationFn: async ({ revision, decision, observacion }: { revision: Revision; decision: Accion; observacion: string }): Promise<Mensaje> => {
       const base = `/api/v1/creditos/${revision.idCredito}/refinanciaciones/${revision.idRevision}`
       if (decision === 'APLICAR') {
         const { data } = await apiClient.post<{ versionPlan: number; idAsiento: number }>(`${base}/aplicacion`)
-        return `Plan versión ${data.versionPlan} aplicado. Asiento ${data.idAsiento}. El PDF queda disponible en el expediente del crédito.`
+        return { key: "Plan versión {version} aplicado. Asiento {asiento}. El PDF queda disponible en el expediente del crédito." as const, values: { version: data.versionPlan, asiento: data.idAsiento } }
       }
       const { data } = await apiClient.post<Decision>(`${base}/decision`, { decision, observacion })
-      if (data.estado === 'RECHAZADA') return 'La revisión fue rechazada. Tu decisión quedó registrada.'
+      if (data.estado === 'RECHAZADA') return { key: 'La revisión fue rechazada. Tu decisión quedó registrada.' as const }
       if (data.estado === 'PENDIENTE_APLICACION') {
-        return 'Tu decisión quedó registrada. La revisión está aprobada y pendiente de aplicación.'
+        return { key: 'Tu decisión quedó registrada. La revisión está aprobada y pendiente de aplicación.' as const }
       }
-      return `Tu decisión quedó registrada. Aprobaciones reunidas: ${data.aprobaciones} de ${data.aprobacionesRequeridas}.`
+      return { key: "Tu decisión quedó registrada. Aprobaciones reunidas: {votos} de {requeridas}." as const, values: { votos: data.aprobaciones, requeridas: data.aprobacionesRequeridas } }
     },
     onSuccess: async resultado => {
       informar(resultado)
@@ -60,22 +66,22 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
   const revision = bandeja.data?.find(fila => fila.idRevision === seleccion)
   const errorAccion = accion.isError ? toApiError(accion.error) : null
   return <section className="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby="revision-condiciones">
-    <h2 className="text-xl font-semibold" id="revision-condiciones">Refinanciamientos y reestructuraciones</h2>
-    {bandeja.isPending && <p role="status">Cargando revisiones…</p>}
+    <h2 className="text-xl font-semibold" id="revision-condiciones">{t("Refinanciamientos y reestructuraciones")}</h2>
+    {bandeja.isPending && <p role="status">{t("Cargando revisiones…")}</p>}
     {bandeja.isError && <div className="grid gap-2">
       <p role="alert">{toApiError(bandeja.error).message}</p>
-      <Button className="w-fit" variant="outline" disabled={bandeja.isFetching} onClick={() => { void bandeja.refetch() }}>Recargar revisiones</Button>
+      <Button className="w-fit" variant="outline" disabled={bandeja.isFetching} onClick={() => { void bandeja.refetch() }}>{t("Recargar revisiones")}</Button>
     </div>}
-    {bandeja.data?.length === 0 && <p>No tienes revisiones pendientes en esta agencia.</p>}
-    {mensaje && <p role="status">{mensaje}</p>}
+    {bandeja.data?.length === 0 && <p>{t("No tienes revisiones pendientes en esta agencia.")}</p>}
+    {mensaje && <p role="status">{t(mensaje.key, mensaje.values)}</p>}
     <ul className="grid gap-2">{bandeja.data?.map(fila => <li key={fila.idRevision}>
       <Button variant="outline" className="h-auto w-full justify-start whitespace-normal text-left"
         aria-pressed={fila.idRevision === seleccion} disabled={accion.isPending} onClick={() => {
-          accion.reset(); informar(''); seleccionar(fila.idRevision)
+          accion.reset(); informar(null); seleccionar(fila.idRevision)
         }}>
         <span className="grid gap-1">
-          <span>{fila.numeroCredito} · solicitud {fila.idRevision} · {fila.plazoMeses} meses</span>
-          <span className="text-xs text-muted-foreground">{estado(fila)}</span>
+          <span>{fila.numeroCredito} {t("· solicitud")} {fila.idRevision} · {fila.plazoMeses} {t("meses")}</span>
+          <span className="text-xs text-muted-foreground">{t(estado(fila))}</span>
         </span>
       </Button>
     </li>)}</ul>
@@ -89,34 +95,34 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
       enCurso.current = true
       accion.mutate({ revision, decision: valor, observacion })
     }}>
-      <p className="font-medium">{revision.tipo === 'Refinanciacion' ? 'Refinanciamiento' : 'Reestructuración'} · {estado(revision)}</p>
+      <p className="font-medium">{revision.tipo === 'Refinanciacion' ? t("Refinanciamiento") : t("Reestructuración")} · {t(estado(revision))}</p>
       <dl className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
-        <div><dt>Capital pendiente</dt><dd>{usd.format(Number(revision.capital))}</dd></div>
-        <div><dt>Primera cuota propuesta</dt><dd>{usd.format(Number(revision.cuotaPropuesta))}</dd></div>
-        {Number(revision.interesCapitalizado) > 0 && <div><dt>Interés incorporado al capital</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
-        <div><dt>Motivo de la solicitud</dt><dd className="break-words">{revision.motivo}</dd></div>
+        <div><dt>{t("Capital pendiente")}</dt><dd>{usd.format(Number(revision.capital))}</dd></div>
+        <div><dt>{t("Primera cuota propuesta")}</dt><dd>{usd.format(Number(revision.cuotaPropuesta))}</dd></div>
+        {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
+        <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
       </dl>
       <fieldset className="grid gap-3" disabled={accion.isPending}>
-        {revision.estado === 'PENDIENTE' && <label>Observación<Input name="observacion" required maxLength={300} /></label>}
+        {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
         {revision.estado === 'PENDIENTE_APLICACION' && <>
-          <p className="text-sm text-muted-foreground">La aplicación actualiza el crédito y genera el PDF y el asiento contable.</p>
-          <label className="flex items-center gap-2"><input type="checkbox" required /> Confirmo la aplicación del nuevo plan.</label>
+          <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
+          <label className="flex items-center gap-2"><input type="checkbox" required /> {t("Confirmo la aplicación del nuevo plan.")}</label>
         </>}
         <div className="flex flex-wrap gap-2">
           {revision.estado === 'PENDIENTE_APLICACION'
-            ? <Button type="submit" value="APLICAR">Aplicar plan</Button>
+            ? <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
             : <>
-              <Button type="submit" value="APROBAR">Aprobar revisión</Button>
-              <Button type="submit" value="RECHAZAR" variant="outline">Rechazar revisión</Button>
+              <Button type="submit" value="APROBAR">{t("Aprobar revisión")}</Button>
+              <Button type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>
             </>}
         </div>
       </fieldset>
-      {accion.isPending && <p role="status">Registrando la operación…</p>}
+      {accion.isPending && <p role="status">{t("Registrando la operación…")}</p>}
       {errorAccion && <div className="grid gap-2">
         <p role="alert">{errorAccion.message}</p>
         <Button className="w-fit" type="button" variant="outline" disabled={bandeja.isFetching} onClick={() => {
           accion.reset(); seleccionar(undefined); void bandeja.refetch()
-        }}>Consultar estado actual</Button>
+        }}>{t("Consultar estado actual")}</Button>
       </div>}
     </form>}
   </section>

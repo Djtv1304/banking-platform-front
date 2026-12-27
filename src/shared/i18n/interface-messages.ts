@@ -133,6 +133,7 @@ export const interfaceMessages = {
   "Cargando información…": "Loading information…",
   "No hay nada para mostrar": "Nothing to show",
   "Cuando haya información, aparecerá aquí.": "Information will appear here when available.",
+  "No tienes acceso a esta sección.": "You do not have access to this section.",
   "No tienes acceso a esta sección": "You don't have access to this section",
   "Tu perfil no incluye este permiso. Si lo necesitas, pídelo a quien administra los accesos.": "Your profile doesn't include this permission. Ask your access administrator if you need it.",
   "Día": "Day",

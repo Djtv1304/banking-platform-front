@@ -1,4 +1,7 @@
 import { useState } from 'react'
+
+import { translateBaseProductGroupValue } from '@/shared/i18n/base-values'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { BadgePercent, CreditCard, Landmark, Layers, Network, ReceiptText, ShieldCheck, TableProperties } from 'lucide-react'
 
 import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/shared/ui'
@@ -78,37 +81,41 @@ function configuracion(catalogo: CatalogoDelGrupo, grupo: GrupoProducto): Config
  * Lo que se crea aquí queda asociado al producto: solo aparece en sus modelos comerciales.
  */
 export function CatalogosGrupo({ grupo }: { grupo: GrupoProducto }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const nombre = translateBaseProductGroupValue(language, grupo.codigo, 'nombre', grupo.nombre)
+  const tKnown = useTranslateKnown()
   const [abierto, setAbierto] = useState<CatalogoDelGrupo | null>(null)
   const catalogos = CATALOGOS_POR_NATURALEZA[grupo.naturaleza]
   return (
     <>
-      <div className="flex flex-wrap gap-2" role="group" aria-label={`Catálogos de ${grupo.nombre}`}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('Catálogos de {nombre}', { nombre })}>
         {catalogos.map((c) => {
           const Icono = ICONO[c]
           return (
             <Button key={c} variant="outline" size="sm" onClick={() => setAbierto(c)}>
               <Icono />
-              {ETIQUETA_CATALOGO[c]}
+              {tKnown(ETIQUETA_CATALOGO[c])}
             </Button>
           )
         })}
       </div>
-      <Dialog open={abierto !== null} onOpenChange={(a) => !a && setAbierto(null)}>
-        <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-5xl">
-          {abierto && (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-heading">
-                  <Landmark className="size-5 text-muted-foreground" aria-hidden />
-                  {ETIQUETA_CATALOGO[abierto]} · {grupo.nombre}
-                </DialogTitle>
-                <DialogDescription>{AYUDA[abierto]}</DialogDescription>
-              </DialogHeader>
-              <CatalogoProducto key={abierto} {...configuracion(abierto, grupo)} />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+        <Dialog open={abierto !== null} onOpenChange={(a) => !a && setAbierto(null)}>
+          <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-5xl">
+            {abierto && (
+              <>
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2 text-lg font-semibold text-heading">
+                    <Landmark className="size-5 text-muted-foreground" aria-hidden />
+                    {tKnown(ETIQUETA_CATALOGO[abierto])} · {nombre}
+                  </DialogTitle>
+                  <DialogDescription>{tKnown(AYUDA[abierto])}</DialogDescription>
+                </DialogHeader>
+                <CatalogoProducto key={abierto} {...configuracion(abierto, grupo)} />
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
     </>
   )
 }

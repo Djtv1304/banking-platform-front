@@ -22,7 +22,7 @@ import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequirePlataform
 import { ErrorDePantalla, PaginaNoEncontrada } from '@/app/router/pantallas'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { pagina } from '@/app/router/pagina'
-import { Aviso } from '@/shared/ui'
+import { SinPermisoAgencias } from '@/app/router/SinPermisoAgencias'
 
 // Cada módulo se baja aparte, al entrar por primera vez a una de sus pantallas. El ingreso y el inicio van con el
 // arranque: pesan poco y son el destino de casi todas las redirecciones.
@@ -212,7 +212,7 @@ export const router = createBrowserRouter([
             }],
           },
           {
-            element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<Aviso tono="error">No tienes permiso para administrar agencias.</Aviso>} />,
+            element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<SinPermisoAgencias />} />,
             children: [{ path: '/organizacion/agencias', ...pagina(organizacion, (m) => <m.AgenciasPage />) }],
           },
           {

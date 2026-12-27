@@ -1,4 +1,6 @@
 import { z } from 'zod'
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 
 import type { TonoInsignia } from '@/shared/ui'
 import { armarDesglose, totalDesglose, type Cantidades } from '@/features/boveda'
@@ -65,10 +67,10 @@ export const ESTADO_CUADRE: Record<string, { texto: string; tono: TonoInsignia }
 export const estadoCuadre = (estado: string) => ESTADO_CUADRE[estado.trim().toUpperCase()] ?? { texto: estado, tono: 'neutro' as TonoInsignia }
 
 /** «Faltante de $5,00», «Sobrante de $2,50» o «Sin diferencia» */
-export function textoDiferencia(diferencia: number | null | undefined) {
-  if (diferencia == null) return 'Sin contar'
-  if (cero(diferencia)) return 'Sin diferencia'
-  return `${diferencia < 0 ? 'Faltante' : 'Sobrante'} de ${formatearMonto(Math.abs(diferencia))}`
+export function textoDiferencia(diferencia: number | null | undefined, language: Language = 'es') {
+  if (diferencia == null) return translate(language, 'Sin contar')
+  if (cero(diferencia)) return translate(language, 'Sin diferencia')
+  return translate(language, diferencia < 0 ? 'Faltante de {monto}' : 'Sobrante de {monto}', { monto: formatearMonto(Math.abs(diferencia), language) })
 }
 
 /** Renglones de la hoja de cuadre: lo que entra suma, lo que sale resta */

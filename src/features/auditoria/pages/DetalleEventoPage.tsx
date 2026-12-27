@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft } from 'lucide-react'
@@ -11,6 +12,7 @@ function leerIdEvento(param: string | undefined): number | null {
 }
 
 export function DetalleEventoPage() {
+  const t = useTranslate()
   const { idEvento: param } = useParams()
   const idEvento = leerIdEvento(param)
 
@@ -26,15 +28,15 @@ export function DetalleEventoPage() {
       <Button asChild variant="ghost" size="lg" className="-ml-2.5 w-fit rounded-lg text-muted-foreground">
         <Link to="/auditoria">
           <ArrowLeft />
-          Volver a la bitácora
+          {t('Volver a la bitácora')}
         </Link>
       </Button>
 
       {idEvento === null ? (
-        <p role="alert" className="text-sm text-destructive">Evento no válido.</p>
+        <p role="alert" className="text-sm text-destructive">{t('Evento no válido.')}</p>
       ) : consulta.isPending ? (
         <p role="status" className="flex items-center gap-2 py-10 text-sm text-muted-foreground">
-          Cargando evento…
+          {t('Cargando evento…')}
         </p>
       ) : consulta.isError ? (
         <ErrorApi error={consulta.error} reintentar={() => void consulta.refetch()} />

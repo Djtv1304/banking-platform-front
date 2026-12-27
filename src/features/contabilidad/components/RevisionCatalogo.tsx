@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 
 import type { ImportacionCatalogo } from '@/features/contabilidad/api/importacion-catalogo.api'
@@ -53,6 +54,7 @@ function observaciones(fila: Fila) {
 const FILAS_POR_PAGINA = 25
 
 export function RevisionCatalogo({ importacion }: { importacion: ImportacionCatalogo }) {
+  const t = useTranslate()
   const [filtro, setFiltro] = useState<Fila['resultado'] | null>(importacion.FilasError ? 'Error' : null)
   const [pagina, setPagina] = useState(0)
   const filas = filtro ? importacion.revision.filter((fila) => fila.resultado === filtro) : importacion.revision
@@ -61,7 +63,7 @@ export function RevisionCatalogo({ importacion }: { importacion: ImportacionCata
 
   return (
     <>
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar filas de la revisión">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t("Filtrar filas de la revisión")}>
         <Button variant={filtro === null ? 'default' : 'outline'} aria-pressed={filtro === null} onClick={() => { setFiltro(null); setPagina(0) }}>
           Todas ({importacion.revision.length})
         </Button>
@@ -73,10 +75,10 @@ export function RevisionCatalogo({ importacion }: { importacion: ImportacionCata
         ))}
       </div>
       {filas.length ? (
-        <div className="overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label="Detalle de la revisión">
+        <div className="overflow-x-auto rounded-xl border border-border" tabIndex={0} role="region" aria-label={t("Detalle de la revisión")}>
           <table className="w-full min-w-[36rem] text-left text-sm [&_td]:p-3 [&_td]:align-top [&_th]:p-3">
             <thead className="bg-field">
-              <tr><th scope="col">Fila</th><th scope="col">Código</th><th scope="col">Nombre</th><th scope="col">Tipo de cambio</th><th scope="col">Observaciones</th></tr>
+              <tr><th scope="col">{t("Fila")}</th><th scope="col">{t("Código")}</th><th scope="col">{t("Nombre")}</th><th scope="col">{t("Tipo de cambio")}</th><th scope="col">{t("Observaciones")}</th></tr>
             </thead>
             <tbody>
               {filas.slice(inicio, fin).map((fila) => (
@@ -93,13 +95,13 @@ export function RevisionCatalogo({ importacion }: { importacion: ImportacionCata
             </tbody>
           </table>
         </div>
-      ) : <p className="text-sm text-muted-foreground">Esta categoría no tiene filas.</p>}
+      ) : <p className="text-sm text-muted-foreground">{t("Esta categoría no tiene filas.")}</p>}
       {filas.length > FILAS_POR_PAGINA && (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground" aria-live="polite">Filas {inicio + 1} a {fin} de {filas.length}</p>
+          <p className="text-sm text-muted-foreground" aria-live="polite">{t("Filas")} {inicio + 1}{t("a")} {fin}{t("de")} {filas.length}</p>
           <div className="flex gap-2">
-            <Button variant="outline" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>Anterior</Button>
-            <Button variant="outline" disabled={fin === filas.length} onClick={() => setPagina(pagina + 1)}>Siguiente</Button>
+            <Button variant="outline" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>{t("Anterior")}</Button>
+            <Button variant="outline" disabled={fin === filas.length} onClick={() => setPagina(pagina + 1)}>{t("Siguiente")}</Button>
           </div>
         </div>
       )}

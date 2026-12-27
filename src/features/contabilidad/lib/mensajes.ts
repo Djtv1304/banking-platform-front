@@ -1,3 +1,5 @@
+import { isMessage, translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { ApiError } from '@/shared/api'
 
 /* Mensajes de error del plan de cuentas por `code` (ProblemDetails, F-04) */
@@ -7,6 +9,30 @@ export const MENSAJE_NO_DISPONIBLE = 'Esta acción todavía no está disponible 
 /** Confirmación tras una operación: 202 = quedó pendiente de aprobación, aún no se aplica */
 export const mensajeResultado = (pendiente: boolean, hecho: string) =>
   pendiente ? 'Solicitud enviada a aprobación: el cambio se verá en el plan cuando la aprueben.' : hecho
+
+/** Un aviso propio guarda la clave y sus datos hasta que se presenta. */
+export interface MensajeContable {
+  clave: Message
+  valores?: MessageValues
+}
+
+export interface ResultadoCuenta {
+  pendiente: boolean
+  accion: 'crear' | 'nombre' | 'eliminar' | 'activar' | 'desactivar'
+  codigo: string
+}
+
+export function presentarResultadoCuenta(resultado: ResultadoCuenta, language: Language) {
+  if (resultado.pendiente) return translate(language, 'Solicitud enviada a aprobación: el cambio se verá en el plan cuando la aprueben.')
+  const mensajes = {
+    crear: 'Creamos la subcuenta {codigo}.',
+    nombre: 'Actualizamos el nombre de la cuenta {codigo}.',
+    eliminar: 'Eliminamos la cuenta {codigo}.',
+    activar: 'Activamos la cuenta {codigo}.',
+    desactivar: 'Desactivamos la cuenta {codigo}.',
+  } as const
+  return translate(language, mensajes[resultado.accion], { codigo: resultado.codigo })
+}
 
 const MENSAJES: Record<string, string> = {
   CODIGO_NO_CORRESPONDE_AL_PADRE: 'El código debe empezar por el de la cuenta superior y añadir un sufijo de dos dígitos (01 a 99).',
@@ -40,14 +66,15 @@ export const esNoDisponible = (error: ApiError) =>
   CODIGOS_NO_DISPONIBLE.has(error.code) ||
   ((error.status === 404 || error.status === 405) && /^http_\d+$/i.test(error.code))
 
-export function mensajeErrorPlanCuentas(error: ApiError, operacion: 'consulta' | 'mantenimiento') {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
+export function mensajeErrorPlanCuentas(error: ApiError, operacion: 'consulta' | 'mantenimiento', language: Language = 'es') {
+  if (esNoDisponible(error)) return translate(language, MENSAJE_NO_DISPONIBLE)
   if (error.status === 403 && !MENSAJES[error.code]) {
     return operacion === 'consulta'
-      ? 'Tu rol no tiene acceso al plan de cuentas.'
-      : 'Tu rol no puede cambiar el plan de cuentas.'
+      ? translate(language, 'Tu rol no tiene acceso al plan de cuentas.')
+      : translate(language, 'Tu rol no puede cambiar el plan de cuentas.')
   }
-  return MENSAJES[error.code] ?? error.message
+  const propio = MENSAJES[error.code]
+  return propio && isMessage(propio) ? translate(language, propio) : propio ?? error.message
 }
 
 /** Campos de los formularios de cuenta que pueden recibir un error del backend */

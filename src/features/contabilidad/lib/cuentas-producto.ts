@@ -1,3 +1,4 @@
+import type { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 import type { AsignacionCuenta, ClaseCuenta } from '@/features/contabilidad/api/cuentas-producto.contract'
@@ -81,6 +82,11 @@ export function opcionesDelGrupo(
 }
 
 /** Una pestaña por tipo de producto; el crédito, una por segmento (el CUC los separa) */
+export function etiquetaPestana(tipo: string, segmento: string | null, traducir: (etiqueta: string) => string = etiqueta => etiqueta, minuscula = false) {
+  const etiqueta = segmento ? CREDITOS[segmento] : TIPOS[tipo]
+  return etiqueta ? (minuscula ? traducir(etiqueta).toLowerCase() : traducir(etiqueta)) : etiquetaContable(segmento ?? tipo, undefined, traducir)
+}
+
 export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
   const vistas = new Map<string, Pestana>()
   for (const k of clases) {
@@ -88,7 +94,7 @@ export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
     if (vistas.has(clave)) continue
     vistas.set(clave, {
       clave,
-      etiqueta: k.codigoTipoCredito ? (CREDITOS[k.codigoTipoCredito] ?? etiquetaContable(k.codigoTipoCredito)) : (TIPOS[k.codigoTipoProducto] ?? etiquetaContable(k.codigoTipoProducto)),
+      etiqueta: etiquetaPestana(k.codigoTipoProducto, k.codigoTipoCredito),
       idTipoProducto: k.idTipoProducto,
       codigoTipoProducto: k.codigoTipoProducto,
       segmento: k.codigoTipoCredito,
@@ -98,26 +104,52 @@ export function pestanas(clases: readonly ClaseCuenta[]): Pestana[] {
 }
 
 /** «Cartera refinanciada vencida · De 31 a 90 días» */
-export function descripcionClase(k: ClaseCuenta) {
-  const partes = [etiquetaContable(k.codigoRol, k.nombreRol)]
+export function descripcionClase(k: ClaseCuenta, traducir: (etiqueta: string) => string = etiqueta => etiqueta) {
+  const partes = [etiquetaContable(k.codigoRol, k.nombreRol, traducir)]
   const condicion = k.condicion ? CONDICIONES[k.condicion] : ''
-  if (condicion) partes.push(condicion)
-  if (k.situacion) partes.push(SITUACIONES[k.situacion] ?? etiquetaContable(k.situacion).toLowerCase())
+  if (condicion) partes.push(traducir(condicion))
+  if (k.situacion) partes.push(SITUACIONES[k.situacion] ? traducir(SITUACIONES[k.situacion]) : etiquetaContable(k.situacion, undefined, traducir))
   const texto = partes.join(' ')
   return k.tramo !== null && k.nombreCuentaBase ? `${texto} · ${k.nombreCuentaBase}` : texto
 }
 
 /** Grupo visual de la fila: la cartera se agrupa por condición y situación */
-export function grupoClase(k: ClaseCuenta) {
-  if (k.codigoRol === 'CARTERA') return descripcionClase({ ...k, tramo: null })
+export function grupoClase(k: ClaseCuenta, traducir: (etiqueta: string) => string = etiqueta => etiqueta) {
+  if (k.codigoRol === 'CARTERA') return descripcionClase({ ...k, tramo: null }, traducir)
   if (k.codigoRol.startsWith('CONTRA_') || ['CASTIGO', 'INTERES_SUSPENSO', 'DEPOSITO_NO_CUBIERTO'].includes(k.codigoRol)) {
-    return 'Cuentas de orden y contingentes'
+    return traducir('Cuentas de orden y contingentes')
   }
-  if (['APROBADO_NO_DESEMBOLSADO', 'CUPO_NO_UTILIZADO'].includes(k.codigoRol)) return 'Cuentas de orden y contingentes'
-  return 'Cuentas principales'
+  if (['APROBADO_NO_DESEMBOLSADO', 'CUPO_NO_UTILIZADO'].includes(k.codigoRol)) return traducir('Cuentas de orden y contingentes')
+  return traducir('Cuentas principales')
 }
 
 export type Alcance = { nivel: 'TIPO' } | { nivel: 'PRODUCTO'; id: number } | { nivel: 'SUBPRODUCTO'; id: number }
+
+export interface OpcionAlcance {
+  clave: string
+  etiqueta: string
+  tipo?: Pestana
+  alcance: Alcance
+}
+
+export interface ResumenAsignacion {
+  clase: ClaseCuenta
+  opcion: OpcionAlcance
+  cuenta: Pick<CuentaContable, 'codigoCuenta' | 'nombreCuenta'> | null
+  desde: string
+}
+
+export function etiquetaAlcance(opcion: OpcionAlcance, t: ReturnType<typeof useTranslate>, traducir: ReturnType<typeof useTranslateKnown>) {
+  return opcion.tipo
+    ? t('Común a {tipo}', { tipo: etiquetaPestana(opcion.tipo.codigoTipoProducto, opcion.tipo.segmento, traducir, true) })
+    : t('Subproducto {producto}', { producto: opcion.etiqueta })
+}
+
+export interface Asignando {
+  clase: ClaseCuenta
+  opciones: OpcionAlcance[]
+  inicial: string
+}
 
 /** La asignación vigente de una clase en un alcance (las programadas se muestran aparte) */
 export function asignacionVigente(asignaciones: readonly AsignacionCuenta[], idClase: number, alcance: Alcance, hoy: string) {
@@ -168,4 +200,4 @@ const MENSAJES: Record<string, string> = {
   CUENTA_OBLIGATORIA: 'El rol del tipo necesita una cuenta; solo una excepción se puede quitar.',
 }
 
-export const mensajeCuentasProducto = (code: string, porDefecto: string) => MENSAJES[code] ?? porDefecto
+export const mensajeCuentasProducto = (code: string, porDefecto: string, traducir: (etiqueta: string) => string = etiqueta => etiqueta) => Object.hasOwn(MENSAJES, code) ? traducir(MENSAJES[code]) : porDefecto

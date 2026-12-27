@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 import { RefreshCw } from 'lucide-react'
 
@@ -17,12 +18,14 @@ interface ErrorConReintento {
 }
 
 export function ErrorBloque({ error, que, cargando, reintentar, mensaje }: ErrorConReintento) {
+  const language = useLanguage()
+  const t = useTranslate()
   return (
     <Aviso tono="error">
-      {mensaje ?? mensajeErrorCaja(error, que)}
+      {mensaje ?? mensajeErrorCaja(error, que, false, language)}
       <Button variant="outline" size="sm" disabled={cargando} onClick={reintentar} className="w-fit">
         <RefreshCw className={cn(cargando && 'animate-spin')} />
-        Reintentar
+        {t('Reintentar')}
       </Button>
     </Aviso>
   )

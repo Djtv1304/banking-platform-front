@@ -1,3 +1,6 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 
@@ -20,7 +23,7 @@ type Accion =
   | { tipo: 'rechazar'; solicitud: SolicitudDotacion }
   | { tipo: 'recibir'; idJornada: number; devolucion: SolicitudDevolucion }
 
-const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el efectivo' : formatearMonto(monto))
+const montoDevolucion = ({ monto }: SolicitudDevolucion, language: Language) => (monto == null ? translate(language, "el efectivo") : formatearMonto(monto, language))
 
 /**
  * E7-02 paso 2 · El supervisor ve las dotaciones que piden los cajeros de su agencia y confirma la
@@ -33,6 +36,9 @@ const montoDevolucion = ({ monto }: SolicitudDevolucion) => (monto == null ? 'el
  * se vuelve a pedir.
  */
 export function DotacionesPorConfirmarPage() {
+  const t = useTranslate()
+  const language = useLanguage()
+  const known = useTranslateKnown()
   const ventanillas = useVentanillasAbiertas()
   const { jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = ventanillas
   const solicitudes = useSolicitudesPorJornada(listaJornadas)
@@ -56,10 +62,10 @@ export function DotacionesPorConfirmarPage() {
     if (accion.tipo === 'recibir') {
       try {
         const registrada = await recibir.mutateAsync({ idJornada: accion.idJornada, solicitud: accion.devolucion })
-        const alerta = registrada.superaLimiteMaximo ? ' La bóveda superó su límite máximo.' : ''
-        setResultado({ tono: 'info', texto: `Recibiste ${montoDevolucion(accion.devolucion)} de ${ventanilla(accion.idJornada)}.${alerta}` })
+        const excede = registrada.superaLimiteMaximo
+        setResultado({ tono: 'info', texto: language => translate(language, "Recibiste {monto} de {ventanilla}.", { monto: montoDevolucion(accion.devolucion, language), ventanilla: ventanilla(accion.idJornada, language) }) + (excede ? " " + translate(language, "La bóveda superó su límite máximo.") : "") })
       } catch (error) {
-        setResultado({ tono: 'error', texto: mensajeErrorCierre(error, 'recibir devoluciones', SIN_CONFIRMAR) })
+        setResultado({ tono: 'error', texto: language => mensajeErrorCierre(error, 'recibir devoluciones', SIN_CONFIRMAR, language) })
       }
       setAccion(null)
       return
@@ -68,11 +74,11 @@ export function DotacionesPorConfirmarPage() {
     try {
       if (accion.tipo === 'confirmar') {
         const dotacion = await confirmar.mutateAsync(solicitud.idSolicitud)
-        const alerta = dotacion.bovedaBajoMinimo ? ' La bóveda quedó bajo su mínimo.' : ''
-        setResultado({ tono: 'info', texto: `Entrega confirmada: ${formatearMonto(solicitud.monto)} a ${ventanilla(solicitud.idJornada)}.${alerta}` })
+        const bajoMinimo = dotacion.bovedaBajoMinimo
+        setResultado({ tono: 'info', texto: language => translate(language, "Entrega confirmada: {monto} a {ventanilla}.", { monto: formatearMonto(solicitud.monto, language), ventanilla: ventanilla(solicitud.idJornada, language) }) + (bajoMinimo ? " " + translate(language, "La bóveda quedó bajo su mínimo.") : "") })
       } else {
         await rechazar.mutateAsync({ idSolicitud: solicitud.idSolicitud, motivo: motivo ?? '' })
-        setResultado({ tono: 'info', texto: `Solicitud de ${ventanilla(solicitud.idJornada)} rechazada.` })
+        setResultado({ tono: 'info', texto: language => translate(language, "Solicitud de {ventanilla} rechazada.", { ventanilla: ventanilla(solicitud.idJornada, language) }) })
       }
     } catch (error) {
       const que = accion.tipo === 'confirmar' ? 'confirmar dotaciones' : 'rechazar dotaciones'
@@ -80,30 +86,30 @@ export function DotacionesPorConfirmarPage() {
         const motivoAjena: SinAcciones = toApiError(error).code === 'DOBLE_CUSTODIA' ? 'propia' : 'otro-supervisor'
         setAjenas((previas) => new Map(previas).set(solicitud.idSolicitud, motivoAjena))
       }
-      setResultado({ tono: 'error', texto: mensajeErrorDotacionSupervisor(error, que, SIN_CONFIRMAR) })
+      setResultado({ tono: 'error', texto: language => mensajeErrorDotacionSupervisor(error, que, SIN_CONFIRMAR, language) })
     }
     setAccion(null)
   }
 
   const contenido = (() => {
-    const estado = estadoVentanillas(ventanillas)
+    const estado = estadoVentanillas(ventanillas, language)
     if (estado) return estado
-    if (cargandoSolicitudes) return <Cargando texto="Cargando las solicitudes…" />
+    if (cargandoSolicitudes) return <Cargando texto={t("Cargando las solicitudes…")} />
     return (
       <>
         {fallidas.length > 0 && (
           <Aviso tono="error">
-            No pudimos cargar las solicitudes de {fallidas.length === 1 ? 'una ventanilla' : `${fallidas.length} ventanillas`}.{' '}
-            {mensajeErrorCaja(fallidas[0].error, 'consultar las solicitudes de dotación')}
+            {fallidas.length === 1 ? t("No pudimos cargar las solicitudes de una ventanilla.") : t("No pudimos cargar las solicitudes de {cantidad} ventanillas.", { cantidad: fallidas.length })}{' '}
+            {mensajeErrorCaja(fallidas[0].error, 'consultar las solicitudes de dotación', false, language)}
           </Aviso>
         )}
         {devolucionesFallidas.length > 0 && (
           <Aviso tono="error">
-            No pudimos cargar las devoluciones de {devolucionesFallidas.length === 1 ? 'una ventanilla' : `${devolucionesFallidas.length} ventanillas`}.{' '}
-            {mensajeErrorCierre(devolucionesFallidas[0].error, 'consultar las devoluciones de caja')}
+            {devolucionesFallidas.length === 1 ? t("No pudimos cargar las devoluciones de una ventanilla.") : t("No pudimos cargar las devoluciones de {cantidad} ventanillas.", { cantidad: devolucionesFallidas.length })}{' '}
+            {mensajeErrorCierre(devolucionesFallidas[0].error, 'consultar las devoluciones de caja', false, language)}
           </Aviso>
         )}
-        {pendientes.length + devoluciones.length === 0 && fallidas.length < listaJornadas.length && <Aviso>No hay dotaciones ni devoluciones por confirmar.</Aviso>}
+        {pendientes.length + devoluciones.length === 0 && fallidas.length < listaJornadas.length && <Aviso>{t("No hay dotaciones ni devoluciones por confirmar.")}</Aviso>}
         {pendientes.length + devoluciones.length > 0 && (
           <ul className="flex flex-col gap-4">
             {devoluciones.map(({ idJornada, devolucion }) => (
@@ -111,17 +117,17 @@ export function DotacionesPorConfirmarPage() {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-semibold text-heading">
-                      {ventanilla(idJornada)} · {montoDevolucion(devolucion)}
+                      {ventanilla(idJornada, language)} · {montoDevolucion(devolucion, language)}
                     </h2>
-                    <p className="text-sm text-muted-foreground">Entra a {nombreBoveda(devolucion.datos.idBovedaDestino)}</p>
+                    <p className="text-sm text-muted-foreground">{t("Entra a {boveda}", { boveda: nombreBoveda(devolucion.datos.idBovedaDestino, language) })}</p>
                   </div>
-                  <InsigniaEstado tono="advertencia">{devolucion.datos.idCuadreCaja == null ? 'Devolución parcial' : 'Devolución al cuadre'}</InsigniaEstado>
+                  <InsigniaEstado tono="advertencia">{devolucion.datos.idCuadreCaja == null ? t("Devolución parcial") : t("Devolución al cuadre")}</InsigniaEstado>
                 </div>
-                <TablaPiezas titulo="Piezas devueltas" desglose={devolucion.datos.desglose} valores={valores} />
-                {devolucion.datos.observacion && <p className="text-sm text-muted-foreground">Observación: {devolucion.datos.observacion}</p>}
+                <TablaPiezas titulo={t("Piezas devueltas")} desglose={devolucion.datos.desglose} valores={valores} />
+                {devolucion.datos.observacion && <p className="text-sm text-muted-foreground">{t("Observación")}: {devolucion.datos.observacion}</p>}
                 <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'recibir', idJornada, devolucion })} className="w-fit">
                   <Check />
-                  Confirmar que lo recibí
+                  {t("Confirmar que lo recibí")}
                 </Button>
               </li>
             ))}
@@ -132,30 +138,30 @@ export function DotacionesPorConfirmarPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="text-lg font-semibold text-heading">
-                        {ventanilla(solicitud.idJornada)} · {formatearMonto(solicitud.monto)}
+                        {ventanilla(solicitud.idJornada, language)} · {formatearMonto(solicitud.monto, language)}
                       </h2>
                       <p className="text-sm text-muted-foreground">
-                        {formatearFechaHora(solicitud.fechaSolicitud)} · Sale de {nombreBoveda(solicitud.idBoveda)}
+                        {formatearFechaHora(solicitud.fechaSolicitud, language)} · {t("Sale de {boveda}", { boveda: nombreBoveda(solicitud.idBoveda, language) })}
                       </p>
                     </div>
-                    <InsigniaEstado tono="advertencia">{`Dotación ${etiquetaTipoDotacion(solicitud.tipoDotacion).toLowerCase()}`}</InsigniaEstado>
+                    <InsigniaEstado tono="advertencia">{t("Dotación {tipo}", { tipo: etiquetaTipoDotacion(solicitud.tipoDotacion, language).toLowerCase() })}</InsigniaEstado>
                   </div>
-                  <TablaPiezas titulo="Piezas solicitadas" desglose={solicitud.desglose} valores={valores} />
-                  {solicitud.observacion && <p className="text-sm text-muted-foreground">Observación: {solicitud.observacion}</p>}
+                  <TablaPiezas titulo={t("Piezas solicitadas")} desglose={solicitud.desglose} valores={valores} />
+                  {solicitud.observacion && <p className="text-sm text-muted-foreground">{t("Observación")}: {solicitud.observacion}</p>}
                   {sinAcciones ? (
                     <div className="flex flex-wrap items-center gap-3">
-                      <InsigniaEstado tono="neutro">La resuelve otro supervisor</InsigniaEstado>
-                      <p className="text-sm text-muted-foreground">{TEXTO_SIN_ACCIONES[sinAcciones]}</p>
+                      <InsigniaEstado tono="neutro">{t("La resuelve otro supervisor")}</InsigniaEstado>
+                      <p className="text-sm text-muted-foreground">{known(TEXTO_SIN_ACCIONES[sinAcciones])}</p>
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
                         <Check />
-                        Confirmar entrega
+                        {t("Confirmar entrega")}
                       </Button>
                       <Button variant="outline" size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'rechazar', solicitud })}>
                         <X />
-                        Rechazar
+                        {t("Rechazar")}
                       </Button>
                     </div>
                   )}
@@ -171,8 +177,8 @@ export function DotacionesPorConfirmarPage() {
   return (
     <div className="flex flex-col gap-8">
       <EncabezadoBandeja
-        titulo="Dotaciones y devoluciones por confirmar"
-        descripcion="Efectivo que piden los cajeros de tu agencia (confírmalo cuando lo entregues) y el que devuelven a la bóveda al cuadrar (confírmalo cuando lo recibas). Solo puedes resolver lo que el cajero te asignó."
+        titulo={t("Dotaciones y devoluciones por confirmar")}
+        descripcion={t("Efectivo que piden los cajeros de tu agencia (confírmalo cuando lo entregues) y el que devuelven a la bóveda al cuadrar (confírmalo cuando lo recibas). Solo puedes resolver lo que el cajero te asignó.")}
         resultado={resultado}
         onActualizar={() => setResultado(null)}
       />
@@ -181,35 +187,35 @@ export function DotacionesPorConfirmarPage() {
       <DialogoConfirmacion
         abierto={accion?.tipo === 'recibir'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
-        titulo="Confirmar devolución"
+        titulo={t("Confirmar devolución")}
         descripcion={
           accion?.tipo === 'recibir'
-            ? `Confirmas que recibiste ${montoDevolucion(accion.devolucion)} de ${ventanilla(accion.idJornada)}. El efectivo sale de la ventanilla y entra a la bóveda.`
+            ? t("Confirmas que recibiste {monto} de {ventanilla}. El efectivo sale de la ventanilla y entra a la bóveda.", { monto: montoDevolucion(accion.devolucion, language), ventanilla: ventanilla(accion.idJornada, language) })
             : ''
         }
-        textoConfirmar="Confirmar que lo recibí"
+        textoConfirmar={t("Confirmar que lo recibí")}
         onConfirmar={() => resolver()}
         procesando={recibir.isPending}
       />
       <DialogoConfirmacion
         abierto={accion?.tipo === 'confirmar'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
-        titulo="Confirmar entrega"
+        titulo={t("Confirmar entrega")}
         descripcion={
           accion?.tipo === 'confirmar'
-            ? `Confirmas que entregaste ${formatearMonto(accion.solicitud.monto)} a ${ventanilla(accion.solicitud.idJornada)}. El efectivo sale de la bóveda y entra a la ventanilla.`
+            ? t("Confirmas que entregaste {monto} a {ventanilla}. El efectivo sale de la bóveda y entra a la ventanilla.", { monto: formatearMonto(accion.solicitud.monto, language), ventanilla: ventanilla(accion.solicitud.idJornada, language) })
             : ''
         }
-        textoConfirmar="Confirmar entrega"
+        textoConfirmar={t("Confirmar entrega")}
         onConfirmar={() => resolver()}
         procesando={confirmar.isPending}
       />
       <DialogoConfirmacion
         abierto={accion?.tipo === 'rechazar'}
         onAbiertoChange={(abierto) => !abierto && setAccion(null)}
-        titulo="Rechazar dotación"
-        descripcion={accion?.tipo === 'rechazar' ? `El cajero de ${ventanilla(accion.solicitud.idJornada)} verá el motivo y podrá pedir otra.` : ''}
-        textoConfirmar="Rechazar"
+        titulo={t("Rechazar dotación")}
+        descripcion={accion?.tipo === 'rechazar' ? t("El cajero de {ventanilla} verá el motivo y podrá pedir otra.", { ventanilla: ventanilla(accion.solicitud.idJornada, language) }) : ''}
+        textoConfirmar={t("Rechazar")}
         destructiva
         motivo={{ obligatorio: true, minimo: 5 }}
         onConfirmar={(motivo) => resolver(motivo)}

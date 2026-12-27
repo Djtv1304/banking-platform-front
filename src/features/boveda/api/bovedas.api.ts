@@ -1,3 +1,4 @@
+import type { Language } from '@/shared/i18n/language-store'
 import type { z } from 'zod'
 
 import { ApiError, apiClient, toApiError } from '@/shared/api'
@@ -78,11 +79,11 @@ export async function obtenerSolicitudMovimiento(idSolicitud: number, signal?: A
 export const esBovedaInexistente = (error: unknown) => toApiError(error).status === 404
 
 /** Mensaje de un error de consulta (BOV-01 a BOV-03, BOV-07, SMV-02 y SMV-03). `que` completa «No tienes permiso para …» */
-export function mensajeErrorBoveda(error: unknown, que: string, inexistente = 'No existe una bóveda con ese ID.') {
+export function mensajeErrorBoveda(error: unknown, que: string, inexistente = 'No existe una bóveda con ese ID.', language: Language = 'es') {
   const e = toApiError(error)
-  if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
-  if (e.status === 404) return inexistente
-  if (e.status === 429) return 'Hiciste demasiadas consultas seguidas. Espera un momento y vuelve a intentarlo.'
+  if (e.status === 403) return language === 'en' ? 'Your role does not have permission to perform this action.' : `Tu rol no tiene permiso para ${que}.`
+  if (e.status === 404) return language === 'en' ? (inexistente === 'No existe una solicitud con ese número.' ? 'No request has that number.' : 'No vault has that ID.') : inexistente
+  if (e.status === 429) return language === 'en' ? 'Too many requests. Wait a moment and try again.' : 'Hiciste demasiadas consultas seguidas. Espera un momento y vuelve a intentarlo.'
   return e.message
 }
 
@@ -174,17 +175,17 @@ export function operacionSinConfirmar(error: unknown) {
  * muestran junto a cada campo. `seguroReintentar`: el reintento no duplica la operación (SMV-01 con
  * la misma clave).
  */
-export function mensajeErrorOperacion(error: unknown, que: string, seguroReintentar = false) {
+export function mensajeErrorOperacion(error: unknown, que: string, seguroReintentar = false, language: Language = 'es') {
   const e = toApiError(error)
-  if (e.status === 403) return `Tu rol no tiene permiso para ${que}.`
-  if (e.status === 404) return e.message || 'No encontramos la bóveda, el arqueo o la solicitud. Puede que ya no exista.'
-  if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
+  if (e.status === 403) return language === 'en' ? 'Your role does not have permission to perform this action.' : `Tu rol no tiene permiso para ${que}.`
+  if (e.status === 404) return e.message || (language === 'en' ? 'We could not find the vault, cash count or request. It may no longer exist.' : 'No encontramos la bóveda, el arqueo o la solicitud. Puede que ya no exista.')
+  if (e.status === 429) return language === 'en' ? 'Too many attempts. Wait a moment and try again.' : 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
   if (operacionSinConfirmar(error)) {
     return seguroReintentar
-      ? 'No pudimos confirmar si quedó registrado. Puedes reintentar sin cambiar nada: no se registrará dos veces.'
-      : 'No pudimos confirmar si quedó registrado. Actualiza la pantalla y revisa antes de volver a intentarlo.'
+      ? (language === 'en' ? 'We could not confirm whether it was recorded. Retry without changing anything; it will not be recorded twice.' : 'No pudimos confirmar si quedó registrado. Puedes reintentar sin cambiar nada: no se registrará dos veces.')
+      : (language === 'en' ? 'We could not confirm whether it was recorded. Refresh and review before trying again.' : 'No pudimos confirmar si quedó registrado. Actualiza la pantalla y revisa antes de volver a intentarlo.')
   }
-  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
+  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return language === 'en' ? 'Check the marked fields.' : 'Revisa los campos marcados.'
   // 409 (p. ej. piezas insuficientes, arqueo o solicitud ya resueltos, aprobar la propia solicitud)
   // trae un detalle legible del backend
   return e.message

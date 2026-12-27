@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+
 import {
   accionesSolicitudSchema,
   arqueoSchema,
@@ -226,5 +228,17 @@ describe('Idempotency-Key', () => {
     const primero = claveParaEnvio(null, body)
     expect(claveParaEnvio(primero, { ...body })).toBe(primero)
     expect(claveParaEnvio(primero, { ...body, observaciones: 'Caja 3' }).clave).not.toBe(primero.clave)
+  })
+})
+
+
+describe('localización de validaciones de bóveda', () => {
+  it('traduce la validación propia y conserva el mensaje externo aunque coincida con una clave', () => {
+    const message = 'Elige el tipo de movimiento.'
+    expect(errorCampoBoveda({ type: 'custom', message }, 'en')).toBe('Select the movement type.')
+    expect(errorCampoBoveda({ type: 'custom', message }, 'es')).toBe(message)
+    expect(errorCampoBoveda({ type: 'server', message }, 'en')).toBe(message)
+    expect(errorCampoBoveda({ type: 'server', message: 'Usa hasta 10 caracteres.' }, 'en')).toBe('Usa hasta 10 caracteres.')
+    expect(errorCampoBoveda({ type: 'too_big', message: 'Usa hasta 10 caracteres.' }, 'en')).toBe('Use up to 10 characters.')
   })
 })

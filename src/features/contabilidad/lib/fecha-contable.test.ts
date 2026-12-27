@@ -66,6 +66,7 @@ describe('formato de fechas (sin corrimientos por zona)', () => {
 
   it('fecha corta', () => {
     expect(formatearFechaCorta('2026-11-20')).toBe('vie, 20 nov')
+    expect(formatearFechaCorta('2026-11-20', 'en')).toBe('Fri, Nov 20')
   })
 
   it('un texto que no es fecha se muestra tal cual', () => {

@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -39,9 +40,10 @@ interface TablaAsientosProps {
 }
 
 export function TablaAsientos({ asientos, orden, agencias, onOrdenar, onSeleccionar }: TablaAsientosProps) {
+  const t = useTranslate()
   return (
     <div className="overflow-x-auto">
-      <table aria-label="Asientos contables" className="w-full min-w-[960px] text-left text-sm">
+      <table aria-label={t("Asientos contables")} className="w-full min-w-[960px] text-left text-sm">
         <thead className="border-b border-border text-muted-foreground">
           <tr>
             {COLUMNAS.map(({ titulo, campo, derecha }) => {
@@ -68,7 +70,7 @@ export function TablaAsientos({ asientos, orden, agencias, onOrdenar, onSeleccio
                       ) : (
                         <ArrowUpDown aria-hidden="true" className="size-3.5 opacity-50" />
                       )}
-                      <span className="sr-only">{activa ? `, ordenado ${orden.direccion === 'asc' ? 'de menor a mayor' : 'de mayor a menor'}` : ', ordenar'}</span>
+                      <span className="sr-only">{activa ? (orden.direccion === 'asc' ? t(', ordenado de menor a mayor') : t(', ordenado de mayor a menor')) : t(', ordenar')}</span>
                     </button>
                   ) : (
                     titulo
@@ -85,7 +87,7 @@ export function TablaAsientos({ asientos, orden, agencias, onOrdenar, onSeleccio
                 <button
                   type="button"
                   onClick={() => onSeleccionar(asiento.idAsientoContable)}
-                  aria-label={`Ver el asiento ${asiento.numeroAsiento}`}
+                  aria-label={t('Ver el asiento {numero}', { numero: asiento.numeroAsiento })}
                   className="rounded-md text-link underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
                   {asiento.numeroAsiento}
@@ -104,7 +106,7 @@ export function TablaAsientos({ asientos, orden, agencias, onOrdenar, onSeleccio
               <td className="px-3 py-3">
                 <div className="flex flex-col items-start gap-1">
                   <EstadoAsientoBadge estado={asiento.estado} />
-                  {esReverso(asiento) && <span className="text-xs text-muted-foreground">Reverso de otro asiento</span>}
+                  {esReverso(asiento) && <span className="text-xs text-muted-foreground">{t("Reverso de otro asiento")}</span>}
                 </div>
               </td>
             </tr>

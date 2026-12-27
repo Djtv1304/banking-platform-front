@@ -20,7 +20,6 @@ import {
   Button,
 } from '@/shared/ui'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LanguageMenu } from '@/shared/ui/language-menu'
 
 const SIDEBAR_STORAGE_KEY = 'enquocoop-sidebar-collapsed'
@@ -37,18 +36,7 @@ function useSidebarCollapsed() {
 }
 
 // Layout exclusivo para usuarios autenticados (lo protege RequireAuth en el router)
-/** Los módulos de caja, ATM y auditoría son en español: encabezado y menú no siguen el idioma del navegador. */
 export function DashboardLayout() {
-  const { pathname } = useLocation()
-  const enEspanol = /^\/(?:caja|atm|auditoria)(?:\/|$)/i.test(pathname)
-  return (
-    <TranslationScope.Provider value={enEspanol ? 'es' : null}>
-      <DashboardLayoutInner />
-    </TranslationScope.Provider>
-  )
-}
-
-function DashboardLayoutInner() {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const { nombre, sitioWeb } = useInstitucion()
@@ -74,7 +62,6 @@ function DashboardLayoutInner() {
     retry: false,
   })
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion, modulos)
-    const translatedPage = /^\/aprobaciones(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:parametros|organizacion\/historial-parametros)(?:\/[^/]+)?\/?$/i.test(pathname) || ['/catalogos', '/organizacion/agencias', '/organizacion/entidad', '/organizacion/directorios'].includes(pathname.replace(/\/$/, '')) || pathname === '/' || /^\/usuarios(?:\/[^/]+)?\/?$/i.test(pathname) || /^\/(?:registrar-cliente|clientes-busqueda(?:\/[^/]+)?|seguridad\/(?:pestanas|roles))\/?$/i.test(pathname)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -213,11 +200,9 @@ function DashboardLayoutInner() {
         <AvisoCambioAgencia />
         <BajandoPantalla />
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
-        <main ref={contenido} id="contenido" tabIndex={-1} lang={translatedPage ? undefined : 'es'} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          <TranslationScope.Provider value={translatedPage ? null : 'es'}>
-            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">No tienes acceso a esta sección.</Aviso>}
+        <main ref={contenido} id="contenido" tabIndex={-1} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tienes acceso a esta sección.')}</Aviso>}
             <Outlet />
-          </TranslationScope.Provider>
         </main>
       </div>
       <AvisoInactividad />

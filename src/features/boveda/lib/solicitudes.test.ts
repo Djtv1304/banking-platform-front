@@ -16,6 +16,8 @@ describe('solicitudes de movimiento', () => {
   it('etiqueta y colorea cada estado; uno desconocido se muestra tal cual', () => {
     expect(etiquetaEstadoSolicitud(' pendiente ')).toBe('Pendiente')
     expect(etiquetaEstadoSolicitud('EN_REVISION')).toBe('EN_REVISION')
+    expect(etiquetaEstadoSolicitud(' pendiente ', 'en')).toBe('Pending')
+    expect(etiquetaEstadoSolicitud('EN_REVISION', 'en')).toBe('EN_REVISION')
     expect(tonoEstadoSolicitud('EJECUTADA')).toBe('exito')
     expect(tonoEstadoSolicitud('RECHAZADA')).toBe('rechazo')
     expect(tonoEstadoSolicitud('CANCELADA')).toBe('neutro')

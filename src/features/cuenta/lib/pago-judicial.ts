@@ -65,11 +65,11 @@ const MENSAJES: Record<string, string> = {
   [SIN_CONFIRMAR_PAGO_JUDICIAL]: 'No pudimos confirmar si la solicitud quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.',
 }
 
-export function mensajeErrorPagoJudicial(error: unknown) {
+export function mensajeErrorPagoJudicial(error: unknown, localize: (source: string) => string = source => source) {
   const e = toApiError(error)
-  if (MENSAJES[e.code]) return MENSAJES[e.code]
-  if (e.status === 403) return 'Tu rol no puede solicitar pagos por orden judicial.'
-  if (e.status === null || e.status >= 500) return MENSAJES[SIN_CONFIRMAR_PAGO_JUDICIAL]
+  if (MENSAJES[e.code]) return localize(MENSAJES[e.code])
+  if (e.status === 403) return localize('Tu rol no puede solicitar pagos por orden judicial.')
+  if (e.status === null || e.status >= 500) return localize(MENSAJES[SIN_CONFIRMAR_PAGO_JUDICIAL])
   // El destino que no admite créditos u otro rechazo trae su detalle
   return e.message
 }

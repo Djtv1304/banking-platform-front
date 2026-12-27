@@ -1,4 +1,5 @@
 ﻿import { afterEach, describe, expect, it, vi } from 'vitest'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 
@@ -62,3 +63,10 @@ describe('acceso al simulador', () => {
   })
 })
 
+it('muestra las etiquetas en inglés con el ámbito de idioma de la aplicación', () => {
+  const output = renderToStaticMarkup(<TranslationScope.Provider value="en"><MemoryRouter><SimuladorAtmPage /></MemoryRouter></TranslationScope.Provider>)
+  expect(output).toContain('ATM simulator')
+  expect(output).toContain('Terminal credential')
+  expect(output).toContain('Insert your card')
+  expect(output).toContain('Card number (test)')
+})

@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { CircleCheck, CircleHelp, TriangleAlert } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -16,6 +17,8 @@ import {
 
 /** Resultado de un arqueo: sistema frente a conteo, diferencia y piezas que no cuadran */
 export function ResumenArqueo({ arqueo, valores }: { arqueo: Arqueo; valores: ReadonlyMap<number, number> }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const resultado = resultadoArqueo(arqueo)
   const sinDato = resultado === 'sin-dato'
   // Sin datos no hay alarma que dar: se muestra con el tono neutro de «cuadra»
@@ -28,10 +31,10 @@ export function ResumenArqueo({ arqueo, valores }: { arqueo: Arqueo; valores: Re
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span className="font-semibold text-heading">Arqueo N.º {arqueo.idArqueoBoveda}</span>
+        <span className="font-semibold text-heading">{t("Arqueo N.º")} {arqueo.idArqueoBoveda}</span>
         <span>·</span>
         <span>
-          {arqueo.tipoArqueo} · {formatearFechaHora(arqueo.fechaHoraArqueo)}
+          {arqueo.tipoArqueo === 'Sorpresivo' || arqueo.tipoArqueo === 'Programado' ? t(arqueo.tipoArqueo) : arqueo.tipoArqueo} · {formatearFechaHora(arqueo.fechaHoraArqueo, language)}
         </span>
         <Badge
           className={cn(
@@ -41,7 +44,7 @@ export function ResumenArqueo({ arqueo, valores }: { arqueo: Arqueo; valores: Re
             estado === 'ANULADO' && 'bg-muted text-muted-foreground',
           )}
         >
-          {etiquetaEstadoArqueo(arqueo.estado)}
+          {etiquetaEstadoArqueo(arqueo.estado, language)}
         </Badge>
       </div>
 
@@ -60,33 +63,33 @@ export function ResumenArqueo({ arqueo, valores }: { arqueo: Arqueo; valores: Re
         )}
         <div className="flex flex-col gap-1">
           <p className={cn('text-xl font-bold tracking-tight tabular-nums', cuadra ? 'text-heading' : 'text-destructive')}>
-            {textoDiferencia(arqueo)}
+            {textoDiferencia(arqueo, language)}
           </p>
           <p className="text-sm text-muted-foreground">
             {sinDato
-              ? 'Este arqueo no guardó el saldo del sistema ni el contado.'
+              ? t("Este arqueo no guardó el saldo del sistema ni el contado.")
               : cuadra
-              ? 'El efectivo contado coincide con el saldo del sistema.'
+              ? t("El efectivo contado coincide con el saldo del sistema.")
               : arqueoPendiente(arqueo)
-                ? 'Al aprobar el arqueo se registran los ajustes que igualan el sistema con lo contado.'
-                : 'La diferencia se registró con movimientos de ajuste.'}
+                ? t("Al aprobar el arqueo se registran los ajustes que igualan el sistema con lo contado.")
+                : t("La diferencia se registró con movimientos de ajuste.")}
           </p>
         </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-6 gap-y-4 rounded-2xl border border-border p-5">
         <div className="flex flex-col gap-0.5">
-          <dt className="text-sm text-muted-foreground">Según el sistema</dt>
-          <dd className="text-lg font-semibold text-heading tabular-nums">{montoArqueo(arqueo.saldoTeorico)}</dd>
+          <dt className="text-sm text-muted-foreground">{t("Según el sistema")}</dt>
+          <dd className="text-lg font-semibold text-heading tabular-nums">{montoArqueo(arqueo.saldoTeorico, language)}</dd>
         </div>
         <div className="flex flex-col gap-0.5">
-          <dt className="text-sm text-muted-foreground">Contado</dt>
-          <dd className="text-lg font-semibold text-heading tabular-nums">{montoArqueo(arqueo.saldoFisico)}</dd>
+          <dt className="text-sm text-muted-foreground">{t("Contado")}</dt>
+          <dd className="text-lg font-semibold text-heading tabular-nums">{montoArqueo(arqueo.saldoFisico, language)}</dd>
         </div>
         {arqueo.idsMovimientosAjuste.length > 0 && (
           <div className="col-span-2 flex flex-col gap-0.5">
-            <dt className="text-sm text-muted-foreground">Movimientos de ajuste</dt>
-            <dd className="font-medium text-heading">{arqueo.idsMovimientosAjuste.map((id) => `N.º ${id}`).join(', ')}</dd>
+            <dt className="text-sm text-muted-foreground">{t("Movimientos de ajuste")}</dt>
+            <dd className="font-medium text-heading">{arqueo.idsMovimientosAjuste.map((id) => `${t('N.º')} ${id}`).join(', ')}</dd>
           </div>
         )}
       </dl>
@@ -95,7 +98,7 @@ export function ResumenArqueo({ arqueo, valores }: { arqueo: Arqueo; valores: Re
 
       {diferencias.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-sm font-semibold text-heading">Piezas que no cuadran</p>
+          <p className="text-sm font-semibold text-heading">{t("Piezas que no cuadran")}</p>
           <ul className="flex flex-wrap gap-2">
             {diferencias.map((item) => {
               const valor = valores.get(item.idDenominacion)

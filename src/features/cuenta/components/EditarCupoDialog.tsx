@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { ComponentProps } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -40,13 +41,14 @@ interface EditarCupoDialogProps {
 
 /** CTA-08 · Crea o reemplaza el cupo personalizado de un canal (SUPERVISOR y ADMIN) */
 export function EditarCupoDialog({ idCuenta, cupo, nombreCanal, onCerrar, onGuardado }: EditarCupoDialogProps) {
+  const t = useTranslate()
   return (
     <Dialog open={cupo !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-heading">Cupo personalizado · {nombreCanal}</DialogTitle>
+          <DialogTitle className="text-lg font-semibold text-heading">{t("Cupo personalizado ·")} {nombreCanal}</DialogTitle>
           <DialogDescription>
-            Reemplaza el cupo de este canal. Ningún valor puede superar el cupo del producto.
+            {t("Reemplaza el cupo de este canal. Ningún valor puede superar el cupo del producto.")}
           </DialogDescription>
         </DialogHeader>
         {cupo && (
@@ -65,6 +67,8 @@ interface FormularioCupoProps {
 }
 
 function FormularioCupo({ idCuenta, cupo, onCancelar, onGuardado }: FormularioCupoProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const actualizar = useActualizarCupo(idCuenta)
   const {
     register,
@@ -96,7 +100,7 @@ function FormularioCupo({ idCuenta, cupo, onCancelar, onGuardado }: FormularioCu
         />
         {error ? (
           <p id={`${id}-error`} className="text-sm text-destructive">
-            {error}
+            {localize(error)}
           </p>
         ) : (
           ayuda && (
@@ -114,39 +118,39 @@ function FormularioCupo({ idCuenta, cupo, onCancelar, onGuardado }: FormularioCu
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        {campo('cupoDiario', 'Cupo diario (USD)', monto)}
-        {campo('cupoMensual', 'Cupo mensual (USD)', monto)}
-        {campo('montoMaxTransaccion', 'Máximo por transacción (USD)', monto)}
-        {campo('maxTransaccionesDia', 'Transacciones por día', { inputMode: 'numeric' })}
-        {campo('fechaVigencia', 'Vigente hasta', { type: 'date' }, 'Opcional. Último día en que rige; vacío no caduca.')}
+        {campo('cupoDiario', t("Cupo diario (USD)"), monto)}
+        {campo('cupoMensual', t("Cupo mensual (USD)"), monto)}
+        {campo('montoMaxTransaccion', t("Máximo por transacción (USD)"), monto)}
+        {campo('maxTransaccionesDia', t("Transacciones por día"), { inputMode: 'numeric' })}
+        {campo('fechaVigencia', t("Vigente hasta"), { type: 'date' }, t("Opcional. Último día en que rige; vacío no caduca."))}
       </div>
 
       <fieldset className="grid gap-3 rounded-lg border border-border p-3">
-        <legend className="px-1 font-semibold">Pedido del cliente</legend>
+        <legend className="px-1 font-semibold">{t("Pedido del cliente")}</legend>
         <label className="flex items-center gap-2">
           <input type="checkbox" {...register('solicitadoPorCliente')} />
-          El cliente solicitó este ajuste
+          {t("El cliente solicitó este ajuste")}
         </label>
-        {errors.solicitadoPorCliente && <p role="alert" className="text-sm text-destructive">{errors.solicitadoPorCliente.message}</p>}
-        <Label htmlFor="cupo-documento">Documento verificado</Label>
+        {errors.solicitadoPorCliente && <p role="alert" className="text-sm text-destructive">{errors.solicitadoPorCliente.message && localize(errors.solicitadoPorCliente.message)}</p>}
+        <Label htmlFor="cupo-documento">{t("Documento verificado")}</Label>
         <select id="cupo-documento" className={campoClassName} aria-invalid={!!errors.documentoVerificado} {...register('documentoVerificado')}>
-          <option value="">Selecciona un documento</option>
-          {Object.entries(DOCUMENTOS_CUPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{nombre}</option>)}
+          <option value="">{t("Selecciona un documento")}</option>
+          {Object.entries(DOCUMENTOS_CUPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{localize(nombre)}</option>)}
         </select>
-        {errors.documentoVerificado && <p role="alert" className="text-sm text-destructive">{errors.documentoVerificado.message}</p>}
+        {errors.documentoVerificado && <p role="alert" className="text-sm text-destructive">{errors.documentoVerificado.message && localize(errors.documentoVerificado.message)}</p>}
       </fieldset>
 
       {actualizar.isError && (
-        <Aviso tono="error">{mensajeErrorCupos(toApiError(actualizar.error), 'editar')}</Aviso>
+        <Aviso tono="error">{mensajeErrorCupos(toApiError(actualizar.error), 'editar', localize)}</Aviso>
       )}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
+          {t("Cancelar")}
         </Button>
         <Button type="submit" size="lg" disabled={actualizar.isPending} className="rounded-lg px-4 font-semibold">
           {actualizar.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-          Guardar cupo
+          {t("Guardar cupo")}
         </Button>
       </DialogFooter>
     </form>

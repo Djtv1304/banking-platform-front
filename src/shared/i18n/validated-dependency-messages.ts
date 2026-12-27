@@ -81,7 +81,6 @@ export const validatedDependencyMessages = {
   "Rechaza dígito verificador incorrecto": "Reject invalid check digit",
   "Permite usarlo como principal": "Allow as primary",
   "Tipo activo": "Active type",
-  "Solicitar aprobación": "Request approval",
   "Resumen de la cooperativa": "Cooperative summary",
   "Eliminada": "Deleted",
   "Fin de vigencia": "End date",

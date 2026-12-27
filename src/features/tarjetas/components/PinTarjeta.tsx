@@ -1,3 +1,4 @@
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { Download, KeyRound, LoaderCircle } from 'lucide-react'
 
@@ -32,8 +33,10 @@ type Dialogo = 'regenerar' | 'sobre' | null
 
 /** TAR-05 y TAR-07 · El PIN lo genera el HSM: aquí solo se pide uno nuevo o se descarga su sobre */
 export function PinTarjeta({ tarjeta, permisos }: PinTarjetaProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const [dialogo, setDialogo] = useState<Dialogo>(null)
-  const [confirmacion, setConfirmacion] = useState<string | null>(null)
+  const [confirmacion, setConfirmacion] = useState<{ tipo: 'regenerar' | 'sobre'; fecha: Date; debito?: boolean } | null>(null)
 
   const regenerar = permisos.pin && admiteRegenerarPin(tarjeta)
   const sobre = permisos.sobrePin && admiteSobrePin(tarjeta) && !tarjeta.sobreDescargadoEn
@@ -43,7 +46,7 @@ export function PinTarjeta({ tarjeta, permisos }: PinTarjetaProps) {
     setConfirmacion(null)
     setDialogo(siguiente)
   }
-  const terminar = (mensaje: string) => {
+  const terminar = (mensaje: NonNullable<typeof confirmacion>) => {
     setDialogo(null)
     setConfirmacion(mensaje)
   }
@@ -54,22 +57,22 @@ export function PinTarjeta({ tarjeta, permisos }: PinTarjetaProps) {
         <h2 id="pin-tarjeta" className="text-lg font-semibold text-heading">
           PIN
         </h2>
-        <p className="text-sm text-muted-foreground">El PIN lo genera el sistema de seguridad y nunca se muestra en pantalla.</p>
+        <p className="text-sm text-muted-foreground">{t("El PIN lo genera el sistema de seguridad y nunca se muestra en pantalla.")}</p>
       </header>
 
-      {confirmacion && <Aviso>{confirmacion}</Aviso>}
+      {confirmacion && <Aviso>{confirmacion.tipo === 'regenerar' ? t('El PIN se regeneró el {fecha}.', { fecha: formatearFechaHora(confirmacion.fecha, idioma) }) : t('Descargaste el sobre de PIN el {fecha}.', { fecha: formatearFechaHora(confirmacion.fecha, idioma) })}{confirmacion.debito && ' ' + t(AVISO_SOBRE_PIN)}</Aviso>}
 
       <div className="flex flex-wrap gap-3">
         {regenerar && (
           <Button type="button" variant="outline" size="lg" onClick={() => abrir('regenerar')} className="rounded-lg px-4">
             <KeyRound />
-            Regenerar PIN
+            {t("Regenerar PIN")}
           </Button>
         )}
         {sobre && (
           <Button type="button" variant="outline" size="lg" onClick={() => abrir('sobre')} className="rounded-lg px-4">
             <Download />
-            Descargar sobre de PIN
+            {t("Descargar sobre de PIN")}
           </Button>
         )}
       </div>
@@ -91,33 +94,34 @@ export function PinTarjeta({ tarjeta, permisos }: PinTarjetaProps) {
 interface PasoProps {
   tarjeta: Tarjeta
   onCancelar: () => void
-  onTerminado: (mensaje: string) => void
+  onTerminado: (mensaje: { tipo: 'regenerar' | 'sobre'; fecha: Date; debito?: boolean }) => void
 }
 
 function RegenerarPin({ tarjeta, onCancelar, onTerminado }: PasoProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const regenerar = useRegenerarPin(tarjeta.idTarjeta)
   const debito = tarjeta.tipoTarjeta === 'Debito'
 
   const confirmar = () =>
     regenerar.mutate(undefined, {
       onSuccess: () => {
-        const base = `El PIN se regeneró el ${formatearFechaHora(new Date())}.`
-        onTerminado(debito ? `${base} ${AVISO_SOBRE_PIN}` : base)
+        onTerminado({ tipo: 'regenerar', fecha: new Date(), debito })
       },
     })
 
   return (
     <Confirmacion
-      titulo={`Regenerar PIN · ${tarjeta.numeroEnmascarado}`}
+      titulo={t('Regenerar PIN · {numero}', { numero: tarjeta.numeroEnmascarado })}
       descripcion={
         <>
-          El sistema genera un PIN nuevo y el anterior deja de servir. Nadie lo ve en pantalla.
-          {debito && ' Se genera también un sobre de PIN nuevo para entregarlo al cliente.'}
+          {t("El sistema genera un PIN nuevo y el anterior deja de servir. Nadie lo ve en pantalla.")}
+          {debito && ' ' + t('Se genera también un sobre de PIN nuevo para entregarlo al cliente.')}
         </>
       }
-      error={regenerar.isError ? mensajeErrorAccionTarjeta(toApiError(regenerar.error), 'pin') : null}
+      error={regenerar.isError ? mensajeErrorAccionTarjeta(toApiError(regenerar.error), 'pin', idioma) : null}
       pendiente={regenerar.isPending}
-      etiqueta="Regenerar PIN"
+      etiqueta={t("Regenerar PIN")}
       onCancelar={onCancelar}
       onConfirmar={confirmar}
     />
@@ -125,20 +129,22 @@ function RegenerarPin({ tarjeta, onCancelar, onTerminado }: PasoProps) {
 }
 
 function DescargarSobre({ tarjeta, onCancelar, onTerminado }: PasoProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const descargar = useDescargarSobrePin(tarjeta.idTarjeta)
 
   const confirmar = () =>
     descargar.mutate(undefined, {
-      onSuccess: () => onTerminado(`Descargaste el sobre de PIN el ${formatearFechaHora(new Date())}.`),
+      onSuccess: () => onTerminado({ tipo: 'sobre', fecha: new Date() }),
     })
 
   return (
     <Confirmacion
-      titulo={`Sobre de PIN · ${tarjeta.numeroEnmascarado}`}
-      descripcion="El sobre solo se puede descargar una vez. Descárgalo cuando vayas a imprimirlo y entrégalo al cliente con la tarjeta."
-      error={descargar.isError ? mensajeErrorAccionTarjeta(toApiError(descargar.error), 'sobrePin') : null}
+      titulo={t('Sobre de PIN · {numero}', { numero: tarjeta.numeroEnmascarado })}
+      descripcion={t("El sobre solo se puede descargar una vez. Descárgalo cuando vayas a imprimirlo y entrégalo al cliente con la tarjeta.")}
+      error={descargar.isError ? mensajeErrorAccionTarjeta(toApiError(descargar.error), 'sobrePin', idioma) : null}
       pendiente={descargar.isPending}
-      etiqueta="Descargar sobre"
+      etiqueta={t("Descargar sobre")}
       onCancelar={onCancelar}
       onConfirmar={confirmar}
     />
@@ -156,6 +162,7 @@ interface ConfirmacionProps {
 }
 
 function Confirmacion({ titulo, descripcion, error, pendiente, etiqueta, onCancelar, onConfirmar }: ConfirmacionProps) {
+  const t = useTranslate()
   return (
     <>
       <DialogHeader>
@@ -165,7 +172,7 @@ function Confirmacion({ titulo, descripcion, error, pendiente, etiqueta, onCance
       {error && <Aviso tono="error">{error}</Aviso>}
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Volver
+          {t("Volver")}
         </Button>
         <Button type="button" size="lg" disabled={pendiente} onClick={onConfirmar} className="rounded-lg px-4 font-semibold">
           {pendiente && <LoaderCircle className="animate-spin" />}

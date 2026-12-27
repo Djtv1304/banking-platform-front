@@ -393,9 +393,11 @@ export function descriptorCatalogo(language: Language, clave: string, propiedad:
 
 /** Valor de enum fijo del contrato; no modifica el valor enviado ni otros campos. */
 export function valorCatalogo(language: Language, clave: string, campo: string, valor: string): string {
+  if (language === 'es' && clave === 'tipos-movimiento-caja' && campo === 'naturaleza') return valor === 'I' ? 'Ingreso' : valor === 'E' ? 'Egreso' : valor
   if (language !== 'en') return valor
   // Solo enums del contrato y únicamente en su campo correspondiente.
   const opciones: Record<string, Record<string, string>> = {
+    'tipos-movimiento-caja:naturaleza': { I: 'Inflow', E: 'Outflow', Ingreso: 'Inflow', Egreso: 'Outflow' },
     'canales:modo': { Digital: 'Digital', Presencial: 'In person', Ambos: 'Both' },
     'denominaciones:tipoPieza': { Billete: 'Banknote', Moneda: 'Coin' },
     'comisiones:tipoCalculo': { Fijo: 'Fixed', Porcentaje: 'Percentage' },

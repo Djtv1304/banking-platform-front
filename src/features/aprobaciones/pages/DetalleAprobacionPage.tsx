@@ -65,7 +65,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   })
   const resolver = useResolverAprobacion(id, detalle.data?.codigoTransaccion)
   const [accion, setAccion] = useState<Accion | null>(null)
-  const [mensaje, setMensaje] = useState<string | { tipo: 'aplicado' | 'estado' | 'recuperacion' | 'rechazo'; estado?: import('@/features/aprobaciones/api/aprobaciones.contract').Solicitud['estado'] } | null>(null)
+  const [mensaje, setMensaje] = useState<string | { tipo: 'cierre'; codigo: string } | { tipo: 'aplicado' | 'estado' | 'recuperacion' | 'rechazo'; estado?: import('@/features/aprobaciones/api/aprobaciones.contract').Solicitud['estado'] } | null>(null)
   const [verificar, setVerificar] = useState<'estado' | 'recuperacion' | null>(null)
   const form = useForm<{ comentario: string }>({ resolver: zodResolver(comentarioSchema(accion ?? 'aprobar', esCorte)), defaultValues: { comentario: '' } })
   if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t('El número de solicitud no es válido.')}</Aviso>
@@ -75,9 +75,9 @@ function DetalleAprobacion({ id }: { id: number }) {
   if (errorMatriz) return <Aviso tono="error">{translateKnown(mensajeMatrizCorte)}</Aviso>
   if (detalle.isError) return <ErrorApi error={detalle.error} mensaje={t('No se pudo consultar la solicitud.')} reintentar={() => void detalle.refetch()} />
   const s = detalle.data
-  if (esCorte && contextoCorte.pendiente) return <Cargando texto="Verificando agencia operativa..." />
-  if (esCorte && !contextoCorte.esMatriz) return <Aviso tono="error">{mensajeMatrizCorte}</Aviso>
-  if (esCorte && !puedeConsultarCorte) return <Aviso tono="error">No tienes permiso para consultar esta solicitud de corte.</Aviso>
+  if (esCorte && contextoCorte.pendiente) return <Cargando texto={t('Verificando agencia operativa...')} />
+  if (esCorte && !contextoCorte.esMatriz) return <Aviso tono="error">{translateKnown(mensajeMatrizCorte)}</Aviso>
+  if (esCorte && !puedeConsultarCorte) return <Aviso tono="error">{t('No tienes permiso para consultar esta solicitud de corte.')}</Aviso>
   const manifiesto = plan.isSuccess ? plan.data : undefined
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const puedeAprobar = s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
@@ -99,8 +99,8 @@ function DetalleAprobacion({ id }: { id: number }) {
   const cuentaJudicial = (pagoJudicial || levantamientoJudicial) ? /^([1-9]\d*):[1-9]\d*$/.exec(s.idObjetivo)?.[1] : undefined
   const mismaAgencia = Boolean(s.idAgencia && usuario?.idAgencia === s.idAgencia)
   const revisarOrden = pagoJudicial
-    ? 'Coteja la autoridad, la referencia, el beneficiario, la cuenta y el importe con la instrucción del expediente.'
-    : 'Coteja la autenticidad y el alcance de la orden de levantamiento con el expediente.'
+    ? t("Coteja la autoridad, la referencia, el beneficiario, la cuenta y el importe con la instrucción del expediente.")
+    : t("Coteja la autenticidad y el alcance de la orden de levantamiento con el expediente.")
   const esLimite = esLimiteOperacion(s)
   const presentacionParametro = {
     campo: (clave: string) => {
@@ -119,12 +119,12 @@ function DetalleAprobacion({ id }: { id: number }) {
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
     : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
-  const objetivo = esCorte ? NOMBRE_RECLASIFICACION
+  const objetivo = esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
     : esCancelacionParametro ? t('Cancelación de un valor programado')
-    : esReverso ? `Reverso de la transacción ${s.idObjetivo}`
-      : levantamientoJudicial ? 'Levantamiento de retención judicial'
-      : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo)
-      : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0)
+    : esReverso ? t('Reverso de la transacción {id}', { id: s.idObjetivo })
+      : levantamientoJudicial ? t("Levantamiento de retención judicial")
+      : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo, t)
+      : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0, t)
         : esLimiteCaja ? (typeof s.antes.codigoCaja === 'string' ? t('Cambio de límite de efectivo · Caja {codigo}', { codigo: s.antes.codigoCaja }) : t('Cambio de límite de efectivo'))
           : `${etiquetaObjetivo(s.tipoObjetivo, t)}: ${s.idObjetivo}`
   const esTarjeta = s.codigoTransaccion === 'TAR-SOLICITAR' && s.tipoObjetivo === 'Tarjeta' && /^[1-9]\d*$/.test(s.idObjetivo)
@@ -152,7 +152,7 @@ function DetalleAprobacion({ id }: { id: number }) {
         setMensaje({ tipo: 'recuperacion' })
         setAccion(null)
       } else if (accion === 'cerrar-fallida' && code && Object.hasOwn(erroresCierre, code)) {
-        setMensaje(translateKnown(erroresCierre[code]))
+        setMensaje({ tipo: 'cierre', codigo: code })
         setAccion(null)
       } else if (accion === 'revocar' && status === 409) {
         setMensaje(toApiError(error).message)
@@ -168,7 +168,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   return <section className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-6">
     <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground">
       {state?.desdeHistorial === 'reclasificacion'
-        ? <Link to={RUTA_HISTORIAL_RECLASIFICACION}><ArrowLeft aria-hidden /> Volver al historial de reclasificación</Link>
+        ? <Link to={RUTA_HISTORIAL_RECLASIFICACION}><ArrowLeft aria-hidden /> {t('Volver al historial de reclasificación')}</Link>
         : <Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link>}
     </Button>
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}</header>
@@ -183,26 +183,26 @@ function DetalleAprobacion({ id }: { id: number }) {
       <Button asChild variant="outline"><Link to={'/contabilidad/plantillas?version=' + s.idObjetivo}>{t('Consultar movimientos de la versión')}</Link></Button>}
     {esTarjeta && <Button asChild variant="outline"><Link to={`/tarjetas/${s.idObjetivo}`}>{t('Consultar tarjeta {id}', { id: s.idObjetivo })}</Link></Button>}
     {cuentaJudicial && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.consultar) &&
-      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial}>Consultar cuenta de origen</Link></Button>}
+      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial}>{t("Consultar cuenta de origen")}</Link></Button>}
     {pagoJudicial && cuentaJudicial && s.estado === 'Ejecutada' && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.movimientos) &&
-      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial + '/movimientos?tipo=Ejecucion_Retencion'}>Consultar movimientos y comprobantes</Link></Button>}
+      <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial + '/movimientos?tipo=Ejecucion_Retencion'}>{t("Consultar movimientos y comprobantes")}</Link></Button>}
     {puedeAprobar && (pagoJudicial || levantamientoJudicial) && <Aviso>{revisarOrden}</Aviso>}
-    {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
+    {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'cierre' ? translateKnown(erroresCierre[mensaje.codigo]) : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
     {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{translateKnown(estadosCorte[s.estado])}</Aviso>}
     {!esCorte && s.estado === 'Aprobada' && <Aviso>{t('El cambio está pendiente de aplicación.')}</Aviso>}
     {s.codigoError && <Aviso tono="error">{esCorte && s.codigoError === 'CORTE_REVOCADO'
-      ? 'El corte fue revocado (CORTE_REVOCADO).'
-      : esCorte ? 'Código de la solicitud: ' + s.codigoError : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
+      ? t("El corte fue revocado (CORTE_REVOCADO).")
+      : esCorte ? t('Código de la solicitud: {codigo}', { codigo: s.codigoError }) : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
     {esCorte && puedeConsultarManifiesto && <>
-      {plan.isPending && <Cargando texto="Cargando manifiesto del corte..." />}
-      {plan.isError && <Aviso tono="error">{errorCorte(plan.error, false)} <Button variant="outline" onClick={() => void plan.refetch()}>Reintentar consulta</Button></Aviso>}
+      {plan.isPending && <Cargando texto={t('Cargando manifiesto del corte...')} />}
+      {plan.isError && <Aviso tono="error">{errorCorte(plan.error, false, translateKnown)} <Button variant="outline" onClick={() => void plan.refetch()}>{t("Reintentar consulta")}</Button></Aviso>}
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}{!verificar && puedeCerrarFallida && <Button variant="outline" onClick={() => abrir('cerrar-fallida')}>{t('Cerrar sin aplicar')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
-    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? 'Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.' : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? 'Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.' : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
+    <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? t("Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.") : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? t("Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.") : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
       <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">{accion && comentarioObligatorio(accion, esCorte) ? t('Comentario obligatorio') : t('Comentario opcional')}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{translateKnown(form.formState.errors.comentario.message ?? '')}</p>}</div>
         {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
           ? t('Consulta la solicitud para confirmar el resultado.')
@@ -216,9 +216,10 @@ function DetalleAprobacion({ id }: { id: number }) {
 
 /** E7-08 · Billetes y monedas que mueve el reverso en ventanilla, como los declaró quien lo solicita */
 function EfectivoReverso({ filas, total }: { filas: FilaPiezas[]; total: string }) {
+  const t = useTranslate()
   return <div className="space-y-2">
-    <h3 className="font-semibold">Desglose del efectivo</h3>
-    <TablaPiezas titulo="Desglose del efectivo del reverso" filas={filas} />
-    <p className="text-sm">Total del desglose: <span className="font-medium tabular-nums">{total}</span></p>
+    <h3 className="font-semibold">{t("Desglose del efectivo")}</h3>
+    <TablaPiezas titulo={t('Desglose del efectivo del reverso')} filas={filas} />
+    <p className="text-sm">{t("Total del desglose:")} <span className="font-medium tabular-nums">{total}</span></p>
   </div>
 }

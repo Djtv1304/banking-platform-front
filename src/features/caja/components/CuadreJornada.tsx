@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { Check, ClipboardList, LoaderCircle, Lock, RefreshCw, Undo2 } from 'lucide-react'
@@ -11,12 +12,14 @@ import { Bloque, Dato, ErrorBloque } from '@/features/caja/components/Bloques'
 import { DevolucionPendiente } from '@/features/caja/components/DevolucionPendiente'
 import { FormularioConteo, FormularioDevolucion } from '@/features/caja/components/FormulariosCuadre'
 import { useCerrarJornada, useCuadre, useDevolucion, useGenerarCuadre } from '@/features/caja/hooks/useCaja'
-import { estadoCuadre, olvidarConteo, olvidarDevolucion, PASOS_CUADRE, pasoCuadre, renglonesHoja, textoDiferencia, TITULO_PASO, type PasoCuadre } from '@/features/caja/lib/cuadre'
+import { ESTADO_CUADRE, estadoCuadre, olvidarConteo, olvidarDevolucion, PASOS_CUADRE, pasoCuadre, renglonesHoja, textoDiferencia, TITULO_PASO, type PasoCuadre } from '@/features/caja/lib/cuadre'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 
-const monto = (valor: number | null | undefined) => (valor == null ? '—' : formatearMonto(valor))
+const monto = (valor: number | null | undefined, language: 'es' | 'en') => (valor == null ? '—' : formatearMonto(valor, language))
 
 function Pasos({ actual }: { actual: PasoCuadre }) {
+  const traducir = useTranslateKnown()
+  const t = useTranslate()
   const indice = PASOS_CUADRE.indexOf(actual)
   return (
     <ol className="flex flex-wrap gap-2 text-sm">
@@ -30,8 +33,8 @@ function Pasos({ actual }: { actual: PasoCuadre }) {
           )}
         >
           {i < indice ? <Check aria-hidden className="size-3.5" /> : <span aria-hidden>{i + 1}.</span>}
-          {TITULO_PASO[paso]}
-          {i < indice && <span className="sr-only">(hecho)</span>}
+          {traducir(TITULO_PASO[paso])}
+          {i < indice && <span className="sr-only">{t("(hecho)")}</span>}
         </li>
       ))}
     </ol>
@@ -39,36 +42,39 @@ function Pasos({ actual }: { actual: PasoCuadre }) {
 }
 
 function HojaCuadre({ cuadre }: { cuadre: Cuadre }) {
+  const traducir = useTranslateKnown()
+  const language = useLanguage()
+  const t = useTranslate()
   const estado = estadoCuadre(cuadre.estadoCuadre)
   return (
     <div className="flex flex-col gap-4">
       <table className="w-full text-sm">
-        <caption className="sr-only">Hoja de cuadre</caption>
+        <caption className="sr-only">{t("Hoja de cuadre")}</caption>
         <tbody className="divide-y divide-border">
           {renglonesHoja(cuadre).map(({ concepto, monto: valor, signo }) => (
             <tr key={concepto}>
               <th scope="row" className="py-2 text-left font-normal text-muted-foreground">
-                {concepto}
+                {traducir(concepto)}
               </th>
               <td className="py-2 text-right tabular-nums">
                 {signo && valor ? `${signo} ` : ''}
-                {monto(valor)}
+                {monto(valor, language)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <dl className="grid gap-4 sm:grid-cols-3">
-        <Dato etiqueta="Debería haber">{monto(cuadre.saldoEsperado)}</Dato>
-        <Dato etiqueta="Contado">{monto(cuadre.saldoFinalFisico)}</Dato>
-        <Dato etiqueta="Resultado">
+        <Dato etiqueta={t("Debería haber")}>{monto(cuadre.saldoEsperado, language)}</Dato>
+        <Dato etiqueta={t("Contado")}>{monto(cuadre.saldoFinalFisico, language)}</Dato>
+        <Dato etiqueta={t("Resultado")}>
           <span className="flex flex-wrap items-center gap-2">
-            <InsigniaEstado tono={estado.tono}>{estado.texto}</InsigniaEstado>
-            <span className="text-sm font-normal text-muted-foreground">{textoDiferencia(cuadre.diferenciaDinero)}</span>
+            <InsigniaEstado tono={estado.tono}>{Object.hasOwn(ESTADO_CUADRE, cuadre.estadoCuadre.trim().toUpperCase()) ? traducir(estado.texto) : estado.texto}</InsigniaEstado>
+            <span className="text-sm font-normal text-muted-foreground">{textoDiferencia(cuadre.diferenciaDinero, language)}</span>
           </span>
         </Dato>
       </dl>
-      {cuadre.fechaHoraCuadre && <p className="text-xs text-muted-foreground">Cuadre iniciado el {formatearFechaHora(cuadre.fechaHoraCuadre)}</p>}
+      {cuadre.fechaHoraCuadre && <p className="text-xs text-muted-foreground">{t("Cuadre iniciado el")} {formatearFechaHora(cuadre.fechaHoraCuadre, language)}</p>}
     </div>
   )
 }
@@ -79,6 +85,8 @@ function HojaCuadre({ cuadre }: { cuadre: Cuadre }) {
  * donde quedó.
  */
 export function CuadreJornada({ jornada }: { jornada: Jornada }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const idJornada = jornada.idJornadaCaja
   const cuadre = useCuadre(idJornada)
   const generar = useGenerarCuadre(idJornada)
@@ -90,14 +98,14 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
 
   if (cuadre.isPending) {
     return (
-      <Bloque id="cuadre-titulo" titulo="Cuadre y cierre">
-        <Cargando texto="Consultando el cuadre…" />
+      <Bloque id="cuadre-titulo" titulo={t("Cuadre y cierre")}>
+        <Cargando texto={t("Consultando el cuadre…")} />
       </Bloque>
     )
   }
   if (cuadre.isError) {
     return (
-      <Bloque id="cuadre-titulo" titulo="Cuadre y cierre">
+      <Bloque id="cuadre-titulo" titulo={t("Cuadre y cierre")}>
         <ErrorBloque error={cuadre.error} que="consultar el cuadre" cargando={cuadre.isFetching} reintentar={() => void cuadre.refetch()} />
       </Bloque>
     )
@@ -122,18 +130,18 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
   }
 
   return (
-    <Bloque id="cuadre-titulo" titulo="Cuadre y cierre">
+    <Bloque id="cuadre-titulo" titulo={t("Cuadre y cierre")}>
       <Pasos actual={paso} />
 
       {hoja === null ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">
-            Al terminar de atender, empieza el cuadre: verás cuánto efectivo debería haber en tu ventanilla según tus operaciones del día.
+            {t("Al terminar de atender, empieza el cuadre: verás cuánto efectivo debería haber en tu ventanilla según tus operaciones del día.")}
           </p>
-          {generar.isError && <ErrorApi error={generar.error} mensaje={mensajeErrorCaja(generar.error, 'cuadrar la caja', true)} />}
+          {generar.isError && <ErrorApi error={generar.error} mensaje={mensajeErrorCaja(generar.error, 'cuadrar la caja', true, language)} />}
           <Button onClick={() => generar.mutate()} disabled={generar.isPending} className="min-h-11 w-fit rounded-xl px-6 font-semibold">
             {generar.isPending ? <LoaderCircle className="animate-spin" /> : <ClipboardList />}
-            Empezar el cuadre
+            {t("Empezar el cuadre")}
           </Button>
         </div>
       ) : (
@@ -158,18 +166,17 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
           {paso === 'autorizar' && (
             <div className="flex flex-col gap-4">
               <Aviso>
-                Tu cuadre tiene diferencia ({textoDiferencia(hoja.diferenciaDinero).toLowerCase()}). Un supervisor de tu agencia debe autorizarla
-                antes de que devuelvas el efectivo.
+                {t("Tu cuadre tiene diferencia (")}{textoDiferencia(hoja.diferenciaDinero, language).toLowerCase()}{t("). Un supervisor de tu agencia debe autorizarla antes de que devuelvas el efectivo.")}
               </Aviso>
               <div className="flex flex-wrap gap-3">
                 <Button disabled={cuadre.isFetching} onClick={() => void cuadre.refetch()} className="min-h-11 rounded-xl px-6 font-semibold">
                   <RefreshCw className={cn(cuadre.isFetching && 'animate-spin')} />
-                  Ver si ya la autorizó
+                  {t("Ver si ya la autorizó")}
                 </Button>
                 {admiteConteo && (
                   <Button variant="outline" onClick={() => setRecontar(true)} className="min-h-11 rounded-xl px-6">
                     <Undo2 />
-                    Corregir el conteo
+                    {t("Corregir el conteo")}
                   </Button>
                 )}
               </div>
@@ -178,7 +185,7 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
 
           {paso === 'devolver' &&
             (devolucion.isPending ? (
-              <Cargando texto="Consultando la devolución…" />
+              <Cargando texto={t("Consultando la devolución…")} />
             ) : devolucion.isError ? (
               <ErrorBloque error={devolucion.error} que="consultar la devolución" cargando={devolucion.isFetching} reintentar={() => void devolucion.refetch()} />
             ) : pendiente ? (
@@ -202,11 +209,11 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
           {paso === 'cerrar' && (
             <div className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">
-                Tu ventanilla quedó en cero. Al cerrar la jornada ya no podrás registrar operaciones en ella hoy.
+                {t("Tu ventanilla quedó en cero. Al cerrar la jornada ya no podrás registrar operaciones en ella hoy.")}
               </p>
               <Button onClick={() => setConfirmarCierre(true)} disabled={cierre.isPending} className="min-h-11 w-fit rounded-xl px-6 font-semibold">
                 <Lock />
-                Cerrar la jornada
+                {t("Cerrar la jornada")}
               </Button>
             </div>
           )}
@@ -214,7 +221,7 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
             <Aviso tono="error">
               {desactualizado && !admiteConteo
                 ? 'Hubo operaciones después de tu conteo y el cuadre ya no admite otro. Avisa a tu supervisor.'
-                : mensajeErrorCaja(cierre.error, 'cerrar la jornada', true)}
+                : mensajeErrorCaja(cierre.error, 'cerrar la jornada', true, language)}
             </Aviso>
           )}
         </>
@@ -223,9 +230,9 @@ export function CuadreJornada({ jornada }: { jornada: Jornada }) {
       <DialogoConfirmacion
         abierto={confirmarCierre}
         onAbiertoChange={(abierto) => !cierre.isPending && setConfirmarCierre(abierto)}
-        titulo="¿Cerrar la jornada?"
-        descripcion="La ventanilla queda cerrada por hoy y el cuadre no admite más cambios."
-        textoConfirmar="Cerrar la jornada"
+        titulo={t("¿Cerrar la jornada?")}
+        descripcion={t("La ventanilla queda cerrada por hoy y el cuadre no admite más cambios.")}
+        textoConfirmar={t("Cerrar la jornada")}
         destructiva
         procesando={cierre.isPending}
         onConfirmar={() => cerrar().catch(() => undefined)}

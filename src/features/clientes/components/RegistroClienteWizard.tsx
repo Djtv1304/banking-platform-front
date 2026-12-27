@@ -11,7 +11,7 @@ import {
 } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
 import { usePermisos, usePuedeFuncion } from '@/features/auth'
-import { registrarCliente, reincorporarCliente, errorRegistro, type ClienteRegistrado, type EvaluacionAlta } from '@/features/clientes/api/registro-cliente'
+import { registrarCliente, reincorporarCliente, type ClienteRegistrado, type EvaluacionAlta } from '@/features/clientes/api/registro-cliente'
 import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
 import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
@@ -25,6 +25,7 @@ import { EvaluacionRiesgoForm } from '@/features/clientes/components/EvaluacionR
 import { ConsentimientoEmpresa, type AltaEmpresa } from '@/features/clientes/components/ConsentimientoEmpresa'
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
 import { mensajeErrorReincorporacion } from '@/features/clientes/lib/estado-presentacion'
+import { esEstadoCliente } from '@/features/clientes/lib/consulta'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
   ACTIVIDAD_VACIA,
@@ -360,7 +361,7 @@ export function RegistroClienteWizard({
           <>
             <DatosClienteStep form={datosForm} soloDocumento verificar={verificarDocumento} onNext={() => irA(2)} />
             {consultaDocumento.isPending && <p role="status">{t('Comprobando documento…')}</p>}
-            {consultaDocumento.isError && <Aviso tono="error">{localize(toApiError(consultaDocumento.error).message)}</Aviso>}
+            {consultaDocumento.isError && <Aviso tono="error">{toApiError(consultaDocumento.error).message}</Aviso>}
             {coincidencia && (
               <Aviso tono="info">
                 <p>{coincidencia.tipoCoincidencia === 'EQUIVALENCIA'
@@ -422,7 +423,7 @@ export function RegistroClienteWizard({
             {mostrarAdjuntos && (
               <>
                 {catalogoAdjuntos.isPending && <p role="status">{t('Cargando clases de documento…')}</p>}
-                {catalogoAdjuntos.isError && <p role="alert">{localize(errorRegistro(catalogoAdjuntos.error))}</p>}
+                {catalogoAdjuntos.isError && <p role="alert">{mensajeErrorReincorporacion(catalogoAdjuntos.error, localize)}</p>}
                 {catalogoAdjuntos.data && (
                   <>
                     <label className="flex flex-col gap-1">
@@ -440,7 +441,7 @@ export function RegistroClienteWizard({
                       onClick={() => { if (archivoAdjunto) cargaAdjunto.mutate({ archivo: archivoAdjunto, clase: claseAdjunto }) }}>
                       {t(cargaAdjunto.isPending ? 'Analizando archivo…' : 'Cargar respaldo')}
                     </Button>
-                    {cargaAdjunto.isError && <p role="alert">{localize(errorRegistro(cargaAdjunto.error))}</p>}
+                    {cargaAdjunto.isError && <p role="alert">{mensajeErrorReincorporacion(cargaAdjunto.error, localize)}</p>}
                     {adjuntos.length > 0 && <ul aria-label={t('Respaldos cargados')}>{adjuntos.map((a) => <li key={a.id}>{a.nombre}</li>)}</ul>}
                     {datosTutor && adjuntos.some(a => a.clase === 'RESPALDO_TUTOR') &&
                       <label className="flex flex-col gap-1">
@@ -516,7 +517,7 @@ export function RegistroClienteWizard({
         {Boolean(errorActivo) && !esClienteEliminado && !registro && (
           <div className="mt-6">
             <Aviso tono="error">
-              {localize(errorRegistro(errorActivo))}
+              {mensajeErrorReincorporacion(errorActivo, localize)}
               <Link to="/clientes-busqueda" className="font-semibold underline">
                 {t('Consultar clientes')}
               </Link>
@@ -574,10 +575,10 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
   const [confirmacion, cierre] = t('El backend confirmó el registro de {cliente}.').split('{cliente}')
 
   const resumen = [
-    { label: cliente.tipoDocumento === 'P' ? 'Pasaporte' : cliente.tipoDocumento === 'C' ? 'Cédula' : cliente.tipoDocumento, valor: cliente.identificacion },
-    { label: 'Tipo de cliente', etiqueta: true, valor: cliente.tipoCliente === 'Natural' ? 'Persona natural' : 'Persona jurídica' },
-    { label: 'Estado', etiqueta: true, valor: cliente.estado },
-    { label: 'Correo', valor: cliente.email ?? t('Correo del tutor') },
+    { label: cliente.tipoDocumento === 'P' ? t('Pasaporte') : cliente.tipoDocumento === 'C' ? t('Cédula') : cliente.tipoDocumento === 'R' ? t('RUC') : cliente.tipoDocumento, valor: cliente.identificacion },
+    { label: t('Tipo de cliente'), valor: cliente.tipoCliente === 'Natural' ? t('Persona natural') : t('Persona jurídica') },
+    { label: t('Estado'), valor: esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado },
+    { label: t('Correo'), valor: cliente.email ?? t('Correo del tutor') },
   ]
 
   return (
@@ -594,10 +595,10 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
       </div>
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">
-        {resumen.map(({ label, valor, etiqueta }) => (
+        {resumen.map(({ label, valor }) => (
           <div key={label} className="flex flex-col gap-0.5 bg-field px-4 py-3">
-            <dt className="text-xs text-muted-foreground">{localize(label)}</dt>
-            <dd className="truncate font-medium text-heading">{etiqueta ? localize(valor) : valor}</dd>
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="truncate font-medium text-heading">{valor}</dd>
           </div>
         ))}
         <div className="flex flex-col gap-2 bg-field px-4 py-3 sm:col-span-2">
@@ -608,7 +609,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
               {direcciones.map((direccion) => (
                 <li key={direccion.idDireccion} className="wrap-break-word">
                   <span className="font-medium">
-                    {localize(direccion.tipoDireccion)}
+                    {direccion.tipoDireccion === 'Domicilio' || direccion.tipoDireccion === 'Trabajo' || direccion.tipoDireccion === 'Correspondencia' || direccion.tipoDireccion === 'Otra' ? t(direccion.tipoDireccion) : direccion.tipoDireccion}
                   </span>
                   {direccion.esPrincipal && <span className="font-medium">{' ' + t('(principal)')}</span>}
                   {' · '}{direccion.calleDireccion}

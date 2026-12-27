@@ -1,3 +1,5 @@
+import { formatCurrency } from '@/shared/i18n/formats'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -18,16 +20,20 @@ const controlAnual = z.object({
   distribucionPorAgencia: z.array(z.object({ idAgencia: z.string(), solicitudes: z.number().int(), asignado: decimal, pagado: decimal })),
   bloqueos: z.array(z.object({ codigo: z.string(), detalle: z.string() })),
 })
-const moneda = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-const usd = (valor: string | null) => valor === null ? 'No disponible' : moneda.format(Number(valor))
+function useUsd() {
+  const language = useLanguage()
+  const t = useTranslate()
+  return (valor: string | null) => valor === null ? t('No disponible') : formatCurrency(language, Number(valor), 'USD')
+}
 
 const asignacion = z.object({ anio: z.number().int(), solicitudes: z.number().int(), asignado: z.string() })
 
 export function AprobacionEstados({ fechaContable }: { fechaContable: string }) {
+  const t = useTranslate()
   const usuario = useAuthStore(state => state.user)
   const contador = usuario?.roles.includes('CONTADOR') ?? false
   const puedeRegistrar = usePuedeFuncion('contabilidad.cierreMensual.solicitar', contador)
-  if (!usuario || (!contador && !usuario.roles.includes('ADMIN'))) return <Aviso>La consulta de redenciones está disponible para Contabilidad.</Aviso>
+  if (!usuario || (!contador && !usuario.roles.includes('ADMIN'))) return <Aviso>{t("La consulta de redenciones está disponible para Contabilidad.")}</Aviso>
   const alcance = [usuario.idUsuario, usuario.idOrganizacion, usuario.idAgencia]
   return <>
     <ResumenAnual alcance={alcance} fechaContable={fechaContable} />
@@ -36,6 +42,9 @@ export function AprobacionEstados({ fechaContable }: { fechaContable: string }) 
 }
 
 function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | null)[]; fechaContable: string }) {
+  const t = useTranslate()
+  const language = useLanguage()
+  const usd = useUsd()
   const control = useQuery({
     queryKey: [...claveControl, alcance, fechaContable],
     queryFn: async ({ signal }) => {
@@ -44,35 +53,35 @@ function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | 
     },
     retry: false,
   })
-  if (control.isPending) return <Cargando texto="Consultando el control anual…" />
+  if (control.isPending) return <Cargando texto={t("Consultando el control anual…")} />
   if (control.isError) return <ErrorApi error={control.error}
     mensaje={toApiError(control.error).code === 'ACCESO_EXCLUSIVO_MATRIZ'
-      ? 'Selecciona la agencia matriz para acceder a esta sección.' : undefined}
+      ? t('Selecciona la agencia matriz para acceder a esta sección.') : undefined}
     reintentar={() => void control.refetch()} />
   const resumen = control.data
   const datos = [
-    ['Año de redención', resumen.anio], ['Ejercicio contable requerido', resumen.anio - 1],
-    ['Cierre del ejercicio', resumen.cierreEjercicioAnterior ? formatearFechaLarga(resumen.cierreEjercicioAnterior) : 'Pendiente'],
-    ['Estados financieros', resumen.estadosAprobados
-      ? (resumen.fechaAprobacionEstados ? formatearFechaLarga(resumen.fechaAprobacionEstados) : 'Aprobados') : 'Pendientes de aprobación'],
-    ['Capital de referencia', usd(resumen.capitalReferencia)],
-    ['Porcentaje anual', resumen.porcentaje === null ? 'No disponible' : resumen.porcentaje.replace('.', ',') + '%'],
-    ['Tope anual', resumen.aplicaTope === false ? 'No aplica' : usd(resumen.topeAnual)],
-    ['Monto asignado', usd(resumen.montoAsignado)], ['Monto utilizado', usd(resumen.montoUtilizado)],
-    ['Saldo restante', usd(resumen.saldoRestante)], ['Saldo por asignar', usd(resumen.saldoPorAsignar)],
+    [t('Año de redención'), resumen.anio], [t('Ejercicio contable requerido'), resumen.anio - 1],
+    [t('Cierre del ejercicio'), resumen.cierreEjercicioAnterior ? formatearFechaLarga(resumen.cierreEjercicioAnterior, language) : t('Pendiente')],
+    [t('Estados financieros'), resumen.estadosAprobados
+      ? (resumen.fechaAprobacionEstados ? formatearFechaLarga(resumen.fechaAprobacionEstados, language) : t('Aprobados')) : t('Pendientes de aprobación')],
+    [t('Capital de referencia'), usd(resumen.capitalReferencia)],
+    [t('Porcentaje anual'), resumen.porcentaje === null ? t('No disponible') : resumen.porcentaje.replace('.', language === 'en' ? '.' : ',') + '%'],
+    [t('Tope anual'), resumen.aplicaTope === false ? t('No aplica') : usd(resumen.topeAnual)],
+    [t('Monto asignado'), usd(resumen.montoAsignado)], [t('Monto utilizado'), usd(resumen.montoUtilizado)],
+    [t('Saldo restante'), usd(resumen.saldoRestante)], [t('Saldo por asignar'), usd(resumen.saldoPorAsignar)],
   ]
   return <section className="mb-4 space-y-4 rounded-xl border border-border bg-card p-5">
-    <h2 className="font-semibold text-heading">Control anual de redenciones</h2>
+    <h2 className="font-semibold text-heading">{t("Control anual de redenciones")}</h2>
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {datos.map(([etiqueta, valor]) => <div key={etiqueta}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd>{valor}</dd></div>)}
     </dl>
     {resumen.bloqueos.length > 0 && <Aviso tono="error"><ul className="list-disc pl-5">
       {resumen.bloqueos.map(b => <li key={b.codigo}>{b.detalle}</li>)}
     </ul></Aviso>}
-    <h3 className="font-semibold">Distribución por agencia</h3>
-    {resumen.distribucionPorAgencia.length === 0 ? <p className="text-sm text-muted-foreground">Aún no hay asignaciones por agencia.</p>
+    <h3 className="font-semibold">{t("Distribución por agencia")}</h3>
+    {resumen.distribucionPorAgencia.length === 0 ? <p className="text-sm text-muted-foreground">{t("Aún no hay asignaciones por agencia.")}</p>
       : <div className="overflow-x-auto"><table className="w-full text-left text-sm">
-        <thead><tr>{['Agencia', 'Solicitudes', 'Asignado', 'Pagado'].map(t => <th scope="col" className="p-2" key={t}>{t}</th>)}</tr></thead>
+        <thead><tr>{(['Agencia', 'Solicitudes', 'Asignado', 'Pagado'] as const).map(columna => <th scope="col" className="p-2" key={columna}>{t(columna)}</th>)}</tr></thead>
         <tbody>{resumen.distribucionPorAgencia.map(f => <tr key={f.idAgencia} className="border-t border-border">
           <th scope="row" className="p-2">{f.idAgencia}</th><td className="p-2">{f.solicitudes}</td>
           <td className="p-2">{usd(f.asignado)}</td><td className="p-2">{usd(f.pagado)}</td>
@@ -82,6 +91,7 @@ function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | 
 }
 
 function FormularioAprobacionEstados({ fechaContable }: { fechaContable: string }) {
+  const t = useTranslate()
   const consulta = useQueryClient()
   const registrar = useMutation({
     mutationFn: (datos: { anioEjercicio: number; fechaAprobacion: string }) =>
@@ -99,6 +109,7 @@ function FormularioAprobacionEstados({ fechaContable }: { fechaContable: string 
     ]),
   })
 
+  const usd = useUsd()
   const ejercicioAnterior = Number(fechaContable.slice(0, 4)) - 1
   function guardar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -111,27 +122,26 @@ function FormularioAprobacionEstados({ fechaContable }: { fechaContable: string 
 
   return (
     <section className="space-y-4 rounded-xl border border-border bg-card p-5">
-      <h2 className="font-semibold text-heading">Redenciones de certificados de aportación</h2>
+      <h2 className="font-semibold text-heading">{t("Redenciones de certificados de aportación")}</h2>
       <form className="space-y-3" onSubmit={guardar}>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="ejercicio-asamblea">Ejercicio aprobado por la asamblea</Label>
+            <Label htmlFor="ejercicio-asamblea">{t("Ejercicio aprobado por la asamblea")}</Label>
             <Input id="ejercicio-asamblea" name="ejercicio" type="number" inputMode="numeric" formatoNumerico="entero" min="2000"
               max={ejercicioAnterior} defaultValue={ejercicioAnterior} required />
           </div>
           <div>
-            <Label htmlFor="fecha-asamblea">Fecha de aprobación</Label>
+            <Label htmlFor="fecha-asamblea">{t("Fecha de aprobación")}</Label>
             <Input id="fecha-asamblea" name="fecha" type="date" max={fechaContable} required />
           </div>
         </div>
-        <Button type="submit" disabled={registrar.isPending}>Registrar aprobación de estados</Button>
-        {registrar.isSuccess && <p role="status">Aprobación de estados registrada.</p>}
+        <Button type="submit" disabled={registrar.isPending}>{t("Registrar aprobación de estados")}</Button>
+        {registrar.isSuccess && <p role="status">{t("Aprobación de estados registrada.")}</p>}
         {registrar.isError && <ErrorApi error={registrar.error} />}
       </form>
-      <Button variant="outline" disabled={distribuir.isPending} onClick={() => distribuir.mutate()}>
-        Distribuir el tope anual
+      <Button variant="outline" disabled={distribuir.isPending} onClick={() => distribuir.mutate()}>{t("Distribuir el tope anual")}
       </Button>
-      {distribuir.data && <p role="status">{distribuir.data.solicitudes} redenciones procesadas · {usd(distribuir.data.asignado)} asignados.</p>}
+      {distribuir.data && <p role="status">{t('{cantidad} redenciones procesadas · {monto} asignados.', { cantidad: distribuir.data.solicitudes, monto: usd(distribuir.data.asignado) })}</p>}
       {distribuir.isError && <ErrorApi error={distribuir.error} />}
     </section>
   )

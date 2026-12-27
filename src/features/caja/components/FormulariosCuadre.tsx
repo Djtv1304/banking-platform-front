@@ -1,3 +1,5 @@
+import { localizarValidacionCaja, localizarErroresPiezas } from '@/features/caja/lib/localizacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useEffect, useRef } from 'react'
 import { useForm, useWatch, type UseFormRegisterReturn } from 'react-hook-form'
@@ -43,6 +45,8 @@ function Piezas({
   errores: object | undefined
   deshabilitado: boolean
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const catalogo = useDenominaciones()
   const valores = new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor]))
   const total = totalDesglose(armarDesglose(cantidades), valores)
@@ -54,27 +58,29 @@ function Piezas({
           {titulo}
         </h3>
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          Total <span className="ml-1 text-lg font-bold text-heading tabular-nums">{formatearMonto(total)}</span>
+          {t("Total")} <span className="ml-1 text-lg font-bold text-heading tabular-nums">{formatearMonto(total, language)}</span>
         </p>
       </header>
       {catalogo.isError ? (
-        <Aviso tono="error">No pudimos cargar las denominaciones. Recarga la página.</Aviso>
+        <Aviso tono="error">{t("No pudimos cargar las denominaciones. Recarga la página.")}</Aviso>
       ) : (
         <CuadriculaDenominaciones
           denominaciones={catalogo.data}
           cantidades={cantidades}
           registrar={id => ({ ...registrar(id), formatoNumerico: 'entero' as const })}
-          errores={erroresPorDenominacion(errores)}
+          errores={localizarErroresPiezas(erroresPorDenominacion(errores), language)}
           deshabilitado={deshabilitado}
         />
       )}
-      {general && <p className="text-sm text-destructive">{general}</p>}
+      {general && <p className="text-sm text-destructive">{localizarValidacionCaja(general, language)}</p>}
     </section>
   )
 }
 
 /** CAJ-16 · El cajero cuenta lo que tiene en la ventanilla; el borrador se guarda en la pestaña */
 export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jornada; cuadre: Cuadre; onCancelar?: () => void }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const idJornada = jornada.idJornadaCaja
   const conteo = useRegistrarConteo(idJornada)
   const catalogo = useDenominaciones()
@@ -110,17 +116,17 @@ export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jor
   return (
     <form onSubmit={(event) => void handleSubmit(registrar)(event)} noValidate aria-busy={pendiente} className="flex flex-col gap-6">
       <p className="text-sm text-muted-foreground">
-        Cuenta los billetes y monedas que tienes en la ventanilla. Si no te queda efectivo, registra el conteo en cero.
+        {t("Cuenta los billetes y monedas que tienes en la ventanilla. Si no te queda efectivo, registra el conteo en cero.")}
       </p>
       <Piezas
         id="cuadre-conteo"
-        titulo="Efectivo contado"
+        titulo={t("Efectivo contado")}
         cantidades={cantidades}
         registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
         errores={errors.cantidades}
         deshabilitado={pendiente}
       />
-      <Campo id="cuadre-observaciones" label="Observaciones (opcional)" error={errors.observaciones?.message}>
+      <Campo id="cuadre-observaciones" label={t("Observaciones (opcional)")} error={localizarValidacionCaja(errors.observaciones?.message, language)}>
         <Textarea
           id="cuadre-observaciones"
           rows={2}
@@ -130,16 +136,16 @@ export function FormularioConteo({ jornada, cuadre, onCancelar }: { jornada: Jor
           {...register('observaciones')}
         />
       </Campo>
-      {conteo.isError && <ErrorApi error={conteo.error} mensaje={mensajeErrorCaja(conteo.error, 'registrar el conteo', SIN_CONFIRMAR)} />}
+      {conteo.isError && <ErrorApi error={conteo.error} mensaje={mensajeErrorCaja(conteo.error, 'registrar el conteo', SIN_CONFIRMAR, language)} />}
       <div className="flex flex-wrap justify-end gap-3">
         {onCancelar && (
           <Button type="button" variant="outline" disabled={pendiente} onClick={onCancelar} className="min-h-11 rounded-xl px-6">
-            Cancelar
+            {t("Cancelar")}
           </Button>
         )}
         <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
           {pendiente ? <LoaderCircle className="animate-spin" /> : <Calculator />}
-          {pendiente ? 'Guardando…' : 'Registrar el conteo'}
+          {pendiente ? t("Guardando…") : t("Registrar el conteo")}
         </Button>
       </div>
     </form>
@@ -160,6 +166,8 @@ interface FormularioDevolucionProps {
  * piezas empiezan con las del conteo guardado en la pestaña.
  */
 export function FormularioDevolucion({ jornada, cuadre, onEnviar, onCorregirConteo, onYaEntregado }: FormularioDevolucionProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const idJornada = jornada.idJornadaCaja
   const contado = cuadre.saldoFinalFisico ?? 0
   const envio = useSolicitarDevolucion(idJornada, cuadre.idCuadreCaja)
@@ -195,45 +203,45 @@ export function FormularioDevolucion({ jornada, cuadre, onEnviar, onCorregirCont
     >
       <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-6">
         <legend className="mb-2 text-sm text-muted-foreground">
-          Entrega a la bóveda los {formatearMonto(contado)} que contaste. El supervisor que lo recibe debe ser otra persona.
+          {t("Entrega a la bóveda los")} {formatearMonto(contado, language)} {t("que contaste. El supervisor que lo recibe debe ser otra persona.")}
         </legend>
         <SelectorBoveda
           id="dev-boveda"
-          label="Bóveda que recibe"
-          error={errors.idBovedaDestino?.message}
+          label={t("Bóveda que recibe")}
+          error={localizarValidacionCaja(errors.idBovedaDestino?.message, language)}
           registro={register('idBovedaDestino')}
           consulta={bovedas}
         />
         <SelectorSupervisor
           id="dev-supervisor"
-          label="Supervisor que recibe"
-          error={errors.autorizadoPor?.message}
+          label={t("Supervisor que recibe")}
+          error={localizarValidacionCaja(errors.autorizadoPor?.message, language)}
           registro={register('autorizadoPor')}
           consulta={autorizadores}
         />
-        <Campo id="dev-observacion" label="Observación (opcional)" error={errors.observacion?.message}>
+        <Campo id="dev-observacion" label={t("Observación (opcional)")} error={localizarValidacionCaja(errors.observacion?.message, language)}>
           <Textarea id="dev-observacion" rows={2} maxLength={OBSERVACION_CUADRE_MAXIMA} aria-invalid={!!errors.observacion} {...register('observacion')} />
         </Campo>
-        {envio.isError && <ErrorApi error={envio.error} mensaje={mensajeErrorCaja(envio.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR_SOLICITUD)} />}
+        {envio.isError && <ErrorApi error={envio.error} mensaje={mensajeErrorCaja(envio.error, 'devolver efectivo a la bóveda', SIN_CONFIRMAR_SOLICITUD, language)} />}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" className="min-h-11 rounded-xl px-6 font-semibold">
             {pendiente ? <LoaderCircle className="animate-spin" /> : <Send />}
-            {pendiente ? 'Enviando…' : 'Solicitar la devolución'}
+            {pendiente ? t("Enviando…") : t("Solicitar la devolución")}
           </Button>
           {onCorregirConteo && (
             <Button type="button" variant="outline" onClick={onCorregirConteo} className="min-h-11 rounded-xl px-6">
               <Undo2 />
-              Corregir el conteo
+              {t("Corregir el conteo")}
             </Button>
           )}
           <Button type="button" variant="ghost" onClick={onYaEntregado} className="min-h-11 rounded-xl px-6">
-            Ya la confirmó el supervisor
+            {t("Ya la confirmó el supervisor")}
           </Button>
         </div>
       </fieldset>
       <Piezas
         id="dev-piezas"
-        titulo="Piezas que devuelves"
+        titulo={t("Piezas que devuelves")}
         cantidades={cantidades}
         registrar={(id) => register(`cantidades.${claveDenominacion(id)}`)}
         errores={errors.cantidades}

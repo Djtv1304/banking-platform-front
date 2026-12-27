@@ -1,4 +1,5 @@
 import type { ComponentProps } from 'react'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -28,9 +29,9 @@ const PERMISOS_POR_ROL: Record<string, string[]> = {
   AUDITOR: [PERMISOS.atmConsultar],
   CAJERO: [],
 }
-const html = (rol: string) => {
+const html = (rol: string, language: 'es' | 'en' = 'es') => {
   const acceso = accesoAtm(PERMISOS_POR_ROL[rol])
-  return renderToStaticMarkup(<Terminales puedeCambiar={acceso.operar} administrar={acceso.administrar} />)
+  return renderToStaticMarkup(<TranslationScope.Provider value={language}><Terminales puedeCambiar={acceso.operar} administrar={acceso.administrar} /></TranslationScope.Provider>)
 }
 
 describe('Terminales (ATM)', () => {
@@ -52,4 +53,12 @@ describe('Terminales (ATM)', () => {
     expect(salida).toContain('&quot;obligatorio&quot;:true')
     expect(salida).toContain('&quot;minimo&quot;:5')
   })
+})
+
+it('muestra las etiquetas en inglés con el ámbito de idioma de la aplicación', () => {
+  const output = html('ADMIN', 'en')
+  expect(output).toContain('New ATM')
+  expect(output).toContain('Edit')
+  expect(output).toContain('ATM status ATM-001')
+  expect(output).toContain('Matriz')
 })

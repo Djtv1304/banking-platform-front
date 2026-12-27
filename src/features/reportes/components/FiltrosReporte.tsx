@@ -1,3 +1,5 @@
+import { textoOpcion } from '@/features/reportes/lib/presentacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 
 import { Button, Input, Label } from '@/shared/ui'
@@ -11,7 +13,8 @@ import { BotonExportar } from '@/features/reportes/components/BotonExportar'
 import {
   construirFiltros,
   MAX_TEXTO_FILTRO,
-  validarFiltros,
+  erroresFiltros,
+  type ErrorFiltro,
   valoresInicialesFiltros,
 } from '@/features/reportes/lib/filtros'
 
@@ -28,18 +31,22 @@ const SELECT_CLASE =
   'h-8 w-full rounded-lg border border-input bg-field px-2.5 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive'
 
 function CampoFiltro({
+  codigo,
   filtro,
   valor,
   error,
   onCambiar,
 }: {
+  codigo: string
   filtro: FiltroCatalogo
   valor: string
   error?: string
   onCambiar: (nombre: string, valor: string) => void
 }) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const id = `rep-filtro-${filtro.nombre}`
-  const etiqueta = filtro.obligatorio ? `${filtro.etiqueta} (obligatorio)` : filtro.etiqueta
+  const etiqueta = filtro.obligatorio ? `${filtro.etiqueta} ${t('(obligatorio)')}` : filtro.etiqueta
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -53,10 +60,10 @@ function CampoFiltro({
           aria-invalid={Boolean(error)}
           onChange={(e) => onCambiar(filtro.nombre, e.target.value)}
         >
-          <option value="">{filtro.obligatorio ? 'Selecciona…' : 'Todos'}</option>
+          <option value="">{filtro.obligatorio ? t('Selecciona…') : t('Todos')}</option>
           {filtro.opciones.map((opcion) => (
             <option key={opcion} value={opcion}>
-              {opcion}
+              {textoOpcion(idioma, codigo, filtro.nombre, opcion)}
             </option>
           ))}
         </select>
@@ -92,10 +99,11 @@ export function FiltrosReporte({
   onConsultar,
   onExportar,
 }: FiltrosReporteProps) {
+  const t = useTranslate()
   const [valores, setValores] = useState<Record<string, string>>(() =>
     valoresInicialesFiltros(reporte.filtros, valoresIniciales),
   )
-  const [errores, setErrores] = useState<Record<string, string>>({})
+  const [errores, setErrores] = useState<Record<string, ErrorFiltro>>({})
 
   function actualizarValor(nombre: string, valor: string) {
     setValores((prev) => ({ ...prev, [nombre]: valor }))
@@ -109,7 +117,7 @@ export function FiltrosReporte({
   }
 
   function validarYConstruir(): ValoresFiltros | null {
-    const nuevosErrores = validarFiltros(reporte.filtros, valores, reporte.rangoMaximoDias)
+    const nuevosErrores = erroresFiltros(reporte.filtros, valores, reporte.rangoMaximoDias)
     setErrores(nuevosErrores)
     if (Object.keys(nuevosErrores).length > 0) return null
     return construirFiltros(reporte.filtros, valores)
@@ -137,9 +145,10 @@ export function FiltrosReporte({
           {reporte.filtros.map((filtro) => (
             <CampoFiltro
               key={filtro.nombre}
+              codigo={reporte.codigo}
               filtro={filtro}
               valor={valores[filtro.nombre] ?? ''}
-              error={errores[filtro.nombre]}
+              error={errores[filtro.nombre]?.(t, filtro.etiqueta)}
               onCambiar={actualizarValor}
             />
           ))}
@@ -148,7 +157,7 @@ export function FiltrosReporte({
 
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={consultando}>
-          Generar vista previa
+          {t('Generar vista previa')}
         </Button>
         <BotonExportar
           formatos={reporte.formatos}
@@ -158,7 +167,7 @@ export function FiltrosReporte({
         />
         {reporte.rangoMaximoDias > 0 && (
           <span className="text-xs text-muted-foreground">
-            Rango máximo: {reporte.rangoMaximoDias} días.
+            {t('Rango máximo: {dias} días.', { dias: reporte.rangoMaximoDias })}
           </span>
         )}
       </div>

@@ -55,6 +55,9 @@ export async function switchLanguage(page: Page, target: 'es' | 'en') {
   } else {
     await page.getByRole('banner').getByRole('button', { name: /^(Idioma|Language)$/, exact: true }).click()
     await page.getByRole('menuitemradio', { name: target === 'es' ? 'Español' : 'English' }).click()
+    await expect(page.getByRole('banner').getByRole('button', {
+      name: target === 'en' ? 'Language' : 'Idioma', exact: true,
+    })).toBeVisible()
   }
   await expect(page.locator('html')).toHaveAttribute('lang', target)
 }

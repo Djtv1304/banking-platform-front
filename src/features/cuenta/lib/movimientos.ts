@@ -1,3 +1,4 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import { etiquetaMovimiento } from '@/shared/lib/tipos-transaccion'
 import { z } from 'zod'
 
@@ -77,12 +78,11 @@ export function armarParametrosMovimientos(filtros: FiltrosMovimientos, page: nu
 export const textoNaturaleza = (tipoMovimiento: Movimiento['tipoMovimiento']) =>
   tipoMovimiento === 'D' ? 'Débito' : 'Crédito'
 
-const FECHA_CONTABLE = new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeZone: 'UTC' })
 
 /** «9 nov 2026». `YYYY-MM-DD` es un día, sin hora: se lee en UTC para que no se corra un día en Ecuador */
-export function textoFechaContable(fechaContable: string) {
+export function textoFechaContable(fechaContable: string, language: Language = "es") {
   const dia = new Date(`${fechaContable}T00:00:00Z`)
-  return Number.isNaN(dia.getTime()) ? fechaContable : FECHA_CONTABLE.format(dia)
+  return Number.isNaN(dia.getTime()) ? fechaContable : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeZone: 'UTC' }).format(dia)
 }
 
 /** Una fila de la tabla ya lista para mostrar; sin comprobante se muestra un guion */
@@ -108,7 +108,7 @@ const MENSAJES: Record<string, string> = {
 
 export const esCuentaInexistente = (error: ApiError) => error.status === 404 && error.code === 'CUENTA_NO_ENCONTRADA'
 
-export function mensajeErrorMovimientos(error: ApiError) {
-  if (error.status === 403) return 'No tienes permiso para ver los movimientos de esta cuenta.'
-  return MENSAJES[error.code] ?? error.message
+export function mensajeErrorMovimientos(error: ApiError, localize: (source: string) => string = source => source) {
+  if (error.status === 403) return localize('No tienes permiso para ver los movimientos de esta cuenta.')
+  return MENSAJES[error.code] ? localize(MENSAJES[error.code]) : error.message
 }

@@ -95,14 +95,14 @@ const MENSAJES_EXPORTACION: Record<string, string> = {
 }
 
 /** #455 · Errores de la exportación del diario y del mayor; el resto, como en la consulta */
-export function mensajeErrorExportacion(error: ApiError) {
-  return MENSAJES_EXPORTACION[error.code] ?? mensajeErrorLibros(error)
+export function mensajeErrorExportacion(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  return Object.hasOwn(MENSAJES_EXPORTACION, error.code) ? traducir(MENSAJES_EXPORTACION[error.code]) : mensajeErrorLibros(error, traducir)
 }
 
-export function mensajeErrorLibros(error: ApiError) {
-  if (esNoDisponible(error)) return MENSAJE_LIBROS_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
-  if (error.status === 403) return 'Tu rol no tiene acceso a los libros contables.'
+export function mensajeErrorLibros(error: ApiError, traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_LIBROS_NO_DISPONIBLE)
+  if (Object.hasOwn(MENSAJES, error.code)) return traducir(MENSAJES[error.code])
+  if (error.status === 403) return traducir('Tu rol no tiene acceso a los libros contables.')
   return error.message
 }
 
@@ -139,8 +139,8 @@ export function armarParametrosBalance(consulta: ConsultaBalance) {
 const NOMBRES_NIVEL: Record<number, string> = { 1: 'Elemento', 2: 'Grupo', 4: 'Cuenta', 6: 'Subcuenta' }
 
 /** 4 → «Cuenta (4 dígitos)» */
-export const etiquetaNivel = (nivel: number) =>
-  `${NOMBRES_NIVEL[nivel] ?? 'Nivel'} (${nivel} ${nivel === 1 ? 'dígito' : 'dígitos'})`
+export const etiquetaNivel = (nivel: number, traducir: (etiqueta: string) => string = etiqueta => etiqueta) =>
+  `${traducir(NOMBRES_NIVEL[nivel] ?? 'Nivel')} (${nivel} ${traducir(nivel === 1 ? 'dígito' : 'dígitos')})`
 
 /** Sangría de la fila según el nivel: 1 → 0, 2 → 1, 4 → 2, 6 → 3 */
 export const sangriaNivel = (nivel: number) => (nivel <= 1 ? 0 : nivel <= 2 ? 1 : nivel <= 4 ? 2 : 3)

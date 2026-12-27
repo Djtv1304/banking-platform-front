@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ArrowRight, FileClock, RefreshCw, Vault } from 'lucide-react'
@@ -31,6 +32,8 @@ const PARAMS_PENDIENTES = armarParametrosSolicitudes({ idAgencia: '', estado: 'P
 
 /** BOV-01 · Bóvedas de la cooperativa con su saldo frente a los límites, y SMV-02 · cola de solicitudes de movimiento */
 export function BovedasPage() {
+  const t = useTranslate()
+  const language = useLanguage()
   const roles = useAuthStore((state) => state.user?.roles)
   const acceso = accesoBoveda(roles ?? [])
   // La pestaña vive en la URL: al volver del detalle de una solicitud se sigue en la cola
@@ -39,8 +42,8 @@ export function BovedasPage() {
   const cambiarVista = (nueva: Vista) => setBusqueda(nueva === 'bovedas' ? {} : { vista: nueva }, { replace: true })
   const pendientes = useSolicitudesMovimiento(PARAMS_PENDIENTES, acceso.solicitudes)
   const pestanas: Pestana<Vista>[] = [
-    { id: 'bovedas', texto: 'Bóvedas', Icono: Vault },
-    { id: 'solicitudes', texto: 'Solicitudes de movimiento', Icono: FileClock, contador: pendientes.data?.total },
+    { id: 'bovedas', texto: t('Bóvedas'), Icono: Vault },
+    { id: 'solicitudes', texto: t('Solicitudes de movimiento'), Icono: FileClock, contador: pendientes.data?.total },
   ]
   const [filtros, setFiltros] = useState<FiltrosBovedas>(FILTROS_BOVEDAS_VACIOS)
   const bovedas = useBovedas(armarParametrosBovedas(filtros), acceso.listar)
@@ -51,19 +54,19 @@ export function BovedasPage() {
     if (bovedas.isError && !bovedas.data) {
       return (
         <Aviso tono="error">
-          {mensajeErrorBoveda(bovedas.error, 'consultar las bóvedas')}
+          {mensajeErrorBoveda(bovedas.error, 'consultar las bóvedas', undefined, language)}
           <Button variant="outline" size="sm" disabled={bovedas.isFetching} onClick={() => void bovedas.refetch()} className="w-fit">
             <RefreshCw className={cn(bovedas.isFetching && 'animate-spin')} />
-            Reintentar
+            {t('Reintentar')}
           </Button>
         </Aviso>
       )
     }
-    if (bovedas.isPending) return <Cargando texto="Cargando las bóvedas…" />
+    if (bovedas.isPending) return <Cargando texto={t('Cargando las bóvedas…')} />
     if (bovedas.data.length === 0) {
       return (
         <Aviso>
-          {filtrado ? 'Ninguna bóveda coincide con la agencia y el tipo elegidos.' : 'Todavía no hay bóvedas registradas.'}
+          {filtrado ? t('Ninguna bóveda coincide con la agencia y el tipo elegidos.') : t('Todavía no hay bóvedas registradas.')}
         </Aviso>
       )
     }
@@ -71,14 +74,14 @@ export function BovedasPage() {
     const lista = bovedas.data
     return (
       <div className={cn('flex flex-col gap-5 transition-opacity', bovedas.isFetching && 'opacity-60')}>
-        {bovedas.isError && <Aviso tono="error">{mensajeErrorBoveda(bovedas.error, 'consultar las bóvedas')}</Aviso>}
+        {bovedas.isError && <Aviso tono="error">{mensajeErrorBoveda(bovedas.error, 'consultar las bóvedas', undefined, language)}</Aviso>}
         <Resumen bovedas={lista} />
         <ul className="grid gap-5 lg:grid-cols-2">
           {lista.map((boveda) => (
             <TarjetaBoveda
               key={boveda.idBoveda}
               boveda={boveda}
-              agencia={nombreAgencia(boveda.idAgencia, agencias.data)}
+              agencia={nombreAgencia(boveda.idAgencia, agencias.data, language)}
               superior={lista.find((item) => item.idBoveda === boveda.idBovedaSuperior)?.codigoBoveda}
             />
           ))}
@@ -87,32 +90,32 @@ export function BovedasPage() {
     )
   })()
 
-  const listado = acceso.listar ? <section aria-label="Bóvedas">{resultado}</section> : <AbrirPorId puedeMovimientos={acceso.movimientos} />
+  const listado = acceso.listar ? <section aria-label={t("Bóvedas")}>{resultado}</section> : <AbrirPorId puedeMovimientos={acceso.movimientos} />
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
-          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">Bóvedas</h1>
+          <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">{t("Bóvedas")}</h1>
           <p className="mt-2 max-w-2xl text-base text-muted-foreground">
             {vista === 'solicitudes'
-              ? 'Movimientos de efectivo solicitados que esperan aprobación, y cómo se resolvieron los anteriores.'
+              ? t('Movimientos de efectivo solicitados que esperan aprobación, y cómo se resolvieron los anteriores.')
               : acceso.listar
-                ? 'Efectivo que custodia cada bóveda y cómo está frente a sus límites.'
-                : 'Consulta los movimientos de efectivo de una bóveda.'}
+                ? t('Efectivo que custodia cada bóveda y cómo está frente a sus límites.')
+                : t('Consulta los movimientos de efectivo de una bóveda.')}
           </p>
         </div>
 
         {acceso.listar && vista === 'bovedas' && (
-          <form aria-label="Filtrar bóvedas" onSubmit={(event) => event.preventDefault()} className="grid w-full gap-4 sm:w-auto sm:grid-cols-2">
-            <Campo id="bovedas-agencia" label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
+          <form aria-label={t('Filtrar bóvedas')} onSubmit={(event) => event.preventDefault()} className="grid w-full gap-4 sm:w-auto sm:grid-cols-2">
+            <Campo id="bovedas-agencia" label={t('Agencia')} error={agencias.isError ? t('No pudimos cargar las agencias.') : undefined}>
               <select
                 id="bovedas-agencia"
                 value={filtros.idAgencia}
                 onChange={(event) => setFiltros((actual) => ({ ...actual, idAgencia: event.target.value }))}
                 className={cn(selectClassName, 'sm:w-52')}
               >
-                <option value="">{agencias.isLoading ? 'Cargando agencias…' : 'Todas'}</option>
+                <option value="">{agencias.isLoading ? t('Cargando agencias…') : t('Todas')}</option>
                 {agencias.data.map((agencia) => (
                   <option key={agencia.idAgencia} value={agencia.idAgencia}>
                     {agencia.nombre !== agencia.idAgencia ? `${agencia.idAgencia} · ${agencia.nombre}` : agencia.idAgencia}
@@ -120,17 +123,17 @@ export function BovedasPage() {
                 ))}
               </select>
             </Campo>
-            <Campo id="bovedas-tipo" label="Tipo">
+            <Campo id="bovedas-tipo" label={t('Tipo')}>
               <select
                 id="bovedas-tipo"
                 value={filtros.tipo}
                 onChange={(event) => setFiltros((actual) => ({ ...actual, tipo: event.target.value as FiltrosBovedas['tipo'] }))}
                 className={cn(selectClassName, 'sm:w-52')}
               >
-                <option value="">Todos</option>
+                <option value="">{t("Todos")}</option>
                 {TIPOS_BOVEDA.map((tipo) => (
                   <option key={tipo} value={tipo}>
-                    {etiquetaTipoBoveda(tipo)}
+                    {etiquetaTipoBoveda(tipo, language)}
                   </option>
                 ))}
               </select>
@@ -139,7 +142,7 @@ export function BovedasPage() {
         )}
       </header>
 
-      {acceso.solicitudes && <Pestanas id="vista-bovedas" etiqueta="Secciones de bóvedas" pestanas={pestanas} activa={vista} onCambiar={cambiarVista} />}
+      {acceso.solicitudes && <Pestanas id="vista-bovedas" etiqueta={t('Secciones de bóvedas')} pestanas={pestanas} activa={vista} onCambiar={cambiarVista} />}
 
       {acceso.solicitudes ? (
         <PanelPestana id="vista-bovedas" valor={vista}>
@@ -154,18 +157,19 @@ export function BovedasPage() {
 
 /** Totales de las bóvedas que se ven en pantalla */
 function Resumen({ bovedas }: { bovedas: Boveda[] }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const total = bovedas.reduce((suma, boveda) => suma + boveda.saldoActual, 0)
   const fuera = bovedas.filter((boveda) => nivelSaldo(boveda) !== 'normal').length
 
   return (
     <p className="text-sm text-muted-foreground" aria-live="polite">
-      <span className="font-semibold text-heading tabular-nums">{formatearMonto(total)}</span> en{' '}
-      {bovedas.length === 1 ? '1 bóveda' : `${bovedas.length} bóvedas`}
+      <span className="font-semibold text-heading tabular-nums">{formatearMonto(total, language)}</span> {bovedas.length === 1 ? t('en 1 bóveda') : t('en {cantidad} bóvedas', { cantidad: bovedas.length })}
       {' · '}
       {fuera === 0 ? (
-        'todas dentro de sus límites'
+        t('todas dentro de sus límites')
       ) : (
-        <span className="font-medium text-destructive">{fuera === 1 ? '1 fuera de sus límites' : `${fuera} fuera de sus límites`}</span>
+        <span className="font-medium text-destructive">{t('{cantidad} fuera de sus límites', { cantidad: fuera })}</span>
       )}
     </p>
   )
@@ -176,11 +180,12 @@ function Resumen({ bovedas }: { bovedas: Boveda[] }) {
  * bóveda por su ID: no hay otra forma de elegirla sin el listado.
  */
 function AbrirPorId({ puedeMovimientos }: { puedeMovimientos: boolean }) {
+  const t = useTranslate()
   const navigate = useNavigate()
   const [valor, setValor] = useState('')
   const [error, setError] = useState<string>()
 
-  if (!puedeMovimientos) return <Aviso tono="error">Tu rol no tiene permiso para consultar las bóvedas.</Aviso>
+  if (!puedeMovimientos) return <Aviso tono="error">{t('Tu rol no tiene permiso para consultar las bóvedas.')}</Aviso>
 
   const abrir = (event: FormEvent) => {
     event.preventDefault()
@@ -192,17 +197,17 @@ function AbrirPorId({ puedeMovimientos }: { puedeMovimientos: boolean }) {
   return (
     <section className="flex max-w-xl flex-col gap-6 rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
       <p className="text-base text-muted-foreground">
-        Tu rol consulta los movimientos, pero no el listado de bóvedas. Escribe el ID de la bóveda que quieres revisar.
+        {t('Tu rol consulta los movimientos, pero no el listado de bóvedas. Escribe el ID de la bóveda que quieres revisar.')}
       </p>
       <form onSubmit={abrir} noValidate className="flex flex-wrap items-start gap-4">
         <div className="min-w-48 flex-1">
-          <Campo id="id-boveda" label="ID de la bóveda" error={error}>
+          <Campo id="id-boveda" label={t('ID de la bóveda')} error={error ? t('Escribe el ID de la bóveda: un número entero, por ejemplo 1.') : undefined}>
             <Input
               id="id-boveda"
               inputMode="numeric"
               autoComplete="off"
               maxLength={10}
-              placeholder="Ej.: 1"
+              placeholder={t('Ej.: 1')}
               value={valor}
               onChange={(event) => {
                 setValor(event.target.value)
@@ -215,7 +220,7 @@ function AbrirPorId({ puedeMovimientos }: { puedeMovimientos: boolean }) {
           </Campo>
         </div>
         <Button type="submit" className="mt-[32px] h-[52px] rounded-xl px-6 text-base font-semibold">
-          Ver movimientos
+          {t('Ver movimientos')}
           <ArrowRight />
         </Button>
       </form>

@@ -1,4 +1,4 @@
-import type { Message } from '@/shared/i18n/catalog'
+import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { z } from 'zod'
 
@@ -72,11 +72,13 @@ export const esLimiteOperacion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipo
   s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'LimiteOperacion'
 
 /** «Límite operativo · Retiro · canal 1 · agencia 001»; el id del objetivo es un hash del alcance y no se muestra */
-export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo: boolean) {
+const enEspanol = (key: Message, values?: MessageValues) => translate('es', key, values)
+
+export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo: boolean, t = enEspanol) {
   const tipo = typeof despues.codigoTipoTransaccion === 'string' ? despues.codigoTipoTransaccion.replaceAll('_', ' ') : null
-  const canal = typeof despues.idCanal === 'number' ? `canal ${despues.idCanal}` : null
-  const alcance = typeof despues.idAgencia === 'string' ? `agencia ${despues.idAgencia}` : 'global'
-  return [nuevo ? 'Nuevo límite operativo' : 'Cambio de límite operativo', tipo, canal, alcance].filter(Boolean).join(' · ')
+  const canal = typeof despues.idCanal === 'number' ? t('canal {id}', { id: despues.idCanal }) : null
+  const alcance = typeof despues.idAgencia === 'string' ? t('agencia {id}', { id: despues.idAgencia }) : t('global')
+  return [nuevo ? t('Nuevo límite operativo') : t('Cambio de límite operativo'), tipo, canal, alcance].filter(Boolean).join(' · ')
 }
 
 /**
@@ -161,7 +163,7 @@ export const presentacionLevantamientoJudicial = {
 export const esPagoJudicial = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
   s.codigoTransaccion === 'RET-EJECUTAR' && s.tipoObjetivo === 'Retencion'
 
-export function objetivoPagoJudicial(idObjetivo: string) {
+export function objetivoPagoJudicial(idObjetivo: string, t = enEspanol) {
   const [cuenta, retencion] = idObjetivo.split(':')
-  return retencion ? `Pago judicial de la retención ${retencion} de la cuenta ${cuenta}` : `Pago judicial de la retención ${idObjetivo}`
+  return retencion ? t('Pago judicial de la retención {retencion} de la cuenta {cuenta}', { retencion, cuenta }) : t('Pago judicial de la retención {retencion}', { retencion: idObjetivo })
 }

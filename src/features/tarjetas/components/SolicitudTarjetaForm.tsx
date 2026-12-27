@@ -1,4 +1,7 @@
+import { etiquetaEstado, mensajeRespuestaTarjetas } from '@/features/tarjetas/lib/formato-consulta'
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
+import { toApiError } from '@/shared/api'
 import { useNavigate } from 'react-router'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -41,6 +44,8 @@ const TIPOS_TARJETA = [
 const PAIS_ENVIO = 'ECU'
 
 export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; origen?: Tarjeta }) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const [identificacion, setIdentificacion] = useState<string>()
   const [registrada, setRegistrada] = useState<Tarjeta | null>(null)
   const navegar = useNavigate()
@@ -172,13 +177,13 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
       <section className="flex flex-col gap-10 rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-10">
-        {origen && <p className="rounded-xl bg-field p-3 text-sm text-heading">Tarjeta anterior {origen.numeroEnmascarado}. Identifica a su titular para tramitar la reemisión.</p>}
-        <FormSection numero={1} title="Cliente" description="Busca al cliente que solicita la tarjeta.">
+        {origen && <p className="rounded-xl bg-field p-3 text-sm text-heading">{t('Tarjeta anterior {numero}. Identifica a su titular para tramitar la reemisión.', { numero: origen.numeroEnmascarado })}</p>}
+        <FormSection numero={1} title={t("Cliente")} description={t("Busca al cliente que solicita la tarjeta.")}>
           <BuscarCliente
             buscada={identificacion}
             cliente={cliente}
             buscando={consultaCliente.isFetching}
-            error={otroCliente ? new Error('El cliente debe ser el titular de la tarjeta anterior.') : consultaCliente.error}
+            error={otroCliente ? new Error(t('El cliente debe ser el titular de la tarjeta anterior.')) : consultaCliente.error && new Error(mensajeRespuestaTarjetas(toApiError(consultaCliente.error), idioma))}
             onBuscar={buscarCliente}
           />
         </FormSection>
@@ -187,17 +192,17 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
           <form onSubmit={handleSubmit(enviar)} noValidate className="flex flex-col gap-10">
             <FormSection
               numero={2}
-              title="Cuenta"
-              description="La tarjeta se asocia a una cuenta activa del cliente."
+              title={t("Cuenta")}
+              description={t("La tarjeta se asocia a una cuenta activa del cliente.")}
             >
-              {cargandoCuentas && <Cargando texto="Cargando cuentas…" />}
+              {cargandoCuentas && <Cargando texto={t("Cargando cuentas…")} />}
               {cuentas && cuentas.length === 0 && (
                 <p className="rounded-xl border border-border bg-field px-4 py-3 text-sm text-muted-foreground">
-                  El cliente no tiene cuentas registradas.
+                  {t("El cliente no tiene cuentas registradas.")}
                 </p>
               )}
               {cuentas && cuentas.length > 0 && (
-                <div role="radiogroup" aria-label="Cuenta" className="flex flex-col gap-2" {...a11y('idCuenta', errors.idCuenta?.message)}>
+                <div role="radiogroup" aria-label={t("Cuenta")} className="flex flex-col gap-2" {...a11y('idCuenta', errors.idCuenta?.message)}>
                   {cuentas.map((cuenta) => {
                     const activa = cuentaAdmiteTarjeta(cuenta.estado)
                     return (
@@ -217,10 +222,10 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                         <span className="flex min-w-0 flex-1 flex-col">
                           <span className="font-medium text-heading">{cuenta.numeroCuenta}</span>
                           <span className="text-sm text-muted-foreground">
-                            Cuenta {cuenta.tipoCuenta.toLowerCase()} · Agencia {cuenta.idAgencia}
+                            {t('Cuenta {tipo} · Agencia {agencia}', { tipo: cuenta.tipoCuenta === 'Ahorro' ? t('Ahorro').toLowerCase() : cuenta.tipoCuenta === 'Corriente' ? t('Corriente').toLowerCase() : cuenta.tipoCuenta, agencia: cuenta.idAgencia })}
                           </span>
                         </span>
-                        <Badge variant={activa ? 'secondary' : 'destructive'}>{cuenta.estado}</Badge>
+                        <Badge variant={activa ? 'secondary' : 'destructive'}>{cuenta.estado === 'ACTIVA' ? t('Activa') : cuenta.estado === 'INACTIVA' ? t('Inactiva') : cuenta.estado === 'BLOQUEADA' ? t('Bloqueada') : cuenta.estado === 'CERRADA' ? t('Cerrada') : cuenta.estado}</Badge>
                       </label>
                     )
                   })}
@@ -229,7 +234,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
               <FieldError id="idCuenta" error={errors.idCuenta?.message} />
               {cuentaElegida && cuentaElegida.idAgencia.trim() !== agencia && (
                 <p className="text-sm text-muted-foreground">
-                  La tarjeta quedará asociada a la cuenta de la agencia {cuentaElegida.idAgencia.trim()}. La solicitud se tramitará en la agencia {agencia}.
+                  {t('La tarjeta quedará asociada a la cuenta de la agencia {origen}. La solicitud se tramitará en la agencia {destino}.', { origen: cuentaElegida.idAgencia.trim(), destino: agencia })}
                 </p>
               )}
             </FormSection>
@@ -238,10 +243,10 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
               <>
                 <FormSection
                   numero={3}
-                  title="Tarjeta"
-                  description="Elige el tipo de tarjeta y el producto. Solo se muestran los productos de ese tipo."
+                  title={t("Tarjeta")}
+                  description={t("Elige el tipo de tarjeta y el producto. Solo se muestran los productos de ese tipo.")}
                 >
-                  <div role="radiogroup" aria-label="Tipo de tarjeta" className="grid gap-3 sm:grid-cols-2">
+                  <div role="radiogroup" aria-label={t("Tipo de tarjeta")} className="grid gap-3 sm:grid-cols-2">
                     {TIPOS_TARJETA.map((tipo) => (
                       <label key={tipo.value} className={cn(opcionClassName, 'items-start')}>
                         <input
@@ -253,24 +258,24 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                           className="peer sr-only"
                         />
                         <span className="flex flex-col">
-                          <span className="font-semibold text-heading">{tipo.label}</span>
-                          <span className="text-sm text-muted-foreground">{tipo.descripcion}</span>
+                          <span className="font-semibold text-heading">{t(tipo.label)}</span>
+                          <span className="text-sm text-muted-foreground">{t(tipo.descripcion)}</span>
                         </span>
                       </label>
                     ))}
                   </div>
 
                   <div className="flex flex-col gap-2.5">
-                    <span className="text-[15px] font-semibold text-heading">Producto de tarjeta</span>
-                    {cargandoProductos && <Cargando texto="Cargando productos…" />}
+                    <span className="text-[15px] font-semibold text-heading">{t("Producto de tarjeta")}</span>
+                    {cargandoProductos && <Cargando texto={t("Cargando productos…")} />}
                     {!cargandoProductos && subproductos.length === 0 && (
                       <p className="rounded-xl border border-border bg-field px-4 py-3 text-sm text-muted-foreground">
-                        No hay productos de tarjeta de este tipo disponibles.
+                        {t("No hay productos de tarjeta de este tipo disponibles.")}
                       </p>
                     )}
                     <div
                       role="radiogroup"
-                      aria-label="Producto de tarjeta"
+                      aria-label={t("Producto de tarjeta")}
                       className="flex flex-col gap-2"
                       {...a11y('idSubProducto', errors.idSubProducto?.message)}
                     >
@@ -297,9 +302,9 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
 
                   <Field
                     id="nombreTarjeta"
-                    label="Nombre impreso en la tarjeta"
+                    label={t("Nombre impreso en la tarjeta")}
                     error={errors.nombreTarjeta?.message}
-                    hint={`Tal como aparecerá grabado. Mayúsculas, sin tildes, máximo ${NOMBRE_TARJETA_MAX} caracteres.`}
+                    hint={t('Tal como aparecerá grabado. Mayúsculas, sin tildes, máximo {max} caracteres.', { max: NOMBRE_TARJETA_MAX })}
                   >
                     <Input
                       id="nombreTarjeta"
@@ -315,8 +320,8 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                     id="esExtension"
                     control={control}
                     name="esExtension"
-                    titulo="Es una tarjeta adicional (extensión)"
-                    descripcion="Se emite sobre una tarjeta principal vigente de la misma cuenta."
+                    titulo={t("Es una tarjeta adicional (extensión)")}
+                    descripcion={t("Se emite sobre una tarjeta principal vigente de la misma cuenta.")}
                   />}
 
                   {esExtension && (
@@ -324,18 +329,18 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                       control={control}
                       name="idTarjetaTitular"
                       render={({ field, fieldState }) => (
-                        <Field id="idTarjetaTitular" label="Tarjeta titular" error={fieldState.error?.message}>
+                        <Field id="idTarjetaTitular" label={t("Tarjeta titular")} error={fieldState.error?.message}>
                           <SelectField
                             id="idTarjetaTitular"
                             value={field.value}
                             onChange={field.onChange}
                             onBlur={field.onBlur}
                             error={fieldState.error?.message}
-                            placeholder={titulares.length ? 'Selecciona la tarjeta titular' : 'La cuenta no tiene tarjetas vigentes'}
+                            placeholder={titulares.length ? t("Selecciona la tarjeta titular") : t("La cuenta no tiene tarjetas vigentes")}
                             disabled={!!origen || !titulares.length}
                             options={titulares.map((tarjeta) => ({
                               value: String(tarjeta.idTarjeta),
-                              label: `${tarjeta.numeroEnmascarado} · ${tarjeta.nombreTarjeta} · ${tarjeta.estadoActual}`,
+                              label: `${tarjeta.numeroEnmascarado} · ${tarjeta.nombreTarjeta} · ${etiquetaEstado(tarjeta.estadoActual, idioma)}`,
                             }))}
                           />
                         </Field>
@@ -346,24 +351,24 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
 
                 <FormSection
                   numero={4}
-                  title="Entrega"
-                  description="Por defecto el cliente retira la tarjeta en la agencia."
+                  title={t("Entrega")}
+                  description={t("Por defecto el cliente retira la tarjeta en la agencia.")}
                 >
                   <CasillaConDetalle
                     id="requiereEnvio"
                     control={control}
                     name="requiereEnvio"
-                    titulo="Enviar la tarjeta a domicilio"
-                    descripcion="La tarjeta se envía a la dirección indicada."
+                    titulo={t("Enviar la tarjeta a domicilio")}
+                    descripcion={t("La tarjeta se envía a la dirección indicada.")}
                   />
 
                   {requiereEnvio && (
                     <div className="flex flex-col gap-2.5">
-                      <span className="text-[15px] font-semibold text-heading">Dirección de envío</span>
-                      {cargandoDirecciones && <Cargando texto="Cargando direcciones del cliente…" />}
+                      <span className="text-[15px] font-semibold text-heading">{t("Dirección de envío")}</span>
+                      {cargandoDirecciones && <Cargando texto={t("Cargando direcciones del cliente…")} />}
                       <div
                         role="radiogroup"
-                        aria-label="Dirección de envío"
+                        aria-label={t("Dirección de envío")}
                         className="flex flex-col gap-2"
                         {...a11y('origenDireccion', errors.origenDireccion?.message)}
                       >
@@ -384,7 +389,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                                 {direccion.esPrincipal && (
                                   <Badge className="h-5 gap-1 px-2">
                                     <Star className="fill-current" />
-                                    Principal
+                                    {t("Principal")}
                                   </Badge>
                                 )}
                               </span>
@@ -406,8 +411,8 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                             <PenLine className="size-[18px]" />
                           </span>
                           <span className="flex flex-col">
-                            <span className="font-medium text-heading">Otra dirección</span>
-                            <span className="text-sm text-muted-foreground">Escríbela a mano solo para este envío</span>
+                            <span className="font-medium text-heading">{t("Otra dirección")}</span>
+                            <span className="text-sm text-muted-foreground">{t("Escríbela a mano solo para este envío")}</span>
                           </span>
                         </label>
                       </div>
@@ -419,13 +424,13 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                     <div className="grid gap-6 sm:grid-cols-2">
                       <Field
                         id="direccionEnvio"
-                        label="Dirección"
+                        label={t("Dirección")}
                         error={errors.direccionEnvio?.message}
                         className="sm:col-span-2"
                       >
                         <Input
                           id="direccionEnvio"
-                          placeholder="Calle principal, número y referencia"
+                          placeholder={t("Calle principal, número y referencia")}
                           maxLength={250}
                           className={fieldClassName}
                           {...register('direccionEnvio')}
@@ -436,7 +441,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                         control={control}
                         name="provinciaEnvio"
                         render={({ field }) => (
-                          <Field id="provinciaEnvio" label="Provincia">
+                          <Field id="provinciaEnvio" label={t("Provincia")}>
                             <SelectField
                               id="provinciaEnvio"
                               value={field.value}
@@ -444,7 +449,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                                 field.onChange(valor)
                                 setValue('idCiudadEnvio', '')
                               }}
-                              placeholder="Selecciona la provincia"
+                              placeholder={t("Selecciona la provincia")}
                               options={provincias.map((provincia) => ({ value: provincia, label: provincia }))}
                             />
                           </Field>
@@ -454,7 +459,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                         control={control}
                         name="idCiudadEnvio"
                         render={({ field, fieldState }) => (
-                          <Field id="idCiudadEnvio" label="Ciudad" error={fieldState.error?.message}>
+                          <Field id="idCiudadEnvio" label={t("Ciudad")} error={fieldState.error?.message}>
                             <SelectField
                               id="idCiudadEnvio"
                               value={field.value}
@@ -462,7 +467,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                               onBlur={field.onBlur}
                               error={fieldState.error?.message}
                               disabled={!provinciaEnvio}
-                              placeholder={provinciaEnvio ? 'Selecciona la ciudad' : 'Primero elige la provincia'}
+                              placeholder={provinciaEnvio ? t("Selecciona la ciudad") : t("Primero elige la provincia")}
                               options={ciudadesProvincia.map((ciudad) => ({
                                 value: String(ciudad.idCiudad),
                                 label: ciudad.nombre,
@@ -478,18 +483,17 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                 <div className="flex gap-3 rounded-2xl border border-border bg-field p-4 text-sm text-muted-foreground">
                   <Info className="mt-0.5 size-5 shrink-0 text-link" />
                   <p>
-                    La tarjeta queda <span className="font-semibold text-heading">Solicitada</span> y pasa a
-                    aprobación. El PIN lo genera el sistema al aprobarla: nadie lo ingresa ni lo conoce.
+                    {t('La tarjeta queda')} <span className="font-semibold text-heading">{t('Solicitada')}</span> {t('y pasa a aprobación. El PIN lo genera el sistema al aprobarla: nadie lo ingresa ni lo conoce.')}
                     {tipoTarjeta === 'Debito'
-                      ? ' Llega impreso con la tarjeta y el cliente lo cambia en el primer uso del cajero.'
-                      : ' En crédito no se entrega; el cliente lo solicita al servicio al cliente.'}
+                      ? ' ' + t('Llega impreso con la tarjeta y el cliente lo cambia en el primer uso del cajero.')
+                      : ' ' + t('En crédito no se entrega; el cliente lo solicita al servicio al cliente.')}
                   </p>
                 </div>
 
                 {solicitar.isError && (
                   <p role="alert" className="flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-sm text-destructive">
                     <CircleAlert className="size-4 shrink-0" />
-                    {solicitar.error.message}
+                    {mensajeRespuestaTarjetas(toApiError(solicitar.error), idioma)}
                   </p>
                 )}
 
@@ -500,7 +504,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                     onClick={nuevaSolicitud}
                     className="h-[52px] rounded-xl px-6 text-base"
                   >
-                    Cancelar
+                    {t("Cancelar")}
                   </Button>
                   <Button
                     type="submit"
@@ -508,7 +512,7 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
                     className="h-[52px] rounded-xl px-8 text-base font-semibold hover:bg-primary/90"
                   >
                     {solicitar.isPending ? <LoaderCircle className="animate-spin" /> : <CreditCard />}
-                    Solicitar tarjeta
+                    {t("Solicitar tarjeta")}
                   </Button>
                 </div>
               </>
@@ -525,10 +529,10 @@ export function SolicitudTarjetaForm({ agencia, origen }: { agencia: string; ori
           extension={esExtension}
         />
         <dl className="grid gap-px overflow-hidden rounded-2xl border border-border bg-border text-sm">
-          <Resumen label="Cliente" valor={cliente ? nombreCliente(cliente) : undefined} />
-          <Resumen label="Cuenta" valor={cuentaElegida?.numeroCuenta} />
-          <Resumen label="Producto" valor={subproducto?.nombreSubProducto} />
-          <Resumen label="Entrega" valor={requiereEnvio ? 'Envío a domicilio' : 'Retiro en agencia'} />
+          <Resumen label={t("Cliente")} valor={cliente ? nombreCliente(cliente) : undefined} />
+          <Resumen label={t("Cuenta")} valor={cuentaElegida?.numeroCuenta} />
+          <Resumen label={t("Producto")} valor={subproducto?.nombreSubProducto} />
+          <Resumen label={t("Entrega")} valor={requiereEnvio ? t("Envío a domicilio") : t("Retiro en agencia")} />
         </dl>
       </aside>
     </div>

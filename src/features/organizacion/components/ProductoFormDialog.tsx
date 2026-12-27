@@ -1,8 +1,11 @@
+import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Save } from 'lucide-react'
 
+import { translateBaseProductGroupValue } from '@/shared/i18n/base-values'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
 import {
   Aviso,
@@ -24,8 +27,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/shared/ui'
-import { useRedes } from '@/features/catalogos'
 import { etiquetaTipoCuenta } from '@/features/cuenta/lib/formato'
+import { useRedes } from '@/features/catalogos'
 import {
   CODIGO_TIPO_CERTIFICADO,
   type GrupoProducto,
@@ -37,6 +40,7 @@ import { useActualizarProducto, useCrearProducto, useSegmentosCredito, useTiposP
 import { a11yCampo } from '@/features/organizacion/lib/agencias'
 import {
   campoDelError,
+  esErrorProductoPropio,
   segmentosAgrupados,
   mensajeErrorProducto,
   payloadCrear,
@@ -56,8 +60,10 @@ interface ProductoFormDialogProps {
   /** null = cerrado */
   modo: ModoProducto | null
   onCerrar: () => void
-  onGuardado: (mensaje: string) => void
+  onGuardado: (aviso: AvisoProducto) => void
 }
+
+const ETIQUETAS_SEGMENTO_EN: Readonly<Record<string, string>> = { PRODUCTIVO: 'Productive', CONSUMO: 'Consumer', EDUCATIVO: 'Education', VIVIENDA: 'Housing', MICROCREDITO: 'Microcredit' }
 
 const AYUDA_NATURALEZA: Record<TipoProductoAdmin, string> = {
   Cuenta: 'Ahorros, Corriente… Sus modelos comerciales definen condiciones, cupos y numeración.',
@@ -68,6 +74,9 @@ const AYUDA_NATURALEZA: Record<TipoProductoAdmin, string> = {
 
 /** Alta y edición de un subproducto (solo ADMIN). El grupo y el tipo no cambian después de crearlo */
 export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormDialogProps) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
+  const language = useLanguage()
   const naturaleza = modo?.tipo === 'crear' ? modo.grupo.naturaleza : modo?.producto.tipoProducto
   return (
     <Dialog open={modo !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
@@ -75,14 +84,14 @@ export function ProductoFormDialog({ modo, onCerrar, onGuardado }: ProductoFormD
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
             {modo?.tipo === 'editar'
-              ? `Editar ${modo.producto.codigoProducto}`
-              : `Nuevo subproducto${modo ? ` de ${modo.grupo.nombre}` : ''}`}
+              ? t('Editar {codigo}', { codigo: modo.producto.codigoProducto })
+              : modo ? t('Nuevo subproducto de {nombre}', { nombre: translateBaseProductGroupValue(language, modo.grupo.codigo, 'nombre', modo.grupo.nombre) }) : t('Nuevo subproducto')}
           </DialogTitle>
           <DialogDescription>
             {modo?.tipo === 'editar'
-              ? 'Los datos se editan solo mientras está en Borrador y sin uso.'
+              ? t('Los datos se editan solo mientras está en Borrador y sin uso.')
               : naturaleza
-                ? AYUDA_NATURALEZA[naturaleza]
+                ? tKnown(AYUDA_NATURALEZA[naturaleza])
                 : ''}
           </DialogDescription>
         </DialogHeader>
@@ -104,10 +113,13 @@ interface FormularioProductoProps {
   modo: ModoProducto
   naturaleza: TipoProductoAdmin
   onCancelar: () => void
-  onGuardado: (mensaje: string) => void
+  onGuardado: (aviso: AvisoProducto) => void
 }
 
 function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: FormularioProductoProps) {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
+  const language = useLanguage()
   const editando = modo.tipo === 'editar'
   const enBorrador = !editando || modo.producto.estadoCatalogo === 'Borrador'
   const aportaciones = !editando && modo.grupo.codigo === 'APO'
@@ -143,7 +155,13 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   const alFallar = (error: unknown) => {
     const apiError = toApiError(error)
     const campo = campoDelError(apiError)
-    if (campo) setError(campo, { message: mensajeErrorProducto(apiError) })
+    if (campo) setError(campo, { type: 'server', message: mensajeErrorProducto(apiError) })
+  }
+
+  const avisoCampo = (campo: CampoProducto) => {
+    const fallo = errors[campo]
+    if (!fallo?.message) return undefined
+    return fallo.type === 'server' && errorApi && !esErrorProductoPropio(errorApi) ? fallo.message : tKnown(fallo.message)
   }
 
   const guardar = (datos: ProductoFormData) => {
@@ -154,7 +172,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
         return
       }
       crear.mutate(payloadCrear(datos, modo.grupo, idTipoCertificado), {
-        onSuccess: (p) => onGuardado(`Creamos ${p.nombreProducto} en Borrador. Ahora agrega sus modelos comerciales.`),
+        onSuccess: (p) => onGuardado({ mensaje: 'Creamos {nombre} en Borrador. Ahora agrega sus modelos comerciales.', valores: { nombre: p.nombreProducto } }),
         onError: alFallar,
       })
       return
@@ -166,21 +184,21 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
     }
     actualizar.mutate(
       { idProducto: modo.producto.idProducto, body },
-      { onSuccess: (p) => onGuardado(`Guardamos los cambios de ${p.codigoProducto}.`), onError: alFallar },
+      { onSuccess: (p) => onGuardado({ mensaje: 'Guardamos los cambios de {codigo}.', valores: { codigo: p.codigoProducto } }), onError: alFallar },
     )
   }
 
-  const AYUDA_CODIGO = 'De 3 a 10 letras, números o guiones (CTA-AHO). Se edita solo en Borrador.'
-  const AYUDA_DESCRIPCION = 'Opcional. Qué es y para quién, en una línea.'
+  const AYUDA_CODIGO = t('De 3 a 10 letras, números o guiones (CTA-AHO). Se edita solo en Borrador.')
+  const AYUDA_DESCRIPCION = t('Opcional. Qué es y para quién, en una línea.')
 
   const lista = (
     id: string,
     nombre: CampoProducto,
     label: string,
     opciones: readonly { valor: string; texto: string }[],
-    { deshabilitado = false, placeholder = 'Elige' } = {},
+    { deshabilitado = false, placeholder = t('Elige') } = {},
   ) => (
-    <Campo id={id} label={label} error={errors[nombre]?.message}>
+    <Campo id={id} label={label} error={avisoCampo(nombre)}>
       <Controller
         control={control}
         name={nombre}
@@ -205,7 +223,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="producto-codigo" label="Código" error={errors.codigoProducto?.message} ayuda={AYUDA_CODIGO}>
+        <Campo id="producto-codigo" label={t('Código')} error={avisoCampo('codigoProducto')} ayuda={AYUDA_CODIGO}>
           <Input
             id="producto-codigo"
             autoComplete="off"
@@ -216,7 +234,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
             {...register('codigoProducto')}
           />
         </Campo>
-        <Campo id="producto-nombre" label="Nombre" error={errors.nombreProducto?.message}>
+        <Campo id="producto-nombre" label={t('Nombre')} error={avisoCampo('nombreProducto')}>
           <Input
             id="producto-nombre"
             autoComplete="off"
@@ -227,7 +245,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
           />
         </Campo>
         <div className="sm:col-span-2">
-          <Campo id="producto-descripcion" label="Descripción" error={errors.descripcion?.message} ayuda={AYUDA_DESCRIPCION}>
+          <Campo id="producto-descripcion" label={t('Descripción')} error={avisoCampo('descripcion')} ayuda={AYUDA_DESCRIPCION}>
             <Input
               id="producto-descripcion"
               autoComplete="off"
@@ -244,13 +262,13 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
             {lista(
               'producto-tipo-cuenta',
               'tipoCuenta',
-              'Tipo de cuenta',
-              opcionesCuenta.map(valor => ({ valor, texto: valor === CODIGO_TIPO_CERTIFICADO ? etiquetaTipoCuenta(valor) : valor })),
+              t('Tipo de cuenta'),
+              opcionesCuenta.map(valor => ({ valor, texto: tKnown(valor === CODIGO_TIPO_CERTIFICADO ? etiquetaTipoCuenta(valor) : valor) })),
               { deshabilitado: editando },
             )}
-            {!editando && tipos.isError && <p role="alert">{mensajeErrorProducto(toApiError(tipos.error))}</p>}
-            {!editando && tipos.isSuccess && !opcionesCuenta.length && <p role="alert">No hay tipos disponibles para este grupo.</p>}
-            <Campo id="producto-monto" label="Monto mínimo de apertura (USD)" error={errors.montoAperturaMinimo?.message} ayuda="Vacío = 0. Cada modelo fija el suyo.">
+            {!editando && tipos.isError && <p role="alert">{esErrorProductoPropio(toApiError(tipos.error)) ? tKnown(mensajeErrorProducto(toApiError(tipos.error))) : toApiError(tipos.error).message}</p>}
+            {!editando && tipos.isSuccess && !opcionesCuenta.length && <p role="alert">{t('No hay tipos disponibles para este grupo.')}</p>}
+            <Campo id="producto-monto" label={t('Monto mínimo de apertura (USD)')} error={avisoCampo('montoAperturaMinimo')} ayuda={t('Vacío = 0. Cada modelo fija el suyo.')}>
               <Input
                 id="producto-monto"
                 inputMode="decimal"
@@ -265,7 +283,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
 
         {naturaleza === 'Credito' && (
           <div className="sm:col-span-2">
-            <Campo id="producto-segmento" label="Segmento de crédito (SEPS)" error={errors.segmentoCredito?.message}>
+            <Campo id="producto-segmento" label={t('Segmento de crédito (SEPS)')} error={avisoCampo('segmentoCredito')}>
               <Controller
                 control={control}
                 name="segmentoCredito"
@@ -277,12 +295,12 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
                       className={selectClassName}
                       {...a11yCampo('producto-segmento', errors.segmentoCredito?.message)}
                     >
-                      <SelectValue placeholder={segmentos.isPending ? 'Cargando…' : 'Elige el segmento'} />
+                      <SelectValue placeholder={segmentos.isPending ? t('Cargando…') : t('Elige el segmento')} />
                     </SelectTrigger>
                     <SelectContent>
                       {segmentosAgrupados(segmentos.data ?? []).map((g) => (
                         <SelectGroup key={g.grupo}>
-                          <SelectLabel>{g.etiqueta}</SelectLabel>
+                          <SelectLabel>{language === 'en' ? ETIQUETAS_SEGMENTO_EN[g.grupo] ?? g.etiqueta : g.etiqueta}</SelectLabel>
                           {g.segmentos.map((s) => (
                             <SelectItem key={s.codigo} value={s.codigo}>
                               {s.codigo} – {s.nombre}
@@ -303,17 +321,17 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
             {lista(
               'producto-red',
               'idRed',
-              'Red',
+              t('Red'),
               redes.data.map((r) => ({ valor: String(r.idRed), texto: r.nombre })),
-              { deshabilitado: editando, placeholder: redes.isPending ? 'Cargando…' : 'Elige la red' },
+              { deshabilitado: editando, placeholder: redes.isPending ? t('Cargando…') : t('Elige la red') },
             )}
             {lista(
               'producto-tipo-tarjeta',
               'tipoTarjeta',
-              'Tipo de tarjeta',
+              t('Tipo de tarjeta'),
               [
-                { valor: 'Debito', texto: 'Débito' },
-                { valor: 'Credito', texto: 'Crédito' },
+                { valor: 'Debito', texto: t('Débito') },
+                { valor: 'Credito', texto: language === 'en' ? 'Credit' : 'Crédito' },
               ],
               { deshabilitado: editando },
             )}
@@ -329,21 +347,21 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
             )}
           />
           <Label htmlFor="producto-presencial" className="text-sm text-heading">
-            Permite operaciones en ventanilla
+            {t('Permite operaciones en ventanilla')}
           </Label>
         </div>
       </div>
 
-      {sinCambios && <Aviso>No cambiaste ningún dato: no hay nada que guardar.</Aviso>}
-      {errorGeneral && <Aviso tono="error">{errorGeneral}</Aviso>}
+      {sinCambios && <Aviso>{t('No cambiaste ningún dato: no hay nada que guardar.')}</Aviso>}
+      {errorGeneral && <Aviso tono="error">{errorApi && esErrorProductoPropio(errorApi) ? tKnown(errorGeneral) : errorGeneral}</Aviso>}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
+          {t('Cancelar')}
         </Button>
         <Button type="submit" size="lg" disabled={mutacion.isPending} className="rounded-lg px-4 font-semibold">
           {mutacion.isPending ? <LoaderCircle className="animate-spin" /> : <Save />}
-          {editando ? 'Guardar cambios' : 'Crear en Borrador'}
+          {editando ? t('Guardar cambios') : t('Crear en Borrador')}
         </Button>
       </DialogFooter>
     </form>

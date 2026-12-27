@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
@@ -23,14 +24,14 @@ interface Revision {
   previsto: PrevalidacionDeposito
 }
 
-function impedimentoCuenta(cuenta: Cuenta, aporte: boolean, agencia?: string | null) {
+function impedimentoCuenta(t: ReturnType<typeof useTranslate>, cuenta: Cuenta, aporte: boolean, agencia?: string | null) {
   if (aporte) {
-    if (!esDeCertificados(cuenta)) return 'Elige una cuenta de certificados de aportación.'
-    if (cuenta.idAgencia !== agencia) return 'Solo puedes registrar aportes en cuentas de tu agencia.'
-    if (cuenta.estado !== 'ACTIVA' && cuenta.estado !== 'PendienteDeposito') return 'El estado de esta cuenta impide recibir aportes.'
+    if (!esDeCertificados(cuenta)) return t('Elige una cuenta de certificados de aportación.')
+    if (cuenta.idAgencia !== agencia) return t('Solo puedes registrar aportes en cuentas de tu agencia.')
+    if (cuenta.estado !== 'ACTIVA' && cuenta.estado !== 'PendienteDeposito') return t('El estado de esta cuenta impide recibir aportes.')
   } else {
-    if (esDeCertificados(cuenta)) return <>Para esta cuenta usa <Link className="underline" to="/caja/aportes">Registrar aporte</Link>.</>
-    if (cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada') return 'El estado de esta cuenta impide recibir depósitos.'
+    if (esDeCertificados(cuenta)) return <>{t('Para esta cuenta usa')} <Link className="underline" to="/caja/aportes">{t('Registrar aporte')}</Link>.</>
+    if (cuenta.estado === 'CERRADA' || cuenta.estado === 'Anulada') return t('El estado de esta cuenta impide recibir depósitos.')
   }
   return null
 }
@@ -41,23 +42,25 @@ function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
   cuenta: Cuenta
   alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string) => void
 }) {
+  const language = useLanguage()
+  const t = useTranslate()
   return (
     <ConsultaCertificados idCuenta={cuenta.idCuenta}>
       {(certificados) => {
-        const impedimento = impedimentoAporte(certificados)
+        const impedimento = impedimentoAporte(certificados, language)
         if (impedimento) return <Aviso tono="error">{impedimento}</Aviso>
         const limites = limitesAporte(certificados)
         return (
           <>
             <dl className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6">
               <div>
-                <dt className="text-sm text-muted-foreground">Puede aportar hasta</dt>
-                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.maximo)}</dd>
+                <dt className="text-sm text-muted-foreground">{t("Puede aportar hasta")}</dt>
+                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.maximo, language)}</dd>
               </div>
               {limites.minimo !== null && (
                 <div>
-                  <dt className="text-sm text-muted-foreground">Mínimo del primer aporte</dt>
-                  <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.minimo)}</dd>
+                  <dt className="text-sm text-muted-foreground">{t("Mínimo del primer aporte")}</dt>
+                  <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.minimo, language)}</dd>
                 </div>
               )}
             </dl>
@@ -70,6 +73,7 @@ function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
 }
 
 function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boolean }) {
+  const t = useTranslate()
   const agencia = useAuthStore(s => s.user?.idAgencia)
   const dotaciones = useDotaciones(aporte ? idJornada : null)
   const cache = useQueryClient()
@@ -100,9 +104,9 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
   }
 
   if (aporte && !revision) {
-    if (dotaciones.isPending) return <Cargando texto="Verificando la dotación inicial…" />
-    if (dotaciones.isError) return <Aviso tono="error">No se pudo verificar la dotación inicial. <button className="underline" onClick={() => void dotaciones.refetch()}>Reintentar</button></Aviso>
-    if (!dotaciones.data.some(d => d.tipoDotacion === 'INICIAL' && (d.idJornadaCaja == null || d.idJornadaCaja === idJornada))) return <Aviso>Para registrar aportes necesitas recibir la dotación inicial de la jornada.</Aviso>
+    if (dotaciones.isPending) return <Cargando texto={t("Verificando la dotación inicial…")} />
+    if (dotaciones.isError) return <Aviso tono="error">{t("No se pudo verificar la dotación inicial.")} <button className="underline" onClick={() => void dotaciones.refetch()}>{t("Reintentar")}</button></Aviso>
+    if (!dotaciones.data.some(d => d.tipoDotacion === 'INICIAL' && (d.idJornadaCaja == null || d.idJornadaCaja === idJornada))) return <Aviso>{t("Para registrar aportes necesitas recibir la dotación inicial de la jornada.")}</Aviso>
   }
 
   return (
@@ -111,14 +115,14 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
         <BusquedaCuenta
           key={busqueda}
           id="deposito"
-          titulo={aporte ? 'Cuenta de certificados de aportación' : 'Cuenta de destino'}
+          titulo={aporte ? t("Cuenta de certificados de aportación") : t("Cuenta de destino")}
           avisos={(cuenta) => {
-            const motivo = impedimentoCuenta(cuenta, aporte, agencia)
+            const motivo = impedimentoCuenta(t, cuenta, aporte, agencia)
             if (motivo) return <Aviso tono="error">{motivo}</Aviso>
-            return !aporte && cuenta.estado === 'PendienteDeposito' && <Aviso>El depósito activará la cuenta si alcanza el mínimo de apertura.</Aviso>
+            return !aporte && cuenta.estado === 'PendienteDeposito' && <Aviso>{t("El depósito activará la cuenta si alcanza el mínimo de apertura.")}</Aviso>
           }}
         >
-          {(cuenta) => !impedimentoCuenta(cuenta, aporte, agencia) && (aporte ? (
+          {(cuenta) => !impedimentoCuenta(t, cuenta, aporte, agencia) && (aporte ? (
             <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)} />
           ) : (
             <FormularioDeposito
@@ -156,8 +160,9 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
 }
 
 export function DepositoPage({ aporte = false }: { aporte?: boolean }) {
+  const t = useTranslate()
   return (
-    <PaginaVentanilla titulo={aporte ? 'Registrar aporte' : 'Registrar depósito'} sinJornada={aporte ? 'Abre una jornada en Mi ventanilla para registrar aportes.' : 'Abre una jornada en Mi ventanilla para registrar depósitos.'}>
+    <PaginaVentanilla titulo={aporte ? t("Registrar aporte") : t("Registrar depósito")} sinJornada={aporte ? t("Abre una jornada en Mi ventanilla para registrar aportes.") : t("Abre una jornada en Mi ventanilla para registrar depósitos.")}>
       {(idJornada) => <FlujoDeposito key={aporte ? 'aporte' : 'deposito'} aporte={aporte} idJornada={idJornada} />}
     </PaginaVentanilla>
   )

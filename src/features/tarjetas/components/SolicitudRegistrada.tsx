@@ -1,3 +1,6 @@
+import type { Message } from '@/shared/i18n/catalog'
+import { etiquetaTipo, etiquetaEstado, formatearDia } from '@/features/tarjetas/lib/formato-consulta'
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { CircleCheck, CreditCard } from 'lucide-react'
 import { Link } from 'react-router'
 
@@ -11,16 +14,16 @@ interface SolicitudRegistradaProps {
   onNueva: () => void
 }
 
-const fecha = (valor: string | null) =>
-  valor ? new Intl.DateTimeFormat('es-EC', { dateStyle: 'long' }).format(new Date(`${valor}T00:00:00`)) : '—'
 
 export function SolicitudRegistrada({ tarjeta, cliente, onNueva }: SolicitudRegistradaProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const resumen = [
     { label: 'Número', valor: tarjeta.numeroEnmascarado },
-    { label: 'Tipo', valor: tarjeta.tipoTarjeta === 'Debito' ? 'Débito' : 'Crédito' },
+    { label: 'Tipo', valor: etiquetaTipo(tarjeta.tipoTarjeta, idioma) },
     { label: 'Nombre impreso', valor: tarjeta.nombreTarjeta },
-    { label: 'Estado', valor: tarjeta.estadoActual },
-    { label: 'Fecha de solicitud', valor: fecha(tarjeta.fechaSolicitud) },
+    { label: 'Estado', valor: etiquetaEstado(tarjeta.estadoActual, idioma) },
+    { label: 'Fecha de solicitud', valor: formatearDia(tarjeta.fechaSolicitud, idioma) },
     { label: 'Cliente', valor: nombreCliente(cliente) },
   ]
 
@@ -33,18 +36,18 @@ export function SolicitudRegistrada({ tarjeta, cliente, onNueva }: SolicitudRegi
         <CircleCheck className="size-8" />
       </span>
       <div className="flex flex-col gap-2">
-        <h2 className="text-2xl font-bold text-heading">Solicitud registrada</h2>
+        <h2 className="text-2xl font-bold text-heading">{t("Solicitud registrada")}</h2>
         <p className="max-w-md text-muted-foreground">
           {tarjeta.idSolicitudAprobacion
-            ? 'Otro operador podrá resolverla desde Aprobaciones.'
-            : 'El registro en Aprobaciones está pendiente. Puedes consultar su avance en Mis solicitudes.'}
+            ? t("Otro operador podrá resolverla desde Aprobaciones.")
+            : t("El registro en Aprobaciones está pendiente. Puedes consultar su avance en Mis solicitudes.")}
         </p>
       </div>
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">
         {resumen.map(({ label, valor }) => (
           <div key={label} className="flex flex-col gap-0.5 bg-field px-4 py-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dt className="text-xs text-muted-foreground">{t(label as Message)}</dt>
             <dd className="truncate font-medium text-heading">{valor}</dd>
           </div>
         ))}
@@ -53,9 +56,9 @@ export function SolicitudRegistrada({ tarjeta, cliente, onNueva }: SolicitudRegi
       <div className="flex flex-wrap justify-center gap-3">
         <Button asChild variant="outline"><Link to={tarjeta.idSolicitudAprobacion
           ? `/aprobaciones/${tarjeta.idSolicitudAprobacion}` : '/aprobaciones?bandeja=mias'}>
-          {tarjeta.idSolicitudAprobacion ? `Ver solicitud #${tarjeta.idSolicitudAprobacion}` : 'Ir a Mis solicitudes'}
+          {tarjeta.idSolicitudAprobacion ? t('Ver solicitud #{id}', { id: tarjeta.idSolicitudAprobacion }) : t("Ir a Mis solicitudes")}
         </Link></Button>
-        <Button onClick={onNueva}><CreditCard />Solicitar otra tarjeta</Button>
+        <Button onClick={onNueva}><CreditCard />{t("Solicitar otra tarjeta")}</Button>
       </div>
     </section>
   )

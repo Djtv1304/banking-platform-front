@@ -8,7 +8,6 @@ export const usuariosLocalizationMessages = {
   "No hay cambios registrados.": "No changes recorded.",
   "Historial de asignaciones por usuario": "User agency assignment history",
   "Fecha UTC": "UTC date",
-  "Acción": "Action",
   "Agencia principal": "Primary agency",
   "Responsable (ID)": "Actor (ID)",
   "Migración": "Migration",

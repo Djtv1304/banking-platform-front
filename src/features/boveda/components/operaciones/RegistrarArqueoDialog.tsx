@@ -1,3 +1,5 @@
+import { errorCampoBoveda } from '@/features/boveda/lib/campos'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
@@ -39,6 +41,8 @@ interface RegistrarArqueoDialogProps {
  * para que el conteo sea independiente. La diferencia llega en la respuesta.
  */
 export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, onRegistrado }: RegistrarArqueoDialogProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const registro = useRegistrarArqueo(idBoveda)
   const catalogo = useDenominaciones()
   const {
@@ -55,8 +59,8 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
   const resultado = registro.data
   const valores = valoresPorDenominacion(catalogo.data)
   const contado = totalDesglose(armarDesglose(cantidades), valores)
-  const errorPiezas = (errors.cantidades as { message?: string } | undefined)?.message
-  const erroresPiezas = erroresPorDenominacion(errors.cantidades)
+  const errorPiezas = errorCampoBoveda(errors.cantidades as { message?: string; type?: string } | undefined, language)
+  const erroresPiezas = erroresPorDenominacion(errors.cantidades, language)
 
   const cerrar = () => {
     if (pendiente) return
@@ -71,8 +75,8 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
     } catch (error) {
       for (const { field, message } of toApiError(error).fields) {
         const campo = field.split('.').pop() ?? field
-        if (field.includes('desglose') || campo === 'cantidad' || campo === 'idDenominacion') setError('cantidades', { message })
-        else if (campo === 'tipoArqueo' || campo === 'idUsuarioResponsable' || campo === 'observaciones') setError(campo, { message }, { shouldFocus: true })
+        if (field.includes('desglose') || campo === 'cantidad' || campo === 'idDenominacion') setError('cantidades', { type: 'server', message })
+        else if (campo === 'tipoArqueo' || campo === 'idUsuarioResponsable' || campo === 'observaciones') setError(campo, { type: 'server', message }, { shouldFocus: true })
       }
     }
   }
@@ -83,9 +87,9 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
         open={open}
         ocupado={false}
         onCerrar={cerrar}
-        titulo="Arqueo cerrado"
-        descripcion="Resultado del conteo físico."
-        pie={<Button type="button" onClick={cerrar} className="min-h-11 rounded-xl px-6">Listo</Button>}
+        titulo={t("Arqueo cerrado")}
+        descripcion={t("Resultado del conteo físico.")}
+        pie={<Button type="button" onClick={cerrar} className="min-h-11 rounded-xl px-6">{t("Listo")}</Button>}
       >
         <ResumenArqueo arqueo={resultado} valores={valores} />
       </DialogoOperacion>
@@ -98,19 +102,17 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
       ocupado={pendiente}
       onCerrar={cerrar}
       ancho="amplio"
-      titulo="Cerrar arqueo"
-      descripcion={`Registra el conteo físico de ${codigoBoveda}. Al cerrar, el saldo se ajusta a lo contado.`}
+      titulo={t("Cerrar arqueo")}
+      descripcion={t('Registra el conteo físico de {codigo}. Al cerrar, el saldo se ajusta a lo contado.', { codigo: codigoBoveda })}
       pie={
         <>
-          <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">
-            Total contado <span className="ml-1 text-lg font-bold text-heading tabular-nums">{formatearMonto(contado)}</span>
+          <p className="mr-auto text-sm text-muted-foreground" aria-live="polite">{t("Total contado")} <span className="ml-1 text-lg font-bold text-heading tabular-nums">{formatearMonto(contado, language)}</span>
           </p>
           <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
-            Cancelar
-          </Button>
+            {t("Cancelar")}</Button>
           <Button type="submit" form="form-arqueo" disabled={pendiente || !catalogo.isSuccess} className="min-h-11 rounded-xl px-6 font-semibold">
             {pendiente && <LoaderCircle className="animate-spin" />}
-            {pendiente ? 'Cerrando…' : contado === 0 ? `Cerrar con ${formatearMonto(0)}` : 'Cerrar arqueo'}
+            {pendiente ? t("Cerrando…") : contado === 0 ? t('Cerrar con {monto}', { monto: formatearMonto(0, language) }) : t("Cerrar arqueo")}
           </Button>
         </>
       }
@@ -123,10 +125,10 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
         className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]"
       >
         <fieldset disabled={pendiente} className="flex min-w-0 flex-col gap-6">
-          <legend className="sr-only">Datos del arqueo</legend>
+          <legend className="sr-only">{t("Datos del arqueo")}</legend>
 
           <fieldset className="min-w-0">
-            <legend className="mb-2.5 text-[15px] font-semibold text-heading">Tipo de arqueo</legend>
+            <legend className="mb-2.5 text-[15px] font-semibold text-heading">{t("Tipo de arqueo")}</legend>
             <div className="divide-y divide-border rounded-2xl border border-border">
               {TIPOS_ARQUEO.map((tipo) => {
                 const marcado = tipoElegido === tipo
@@ -140,8 +142,8 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
                   >
                     <input type="radio" value={tipo} className="mt-1 size-4 accent-primary" {...register('tipoArqueo')} />
                     <span className="flex flex-col gap-0.5">
-                      <span className={cn('text-[15px] text-heading', marcado && 'font-semibold')}>{tipo}</span>
-                      <span className="text-sm text-muted-foreground">{DESCRIPCION_ARQUEO[tipo]}</span>
+                      <span className={cn('text-[15px] text-heading', marcado && 'font-semibold')}>{t(tipo)}</span>
+                      <span className="text-sm text-muted-foreground">{t(DESCRIPCION_ARQUEO[tipo])}</span>
                     </span>
                   </label>
                 )
@@ -149,24 +151,24 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
             </div>
           </fieldset>
 
-          <Campo id="arqueo-responsable" label="Cajero responsable" error={errors.idUsuarioResponsable?.message}
-            ayuda="Si hay faltante, ingresa el número de usuario interno del cajero de la agencia."
+          <Campo id="arqueo-responsable" label={t("Cajero responsable")} error={errorCampoBoveda(errors.idUsuarioResponsable, language)}
+            ayuda={t("Si hay faltante, ingresa el número de usuario interno del cajero de la agencia.")}
           >
             <Input id="arqueo-responsable" inputMode="numeric" autoComplete="off" maxLength={10}
               className={campoClassName}
-              {...ariaCampo('arqueo-responsable', errors.idUsuarioResponsable?.message, true)}
+              {...ariaCampo('arqueo-responsable', errorCampoBoveda(errors.idUsuarioResponsable, language), true)}
               {...register('idUsuarioResponsable')}
             />
           </Campo>
 
-          <Campo id="arqueo-observaciones" label="Observaciones (opcional)" error={errors.observaciones?.message}>
+          <Campo id="arqueo-observaciones" label={t("Observaciones (opcional)")} error={errorCampoBoveda(errors.observaciones, language)}>
             <textarea
               id="arqueo-observaciones"
               rows={3}
               maxLength={OBSERVACIONES_MAX}
-              placeholder="Ej.: Arqueo de cierre de mes"
+              placeholder={t("Ej.: Arqueo de cierre de mes")}
               className={textareaClassName}
-              {...ariaCampo('arqueo-observaciones', errors.observaciones?.message)}
+              {...ariaCampo('arqueo-observaciones', errorCampoBoveda(errors.observaciones, language))}
               {...register('observaciones')}
             />
           </Campo>
@@ -175,12 +177,11 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
         <section aria-labelledby="arqueo-piezas" className="flex min-w-0 flex-col gap-4">
           <header className="flex flex-col gap-1">
             <h3 id="arqueo-piezas" className="text-[15px] font-semibold text-heading">
-              Conteo físico
-            </h3>
-            <p className="text-sm text-muted-foreground">Deja en blanco las denominaciones que no contaste.</p>
+              {t("Conteo físico")}</h3>
+            <p className="text-sm text-muted-foreground">{t("Deja en blanco las denominaciones que no contaste.")}</p>
           </header>
           {catalogo.isError ? (
-            <ErrorOperacion>No pudimos cargar las denominaciones. Cierra y vuelve a intentarlo.</ErrorOperacion>
+            <ErrorOperacion>{t("No pudimos cargar las denominaciones. Cierra y vuelve a intentarlo.")}</ErrorOperacion>
           ) : (
             <CuadriculaDenominaciones
               denominaciones={catalogo.data}
@@ -196,7 +197,7 @@ export function RegistrarArqueoDialog({ idBoveda, codigoBoveda, open, onCerrar, 
 
       {registro.isError && (
         <div className="mt-6">
-          <ErrorOperacion>{mensajeErrorOperacion(registro.error, 'registrar arqueos')}</ErrorOperacion>
+          <ErrorOperacion>{mensajeErrorOperacion(registro.error, 'registrar arqueos', undefined, language)}</ErrorOperacion>
         </div>
       )}
     </DialogoOperacion>

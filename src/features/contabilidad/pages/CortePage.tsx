@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -11,6 +12,7 @@ import { NOMBRE_RECLASIFICACION, RUTA_HISTORIAL_RECLASIFICACION, RUTA_RECLASIFIC
 import { Aviso, Button } from '@/shared/ui'
 
 export function CortePage() {
+  const t = useTranslate()
   const permisos = usePermisos()
   const usuario = useAuthStore(s => s.user)
   const [parametros] = useSearchParams()
@@ -25,18 +27,18 @@ export function CortePage() {
   return <section className="mx-auto grid w-full min-w-0 max-w-6xl gap-6">
     <header className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-2">
-        <h1 className="text-3xl font-bold tracking-tight text-heading">{NOMBRE_RECLASIFICACION}</h1>
+        <h1 className="text-3xl font-bold tracking-tight text-heading">{t(NOMBRE_RECLASIFICACION)}</h1>
         <p className="max-w-2xl text-muted-foreground">
-          {supervisar ? 'Consulta los saldos, las diferencias y las solicitudes del corte institucional.'
-            : preparar ? 'Revisa los saldos y registra los controles físicos para preparar el corte institucional.'
-              : 'Revisa los manifiestos de las solicitudes del corte institucional en Aprobaciones.'}
+          {supervisar ? t('Consulta los saldos, las diferencias y las solicitudes del corte institucional.')
+            : preparar ? t('Revisa los saldos y registra los controles físicos para preparar el corte institucional.')
+              : t('Revisa los manifiestos de las solicitudes del corte institucional en Aprobaciones.')}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        {aprobar && <Button asChild variant="outline"><Link to="/aprobaciones">Ir a aprobaciones</Link></Button>}
+        {aprobar && <Button asChild variant="outline"><Link to="/aprobaciones">{t("Ir a aprobaciones")}</Link></Button>}
         {supervisar && <Button asChild variant="outline">
           <Link to={historial ? RUTA_RECLASIFICACION : RUTA_HISTORIAL_RECLASIFICACION}>
-            {historial ? 'Volver a saldos' : 'Historial de aprobaciones'}
+            {historial ? t('Volver a saldos') : t('Historial de aprobaciones')}
           </Link>
         </Button>}
       </div>
@@ -49,6 +51,7 @@ export function CortePage() {
 }
 
 function Preparacion({ alcance }: { alcance: string }) {
+  const t = useTranslate()
   const [borrador, setBorrador] = useState<{ entrada: PreparacionCorte; clave: string }>()
   const [formulario, setFormulario] = useState(0)
   const cache = useQueryClient()
@@ -71,17 +74,17 @@ function Preparacion({ alcance }: { alcance: string }) {
       revisar={entrada => setBorrador({ entrada, clave: crypto.randomUUID() })} />
     {borrador && <>
       {solicitud ? <Aviso>
-        <p>Solicitud #{solicitud.idSolicitud}. {estadosCorte[solicitud.estado]}</p>
-        <p>ID del plan: <code className="break-all">{solicitud.idPlan}</code></p>
-        <p>Hash del plan (SHA-256): <code className="break-all">{solicitud.hashPlan}</code></p>
-      </Aviso> : <Aviso>Revisa los importes y las evidencias. Al confirmar, se congela el manifiesto y se registra la solicitud de aprobación.</Aviso>}
+        <p>{t("Solicitud #")}{solicitud.idSolicitud}. {estadosCorte[solicitud.estado]}</p>
+        <p>{t("ID del plan:")} <code className="break-all">{solicitud.idPlan}</code></p>
+        <p>{t("Hash del plan (SHA-256):")} <code className="break-all">{solicitud.hashPlan}</code></p>
+      </Aviso> : <Aviso>{t("Revisa los importes y las evidencias. Al confirmar, se congela el manifiesto y se registra la solicitud de aprobación.")}</Aviso>}
       {alta.isError && <ErrorApi error={alta.error} mensaje={errorCorte(alta.error, true)} />}
       <div className="flex flex-wrap justify-end gap-3">
-        {(solicitud || alta.isError) && <Button variant="outline" onClick={nuevoPlan}>Preparar otro plan</Button>}
-        {solicitud ? <Button asChild><Link to={`/aprobaciones/${solicitud.idSolicitud}`}>Ver solicitud en aprobaciones</Link></Button> : <>
-          {alta.isIdle && <Button variant="outline" onClick={() => setBorrador(undefined)}>Volver a editar</Button>}
+        {(solicitud || alta.isError) && <Button variant="outline" onClick={nuevoPlan}>{t("Preparar otro plan")}</Button>}
+        {solicitud ? <Button asChild><Link to={`/aprobaciones/${solicitud.idSolicitud}`}>{t("Ver solicitud en aprobaciones")}</Link></Button> : <>
+          {alta.isIdle && <Button variant="outline" onClick={() => setBorrador(undefined)}>{t("Volver a editar")}</Button>}
           <Button disabled={alta.isPending} onClick={() => alta.mutate(borrador)}>
-            {alta.isPending ? 'Preparando…' : alta.isError ? 'Reintentar preparación' : 'Confirmar preparación'}
+            {alta.isPending ? t('Preparando…') : alta.isError ? t('Reintentar preparación') : t('Confirmar preparación')}
           </Button>
         </>}
       </div>

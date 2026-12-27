@@ -1,3 +1,4 @@
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
@@ -26,6 +27,7 @@ interface FieldProps {
 }
 
 export function Field({ id, label, error, hint, className, children }: FieldProps) {
+  const localize = useTranslateKnown()
   return (
     <div className={cn('flex flex-col gap-2.5', className)}>
       <Label htmlFor={id} className="text-[15px] font-semibold text-heading">
@@ -34,7 +36,7 @@ export function Field({ id, label, error, hint, className, children }: FieldProp
       {children}
       {error ? (
         <p id={`${id}-error`} className="text-sm text-destructive">
-          {error}
+          {localize(error)}
         </p>
       ) : (
         hint && <p className="text-sm text-muted-foreground">{hint}</p>
@@ -44,10 +46,11 @@ export function Field({ id, label, error, hint, className, children }: FieldProp
 }
 
 export function FieldError({ id, error }: { id: string; error?: string }) {
+  const localize = useTranslateKnown()
   if (!error) return null
   return (
     <p id={`${id}-error`} className="text-sm text-destructive">
-      {error}
+      {localize(error)}
     </p>
   )
 }

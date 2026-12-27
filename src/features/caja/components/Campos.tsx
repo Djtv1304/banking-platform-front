@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 
@@ -51,8 +52,10 @@ interface CampoSelectorProps {
 }
 
 function CampoSelector({ id, label, error, registro, consulta, que, opciones, elegir, ninguno }: CampoSelectorProps) {
-  const mensaje = error ?? (consulta.isError ? mensajeErrorCaja(consulta.error, que) : undefined)
-  const vacio = consulta.isFetching ? 'Cargando…' : opciones.length > 0 ? elegir : ninguno
+  const t = useTranslate()
+  const language = useLanguage()
+  const mensaje = error ?? (consulta.isError ? mensajeErrorCaja(consulta.error, que, false, language) : undefined)
+  const vacio = consulta.isFetching ? t('Cargando…') : opciones.length > 0 ? elegir : ninguno
   return (
     <Campo id={id} label={label} error={mensaje}>
       <select
@@ -77,13 +80,15 @@ function CampoSelector({ id, label, error, registro, consulta, que, opciones, el
 type SelectorProps<T> = Pick<CampoSelectorProps, 'id' | 'label' | 'error' | 'registro'> & { consulta: ConsultaOpciones<T> }
 
 export function SelectorBoveda({ consulta, ...props }: SelectorProps<BovedaDotacion>) {
+  const t = useTranslate()
   const opciones = bovedasActivas(consulta.data).map((item) => ({ valor: String(item.idBoveda), texto: `${item.codigoBoveda} · ${item.tipoBoveda}` }))
   return (
-    <CampoSelector {...props} consulta={consulta} que="consultar las bóvedas" opciones={opciones} elegir="Elige la bóveda" ninguno="Sin bóvedas activas en tu agencia" />
+    <CampoSelector {...props} consulta={consulta} que="consultar las bóvedas" opciones={opciones} elegir={t("Elige la bóveda")} ninguno={t("Sin bóvedas activas en tu agencia")} />
   )
 }
 
 export function SelectorSupervisor({ consulta, ...props }: SelectorProps<AutorizadorDotacion>) {
+  const t = useTranslate()
   const lista = consulta.data ?? []
   const opciones = lista.map((item) => ({ valor: String(item.idUsuario), texto: etiquetaAutorizador(item, lista) }))
   return (
@@ -92,8 +97,8 @@ export function SelectorSupervisor({ consulta, ...props }: SelectorProps<Autoriz
       consulta={consulta}
       que="consultar los autorizadores"
       opciones={opciones}
-      elegir="Elige el autorizador"
-      ninguno="Sin supervisores ni administradores activos en tu agencia"
+      elegir={t("Elige el autorizador")}
+      ninguno={t("Sin supervisores ni administradores activos en tu agencia")}
     />
   )
 }

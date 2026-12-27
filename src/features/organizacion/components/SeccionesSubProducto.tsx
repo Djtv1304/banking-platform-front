@@ -1,3 +1,6 @@
+import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
+import { useTranslate } from '@/shared/i18n/use-translate'
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
@@ -13,7 +16,7 @@ import { mensajeErrorProducto } from '@/features/organizacion/lib/producto-form'
 interface SeccionProps {
   subproducto: SubProductoAdmin
   soloLectura: boolean
-  onGuardado: (mensaje: string) => void
+  onGuardado: (aviso: AvisoProducto) => void
 }
 
 function Seccion({ titulo, descripcion, children }: { titulo: string; descripcion: string; children: ReactNode }) {
@@ -29,17 +32,20 @@ function Seccion({ titulo, descripcion, children }: { titulo: string; descripcio
 }
 
 function Guardar({ ocupado }: { ocupado: boolean }) {
+  const t = useTranslate()
   return (
     <div className="flex justify-end">
       <Button type="submit" disabled={ocupado} className="rounded-lg px-4 font-semibold">
         {ocupado ? <LoaderCircle className="animate-spin" /> : <Save />}
-        Guardar sección
+        {t("Guardar sección")}
       </Button>
     </div>
   )
 }
 
 export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: SeccionProps) {
+  const t = useTranslate()
+  const tConocido = useTranslateKnown()
   const actualizar = useActualizarSubProducto()
   const texto = (v: number | null | undefined) => (v == null ? '' : String(v))
   const [minima, setMinima] = useState(() => texto(subproducto.edadMinima))
@@ -67,7 +73,7 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
     setError(null)
     actualizar.mutate(
       { idSubProducto: subproducto.idSubProducto, body: { ...(codigoNuevo !== subproducto.codigoSubProducto ? { codigoSubProducto: codigoNuevo } : {}), nombreSubProducto: nombre.trim(), edadMinima, edadMaxima, tipoClientePermitido: tipoCliente, requiereTutor: tutor, maximoPorCliente: maximo ? Number(maximo) : null } },
-      { onSuccess: () => onGuardado(`Guardamos los datos de ${codigoNuevo}.`) },
+      { onSuccess: () => onGuardado({ mensaje: 'Guardamos los datos de {codigo}.', valores: { codigo: codigoNuevo } }) },
     )
   }
 
@@ -88,21 +94,21 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
 
   return (
     <Seccion
-      titulo="Datos y elegibilidad"
+      titulo={t("Datos y elegibilidad")}
       descripcion="Edad del cliente para ofrecerle este subproducto. Vacío = sin límite. Rige la edad mínima más alta entre esta, la de la red (tarjetas) y la política de crédito EDAD_MINIMA (créditos); la ficha muestra la que rige."
     >
       <form onSubmit={enviar} noValidate className="flex flex-col gap-3">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Campo id="eleg-codigo" label="Código"><Input id="eleg-codigo" value={codigo} maxLength={15} className="uppercase" onChange={(e) => setCodigo(e.target.value)} disabled={soloLectura} /></Campo>
-          <Campo id="eleg-nombre" label="Nombre"><Input id="eleg-nombre" value={nombre} minLength={3} maxLength={100} onChange={(e) => setNombre(e.target.value)} disabled={soloLectura} /></Campo>
-          <Campo id="eleg-tipo" label="Tipo de cliente"><select id="eleg-tipo" className={inputClassName} value={tipoCliente} onChange={(e) => setTipoCliente(e.target.value as typeof tipoCliente)} disabled={soloLectura}><option value="Ambos">Ambos</option><option value="Natural">Natural</option><option value="Juridico">Jurídico</option></select></Campo>
-          <Campo id="eleg-maximo" label="Máximo por cliente"><Input id="eleg-maximo" type="number" min={1} max={32767} step={1} value={maximo} onChange={(e) => setMaximo(e.target.value)} disabled={soloLectura} /></Campo>
-          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tutor} onChange={(e) => setTutor(e.target.checked)} disabled={soloLectura} />Requiere tutor</label>
-          {campo('eleg-min', 'Edad mínima (años)', minima, setMinima, 'Ej.: 18.')}
-          {campo('eleg-max', 'Edad máxima (años)', maxima, setMaxima, 'Menores: 17.')}
+          <Campo id="eleg-codigo" label={t('Código')}><Input id="eleg-codigo" value={codigo} maxLength={15} className="uppercase" onChange={(e) => setCodigo(e.target.value)} disabled={soloLectura} /></Campo>
+          <Campo id="eleg-nombre" label={t('Nombre')}><Input id="eleg-nombre" value={nombre} minLength={3} maxLength={100} onChange={(e) => setNombre(e.target.value)} disabled={soloLectura} /></Campo>
+          <Campo id="eleg-tipo" label={t('Tipo de cliente')}><select id="eleg-tipo" className={inputClassName} value={tipoCliente} onChange={(e) => setTipoCliente(e.target.value as typeof tipoCliente)} disabled={soloLectura}><option value="Ambos">{t("Ambos")}</option><option value="Natural">{t("Natural")}</option><option value="Juridico">{t("Jurídico")}</option></select></Campo>
+          <Campo id="eleg-maximo" label={t('Máximo por cliente')}><Input id="eleg-maximo" type="number" min={1} max={32767} step={1} value={maximo} onChange={(e) => setMaximo(e.target.value)} disabled={soloLectura} /></Campo>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={tutor} onChange={(e) => setTutor(e.target.checked)} disabled={soloLectura} />{t("Requiere tutor")}</label>
+          {campo('eleg-min', t('Edad mínima (años)'), minima, setMinima, t('Ej.: 18.'))}
+          {campo('eleg-max', t('Edad máxima (años)'), maxima, setMaxima, t('Menores: 17.'))}
         </div>
-        {error && <Aviso tono="error">{error}</Aviso>}
-        {actualizar.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(actualizar.error))}</Aviso>}
+        {error && <Aviso tono="error">{tConocido(error)}</Aviso>}
+        {actualizar.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(actualizar.error), tConocido)}</Aviso>}
         {!soloLectura && <Guardar ocupado={actualizar.isPending} />}
       </form>
     </Seccion>

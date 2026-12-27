@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { TriangleAlert } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -8,6 +9,7 @@ type Limites = Pick<Boveda, 'saldoActual' | 'limiteMinimo' | 'limiteMaximo'>
 
 /** Frase del saldo frente a sus límites; en rojo y con ícono cuando está fuera */
 export function NivelSaldo({ boveda, className }: { boveda: Limites; className?: string }) {
+  const language = useLanguage()
   const fuera = nivelSaldo(boveda) !== 'normal'
   return (
     <p className={cn('flex items-center gap-1.5 text-sm', fuera ? 'font-medium text-destructive' : 'text-muted-foreground', className)}>
@@ -16,7 +18,7 @@ export function NivelSaldo({ boveda, className }: { boveda: Limites; className?:
       ) : (
         <span aria-hidden className="size-2 shrink-0 rounded-full bg-info" />
       )}
-      {textoNivel(boveda)}
+      {textoNivel(boveda, language)}
     </p>
   )
 }
@@ -26,13 +28,15 @@ export function NivelSaldo({ boveda, className }: { boveda: Limites; className?:
  * saldo. Es un apoyo visual: los tres montos también se leen como texto.
  */
 export function BarraLimites({ boveda }: { boveda: Limites }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const { saldo, minimo, maximo } = posicionesBarra(boveda)
   const fuera = nivelSaldo(boveda) !== 'normal'
 
   return (
     <div
       role="img"
-      aria-label={`Saldo ${formatearMonto(boveda.saldoActual)}. Mínimo ${formatearMonto(boveda.limiteMinimo)}, máximo ${formatearMonto(boveda.limiteMaximo)}. ${textoNivel(boveda)}.`}
+      aria-label={t('Saldo {saldo}. Mínimo {minimo}, máximo {maximo}. {estado}.', { saldo: formatearMonto(boveda.saldoActual, language), minimo: formatearMonto(boveda.limiteMinimo, language), maximo: formatearMonto(boveda.limiteMaximo, language), estado: textoNivel(boveda, language) })}
       className="flex flex-col gap-2"
     >
       <div className="relative h-2 rounded-full bg-muted">
@@ -50,10 +54,10 @@ export function BarraLimites({ boveda }: { boveda: Limites }) {
       </div>
       <div className="relative h-4 text-xs text-muted-foreground tabular-nums">
         <span className="absolute whitespace-nowrap" style={{ left: `${minimo}%` }}>
-          Mín. {formatearMonto(boveda.limiteMinimo)}
+          {t('Mín.')} {formatearMonto(boveda.limiteMinimo, language)}
         </span>
         <span className="absolute whitespace-nowrap" style={{ right: `${100 - maximo}%` }}>
-          Máx. {formatearMonto(boveda.limiteMaximo)}
+          {t('Máx.')} {formatearMonto(boveda.limiteMaximo, language)}
         </span>
       </div>
     </div>

@@ -1,3 +1,5 @@
+import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -24,6 +26,8 @@ interface Props {
 }
 
 export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion, alRevisar }: Props) {
+  const t = useTranslate()
+  const language = useLanguage()
   const { catalogo, valores } = useValoresDenominaciones()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: { ...RETIRO_VACIO, idPresentante: presentantes.length === 1 ? String(presentantes[0].idCliente) : '' },
@@ -45,37 +49,37 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion,
       <fieldset disabled={revisar.isPending} className="grid min-w-0 gap-6 rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="grid gap-5">
-            <h2 className="text-lg font-semibold text-heading">{redencion ? 'Datos del pago' : 'Datos del retiro'}</h2>
-            <Campo id="retiro-presentante" etiqueta={redencion ? 'Quién cobra' : 'Quién retira'} error={errors.idPresentante?.message}>
+            <h2 className="text-lg font-semibold text-heading">{redencion ? t("Datos del pago") : t("Datos del retiro")}</h2>
+            <Campo id="retiro-presentante" etiqueta={redencion ? t("Quién cobra") : t("Quién retira")} error={localizarValidacionCaja(errors.idPresentante?.message, language)}>
               <SelectCampo
                 id="retiro-presentante"
                 aria-invalid={!!errors.idPresentante}
                 aria-describedby={descripcion('idPresentante', 'retiro-presentante')}
                 {...register('idPresentante')}
               >
-                {presentantes.length > 1 && <option value="">{redencion ? 'Selecciona a quien cobra' : 'Selecciona a quien retira'}</option>}
+                {presentantes.length > 1 && <option value="">{redencion ? t("Selecciona a quien cobra") : t("Selecciona a quien retira")}</option>}
                 <OpcionesPresentantes presentantes={presentantes} />
               </SelectCampo>
             </Campo>
             <CamposDocumento
               id="retiro"
-              etiquetaTipo="Documento revisado"
+              etiquetaTipo={t("Documento revisado")}
               tipo={register('tipoDocumento')}
               numero={register('numeroDocumento')}
-              errorTipo={errors.tipoDocumento?.message}
-              errorNumero={errors.numeroDocumento?.message}
+              errorTipo={localizarValidacionCaja(errors.tipoDocumento?.message, language)}
+              errorNumero={localizarValidacionCaja(errors.numeroDocumento?.message, language)}
             />
             {redencion ? (
               <dl>
-                <dt className="text-sm text-muted-foreground">Monto autorizado</dt>
-                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(redencion.montoAutorizado)}</dd>
+                <dt className="text-sm text-muted-foreground">{t("Monto autorizado")}</dt>
+                <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(redencion.montoAutorizado, language)}</dd>
               </dl>
             ) : (
               <Controller
                 name="monto"
                 control={control}
                 render={({ field }) => (
-                  <Campo id="retiro-monto" etiqueta="Monto del retiro" error={errors.monto?.message}>
+                  <Campo id="retiro-monto" etiqueta={t("Monto del retiro")} error={localizarValidacionCaja(errors.monto?.message, language)}>
                     <MontoInput validacionEstricta id="retiro-monto" {...field} aria-invalid={!!errors.monto} aria-describedby={descripcion('monto', 'retiro-monto')} />
                   </Campo>
                 )}
@@ -92,10 +96,10 @@ export function FormularioRetiro({ idJornada, idCuenta, presentantes, redencion,
           />
         </div>
       </fieldset>
-      {revisar.isError && <Aviso tono="error">{mensajeErrorRetiro(revisar.error, 'prevalidar el retiro')}</Aviso>}
+      {revisar.isError && <Aviso tono="error">{mensajeErrorRetiro(revisar.error, 'prevalidar el retiro', false, language)}</Aviso>}
       <div className="flex justify-end">
         <Button type="submit" disabled={revisar.isPending || !catalogo.data?.length}>
-          {revisar.isPending ? 'Validando…' : redencion ? 'Revisar pago' : 'Revisar retiro'}
+          {revisar.isPending ? t("Validando…") : redencion ? t("Revisar pago") : t("Revisar retiro")}
         </Button>
       </div>
     </form>

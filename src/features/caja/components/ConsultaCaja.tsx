@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import type { useAgenciasCaja } from '@/features/caja/hooks/useAgenciasCaja'
 import { Label } from '@/shared/ui'
@@ -7,10 +8,11 @@ export function FiltroAgencia({ agencias, valor, alCambiar }: {
   valor: string
   alCambiar: (valor: string) => void
 }) {
+  const t = useTranslate()
   return <div className="grid gap-2">
-    <Label htmlFor="caja-filtro-agencia">Agencia</Label>
+    <Label htmlFor="caja-filtro-agencia">{t("Agencia")}</Label>
     <SelectCampo id="caja-filtro-agencia" disabled={!agencias.alcanceGlobal && agencias.visibles.length <= 1} value={valor || (agencias.alcanceGlobal ? '' : agencias.idAgencia ?? '')} onChange={evento => alCambiar(evento.target.value)}>
-      <option value="">{agencias.alcanceGlobal ? 'Todas las agencias' : 'Agencia de la sesión'}</option>
+      <option value="">{agencias.alcanceGlobal ? t("Todas las agencias") : t("Agencia de la sesión")}</option>
       {agencias.idAgencia && !agencias.visibles.some(agencia => agencia.idAgencia === agencias.idAgencia) && <option value={agencias.idAgencia}>{agencias.nombreAgencia(agencias.idAgencia)}</option>}
       {agencias.visibles.map(agencia => <option key={agencia.idAgencia} value={agencia.idAgencia}>{agencias.nombreAgencia(agencia.idAgencia)}</option>)}
     </SelectCampo>

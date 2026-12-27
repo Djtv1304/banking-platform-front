@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -32,6 +33,8 @@ interface Props {
 
 /** E7-16 · Primero se identifica la cuenta de destino para confirmar el titular; luego se envía a aprobación */
 export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto, remanente, onAceptada, onCancelar }: Props) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const agencia = useAuthStore(s => s.user?.idAgencia)
   const [numero, setNumero] = useState('')
   const [referencia, setReferencia] = useState('')
@@ -103,41 +106,41 @@ export function PagoJudicialRetencion({ idCuenta, idCliente, idRetencion, monto,
 
   return (
     <form className="space-y-4" onSubmit={solicitar} noValidate>
-      <h3 className="font-semibold">Pago por orden judicial</h3>
+      <h3 className="font-semibold">{t("Pago por orden judicial")}</h3>
       <p className="text-sm text-muted-foreground">
-        Remanente retenido: {monto}. Cada abono requiere una instrucción de pago distinta y se ejecuta después de la aprobación.
+        {t("Remanente retenido:")} {monto}{t(". Cada abono requiere una instrucción de pago distinta y se ejecuta después de la aprobación.")}
       </p>
       <fieldset disabled={enviar.isPending || porRevisar} className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <Label htmlFor="pago-destino">Cuenta de destino</Label>
+            <Label htmlFor="pago-destino">{t("Cuenta de destino")}</Label>
             <Input id="pago-destino" value={numero} maxLength={20} disabled={buscar.isPending} onChange={e => cambiarNumero(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="pago-referencia">Referencia de la orden judicial</Label>
+            <Label htmlFor="pago-referencia">{t("Referencia de la orden judicial")}</Label>
             <Input id="pago-referencia" value={referencia} maxLength={60} onChange={e => { setReferencia(e.target.value); enviar.reset() }} />
           </div>
         </div>
         {destino && (
           <>
-            <p role="status">Destino: {destino.numeroCuenta}{destino.nombreTitular ? ` · ${destino.nombreTitular}` : ''} · Cliente {destino.idCliente}</p>
+            <p role="status">{t("Destino:")} {destino.numeroCuenta}{destino.nombreTitular ? ` · ${destino.nombreTitular}` : ''} {t("· Cliente")} {destino.idCliente}</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <label>Monto del abono (USD)<Input inputMode="decimal" maxLength={19} value={abono} onChange={e => setAbono(e.target.value)} /></label>
-              <label>ID del beneficiario indicado en la orden<Input inputMode="numeric" maxLength={10} value={beneficiario} onChange={e => setBeneficiario(e.target.value)} /></label>
+              <label>{t("Monto del abono (USD)")}<Input inputMode="decimal" maxLength={19} value={abono} onChange={e => setAbono(e.target.value)} /></label>
+              <label>{t("ID del beneficiario indicado en la orden")}<Input inputMode="numeric" maxLength={10} value={beneficiario} onChange={e => setBeneficiario(e.target.value)} /></label>
             </div>
             <EvidenciaJudicial idCliente={idCliente} clase="ORDEN_PAGO_JUDICIAL" seleccion={evidencia} elegir={setEvidencia} />
           </>
         )}
       </fieldset>
-      {invalido && <Aviso tono="error">{invalido}</Aviso>}
+      {invalido && <Aviso tono="error">{localize(invalido)}</Aviso>}
       {buscar.isError && <Aviso tono="error">{toApiError(buscar.error).message}</Aviso>}
-      {enviar.isError && <Aviso tono="error">{mensajeErrorPagoJudicial(enviar.error)}</Aviso>}
-      {porRevisar && <Link className="underline" to="/aprobaciones">Consultar solicitudes antes de reintentar</Link>}
+      {enviar.isError && <Aviso tono="error">{mensajeErrorPagoJudicial(enviar.error, localize)}</Aviso>}
+      {porRevisar && <Link className="underline" to="/aprobaciones">{t("Consultar solicitudes antes de reintentar")}</Link>}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={buscar.isPending || enviar.isPending || porRevisar}>
-          {destino ? 'Enviar a aprobación' : 'Verificar cuenta de destino'}
+          {destino ? t("Enviar a aprobación") : t("Verificar cuenta de destino")}
         </Button>
-        <Button type="button" variant="outline" disabled={enviar.isPending} onClick={onCancelar}>Cancelar</Button>
+        <Button type="button" variant="outline" disabled={enviar.isPending} onClick={onCancelar}>{t("Cancelar")}</Button>
       </div>
     </form>
   )

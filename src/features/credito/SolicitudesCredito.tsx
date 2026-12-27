@@ -1,3 +1,6 @@
+import { estadoCredito, ErrorInterfazCredito, errorCredito } from '@/features/credito/presentacion'
+import { LOCALES } from '@/shared/i18n/language-store'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useAuthStore } from '@/features/auth'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -27,9 +30,11 @@ type Cambio = {
   valores: { cuota?: `${number}`; capacidad?: `${number}`; porcentajeCuotaCapacidad?: `${number}` | null } | null
 }
 const base = '/api/v1/creditos/solicitudes'
-const dinero = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
 
 export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idCliente: number; condicionesIniciales?: CondicionesSimulacion }) {
+  const locale = LOCALES[useLanguage()]
+  const dinero = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
+  const t = useTranslate()
   const cache = useQueryClient()
   const usuario = useAuthStore(estado => estado.user)
   const clave = ['creditos', 'solicitudes', idCliente, usuario?.idUsuario, usuario?.idAgencia] as const
@@ -65,7 +70,7 @@ export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idClie
         sistemaAmortizacion: formulario.get('sistema'),
       }
       if (simular) {
-        if (!producto?.idTipoCredito) throw new Error('Selecciona un subproducto de crédito.')
+        if (!producto?.idTipoCredito) throw new ErrorInterfazCredito('Selecciona un subproducto de crédito.')
         setPlan(await simularCredito({
           idSubProducto, idTipoCredito: producto.idTipoCredito,
           monto: String(condiciones.monto), plazoMeses: condiciones.plazoMeses,
@@ -116,39 +121,39 @@ export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idClie
         }
       }}>
         <CamposSimulacion subproductos={subproductos} inicial={condicionesIniciales} />
-        <label>Cuenta destino <select className="w-full rounded-md border p-2" name="cuenta" required>
-          <option value="">Selecciona una cuenta de ahorro</option>
+        <label>{t("Cuenta destino")} <select className="w-full rounded-md border p-2" name="cuenta" required>
+          <option value="">{t("Selecciona una cuenta de ahorro")}</option>
           {cuentas.data?.items.filter(c => c.tipoCuenta === 'Ahorro' && c.estado === 'ACTIVA').map(c =>
             <option key={c.idCuenta} value={c.idCuenta}>{c.numeroCuenta}</option>,
           )}
         </select></label>
-        <label>Propósito <Input name="proposito" maxLength={150} required /></label>
-        <label>Garante, si corresponde <select name="garante" className="w-full rounded-md border p-2">
+        <label>{t("Propósito")} <Input name="proposito" maxLength={150} required /></label>
+        <label>{t("Garante, si corresponde")} <select name="garante" className="w-full rounded-md border p-2">
           <OpcionesGarantes garantes={garantes.data ?? []} />
         </select></label>
-        {garantes.error && <p role="alert">{garantes.error.message}</p>}
-        <label><input type="checkbox" name="consentimiento" required /> Confirmo el consentimiento para consultar el buró</label>
-        <label><input type="checkbox" name="licitud" required /> El titular declara la licitud de los fondos</label>
+        {garantes.error && <p role="alert">{errorCredito(t, garantes.error)}</p>}
+        <label><input type="checkbox" name="consentimiento" required /> {t("Confirmo el consentimiento para consultar el buró")}</label>
+        <label><input type="checkbox" name="licitud" required /> {t("El titular declara la licitud de los fondos")}</label>
         {plan?.condicionesSeguro && <fieldset key={plan.condicionesSeguro.huella} className="grid gap-2">
-          <legend>Condiciones del seguro de crédito</legend>
+          <legend>{t("Condiciones del seguro de crédito")}</legend>
           <ul>{plan.condicionesSeguro.rubros.map(seguro => <li key={seguro.id}>
             {seguro.nombre} · {seguro.tipoCalculo === 'Porcentaje' ? `${seguro.valor} %` : dinero.format(seguro.valor)}
           </li>)}</ul>
-          <label><input type="checkbox" name="consentimientoSeguro" required /> El titular acepta estas condiciones del seguro.</label>
+          <label><input type="checkbox" name="consentimientoSeguro" required /> {t("El titular acepta estas condiciones del seguro.")}</label>
         </fieldset>}
         <div className="flex flex-wrap gap-2">
-          <Button type="submit" value="simular" formNoValidate variant="outline" disabled={operacion.isPending}>Simular</Button>
-          <Button type="submit" disabled={operacion.isPending}>Registrar y evaluar</Button>
+          <Button type="submit" value="simular" formNoValidate variant="outline" disabled={operacion.isPending}>{t("Simular")}</Button>
+          <Button type="submit" disabled={operacion.isPending}>{t("Registrar y evaluar")}</Button>
         </div>
-        {operacion.error && <p role="alert">{operacion.error.message}</p>}
+        {operacion.error && <p role="alert">{errorCredito(t, operacion.error)}</p>}
       </form>
       {plan && <ResultadosSimulacion plan={plan} />}
       <section className="grid gap-3">
-        <h3 className="font-semibold">Solicitudes del cliente</h3>
-        {solicitudes.error && <p role="alert">{solicitudes.error.message}</p>}
-        {solicitudes.data?.length === 0 && <p>El cliente aún no tiene solicitudes visibles.</p>}
+        <h3 className="font-semibold">{t("Solicitudes del cliente")}</h3>
+        {solicitudes.error && <p role="alert">{errorCredito(t, solicitudes.error)}</p>}
+        {solicitudes.data?.length === 0 && <p>{t("El cliente aún no tiene solicitudes visibles.")}</p>}
         {solicitudes.data?.map(s => <Button key={s.idSolicitud} variant="outline" onClick={() => setSeleccion(s.idSolicitud)}>
-          {s.numeroSolicitud} <Badge variant="secondary">{s.estado}</Badge>
+          {s.numeroSolicitud} <Badge variant="secondary">{estadoCredito(t, s.estado)}</Badge>
         </Button>)}
         {seleccionada && <>
           {seleccionada.estado === 'REVISION_MANUAL' &&
@@ -160,27 +165,27 @@ export function SolicitudesCredito({ idCliente, condicionesIniciales }: { idClie
               e.preventDefault()
               vincular.mutate(Number(new FormData(e.currentTarget).get('garante')))
             }}>
-              <label>Vincular garante <select name="garante" required className="block rounded-md border p-2">
+              <label>{t("Vincular garante")} <select name="garante" required className="block rounded-md border p-2">
                 <OpcionesGarantes garantes={garantes.data ?? []} />
               </select></label>
-              <Button type="submit" disabled={vincular.isPending}>Vincular</Button>
-              {vincular.error && <p role="alert">{vincular.error.message}</p>}
-              {vincular.isSuccess && <p role="status">Garante vinculado.</p>}
+              <Button type="submit" disabled={vincular.isPending}>{t("Vincular")}</Button>
+              {vincular.error && <p role="alert">{errorCredito(t, vincular.error)}</p>}
+              {vincular.isSuccess && <p role="status">{t("Garante vinculado.")}</p>}
             </form>}
-          <h4 className="font-semibold">Historial de {seleccionada.numeroSolicitud}</h4>
-          {historial.error && <p role="alert">{historial.error.message}</p>}
+          <h4 className="font-semibold">{t("Historial de")} {seleccionada.numeroSolicitud}</h4>
+          {historial.error && <p role="alert">{errorCredito(t, historial.error)}</p>}
           <ul className="list-inside list-disc">{historial.data?.map((c, i) => <li key={`${c.fechaHora}-${i}`}>
             {c.observacion}
             {c.valores?.cuota && c.valores.capacidad && <p className="text-sm text-muted-foreground">
-              Cuota {dinero.format(c.valores.cuota)} · Capacidad {dinero.format(c.valores.capacidad)}
+              {t("Cuota")} {dinero.format(c.valores.cuota)} {t("· Capacidad")} {dinero.format(c.valores.capacidad)}
               {c.valores.porcentajeCuotaCapacidad != null && ` · ${Number(c.valores.porcentajeCuotaCapacidad).toFixed(2)} %`}
             </p>}
           </li>)}</ul>
           {['REGISTRADA', 'REVISION_MANUAL', 'APROBADA'].includes(seleccionada.estado) &&
             <form onSubmit={e => { e.preventDefault(); desistir.mutate(new FormData(e.currentTarget).get('motivo')) }}>
-              <label>Motivo del desistimiento <Input name="motivo" maxLength={150} required /></label>
-              <Button className="mt-2" variant="outline" type="submit" disabled={desistir.isPending}>Desistir</Button>
-              {desistir.error && <p role="alert">{desistir.error.message}</p>}
+              <label>{t("Motivo del desistimiento")} <Input name="motivo" maxLength={150} required /></label>
+              <Button className="mt-2" variant="outline" type="submit" disabled={desistir.isPending}>{t("Desistir")}</Button>
+              {desistir.error && <p role="alert">{errorCredito(t, desistir.error)}</p>}
             </form>}
         </>}
       </section>

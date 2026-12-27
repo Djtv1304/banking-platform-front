@@ -1,3 +1,5 @@
+import { type Language } from '@/shared/i18n/language-store'
+import { translate } from '@/shared/i18n/catalog'
 import { z } from 'zod'
 
 import { ESTADOS_TARJETA } from '@/features/tarjetas/api/tarjetas.contract'
@@ -55,5 +57,5 @@ export function armarParametros(filtros: FiltrosTarjetas, page: number) {
 export const totalPaginas = (total: number, pageSize = PAGE_SIZE) => Math.ceil(total / pageSize)
 
 /** «Página 2 de 3 · 45 resultados» */
-export const resumenPaginacion = (page: number, total: number, pageSize = PAGE_SIZE) =>
-  `Página ${page} de ${totalPaginas(total, pageSize)} · ${total} ${total === 1 ? 'resultado' : 'resultados'}`
+export const resumenPaginacion = (page: number, total: number, pageSize = PAGE_SIZE, idioma: Language = 'es') =>
+  translate(idioma, total === 1 ? 'Página {page} de {pages} · {total} resultado' : 'Página {page} de {pages} · {total} resultados', { page, pages: totalPaginas(total, pageSize), total })

@@ -1,3 +1,5 @@
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { ApiError } from '@/shared/api'
 import { MENSAJE_NO_DISPONIBLE, esNoDisponible } from '@/features/contabilidad/lib/mensajes'
 
@@ -14,11 +16,14 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
-export function mensajeErrorCierreMensual(error: ApiError, operacion: 'consulta' | 'solicitud') {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
+export function mensajeErrorCierreMensual(error: ApiError, operacion: 'consulta' | 'solicitud', language: Language = 'es') {
+  if (esNoDisponible(error)) return translate(language, MENSAJE_NO_DISPONIBLE)
+  if (MENSAJES[error.code]) {
+    const mensaje = MENSAJES[error.code]
+    return isMessage(mensaje) ? translate(language, mensaje) : mensaje
+  }
   if (error.status === 403) {
-    return operacion === 'consulta' ? 'Tu rol no tiene acceso al cierre mensual.' : 'Tu rol no puede pedir el cierre del mes.'
+    return operacion === 'consulta' ? translate(language, 'Tu rol no tiene acceso al cierre mensual.') : translate(language, 'Tu rol no puede pedir el cierre del mes.')
   }
   return error.message
 }

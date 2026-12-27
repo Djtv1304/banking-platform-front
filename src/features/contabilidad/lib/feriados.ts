@@ -131,11 +131,11 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
-export function mensajeErrorFeriados(error: ApiError, operacion: 'consulta' | 'mantenimiento') {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
+export function mensajeErrorFeriados(error: ApiError, operacion: 'consulta' | 'mantenimiento', traducir: (texto: string) => string = texto => texto) {
+  if (esNoDisponible(error)) return traducir(MENSAJE_NO_DISPONIBLE)
+  if (Object.hasOwn(MENSAJES, error.code)) return traducir(MENSAJES[error.code])
   if (error.status === 403) {
-    return operacion === 'consulta' ? 'Tu rol no tiene acceso a los feriados.' : 'Tu rol no puede cambiar los feriados.'
+    return operacion === 'consulta' ? traducir('Tu rol no tiene acceso a los feriados.') : traducir('Tu rol no puede cambiar los feriados.')
   }
   return error.message
 }

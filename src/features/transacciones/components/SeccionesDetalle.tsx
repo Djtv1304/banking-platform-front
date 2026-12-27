@@ -1,10 +1,12 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useId, type ReactNode } from 'react'
 
 import { Button, InsigniaEstado } from '@/shared/ui'
-import { etiquetaEstadoAsiento } from '@/features/contabilidad'
+import { etiquetaCodigoContable } from '@/features/contabilidad/lib/etiquetas'
 import type { TransaccionDetalle } from '@/features/transacciones/api/transacciones.contract'
 import {
   describirImpuesto,
+  etiquetaCodigo,
   documentoPersona,
   etiquetaMovimientoCaja,
   etiquetaMovimientoCuenta,
@@ -70,8 +72,6 @@ function Tabla({ etiqueta, columnas, filas }: { etiqueta: string; columnas: Colu
   )
 }
 
-const siNo = (valor: boolean) => (valor ? 'Sí' : 'No')
-
 export interface SeccionesDetalleProps {
   trx: TransaccionDetalle
   verCuenta: (idCuenta: number) => ReactNode
@@ -83,88 +83,91 @@ export interface SeccionesDetalleProps {
 
 /** E7-12 · Lo que el back agrega al detalle: quién estuvo en ventanilla, cómo se movió el dinero y qué quedó registrado */
 export function SeccionesDetalle({ trx, verCuenta, verAsiento, verAprobacion, onAbrir }: SeccionesDetalleProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
+  const siNo = (valor: boolean) => (valor ? t('Sí') : t('No'))
   const irA = (idTransaccion: number) => (
     <Button variant="link" className="h-auto p-0 text-base" onClick={() => onAbrir(idTransaccion)}>
-      Transacción {idTransaccion}
+      {t('Transacción')} {idTransaccion}
     </Button>
   )
 
   return (
     <>
       {trx.persona && (
-        <Seccion titulo="Persona en ventanilla">
+        <Seccion titulo={t('Persona en ventanilla')}>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Dato etiqueta="Rol">{trx.persona.rol}</Dato>
-            <Dato etiqueta="Nombre">{trx.persona.nombre ?? '—'}</Dato>
-            <Dato etiqueta="Documento">{documentoPersona(trx.persona)}</Dato>
-            <Dato etiqueta="Documento verificado">{siNo(trx.persona.documentoVerificado)}</Dato>
-            <Dato etiqueta="Declaró el origen de los fondos">{siNo(trx.persona.declaraOrigenFondos)}</Dato>
+            <Dato etiqueta={t('Rol')}>{etiquetaCodigo(trx.persona.rol, idioma)}</Dato>
+            <Dato etiqueta={t('Nombre')}>{trx.persona.nombre ?? '—'}</Dato>
+            <Dato etiqueta={t('Documento')}>{documentoPersona(trx.persona, idioma)}</Dato>
+            <Dato etiqueta={t('Documento verificado')}>{siNo(trx.persona.documentoVerificado)}</Dato>
+            <Dato etiqueta={t('Declaró el origen de los fondos')}>{siNo(trx.persona.declaraOrigenFondos)}</Dato>
           </dl>
         </Seccion>
       )}
 
       {trx.reverso && (
-        <Seccion titulo="Reverso">
+        <Seccion titulo={t('Reverso')}>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Dato etiqueta="Reversada por">{irA(trx.reverso.idTransaccion)}</Dato>
-            <Dato etiqueta="Estado">
-              <InsigniaEstado tono={tonoEstado(trx.reverso.estado)}>{trx.reverso.estado}</InsigniaEstado>
+            <Dato etiqueta={t('Reversada por')}>{irA(trx.reverso.idTransaccion)}</Dato>
+            <Dato etiqueta={t('Estado')}>
+              <InsigniaEstado tono={tonoEstado(trx.reverso.estado)}>{etiquetaCodigo(trx.reverso.estado, idioma)}</InsigniaEstado>
             </Dato>
-            <Dato etiqueta="Fecha y hora">{formatearFechaHora(trx.reverso.fechaHoraSistema)}</Dato>
-            <Dato etiqueta="Comprobante">{trx.reverso.numeroComprobante ?? '—'}</Dato>
-            {trx.reverso.motivo && <Dato etiqueta="Motivo">{trx.reverso.motivo}</Dato>}
+            <Dato etiqueta={t('Fecha y hora')}>{formatearFechaHora(trx.reverso.fechaHoraSistema, idioma)}</Dato>
+            <Dato etiqueta={t('Comprobante')}>{trx.reverso.numeroComprobante ?? '—'}</Dato>
+            {trx.reverso.motivo && <Dato etiqueta={t('Motivo')}>{trx.reverso.motivo}</Dato>}
           </dl>
         </Seccion>
       )}
 
       {trx.aprobacion && (
-        <Seccion titulo="Aprobación">
+        <Seccion titulo={t('Aprobación')}>
           <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-            <Dato etiqueta="Solicitud">{verAprobacion(trx.aprobacion.idSolicitud)}</Dato>
-            <Dato etiqueta="Estado">{trx.aprobacion.estado ?? '—'}</Dato>
-            <Dato etiqueta="Solicitó">{trx.aprobacion.solicitante ?? '—'}</Dato>
-            <Dato etiqueta="Resolvió">{trx.aprobacion.aprobador ?? '—'}</Dato>
+            <Dato etiqueta={t('Solicitud')}>{verAprobacion(trx.aprobacion.idSolicitud)}</Dato>
+            <Dato etiqueta={t('Estado')}>{etiquetaCodigo(trx.aprobacion.estado, idioma)}</Dato>
+            <Dato etiqueta={t('Solicitó')}>{trx.aprobacion.solicitante ?? '—'}</Dato>
+            <Dato etiqueta={t('Resolvió')}>{trx.aprobacion.aprobador ?? '—'}</Dato>
           </dl>
         </Seccion>
       )}
 
       {trx.movimientosCuenta.length > 0 && (
-        <Seccion titulo="Movimientos de cuenta">
+        <Seccion titulo={t('Movimientos de cuenta')}>
           <Tabla
-            etiqueta="Movimientos de cuenta"
-            columnas={[{ texto: 'Cuenta' }, { texto: 'Rol' }, { texto: 'Tipo' }, { texto: 'Monto', derecha: true }]}
+            etiqueta={t('Movimientos de cuenta')}
+            columnas={[{ texto: t('Cuenta') }, { texto: t('Rol') }, { texto: t('Tipo') }, { texto: t('Monto'), derecha: true }]}
             filas={trx.movimientosCuenta.map((m) => ({
               clave: m.idMovimiento,
-              celdas: [verCuenta(m.idCuenta), m.rolCuenta ?? '—', etiquetaMovimientoCuenta(m.tipoMovimiento), formatearDinero(m.monto)],
+              celdas: [verCuenta(m.idCuenta), etiquetaCodigo(m.rolCuenta, idioma), etiquetaMovimientoCuenta(m.tipoMovimiento, idioma), formatearDinero(m.monto, idioma)],
             }))}
           />
         </Seccion>
       )}
 
       {trx.movimientosCaja.length > 0 && (
-        <Seccion titulo="Movimientos de caja">
+        <Seccion titulo={t('Movimientos de caja')}>
           <Tabla
-            etiqueta="Movimientos de caja"
-            columnas={[{ texto: 'Jornada' }, { texto: 'Movimiento' }, { texto: 'Naturaleza' }, { texto: 'Monto', derecha: true }]}
+            etiqueta={t('Movimientos de caja')}
+            columnas={[{ texto: t('Jornada') }, { texto: t('Movimiento') }, { texto: t('Naturaleza') }, { texto: t('Monto'), derecha: true }]}
             filas={trx.movimientosCaja.map((m) => ({
               clave: m.idMovimientoCaja,
-              celdas: [m.idJornadaCaja, etiquetaMovimientoCaja(m.codigoTipoMovimiento), etiquetaNaturaleza(m.naturaleza), formatearDinero(m.monto)],
+              celdas: [m.idJornadaCaja, etiquetaMovimientoCaja(m.codigoTipoMovimiento, idioma), etiquetaNaturaleza(m.naturaleza, idioma), formatearDinero(m.monto, idioma)],
             }))}
           />
         </Seccion>
       )}
 
       {trx.comisiones.length > 0 && (
-        <Seccion titulo="Comisiones">
+        <Seccion titulo={t('Comisiones')}>
           <Tabla
-            etiqueta="Comisiones"
-            columnas={[{ texto: 'Cobrado', derecha: true }, { texto: 'Impuesto' }, { texto: 'Cobro' }]}
+            etiqueta={t('Comisiones')}
+            columnas={[{ texto: t('Cobrado'), derecha: true }, { texto: t('Impuesto') }, { texto: t('Cobro') }]}
             filas={trx.comisiones.map((c) => ({
               clave: c.idComision,
               celdas: [
-                formatearDinero(c.montoAplicado),
-                describirImpuesto(c.impuesto),
-                c.exonerada ? `Exonerada${c.motivoExoneracion ? `: ${c.motivoExoneracion}` : ''}` : c.idTransaccionCobro != null ? irA(c.idTransaccionCobro) : '—',
+                formatearDinero(c.montoAplicado, idioma),
+                describirImpuesto(c.impuesto, idioma),
+                c.exonerada ? `${t('Exonerada')}${c.motivoExoneracion ? `: ${c.motivoExoneracion}` : ''}` : c.idTransaccionCobro != null ? irA(c.idTransaccionCobro) : '—',
               ],
             }))}
           />
@@ -172,13 +175,13 @@ export function SeccionesDetalle({ trx, verCuenta, verAsiento, verAprobacion, on
       )}
 
       {trx.asientos.length > 0 && (
-        <Seccion titulo="Asientos contables">
+        <Seccion titulo={t('Asientos contables')}>
           <Tabla
-            etiqueta="Asientos contables"
-            columnas={[{ texto: 'Número' }, { texto: 'Fecha' }, { texto: 'Estado' }, { texto: 'Total', derecha: true }]}
+            etiqueta={t('Asientos contables')}
+            columnas={[{ texto: t('Número') }, { texto: t('Fecha') }, { texto: t('Estado') }, { texto: t('Total'), derecha: true }]}
             filas={trx.asientos.map((a) => ({
               clave: a.idAsientoContable,
-              celdas: [verAsiento(a.idAsientoContable, a.numeroAsiento), formatearFecha(a.fechaAsiento), etiquetaEstadoAsiento(a.estado), formatearDinero(a.total)],
+              celdas: [verAsiento(a.idAsientoContable, a.numeroAsiento), formatearFecha(a.fechaAsiento, idioma), a.estado.trim() ? etiquetaCodigoContable(a.estado, idioma) : '—', formatearDinero(a.total, idioma)],
             }))}
           />
         </Seccion>

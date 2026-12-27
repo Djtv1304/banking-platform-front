@@ -1,20 +1,17 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { Agencia } from '@/features/catalogos'
 import { CODIGO_TIPO_CERTIFICADO, type TipoCuenta } from '@/features/organizacion/api/productos.contract'
 import { ESTADOS_CUENTA, type EstadoCuenta } from '@/features/cuenta/api/cuentas.contract'
 
 /* Cómo se muestran los datos de una cuenta (sin UI, para poder probarlo aparte) */
 
-const MONTO = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-
-const FECHA_CONSULTA = new Intl.DateTimeFormat('es-EC', { dateStyle: 'long', timeStyle: 'medium' })
-
 /** La cooperativa opera solo en USD: «$1.234,50» */
-export const formatearMonto = (valor: number) => MONTO.format(valor)
+export const formatearMonto = (valor: number, language: Language = 'es') => new Intl.NumberFormat(LOCALES[language], { style: 'currency', currency: 'USD' }).format(valor)
 
 /** Fecha ISO (UTC) en la hora local del navegador; `null` si no es una fecha válida */
-export function formatearFechaConsulta(iso: string) {
+export function formatearFechaConsulta(iso: string, language: Language = "es") {
   const fecha = new Date(iso)
-  return Number.isNaN(fecha.getTime()) ? null : FECHA_CONSULTA.format(fecha)
+  return Number.isNaN(fecha.getTime()) ? null : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'long', timeStyle: 'medium' }).format(fecha)
 }
 
 const ETIQUETAS_ESTADO: Record<EstadoCuenta, string> = {

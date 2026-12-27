@@ -1,3 +1,4 @@
+import { useAtmText } from '@/features/atm/lib/use-atm-text'
 import { Link, useSearchParams } from 'react-router'
 
 import { cn } from '@/shared/lib'
@@ -14,6 +15,7 @@ type Vista = 'terminales' | 'solicitudes' | 'cuadres' | 'movimientos' | 'redes'
 
 /** Administración de ATM: terminales y gavetas, abastecimiento con doble custodia, cuadre y arqueo */
 export function AtmPage() {
+  const { t } = useAtmText()
   const acciones = usePermisos()
   const acceso = accesoAtm(acciones)
   /* El backend autoriza importar y aplicar por rol (CONTADOR, ADMIN, SUPERVISOR), igual que contabilidadEditar */
@@ -21,11 +23,11 @@ export function AtmPage() {
   const puedeLiquidar = hasPermission(acciones, PERMISOS.contabilidadEditar)
   const [busqueda, setBusqueda] = useSearchParams()
   const disponibles: { id: Vista; texto: string }[] = [
-    ...(acceso.consultar ? [{ id: 'terminales' as const, texto: 'ATM y gavetas' }] : []),
-    ...(acceso.consultar ? [{ id: 'solicitudes' as const, texto: 'Solicitudes de efectivo' }] : []),
-    ...(acceso.consultar ? [{ id: 'cuadres' as const, texto: 'Cuadres y arqueos' }] : []),
-    ...(acceso.consultar ? [{ id: 'movimientos' as const, texto: 'Movimientos' }] : []),
-    ...(acceso.consultar ? [{ id: 'redes' as const, texto: 'Redes de pago' }] : []),
+    ...(acceso.consultar ? [{ id: 'terminales' as const, texto: t('ATM y gavetas') }] : []),
+    ...(acceso.consultar ? [{ id: 'solicitudes' as const, texto: t('Solicitudes de efectivo') }] : []),
+    ...(acceso.consultar ? [{ id: 'cuadres' as const, texto: t('Cuadres y arqueos') }] : []),
+    ...(acceso.consultar ? [{ id: 'movimientos' as const, texto: t('Movimientos') }] : []),
+    ...(acceso.consultar ? [{ id: 'redes' as const, texto: t('Redes de pago') }] : []),
   ]
   const pedida = busqueda.get('vista')
   const vista = disponibles.find((d) => d.id === pedida)?.id ?? disponibles[0]?.id
@@ -35,11 +37,11 @@ export function AtmPage() {
         <h1 className="text-2xl font-bold text-heading">ATM</h1>
         {puedeSimular && (
           <Link to="/atm-simulador" className="inline-flex h-10 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90">
-            Simulador ATM
+            {t('Simulador ATM')}
           </Link>
         )}
       </div>
-      <div role="tablist" aria-label="Secciones de ATM" className="inline-flex w-fit gap-1 rounded-2xl border border-border bg-field p-1">
+      <div role="tablist" aria-label={t('Secciones de ATM')} className="inline-flex w-fit gap-1 rounded-2xl border border-border bg-field p-1">
         {disponibles.map((d) => (
           <button
             key={d.id}

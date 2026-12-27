@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
+import { isMessage, translate } from '@/shared/i18n/catalog'
 import { CUENTAS_ROLES, hasAnyRole } from '@/features/auth/lib/access'
 import {
   cupoFormSchema,
@@ -171,5 +172,20 @@ describe('cupoFormSchema', () => {
       solicitadoPorCliente: false,
       documentoVerificado: '',
     })
+  })
+})
+
+describe('presentación inglesa de cupos', () => {
+  const localize = (source: string) => isMessage(source) ? translate('en', source) : source
+
+  it('formatea la vigencia en inglés sin desplazar el día', () => {
+    expect(textoVigencia(null, 'en')).toBe('No expiration')
+    expect(textoVigencia('2026-12-31', 'en')).toBe('Until December 31, 2026')
+  })
+
+  it('traduce códigos conocidos y conserva el mensaje externo idéntico a una clave propia', () => {
+    const raw = 'El canal ya no existe.'
+    expect(mensajeErrorCupos(new ApiError(raw, 404, 'CANAL_NO_ENCONTRADO'), 'editar', localize)).toBe('The channel no longer exists.')
+    expect(mensajeErrorCupos(new ApiError(raw, 500, 'ERROR_DESCONOCIDO'), 'editar', localize)).toBe(raw)
   })
 })

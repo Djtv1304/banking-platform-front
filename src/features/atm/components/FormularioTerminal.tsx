@@ -1,3 +1,4 @@
+import { useAtmText, localError } from '@/features/atm/lib/use-atm-text'
 import { useState, type FormEvent } from 'react'
 
 import { Aviso, Button } from '@/shared/ui'
@@ -12,6 +13,7 @@ const etiqueta = 'flex flex-col gap-1 text-sm'
 
 /** Alta de un ATM o, con `terminal`, edición de sus datos descriptivos */
 export function FormularioTerminal({ terminal, onListo }: { terminal?: Terminal; onListo: () => void }) {
+  const { t, label } = useAtmText()
   const agencias = useAgencias()
   const canales = useCanales()
   const crear = useCrearTerminal()
@@ -43,45 +45,45 @@ export function FormularioTerminal({ terminal, onListo }: { terminal?: Terminal;
     <form onSubmit={enviar} className="flex flex-wrap items-end gap-3 rounded-2xl border border-border bg-card p-4">
       {!terminal && (
         <>
-          <label className={etiqueta}>Código del ATM (8 caracteres)
+          <label className={etiqueta}>{t('Código del ATM (8 caracteres)')}
             <input value={f.codigoATM} maxLength={8} onChange={poner('codigoATM')} className={campo} />
           </label>
-          <label className={etiqueta}>Tipo
+          <label className={etiqueta}>{t('Tipo')}
             <select value={f.tipoTerminal} onChange={poner('tipoTerminal')} className={campo}>
-              {TIPOS_TERMINAL.map((t) => <option key={t} value={t}>{t}</option>)}
+              {TIPOS_TERMINAL.map((t) => <option key={t} value={t}>{t === 'Kiosco' ? label('Kiosco') : t}</option>)}
             </select>
           </label>
-          <label className={etiqueta}>Canal
+          <label className={etiqueta}>{t('Canal')}
             <select value={canal} onChange={poner('idCanal')} className={campo}>
-              <option value="">Elige un canal</option>
+              <option value="">{t('Elige un canal')}</option>
               {canales.data.map((c) => <option key={c.idCanal} value={c.idCanal}>{c.nombreCanal}</option>)}
             </select>
           </label>
-          <label className={etiqueta}>Agencia
+          <label className={etiqueta}>{t('Agencia')}
             <select value={f.idAgencia} onChange={poner('idAgencia')} className={campo}>
-              <option value="">Sin agencia</option>
+              <option value="">{t('Sin agencia')}</option>
               {agencias.data.map((a) => <option key={a.idAgencia} value={a.idAgencia}>{a.nombre}</option>)}
             </select>
           </label>
-          <label className={etiqueta}>Fecha de instalación
+          <label className={etiqueta}>{t('Fecha de instalación')}
             <input type="date" value={f.fechaInstalacion} onChange={poner('fechaInstalacion')} className={campo} />
           </label>
         </>
       )}
-      <label className={etiqueta}>Código adquirente (11 dígitos o 5 caracteres)
+      <label className={etiqueta}>{t('Código adquirente (11 dígitos o 5 caracteres)')}
         <input value={f.codigoAdquirente} maxLength={11} onChange={poner('codigoAdquirente')} className={campo} />
       </label>
-      <label className={etiqueta}>Ubicación
+      <label className={etiqueta}>{t('Ubicación')}
         <input value={f.ubicacion} maxLength={200} onChange={poner('ubicacion')} className={campo} />
       </label>
-      <label className={etiqueta}>Número de serie
+      <label className={etiqueta}>{t('Número de serie')}
         <input value={f.numeroSerieATM} maxLength={50} onChange={poner('numeroSerieATM')} className={campo} />
       </label>
       <Button type="submit" disabled={!(alta ?? edicion) || cambio.isPending}>
-        {cambio.isPending ? 'Guardando…' : terminal ? 'Guardar cambios' : 'Crear ATM'}
+        {cambio.isPending ? t('Guardando…') : terminal ? t('Guardar cambios') : t('Crear ATM')}
       </Button>
-      <Button type="button" variant="outline" onClick={onListo}>Cancelar</Button>
-      {cambio.isError && <Aviso tono="error" className="w-full">{mensajeErrorAtm(cambio.error, 'guardar el ATM')}</Aviso>}
+      <Button type="button" variant="outline" onClick={onListo}>{t('Cancelar')}</Button>
+      {cambio.isError && <Aviso tono="error" className="w-full">{localError(cambio.error, t('guardar el ATM'), mensajeErrorAtm, t)}</Aviso>}
     </form>
   )
 }

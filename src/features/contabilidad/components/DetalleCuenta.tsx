@@ -1,14 +1,14 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { cn } from '@/shared/lib'
 import { Badge, Button } from '@/shared/ui'
+import { etiquetaCodigoContable } from '@/features/contabilidad/lib/etiquetas'
 import type { NodoCuenta } from '@/features/contabilidad/lib/arbol'
 import {
   esNivelRegulador,
   estaActiva,
-  etiquetaNaturaleza,
-  etiquetaTipo,
   formatearSaldo,
 } from '@/features/contabilidad/lib/cuenta-contable'
 
@@ -32,6 +32,8 @@ function Dato({ label, className, children }: { label: string; className?: strin
 
 /** Datos de la cuenta seleccionada en el árbol */
 export function DetalleCuenta({ nodo, padre, acciones, verMayor = false }: DetalleCuentaProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   const { cuenta } = nodo
   const activa = estaActiva(cuenta)
 
@@ -42,33 +44,32 @@ export function DetalleCuenta({ nodo, padre, acciones, verMayor = false }: Detal
         <h2 className="text-xl font-bold tracking-tight text-heading">{cuenta.nombreCuenta}</h2>
         <div className="flex flex-wrap gap-2">
           <Badge className={cn('h-6 px-2.5', activa ? 'bg-primary/15 text-foreground' : 'bg-muted text-muted-foreground')}>
-            {activa ? 'Activa' : 'Inactiva'}
+            {activa ? t('Activa') : t('Inactiva')}
           </Badge>
           {esNivelRegulador(cuenta.codigoCuenta) && (
-            <Badge variant="outline" className="h-6 px-2.5">
-              Catálogo del regulador
+            <Badge variant="outline" className="h-6 px-2.5">{t("Catálogo del regulador")}
             </Badge>
           )}
         </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-4">
-        <Dato label="Saldo">
+        <Dato label={t("Saldo")}>
           <span className="text-lg font-bold tabular-nums">{formatearSaldo(cuenta.saldo)}</span>
         </Dato>
-        <Dato label="Tipo">{etiquetaTipo(cuenta.tipoCuenta)}</Dato>
-        <Dato label="Naturaleza">{etiquetaNaturaleza(cuenta.naturaleza)}</Dato>
-        <Dato label="Imputable">{cuenta.esImputable ? 'Sí, recibe movimientos' : 'No, agrupa subcuentas'}</Dato>
-        <Dato label="Nivel">{nodo.nivel}</Dato>
-        <Dato label="Subcuentas">{nodo.hijos.length}</Dato>
-        <Dato label="Cuenta superior" className="col-span-2">
-          {padre ? `${padre.cuenta.codigoCuenta} · ${padre.cuenta.nombreCuenta}` : 'Ninguna (primer nivel)'}
+        <Dato label={t("Tipo")}>{etiquetaCodigoContable(cuenta.tipoCuenta, language)}</Dato>
+        <Dato label={t("Naturaleza")}>{etiquetaCodigoContable(cuenta.naturaleza, language)}</Dato>
+        <Dato label={t("Imputable")}>{cuenta.esImputable ? t('Sí, recibe movimientos') : t('No, agrupa subcuentas')}</Dato>
+        <Dato label={t("Nivel")}>{nodo.nivel}</Dato>
+        <Dato label={t("Subcuentas")}>{nodo.hijos.length}</Dato>
+        <Dato label={t("Cuenta superior")} className="col-span-2">
+          {padre ? `${padre.cuenta.codigoCuenta} · ${padre.cuenta.nombreCuenta}` : t('Ninguna (primer nivel)')}
         </Dato>
       </dl>
 
       {verMayor && (
         <Button asChild variant="outline" className="w-fit">
-          <Link to={`/contabilidad/mayor?cuenta=${encodeURIComponent(cuenta.codigoCuenta)}`}>Ver libro mayor</Link>
+          <Link to={`/contabilidad/mayor?cuenta=${encodeURIComponent(cuenta.codigoCuenta)}`}>{t("Ver libro mayor")}</Link>
         </Button>
       )}
 

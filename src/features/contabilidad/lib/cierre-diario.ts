@@ -1,3 +1,5 @@
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import type { ApiError } from '@/shared/api'
 import type { TonoInsignia } from '@/shared/ui'
 import type { PasoCierre } from '@/features/contabilidad/api/cierre-diario.contract'
@@ -30,11 +32,14 @@ const MENSAJES: Record<string, string> = {
   USUARIO_INTERNO_NO_VINCULADO: 'Tu usuario no está habilitado para esta operación. Pide al administrador que lo vincule.',
 }
 
-export function mensajeErrorCierre(error: ApiError, operacion: 'consulta' | 'cierre') {
-  if (esNoDisponible(error)) return MENSAJE_NO_DISPONIBLE
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
+export function mensajeErrorCierre(error: ApiError, operacion: 'consulta' | 'cierre', language: Language = 'es') {
+  if (esNoDisponible(error)) return translate(language, MENSAJE_NO_DISPONIBLE)
+  if (MENSAJES[error.code]) {
+    const mensaje = MENSAJES[error.code]
+    return isMessage(mensaje) ? translate(language, mensaje) : mensaje
+  }
   if (error.status === 403) {
-    return operacion === 'consulta' ? 'Tu rol no tiene acceso al cierre diario.' : 'Tu rol no puede cerrar el día.'
+    return operacion === 'consulta' ? translate(language, 'Tu rol no tiene acceso al cierre diario.') : translate(language, 'Tu rol no puede cerrar el día.')
   }
   return error.message
 }

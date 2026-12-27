@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Button } from '@/shared/ui/button'
 import { Label } from '@/shared/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/shared/ui/select'
@@ -46,11 +47,12 @@ export function SelectorCatalogo<T>({
   opcion,
   valor,
   onCambiar,
-  placeholder = 'Selecciona una opción',
+  placeholder,
   disabled,
   invalido,
   descripcionError,
 }: SelectorCatalogoProps<T>) {
+  const t = useTranslate()
   const opciones = (consulta.data ?? []).map(opcion)
   const cargando = consulta.isLoading
   const error = !cargando && consulta.isError
@@ -58,7 +60,7 @@ export function SelectorCatalogo<T>({
   const idError = `${id}-catalogo-error`
   const describedBy = [descripcionError, error ? idError : undefined].filter(Boolean).join(' ') || undefined
 
-  const textoMarcador = cargando ? 'Cargando…' : error ? 'No se pudo cargar' : sinOpciones ? 'Sin opciones' : placeholder
+  const textoMarcador = cargando ? t('Cargando…') : error ? t('No se pudo cargar') : sinOpciones ? t('Sin opciones') : placeholder ?? t('Selecciona una opción')
 
   return (
     <div className="flex flex-col gap-2.5">
@@ -85,10 +87,10 @@ export function SelectorCatalogo<T>({
       </Select>
       {error && (
         <div id={idError} role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-          <span>No pudimos cargar las opciones de «{etiqueta}».</span>
+          <span>{t('No pudimos cargar las opciones de «{etiqueta}».', { etiqueta })}</span>
           {consulta.refetch && (
             <Button type="button" variant="outline" size="sm" onClick={() => void consulta.refetch?.()}>
-              Reintentar
+              {t('Reintentar')}
             </Button>
           )}
         </div>

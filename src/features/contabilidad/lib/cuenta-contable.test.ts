@@ -31,6 +31,9 @@ describe('formato de una cuenta contable', () => {
     expect(estaActiva({ estado: 'Activo' })).toBe(true)
     expect(estaActiva({ estado: 'Inactivo' })).toBe(false)
     expect(etiquetaNaturaleza('ACREEDORA')).toBe('Acreedora')
+    expect(etiquetaNaturaleza('ACREEDORA', 'en')).toBe('Credit')
+    expect(etiquetaNaturaleza('DEUDORA', 'en')).toBe('Debit')
+    expect(etiquetaNaturaleza('QA_Desconocida', 'en')).toBe('QA_Desconocida')
   })
 
   it('los códigos de 1, 2, 4 y 6 dígitos son del regulador', () => {

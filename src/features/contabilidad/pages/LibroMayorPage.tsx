@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 
 import { toApiError } from '@/shared/api'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { obtenerContextoAgencias } from '@/features/auth/api/auth.api'
 import { useAgencias } from '@/features/catalogos'
@@ -16,10 +17,12 @@ import { useMayorCuenta } from '@/features/contabilidad/hooks/useLibros'
 import { usePlanCuentas } from '@/features/contabilidad/hooks/usePlanCuentas'
 import { etiquetaAgencia } from '@/features/contabilidad/lib/asientos'
 import { armarParametrosMayor, mensajeErrorLibros, rangoDeUrl } from '@/features/contabilidad/lib/libros'
-import { mensajeErrorPlanCuentas } from '@/features/contabilidad/lib/mensajes'
+import { esNoDisponible, mensajeErrorPlanCuentas } from '@/features/contabilidad/lib/mensajes'
 
 /** E4-02 · Libro mayor de una cuenta (CON08Mayor): CONTADOR, AUDITOR, ADMIN y SUPERVISOR */
 export function LibroMayorPage() {
+  const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const [searchParams] = useSearchParams()
   const [consulta, setConsulta] = useState<ConsultaMayor | null>(null)
   const [page, setPage] = useState(1)
@@ -42,8 +45,12 @@ export function LibroMayorPage() {
   }
 
   const filtros = (() => {
-    if (plan.isError) return <Aviso tono="error">{mensajeErrorPlanCuentas(toApiError(plan.error), 'consulta')}</Aviso>
-    if (plan.isPending) return <Cargando texto="Cargando el plan de cuentas…" />
+    if (plan.isError) {
+      const error = toApiError(plan.error)
+      const mensaje = mensajeErrorPlanCuentas(error, 'consulta')
+      return <Aviso tono="error">{esNoDisponible(error) || error.status === 403 ? tKnown(mensaje) : mensaje}</Aviso>
+    }
+    if (plan.isPending) return <Cargando texto={t('Cargando el plan de cuentas…')} />
     return (
       <FiltrosMayor
         plan={plan.data}
@@ -62,16 +69,19 @@ export function LibroMayorPage() {
   const resultado = (() => {
     if (!consulta) return null
     if (mayor.isError) {
+      const error = toApiError(mayor.error)
+      const mensaje = mensajeErrorLibros(error)
+      const conocido = esNoDisponible(error) || error.status === 403 || ['RANGO_REQUERIDO', 'RANGO_INVALIDO', 'RANGO_EXCEDIDO', 'NIVEL_INVALIDO', 'CUENTA_NO_ENCONTRADA', 'AGENCIA_OPERATIVA_REQUERIDA', 'ACCESO_EXCLUSIVO_MATRIZ'].includes(error.code)
       return (
         <Aviso tono="error">
-          {mensajeErrorLibros(toApiError(mayor.error))}
+          {conocido ? tKnown(mensaje) : mensaje}
           <Button variant="outline" size="sm" onClick={() => mayor.refetch()} className="w-fit">
-            Reintentar
+            {t('Reintentar')}
           </Button>
         </Aviso>
       )
     }
-    if (mayor.isPending) return <Cargando texto="Consultando el libro mayor…" />
+    if (mayor.isPending) return <Cargando texto={t('Consultando el libro mayor…')} />
 
     const { cuenta } = consulta
     const params = armarParametrosMayor(consulta, page, MAYOR_PAGE_SIZE)
@@ -93,18 +103,18 @@ export function LibroMayorPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header>
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Libro mayor</h1>
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Libro mayor')}</h1>
         <p className="mt-2 text-base text-muted-foreground">
-          Movimientos contabilizados de una cuenta, con el saldo después de cada uno. Rango máximo de 93 días.
+          {t('Movimientos contabilizados de una cuenta, con el saldo después de cada uno. Rango máximo de 93 días.')}
         </p>
       </header>
 
-      <section aria-label="Consulta" className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
+      <section aria-label={t('Consulta')} className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
         {filtros}
       </section>
 
       {resultado && (
-        <section aria-label="Resultado" className="rounded-3xl border border-border bg-card p-4 sm:p-6">
+        <section aria-label={t('Resultado')} className="rounded-3xl border border-border bg-card p-4 sm:p-6">
           {resultado}
         </section>
       )}

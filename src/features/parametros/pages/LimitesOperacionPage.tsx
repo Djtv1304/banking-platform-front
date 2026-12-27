@@ -15,10 +15,10 @@ import { admiteCambio, estadoVigencia, etiquetaGrupo, mensajeErrorLimite, yaRige
 import { hoyEcuador } from '@/features/parametros/lib/validacion'
 import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, InsigniaEstado, type TonoInsignia } from '@/shared/ui'
+import { useTranslate, useTranslateKnown, useLanguage } from '@/shared/i18n/use-translate'
 import { formatCurrency } from '@/shared/i18n/formats'
 
 const TONOS: Record<EstadoVigencia, TonoInsignia> = { Vigente: 'exito', Programado: 'info', Finalizado: 'neutro', Inactivo: 'neutro' }
-const dinero = (monto: number | null) => (monto == null ? '—' : formatCurrency('es', monto, 'USD'))
 
 /**
  * E1-11 · Límites operativos por tipo de transacción, canal y alcance: monto que pide aprobación, máximo por
@@ -26,6 +26,10 @@ const dinero = (monto: number | null) => (monto == null ? '—' : formatCurrency
  * altas y cambios, que otra persona aprueba (PAR-EDITAR).
  */
 export function LimitesOperacionPage() {
+  const t = useTranslate()
+  const known = useTranslateKnown()
+  const language = useLanguage()
+  const dinero = (monto: number | null) => (monto == null ? '—' : formatCurrency(language, monto, 'USD'))
   const roles = useAuthStore((s) => s.user?.roles ?? [])
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal) })
   const { agencias, alcanceGlobal } = useAgenciasParametro()
@@ -44,61 +48,59 @@ export function LimitesOperacionPage() {
 
   const esAdmin = hasAnyRole(roles, LIMITES_ROLES.editar)
   const puedeEditar = esAdmin && contexto.data?.agenciaEsMatriz === true
-  const opcionesTipo = useMemo<Opcion[]>(() => TIPOS_TRANSACCION.map((t) => ({ valor: t, texto: etiquetaTipo(t) })), [])
+  const opcionesTipo = TIPOS_TRANSACCION.map((tipo) => ({ valor: tipo, texto: known(etiquetaTipo(tipo)) }))
   const opcionesCanal = useMemo<Opcion[]>(() => canales.data.map((c) => ({ valor: String(c.idCanal), texto: c.nombreCanal })), [canales.data])
   const opcionesAgencia = useMemo<Opcion[]>(() => agencias.map((a) => ({ valor: a.idAgencia, texto: `${a.idAgencia} · ${a.codigo}` })), [agencias])
-  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? `Canal ${idCanal}`
+  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? t('Canal {id}', { id: idCanal })
   const gruposConfigurados = useMemo(() => grupos.data ?? [], [grupos.data])
-  const opcionesGrupo = useMemo<Opcion[]>(
-    () => gruposConfigurados.map((g) => ({ valor: String(g.grupoId), texto: etiquetaGrupo(g.grupoId, gruposConfigurados, formatRol) })),
-    [gruposConfigurados],
-  )
-  const alcance = (l: Limite) => [etiquetaAlcance(l.idAgencia, agencias), l.grupoId === null ? null : etiquetaGrupo(l.grupoId, gruposConfigurados, formatRol)].filter(Boolean).join(' · ')
-  const describir = (l: Limite) => `${etiquetaTipo(l.codigoTipoTransaccion)} · ${nombreCanal(l.idCanal)} · ${alcance(l)}`
+  const grupo = (id: number) => etiquetaGrupo(id, gruposConfigurados, (rol) => known(formatRol(rol)), t('Grupo {id}', { id }))
+  const opcionesGrupo = gruposConfigurados.map((g) => ({ valor: String(g.grupoId), texto: grupo(g.grupoId) }))
+  const alcance = (l: Limite) => [etiquetaAlcance(l.idAgencia, agencias, t('Agencia'), t('Matriz')), l.grupoId === null ? null : grupo(l.grupoId)].filter(Boolean).join(' · ')
+  const describir = (l: Limite) => `${known(etiquetaTipo(l.codigoTipoTransaccion))} · ${nombreCanal(l.idCanal)} · ${alcance(l)}`
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-      <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to="/parametros"><ArrowLeft aria-hidden /> Volver a parámetros</Link></Button>
+      <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to="/parametros"><ArrowLeft aria-hidden /> {t('Volver a parámetros')}</Link></Button>
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><Gauge aria-hidden />Límites operativos</h1>
+          <h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><Gauge aria-hidden />{t("Límites operativos")}</h1>
           <p className="mt-2 max-w-3xl text-muted-foreground">
-            Montos por tipo de transacción, canal y alcance. Al operar se aplica el límite vigente más específico: el de la agencia, luego el del grupo y por último el global.
+            {t('Montos por tipo de transacción, canal y alcance. Al operar se aplica el límite vigente más específico: el de la agencia, luego el del grupo y por último el global.')}
           </p>
         </div>
-        {puedeEditar && <Button onClick={() => setDialogo({})}>Nuevo límite</Button>}
+        {puedeEditar && <Button onClick={() => setDialogo({})}>{t("Nuevo límite")}</Button>}
       </header>
-      {esAdmin && contexto.isSuccess && !puedeEditar && <Aviso>Para solicitar altas o cambios de límites, trabaja desde la Matriz.</Aviso>}
+      {esAdmin && contexto.isSuccess && !puedeEditar && <Aviso>{t("Para solicitar altas o cambios de límites, trabaja desde la Matriz.")}</Aviso>}
       {solicitud !== null && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
-      <section aria-label="Límites" className="rounded-3xl border border-border bg-card p-6">
+      <section aria-label={t("Límites")} className="rounded-3xl border border-border bg-card p-6">
         {alcanceGlobal && (
           <label className="mb-5 flex w-fit flex-col gap-2 text-sm">
-            Agencia
+            {t('Agencia')}
             <select className="rounded-lg border border-border bg-field px-3 py-2 text-sm" value={agencia} onChange={(e) => setAgencia(e.target.value)}>
-              <option value="">Todas</option>
+              <option value="">{t("Todas")}</option>
               {opcionesAgencia.map((a) => <option key={a.valor} value={a.valor}>{a.texto}</option>)}
             </select>
           </label>
         )}
         {lista.isPending ? (
-          <Cargando texto="Cargando los límites…" />
+          <Cargando texto={t("Cargando los límites…")} />
         ) : lista.isError ? (
           <Aviso tono="error">
-            {mensajeErrorLimite(lista.error, true)}
-            <Button variant="outline" size="sm" className="w-fit" disabled={lista.isFetching} onClick={() => void lista.refetch()}>Reintentar</Button>
+            {mensajeErrorLimite(lista.error, true, known)}
+            <Button variant="outline" size="sm" className="w-fit" disabled={lista.isFetching} onClick={() => void lista.refetch()}>{t("Reintentar")}</Button>
           </Aviso>
         ) : lista.data.length === 0 ? (
-          <Aviso>No hay límites operativos registrados para este alcance.</Aviso>
+          <Aviso>{t("No hay límites operativos registrados para este alcance.")}</Aviso>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[900px] text-left text-sm">
-              <caption className="sr-only">Límites operativos</caption>
+              <caption className="sr-only">{t("Límites operativos")}</caption>
               <thead className="border-b border-border text-muted-foreground">
                 <tr>
-                  {['Operación', 'Canal', 'Alcance', 'Pide aprobación desde', 'Máximo por operación', 'Máximo diario', 'Vigencia', 'Estado'].map((t) => (
-                    <th key={t} scope="col" className="p-3 font-medium">{t}</th>
+                  {['Operación', 'Canal', 'Alcance', 'Pide aprobación desde', 'Máximo por operación', 'Máximo diario', 'Vigencia', 'Estado'].map((columna) => (
+                    <th key={columna} scope="col" className="p-3 font-medium">{known(columna)}</th>
                   ))}
-                  <th scope="col" className="p-3"><span className="sr-only">Acciones</span></th>
+                  <th scope="col" className="p-3"><span className="sr-only">{t("Acciones")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -106,18 +108,18 @@ export function LimitesOperacionPage() {
                   const estado = estadoVigencia(l, hoy)
                   return (
                     <tr key={l.idLimiteOperacion} className="border-b border-border/60">
-                      <td className="p-3 font-medium">{etiquetaTipo(l.codigoTipoTransaccion)}</td>
+                      <td className="p-3 font-medium">{known(etiquetaTipo(l.codigoTipoTransaccion))}</td>
                       <td className="p-3">{nombreCanal(l.idCanal)}</td>
                       <td className="p-3">{alcance(l)}</td>
                       <td className="p-3 tabular-nums">{dinero(l.montoRequiereAprobacion)}</td>
                       <td className="p-3 tabular-nums">{dinero(l.montoMaximoOperacion)}</td>
                       <td className="p-3 tabular-nums">{dinero(l.montoMaximoDiario)}</td>
-                      <td className="p-3 whitespace-nowrap">{l.vigenciaDesde} – {l.vigenciaHasta ?? 'sin fin'}</td>
-                      <td className="p-3"><InsigniaEstado tono={TONOS[estado]}>{estado}</InsigniaEstado></td>
+                      <td className="p-3 whitespace-nowrap">{l.vigenciaDesde} – {l.vigenciaHasta ?? t('sin fin')}</td>
+                      <td className="p-3"><InsigniaEstado tono={TONOS[estado]}>{t(estado)}</InsigniaEstado></td>
                       <td className="p-3">
                         {puedeEditar && admiteCambio(l, hoy) && (
-                          <Button variant="outline" size="sm" aria-label={`${yaRige(l, hoy) ? 'Programar cambio' : 'Corregir'}: ${describir(l)}`} onClick={() => setDialogo({ limite: l })}>
-                            {yaRige(l, hoy) ? 'Programar cambio' : 'Corregir'}
+                          <Button variant="outline" size="sm" aria-label={`${yaRige(l, hoy) ? t("Programar cambio") : t("Corregir")}: ${describir(l)}`} onClick={() => setDialogo({ limite: l })}>
+                            {yaRige(l, hoy) ? t("Programar cambio") : t("Corregir")}
                           </Button>
                         )}
                       </td>
@@ -137,10 +139,10 @@ export function LimitesOperacionPage() {
           hoy={hoy}
           tipos={opcionesTipo}
           canales={opcionesCanal}
-          errorCanales={canales.isError ? `No pudimos consultar los canales: ${toApiError(canales.error).message}` : undefined}
+          errorCanales={canales.isError ? t('No pudimos consultar los canales: {error}', { error: toApiError(canales.error).message }) : undefined}
           agencias={opcionesAgencia}
           grupos={opcionesGrupo}
-          errorGrupos={grupos.isError ? `No pudimos consultar los grupos: ${mensajeErrorLimite(grupos.error, true)}` : undefined}
+          errorGrupos={grupos.isError ? t('No pudimos consultar los grupos: {error}', { error: mensajeErrorLimite(grupos.error, true, known) }) : undefined}
           onCerrar={() => setDialogo(null)}
           onSolicitado={setSolicitud}
         />

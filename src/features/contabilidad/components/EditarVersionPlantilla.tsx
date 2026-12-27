@@ -1,9 +1,10 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { consultarAuxiliares, crearVersion, opcionesLinea, prepararLineas, simularPlantilla, type LineaPlantilla, type PlantillaDetallada } from '@/features/contabilidad/api/plantillas.api'
 import { ErrorPlantilla } from '@/features/contabilidad/components/ErrorPlantilla'
-import { etiquetaContable, etiquetaOrigenCuenta } from '@/features/contabilidad/lib/etiquetas'
+import { etiquetaCodigoContable, etiquetaCodigoOrigen, etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
 import { claseSelectorPlantilla, traducirErrorPlantilla, validarLineasPlantilla } from '@/features/contabilidad/lib/plantillas'
 import { normalizarMontoEcuador } from '@/shared/lib/entrada-numerica'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
@@ -13,17 +14,32 @@ type Auxiliar = Awaited<ReturnType<typeof consultarAuxiliares>>[number]
 const lineaNueva: LineaPlantilla = { lado: 'DEBITO', origen: 'FIJA', base: 'PRINCIPAL', cuenta: null, rol: null }
 
 function MensajeCampo({ id, mensaje }: { id: string; mensaje?: string }) {
-  return mensaje && <p id={id} role="alert" className="text-sm text-destructive">{mensaje}</p>
+  const t = useTranslate()
+  // Estos mensajes solo proceden de validarLineasPlantilla y de las reglas locales del formulario.
+  let texto = mensaje
+  switch (mensaje) {
+    case 'Selecciona una cuenta auxiliar activa.': texto = t('Selecciona una cuenta auxiliar activa.'); break
+    case 'Ingresa un código de rol contable de hasta 30 caracteres.': texto = t('Ingresa un código de rol contable de hasta 30 caracteres.'); break
+    case 'Cada componente debe tener el mismo número de débitos y créditos. Agrega entre 2 y 100 líneas.': texto = t('Cada componente debe tener el mismo número de débitos y créditos. Agrega entre 2 y 100 líneas.'); break
+    case 'Ingresa un nombre de hasta 100 caracteres.': texto = t('Ingresa un nombre de hasta 100 caracteres.'); break
+    case 'Selecciona el inicio de vigencia.': texto = t('Selecciona el inicio de vigencia.'); break
+    case 'Elige una fecha posterior a la fecha contable actual.': texto = t('Elige una fecha posterior a la fecha contable actual.'); break
+    case 'Selecciona el concepto activo de redención en efectivo.': texto = t('Selecciona el concepto activo de redención en efectivo.'); break
+    case 'Ingresa un importe mayor o igual a cero, con hasta dos decimales.': texto = t('Ingresa un importe mayor o igual a cero, con hasta dos decimales.'); break
+    case 'Ingresa al menos un importe mayor que cero.': texto = t('Ingresa al menos un importe mayor que cero.'); break
+  }
+  return texto && <p id={id} role="alert" className="text-sm text-destructive">{texto}</p>
 }
 
 function SelectorCuenta({ cuentas, nombre, valor, cambiar, error }: {
   cuentas: Auxiliar[]; nombre: string; valor?: number | null; cambiar?: (valor: number | null) => void; error?: string
 }) {
+  const t = useTranslate()
   return <select className={claseSelectorPlantilla} name={nombre}
     aria-invalid={Boolean(error)} aria-describedby={error ? `error-${nombre}` : undefined}
     value={cambiar ? valor ?? '' : undefined} defaultValue={cambiar ? undefined : ''}
     onChange={cambiar && ((evento) => cambiar(Number(evento.target.value) || null))}>
-    <option value="">Selecciona una cuenta</option>
+    <option value="">{t("Selecciona una cuenta")}</option>
     {cuentas.map(cuenta => <option key={cuenta.idCuentaContable} value={cuenta.idCuentaContable}>{cuenta.codigoCuenta} · {cuenta.nombreCuenta}</option>)}
   </select>
 }
@@ -34,11 +50,13 @@ type Edicion = { conceptos?: ConceptoOpcion[]; fecha?: string; alGuardar: (id: n
   & ({ plantilla: PlantillaDetallada; alta?: never } | { alta: AltaPlantilla; plantilla?: never })
 
 export function EditarVersionPlantilla({ plantilla, alta, conceptos, fecha, alGuardar, cerrar }: Edicion) {
+  const t = useTranslate()
+  const language = useLanguage()
   const codigo = alta ? alta.codigo : plantilla.CodigoPlantilla
   const idTipo = alta ? alta.idTipo : plantilla.IdTipoAsiento
   const cambiarConcepto = !alta && codigo === 'APORTE_REDENCION_CAJA'
   const conceptosPago = (conceptos ?? []).filter(c => c.CodigoConcepto === codigo && c.Estado === 'Activo')
-  const titulo = alta ? 'Preparar primera versión' : 'Preparar nueva versión'
+  const titulo = alta ? t('Preparar primera versión') : t('Preparar nueva versión')
   const auxiliares = useQuery({ queryKey: ['contabilidad', 'plantillas', 'auxiliares'], queryFn: ({ signal }) => consultarAuxiliares(signal), retry: false })
   const cuentas = auxiliares.data ?? []
   const [lineas, setLineas] = useState<LineaPlantilla[]>(() => {
@@ -132,87 +150,87 @@ export function EditarVersionPlantilla({ plantilla, alta, conceptos, fecha, alGu
     </div>
   }
 
-  return <section aria-label="Nueva versión de la plantilla" className="space-y-4 rounded-2xl border border-border p-4 sm:p-5">
+  return <section aria-label={t("Nueva versión de la plantilla")} className="space-y-4 rounded-2xl border border-border p-4 sm:p-5">
     <h3 className="text-lg font-semibold text-heading">{titulo}</h3>
-    <p className="text-sm text-muted-foreground">La versión de {codigo} se enviará a aprobación.</p>
-    {auxiliares.isPending && <Cargando texto="Cargando cuentas auxiliares…" />}
+    <p className="text-sm text-muted-foreground">{t("La versión de")} {codigo} {t("se enviará a aprobación.")}</p>
+    {auxiliares.isPending && <Cargando texto={t("Cargando cuentas auxiliares…")} />}
     {auxiliares.isError && <ErrorPlantilla error={auxiliares.error} reintentar={() => void auxiliares.refetch()} />}
-    {auxiliares.data?.length === 0 && <Aviso>No hay cuentas auxiliares activas disponibles para seleccionar.</Aviso>}
+    {auxiliares.data?.length === 0 && <Aviso>{t("No hay cuentas auxiliares activas disponibles para seleccionar.")}</Aviso>}
     <form noValidate onSubmit={enviar} onChange={() => simulacion.reset()} className="space-y-4">
       <fieldset disabled={ocupado || Boolean(confirmar)} className="grid min-w-0 gap-5">
         <div className="grid gap-3 sm:grid-cols-2">
-          <label>Nombre de la versión<Input name="nombre" maxLength={100} defaultValue={plantilla?.Nombre} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
+          <label>{t("Nombre de la versión")}<Input name="nombre" maxLength={100} defaultValue={plantilla?.Nombre} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
             <MensajeCampo id="error-nombre" mensaje={errores.nombre} /></label>
-          <label>Inicio de vigencia<Input name="vigenciaDesde" type="date" aria-invalid={Boolean(errores.vigenciaDesde)} aria-describedby={errores.vigenciaDesde ? 'error-vigencia' : undefined} />
+          <label>{t("Inicio de vigencia")}<Input name="vigenciaDesde" type="date" aria-invalid={Boolean(errores.vigenciaDesde)} aria-describedby={errores.vigenciaDesde ? 'error-vigencia' : undefined} />
             <MensajeCampo id="error-vigencia" mensaje={errores.vigenciaDesde} /></label>
         </div>
         {cambiarConcepto && <div className="grid gap-1">
-          <label>Concepto contable
+          <label>{t("Concepto contable")}
             <select name="concepto" className={claseSelectorPlantilla} defaultValue={conceptosPago[0]?.IdConceptoContable ?? ''}
               aria-invalid={Boolean(errores.concepto)} aria-describedby={errores.concepto ? 'error-concepto' : undefined}>
-              <option value="">Selecciona un concepto activo</option>
+              <option value="">{t("Selecciona un concepto activo")}</option>
               {conceptosPago.map(c => <option key={c.IdConceptoContable} value={c.IdConceptoContable}>
                 {etiquetaContable(c.CodigoConcepto, c.ConceptoDetalle)}
               </option>)}
             </select>
           </label>
-          {conceptosPago.length === 0 && <Aviso>El catálogo requiere un concepto activo para el pago de redenciones en efectivo.</Aviso>}
+          {conceptosPago.length === 0 && <Aviso>{t("El catálogo requiere un concepto activo para el pago de redenciones en efectivo.")}</Aviso>}
           <MensajeCampo id="error-concepto" mensaje={errores.concepto} />
         </div>}
         <fieldset className="grid min-w-0 gap-3">
-          <legend className="mb-2 font-semibold text-heading">Movimientos contables</legend>
+          <legend className="mb-2 font-semibold text-heading">{t("Movimientos contables")}</legend>
           <MensajeCampo id="error-lineas" mensaje={errores.lineas} />
           {lineas.map((linea, i) => {
             const nombre = `linea-${i}`
             const error = errores[nombre]
             return <fieldset key={i} className="grid min-w-0 items-start gap-3 rounded-xl border border-border p-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.15fr_1fr_2fr_auto]">
-              <legend className="px-1 text-sm font-medium">Línea {i + 1}</legend>
-              <label>Movimiento<select className={claseSelectorPlantilla} value={linea.lado} onChange={e => cambiar(i, { lado: e.target.value as LineaPlantilla['lado'] })}>{opcionesLinea.lado.map(o => <option key={o} value={o}>{etiquetaContable(o)}</option>)}</select></label>
-              <label>Origen de cuenta<select className={claseSelectorPlantilla} value={linea.origen} onChange={e => cambiar(i, { origen: e.target.value as LineaPlantilla['origen'], cuenta: null, rol: null })}>{opcionesLinea.origen.map(o => <option key={o} value={o}>{etiquetaOrigenCuenta(o)}</option>)}</select></label>
-              <label>Componente<select className={claseSelectorPlantilla} value={linea.base} onChange={e => cambiar(i, { base: e.target.value as LineaPlantilla['base'] })}>{opcionesLinea.base.map(o => <option key={o} value={o}>{etiquetaContable(o)}</option>)}</select></label>
+              <legend className="px-1 text-sm font-medium">{t("Línea")} {i + 1}</legend>
+              <label>{t("Movimiento")}<select className={claseSelectorPlantilla} value={linea.lado} onChange={e => cambiar(i, { lado: e.target.value as LineaPlantilla['lado'] })}>{opcionesLinea.lado.map(o => <option key={o} value={o}>{etiquetaCodigoContable(o, language)}</option>)}</select></label>
+              <label>{t("Origen de cuenta")}<select className={claseSelectorPlantilla} value={linea.origen} onChange={e => cambiar(i, { origen: e.target.value as LineaPlantilla['origen'], cuenta: null, rol: null })}>{opcionesLinea.origen.map(o => <option key={o} value={o}>{etiquetaCodigoOrigen(o, language)}</option>)}</select></label>
+              <label>{t("Componente")}<select className={claseSelectorPlantilla} value={linea.base} onChange={e => cambiar(i, { base: e.target.value as LineaPlantilla['base'] })}>{opcionesLinea.base.map(o => <option key={o} value={o}>{etiquetaCodigoContable(o, language)}</option>)}</select></label>
               <div>
-                {linea.origen === 'FIJA' && <label>Cuenta fija<SelectorCuenta cuentas={cuentas} nombre={nombre} valor={linea.cuenta} cambiar={cuenta => cambiar(i, { cuenta })} error={error} /></label>}
-                {(linea.origen === 'PRODUCTO' || linea.origen === 'CONTRAPRODUCTO') && <label>{linea.rol?.trim() ? etiquetaContable(linea.rol) : "Rol contable"}<Input aria-label="Código del rol contable" maxLength={30} value={linea.rol ?? ''} aria-invalid={Boolean(error)} aria-describedby={error ? `error-${nombre}` : undefined} onChange={e => cambiar(i, { rol: e.target.value })} /></label>}
-                {linea.origen === 'COMISION' && <p className="text-sm text-muted-foreground">Cuenta resuelta por el motor</p>}
+                {linea.origen === 'FIJA' && <label>{t("Cuenta fija")}<SelectorCuenta cuentas={cuentas} nombre={nombre} valor={linea.cuenta} cambiar={cuenta => cambiar(i, { cuenta })} error={error} /></label>}
+                {(linea.origen === 'PRODUCTO' || linea.origen === 'CONTRAPRODUCTO') && <label>{linea.rol?.trim() ? linea.rol : t("Rol contable")}<Input aria-label={t("Código del rol contable")} maxLength={30} value={linea.rol ?? ''} aria-invalid={Boolean(error)} aria-describedby={error ? `error-${nombre}` : undefined} onChange={e => cambiar(i, { rol: e.target.value })} /></label>}
+                {linea.origen === 'COMISION' && <p className="text-sm text-muted-foreground">{t("Cuenta resuelta por el motor")}</p>}
                 <MensajeCampo id={`error-${nombre}`} mensaje={error} />
               </div>
-              <Button type="button" variant="outline" className="self-end" disabled={lineas.length <= 2} onClick={() => actualizar(lineas.filter((_, indice) => indice !== i))}>Quitar línea</Button>
+              <Button type="button" variant="outline" className="self-end" disabled={lineas.length <= 2} onClick={() => actualizar(lineas.filter((_, indice) => indice !== i))}>{t("Quitar línea")}</Button>
             </fieldset>
           })}
-          <Button type="button" variant="outline" className="w-fit" disabled={lineas.length >= 100} onClick={() => actualizar([...lineas, lineaNueva])}>Añadir línea</Button>
+          <Button type="button" variant="outline" className="w-fit" disabled={lineas.length >= 100} onClick={() => actualizar([...lineas, lineaNueva])}>{t("Añadir línea")}</Button>
         </fieldset>
         <details className="rounded-xl border border-border p-4">
-          <summary className="cursor-pointer font-semibold">Simular movimientos</summary>
+          <summary className="cursor-pointer font-semibold">{t("Simular movimientos")}</summary>
           <MensajeCampo id="error-montos" mensaje={errores.montos} />
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            {bases.map(base => <div key={base} className="grid gap-1"><label>Importe · {etiquetaContable(base)}
+            {bases.map(base => <div key={base} className="grid gap-1"><label>{t("Importe ·")} {etiquetaCodigoContable(base, language)}
               <Input name={base} inputMode="decimal" formatoNumerico="moneda" defaultValue="0" aria-invalid={Boolean(errores[base])} aria-describedby={errores[base] ? `error-${base}` : undefined} /></label>
               <MensajeCampo id={`error-${base}`} mensaje={errores[base]} /></div>)}
-            {producto.map((rol, i) => campoCuenta(`producto-${i}`, `Cuenta del producto · ${etiquetaContable(rol)}`))}
-            {contra.map((rol, i) => campoCuenta(`contra-${i}`, `Cuenta del producto de contrapartida · ${etiquetaContable(rol)}`))}
+            {producto.map((rol, i) => campoCuenta(`producto-${i}`, t('Cuenta del producto · {rol}', { rol: etiquetaCodigoContable(rol, language) })))}
+            {contra.map((rol, i) => campoCuenta(`contra-${i}`, t('Cuenta del producto de contrapartida · {rol}', { rol: etiquetaCodigoContable(rol, language) })))}
             {comision && campoCuenta('comision', 'Cuenta de comisión')}
           </div>
-          <Button type="submit" variant="outline" value="simular" className="mt-3" disabled={(fijo || producto.length > 0 || contra.length > 0 || comision) && !auxiliares.data}>Simular</Button>
-          {simulacion.isPending && <Cargando texto="Simulando movimientos…" />}
-          {simulacion.data && <div className="mt-3"><Aviso><p>Total de débitos: {simulacion.data.total}</p><ul>{simulacion.data.lineas.map((linea, i) => {
+          <Button type="submit" variant="outline" value="simular" className="mt-3" disabled={(fijo || producto.length > 0 || contra.length > 0 || comision) && !auxiliares.data}>{t("Simular")}</Button>
+          {simulacion.isPending && <Cargando texto={t("Simulando movimientos…")} />}
+          {simulacion.data && <div className="mt-3"><Aviso><p>{t("Total de débitos:")} {simulacion.data.total}</p><ul>{simulacion.data.lineas.map((linea, i) => {
             const cuenta = cuentas.find(c => c.idCuentaContable === linea.cuenta)
-            return <li key={i}>{etiquetaContable(linea.lado)} · {cuenta ? `${cuenta.codigoCuenta} ${cuenta.nombreCuenta}` : 'Cuenta resuelta'} · {linea.monto}</li>
+            return <li key={i}>{etiquetaCodigoContable(linea.lado, language)} · {cuenta ? `${cuenta.codigoCuenta} ${cuenta.nombreCuenta}` : t('Cuenta resuelta')} · {linea.monto}</li>
           })}</ul></Aviso></div>}
         </details>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" onClick={cerrar}>Cancelar edición</Button>
-          <Button type="submit" value="guardar" disabled={fijo && !auxiliares.data}>Revisar propuesta</Button>
+          <Button type="button" variant="outline" onClick={cerrar}>{t("Cancelar edición")}</Button>
+          <Button type="submit" value="guardar" disabled={fijo && !auxiliares.data}>{t("Revisar propuesta")}</Button>
         </div>
       </fieldset>
       {simulacion.isError && <ErrorPlantilla error={simulacion.error} />}
       {confirmar && <div className="grid gap-3 rounded-xl border border-border bg-field p-4">
-        <h4 className="font-semibold">Confirmar envío a aprobación</h4>
-        <p>{confirmar.nombre} · Inicio {confirmar.vigenciaDesde} · {confirmar.lineas.length} líneas. La versión quedará pendiente de aprobación.</p>
+        <h4 className="font-semibold">{t("Confirmar envío a aprobación")}</h4>
+        <p>{confirmar.nombre} {t("· Inicio")} {confirmar.vigenciaDesde} · {confirmar.lineas.length} {t("líneas. La versión quedará pendiente de aprobación.")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" disabled={ocupado} onClick={() => setConfirmar(null)}>Volver a editar</Button>
-          <Button type="button" disabled={ocupado || Boolean(estadoIncierto)} onClick={() => version.mutate(confirmar)}>{version.isPending ? 'Enviando…' : 'Confirmar y enviar'}</Button>
+          <Button type="button" variant="outline" disabled={ocupado} onClick={() => setConfirmar(null)}>{t("Volver a editar")}</Button>
+          <Button type="button" disabled={ocupado || Boolean(estadoIncierto)} onClick={() => version.mutate(confirmar)}>{version.isPending ? t('Enviando…') : t('Confirmar y enviar')}</Button>
         </div>
-        {estadoIncierto && <Aviso>Consulta el historial de la familia para comprobar si la versión se registró antes de intentar otro envío.</Aviso>}
+        {estadoIncierto && <Aviso>{t("Consulta el historial de la familia para comprobar si la versión se registró antes de intentar otro envío.")}</Aviso>}
       </div>}
       {version.isError && <ErrorPlantilla error={version.error} />}
     </form>

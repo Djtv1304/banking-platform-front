@@ -1,3 +1,5 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
+import { translate, type Message } from '@/shared/i18n/catalog'
 import { z } from 'zod'
 
 import type { ApiError } from '@/shared/api'
@@ -7,13 +9,13 @@ import {
   type EstadoTarjeta,
   type Tarjeta,
 } from '@/features/tarjetas/api/tarjetas.contract'
-import { TARJETA_INEXISTENTE } from '@/features/tarjetas/lib/formato-consulta'
+import { TARJETA_INEXISTENTE, etiquetaEstado, mensajeRespuestaTarjetas } from '@/features/tarjetas/lib/formato-consulta'
 
 /* Reglas de pantalla del cambio de estado y del PIN (A-05), sin UI para poder probarlas aparte */
 
 export interface AccionEstado {
   destino: EstadoTarjeta
-  etiqueta: string
+  etiqueta: Message
 }
 
 /** Acciones de Tarjeta.TransicionEstado que puede presentar el formulario. */
@@ -163,16 +165,12 @@ export type BloqueoFormInput = z.input<typeof bloqueoFormSchema>
 /** Ambos formularios terminan en el mismo `motivo` del body de TAR-04 */
 export type MotivoFormData = z.output<typeof motivoFormSchema> & { codigoMotivo?: string }
 
-const FECHA_HORA = new Intl.DateTimeFormat('es-EC', {
-  dateStyle: 'long',
-  timeStyle: 'short',
-  timeZone: 'America/Guayaquil',
-})
+
 
 /** «17 de noviembre de 2026, 10:15» en hora de Ecuador; un texto que no es fecha se muestra tal cual */
-export function formatearFechaHora(valor: Date | string) {
+export function formatearFechaHora(valor: Date | string, idioma: Language = 'es') {
   const fecha = typeof valor === 'string' ? new Date(valor) : valor
-  return Number.isNaN(fecha.getTime()) ? String(valor) : FECHA_HORA.format(fecha)
+  return Number.isNaN(fecha.getTime()) ? String(valor) : new Intl.DateTimeFormat(LOCALES[idioma], { dateStyle: 'long', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(fecha)
 }
 
 /** El servidor confirma la disponibilidad cuando el operador solicita el sobre. */
@@ -184,14 +182,15 @@ export function mensajeCambioEstado(
   destino: EstadoTarjeta,
   tarjeta: Pick<Tarjeta, 'tipoTarjeta'> & Partial<Pick<Tarjeta, 'estadoActual'>>,
   fecha: Date,
+  idioma: Language = 'es',
 ) {
-  const base = `La tarjeta pasó a ${tarjeta.estadoActual ?? destino} el ${formatearFechaHora(fecha)}.`
-  return destino === 'Aprobada' && tarjeta.tipoTarjeta === 'Debito' ? `${base} ${AVISO_SOBRE_PIN}` : base
+  const base = translate(idioma, 'La tarjeta pasó a {estado} el {fecha}.', { estado: etiquetaEstado(tarjeta.estadoActual ?? destino, idioma), fecha: formatearFechaHora(fecha, idioma) })
+  return destino === 'Aprobada' && tarjeta.tipoTarjeta === 'Debito' ? `${base} ${translate(idioma, AVISO_SOBRE_PIN)}` : base
 }
 
 export const SOBRE_YA_DESCARGADO = 'Este sobre ya se descargó. Si el cliente no lo recibió, regenera el PIN.'
 
-const SIN_PERMISO: Record<AccionTarjeta, string> = {
+const SIN_PERMISO: Record<AccionTarjeta, Message> = {
   estado: 'No tienes permiso para cambiar el estado de esta tarjeta.',
   pin: 'No tienes permiso para regenerar el PIN de esta tarjeta.',
   sobrePin: 'No tienes permiso para descargar el sobre de PIN.',
@@ -200,7 +199,7 @@ const SIN_PERMISO: Record<AccionTarjeta, string> = {
 
 const SERVICIO_PIN_NO_DISPONIBLE = 'El servicio de PIN no está disponible en este momento. Inténtalo más tarde.'
 
-const MENSAJES: Record<string, string> = {
+const MENSAJES: Record<string, Message> = {
   TARJETA_NO_ENCONTRADA: TARJETA_INEXISTENTE,
   TRANSICION_INVALIDA: 'La tarjeta ya no admite ese cambio de estado. Revisa su estado actual.',
   ACTIVACION_AUTOMATICA:
@@ -215,7 +214,7 @@ const MENSAJES: Record<string, string> = {
   RANGO_FECHAS_INVALIDO: 'La fecha «Desde» no puede ser posterior a la fecha «Hasta».',
 }
 
-const DATOS_INVALIDOS: Record<AccionTarjeta, string> = {
+const DATOS_INVALIDOS: Record<AccionTarjeta, Message> = {
   estado: 'Revisa el motivo: tiene caracteres que no son válidos.',
   pin: 'No pudimos procesar la solicitud. Inténtalo nuevamente.',
   sobrePin: 'No pudimos procesar la solicitud. Inténtalo nuevamente.',
@@ -223,13 +222,13 @@ const DATOS_INVALIDOS: Record<AccionTarjeta, string> = {
 }
 
 /** Errores de TAR-04 a TAR-07 por `code`; los demás muestran el mensaje del backend */
-export function mensajeErrorAccionTarjeta(error: ApiError, accion: AccionTarjeta) {
+export function mensajeErrorAccionTarjeta(error: ApiError, accion: AccionTarjeta, idioma: Language = 'es') {
   if (accion === 'estado' && error.code === 'AUTOAPROBACION_NO_PERMITIDA') {
-    return 'Otra persona con permiso de aprobación debe completar este cambio de estado.'
+    return translate(idioma, 'Otra persona con permiso de aprobación debe completar este cambio de estado.')
   }
-  if (error.status === 403) return SIN_PERMISO[accion]
-  if (error.code === 'DATOS_INVALIDOS') return DATOS_INVALIDOS[accion]
-  if (MENSAJES[error.code]) return MENSAJES[error.code]
-  if (error.status === 503 && accion !== 'historial') return SERVICIO_PIN_NO_DISPONIBLE
-  return error.message
+  if (error.status === 403) return translate(idioma, SIN_PERMISO[accion])
+  if (error.code === 'DATOS_INVALIDOS') return translate(idioma, DATOS_INVALIDOS[accion])
+  if (Object.hasOwn(MENSAJES, error.code)) return translate(idioma, MENSAJES[error.code])
+  if (error.status === 503 && accion !== 'historial') return translate(idioma, SERVICIO_PIN_NO_DISPONIBLE)
+  return mensajeRespuestaTarjetas(error, idioma)
 }

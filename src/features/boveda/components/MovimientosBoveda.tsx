@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 
 import { Aviso, Cargando, Paginacion } from '@/shared/ui'
@@ -23,12 +24,14 @@ interface MovimientosBovedaProps {
 
 /** BOV-03 · Filtros, tabla y paginación de los movimientos de una bóveda */
 export function MovimientosBoveda({ idBoveda, valores }: MovimientosBovedaProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_MOVIMIENTOS_VACIOS)
   const [orden, setOrden] = useState<DireccionOrden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
   const movimientos = useMovimientosBoveda(idBoveda, armarParametrosMovimientos(filtros, orden, page), true)
   const aplicados = hayFiltrosMovimientos(filtros)
-  const mensajeError = movimientos.isError ? mensajeErrorBoveda(movimientos.error, 'consultar los movimientos de bóveda') : null
+  const mensajeError = movimientos.isError ? mensajeErrorBoveda(movimientos.error, 'consultar los movimientos de bóveda', undefined, language) : null
 
   const consultar = (nuevos: Filtros) => {
     setFiltros(nuevos)
@@ -42,13 +45,13 @@ export function MovimientosBoveda({ idBoveda, valores }: MovimientosBovedaProps)
 
   const resultado = (() => {
     if (movimientos.isError && !movimientos.data) return <Aviso tono="error">{mensajeError}</Aviso>
-    if (movimientos.isPending) return <Cargando texto="Consultando los movimientos…" />
+    if (movimientos.isPending) return <Cargando texto={t("Consultando los movimientos…")} />
     if (movimientos.data.items.length === 0) {
       return (
         <Aviso>
           {aplicados
-            ? 'Ningún movimiento coincide con el tipo y las fechas consultadas. Prueba con otros valores o usa «Limpiar».'
-            : 'Esta bóveda todavía no tiene movimientos.'}
+            ? t("Ningún movimiento coincide con el tipo y las fechas consultadas. Prueba con otros valores o usa «Limpiar».")
+            : t("Esta bóveda todavía no tiene movimientos.")}
         </Aviso>
       )
     }
@@ -59,7 +62,7 @@ export function MovimientosBoveda({ idBoveda, valores }: MovimientosBovedaProps)
         {mensajeError && <Aviso tono="error">{mensajeError}</Aviso>}
         <TablaMovimientos movimientos={items} valores={valores} orden={orden} ocupado={movimientos.isFetching} onOrdenar={ordenar} />
         <Paginacion
-          resumen={resumenPaginacion(page, total, pageSize)}
+          resumen={resumenPaginacion(page, total, pageSize, language === 'en' ? ['movement', 'movements'] : ['movimiento', 'movimientos'], language)}
           page={page}
           totalPaginas={totalPaginas(total, pageSize)}
           ocupado={movimientos.isFetching}

@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { FormEvent, ReactNode } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -39,6 +40,8 @@ interface FiltrosMovimientosProps {
 
 /** Rango de fechas (obligatorio) y tipo de transacción (texto libre, opcional) de CTA-06 */
 export function FiltrosMovimientos({ inicial, consultando, onConsultar }: FiltrosMovimientosProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const {
     register,
     handleSubmit,
@@ -56,7 +59,7 @@ export function FiltrosMovimientos({ inicial, consultando, onConsultar }: Filtro
     if (resultado.success) onConsultar(resultado.data)
   }
   const busqueda = useBusquedaAutomatica(consultar)
-  const errorTipo = errors.tipoTransaccion?.message
+  const errorTipo = errors.tipoTransaccion?.message && localize(errors.tipoTransaccion.message)
 
   const limpiar = () => {
     busqueda.cancelar()
@@ -74,7 +77,7 @@ export function FiltrosMovimientos({ inicial, consultando, onConsultar }: Filtro
       onSubmit={enviar}
       {...busqueda.eventos}
       noValidate
-      aria-label="Filtros de movimientos"
+      aria-label={t("Filtros de movimientos")}
       className="flex flex-col gap-5"
     >
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
@@ -92,7 +95,7 @@ export function FiltrosMovimientos({ inicial, consultando, onConsultar }: Filtro
               render={({ field }) => (
                 <FechaInput
                   id={campo}
-                  label={campo === 'desde' ? 'Desde' : 'Hasta'}
+                  label={campo === 'desde' ? t("Desde") : t("Hasta")}
                   value={field.value}
                   onChange={(valor) => {
                     field.onChange(valor)
@@ -109,17 +112,17 @@ export function FiltrosMovimientos({ inicial, consultando, onConsultar }: Filtro
               )}
             />
             {errors[campo] && (
-              <p id={`${campo}-error`} className="text-sm text-destructive">{errors[campo]?.message}</p>
+              <p id={`${campo}-error`} className="text-sm text-destructive">{errors[campo]?.message && localize(errors[campo].message)}</p>
             )}
           </div>
         ))}
 
-        <Campo id="tipoTransaccion" label="Tipo de transacción (opcional)" error={errorTipo}>
+        <Campo id="tipoTransaccion" label={t("Tipo de transacción (opcional)")} error={errorTipo}>
           <Input
             id="tipoTransaccion"
             autoComplete="off"
             maxLength={TIPO_TRANSACCION_MAX}
-            placeholder="Todos los tipos"
+            placeholder={t("Todos los tipos")}
             className={campoClassName}
             aria-invalid={!!errorTipo}
             aria-describedby={errorTipo ? 'tipoTransaccion-error' : undefined}
@@ -130,15 +133,15 @@ export function FiltrosMovimientos({ inicial, consultando, onConsultar }: Filtro
 
       <div className="flex justify-end">
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
-          Limpiar
+          {t("Limpiar")}
         </Button>
       </div>
       <p role="status" className="text-sm text-muted-foreground">
         {Object.keys(errors).length > 0
-          ? 'Corrige los filtros indicados para actualizar los resultados.'
+          ? t("Corrige los filtros indicados para actualizar los resultados.")
           : consultando
-            ? 'Actualizando resultados…'
-            : 'La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.'}
+            ? t("Actualizando resultados…")
+            : t("La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.")}
       </p>
     </form>
   )

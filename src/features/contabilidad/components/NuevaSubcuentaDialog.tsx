@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -21,8 +22,10 @@ import {
 import { CampoCuenta, inputCuentaClassName } from '@/features/contabilidad/components/CampoCuenta'
 import { useCrearCuenta } from '@/features/contabilidad/hooks/useMantenimientoCuentas'
 import type { NodoCuenta } from '@/features/contabilidad/lib/arbol'
-import { LARGO_CODIGO_SUBCUENTA, bloqueosCuenta, etiquetaNaturaleza } from '@/features/contabilidad/lib/cuenta-contable'
+import { LARGO_CODIGO_SUBCUENTA, bloqueosCuenta } from '@/features/contabilidad/lib/cuenta-contable'
+import { etiquetaCodigoContable } from '@/features/contabilidad/lib/etiquetas'
 import {
+  mensajeValidacionCuenta,
   LARGO_MAXIMO_NOMBRE,
   siguienteCodigoLibre,
   subcuentaFormSchema,
@@ -30,25 +33,27 @@ import {
   type SubcuentaFormInput,
   a11yCampoCuenta,
 } from '@/features/contabilidad/lib/cuenta-form'
-import { erroresDeCampo, mensajeErrorPlanCuentas, mensajeResultado } from '@/features/contabilidad/lib/mensajes'
+import { erroresDeCampo, mensajeErrorPlanCuentas, type ResultadoCuenta } from '@/features/contabilidad/lib/mensajes'
 
 interface NuevaSubcuentaDialogProps {
   /** Cuenta superior; null = cerrado */
   padre: NodoCuenta | null
   onCerrar: () => void
-  onHecho: (mensaje: string) => void
+  onHecho: (resultado: ResultadoCuenta) => void
 }
 
 /** Alta de una subcuenta bajo la cuenta seleccionada (POST propuesto) */
 export function NuevaSubcuentaDialog({ padre, onCerrar, onHecho }: NuevaSubcuentaDialogProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   return (
     <Dialog open={padre !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <DialogContent className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-lg font-semibold text-heading">Nueva subcuenta</DialogTitle>
+          <DialogTitle className="text-lg font-semibold text-heading">{t("Nueva subcuenta")}</DialogTitle>
           <DialogDescription>
             {padre &&
-              `Bajo ${padre.cuenta.codigoCuenta} · ${padre.cuenta.nombreCuenta}. Hereda su naturaleza (${etiquetaNaturaleza(padre.cuenta.naturaleza).toLowerCase()}).`}
+              t('Bajo {codigo} · {nombre}. Hereda su naturaleza ({naturaleza}).', { codigo: padre.cuenta.codigoCuenta, nombre: padre.cuenta.nombreCuenta, naturaleza: padre.cuenta.naturaleza.trim() ? etiquetaCodigoContable(padre.cuenta.naturaleza, language) : '—' })}
           </DialogDescription>
         </DialogHeader>
         {padre && <FormularioSubcuenta key={padre.cuenta.idCuentaContable} padre={padre} onCancelar={onCerrar} onHecho={onHecho} />}
@@ -57,7 +62,9 @@ export function NuevaSubcuentaDialog({ padre, onCerrar, onHecho }: NuevaSubcuent
   )
 }
 
-function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta; onCancelar: () => void; onHecho: (mensaje: string) => void }) {
+function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta; onCancelar: () => void; onHecho: (resultado: ResultadoCuenta) => void }) {
+  const t = useTranslate()
+  const language = useLanguage()
   const codigoPadre = padre.cuenta.codigoCuenta
   const codigosHijas = padre.hijos.map((hija) => hija.cuenta.codigoCuenta)
   const ultimoNivel = padre.hijos.length === 0
@@ -83,13 +90,13 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
     crear.mutate(
       { ...datos, idCuentaSuperior: padre.cuenta.idCuentaContable },
       {
-        onSuccess: ({ pendiente }) => onHecho(mensajeResultado(pendiente, `Creamos la subcuenta ${datos.codigoCuenta}.`)),
+        onSuccess: ({ pendiente }) => onHecho({ pendiente, accion: 'crear', codigo: datos.codigoCuenta }),
         onError: (error) => {
           const apiError = toApiError(error)
           const campos = erroresDeCampo(apiError, ['codigoCuenta', 'nombreCuenta'])
-          for (const [campo, mensaje] of campos) setError(campo, { message: mensaje }, { shouldFocus: true })
+          for (const [campo, mensaje] of campos) setError(campo, { type: 'server', message: mensaje }, { shouldFocus: true })
           if (campos.size === 0 || apiError.traceId) {
-            const mensaje = campos.size ? apiError.message : mensajeErrorPlanCuentas(apiError, 'mantenimiento')
+            const mensaje = campos.size ? apiError.message : mensajeErrorPlanCuentas(apiError, 'mantenimiento', language)
             setErrorGeneral(new ApiError(mensaje, apiError.status, apiError.code, apiError.fields, apiError.traceId))
           }
         },
@@ -104,15 +111,15 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
       {padre.cuenta.esImputable && (
-        <Aviso>{`La cuenta ${codigoPadre} dejará de recibir movimientos: los recibirán sus subcuentas.`}</Aviso>
+        <Aviso>{t('La cuenta {codigo} dejará de recibir movimientos: los recibirán sus subcuentas.', { codigo: codigoPadre })}</Aviso>
       )}
 
       {bloqueo && <Aviso tono="error">{bloqueo}</Aviso>}
       {!bloqueo && siguienteLibre === null && (
-        <Aviso tono="error">{`La cuenta ${codigoPadre} no admite más subcuentas: ya no quedan códigos libres bajo ella.`}</Aviso>
+        <Aviso tono="error">{t('La cuenta {codigo} no admite más subcuentas: ya no quedan códigos libres bajo ella.', { codigo: codigoPadre })}</Aviso>
       )}
 
-      <CampoCuenta id="subcuenta-codigo" label="Código" error={errors.codigoCuenta?.message} ayuda={ayudaCodigo}>
+      <CampoCuenta id="subcuenta-codigo" label={t("Código")} error={mensajeValidacionCuenta(errors.codigoCuenta, language)} ayuda={ayudaCodigo}>
         <Input
           id="subcuenta-codigo"
           inputMode="numeric" formatoNumerico="entero"
@@ -124,7 +131,7 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
         />
       </CampoCuenta>
 
-      <CampoCuenta id="subcuenta-nombre" label="Nombre" error={errors.nombreCuenta?.message}>
+      <CampoCuenta id="subcuenta-nombre" label={t("Nombre")} error={mensajeValidacionCuenta(errors.nombreCuenta, language)}>
         <Input
           id="subcuenta-nombre"
           autoComplete="off"
@@ -150,11 +157,9 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
           )}
         />
         <div className="flex flex-col gap-1">
-          <Label htmlFor="subcuenta-imputable" className="text-sm font-semibold text-heading">
-            Imputable
+          <Label htmlFor="subcuenta-imputable" className="text-sm font-semibold text-heading">{t("Imputable")}
           </Label>
-          <p id="subcuenta-imputable-ayuda" className="text-xs text-muted-foreground">
-            Recibe movimientos contables. Déjala sin marcar si solo agrupará otras subcuentas.
+          <p id="subcuenta-imputable-ayuda" className="text-xs text-muted-foreground">{t("Recibe movimientos contables. Déjala sin marcar si solo agrupará otras subcuentas.")}
           </p>
         </div>
       </div>
@@ -163,11 +168,9 @@ function FormularioSubcuenta({ padre, onCancelar, onHecho }: { padre: NodoCuenta
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
-          Cancelar
-        </Button>
+          {t("Cancelar")}</Button>
         <Button type="submit" size="lg" disabled={crear.isPending || Boolean(bloqueo) || siguienteLibre === null} className="rounded-lg px-4 font-semibold">
-          {crear.isPending && <LoaderCircle className="animate-spin" />}
-          Crear subcuenta
+          {crear.isPending && <LoaderCircle className="animate-spin" />}{t("Crear subcuenta")}
         </Button>
       </DialogFooter>
     </form>

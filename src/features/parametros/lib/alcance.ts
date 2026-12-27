@@ -41,11 +41,11 @@ export function destinosAlcance(modo: ModoAlcance, seleccion: string[], agencias
   }
 }
 
-export function etiquetaAlcance(idAgencia: string | null, agencias: AgenciaOpcion[] = []): string {
+export function etiquetaAlcance(idAgencia: string | null, agencias: AgenciaOpcion[] = [], agencia = 'Agencia', matriz = 'Matriz'): string {
   if (idAgencia === null) return 'Global'
   const a = agencias.find(x => x.idAgencia === idAgencia)
-  if (!a) return `Agencia ${idAgencia}`
-  return `Agencia ${a.codigo} (${a.idAgencia})${a.esMatriz ? ' · Matriz' : ''}`
+  if (!a) return `${agencia} ${idAgencia}`
+  return `${agencia} ${a.codigo} (${a.idAgencia})${a.esMatriz ? ` · ${matriz}` : ''}`
 }
 
 

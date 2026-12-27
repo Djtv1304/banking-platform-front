@@ -170,12 +170,13 @@ describe('trazabilidad (#456)', () => {
     expect(etiquetaCuenta('110105', undefined)).toBe('110105')
   })
 
-  it('hace legibles los textos del backend', () => {
+  it('presenta códigos conocidos y conserva los desconocidos', () => {
     expect(etiquetaEstadoAsiento('PENDIENTE_APROBACION')).toBe('Pendiente de aprobación')
     expect(etiquetaOrigenAsiento('NOMINA')).toBe('Nómina')
     expect(etiquetaOrigenAsiento('CAJA')).toBe('Caja')
     expect(etiquetaOrigenAsiento('ATM')).toBe('ATM')
-    expect(etiquetaEstadoAsiento('EN_CURSO')).toBe('En curso')
+    expect(etiquetaEstadoAsiento('EN_CURSO')).toBe('EN_CURSO')
+    expect(etiquetaEstadoAsiento('  AJUSTE_ESPECIAL  ')).toBe('  AJUSTE_ESPECIAL  ')
     expect(etiquetaTexto(' ')).toBe('—')
   })
 

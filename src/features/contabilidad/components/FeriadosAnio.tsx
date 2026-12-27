@@ -1,6 +1,8 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 
+import type { MensajeContable } from '@/features/contabilidad/lib/mensajes'
 import { toApiError } from '@/shared/api'
 import { Aviso, Badge, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
@@ -21,15 +23,18 @@ export function FeriadosAnio({ fechaVigente }: { fechaVigente: string }) {
 }
 
 function Feriados({ fechaVigente }: { fechaVigente: string }) {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
+  const language = useLanguage()
   const [anio, setAnio] = useState(() => Number(fechaVigente.slice(0, 4)))
   const [enEdicion, setEnEdicion] = useState<FeriadoEnEdicion>(undefined)
   const [porEliminar, setPorEliminar] = useState<Feriado | null>(null)
-  const [aviso, setAviso] = useState<string | null>(null)
-  const [errorEliminar, setErrorEliminar] = useState<string | null>(null)
+  const [aviso, setAviso] = useState<MensajeContable | null>(null)
+  const [errorEliminar, setErrorEliminar] = useState<ReturnType<typeof toApiError> | null>(null)
   const feriados = useFeriados(anio)
   const eliminar = useEliminarFeriado()
 
-  const terminar = (mensaje: string) => {
+  const terminar = (mensaje: MensajeContable) => {
     setEnEdicion(undefined)
     setAviso(mensaje)
   }
@@ -41,11 +46,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
     eliminar.mutate(idFeriado, {
       onSuccess: () => {
         setPorEliminar(null)
-        setAviso(`Eliminamos el feriado ${nombre}. Sus días vuelven a ser hábiles.`)
+        setAviso({ clave: 'Eliminamos el feriado {nombre}. Sus días vuelven a ser hábiles.', valores: { nombre } })
       },
       onError: (error) => {
         setPorEliminar(null)
-        setErrorEliminar(mensajeErrorFeriados(toApiError(error), 'mantenimiento'))
+        setErrorEliminar(toApiError(error))
       },
     })
   }
@@ -54,15 +59,14 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
     if (feriados.isError) {
       return (
         <Aviso tono="error">
-          {mensajeErrorFeriados(toApiError(feriados.error), 'consulta')}
+          {mensajeErrorFeriados(toApiError(feriados.error), 'consulta', traducir)}
           <Button variant="outline" size="sm" onClick={() => feriados.refetch()} className="w-fit">
-            Reintentar
-          </Button>
+            {t("Reintentar")}</Button>
         </Aviso>
       )
     }
-    if (feriados.isPending) return <Cargando texto="Consultando los feriados…" />
-    if (feriados.data.length === 0) return <p className="text-sm text-muted-foreground">No hay feriados registrados en {anio}.</p>
+    if (feriados.isPending) return <Cargando texto={t("Consultando los feriados…")} />
+    if (feriados.data.length === 0) return <p className="text-sm text-muted-foreground">{t("No hay feriados registrados en")} {anio}.</p>
     return (
       <ul className="divide-y divide-border rounded-xl border border-border">
         {feriados.data.map((feriado) => (
@@ -70,25 +74,25 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
             <div className="min-w-48 flex-1">
               <p className="font-medium text-heading">{feriado.nombre}</p>
               <p className="text-sm text-muted-foreground">
-                {rangoFeriado(feriado, formatearFechaCorta)}
-                {feriado.esTrasladado && feriado.fechaOriginal && ` · trasladado del ${formatearFechaCorta(feriado.fechaOriginal)}`}
+                {rangoFeriado(feriado, fecha => formatearFechaCorta(fecha, language))}
+                {feriado.esTrasladado && feriado.fechaOriginal && <> · {t('trasladado del {fecha}', { fecha: formatearFechaCorta(feriado.fechaOriginal, language) })}</>}
                 {feriado.motivoTraslado && ` (${feriado.motivoTraslado})`}
               </p>
             </div>
-            {!esEditable(feriado) && <Badge variant="outline">Local</Badge>}
+            {!esEditable(feriado) && <Badge variant="outline">{t("Local")}</Badge>}
             {esModificable(feriado, fechaVigente) && (
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => setEnEdicion(feriado)} aria-label={`Editar ${feriado.nombre}`}>
-                  <Pencil /> Editar
+                <Button variant="outline" size="sm" onClick={() => setEnEdicion(feriado)} aria-label={t('Editar {nombre}', { nombre: feriado.nombre })}>
+                  <Pencil />{t("Editar")}
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setPorEliminar(feriado)}
-                  aria-label={`Eliminar ${feriado.nombre}`}
+                  aria-label={t('Eliminar {nombre}', { nombre: feriado.nombre })}
                   className="text-destructive"
                 >
-                  <Trash2 /> Eliminar
+                  <Trash2 />{t("Eliminar")}
                 </Button>
               </div>
             )}
@@ -102,26 +106,26 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
     <section aria-labelledby="feriados-titulo" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="feriados-titulo" className="text-lg font-semibold text-heading">Feriados nacionales</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Registrar un feriado quita sus días del calendario hábil.</p>
+          <h2 id="feriados-titulo" className="text-lg font-semibold text-heading">{t("Feriados nacionales")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("Registrar un feriado quita sus días del calendario hábil.")}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" onClick={() => setAnio(anio - 1)} aria-label="Año anterior">
+          <Button variant="outline" size="icon" onClick={() => setAnio(anio - 1)} aria-label={t("Año anterior")}>
             <ChevronLeft />
           </Button>
           <span className="min-w-12 text-center font-semibold text-heading" aria-live="polite">{anio}</span>
-          <Button variant="outline" size="icon" onClick={() => setAnio(anio + 1)} aria-label="Año siguiente">
+          <Button variant="outline" size="icon" onClick={() => setAnio(anio + 1)} aria-label={t("Año siguiente")}>
             <ChevronRight />
           </Button>
           <Button onClick={() => setEnEdicion(null)} className="ml-2 font-semibold">
-            <Plus /> Registrar feriado
+            <Plus />{t("Registrar feriado")}
           </Button>
         </div>
       </div>
 
       <div className="flex flex-col gap-3">
-        {aviso && <Aviso>{aviso}</Aviso>}
-        {errorEliminar && <Aviso tono="error">{errorEliminar}</Aviso>}
+        {aviso && <Aviso>{t(aviso.clave, aviso.valores)}</Aviso>}
+        {errorEliminar && <Aviso tono="error">{mensajeErrorFeriados(errorEliminar, 'mantenimiento', traducir)}</Aviso>}
         {contenido}
       </div>
 
@@ -129,9 +133,9 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
       <DialogoConfirmacion
         abierto={porEliminar !== null}
         onAbiertoChange={(abierto) => !abierto && setPorEliminar(null)}
-        titulo={porEliminar ? `Eliminar ${porEliminar.nombre}` : ''}
-        descripcion="Sus días vuelven a ser hábiles en el calendario contable. No se puede deshacer: si te equivocas, regístralo de nuevo."
-        textoConfirmar="Eliminar"
+        titulo={porEliminar ? t('Eliminar {nombre}', { nombre: porEliminar.nombre }) : ''}
+        descripcion={t("Sus días vuelven a ser hábiles en el calendario contable. No se puede deshacer: si te equivocas, regístralo de nuevo.")}
+        textoConfirmar={t('Eliminar')}
         destructiva
         procesando={eliminar.isPending}
         onConfirmar={confirmarEliminar}

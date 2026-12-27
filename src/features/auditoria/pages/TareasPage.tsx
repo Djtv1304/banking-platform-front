@@ -1,10 +1,11 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, History, Play, Power } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
 import { cambiarEstadoTarea, cambiarHorarioTarea, listarEjecucionesTarea, listarTareas, reejecutarTarea } from '@/features/auditoria/api/tareas.api'
-import { nombreEvento, nombreModulo, textoTarea } from '@/features/auditoria/lib/presentacion'
+import { nombreEvento, nombreModulo } from '@/features/auditoria/lib/presentacion'
 import { esTareaCritica, etiquetaEstadoTarea, puedeCambiarEstadoTarea, puedeEditarHorarioTarea, puedeReejecutarTarea, validarHorarioTarea } from '@/features/auditoria/lib/tareas'
 import { esquemaMotivoTarea, MOTIVO_TAREA, type TareaSistema } from '@/features/auditoria/api/tareas.contract'
 import { Button, DialogoConfirmacion, ErrorApi, InsigniaEstado, Input, Label, Paginacion, type TonoInsignia } from '@/shared/ui'
@@ -22,12 +23,16 @@ function tonoEstadoTarea(valor: string | null | undefined): TonoInsignia {
   return 'neutro'
 }
 
-function formatearFechaUtc(fechaUtc: string | null): string {
-  return fechaUtc ? new Date(fechaUtc).toLocaleString('es-EC', { timeZone: 'America/Guayaquil' }) : '—'
-}
-
 /** E8-08 · Monitor de tareas del sistema: estado actual, historial paginado y reejecución manual (solo ADMIN). */
 export function TareasPage() {
+  const t = useTranslate()
+  const idioma = useLanguage()
+  const conocido = useTranslateKnown()
+
+  function formatearFechaUtc(fechaUtc: string | null) {
+    return fechaUtc ? new Date(fechaUtc).toLocaleString(idioma === 'en' ? 'en-US' : 'es-EC', { timeZone: 'America/Guayaquil' }) : '—'
+  }
+
   const cliente = useQueryClient()
   const roles = useAuthStore((state) => state.user?.roles) ?? []
   const [tareaSeleccionada, setTareaSeleccionada] = useState<string | null>(null)
@@ -93,6 +98,20 @@ export function TareasPage() {
     setTareaHorario(tarea)
   }
 
+  function mensajeHorario(error: string) {
+    const ventana = tareaHorario?.ventanaEsperadaMin
+    if (error === `El intervalo no puede superar la ventana esperada (${ventana} min).` && ventana != null) {
+      return t('El intervalo no puede superar la ventana esperada ({minutos} min).', { minutos: ventana })
+    }
+    if (error === `El motivo debe tener al menos ${MOTIVO_TAREA.minimo} caracteres.`) {
+      return t('El motivo debe tener al menos {cantidad} caracteres.', { cantidad: MOTIVO_TAREA.minimo })
+    }
+    if (error === `Usa como máximo ${MOTIVO_TAREA.maximo} caracteres.`) {
+      return t('Usa como máximo {cantidad} caracteres.', { cantidad: MOTIVO_TAREA.maximo })
+    }
+    return conocido(error)
+  }
+
   function guardarHorario() {
     if (!tareaHorario) return
     const validado = validarHorarioTarea(tareaHorario, valorHorario)
@@ -108,9 +127,9 @@ export function TareasPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Monitor de tareas</h1>
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Monitor de tareas')}</h1>
         <p className="text-muted-foreground">
-          Estado de las tareas programadas del sistema, historial de ejecuciones y reejecución manual controlada.
+          {t('Estado de las tareas programadas del sistema, historial de ejecuciones y reejecución manual controlada.')}
         </p>
       </div>
 
@@ -119,15 +138,15 @@ export function TareasPage() {
       {reejecutar.isError && <ErrorApi error={reejecutar.error} />}
       {reejecutar.data && (
         <p role="status" className="rounded-xl border border-border bg-card p-3 text-sm">
-          Reejecución de <strong>{nombreEvento(reejecutar.data.codigo)}</strong>: {reejecutar.data.resultado} (procesados:{' '}
-          {reejecutar.data.procesados}, modificados: {reejecutar.data.modificados}, errores: {reejecutar.data.errores}).
+          {t('Reejecución de')} <strong>{nombreEvento(reejecutar.data.codigo, idioma)}</strong>: {reejecutar.data.resultado}{' '}
+          {t('(procesados: {p}, modificados: {m}, errores: {e}).', { p: reejecutar.data.procesados, m: reejecutar.data.modificados, e: reejecutar.data.errores })}
         </p>
       )}
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
-        <h2 className="text-xl font-semibold text-heading">Tareas configuradas</h2>
+        <h2 className="text-xl font-semibold text-heading">{t('Tareas configuradas')}</h2>
         {tareas.isPending && (
-          <div role="status" aria-busy="true" aria-label="Cargando tareas" className="flex flex-col gap-2">
+          <div role="status" aria-busy="true" aria-label={t('Cargando tareas')} className="flex flex-col gap-2">
             {[0, 1, 2, 3].map((n) => <div key={n} className="h-10 animate-pulse rounded-lg bg-muted" />)}
           </div>
         )}
@@ -136,11 +155,11 @@ export function TareasPage() {
           tareas.data.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <caption className="sr-only">Tareas programadas del sistema</caption>
+                <caption className="sr-only">{t('Tareas programadas del sistema')}</caption>
                 <thead>
                   <tr className="border-b border-border">
-                    {['Tarea', 'Módulo', 'Programación', 'Estado', 'Última ejecución (hora de Ecuador)', 'Resultado', 'Acciones'].map((titulo) => (
-                      <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                    {(['Tarea', 'Módulo', 'Programación', 'Estado', 'Última ejecución (hora de Ecuador)', 'Resultado', 'Acciones'] as const).map((titulo) => (
+                      <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>
                     ))}
                   </tr>
                 </thead>
@@ -152,27 +171,27 @@ export function TareasPage() {
                     return (
                       <tr key={tarea.codigo} className={`border-b border-border ${seleccionada ? 'bg-muted/50' : ''}`}>
                         <td className="p-2">
-                          <div className="font-medium text-heading">{nombreEvento(tarea.codigo)}</div>
-                          <div className="text-xs text-muted-foreground">{textoTarea(tarea.descripcion)} · <span title="Código interno">{tarea.codigo}</span></div>
+                          <div className="font-medium text-heading">{nombreEvento(tarea.codigo, idioma)}</div>
+                          <div className="text-xs text-muted-foreground">{tarea.descripcion} · <span title={t('Código interno')}>{tarea.codigo}</span></div>
                         </td>
-                        <td className="p-2">{nombreModulo(tarea.modulo)}</td>
+                        <td className="p-2">{nombreModulo(tarea.modulo, idioma)}</td>
                         <td className="p-2">
                           <div>{tarea.programacion}</div>
                           {tarea.ventanaEsperadaMin != null && (
-                            <div className="text-xs text-muted-foreground">Ventana: {tarea.ventanaEsperadaMin} min</div>
+                            <div className="text-xs text-muted-foreground">{t('Ventana: {minutos} min', { minutos: tarea.ventanaEsperadaMin })}</div>
                           )}
                         </td>
                         <td className="p-2">
                           <div className="flex flex-wrap gap-1.5">
-                            <InsigniaEstado tono={tonoEstadoTarea(tarea.estado === 'A' ? 'activa' : tarea.estado === 'I' ? 'inactiva' : tarea.estado)}>{etiquetaEstadoTarea(tarea.estado)}</InsigniaEstado>
-                            {tarea.enCurso && <InsigniaEstado tono="info">En curso</InsigniaEstado>}
+                            <InsigniaEstado tono={tonoEstadoTarea(tarea.estado === 'A' ? 'activa' : tarea.estado === 'I' ? 'inactiva' : tarea.estado)}>{tarea.estado === 'A' || tarea.estado === 'I' ? conocido(etiquetaEstadoTarea(tarea.estado)) : tarea.estado}</InsigniaEstado>
+                            {tarea.enCurso && <InsigniaEstado tono="info">{t('En curso')}</InsigniaEstado>}
                           </div>
                         </td>
                         <td className="p-2">
                           <div>{formatearFechaUtc(ultima?.inicioUtc ?? null)}</div>
                           {ultima && (
                             <div className="text-xs text-muted-foreground">
-                              {ultima.procesados} proc. / {ultima.modificados} mod.
+                              {t('{p} proc. / {m} mod.', { p: ultima.procesados, m: ultima.modificados })}
                               {ultima.duracionMs != null ? ` · ${ultima.duracionMs} ms` : ''}
                             </div>
                           )}
@@ -181,10 +200,10 @@ export function TareasPage() {
                           {ultima?.resultado ? (
                             <div className="flex flex-col items-start gap-1">
                               <InsigniaEstado tono={tonoEstadoTarea(ultima.resultado)}>{ultima.resultado}</InsigniaEstado>
-                              {ultima.codigoError && <span className="text-xs text-destructive" title={ultima.codigoError}>{nombreEvento(ultima.codigoError)}</span>}
+                              {ultima.codigoError && <span className="text-xs text-destructive" title={ultima.codigoError}>{nombreEvento(ultima.codigoError, idioma)}</span>}
                             </div>
                           ) : (
-                            <InsigniaEstado tono="neutro">Sin ejecuciones</InsigniaEstado>
+                            <InsigniaEstado tono="neutro">{t('Sin ejecuciones')}</InsigniaEstado>
                           )}
                         </td>
                         <td className="p-2">
@@ -199,7 +218,7 @@ export function TareasPage() {
                               }}
                             >
                               <History className="size-4" />
-                              Historial
+                              {t('Historial')}
                             </Button>
                             {puedeCambiarEstadoTarea(roles) && (tarea.estado === 'A' || tarea.estado === 'I') && (
                               <Button
@@ -213,13 +232,13 @@ export function TareasPage() {
                                 }}
                               >
                                 <Power className="size-4" />
-                                {tarea.estado === 'A' ? 'Desactivar' : 'Activar'}
+                                {tarea.estado === 'A' ? t('Desactivar') : t('Activar')}
                               </Button>
                             )}
                             {puedeEditarHorarioTarea(roles, tarea) && (
                               <Button type="button" variant="outline" size="sm" disabled={bloqueada} onClick={() => abrirHorario(tarea)}>
                                 <Clock className="size-4" />
-                                Editar horario
+                                {t('Editar horario')}
                               </Button>
                             )}
                             {puedeReejecutarTarea(roles, tarea) && (
@@ -233,7 +252,7 @@ export function TareasPage() {
                                 }}
                               >
                                 <Play className="size-4" />
-                                Reejecutar
+                                {t('Reejecutar')}
                               </Button>
                             )}
                           </div>
@@ -245,42 +264,42 @@ export function TareasPage() {
               </table>
             </div>
           ) : (
-            <p role="status">No hay tareas registradas.</p>
+            <p role="status">{t('No hay tareas registradas.')}</p>
           )
         )}
       </section>
 
       {tareaHorario && (
         <section aria-labelledby="titulo-horario" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-          <h2 id="titulo-horario" className="text-xl font-semibold text-heading">Editar horario: {nombreEvento(tareaHorario.codigo)}</h2>
+          <h2 id="titulo-horario" className="text-xl font-semibold text-heading">{t('Editar horario: {nombre}', { nombre: nombreEvento(tareaHorario.codigo, idioma) })}</h2>
           <p className="text-sm text-muted-foreground">
-            Hora de Ecuador. El cambio se aplica en el siguiente ciclo del planificador (máximo 1 minuto) y queda auditado.
-            {esTareaCritica(tareaHorario.codigo) && ' Es una tarea crítica de seguridad: al guardar acepta el cambio.'}
+            {t('Hora de Ecuador. El cambio se aplica en el siguiente ciclo del planificador (máximo 1 minuto) y queda auditado.')}
+            {esTareaCritica(tareaHorario.codigo) && <>{' '}{t('Es una tarea crítica de seguridad: al guardar acepta el cambio.')}</>}
           </p>
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="valor-horario">{tareaHorario.tipoHorario === 'intervalo' ? 'Cada cuántos minutos' : 'Hora de ejecución (HH:MM)'}</Label>
+              <Label htmlFor="valor-horario">{tareaHorario.tipoHorario === 'intervalo' ? t('Cada cuántos minutos') : t('Hora de ejecución (HH:MM)')}</Label>
               <Input id="valor-horario" value={valorHorario} onChange={(e) => setValorHorario(e.target.value)} inputMode={tareaHorario.tipoHorario === 'intervalo' ? 'numeric' : 'text'} className="w-40" />
             </div>
             <div className="flex min-w-64 flex-1 flex-col gap-1.5">
-              <Label htmlFor="motivo-horario">Motivo del cambio</Label>
+              <Label htmlFor="motivo-horario">{t('Motivo del cambio')}</Label>
               <Input id="motivo-horario" value={motivoHorario} onChange={(e) => setMotivoHorario(e.target.value)} maxLength={MOTIVO_TAREA.maximo} />
             </div>
-            <Button type="button" onClick={guardarHorario} disabled={cambiarHorario.isPending}>{cambiarHorario.isPending ? 'Guardando…' : 'Guardar horario'}</Button>
-            <Button type="button" variant="outline" onClick={() => setTareaHorario(null)} disabled={cambiarHorario.isPending}>Cancelar</Button>
+            <Button type="button" onClick={guardarHorario} disabled={cambiarHorario.isPending}>{cambiarHorario.isPending ? t('Guardando…') : t('Guardar horario')}</Button>
+            <Button type="button" variant="outline" onClick={() => setTareaHorario(null)} disabled={cambiarHorario.isPending}>{t('Cancelar')}</Button>
           </div>
-          {errorHorario && <p role="alert" className="text-sm text-destructive">{errorHorario}</p>}
+          {errorHorario && <p role="alert" className="text-sm text-destructive">{mensajeHorario(errorHorario)}</p>}
         </section>
       )}
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
         <h2 className="text-xl font-semibold text-heading">
-          {tareaSeleccionada ? `Historial de ejecuciones: ${nombreEvento(tareaSeleccionada)}` : 'Historial de ejecuciones'}
+          {tareaSeleccionada ? t('Historial de ejecuciones: {nombre}', { nombre: nombreEvento(tareaSeleccionada, idioma) }) : t('Historial de ejecuciones')}
         </h2>
         {!tareaSeleccionada && (
-          <p className="text-sm text-muted-foreground">Selecciona una tarea para consultar su historial de ejecuciones.</p>
+          <p className="text-sm text-muted-foreground">{t('Selecciona una tarea para consultar su historial de ejecuciones.')}</p>
         )}
-        {tareaSeleccionada && historial.isPending && <p role="status">Cargando historial…</p>}
+        {tareaSeleccionada && historial.isPending && <p role="status">{t('Cargando historial…')}</p>}
         {tareaSeleccionada && historial.isError && (
           <ErrorApi error={historial.error} reintentar={() => void historial.refetch()} />
         )}
@@ -289,11 +308,11 @@ export function TareasPage() {
             {historial.data.items.length ? (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
-                  <caption className="sr-only">Historial de ejecuciones de {tareaSeleccionada}</caption>
+                  <caption className="sr-only">{t('Historial de ejecuciones de {codigo}', { codigo: tareaSeleccionada })}</caption>
                   <thead>
                     <tr className="border-b border-border">
-                      {['ID', 'Inicio (hora de Ecuador)', 'Fin (hora de Ecuador)', 'Duración', 'Resultado', 'Procesados / Modificados', 'Ejecutada por', 'Motivo'].map((titulo) => (
-                        <th key={titulo} scope="col" className="p-2">{titulo}</th>
+                      {(['ID', 'Inicio (hora de Ecuador)', 'Fin (hora de Ecuador)', 'Duración', 'Resultado', 'Procesados / Modificados', 'Ejecutada por', 'Motivo'] as const).map((titulo) => (
+                        <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>
                       ))}
                     </tr>
                   </thead>
@@ -308,14 +327,14 @@ export function TareasPage() {
                           {ej.resultado ? (
                             <div className="flex flex-col items-start gap-1">
                               <InsigniaEstado tono={tonoEstadoTarea(ej.resultado)}>{ej.resultado}</InsigniaEstado>
-                              {ej.codigoError && <span className="text-xs text-destructive" title={ej.codigoError}>{nombreEvento(ej.codigoError)}</span>}
+                              {ej.codigoError && <span className="text-xs text-destructive" title={ej.codigoError}>{nombreEvento(ej.codigoError, idioma)}</span>}
                             </div>
                           ) : (
-                            <InsigniaEstado tono="neutro">Sin resultado</InsigniaEstado>
+                            <InsigniaEstado tono="neutro">{t('Sin resultado')}</InsigniaEstado>
                           )}
                         </td>
                         <td className="p-2 tabular-nums">{ej.procesados} / {ej.modificados}</td>
-                        <td className="p-2">{ej.ejecutadaPor == null ? 'Programada' : <>Manual<div className="text-xs break-all text-muted-foreground">{ej.ejecutadaPor}</div></>}</td>
+                        <td className="p-2">{ej.ejecutadaPor == null ? t('Programada') : <>{t('Manual')}<div className="text-xs break-all text-muted-foreground">{ej.ejecutadaPor}</div></>}</td>
                         <td className="p-2">{ej.motivo ?? '—'}</td>
                       </tr>
                     ))}
@@ -323,10 +342,10 @@ export function TareasPage() {
                 </table>
               </div>
             ) : (
-              <p role="status">Esta tarea aún no tiene ejecuciones registradas.</p>
+              <p role="status">{t('Esta tarea aún no tiene ejecuciones registradas.')}</p>
             )}
             <Paginacion
-              resumen={`Página ${page} de ${totalPaginas} · ${historial.data.total} ejecuciones`}
+              resumen={t('Página {pagina} de {paginas} · {total} ejecuciones', { pagina: page, paginas: totalPaginas, total: historial.data.total })}
               page={page}
               totalPaginas={totalPaginas}
               ocupado={historial.isFetching}
@@ -342,9 +361,9 @@ export function TareasPage() {
         onAbiertoChange={(abierto) => {
           if (!abierto && !reejecutar.isPending) setTareaReejecutar(null)
         }}
-        titulo={`Reejecutar tarea ${tareaReejecutar?.codigo ?? ''}`}
-        descripcion={tareaReejecutar?.descripcion ?? 'Indica el motivo de la reejecución manual.'}
-        textoConfirmar={reejecutar.isPending ? 'Ejecutando…' : 'Reejecutar'}
+        titulo={t('Reejecutar tarea {codigo}', { codigo: tareaReejecutar?.codigo ?? '' })}
+        descripcion={tareaReejecutar?.descripcion ?? t('Indica el motivo de la reejecución manual.')}
+        textoConfirmar={reejecutar.isPending ? t('Ejecutando…') : t('Reejecutar')}
         motivo={MOTIVO_TAREA}
         procesando={reejecutar.isPending}
         onConfirmar={async (motivo) => {
@@ -363,13 +382,13 @@ export function TareasPage() {
         onAbiertoChange={(abierto) => {
           if (!abierto && !cambiarEstado.isPending) setTareaEstado(null)
         }}
-        titulo={`${tareaEstado?.estado === 'A' ? 'Desactivar' : 'Activar'} tarea ${tareaEstado?.codigo ?? ''}`}
+        titulo={tareaEstado?.estado === 'A' ? t('Desactivar tarea {codigo}', { codigo: tareaEstado.codigo }) : t('Activar tarea {codigo}', { codigo: tareaEstado?.codigo ?? '' })}
         descripcion={
           tareaEstado && tareaEstado.estado === 'A' && esTareaCritica(tareaEstado.codigo)
-            ? `Advertencia: ${tareaEstado.codigo} es una tarea crítica de seguridad. Desactivarla deja sin vigilancia controles de la plataforma. Al confirmar acepta esta consecuencia; quedará auditado.`
-            : (tareaEstado?.descripcion ?? 'Indica el motivo del cambio de estado.')
+            ? t('Advertencia: {codigo} es una tarea crítica de seguridad. Desactivarla deja sin vigilancia controles de la plataforma. Al confirmar acepta esta consecuencia; quedará auditado.', { codigo: tareaEstado.codigo })
+            : (tareaEstado?.descripcion ?? t('Indica el motivo del cambio de estado.'))
         }
-        textoConfirmar={cambiarEstado.isPending ? 'Guardando…' : tareaEstado?.estado === 'A' ? 'Desactivar' : 'Activar'}
+        textoConfirmar={cambiarEstado.isPending ? t('Guardando…') : tareaEstado?.estado === 'A' ? t('Desactivar') : t('Activar')}
         destructiva={tareaEstado?.estado === 'A'}
         motivo={MOTIVO_TAREA}
         procesando={cambiarEstado.isPending}

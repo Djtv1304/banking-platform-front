@@ -1,3 +1,5 @@
+import { estadoCredito } from '@/features/credito/presentacion'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -23,6 +25,7 @@ type VersionPlan = {
 }
 
 export function DecisionCredito({ id }: { id: number }) {
+  const t = useTranslate()
   const cache = useQueryClient()
   const [decision, elegir] = useState<'APROBAR' | 'RECHAZAR'>('APROBAR')
   const resolver = useMutation({
@@ -44,32 +47,33 @@ export function DecisionCredito({ id }: { id: number }) {
   }
   return (
     <section className="grid gap-3">
-      <h3 className="font-semibold">Decisión de crédito</h3>
+      <h3 className="font-semibold">{t("Decisión de crédito")}</h3>
       {!resolver.data && <form className="grid gap-3" onSubmit={enviar}>
-        <label>Decisión
+        <label>{t("Decisión")}
           <select className="block rounded border p-2" value={decision}
             onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>
-            <option value="APROBAR">Aprobar</option><option value="RECHAZAR">Rechazar</option>
+            <option value="APROBAR">{t("Aprobar")}</option><option value="RECHAZAR">{t("Rechazar")}</option>
           </select>
         </label>
-        <label>Observación <Input name="observacion" maxLength={300} required /></label>
+        <label>{t("Observación")} <Input name="observacion" maxLength={300} required /></label>
         {decision === 'APROBAR' && <>
-          <label>Monto reducido, si corresponde <Input name="monto" type="number" min="0.01" step="0.01" /></label>
-          <label>Plazo reducido en meses <Input name="plazo" type="number" min="1" max="600" /></label>
+          <label>{t("Monto reducido, si corresponde")} <Input name="monto" type="number" min="0.01" step="0.01" /></label>
+          <label>{t("Plazo reducido en meses")} <Input name="plazo" type="number" min="1" max="600" /></label>
         </>}
-        <Button type="submit" disabled={resolver.isPending}>Registrar decisión</Button>
+        <Button type="submit" disabled={resolver.isPending}>{t("Registrar decisión")}</Button>
       </form>}
       {resolver.isError && <p role="alert">{resolver.error.message}</p>}
       {resolver.data && <p role="status">
-        {resolver.data.estado} · Votos {resolver.data.votos} de {resolver.data.requeridos}
-        {resolver.data.confirmacionPendiente && ' · Pendiente de aceptación del cliente'}
-        {resolver.data.inicioVigencia && ' · Vigente desde ' + resolver.data.inicioVigencia}
+        {estadoCredito(t, resolver.data.estado)} {t("· Votos")} {resolver.data.votos} {t("de")} {resolver.data.requeridos}
+        {resolver.data.confirmacionPendiente && " " + t("· Pendiente de aceptación del cliente")}
+        {resolver.data.inicioVigencia && " " + t("· Vigente desde") + " " + resolver.data.inicioVigencia}
       </p>}
     </section>
   )
 }
 
 export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirmar: () => void }) {
+  const t = useTranslate()
   const cache = useQueryClient()
   const seguimiento = useQuery({
     queryKey: ['creditos', 'resolucion', id],
@@ -93,35 +97,36 @@ export function ConfirmacionCredito({ id, alConfirmar }: { id: number; alConfirm
       alConfirmar()
     },
   })
-  if (seguimiento.isError) return <p role="alert">No se pudo consultar el resultado.</p>
+  if (seguimiento.isError) return <p role="alert">{t("No se pudo consultar el resultado.")}</p>
   return <section className="grid gap-2">
     {seguimiento.data?.votos.map((voto, i) => <p key={voto.fechaUtc + '-' + i}>
-      {voto.decision} ? {voto.observacion}
+      {estadoCredito(t, voto.decision)} ? {voto.observacion}
     </p>)}
     {seguimiento.data?.confirmacionPendiente && <form className="grid gap-2" onSubmit={e => {
     e.preventDefault()
     confirmar.mutate(new FormData(e.currentTarget))
   }}>
-    <p>Propuesta: USD {seguimiento.data.montoPropuesto} ? {seguimiento.data.plazoPropuesto} meses</p>
-    <label>Referencia UUID de la aceptación del cliente
+    <p>{t("Propuesta: USD")} {seguimiento.data.montoPropuesto} ? {seguimiento.data.plazoPropuesto} {t("meses")}</p>
+    <label>{t("Referencia UUID de la aceptación del cliente")}
       <Input name="referencia" required pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}" />
     </label>
-    <label><input type="checkbox" required /> Confirmo que el cliente aceptó las condiciones de esta propuesta.</label>
+    <label><input type="checkbox" required /> {t("Confirmo que el cliente aceptó las condiciones de esta propuesta.")}</label>
     {seguimiento.data.condicionesSeguro && <fieldset key={seguimiento.data.condicionesSeguro.huella}>
-      <legend>Seguro de las condiciones definitivas</legend>
+      <legend>{t("Seguro de las condiciones definitivas")}</legend>
       <ul>{seguimiento.data.condicionesSeguro.rubros.map(rubro => <li key={rubro.id}>
         {rubro.nombre} · {rubro.tipoCalculo === 'Porcentaje' ? rubro.valor + ' %' : 'USD ' + rubro.valor}
       </li>)}</ul>
-      <label><input type="checkbox" name="aceptacionSeguro" required /> El titular acepta el seguro de esta propuesta.</label>
+      <label><input type="checkbox" name="aceptacionSeguro" required /> {t("El titular acepta el seguro de esta propuesta.")}</label>
     </fieldset>}
-    <Button type="submit" disabled={confirmar.isPending || confirmar.isSuccess}>Registrar aceptación</Button>
+    <Button type="submit" disabled={confirmar.isPending || confirmar.isSuccess}>{t("Registrar aceptación")}</Button>
     {confirmar.isError && <p role="alert">{confirmar.error.message}</p>}
-    {confirmar.data && <p role="status">{confirmar.data.estado}</p>}
+    {confirmar.data && <p role="status">{estadoCredito(t, confirmar.data.estado)}</p>}
   </form>}
   </section>
 }
 
 export function PlanesCredito({ id }: { id: number }) {
+  const t = useTranslate()
   const puedeRegistrar = useAuthStore(s => s.user?.roles.includes('ASESOR') && s.user.permisos.includes('cre-documento'))
   const planes = useQuery({
     queryKey: ['creditos', 'planes', id],
@@ -129,18 +134,18 @@ export function PlanesCredito({ id }: { id: number }) {
     gcTime: 0,
   })
   return <section className="grid gap-2">
-    <h4 className="font-semibold">Plan de amortización</h4>
-    {planes.isError && <p role="alert">No se pudieron consultar las versiones del plan.</p>}
-    {planes.data?.length === 0 && <p>Sin versiones de plan disponibles.</p>}
+    <h4 className="font-semibold">{t("Plan de amortización")}</h4>
+    {planes.isError && <p role="alert">{t("No se pudieron consultar las versiones del plan.")}</p>}
+    {planes.data?.length === 0 && <p>{t("Sin versiones de plan disponibles.")}</p>}
     {planes.data?.some(plan => plan.modoDescarga === 'GENERADO') && (
-      <Aviso>Descarga y guarda una copia del PDF. Las versiones generadas al descargar no se almacenan.</Aviso>
+      <Aviso>{t("Descarga y guarda una copia del PDF. Las versiones generadas al descargar no se almacenan.")}</Aviso>
     )}
     <ul className="list-disc pl-5">{planes.data?.map(plan =>
       <li key={plan.versionPlan}>
         {plan.modoDescarga === 'NO_DISPONIBLE'
-          ? <span>Versión {plan.versionPlan} (PDF no disponible)</span>
+          ? <span>{t("Versión")} {plan.versionPlan} {t("(PDF no disponible)")}</span>
           : <a className="underline" href={base + '/' + id + '/planes/' + plan.versionPlan}>
-              {plan.modoDescarga === 'GENERADO' ? 'Generar y descargar' : 'Descargar'} versión {plan.versionPlan}
+              {plan.modoDescarga === 'GENERADO' ? t("Generar y descargar") : t("Descargar")} {t("versión")} {plan.versionPlan}
             </a>}
         {' · '}{plan.fechaPlan}
         {puedeRegistrar && import.meta.env.VITE_E907_INSTRUMENTOS_DEMO === '1' &&

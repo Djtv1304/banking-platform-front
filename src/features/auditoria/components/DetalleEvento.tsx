@@ -1,3 +1,4 @@
+import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
 import { Link } from 'react-router'
 
 import { ComparadorCambios, InsigniaEstado } from '@/shared/ui'
@@ -22,49 +23,51 @@ function Campo({ etiqueta, children }: { etiqueta: string; children: React.React
 }
 
 export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   return (
     <div className="flex flex-col gap-6">
       {/* Encabezado */}
       <header className="flex flex-wrap items-center gap-3">
-        <h2 className="text-2xl font-bold text-heading" title={evento.codigoEvento ?? undefined}>{evento.codigoEvento ? nombreEvento(evento.codigoEvento) : `Evento #${evento.id}`}</h2>
+        <h2 className="text-2xl font-bold text-heading" title={evento.codigoEvento ?? undefined}>{evento.codigoEvento ? nombreEvento(evento.codigoEvento, idioma) : t('Evento #{id}', { id: evento.id })}</h2>
         {evento.codigoEvento && <span className="font-mono text-xs text-muted-foreground">{evento.codigoEvento}</span>}
-        <InsigniaEstado tono={tonoResultado(evento.resultado)}>{evento.resultado ?? 'Sin resultado'}</InsigniaEstado>
+        <InsigniaEstado tono={tonoResultado(evento.resultado)}>{evento.resultado === 'Exitoso' || evento.resultado === 'Fallido' ? t(evento.resultado) : evento.resultado ?? t('Sin resultado')}</InsigniaEstado>
         {evento.severidad && (
-          <InsigniaEstado tono={tonoSeveridad(evento.severidad)}>{evento.severidad}</InsigniaEstado>
+          <InsigniaEstado tono={tonoSeveridad(evento.severidad)}>{evento.severidad === 'Informativo' || evento.severidad === 'Sensible' || evento.severidad === 'Seguridad' ? t(evento.severidad) : evento.severidad}</InsigniaEstado>
         )}
         {evento.formatoAnterior && (
-          <InsigniaEstado tono="neutro">Formato anterior</InsigniaEstado>
+          <InsigniaEstado tono="neutro">{t('Formato anterior')}</InsigniaEstado>
         )}
       </header>
 
       {/* Campos del evento */}
       <section className="rounded-2xl border border-border bg-card p-5">
         <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <Campo etiqueta="Fecha local">
-            <time dateTime={evento.fechaHoraUtc ?? undefined}>{textoFechaLocal(evento.fechaHoraLocal)}</time>
+          <Campo etiqueta={t('Fecha local')}>
+            <time dateTime={evento.fechaHoraUtc ?? undefined}>{evento.fechaHoraLocal ? t('{fecha} (hora de Ecuador)', { fecha: textoFechaLocal(evento.fechaHoraLocal).replace(' (hora de Ecuador)', '') }) : '—'}</time>
           </Campo>
-          <Campo etiqueta="Fecha UTC">
+          <Campo etiqueta={t('Fecha UTC')}>
             <time dateTime={evento.fechaHoraUtc ?? undefined}>{evento.fechaHoraUtc ?? '—'}</time>
           </Campo>
-          <Campo etiqueta="Usuario">
+          <Campo etiqueta={t('Usuario')}>
             {evento.usuario != null ? `ID ${evento.usuario}${evento.nombreUsuario ? ' · ' + evento.nombreUsuario : ''}` : '—'}
           </Campo>
-          <Campo etiqueta="Agencia">{evento.agencia}</Campo>
-          <Campo etiqueta="Canal">{evento.canal}</Campo>
-          <Campo etiqueta="Origen">{evento.origen}</Campo>
-          <Campo etiqueta="Tipo de objetivo">{evento.tipoObjetivo}</Campo>
-          <Campo etiqueta="ID de objetivo">{evento.idObjetivo}</Campo>
-          <Campo etiqueta="ID de traza">{evento.correlacion}</Campo>
-          <Campo etiqueta="Módulo">{evento.modulo}</Campo>
-          <Campo etiqueta="Descripción">{textoDescripcion(evento.descripcion)}</Campo>
+          <Campo etiqueta={t('Agencia')}>{evento.agencia}</Campo>
+          <Campo etiqueta={t('Canal')}>{evento.canal}</Campo>
+          <Campo etiqueta={t('Origen')}>{evento.origen}</Campo>
+          <Campo etiqueta={t('Tipo de objetivo')}>{evento.tipoObjetivo}</Campo>
+          <Campo etiqueta={t('ID de objetivo')}>{evento.idObjetivo}</Campo>
+          <Campo etiqueta={t('ID de traza')}>{evento.correlacion}</Campo>
+          <Campo etiqueta={t('Módulo')}>{evento.modulo}</Campo>
+          <Campo etiqueta={t('Descripción')}>{idioma === 'en' ? evento.descripcion : textoDescripcion(evento.descripcion)}</Campo>
         </dl>
       </section>
 
       {/* Cambios */}
       {evento.cambios != null && (
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-          <h3 className="text-lg font-semibold text-heading">Cambios</h3>
-          <p className="text-sm text-muted-foreground">Antes y después tal como se registraron. Los datos personales de clientes llegan enmascarados del servidor.</p>
+          <h3 className="text-lg font-semibold text-heading">{t('Cambios')}</h3>
+          <p className="text-sm text-muted-foreground">{t('Antes y después tal como se registraron. Los datos personales de clientes llegan enmascarados del servidor.')}</p>
           {esCambiosAntesDespues(evento.cambios) ? (
             <ComparadorCambios
               antes={evento.cambios.antes as Record<string, unknown>}
@@ -81,37 +84,37 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
       {/* Aprobación */}
       {evento.aprobacion && (
         <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-          <h3 className="text-lg font-semibold text-heading">Aprobación</h3>
+          <h3 className="text-lg font-semibold text-heading">{t('Aprobación')}</h3>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Campo etiqueta="Operación">{nombreOperacion(evento.aprobacion.operacion)}</Campo>
-            <Campo etiqueta="Estado">{evento.aprobacion.estado}</Campo>
-            <Campo etiqueta="Solicitante">
+            <Campo etiqueta={t('Operación')}>{nombreOperacion(evento.aprobacion.operacion, idioma)}</Campo>
+            <Campo etiqueta={t('Estado')}>{evento.aprobacion.estado === 'Pendiente' || evento.aprobacion.estado === 'Aprobada' || evento.aprobacion.estado === 'Rechazada' || evento.aprobacion.estado === 'Vencida' || evento.aprobacion.estado === 'Cancelada' ? t(evento.aprobacion.estado) : evento.aprobacion.estado}</Campo>
+            <Campo etiqueta={t('Solicitante')}>
               {evento.aprobacion.solicitante
                 ? `${evento.aprobacion.solicitante.nombre ?? ''} (ID ${evento.aprobacion.solicitante.idInterno ?? '—'})`
                 : '—'}
             </Campo>
-            <Campo etiqueta="Fecha de solicitud">{evento.aprobacion.fechaSolicitud}</Campo>
-            <Campo etiqueta="Aprobador">
+            <Campo etiqueta={t('Fecha de solicitud')}>{evento.aprobacion.fechaSolicitud}</Campo>
+            <Campo etiqueta={t('Aprobador')}>
               {evento.aprobacion.aprobador
                 ? `${evento.aprobacion.aprobador.nombre ?? ''} (ID ${evento.aprobacion.aprobador.idInterno ?? '—'})`
                 : '—'}
             </Campo>
-            <Campo etiqueta="Fecha de resolución">{evento.aprobacion.fechaResolucion ?? '—'}</Campo>
+            <Campo etiqueta={t('Fecha de resolución')}>{evento.aprobacion.fechaResolucion ?? '—'}</Campo>
           </dl>
           <Link
             to={`/aprobaciones/${evento.aprobacion.idSolicitud}`}
             className="w-fit text-sm font-medium text-link underline underline-offset-4 hover:text-heading"
           >
-            Ver solicitud #{evento.aprobacion.idSolicitud}
+            {t('Ver solicitud #{id}', { id: evento.aprobacion.idSolicitud })}
           </Link>
         </section>
       )}
 
       <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-5">
-        <h3 className="text-lg font-semibold text-heading">Eventos de la misma petición</h3>
+        <h3 className="text-lg font-semibold text-heading">{t('Eventos de la misma petición')}</h3>
         {evento.relacionados.length
-          ? <TablaEventos eventos={evento.relacionados} titulo="Eventos con el mismo ID de traza" />
-          : <p className="text-sm text-muted-foreground">No hay otros eventos con este ID de traza.</p>}
+          ? <TablaEventos eventos={evento.relacionados} titulo={t('Eventos con el mismo ID de traza')} />
+          : <p className="text-sm text-muted-foreground">{t('No hay otros eventos con este ID de traza.')}</p>}
       </section>
     </div>
   )

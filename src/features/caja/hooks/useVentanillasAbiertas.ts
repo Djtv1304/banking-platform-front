@@ -1,3 +1,5 @@
+import { translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
 import { useDenominaciones } from '@/features/catalogos'
 import { useContextoAgencias } from '@/features/caja/hooks/useAgenciasCaja'
 import { useBovedasAgencia, useCajasFisicas, useJornadasAbiertas } from '@/features/caja/hooks/useCaja'
@@ -23,11 +25,11 @@ export function useVentanillasAbiertas() {
     consulta,
     jornadas,
     valores: new Map(catalogo.data.map((item) => [item.idDenominacion, item.valor])),
-    nombreBoveda: (idBoveda: number) => bovedas.data?.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? `Bóveda ${idBoveda}`,
-    ventanilla: (idJornada: number) => {
+    nombreBoveda: (idBoveda: number, language: Language = 'es') => bovedas.data?.find((item) => item.idBoveda === idBoveda)?.codigoBoveda ?? translate(language, "Bóveda {id}", { id: idBoveda }),
+    ventanilla: (idJornada: number, language: Language = 'es') => {
       const jornada = jornadas.find((item) => item.idJornadaCaja === idJornada)
-      if (!jornada) return `Jornada ${idJornada}`
-      return nombreVentanilla(cajas.data?.find((item) => item.idCajaFisica === jornada.idCajaFisica) ?? { idCajaFisica: jornada.idCajaFisica, codigoCaja: null })
+      if (!jornada) return translate(language, "Jornada {id}", { id: idJornada })
+      return nombreVentanilla(cajas.data?.find((item) => item.idCajaFisica === jornada.idCajaFisica) ?? { idCajaFisica: jornada.idCajaFisica, codigoCaja: null }, language)
     },
   }
 }

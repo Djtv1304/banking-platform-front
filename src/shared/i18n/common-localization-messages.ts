@@ -10,4 +10,9 @@ export const commonLocalizationMessages = {
   "{etiqueta} (opcional)": "{etiqueta} (optional)",
   "Mínimo {cantidad} caracteres.": "At least {cantidad} characters.",
   "Queda registrado en el historial.": "This is recorded in the history.",
+  'Ingresa un monto válido, por ejemplo 25.000,00.': 'Enter a valid amount, for example 25.000,00.',
+  'Selecciona una opción': 'Select an option',
+  'No se pudo cargar': 'Could not load',
+  'Sin opciones': 'No options',
+  'No pudimos cargar las opciones de «{etiqueta}».': 'We could not load the options for “{etiqueta}”.',
 } as const

@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import { Button } from '@/shared/ui'
@@ -37,6 +38,7 @@ export function FiltrosMayor({
   onConsultar,
   ...agencia
 }: FiltrosMayorProps) {
+  const t = useTranslate()
   const indice = useMemo(() => indiceDeCuentas(plan), [plan])
   const inicial = cuentaInicial ? indice.get(cuentaInicial) : undefined
   const [cuenta, setCuenta] = useState(inicial ? opcionCuenta(inicial) : cuentaInicial ?? '')
@@ -59,12 +61,12 @@ export function FiltrosMayor({
   }
 
   return (
-    <form onSubmit={enviar} noValidate aria-label="Consulta del libro mayor" className="flex flex-col gap-5">
+    <form onSubmit={enviar} noValidate aria-label={t("Consulta del libro mayor")} className="flex flex-col gap-5">
       <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         <div className="sm:col-span-2 lg:col-span-4">
           <CuentaLibro
             id="cuenta-mayor"
-            label="Cuenta"
+            label={t("Cuenta")}
             plan={plan}
             valor={cuenta}
             onCambiar={setCuenta}
@@ -82,7 +84,7 @@ export function FiltrosMayor({
 
       <div className="flex justify-end">
         <Button type="submit" disabled={consultando} className="h-[52px] rounded-xl px-6 text-base">
-          {consultando ? 'Consultando…' : 'Consultar'}
+          {consultando ? t('Consultando…') : t('Consultar')}
         </Button>
       </div>
     </form>

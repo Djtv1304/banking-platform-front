@@ -1,3 +1,4 @@
+import type { Language } from '@/shared/i18n/language-store'
 import type { TonoInsignia } from '@/shared/ui'
 import type { ReporteCatalogo } from '@/features/reportes/api/reportes.contract'
 import { formatearFechaIso } from '@/features/reportes/lib/fechas'
@@ -11,7 +12,7 @@ export const tonoResultado = (resultado: string): TonoInsignia => TONOS[resultad
 export const etiquetaFormato = (formato: string) => (formato === 'Vista' ? 'Vista previa' : formato)
 
 /** Los filtros llegan como texto JSON, ya enmascarados y cortados a 1000 caracteres: si no se pueden leer, van tal cual. */
-export function describirFiltros(filtros: string, reporte?: Pick<ReporteCatalogo, 'filtros'>): string {
+export function describirFiltros(filtros: string, reporte?: Pick<ReporteCatalogo, 'filtros'>, idioma: Language = 'es'): string {
   let valores: unknown
   try {
     valores = JSON.parse(filtros)
@@ -23,7 +24,7 @@ export function describirFiltros(filtros: string, reporte?: Pick<ReporteCatalogo
     if (valor === null || valor === '') return []
     const etiqueta = reporte?.filtros.find((f) => f.nombre === nombre)?.etiqueta ?? nombre
     const texto = typeof valor === 'object' ? JSON.stringify(valor) : String(valor)
-    return [`${etiqueta}: ${formatearFechaIso(texto) ?? texto}`]
+    return [`${etiqueta}: ${formatearFechaIso(texto, idioma) ?? texto}`]
   })
   return partes.join(' · ') || '—'
 }

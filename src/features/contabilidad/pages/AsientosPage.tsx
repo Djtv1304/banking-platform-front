@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
@@ -31,6 +32,8 @@ import {
 
 /** E4-02 · Consulta de asientos contables (CON-04): CONTADOR, AUDITOR y ADMIN */
 export function AsientosPage() {
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   // Los filtros quedan en memoria, no en la URL
   const [filtros, setFiltros] = useState<Filtros>(() => filtrosAsientosIniciales())
   const [orden, setOrden] = useState<OrdenAsientos>(ORDEN_ASIENTOS_INICIAL)
@@ -74,30 +77,29 @@ export function AsientosPage() {
     if (asientos.isError) {
       return (
         <Aviso tono="error">
-          {mensajeErrorAsientos(toApiError(asientos.error))}
+          {mensajeErrorAsientos(toApiError(asientos.error), traducir)}
           <Button variant="outline" size="sm" onClick={() => asientos.refetch()} className="w-fit">
-            Reintentar
-          </Button>
+            {t("Reintentar")}</Button>
         </Aviso>
       )
     }
-    if (asientos.isPending) return <Cargando texto="Consultando los asientos…" />
+    if (asientos.isPending) return <Cargando texto={t("Consultando los asientos…")} />
 
     const { items, total, pageSize, totalDebitoPeriodo, totalCreditoPeriodo } = asientos.data
-    if (items.length === 0) return <Aviso>No hay asientos con esos filtros. Prueba con otras fechas o quita algún filtro.</Aviso>
+    if (items.length === 0) return <Aviso>{t("No hay asientos con esos filtros. Prueba con otras fechas o quita algún filtro.")}</Aviso>
 
     return (
       <div className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
           <dl className="grid gap-3 sm:grid-cols-2">
-            <CifraLibro titulo="Total débito" valor={totalDebitoPeriodo} />
-            <CifraLibro titulo="Total crédito" valor={totalCreditoPeriodo} />
+            <CifraLibro titulo={t("Total débito")} valor={totalDebitoPeriodo} />
+            <CifraLibro titulo={t("Total crédito")} valor={totalCreditoPeriodo} />
           </dl>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <p className="text-sm text-muted-foreground">Sin los asientos anulados; incluye borradores y pendientes de aprobación.</p>
+            <p className="text-sm text-muted-foreground">{t("Sin los asientos anulados; incluye borradores y pendientes de aprobación.")}</p>
             <ExportarLibro
               exportar={formato => exportarDiario(consultaAsientos, formato)}
-              nota="El archivo lleva sólo los asientos contabilizados y reversados."
+              nota={t('El archivo lleva sólo los asientos contabilizados y reversados.')}
             />
           </div>
         </div>
@@ -117,22 +119,21 @@ export function AsientosPage() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Asientos contables</h1>
-          <p className="mt-2 text-base text-muted-foreground">
-            Libro diario de la cooperativa, del más reciente al más antiguo.
-            {puedeRegistrar ? ' Los asientos manuales pasan por aprobación antes de contabilizarse.' : ' Tienes acceso de solo consulta.'}
+          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t("Asientos contables")}</h1>
+          <p className="mt-2 text-base text-muted-foreground">{t("Libro diario de la cooperativa, del más reciente al más antiguo.")}
+            {' '}{puedeRegistrar ? t('Los asientos manuales pasan por aprobación antes de contabilizarse.') : t('Tienes acceso de solo consulta.')}
           </p>
         </div>
         {puedeRegistrar && (
-          <Button asChild className="shrink-0"><Link to="/contabilidad/asientos/nuevo">Nuevo asiento</Link></Button>
+          <Button asChild className="shrink-0"><Link to="/contabilidad/asientos/nuevo">{t("Nuevo asiento")}</Link></Button>
         )}
       </header>
 
-      <section aria-label="Filtros" className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
+      <section aria-label={t("Filtros")} className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
         <FiltrosAsientos consultando={asientos.isFetching} onConsultar={consultar} bloquearAgencia={bloquearAgencia} agenciaFija={agenciaFija} permitirTodas={!!contexto.data?.alcanceGlobal} agenciaInicial={contexto.data?.idAgencia ?? undefined} />
       </section>
 
-      <section aria-label="Resultados" className="rounded-3xl border border-border bg-card p-4 sm:p-6">
+      <section aria-label={t("Resultados")} className="rounded-3xl border border-border bg-card p-4 sm:p-6">
         {resultado}
       </section>
 

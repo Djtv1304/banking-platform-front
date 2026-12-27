@@ -1,3 +1,17 @@
+import { cierreMessages } from '@/shared/i18n/cierre-messages'
+import { reportesMessages } from '@/shared/i18n/reportes-messages'
+import { tareasMessages } from '@/shared/i18n/tareas-messages'
+import { auditoriaMessages } from '@/shared/i18n/auditoria-messages'
+import { atmMessages } from '@/shared/i18n/atm-messages'
+import { transaccionesMessages } from '@/shared/i18n/transacciones-messages'
+import { contabilidadMessages } from '@/shared/i18n/contabilidad-messages'
+import { creditoMessages } from '@/shared/i18n/credito-messages'
+import { tarjetasMessages } from '@/shared/i18n/tarjetas-messages'
+import { cuentasMessages } from '@/shared/i18n/cuentas-messages'
+import { bovedaMessages } from '@/shared/i18n/boveda-messages'
+import { cajaAdminMessages } from '@/shared/i18n/caja-admin-messages'
+import { cajaVentanillaMessages } from '@/shared/i18n/caja-ventanilla-messages'
+import { productLocalizationMessages } from '@/shared/i18n/product-localization-messages'
 import { validatedDependencyMessages } from '@/shared/i18n/validated-dependency-messages'
 import { clientesEstadoLocalizationMessages } from '@/shared/i18n/clientes-estado-localization-messages'
 import { clientesRelacionesLocalizationMessages } from '@/shared/i18n/clientes-relaciones-localization-messages'
@@ -28,6 +42,20 @@ import { securityMessages } from '@/shared/i18n/security-messages'
 import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
+  cierreMessages,
+  reportesMessages,
+  tareasMessages,
+  auditoriaMessages,
+  atmMessages,
+  transaccionesMessages,
+  contabilidadMessages,
+  creditoMessages,
+  tarjetasMessages,
+  cuentasMessages,
+  bovedaMessages,
+  cajaAdminMessages,
+  cajaVentanillaMessages,
+  productLocalizationMessages,
   validatedDependencyMessages,
   clientesEstadoLocalizationMessages,
   clientesRelacionesLocalizationMessages,
@@ -48,6 +76,20 @@ export const messageCatalogs = [
 ] as const
 
 export const english = {
+  ...cierreMessages,
+  ...reportesMessages,
+  ...tareasMessages,
+  ...auditoriaMessages,
+  ...atmMessages,
+  ...transaccionesMessages,
+  ...contabilidadMessages,
+  ...creditoMessages,
+  ...tarjetasMessages,
+  ...cuentasMessages,
+  ...bovedaMessages,
+  ...cajaAdminMessages,
+  ...cajaVentanillaMessages,
+  ...productLocalizationMessages,
   ...validatedDependencyMessages,
   ...clientesEstadoLocalizationMessages,
   ...clientesRelacionesLocalizationMessages,

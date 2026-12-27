@@ -1,3 +1,15 @@
+import { isMessage, translate } from '@/shared/i18n/catalog'
+import type { Language } from '@/shared/i18n/language-store'
+
+/** Los errores del backend conservan su texto; solo se traducen validaciones propias. */
+export function errorCampoBoveda(error: { message?: string; type?: string } | undefined, language: Language): string | undefined {
+  const mensaje = error?.message
+  if (!mensaje || error?.type === 'server') return mensaje
+  const longitud = /^Usa hasta (\d+) caracteres\.$/.exec(mensaje)
+  if (longitud) return translate(language, 'Usa hasta {cantidad} caracteres.', { cantidad: Number(longitud[1]) })
+  return isMessage(mensaje) ? translate(language, mensaje) : mensaje
+}
+
 import { cn } from '@/shared/lib'
 
 /* Mismo estilo de campo que los filtros de cuentas y usuarios; los selects son nativos */

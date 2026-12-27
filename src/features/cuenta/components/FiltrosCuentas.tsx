@@ -1,3 +1,4 @@
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { FormEvent, ReactNode } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -46,6 +47,8 @@ interface FiltrosCuentasProps {
 
 /** Filtros combinables de CTA-02; el cliente se busca por su identificación exacta (CLI-03) */
 export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
   const {
     register,
     handleSubmit,
@@ -62,7 +65,7 @@ export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
     if (resultado.success) onBuscar(resultado.data)
   })
   const agencias = useAgencias()
-  const errorIdentificacion = errors.identificacion?.message
+  const errorIdentificacion = errors.identificacion?.message && localize(errors.identificacion.message)
 
   const limpiar = () => {
     busqueda.cancelar()
@@ -81,27 +84,27 @@ export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
       {...busqueda.eventos}
       noValidate
       role="search"
-      aria-label="Filtros de búsqueda"
+      aria-label={t("Filtros de búsqueda")}
       className="flex flex-col gap-5"
     >
       <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-        <Campo id="numeroCuenta" label="Número de cuenta">
+        <Campo id="numeroCuenta" label={t("Número de cuenta")}>
           <Input
             id="numeroCuenta"
             autoComplete="off"
-            placeholder="Número exacto"
+            placeholder={t("Número exacto")}
             className={campoClassName}
             {...register('numeroCuenta')}
           />
         </Campo>
 
-        <Campo id="identificacion" label="Cliente" error={errorIdentificacion}>
+        <Campo id="identificacion" label={t("Cliente")} error={errorIdentificacion}>
           <Input
             id="identificacion"
             inputMode="numeric"
             autoComplete="off"
             maxLength={13}
-            placeholder="Cédula o RUC"
+            placeholder={t("Cédula o RUC")}
             className={campoClassName}
             aria-invalid={!!errorIdentificacion}
             aria-describedby={errorIdentificacion ? 'identificacion-error' : undefined}
@@ -109,20 +112,20 @@ export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
           />
         </Campo>
 
-        <Campo id="estado" label="Estado">
+        <Campo id="estado" label={t("Estado")}>
           <select id="estado" className={selectClassName} {...register('estado')}>
-            <option value="">Todos</option>
+            <option value="">{t("Todos")}</option>
             {OPCIONES_ESTADO.map((opcion) => (
               <option key={opcion.value} value={opcion.value}>
-                {opcion.label}
+                {localize(opcion.label)}
               </option>
             ))}
           </select>
         </Campo>
 
-        <Campo id="idAgencia" label="Agencia" error={agencias.isError ? 'No pudimos cargar las agencias.' : undefined}>
+        <Campo id="idAgencia" label={t("Agencia")} error={agencias.isError ? t("No pudimos cargar las agencias.") : undefined}>
           <select id="idAgencia" className={selectClassName} {...register('idAgencia')}>
-            <option value="">{agencias.isLoading ? 'Cargando agencias…' : 'Todas'}</option>
+            <option value="">{agencias.isLoading ? t("Cargando agencias…") : t("Todas")}</option>
             {agencias.data.map((agencia) => (
               <option key={agencia.idAgencia} value={agencia.idAgencia}>
                 {etiquetaAgencia(agencia)}
@@ -134,15 +137,15 @@ export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
 
       <div className="flex justify-end">
         <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
-          Limpiar
+          {t("Limpiar")}
         </Button>
       </div>
       <p role="status" className="text-sm text-muted-foreground">
         {Object.keys(errors).length > 0
-          ? 'Corrige los filtros indicados para actualizar los resultados.'
+          ? t("Corrige los filtros indicados para actualizar los resultados.")
           : buscando
-            ? 'Actualizando resultados…'
-            : 'La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.'}
+            ? t("Actualizando resultados…")
+            : t("La lista se actualiza al dejar de escribir o cambiar un filtro. Enter busca inmediatamente.")}
       </p>
     </form>
   )

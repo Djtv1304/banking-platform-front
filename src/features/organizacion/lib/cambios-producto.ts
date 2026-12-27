@@ -1,3 +1,4 @@
+import { interpolate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 import type { VigenciasProducto } from '@/features/organizacion/api/programacion.contract'
 import type { DetalleSolicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { valoresIguales } from '@/shared/ui/comparador-cambios'
@@ -15,16 +16,16 @@ export interface ComparacionProducto { antes: FichaValores[]; despues: FichaValo
 function ficha(f: Record<string, unknown>, clase: string, canal: (id: number) => string): FichaValores {
   const tipo = tipoCanonico(f)
   const claves = clase === 'condiciones' ? CAMPOS_CONDICION : clase === 'cupos' ? CAMPOS_CUPO : ['descripcion', ...(tipo === 'SIN_RETIROS_DIAS' ? ['dias'] : []), ...(['SALDO_MINIMO', 'SALDO_MAXIMO'].includes(tipo) ? ['monto'] : []), ...(tipo === 'MAXIMO_CUENTAS_CLIENTE' ? ['cantidad'] : [])]
-  return { titulo: clase === 'cupos' ? canal(Number(leer(f, 'idCanal'))) : clase === 'restricciones' ? TIPOS_RESTRICCION[tipo] ?? 'Restriccion' : 'Condiciones del modelo', valores: Object.fromEntries([...claves, 'vigenciaDesde', 'vigenciaHasta'].map(c => [c, leer(f, c)])) }
+  return { titulo: clase === 'cupos' ? canal(Number(leer(f, 'idCanal'))) : clase === 'restricciones' ? TIPOS_RESTRICCION[tipo] ?? 'Restricción' : 'Condiciones del modelo', valores: Object.fromEntries([...claves, 'vigenciaDesde', 'vigenciaHasta'].map(c => [c, leer(f, c)])) }
 }
 
 /** Usa unicamente los snapshots congelados: la ficha actual no representa el pasado. */
-export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number; nombreCanal: string }[] = []): ComparacionProducto {
+export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number; nombreCanal: string }[] = [], t: (key: Message, values?: MessageValues) => string = interpolate): ComparacionProducto {
   const p = objeto(s.despues.propuesta), datos = objeto(p.datos), clase = String(p.clase ?? s.despues.clase)
   const registros = Array.isArray(s.antes.registros) ? s.antes.registros.map(objeto) : []
-  const canal = (id: number) => canales.find(c => c.idCanal === id)?.nombreCanal ?? `Canal ${id}`
+  const canal = (id: number) => canales.find(c => c.idCanal === id)?.nombreCanal ?? t('Canal {id}', { id })
   const desde = typeof datos.vigenciaDesde === 'string' ? datos.vigenciaDesde : null
-  const nombres: Record<string, string> = { condiciones: 'las condiciones', cupos: 'los límites por canal', restricciones: 'las restricciones' }
+  const nombres: Record<string, Message> = { condiciones: 'las condiciones', cupos: 'los límites por canal', restricciones: 'las restricciones' }
   let antes: FichaValores[], despues: FichaValores[]
   if (p.accion === 'cancelar') {
     const llave = clase === 'condiciones' ? 'IdCondicion' : clase === 'cupos' ? 'IdProductoCanalCupo' : 'IdRestriccion'
@@ -32,7 +33,7 @@ export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number
     antes = registros.filter(r => ids.includes(r[llave])).map(r => ficha(r, clase, canal))
     const restaurar = Array.isArray(p._restaurar) ? p._restaurar.map(objeto) : []
     despues = restaurar.flatMap(v => { const r = registros.find(r => r[llave] === v.id); return r ? [ficha({ ...r, VigenciaHasta: v.hasta }, clase, canal)] : [] })
-    return { antes, despues, cambios: [], titulo: `Se canceló una programación futura de ${nombres[clase] ?? 'la configuración'}` }
+    return { antes, despues, cambios: [], titulo: t('Se canceló una programación futura de {clase}', { clase: t(nombres[clase] ?? 'la configuración') }) }
   }
   if (p.accion === 'fin') {
     const r = registros.find(r => r.IdRestriccion === p.id)
@@ -52,7 +53,7 @@ export function compararProducto(s: DetalleSolicitud, canales: { idCanal: number
     }
   }
   const valores = cambios.filter(c => !['vigenciaDesde', 'vigenciaHasta'].includes(c.campo))
-  return { antes, despues, cambios: valores.length ? valores : cambios, titulo: p.accion === 'fin' ? 'Se programo el fin de una restricción' : `Se actualizaron ${nombres[clase] ?? 'los valores'}` }
+  return { antes, despues, cambios: valores.length ? valores : cambios, titulo: p.accion === 'fin' ? t('Se programo el fin de una restricción') : t('Se actualizaron {clase}', { clase: t(nombres[clase] ?? 'los valores') }) }
 }
 
 

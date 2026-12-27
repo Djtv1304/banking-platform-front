@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { HandCoins, RefreshCw } from 'lucide-react'
 
@@ -15,6 +16,9 @@ import { etiquetaTipoDotacion, formatearFechaHora, formatearMonto } from '@/feat
  * rechazó. Al confirmarse, el efectivo aparece en «Efectivo recibido de la bóveda».
  */
 export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada: Jornada; dotacionesRecibidas: number | null }) {
+  const language = useLanguage()
+  const t = useTranslate()
+  const traducir = useTranslateKnown()
   const solicitudes = useSolicitudesDotacion(jornada.idJornadaCaja)
   const lista = solicitudes.data ?? []
   // Los nombres de los supervisores salen de la misma lista que se usa al pedir
@@ -22,7 +26,7 @@ export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada:
   const [abierto, setAbierto] = useState(false)
   const [enviada, setEnviada] = useState<SolicitudDotacion | null>(null)
 
-  const nombre = (idUsuario: number) => autorizadores.data?.find((item) => item.idUsuario === idUsuario)?.nombreCompleto ?? 'Supervisor asignado'
+  const nombre = (idUsuario: number) => autorizadores.data?.find((item) => item.idUsuario === idUsuario)?.nombreCompleto ?? t('Supervisor asignado')
   const actualizando = solicitudes.isFetching
   // Hasta saber cuántas dotaciones hay no se puede decidir si la siguiente es inicial
   const puedePedir = dotacionesRecibidas !== null && solicitudes.isSuccess
@@ -32,43 +36,43 @@ export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada:
     <section aria-labelledby="jornada-solicitudes" className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="jornada-solicitudes" className="text-lg font-semibold text-heading">
-          Solicitudes de dotación
+          {t("Solicitudes de dotación")}
         </h2>
         <Button size="sm" disabled={!puedePedir} onClick={() => setAbierto(true)}>
           <HandCoins />
-          Solicitar dotación
+          {t("Solicitar dotación")}
         </Button>
       </div>
 
       {enviada && lista.some((item) => item.idSolicitud === enviada.idSolicitud && item.estado === 'PENDIENTE') && (
         <Aviso>
-          Solicitud enviada por {formatearMonto(enviada.monto)}. {nombre(enviada.autorizadoPor)} debe confirmarla cuando te entregue el efectivo.
+          {t("Solicitud enviada por")} {formatearMonto(enviada.monto, language)}. {nombre(enviada.autorizadoPor)} {t("debe confirmarla cuando te entregue el efectivo.")}
         </Aviso>
       )}
 
       {solicitudes.isPending ? (
-        <Cargando texto="Cargando las solicitudes…" />
+        <Cargando texto={t("Cargando las solicitudes…")} />
       ) : solicitudes.isError ? (
         <Aviso tono="error">
-          {mensajeErrorCaja(solicitudes.error, 'consultar las solicitudes de dotación')}
+          {mensajeErrorCaja(solicitudes.error, 'consultar las solicitudes de dotación', false, language)}
           <Button variant="outline" size="sm" disabled={actualizando} onClick={() => void solicitudes.refetch()} className="w-fit">
             <RefreshCw className={cn(actualizando && 'animate-spin')} />
-            Reintentar
+            {t("Reintentar")}
           </Button>
         </Aviso>
       ) : lista.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Aún no pides efectivo a la bóveda en esta jornada.</p>
+        <p className="text-sm text-muted-foreground">{t("Aún no pides efectivo a la bóveda en esta jornada.")}</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="sr-only">Solicitudes de dotación de la jornada</caption>
+            <caption className="sr-only">{t("Solicitudes de dotación de la jornada")}</caption>
             <thead className="text-muted-foreground">
               <tr>
-                <th scope="col" className="py-2 pr-4 font-medium">Fecha y hora</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Tipo</th>
-                <th scope="col" className="py-2 pr-4 text-right font-medium">Monto</th>
-                <th scope="col" className="py-2 pr-4 font-medium">Supervisor</th>
-                <th scope="col" className="py-2 font-medium">Estado</th>
+                <th scope="col" className="py-2 pr-4 font-medium">{t("Fecha y hora")}</th>
+                <th scope="col" className="py-2 pr-4 font-medium">{t("Tipo")}</th>
+                <th scope="col" className="py-2 pr-4 text-right font-medium">{t("Monto")}</th>
+                <th scope="col" className="py-2 pr-4 font-medium">{t("Supervisor")}</th>
+                <th scope="col" className="py-2 font-medium">{t("Estado")}</th>
               </tr>
             </thead>
             <tbody>
@@ -76,13 +80,13 @@ export function SolicitudesDotacion({ jornada, dotacionesRecibidas }: { jornada:
                 const estado = estadoSolicitud(solicitud.estado)
                 return (
                   <tr key={solicitud.idSolicitud} className="border-t border-border align-top">
-                    <td className="py-2 pr-4 whitespace-nowrap">{formatearFechaHora(solicitud.fechaSolicitud)}</td>
-                    <td className="py-2 pr-4">{etiquetaTipoDotacion(solicitud.tipoDotacion)}</td>
-                    <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">{formatearMonto(solicitud.monto)}</td>
+                    <td className="py-2 pr-4 whitespace-nowrap">{formatearFechaHora(solicitud.fechaSolicitud, language)}</td>
+                    <td className="py-2 pr-4">{etiquetaTipoDotacion(solicitud.tipoDotacion, language)}</td>
+                    <td className="py-2 pr-4 text-right whitespace-nowrap tabular-nums">{formatearMonto(solicitud.monto, language)}</td>
                     <td className="py-2 pr-4">{nombre(solicitud.autorizadoPor)}</td>
                     <td className="py-2">
-                      <InsigniaEstado tono={estado.tono}>{estado.texto}</InsigniaEstado>
-                      {solicitud.motivo && <p className="mt-1 text-muted-foreground">Motivo: {solicitud.motivo}</p>}
+                      <InsigniaEstado tono={estado.tono}>{['PENDIENTE', 'CONFIRMADA', 'RECHAZADA', 'CADUCADA'].includes(solicitud.estado) ? traducir(estado.texto) : estado.texto}</InsigniaEstado>
+                      {solicitud.motivo && <p className="mt-1 text-muted-foreground">{t("Motivo:")} {solicitud.motivo}</p>}
                     </td>
                   </tr>
                 )

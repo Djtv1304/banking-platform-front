@@ -1,6 +1,8 @@
+import { useLanguage } from '@/shared/i18n/use-translate'
+import { etiquetaCodigoContable } from '@/features/contabilidad/lib/etiquetas'
 import { cn } from '@/shared/lib'
 import { Badge } from '@/shared/ui'
-import { etiquetaEstadoAsiento, tonoEstadoAsiento, type TonoEstadoAsiento } from '@/features/contabilidad/lib/asientos'
+import { tonoEstadoAsiento, type TonoEstadoAsiento } from '@/features/contabilidad/lib/asientos'
 
 const ESTILOS: Record<TonoEstadoAsiento, string> = {
   exito: 'bg-primary/15 text-foreground',
@@ -11,5 +13,6 @@ const ESTILOS: Record<TonoEstadoAsiento, string> = {
 
 /** El estado es texto libre en el backend: uno que no conocemos se muestra tal cual, en neutro */
 export function EstadoAsientoBadge({ estado }: { estado: string }) {
-  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstadoAsiento(estado)])}>{etiquetaEstadoAsiento(estado)}</Badge>
+  const language = useLanguage()
+  return <Badge className={cn('h-6 px-2.5', ESTILOS[tonoEstadoAsiento(estado)])}>{etiquetaCodigoContable(estado, language)}</Badge>
 }

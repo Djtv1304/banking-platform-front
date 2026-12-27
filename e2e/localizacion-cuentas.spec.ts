@@ -1,0 +1,109 @@
+import { expect, test, type Page } from '@playwright/test'
+import { switchLanguage } from './helpers/idioma-simulado'
+
+const agency = { idAgencia: '001', codigo: 'QA', nombre: 'Agencia propia ñ', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+const account = { idCuenta: 501, idCliente: 8, idProducto: 1, idAgencia: '001', numeroCuenta: '1000000501', tipoCuenta: 'Ahorro', estado: 'ACTIVA', nombreTitular: 'Persona propia ñ' }
+const channel = { idCanal: 1, codigoCanal: 'QA', nombreCanal: 'Canal propio ñ', requiereTarjeta: false, requierePin: false, requiereTerminal: false, requiereJornadaCaja: false, modo: 'Presencial' }
+const limit = { idCanal: 1, origen: 'Personalizado', cupoDiario: 100, cupoMensual: 1000, montoMaxTransaccion: 50, maxTransaccionesDia: 5, fechaVigencia: null, consumidoHoy: 10, consumidoMes: 20 }
+const movement = { idMovimiento: 1, idTransaccion: 1, numeroComprobante: 'QA-001', tipoTransaccion: 'Deposito', tipoMovimiento: 'C', rolCuenta: 'Destino', monto: 10, saldoAnterior: 0, saldoPosterior: 10, fechaContable: '2026-11-30', fechaHoraSistema: '2026-11-30T12:00:00Z', idCanal: 1 }
+const product = { idProducto: 1, codigoProducto: 'AHO-QA', nombreProducto: 'Producto propio ñ', descripcion: 'Descripción propia ñ', tipoProducto: 'Cuenta', tipoCuenta: 'Ahorro', idGrupoProducto: 1, codigoGrupo: 'CTA', nombreGrupo: 'Cuentas', permiteOperacionesPresenciales: true, estado: 'A', estadoCatalogo: 'Activo', subproductos: [] }
+
+async function prepare(page: Page, roles = ['ADMIN']) {
+  const writes: string[] = []
+  const fixtures: Record<string, unknown> = {
+    '/auth/me': { idUsuario: 'qa-cuentas', nombre: 'Operador QA', email: 'qa@example.invalid', roles, permisos: ['cta-retencion', 'ret-ejecutar'], idOrganizacion: null, idAgencia: '001' },
+    '/auth/agencias': { idAgencia: '001', agenciasAsignadas: [agency], agenciasPermitidas: [agency], requiereSeleccionAgencia: false, alcanceGlobal: true },
+    '/aprobaciones/accesos': { puedeVer: true, puedeSolicitar: false, pendientesParaMi: 0, diasResaltar: 30 },
+    '/catalogos/agencias': [agency], '/catalogos/canales': [channel], '/productos': [product],
+    '/cuentas/501': account,
+    '/cuentas/501/saldo': { idCuenta: 501, saldo: 10, saldoRetenido: 0, saldoDisponible: 10, fechaConsulta: '2026-11-30T12:00:00Z' },
+    '/cuentas/501/cupos': [limit],
+    '/cuentas/501/movimientos': { items: [movement], page: 1, pageSize: 20, total: 1 },
+    '/cuentas/501/cupos/1/historial': { items: [{ idCupoModHis: 1, cupoDiarioAnterior: 80, cupoDiarioNuevo: 100, cupoMensualAnterior: 800, cupoMensualNuevo: 1000, montoMaxTxAnterior: 40, montoMaxTxNuevo: 50, modificadoPor: 5, fechaModificacion: '2026-11-30T12:00:00Z' }], total: 1 },
+    '/cuentas/501/autorizados': [],
+    '/cuentas/501/eventos': [],
+    '/cuentas/501/retenciones': [],
+    '/cuentas/catalogos/motivos-bloqueo': [{ codigo: 'QA', nombre: 'Motivo personalizado ñ' }],
+  }
+  await page.addInitScript(() => { if (!localStorage.getItem('enquocoop-language')) localStorage.setItem('enquocoop-language', 'es') })
+  await page.route('**/*', async route => {
+    const req = route.request()
+    const url = new URL(req.url())
+    if (url.origin !== 'http://127.0.0.1:5176') return route.abort('blockedbyclient')
+    if (!url.pathname.startsWith('/api/')) return route.continue()
+    const resource = url.pathname.replace(/^\/api\/v1/, '')
+    if (req.method() === 'POST' && resource === '/auth/refresh') return route.fulfill({ status: 204 })
+    // CTA-02 is read-only despite POST; no mutation is allowed.
+    if (req.method() === 'POST' && resource === '/cuentas/busqueda') return route.fulfill({ json: { items: [account], total: 1 } })
+    if (req.method() !== 'GET') {
+      writes.push(req.method() + ' ' + resource)
+      return route.fulfill({ status: 405, json: { code: 'ESCRITURA_PROHIBIDA_EN_PRUEBA' } })
+    }
+    if (Object.hasOwn(fixtures, resource)) return route.fulfill({ json: fixtures[resource] })
+    return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
+  })
+  return writes
+}
+
+test.use({ actionTimeout: 10_000 })
+test('Cuentas: cinco pantallas ES/EN/ES, filtro y borrador de cupo', async ({ page }) => {
+  test.setTimeout(90_000)
+  const writes = await prepare(page)
+  await page.goto('/cuentas')
+  const heading = page.getByRole('main').getByRole('heading', { level: 1 })
+  await expect(heading).toHaveText('Consultar cuentas')
+  const accountFilter = page.getByLabel('Número de cuenta')
+  await accountFilter.fill('1000000501')
+  await switchLanguage(page, 'en')
+  await expect(heading).toHaveText('Find accounts')
+  await expect(page.getByLabel('Account number')).toHaveValue('1000000501')
+  await expect(page.getByRole('link', { name: account.numeroCuenta })).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(accountFilter).toHaveValue('1000000501')
+  await page.getByRole('link', { name: account.numeroCuenta }).click()
+  await expect(heading).toContainText('Cuenta')
+  await switchLanguage(page, 'en')
+  await expect(heading).toContainText('Account')
+  await expect(page.getByText(account.nombreTitular, { exact: true })).toBeVisible()
+  await switchLanguage(page, 'es')
+  await page.getByRole('link', { name: 'Cupos por canal' }).click()
+  await expect(heading).toHaveText('Cupos por canal')
+  await page.getByRole('button', { name: 'Editar cupo' }).click()
+  const dialog = page.getByRole('dialog')
+  const dailyLimit = dialog.getByLabel('Cupo diario (USD)')
+  await dailyLimit.fill('123,45')
+  await dialog.getByRole('button', { name: 'Guardar cupo' }).click()
+  await expect(dialog.getByText('Confirma el pedido del cliente.')).toBeVisible()
+  await switchLanguage(page, 'en')
+  await expect(dialog.getByRole('heading')).toContainText('Custom limit')
+  await expect(dialog.getByLabel('Daily limit (USD)')).toHaveValue('123,45')
+  await expect(dialog.getByText("Confirm the client's request.")).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(dailyLimit).toHaveValue('123,45')
+  await dialog.getByRole('button', { name: 'Cancelar' }).click()
+  await switchLanguage(page, 'en')
+  await expect(heading).toHaveText('Channel limits')
+  await expect(page.getByText(channel.nombreCanal, { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'View history' }).click()
+  await expect(page.getByRole('columnheader', { name: 'Daily limit' })).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(page.getByRole('columnheader', { name: 'Cupo diario' })).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cerrar' }).click()
+  await switchLanguage(page, 'en')
+  await switchLanguage(page, 'es')
+  await page.goto('/cuentas/501/movimientos')
+  await expect(heading).toHaveText('Movimientos')
+  await switchLanguage(page, 'en')
+  await expect(heading).toHaveText('Movements')
+  await expect(page.getByRole('columnheader', { name: 'Receipt' })).toBeVisible()
+  await expect(page.getByText('QA-001', { exact: true })).toBeVisible()
+  await switchLanguage(page, 'es')
+  await page.goto('/cuentas/abrir')
+  await expect(heading).toHaveText('Abrir cuenta')
+  await switchLanguage(page, 'en')
+  await expect(heading).toHaveText('Open account')
+  await expect(page.getByLabel('Client identification')).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(page.getByLabel('Identificación del cliente')).toBeVisible()
+  expect(writes).toEqual([])
+})

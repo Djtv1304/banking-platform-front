@@ -1,10 +1,12 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { LOCALES } from '@/shared/i18n/language-store'
 import type { UseFormRegisterReturn } from 'react-hook-form'
 import { Banknote, Coins } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Input } from '@/shared/ui'
 import type { Denominacion } from '@/features/catalogos'
-import { etiquetaValor, formatearCantidad, formatearMonto } from '@/features/boveda/lib/formato'
+import { etiquetaValor } from '@/features/boveda/lib/formato'
 import { claveDenominacion, leerCantidad, type Cantidades } from '@/features/boveda/lib/operaciones'
 
 interface CuadriculaDenominacionesProps {
@@ -21,6 +23,10 @@ interface CuadriculaDenominacionesProps {
 
 /** Una fila por denominación con su cantidad y subtotal; billetes y monedas por separado */
 export function CuadriculaDenominaciones({ denominaciones, cantidades, registrar, errores, disponibles, deshabilitado }: CuadriculaDenominacionesProps) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const numero = new Intl.NumberFormat(locale)
+  const dinero = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
   const grupos = (['Billete', 'Moneda'] as const)
     .map((tipo) => ({ tipo, items: denominaciones.filter((item) => item.tipoPieza === tipo) }))
     .filter((grupo) => grupo.items.length > 0)
@@ -33,7 +39,7 @@ export function CuadriculaDenominaciones({ denominaciones, cantidades, registrar
           <fieldset key={tipo} disabled={deshabilitado} className="min-w-0">
             <legend className="mb-2 flex items-center gap-2 text-sm font-semibold text-heading">
               <Icono aria-hidden className="size-4 text-muted-foreground" />
-              {tipo === 'Billete' ? 'Billetes' : 'Monedas'}
+              {tipo === 'Billete' ? t('Billetes') : t('Monedas')}
             </legend>
             <ul className="divide-y divide-border rounded-2xl border border-border">
               {items.map((denominacion) => {
@@ -42,13 +48,13 @@ export function CuadriculaDenominaciones({ denominaciones, cantidades, registrar
                 const cantidad = leerCantidad(cantidades[clave])
                 const disponible = disponibles?.get(denominacion.idDenominacion)
                 const noAlcanza = disponibles !== undefined && cantidad !== null && cantidad > (disponible ?? 0)
-                const error = errores?.[clave] ?? (noAlcanza ? `Solo hay ${formatearCantidad(disponible ?? 0)}.` : undefined)
+                const error = errores?.[clave] ?? (noAlcanza ? t('Solo hay {cantidad}.', { cantidad: numero.format(disponible ?? 0) }) : undefined)
                 const subtotal = cantidad ? cantidad * denominacion.valor : 0
                 return (
                   <li key={denominacion.idDenominacion} className="flex flex-col gap-1 px-4 py-2.5">
                     <div className="flex items-center gap-3">
                       <label htmlFor={id} className="w-14 shrink-0 text-[15px] font-semibold text-heading tabular-nums">
-                        {etiquetaValor(denominacion.valor)}
+                        {locale === 'es-EC' || denominacion.valor < 1 ? etiquetaValor(denominacion.valor) : Number.isInteger(denominacion.valor) ? '$' + numero.format(denominacion.valor) : dinero.format(denominacion.valor)}
                       </label>
                       <Input
                         id={id}
@@ -63,11 +69,11 @@ export function CuadriculaDenominaciones({ denominaciones, cantidades, registrar
                       />
                       {disponibles && (
                         <span id={`${id}-disponible`} className="hidden text-xs text-muted-foreground sm:inline">
-                          de {formatearCantidad(disponible ?? 0)}
+                          {t('de {cantidad}', { cantidad: numero.format(disponible ?? 0) })}
                         </span>
                       )}
                       <span className={cn('ml-auto text-sm tabular-nums', subtotal > 0 ? 'font-medium text-heading' : 'text-muted-foreground')}>
-                        {formatearMonto(subtotal)}
+                        {dinero.format(subtotal)}
                       </span>
                     </div>
                     {error && (

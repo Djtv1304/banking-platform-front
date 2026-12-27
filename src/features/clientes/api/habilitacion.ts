@@ -1,3 +1,4 @@
+import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 import { z } from 'zod'
 
 import { ApiError, apiClient } from '@/shared/api'
@@ -16,18 +17,18 @@ export async function consultarHabilitacion(idCliente: number, signal?: AbortSig
 }
 
 /** Código del backend → texto para el personal; `null` si es informativo y no se muestra */
-export function motivoHabilitacion(codigo: string): string | null {
+export function motivoHabilitacion(codigo: string, t: (key: Message, values?: MessageValues) => string = (key, values) => translate('es', key, values)): string | null {
   switch (codigo) {
     case 'ARCHIVOS_NO_EXIGIDOS': return null
-    case 'CLIENTE_NO_ACTIVO': return 'El cliente debe estar activo.'
-    case 'CONSENTIMIENTO_NO_VIGENTE': return 'Falta un consentimiento vigente.'
-    case 'RIESGO_NO_APROBADO_VIGENTE': return 'Falta una evaluación de riesgo aprobada y vigente.'
-    case 'FECHA_NACIMIENTO_PENDIENTE': return 'Falta la fecha de nacimiento para verificar si el cliente requiere tutor.'
-    case 'TUTOR_VIGENTE_REQUERIDO': return 'El menor necesita un tutor vigente.'
-    case 'ARCHIVO_OBLIGATORIO_FALTANTE:PASAPORTE_DATOS': return 'Falta la página de datos del pasaporte.'
-    case 'ARCHIVO_OBLIGATORIO_FALTANTE:RESPALDO_TUTOR': return 'Falta el respaldo digital aprobado del tutor vigente.'
+    case 'CLIENTE_NO_ACTIVO': return t('El cliente debe estar activo.')
+    case 'CONSENTIMIENTO_NO_VIGENTE': return t('Falta un consentimiento vigente.')
+    case 'RIESGO_NO_APROBADO_VIGENTE': return t('Falta una evaluación de riesgo aprobada y vigente.')
+    case 'FECHA_NACIMIENTO_PENDIENTE': return t('Falta la fecha de nacimiento para verificar si el cliente requiere tutor.')
+    case 'TUTOR_VIGENTE_REQUERIDO': return t('El menor necesita un tutor vigente.')
+    case 'ARCHIVO_OBLIGATORIO_FALTANTE:PASAPORTE_DATOS': return t('Falta la página de datos del pasaporte.')
+    case 'ARCHIVO_OBLIGATORIO_FALTANTE:RESPALDO_TUTOR': return t('Falta el respaldo digital aprobado del tutor vigente.')
     default: return codigo.startsWith('ARCHIVO_OBLIGATORIO_FALTANTE:')
-      ? `Falta el archivo obligatorio ${codigo.split(':')[1]}.`
-      : 'Hay un requisito pendiente; revísalo con un supervisor.'
+      ? t('Falta el archivo obligatorio {archivo}.', { archivo: codigo.split(':')[1] })
+      : t('Hay un requisito pendiente; revísalo con un supervisor.')
   }
 }

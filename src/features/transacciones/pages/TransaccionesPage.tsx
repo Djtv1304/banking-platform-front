@@ -1,3 +1,4 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
@@ -14,6 +15,8 @@ import { FiltrosTransacciones, type Opcion } from '@/features/transacciones/comp
 import { useTransacciones } from '@/features/transacciones/hooks/useTransacciones'
 import {
   alternarOrden,
+  errorConsulta,
+  etiquetaCodigo,
   armarParametros,
   etiquetaTipo,
   filaTransaccion,
@@ -29,6 +32,8 @@ import {
 
 /** E7-12 · Búsqueda de transacciones (TRX-01), su detalle (TRX-02) y el reverso: inmediato para el pago de crédito y con aprobación para la ventanilla (TRX-03, E7-08): SUPERVISOR de su agencia, AUDITOR, CONTADOR y ADMIN */
 export function TransaccionesPage() {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [orden, setOrden] = useState(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
@@ -59,7 +64,7 @@ export function TransaccionesPage() {
   const nombresAgencia = useMemo(() => new Map(agencias.data.map((a) => [a.idAgencia, `${a.idAgencia} · ${a.nombre}`])), [agencias.data])
   const opcionesCanal = useMemo<Opcion[]>(() => canales.data.map((c) => ({ valor: String(c.idCanal), texto: c.nombreCanal })), [canales.data])
   const nombreAgencia = (idAgencia: string) => nombresAgencia.get(idAgencia) ?? idAgencia
-  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? `Canal ${idCanal}`
+  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? `${t('Canal')} ${idCanal}`
 
   // Sin alcance global la agencia es la de la sesión: no se envía y el backend la toma del contexto
   const consulta = useTransacciones(armarParametros(global ? filtros : { ...filtros, idAgencia: '' }, page, orden))
@@ -68,7 +73,7 @@ export function TransaccionesPage() {
   const verCuenta = (idCuenta: number) =>
     puedeVerCuentas ? (
       <Link to={`/cuentas/${idCuenta}`} className="font-medium text-link underline-offset-4 hover:underline">
-        Ver cuenta
+        {t('Ver cuenta')}
       </Link>
     ) : (
       `ID ${idCuenta}`
@@ -86,41 +91,41 @@ export function TransaccionesPage() {
   const verAprobacion = (idSolicitud: number) =>
     puedeVerAprobaciones ? (
       <Link to={`/aprobaciones/${idSolicitud}`} className="font-medium text-link underline-offset-4 hover:underline">
-        Solicitud {idSolicitud}
+        {t('Solicitud')} {idSolicitud}
       </Link>
     ) : (
-      `Solicitud ${idSolicitud}`
+      `${t('Solicitud')} ${idSolicitud}`
     )
 
   const columnas: ColumnaTabla<FilaTransaccion>[] = [
-    { id: 'fechaHoraSistema', titulo: 'Fecha y hora', ordenable: true, celda: (f) => formatearFechaHora(f.fechaHora), csv: (f) => f.fechaHora },
+    { id: 'fechaHoraSistema', titulo: t('Fecha y hora'), ordenable: true, celda: (f) => formatearFechaHora(f.fechaHora, idioma), csv: (f) => f.fechaHora },
     {
       id: 'comprobante',
-      titulo: 'Comprobante',
+      titulo: t('Comprobante'),
       celda: (f) =>
         f.idTransaccion === null ? (
           f.comprobante
         ) : (
           <Button variant="link" className="h-auto p-0" onClick={() => setSeleccionada(f.idTransaccion)}>
-            {f.comprobante === '—' ? `Transacción ${f.idTransaccion}` : f.comprobante}
+            {f.comprobante === '—' ? `${t('Transacción')} ${f.idTransaccion}` : f.comprobante}
           </Button>
         ),
       csv: (f) => f.comprobante,
     },
-    { id: 'tipo', titulo: 'Tipo', celda: (f) => etiquetaTipo(f.tipo), csv: (f) => f.tipo },
+    { id: 'tipo', titulo: t('Tipo'), celda: (f) => etiquetaTipo(f.tipo, idioma), csv: (f) => f.tipo },
     {
       id: 'cuenta',
-      titulo: 'Cuenta',
+      titulo: t('Cuenta'),
       celda: (f) => {
         if (f.idCuenta !== null) return verCuenta(f.idCuenta)
-        return f.cuentaSolicitada === null ? '—' : `${f.cuentaSolicitada} (no existe)`
+        return f.cuentaSolicitada === null ? '—' : `${f.cuentaSolicitada} (${t('no existe')})`
       },
       csv: (f) => f.idCuenta ?? f.cuentaSolicitada,
     },
-    { id: 'agencia', titulo: 'Agencia', celda: (f) => nombreAgencia(f.idAgencia), csv: (f) => f.idAgencia },
-    { id: 'canal', titulo: 'Canal', celda: (f) => (f.idCanal === null ? '—' : nombreCanal(f.idCanal)), csv: (f) => f.idCanal },
-    { id: 'monto', titulo: 'Monto', ordenable: true, derecha: true, celda: (f) => formatearDinero(f.monto), csv: (f) => f.monto },
-    { id: 'estado', titulo: 'Estado', celda: (f) => <InsigniaEstado tono={tonoEstado(f.estado)}>{f.estado || '—'}</InsigniaEstado>, csv: (f) => f.estado },
+    { id: 'agencia', titulo: t('Agencia'), celda: (f) => nombreAgencia(f.idAgencia), csv: (f) => f.idAgencia },
+    { id: 'canal', titulo: t('Canal'), celda: (f) => (f.idCanal === null ? '—' : nombreCanal(f.idCanal)), csv: (f) => f.idCanal },
+    { id: 'monto', titulo: t('Monto'), ordenable: true, derecha: true, celda: (f) => formatearDinero(f.monto, idioma), csv: (f) => f.monto },
+    { id: 'estado', titulo: t('Estado'), celda: (f) => <InsigniaEstado tono={tonoEstado(f.estado)}>{etiquetaCodigo(f.estado, idioma)}</InsigniaEstado>, csv: (f) => f.estado },
   ]
 
   const aplicar = (nuevos: typeof filtros) => {
@@ -133,11 +138,11 @@ export function TransaccionesPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header>
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Transacciones</h1>
-        {!global && agenciaSesion && <p className="mt-2 text-base text-muted-foreground">Agencia {nombreAgencia(agenciaSesion)}</p>}
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Transacciones')}</h1>
+        {!global && agenciaSesion && <p className="mt-2 text-base text-muted-foreground">{t('Agencia')} {nombreAgencia(agenciaSesion)}</p>}
       </header>
 
-      <section aria-label="Filtros" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+      <section aria-label={t('Filtros')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
         <FiltrosTransacciones
           agencias={global ? agencias.data.map((a) => ({ valor: a.idAgencia, texto: nombreAgencia(a.idAgencia) })) : null}
           canales={opcionesCanal}
@@ -146,9 +151,9 @@ export function TransaccionesPage() {
         />
       </section>
 
-      <section aria-label="Resultados" className="rounded-3xl border border-border bg-card p-4 sm:p-6">
+      <section aria-label={t('Resultados')} className="rounded-3xl border border-border bg-card p-4 sm:p-6">
         <TablaPaginada
-          etiqueta="Transacciones"
+          etiqueta={t('Transacciones')}
           columnas={columnas}
           filas={filas}
           claveFila={(f) => f.clave}
@@ -158,7 +163,7 @@ export function TransaccionesPage() {
             setPage(1)
           }}
           paginacion={{
-            resumen: resumenPaginacion(page, consulta.data?.total ?? 0),
+            resumen: resumenPaginacion(page, consulta.data?.total ?? 0, idioma),
             page,
             totalPaginas: totalPaginas(consulta.data?.total ?? 0),
             ocupado: consulta.isFetching,
@@ -167,9 +172,9 @@ export function TransaccionesPage() {
           exportar={{ nombreArchivo: `transacciones-${filtros.desde}-${filtros.hasta}` }}
           estado={{
             cargando: consulta.isPending,
-            error: consulta.error,
+            error: errorConsulta(consulta.error, idioma),
             reintentar: () => void consulta.refetch(),
-            vacio: { titulo: 'No hay transacciones con esos filtros', descripcion: 'Prueba con otras fechas, tipo, estado o canal.' },
+            vacio: { titulo: t('No hay transacciones con esos filtros'), descripcion: t('Prueba con otras fechas, tipo, estado o canal.') },
           }}
           anchoMinimo="min-w-[960px]"
         />

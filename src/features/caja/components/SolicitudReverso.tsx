@@ -1,3 +1,5 @@
+import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -41,21 +43,23 @@ export interface SolicitudReversoProps {
  * devuelven o se reciben. Queda pendiente: otra persona lo aprueba en Aprobaciones (E0-08) y recién ahí se aplica.
  */
 export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, compacto = false }: SolicitudReversoProps) {
+  const language = useLanguage()
+  const t = useTranslate()
   const [abierto, setAbierto] = useState(false)
   const idSolicitud = useSolicitudReverso(idTransaccion)
   const [reversada, setReversada] = useState<number>()
 
-  if (reversada === idTransaccion && !abierto) return <span>Reversada</span>
+  if (reversada === idTransaccion && !abierto) return <span>{t("Reversada")}</span>
 
   if (idSolicitud !== undefined && !abierto) {
     return (
       <Link className="w-fit text-sm font-medium text-link underline-offset-4 hover:underline" to={`/aprobaciones/${idSolicitud}`}>
-        Reverso pendiente · Solicitud {idSolicitud}
+        {t("Reverso pendiente · Solicitud")} {idSolicitud}
       </Link>
     )
   }
 
-  const descripcion = `${operacion} por ${formatearMonto(monto)}`
+  const descripcion = t('{operacion} por {monto}', { operacion, monto: formatearMonto(monto, language) })
   return (
     <>
       <Button
@@ -63,17 +67,17 @@ export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, co
         variant="outline"
         size={compacto ? 'sm' : 'default'}
         className="w-fit"
-        aria-label={compacto ? `Reversar ${descripcion.toLowerCase()}` : undefined}
+        aria-label={compacto ? t('Reversar {operacion}', { operacion: descripcion.toLowerCase() }) : undefined}
         onClick={() => setAbierto(true)}
       >
-        Reversar
+        {t("Reversar")}
       </Button>
       <Dialog open={abierto} onOpenChange={setAbierto}>
         <DialogContent className="max-h-[90vh] gap-5 overflow-y-auto p-6 sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-heading">Solicitar reverso</DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-heading">{t("Solicitar reverso")}</DialogTitle>
             <DialogDescription>
-              {descripcion} · Transacción {idTransaccion}. Otra persona debe aprobar el reverso antes de que se aplique.
+              {descripcion} {t("· Transacción")} {idTransaccion}{t(". Otra persona debe aprobar el reverso antes de que se aplique.")}
             </DialogDescription>
           </DialogHeader>
           {abierto && (
@@ -100,6 +104,8 @@ function yaReversada(error: unknown) {
 function FormularioReverso({
   idTransaccion, monto, efectivo, idSolicitud, cerrar, alDetectarReverso,
 }: Pick<SolicitudReversoProps, 'idTransaccion' | 'monto' | 'efectivo'> & { idSolicitud: number | undefined; cerrar: () => void; alDetectarReverso: () => void }) {
+  const language = useLanguage()
+  const t = useTranslate()
   const { catalogo, valores } = useValoresDenominaciones()
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     defaultValues: REVERSO_VACIO,
@@ -118,8 +124,8 @@ function FormularioReverso({
   if (solicitar.isError && yaReversada(solicitar.error)) {
     return (
       <>
-        <ErrorApi error={solicitar.error} mensaje="Esta operación ya fue reversada." />
-        <DialogFooter><Button type="button" onClick={cerrar}>Cerrar</Button></DialogFooter>
+        <ErrorApi error={solicitar.error} mensaje={t("Esta operación ya fue reversada.")} />
+        <DialogFooter><Button type="button" onClick={cerrar}>{t("Cerrar")}</Button></DialogFooter>
       </>
     )
   }
@@ -129,7 +135,7 @@ function FormularioReverso({
       <>
         <AvisoRequiereAprobacion idSolicitud={idSolicitud} />
         <DialogFooter>
-          <Button type="button" onClick={cerrar}>Listo</Button>
+          <Button type="button" onClick={cerrar}>{t("Listo")}</Button>
         </DialogFooter>
       </>
     )
@@ -143,10 +149,10 @@ function FormularioReverso({
     <form noValidate aria-busy={solicitar.isPending} onSubmit={enviar} className="grid gap-5">
       <fieldset disabled={solicitar.isPending} className="grid min-w-0 gap-5">
         <dl>
-          <dt className="text-sm text-muted-foreground">Monto que se reversa</dt>
-          <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(monto)}</dd>
+          <dt className="text-sm text-muted-foreground">{t("Monto que se reversa")}</dt>
+          <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(monto, language)}</dd>
         </dl>
-        <Campo id={idMotivo} etiqueta="Motivo del reverso" error={errors.motivo?.message}>
+        <Campo id={idMotivo} etiqueta={t("Motivo del reverso")} error={localizarValidacionCaja(errors.motivo?.message, language)}>
           <Textarea
             id={idMotivo}
             rows={3}
@@ -157,7 +163,7 @@ function FormularioReverso({
           />
         </Campo>
         {efectivo === 'ninguna' ? (
-          <p className="text-sm text-muted-foreground">La transferencia se reversa entre las cuentas, sin efectivo.</p>
+          <p className="text-sm text-muted-foreground">{t("La transferencia se reversa entre las cuentas, sin efectivo.")}</p>
         ) : (
           <SeccionDesglose
             id={`reverso-desglose-${idTransaccion}`}
@@ -170,13 +176,13 @@ function FormularioReverso({
           />
         )}
       </fieldset>
-      {solicitar.isError && <ErrorApi error={solicitar.error} mensaje={mensajeErrorReverso(solicitar.error)} />}
+      {solicitar.isError && <ErrorApi error={solicitar.error} mensaje={mensajeErrorReverso(solicitar.error, language)} />}
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={solicitar.isPending} onClick={cerrar}>
-          Cancelar
+          {t("Cancelar")}
         </Button>
         <Button type="submit" variant="destructive" disabled={solicitar.isPending || (efectivo !== 'ninguna' && !catalogo.data?.length)}>
-          {solicitar.isPending ? 'Enviando…' : 'Solicitar reverso'}
+          {solicitar.isPending ? t("Enviando…") : t("Solicitar reverso")}
         </Button>
       </DialogFooter>
     </form>

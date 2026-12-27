@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Download } from 'lucide-react'
 
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { aCsv, cn, descargarCsv } from '@/shared/lib'
 import { Button } from '@/shared/ui/button'
 import { EstadoPantalla } from '@/shared/ui/estado-pantalla'
@@ -83,6 +84,7 @@ export function TablaPaginada<T>({
   estado,
   anchoMinimo = 'min-w-[720px]',
 }: TablaPaginadaProps<T>) {
+  const t = useTranslate()
   const idAyudaCsv = useId()
   const hayError = estado?.error !== undefined && estado.error !== null
   const cargandoSinFilas = Boolean(estado?.cargando) && filas.length === 0
@@ -124,10 +126,10 @@ export function TablaPaginada<T>({
                 onClick={exportarCsv}
               >
                 <Download aria-hidden="true" />
-                Exportar CSV
+                {t('Exportar CSV')}
               </Button>
               <span id={idAyudaCsv} className="text-xs text-muted-foreground">
-                Exporta las filas visibles de esta página.
+                {t('Exporta las filas visibles de esta página.')}
               </span>
             </div>
           )}

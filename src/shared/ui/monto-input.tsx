@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type ComponentProps } from 'react'
 
 import { cn } from '@/shared/lib'
@@ -17,6 +18,7 @@ type Props = Omit<ComponentProps<'input'>, 'value' | 'onChange' | 'type' | 'inpu
  * para que quien lo escribió vea el error y lo corrija.
  */
 export function MontoInput({ value, onChange, onBlur, className, validacionEstricta, ...props }: Props) {
+  const t = useTranslate()
   const [rechazado, setRechazado] = useState(false)
   return (
     <div className="relative">
@@ -54,7 +56,7 @@ export function MontoInput({ value, onChange, onBlur, className, validacionEstri
           onBlur?.(event)
         }}
       />
-      {rechazado && <p role="status" className="text-xs text-destructive">Ingresa un monto válido, por ejemplo 25.000,00.</p>}
+      {rechazado && <p role="status" className="text-xs text-destructive">{t('Ingresa un monto válido, por ejemplo 25.000,00.')}</p>}
     </div>
   )
 }

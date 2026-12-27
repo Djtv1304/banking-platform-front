@@ -1,3 +1,5 @@
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import type { Language } from '@/shared/i18n/language-store'
 import type { ReactNode } from 'react'
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { RefreshCw } from 'lucide-react'
@@ -8,7 +10,7 @@ import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
 
 export interface ResultadoBandeja {
   tono: 'info' | 'error'
-  texto: string
+  texto: string | ((language: Language) => string)
 }
 
 interface EncabezadoBandejaProps {
@@ -21,6 +23,8 @@ interface EncabezadoBandejaProps {
 
 /** Encabezado de las bandejas del supervisor: título, «Actualizar» y el resultado de la última acción */
 export function EncabezadoBandeja({ titulo, descripcion, resultado, onActualizar }: EncabezadoBandejaProps) {
+  const t = useTranslate()
+  const language = useLanguage()
   const cache = useQueryClient()
   const actualizando = useIsFetching({ queryKey: CAJA_KEY }) > 0
 
@@ -41,10 +45,10 @@ export function EncabezadoBandeja({ titulo, descripcion, resultado, onActualizar
           }}
         >
           <RefreshCw className={cn(actualizando && 'animate-spin')} />
-          Actualizar
+          {t("Actualizar")}
         </Button>
       </header>
-      {resultado && <Aviso tono={resultado.tono}>{resultado.texto}</Aviso>}
+      {resultado && <Aviso tono={resultado.tono}>{typeof resultado.texto === 'function' ? resultado.texto(language) : resultado.texto}</Aviso>}
     </>
   )
 }

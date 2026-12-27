@@ -127,9 +127,9 @@ export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
 }
 
 /** «Grupo 3 · Cajero, Supervisor»; un grupo que ya no está configurado se muestra solo con su número */
-export function etiquetaGrupo(grupoId: number, grupos: readonly GrupoLimite[], nombreRol: (rol: string) => string) {
+export function etiquetaGrupo(grupoId: number, grupos: readonly GrupoLimite[], nombreRol: (rol: string) => string, grupo = `Grupo ${grupoId}`) {
   const roles = grupos.find((g) => g.grupoId === grupoId)?.roles ?? []
-  return roles.length ? `Grupo ${grupoId} · ${roles.map(nombreRol).join(', ')}` : `Grupo ${grupoId}`
+  return roles.length ? `${grupo} · ${roles.map(nombreRol).join(', ')}` : grupo
 }
 
 /** Rechazos de limites_api.py y de la cola E0-08 con lo que puede hacer quien solicita */
@@ -149,13 +149,13 @@ const MENSAJES: Record<string, string> = {
   PARAMETRO_OCUPADO: 'Otro cambio de límites se está procesando. Vuelve a intentarlo en un momento.',
 }
 
-export function mensajeErrorLimite(error: unknown, consulta = false) {
+export function mensajeErrorLimite(error: unknown, consulta = false, traducir: (texto: string) => string = (texto) => texto) {
   const e = toApiError(error)
-  if (MENSAJES[e.code]) return MENSAJES[e.code]
+  if (MENSAJES[e.code]) return traducir(MENSAJES[e.code])
   if (e.code === SIN_CONFIRMAR_LIMITE || (!consulta && (e.status === null || e.status >= 500))) {
-    return 'No pudimos confirmar si la solicitud quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.'
+    return traducir('No pudimos confirmar si la solicitud quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.')
   }
-  if (e.status === 403) return consulta ? 'Tu rol no puede consultar los límites operativos.' : 'Tu rol no puede solicitar cambios de límites.'
-  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return 'Revisa los campos marcados.'
+  if (e.status === 403) return traducir(consulta ? 'Tu rol no puede consultar los límites operativos.' : 'Tu rol no puede solicitar cambios de límites.')
+  if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return traducir('Revisa los campos marcados.')
   return e.message
 }

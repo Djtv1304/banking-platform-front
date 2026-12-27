@@ -1,4 +1,5 @@
-import { etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
+import type { Language } from '@/shared/i18n/language-store'
+import { etiquetaCodigoContable, etiquetaContable } from '@/features/contabilidad/lib/etiquetas'
 import type { CuentaContable } from '@/features/contabilidad/api/contabilidad.contract'
 
 /* Cómo se muestra una cuenta contable y qué se puede hacer con ella (sin UI) */
@@ -11,10 +12,14 @@ export const formatearSaldo = (valor: number) => SALDO.format(valor)
 export const estaActiva = (cuenta: Pick<CuentaContable, 'estado'>) => cuenta.estado.trim().toLowerCase() === 'activo'
 
 /** «DEUDORA» → «Deudora» */
-export const etiquetaNaturaleza = (naturaleza: string) => naturaleza.trim() ? etiquetaContable(naturaleza) : '—'
+export function etiquetaNaturaleza(naturaleza: string, language: Language = 'es') {
+  const codigo = naturaleza.trim().toUpperCase()
+  if (!codigo) return '—'
+  return codigo === 'DEUDORA' || codigo === 'ACREEDORA' ? etiquetaCodigoContable(codigo, language) : naturaleza
+}
 
 /** «ACTIVO» → «Activo»; sin tipo, «—» */
-export const etiquetaTipo = (tipo: string | null | undefined) => (tipo ? etiquetaNaturaleza(tipo) : '—')
+export const etiquetaTipo = (tipo: string | null | undefined) => (tipo?.trim() ? etiquetaContable(tipo) : '—')
 
 /**
  * Niveles que fija el catálogo del regulador: elemento (1 dígito), grupo (2), cuenta (4) y
