@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib'
 import { EstadoPantalla, Paginacion } from '@/shared/ui'
 import { nombreOperacion } from '@/features/auditoria/lib/presentacion'
 import type { ColumnaCatalogo, VistaReporte } from '@/features/reportes/api/reportes.contract'
+import { formatearFechaIso } from '@/features/reportes/lib/fechas'
 
 interface VistaPreviaReporteProps {
   titulo: string
@@ -18,20 +19,12 @@ interface VistaPreviaReporteProps {
   onReintentar?: () => void
 }
 
-const FECHA_HORA_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/
-const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/
 const COLUMNAS_OPERACION = ['operacion', 'operación', 'codigoOperacion']
 
 /** Fechas ISO a formato local de Ecuador; códigos de operación a su etiqueta. Solo presentación. */
 function formatearTexto(valor: string, clave: string, idioma: Language): string {
-  const dia = SOLO_FECHA.exec(valor)
-  if (dia && idioma === 'en') return `${dia[2]}/${dia[3]}/${dia[1]}`
-  if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`
-  if (FECHA_HORA_ISO.test(valor)) {
-    const iso = /(Z|[+-]\d{2}:?\d{2})$/.test(valor) ? valor : `${valor}Z`
-    const fecha = new Date(iso)
-    if (!Number.isNaN(fecha.getTime())) return fecha.toLocaleString(LOCALES[idioma], { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium' })
-  }
+  const fecha = formatearFechaIso(valor, idioma)
+  if (fecha) return fecha
   return COLUMNAS_OPERACION.includes(clave) ? (nombreOperacion(valor, idioma) ?? valor) : valor
 }
 

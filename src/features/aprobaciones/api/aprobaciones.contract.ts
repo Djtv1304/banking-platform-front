@@ -22,10 +22,10 @@ export type EstadoResuelto = z.infer<typeof estadoResueltoSchema>
 export type BandejaNombre = 'pendientes' | 'mias' | 'resueltas' | 'aprobadas'
 export type Solicitud = z.infer<typeof solicitudSchema>
 export type DetalleSolicitud = z.infer<typeof detalleSchema>
-export type Accion = 'aprobar' | 'rechazar' | 'cancelar' | 'revocar'
+export type Accion = 'aprobar' | 'rechazar' | 'cancelar' | 'revocar' | 'cerrar-fallida'
 export interface SolicitudEntrada { codigoTransaccion: string; tipoObjetivo: string; idObjetivo: string; idAgencia: string | null; contenido: Record<string, unknown> }
 export function comentarioObligatorio(accion: Accion, esCorte = false) {
-  return accion === 'rechazar' || accion === 'revocar' || (esCorte && accion === 'aprobar')
+  return accion === 'rechazar' || accion === 'revocar' || accion === 'cerrar-fallida' || (esCorte && accion === 'aprobar')
 }
 
 export const comentarioSchema = (accion: Accion, esCorte = false) => z.object({

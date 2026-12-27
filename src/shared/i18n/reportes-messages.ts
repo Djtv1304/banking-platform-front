@@ -1,4 +1,13 @@
 export const reportesMessages = {
+  "Reporte": "Report",
+  "Formato": "Format",
+  "Vista previa": "Preview",
+  "Historial de reportes": "Report history",
+  "Volver a reportes": "Back to reports",
+  "Reportes generados": "Generated reports",
+  "{total} registros · página {page} de {totalPaginas}": "{total} records · page {page} of {totalPaginas}",
+  "Revisa las fechas": "Check the dates",
+  "No hay reportes generados con esos filtros": "No reports were generated with these filters",
   "Consulta y exporta los reportes habilitados para tu perfil.": "View and export the reports available to your profile.",
   "Cargando reportes…": "Loading reports…",
   "No hay reportes disponibles": "No reports available",

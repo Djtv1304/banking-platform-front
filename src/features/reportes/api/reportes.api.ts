@@ -1,8 +1,10 @@
 import { ApiError, apiClient } from '@/shared/api'
 import {
   catalogoReportesSchema,
+  paginaEjecucionesSchema,
   REPORTES_ENDPOINTS,
   vistaReporteSchema,
+  type EntradaEjecuciones,
   type EntradaExportacion,
   type EntradaVista,
   type FormatoExportacion,
@@ -27,6 +29,15 @@ function extraerNombreAttachment(header: unknown): string | null {
 export async function listarReportes(signal?: AbortSignal) {
   const { data } = await apiClient.get<unknown>(REPORTES_ENDPOINTS.listar, { signal })
   return catalogoReportesSchema.parse(data)
+}
+
+/** GET /api/v1/reportes/ejecuciones — historial; ADMIN y AUDITOR ven todas, el resto las suyas. */
+export async function listarEjecuciones({ codigo, desde, hasta, page, pageSize }: EntradaEjecuciones, signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(REPORTES_ENDPOINTS.ejecuciones, {
+    params: { codigo: codigo || undefined, desde: desde || undefined, hasta: hasta || undefined, page, pageSize },
+    signal,
+  })
+  return paginaEjecucionesSchema.parse(data)
 }
 
 /** POST /api/v1/reportes/{codigo}/vista — filtros siempre en el body, nunca en la URL. */

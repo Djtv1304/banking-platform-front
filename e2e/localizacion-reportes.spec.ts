@@ -38,6 +38,13 @@ async function instalar(page: Page, baseURL?: string) {
       '/institucion': { nombre: 'EnquoCoop', logoUrl: null, sitioWeb: null, origen: 'ENTORNO' },
       '/auth/me': { idUsuario: 'qa', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN'], permisos: ['org-exportar'], idOrganizacion: null, idAgencia: '001' },
       '/auth/agencias': { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false, agenciaEsMatriz: true },
+      '/reportes/ejecuciones': {
+        items: [{
+          idEjecucion: 1, codigo: reporte.codigo, usuarioId: 7, idAgencia: '001', fechaUtc: '2026-12-10T14:05:00Z',
+          filtros: JSON.stringify({ cuenta: 'Prueba ñ', estado: 'Todos QA' }), filas: 12, formato: 'Vista', resultado: 'Exitoso',
+        }],
+        total: 1, page: 1, pageSize: 25,
+      },
       '/reportes': [{ ...reporte, codigo: 'QA001', nombre: 'A inicial' }, reporte],
     }
     if (Object.hasOwn(fixtures, path)) return route.fulfill({ json: fixtures[path] })
@@ -56,9 +63,12 @@ test('Reportes · catálogo, selección, filtro, validación y vista sin recarga
   await expect(page).toHaveURL(/[/]reportes[/]CTA-01$/)
   const texto = page.locator('#rep-filtro-cuenta')
   const estado = page.locator('#rep-filtro-estado')
-  await estado.selectOption('Todos QA')
+  await expect(estado.getByRole('option', { name: 'Todos QA', exact: true })).toHaveCount(1)
+  await estado.selectOption({ value: 'Todos QA' })
+  await expect(estado).toHaveValue('Todos QA')
   await page.getByRole('button', { name: 'Generar vista previa' }).click()
   await expect(page.getByRole('alert')).toHaveText('Este campo es obligatorio.')
+  await expect(estado).toHaveValue('Todos QA')
   await switchLanguage(page, 'en')
   await expect(page.getByRole('alert')).toHaveText('This field is required.')
   await expect(estado).toHaveValue('Todos QA')
@@ -83,4 +93,32 @@ test('Reportes · catálogo, selección, filtro, validación y vista sin recarga
   expect(control.documentos).toEqual(['/reportes'])
   expect(control.vistas).toEqual([{ filtros: { cuenta: 'Prueba ñ', estado: 'Todos QA' }, page: 1, pageSize: 25 }])
   expect(control.escrituras).toEqual([])
+})
+
+test('Historial de reportes conserva filtros, fechas y resultados al alternar idioma', async ({ page, baseURL }) => {
+  test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
+  const control = await instalar(page, baseURL)
+  await page.goto('/reportes/historial')
+  const codigo = page.locator('#historial-reporte')
+  const desde = page.locator('#historial-desde')
+  const hasta = page.locator('#historial-hasta')
+  await codigo.selectOption({ value: reporte.codigo })
+  await desde.fill('2026-12-01')
+  await hasta.fill('2026-12-11')
+  for (const idioma of ['es', 'en', 'es'] as const) {
+    if (await page.locator('html').getAttribute('lang') !== idioma) await switchLanguage(page, idioma)
+    const en = idioma === 'en'
+    await expect(page.getByRole('heading', { name: en ? 'Report history' : 'Historial de reportes' })).toBeVisible()
+    await expect(codigo).toHaveValue('CTA-01')
+    await expect(desde).toHaveValue('2026-12-01')
+    await expect(hasta).toHaveValue('2026-12-11')
+    const fila = page.getByRole('row').filter({ hasText: 'Informe propio ñ' })
+    await expect(fila).toContainText('Prueba ñ')
+    await expect(fila).toContainText('Todos QA')
+    await expect(fila).toContainText(en ? 'Successful' : 'Exitoso')
+    await expect(fila).toContainText(en ? 'Preview' : 'Vista previa')
+  }
+  expect(control.documentos).toEqual(['/reportes/historial'])
+  expect(control.escrituras).toEqual([])
+  expect(control.vistas).toEqual([])
 })

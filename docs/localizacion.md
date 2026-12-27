@@ -28,3 +28,6 @@ La validación de integración usa los comandos del repositorio: npm run typeche
 ## Selector de idioma aprobado
 
 El selector del portal se mantiene compacto junto al perfil, sin duplicarse en diálogos; el acceso inicial conserva su selector. Consulta [el comportamiento aprobado y sus pruebas](selector-idioma.md). Las pruebas de reactividad con un modal abierto se identifican como simulación de estado, no como interacción real con el encabezado.
+
+
+El [conjunto integrado preparado para PR en borrador](localizacion-pr-completa.md) registra la base y validación posteriores, conservando el carácter histórico de los cortes anteriores.

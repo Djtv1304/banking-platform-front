@@ -1,7 +1,7 @@
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { Button, InsigniaEstado, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 import { CUENTAS_ROLES, hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
@@ -37,7 +37,16 @@ export function TransaccionesPage() {
   const [filtros, setFiltros] = useState(filtrosIniciales)
   const [orden, setOrden] = useState(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
-  const [seleccionada, setSeleccionada] = useState<number | null>(null)
+  // El detalle de un asiento enlaza a la transacción que lo originó con ?transaccion=<id>
+  const [parametros, setParametros] = useSearchParams()
+  const [seleccionada, setSeleccionada] = useState<number | null>(() => {
+    const id = Number(parametros.get('transaccion'))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  })
+  const cerrarDetalle = () => {
+    setSeleccionada(null)
+    if (parametros.has('transaccion')) setParametros((actuales) => { actuales.delete('transaccion'); return actuales }, { replace: true })
+  }
 
   const roles = useAuthStore((s) => s.user?.roles)
   const puedeVerCuentas = hasAnyRole(roles ?? [], CUENTAS_ROLES.consultar)
@@ -181,7 +190,7 @@ export function TransaccionesPage() {
         puedeReversar={puedeReversar}
         puedeSolicitarReverso={solicitaReverso}
         onAbrir={setSeleccionada}
-        onCerrar={() => setSeleccionada(null)}
+        onCerrar={cerrarDetalle}
       />
     </div>
   )

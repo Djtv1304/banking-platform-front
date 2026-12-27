@@ -20,7 +20,7 @@ const catalog = { clave: 'grupos-producto', nombre: 'Tipos de productos', descri
 const links = { tasasInteres: [], comisiones: [], seguros: [], sistemasAmortizacion: [] }
 const preview = { ejemplo: '12300000001', estadoSecuencia: 'DISPONIBLE', agenciaEjemplo: null }
 
-type ListScenario = 'normal' | 'forbidden' | 'no-groups' | 'no-products' | 'links-forbidden' | 'detail-forbidden'
+type ListScenario = 'normal' | 'states' | 'forbidden' | 'no-groups' | 'no-products' | 'links-forbidden' | 'detail-forbidden'
 
 async function prepare(page: Page, readonly = false, scenario: ListScenario = 'normal') {
   const writes: string[] = []
@@ -31,7 +31,11 @@ async function prepare(page: Page, readonly = false, scenario: ListScenario = 'n
     '/aprobaciones/accesos': { puedeVer: true, puedeSolicitar: !readonly, pendientesParaMi: 0, diasResaltar: 30 },
     '/aprobaciones/notificaciones': { items: [], total: 0 },
     '/catalogos/agencias': [agency],
-    '/productos': scenario === 'no-products' ? [] : [product, certificate],
+    '/productos': scenario === 'no-products' ? [] : scenario === 'states' ? [
+      product,
+      { ...product, idProducto: 11, codigoProducto: 'AHO-QA-11', nombreProducto: 'Retirada QA', estadoCatalogo: 'Retirado', subproductos: [] },
+      { ...product, idProducto: 12, codigoProducto: 'AHO-QA-12', nombreProducto: 'Suspendida QA', estadoCatalogo: 'Suspendido', subproductos: [model, { ...model, idSubProducto: 42, codigoSubProducto: 'AHO-QA-02', nombreSubProducto: 'Segundo QA' }] },
+    ] : [product, certificate],
     '/productos/grupos': scenario === 'no-groups' ? [] : [group, contributions],
     '/productos/9': product,
     '/productos/10': certificate,
@@ -76,6 +80,27 @@ async function prepare(page: Page, readonly = false, scenario: ListScenario = 'n
   })
   return writes
 }
+
+test('Consulta conserva estados, conteos y rutas de los subproductos', async ({ page }) => {
+  const writes = await prepare(page, true, 'states')
+  await page.goto('/productos?grupo=CTA')
+  const main = page.getByRole('main')
+  for (const language of ['es', 'en', 'es'] as const) {
+    if (await page.locator('html').getAttribute('lang') !== language) await switchLanguage(page, language)
+    const es = language === 'es'
+    for (const [id, status, count] of [
+      [9, es ? 'Borrador' : 'Draft', es ? '1 modelo comercial' : '1 commercial model'],
+      [11, es ? 'Retirado' : 'Retired', es ? '0 modelos comerciales' : '0 commercial models'],
+      [12, es ? 'Suspendido' : 'Suspended', es ? '2 modelos comerciales' : '2 commercial models'],
+    ] as const) {
+      const link = main.locator(`a[href="/productos/${id}"]`)
+      await expect(link).toHaveCount(1)
+      await expect(link.getByText(status, { exact: true })).toBeVisible()
+      await expect(link.getByText(count, { exact: true })).toBeVisible()
+    }
+  }
+  expect(writes).toEqual([])
+})
 
 test('Consulta de Productos conserva los datos propios y los permisos al cambiar de idioma', async ({ page }) => {
   const writes = await prepare(page, true)
