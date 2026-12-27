@@ -101,11 +101,11 @@ describe('catalogo y personalizacion de atajos', () => {
   })
 
   it('valida el payload de PUT /auth/atajos segun contrato backend', () => {
-    expect(atajosEntradaSchema.safeParse({ claves: ['buscar-cliente', 'reportes'] }).success).toBe(true)
-    expect(atajosEntradaSchema.safeParse({ claves: ['duplicado', 'duplicado'] }).success).toBe(false)
-    expect(atajosEntradaSchema.safeParse({ claves: ['clave invalida'] }).success).toBe(false)
+    expect(atajosEntradaSchema.safeParse({ atajos: ['buscar-cliente', 'reportes'] }).success).toBe(true)
+    expect(atajosEntradaSchema.safeParse({ atajos: ['duplicado', 'duplicado'] }).success).toBe(false)
+    expect(atajosEntradaSchema.safeParse({ atajos: ['clave invalida'] }).success).toBe(false)
     expect(
-      atajosEntradaSchema.safeParse({ claves: Array.from({ length: 13 }, (_, i) => `item_${i}`) }).success,
+      atajosEntradaSchema.safeParse({ atajos: Array.from({ length: 13 }, (_, i) => `item_${i}`) }).success,
     ).toBe(false)
   })
 
