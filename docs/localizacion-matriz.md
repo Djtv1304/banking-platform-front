@@ -21,7 +21,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/eventos/:idEvento` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Detalle, estados, descripción y códigos desconocidos. SSR ES/EN verificado. [Pruebas y límites](localizacion-auditoria.md) |
 | `/auditoria/integridad` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Rango, validación y resultados. [Pruebas y límites](localizacion-auditoria.md) |
 | `/auditoria/alertas` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Bandeja, detalle y reglas. [Pruebas y límites](localizacion-auditoria.md) |
-| `/sistema/tareas` | PENDIENTE | `src/app/router/router.tsx` |
+| `/sistema/tareas` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Monitor, horario e historial. |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/registrar-cliente` | CERRADO local representativo (simulado) | [Registro de clientes](localizacion-registro-clientes.md): tipos, build, lint, 75 focales y dos Chrome ES→EN→ES aprobados, borradores y valores propios conservados |
 | `/solicitar-tarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
@@ -133,7 +133,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 
 | Archivo | Estado | Evidencia y pendiente |
 |---|---|---|
-| `src/features/auditoria/pages/TareasPage.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
+| `src/features/auditoria/pages/TareasPage.tsx` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Estado, reejecución y validaciones. |
 | `src/features/boveda/components/operaciones/AprobarArqueoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/boveda/components/operaciones/RegistrarArqueoDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/boveda/components/operaciones/ResolverNovedadDialog.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
