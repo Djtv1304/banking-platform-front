@@ -2,7 +2,7 @@ import { AxiosError } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
-import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
+import { exportarReporte, listarEjecuciones, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
 
 describe('reportes.api', () => {
   afterEach(() => {
@@ -32,6 +32,22 @@ describe('reportes.api', () => {
 
     expect(getSpy).toHaveBeenCalledWith('/api/v1/reportes', { signal: undefined })
     expect(res).toEqual(catalogo)
+  })
+
+  it('listarEjecuciones no envía los filtros vacíos y valida la página', async () => {
+    const pagina = {
+      items: [{ idEjecucion: 9, codigo: 'TRX-01', usuarioId: 7, idAgencia: null, fechaUtc: '2026-12-10T14:05:00', filtros: '{}', filas: 3, formato: 'CSV', duracionMs: 40, resultado: 'Exitoso', idCorrelacion: 'abc' }],
+      total: 1, page: 1, pageSize: 25,
+    }
+    const getSpy = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: pagina })
+
+    const res = await listarEjecuciones({ codigo: 'TRX-01', desde: '', hasta: '2026-12-10', page: 1, pageSize: 25 })
+
+    expect(getSpy).toHaveBeenCalledWith('/api/v1/reportes/ejecuciones', {
+      params: { codigo: 'TRX-01', desde: undefined, hasta: '2026-12-10', page: 1, pageSize: 25 },
+      signal: undefined,
+    })
+    expect(res.items[0]).toMatchObject({ idEjecucion: 9, usuarioId: 7, resultado: 'Exitoso' })
   })
 
   it('obtenerVistaReporte envía los filtros en el body y nunca en la URL', async () => {

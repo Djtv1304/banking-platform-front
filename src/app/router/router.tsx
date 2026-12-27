@@ -365,6 +365,8 @@ export const router = createBrowserRouter([
             children: [{ path: '/cuentas/abrir', ...pagina(cuenta, (m) => <m.AbrirCuentaPage />) }],
           },
           { path: '/reportes', ...pagina(reportes, (m) => <m.ReportesPage />) },
+          // Estática: React Router la prefiere a /reportes/:codigo
+          { path: '/reportes/historial', ...pagina(reportes, (m) => <m.HistorialReportesPage />) },
           { path: '/reportes/:codigo', ...pagina(reportes, (m) => <m.ReportesPage />) },
           // Módulo retirado: sus enlaces guardados vuelven al inicio
           { path: '/interbancarias/*', element: <Navigate to="/" replace /> },
