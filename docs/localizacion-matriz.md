@@ -72,8 +72,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/caja/cierres` | PENDIENTE | `src/app/router/router.tsx` |
 | `/transacciones` | ES/EN local · 49 pruebas focales · Chrome 1 escenario aprobado | [Consulta, detalle y reverso](localizacion-transacciones.md) |
 | `/cuentas/abrir` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |
-| `/reportes` | PENDIENTE | `src/app/router/router.tsx` |
-| `/reportes/:codigo` | PENDIENTE | `src/app/router/router.tsx` |
+| `/reportes` | ES/EN local · 30 pruebas focales · Chrome 1 escenario aprobado | [Reportes](localizacion-reportes.md) · Nueve definiciones y valores base acreditados. |
+| `/reportes/:codigo` | ES/EN local · 30 pruebas focales · Chrome 1 escenario aprobado | [Reportes](localizacion-reportes.md) · Nueve definiciones y valores base acreditados. |
 | `*` | PENDIENTE | `src/app/router/router.tsx` |
 
 ## Diálogos con JSX directo

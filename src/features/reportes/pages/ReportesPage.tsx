@@ -1,7 +1,10 @@
+import { presentarReporte } from '@/features/reportes/lib/presentacion'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useLocation, useParams } from 'react-router'
 
+import { ApiError } from '@/shared/api'
 import { ErrorApi, EstadoPantalla } from '@/shared/ui'
 import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
 import type { FormatoExportacion, ValoresFiltros } from '@/features/reportes/api/reportes.contract'
@@ -20,6 +23,8 @@ interface ConsultaActiva {
 
 /** E8-03 · Motor de reportes: catálogo autorizado por módulo, filtros dinámicos, vista previa y exportación. */
 export function ReportesPage() {
+  const t = useTranslate()
+  const idioma = useLanguage()
   const { codigo } = useParams<{ codigo?: string }>()
   const location = useLocation()
   const [consulta, setConsulta] = useState<ConsultaActiva | null>(null)
@@ -35,6 +40,7 @@ export function ReportesPage() {
   const reporteActivo = codigo
     ? reportes.find((r) => r.codigo === codigo)
     : primerReporte
+  const presentado = reporteActivo && presentarReporte(idioma, reporteActivo)
   const filtrosIniciales = reporteActivo
     ? leerFiltrosInicialesDeEstado(location.state, reporteActivo)
     : undefined
@@ -83,13 +89,13 @@ export function ReportesPage() {
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Reportes</h1>
+        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Reportes')}</h1>
         <p className="text-muted-foreground">
-          Consulta y exporta los reportes habilitados para tu perfil.
+          {t('Consulta y exporta los reportes habilitados para tu perfil.')}
         </p>
       </div>
 
-      {catalogo.isLoading && <EstadoPantalla estado="cargando" titulo="Cargando reportes…" />}
+      {catalogo.isLoading && <EstadoPantalla estado="cargando" titulo={t('Cargando reportes…')} />}
 
       {catalogo.isError && (
         <EstadoPantalla estado="error" error={catalogo.error} reintentar={() => void catalogo.refetch()} />
@@ -98,8 +104,8 @@ export function ReportesPage() {
       {catalogo.data && reportes.length === 0 && (
         <EstadoPantalla
           estado="vacio"
-          titulo="No hay reportes disponibles"
-          descripcion="Tu perfil no tiene reportes autorizados en este momento."
+          titulo={t('No hay reportes disponibles')}
+          descripcion={t('Tu perfil no tiene reportes autorizados en este momento.')}
         />
       )}
 
@@ -108,24 +114,24 @@ export function ReportesPage() {
           <ListaReportes reportes={reportes} codigoSeleccionado={reporteActivo?.codigo} />
 
           <div className="flex min-w-0 flex-col gap-5">
-            {!reporteActivo ? (
+            {!presentado ? (
               <EstadoPantalla
                 estado="vacio"
-                titulo="Reporte no disponible"
-                descripcion="El reporte solicitado no existe o no está autorizado para tu perfil."
+                titulo={t('Reporte no disponible')}
+                descripcion={t('El reporte solicitado no existe o no está autorizado para tu perfil.')}
               />
             ) : (
               <>
                 <div className="flex flex-col gap-1">
-                  <h2 className="text-xl font-semibold text-heading">{reporteActivo.nombre}</h2>
+                  <h2 className="text-xl font-semibold text-heading">{presentado.nombre}</h2>
                   <p className="text-xs text-muted-foreground">
-                    {reporteActivo.modulo} · Código {reporteActivo.codigo}
+                    {presentado.modulo} · {t('Código {codigo}', { codigo: presentado.codigo })}
                   </p>
                 </div>
 
                 <FiltrosReporte
-                  key={reporteActivo.codigo}
-                  reporte={reporteActivo}
+                  key={presentado.codigo}
+                  reporte={presentado}
                   valoresIniciales={filtrosIniciales}
                   consultando={vista.isFetching}
                   exportando={exportacion.isPending}
@@ -133,12 +139,19 @@ export function ReportesPage() {
                   onExportar={manejarExportar}
                 />
 
-                {exportacion.isError && <ErrorApi error={exportacion.error} />}
+                {exportacion.isError && (
+                  <ErrorApi
+                    error={exportacion.error}
+                    mensaje={exportacion.error instanceof ApiError && exportacion.error.code === 'RESPUESTA_REPORTE_INVALIDA'
+                      ? t('No pudimos validar el archivo exportado.')
+                      : undefined}
+                  />
+                )}
 
                 {consultaActiva && (
                   <VistaPreviaReporte
-                    titulo={`Vista previa de ${reporteActivo.nombre}`}
-                    columnas={reporteActivo.columnas}
+                    titulo={t('Vista previa de {nombre}', { nombre: presentado.nombre })}
+                    columnas={presentado.columnas}
                     vista={vista.data}
                     cargando={vista.isFetching}
                     error={vista.isError ? vista.error : null}

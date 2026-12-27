@@ -1,3 +1,6 @@
+import { LOCALES, type Language } from '@/shared/i18n/language-store'
+import { translate } from '@/shared/i18n/catalog'
+import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { cn } from '@/shared/lib'
 import { EstadoPantalla, Paginacion } from '@/shared/ui'
 import { nombreOperacion } from '@/features/auditoria/lib/presentacion'
@@ -20,28 +23,29 @@ const SOLO_FECHA = /^(\d{4})-(\d{2})-(\d{2})$/
 const COLUMNAS_OPERACION = ['operacion', 'operación', 'codigoOperacion']
 
 /** Fechas ISO a formato local de Ecuador; códigos de operación a su etiqueta. Solo presentación. */
-function formatearTexto(valor: string, clave: string): string {
+function formatearTexto(valor: string, clave: string, idioma: Language): string {
   const dia = SOLO_FECHA.exec(valor)
+  if (dia && idioma === 'en') return `${dia[2]}/${dia[3]}/${dia[1]}`
   if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`
   if (FECHA_HORA_ISO.test(valor)) {
     const iso = /(Z|[+-]\d{2}:?\d{2})$/.test(valor) ? valor : `${valor}Z`
     const fecha = new Date(iso)
-    if (!Number.isNaN(fecha.getTime())) return fecha.toLocaleString('es-EC', { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium' })
+    if (!Number.isNaN(fecha.getTime())) return fecha.toLocaleString(LOCALES[idioma], { timeZone: 'America/Guayaquil', dateStyle: 'short', timeStyle: 'medium' })
   }
-  return COLUMNAS_OPERACION.includes(clave) ? (nombreOperacion(valor) ?? valor) : valor
+  return COLUMNAS_OPERACION.includes(clave) ? (nombreOperacion(valor, idioma) ?? valor) : valor
 }
 
-function formatearCelda(valor: unknown, tipo: ColumnaCatalogo['tipo'], clave = ''): string {
+function formatearCelda(idioma: Language, valor: unknown, tipo: ColumnaCatalogo['tipo'], clave = ''): string {
   if (valor === null || valor === undefined || valor === '') return '—'
-  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No'
+  if (typeof valor === 'boolean') return translate(idioma, valor ? 'Sí' : 'No')
   if (typeof valor === 'number') {
     return Number.isFinite(valor)
       ? tipo === 'numero'
-        ? valor.toLocaleString('es-EC')
+        ? valor.toLocaleString(LOCALES[idioma])
         : String(valor)
       : '—'
   }
-  if (typeof valor === 'string') return formatearTexto(valor, clave)
+  if (typeof valor === 'string') return formatearTexto(valor, clave, idioma)
   return String(valor)
 }
 
@@ -57,12 +61,14 @@ export function VistaPreviaReporte({
   onCambiarPagina,
   onReintentar,
 }: VistaPreviaReporteProps) {
+  const t = useTranslate()
+  const idioma = useLanguage()
   if (error) {
     return <EstadoPantalla estado="error" error={error} reintentar={onReintentar} />
   }
 
   if (cargando && !vista) {
-    return <EstadoPantalla estado="cargando" titulo="Generando vista previa…" />
+    return <EstadoPantalla estado="cargando" titulo={t('Generando vista previa…')} />
   }
 
   if (!vista) return null
@@ -71,8 +77,8 @@ export function VistaPreviaReporte({
     return (
       <EstadoPantalla
         estado="vacio"
-        titulo="Sin resultados"
-        descripcion="No se encontraron registros con los filtros indicados."
+        titulo={t('Sin resultados')}
+        descripcion={t('No se encontraron registros con los filtros indicados.')}
       />
     )
   }
@@ -108,7 +114,7 @@ export function VistaPreviaReporte({
                       col.tipo === 'numero' && 'text-right tabular-nums',
                     )}
                   >
-                    {formatearCelda(fila[col.clave], col.tipo, col.clave)}
+                    {formatearCelda(idioma, fila[col.clave], col.tipo, col.clave)}
                   </td>
                 ))}
               </tr>
@@ -128,9 +134,9 @@ export function VistaPreviaReporte({
                       )}
                     >
                       {tieneValor
-                        ? formatearCelda(vista.totales[col.clave], 'numero')
+                        ? formatearCelda(idioma, vista.totales[col.clave], 'numero')
                         : idx === 0
-                          ? 'Totales'
+                          ? t('Totales')
                           : ''}
                     </td>
                   )
@@ -142,7 +148,7 @@ export function VistaPreviaReporte({
       </div>
 
       <Paginacion
-        resumen={`${vista.total} registros · página ${page} de ${totalPaginas}`}
+        resumen={t('{total} registros · página {page} de {pages}', { total: vista.total, page, pages: totalPaginas })}
         page={page}
         totalPaginas={totalPaginas}
         ocupado={cargando}

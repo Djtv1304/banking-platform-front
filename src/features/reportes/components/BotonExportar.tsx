@@ -1,3 +1,4 @@
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Download } from 'lucide-react'
 
 import { hasPermission, PERMISOS, usePermisos } from '@/features/auth'
@@ -14,6 +15,7 @@ interface BotonExportarProps {
 
 /** Formatos ofrecidos por el reporte; como los demás listados, exportar exige además org-exportar. */
 export function BotonExportar({ formatos, deshabilitado = false, exportando = false, onExportar }: BotonExportarProps) {
+  const t = useTranslate()
   const puedeExportar = hasPermission(usePermisos(), PERMISOS.organizacionExportar)
   const disponibles = formatosDisponibles(formatos)
   if (!puedeExportar || disponibles.length === 0) return null
@@ -29,7 +31,7 @@ export function BotonExportar({ formatos, deshabilitado = false, exportando = fa
           onClick={() => onExportar(formato)}
         >
           <Download aria-hidden className="size-4" />
-          Exportar {formato}
+          {t('Exportar {formato}', { formato })}
         </Button>
       ))}
     </div>

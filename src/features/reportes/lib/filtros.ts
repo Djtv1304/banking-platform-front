@@ -1,3 +1,4 @@
+import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 import { z } from 'zod'
 
 import type {
@@ -80,32 +81,49 @@ export function valoresInicialesFiltros(
   return iniciales
 }
 
+type Traductor = (source: Message, values?: MessageValues) => string
+export type ErrorFiltro = (t: Traductor, etiqueta?: string) => string
+
 export function validarFiltros(
   definicion: readonly FiltroCatalogo[],
   valores: Readonly<Record<string, string>>,
   rangoMaximoDias: number,
 ): Record<string, string> {
-  const errores: Record<string, string> = {}
+  const errores = erroresFiltros(definicion, valores, rangoMaximoDias)
+  return Object.fromEntries(Object.entries(errores).map(([nombre, mensaje]) => [
+    nombre, mensaje((source, values) => translate('es', source, values)),
+  ]))
+}
+
+export function erroresFiltros(
+  definicion: readonly FiltroCatalogo[],
+  valores: Readonly<Record<string, string>>,
+  rangoMaximoDias: number,
+): Record<string, ErrorFiltro> {
+  const errores: Record<string, ErrorFiltro> = {}
 
   for (const filtro of definicion) {
     const valor = (valores[filtro.nombre] ?? '').trim()
     if (filtro.obligatorio && valor === '') {
-      errores[filtro.nombre] = 'Este campo es obligatorio.'
+      errores[filtro.nombre] = t => t('Este campo es obligatorio.')
       continue
     }
     if (valor === '') {
-      if (filtro.tipo === 'fecha' && (filtro.nombre === 'desde' || filtro.nombre === 'hasta')) errores[filtro.nombre] = `Indica la fecha «${filtro.etiqueta}» para generar la vista previa.`
+      if (filtro.tipo === 'fecha' && (filtro.nombre === 'desde' || filtro.nombre === 'hasta')) {
+        errores[filtro.nombre] = (t, etiqueta = filtro.etiqueta) =>
+          t('Indica la fecha «{etiqueta}» para generar la vista previa.', { etiqueta })
+      }
       continue
     }
 
     if (filtro.tipo === 'fecha' && !esFechaValida(valor)) {
-      errores[filtro.nombre] = 'Ingresa una fecha válida.'
+      errores[filtro.nombre] = t => t('Ingresa una fecha válida.')
     } else if (filtro.tipo === 'entero' && (!ENTERO.test(valor) || !Number.isSafeInteger(Number(valor)))) {
-      errores[filtro.nombre] = 'Ingresa un número entero válido.'
+      errores[filtro.nombre] = t => t('Ingresa un número entero válido.')
     } else if (filtro.tipo === 'texto' && valor.length > MAX_TEXTO_FILTRO) {
-      errores[filtro.nombre] = `Máximo ${MAX_TEXTO_FILTRO} caracteres.`
+      errores[filtro.nombre] = t => t('Máximo {cantidad} caracteres.', { cantidad: MAX_TEXTO_FILTRO })
     } else if (filtro.tipo === 'opcion' && !filtro.opciones.includes(valor)) {
-      errores[filtro.nombre] = 'Selecciona una opción válida.'
+      errores[filtro.nombre] = t => t('Selecciona una opción válida.')
     }
   }
 
@@ -115,11 +133,11 @@ export function validarFiltros(
     const desdeMs = Date.parse(`${desde}T00:00:00Z`)
     const hastaMs = Date.parse(`${hasta}T00:00:00Z`)
     if (hastaMs < desdeMs) {
-      errores.hasta = 'La fecha de fin no puede ser anterior a la de inicio.'
+      errores.hasta = t => t('La fecha de fin no puede ser anterior a la de inicio.')
     } else if (rangoMaximoDias > 0) {
       const dias = Math.round((hastaMs - desdeMs) / MS_POR_DIA)
       if (dias > rangoMaximoDias) {
-        errores.hasta = `El rango máximo permitido es de ${rangoMaximoDias} días.`
+        errores.hasta = t => t('El rango máximo permitido es de {dias} días.', { dias: rangoMaximoDias })
       }
     }
   }

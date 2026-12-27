@@ -1,0 +1,86 @@
+import { expect, test, type Page } from '@playwright/test'
+import { switchLanguage } from './helpers/idioma-simulado'
+
+test.use({ locale: 'es-EC', actionTimeout: 10_000, serviceWorkers: 'block' })
+
+const reporte = {
+  codigo: 'CTA-01', nombre: 'Informe propio ñ', modulo: 'Área QA',
+  filtros: [
+    { nombre: 'cuenta', tipo: 'texto', etiqueta: 'Cuenta', obligatorio: true, opciones: [] },
+    { nombre: 'estado', tipo: 'opcion', etiqueta: 'Opción propia', obligatorio: false, opciones: ['Todos QA'] },
+  ],
+  columnas: [
+    { clave: 'nota', titulo: 'Comentarios propios', tipo: 'texto', total: false },
+    { clave: 'saldo', titulo: 'Saldo', tipo: 'numero', total: true },
+  ],
+  formatos: ['CSV'], rangoMaximoDias: 30,
+}
+
+async function instalar(page: Page, baseURL?: string) {
+  const vistas: unknown[] = []
+  const escrituras: string[] = [], documentos: string[] = []
+  const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', estado: 'A', principal: true }
+  await page.addInitScript(() => localStorage.setItem('enquocoop-language', 'es'))
+  await page.route('**/*', async route => {
+    const r = route.request(), u = new URL(r.url()), path = u.pathname.replace('/api/v1', '')
+    if (u.origin !== baseURL) return route.abort()
+    if (r.resourceType() === 'document') documentos.push(u.pathname)
+    if (path === '/auth/refresh' && r.method() === 'POST') return route.fulfill({ status: 204 })
+    if (u.pathname === '/api/v1/reportes/CTA-01/vista' && r.method() === 'POST') {
+      vistas.push(r.postDataJSON())
+      return route.fulfill({ json: {
+        items: [{ nota: 'Todos', saldo: 2345.67 }], totales: { saldo: 2345.67 }, total: 1, page: 1, pageSize: 25,
+      } })
+    }
+    if (r.method() !== 'GET') { escrituras.push(r.method() + ' ' + path); return route.abort() }
+    if (!u.pathname.startsWith('/api/')) return route.continue()
+    const fixtures: Record<string, unknown> = {
+      '/institucion': { nombre: 'EnquoCoop', logoUrl: null, sitioWeb: null, origen: 'ENTORNO' },
+      '/auth/me': { idUsuario: 'qa', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN'], permisos: ['org-exportar'], idOrganizacion: null, idAgencia: '001' },
+      '/auth/agencias': { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false, agenciaEsMatriz: true },
+      '/reportes': [{ ...reporte, codigo: 'QA001', nombre: 'A inicial' }, reporte],
+    }
+    if (Object.hasOwn(fixtures, path)) return route.fulfill({ json: fixtures[path] })
+    if (path.startsWith('/catalogos/')) return route.fulfill({ json: [] })
+    return route.fulfill({ status: 404, json: {} })
+  })
+  return { escrituras, documentos, vistas }
+}
+
+test('Reportes · catálogo, selección, filtro, validación y vista sin recarga', async ({ page, baseURL }) => {
+  test.setTimeout(150_000)
+  test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
+  const control = await instalar(page, baseURL)
+  await page.goto('/reportes', { timeout: 150_000 })
+  await page.getByRole('link', { name: /Informe propio ñ/ }).click()
+  await expect(page).toHaveURL(/[/]reportes[/]CTA-01$/)
+  const texto = page.locator('#rep-filtro-cuenta')
+  const estado = page.locator('#rep-filtro-estado')
+  await estado.selectOption('Todos QA')
+  await page.getByRole('button', { name: 'Generar vista previa' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Este campo es obligatorio.')
+  await switchLanguage(page, 'en')
+  await expect(page.getByRole('alert')).toHaveText('This field is required.')
+  await expect(estado).toHaveValue('Todos QA')
+  await expect(page.getByRole('button', { name: 'Export CSV' })).toBeVisible()
+  await texto.fill('  Prueba ñ  ')
+  await page.getByRole('button', { name: 'Generate preview' }).click()
+  for (const idioma of ['en', 'es', 'en', 'es'] as const) {
+    if (await page.locator('html').getAttribute('lang') !== idioma) await switchLanguage(page, idioma)
+    const en = idioma === 'en'
+    await expect(page.locator('h1')).toHaveText(en ? 'Reports' : 'Reportes')
+    await expect(page.locator('nav[aria-label] a[aria-current="page"][href="/reportes/CTA-01"]')).toContainText(reporte.nombre)
+    await expect(page.locator('label[for="rep-filtro-cuenta"]')).toContainText(en ? 'Account' : 'Cuenta')
+    await expect(texto).toHaveValue('  Prueba ñ  ')
+    await expect(estado).toHaveValue('Todos QA')
+    const tabla = page.getByRole('table', { name: (en ? 'Preview of ' : 'Vista previa de ') + reporte.nombre })
+    await expect(tabla.getByRole('cell', { name: 'Todos', exact: true })).toBeVisible()
+    await expect(tabla.getByRole('columnheader', { name: 'Comentarios propios' })).toBeVisible()
+    await expect(tabla.getByRole('columnheader', { name: en ? 'Balance' : 'Saldo' })).toBeVisible()
+    await expect(tabla.locator('tfoot')).toContainText(en ? 'Totals' : 'Totales')
+    await expect(tabla.locator('tbody')).toContainText((2345.67).toLocaleString(en ? 'en-US' : 'es-EC'))
+  }
+  expect(control.documentos).toEqual(['/reportes'])
+  expect(control.vistas).toEqual([{ filtros: { cuenta: 'Prueba ñ', estado: 'Todos QA' }, page: 1, pageSize: 25 }])
+  expect(control.escrituras).toEqual([])
+})
