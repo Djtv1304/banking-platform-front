@@ -21,7 +21,7 @@ import {
 } from '@/features/usuarios/lib/formato'
 
 const PUNTO: Record<TonoEstado, string> = {
-  activo: 'bg-brand-amber',
+  activo: 'bg-primary',
   inactivo: 'bg-muted-foreground/50',
   bloqueado: 'bg-destructive',
   otro: 'bg-muted-foreground/50',

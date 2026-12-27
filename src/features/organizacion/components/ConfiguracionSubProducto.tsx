@@ -22,14 +22,14 @@ export function ConfiguracionSubProducto() {
   const puedeEditar = usePuedeFuncion('productos.editar', permiso)
   const [mensaje, setMensaje] = useState<AvisoProducto | null>(null)
 
-  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t("El identificador del subproducto no es valido.")}</Aviso>
-  if (ficha.isPending) return <Cargando texto={t("Cargando configuracion del subproducto...")} />
+  if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t("El identificador del subproducto no es válido.")}</Aviso>
+  if (ficha.isPending) return <Cargando texto={t("Cargando configuración del subproducto...")} />
   if (ficha.isError) return <Aviso tono="error">{toApiError(ficha.error).message}</Aviso>
 
   const { producto, subproducto } = ficha.data
   const soloLectura = !puedeVincular || subproducto.estadoCatalogo === 'Retirado'
   return <div className="mx-auto flex min-w-0 w-full max-w-6xl flex-col gap-6">
-    <Link className="text-primary underline" to={`/productos/${producto.idProducto}`}>{t("Volver al producto")}</Link>
+    <Link className="text-link underline" to={`/productos/${producto.idProducto}`}>{t("Volver al producto")}</Link>
     <header><p className="text-sm text-muted-foreground">{producto.nombreProducto}</p><h1 className="text-3xl font-bold text-heading">{subproducto.nombreSubProducto}</h1></header>
     <PestanasSubProducto id={id} tipo={producto.tipoProducto} activa="configuracion" />
     {mensaje && <Aviso>{t(mensaje.mensaje, mensaje.valores)}</Aviso>}

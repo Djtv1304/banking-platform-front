@@ -145,48 +145,51 @@ async function expectLogin(page: Page, language: keyof typeof heading) {
   await expect(page).toHaveTitle(language === 'es' ? 'Sistema de gestión' : 'Management system')
 }
 
-for (const [locale, expected] of [['es-EC', 'es'], ['en-US', 'en'], ['fr-FR', 'es']] as const) {
+/** Dentro del sistema el idioma se elige en el encabezado, junto al perfil. */
+async function elegirIdioma(page: Page, idioma: keyof typeof heading) {
+  await page.getByRole('banner').getByRole('button', { name: /^(Idioma|Language)$/ }).click()
+  await page.getByRole('menuitemradio', { name: idioma === 'es' ? 'Español' : 'English' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', idioma)
+}
+
+for (const locale of ['es-EC', 'en-US', 'fr-FR']) {
   test.describe('first visit with browser locale ' + locale, () => {
     test.use({ locale })
-    test('uses the browser language by default', async ({ page }) => {
+    test('starts in Spanish', async ({ page }) => {
       await mockApi(page)
       await page.goto('/login')
-      await expectLogin(page, expected)
-      const name = expected === 'es' ? 'Idioma' : 'Language'
-      const trigger = page.getByRole('button', { name, exact: true })
-      await expect(trigger).toHaveText(name)
+      await expectLogin(page, 'es')
+      const trigger = page.getByRole('button', { name: 'Idioma', exact: true })
+      await expect(trigger).toHaveText('Idioma')
       await trigger.click()
-      const selected = page.getByRole('menuitemradio', { name: expected === 'es' ? 'Español' : 'English' })
-      await expect(selected).toHaveAttribute('aria-checked', 'true')
-      await expect(page.getByRole('menuitemradio')).toHaveCount(2)
-      await expect(page.getByRole('menuitemradio').first().getByText('es', { exact: true })).toBeVisible()
-      await expect(page.getByRole('menuitemradio').last().getByText('en', { exact: true })).toBeVisible()
+      await expect(page.getByRole('menuitemradio')).toHaveText(['Español', 'English'])
+      await expect(page.getByRole('menuitemradio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true')
       expect(await page.evaluate(() => localStorage.getItem('enquocoop-language'))).toBeNull()
     })
   })
 }
 
-test('legacy system preference follows the browser', async ({ page }) => {
+test('legacy system preference falls back to Spanish', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('enquocoop-language', 'system')
     Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
   })
   await mockApi(page)
   await page.goto('/login')
-  await expectLogin(page, 'en')
-  await page.getByRole('button', { name: 'Language', exact: true }).click()
-  await expect(page.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute('aria-checked', 'true')
+  await expectLogin(page, 'es')
+  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'Español' })).toHaveAttribute('aria-checked', 'true')
 })
 
-test('automatic language follows the first supported browser preference', async ({ page }) => {
+test('the browser language does not change the system language', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'en-GB', 'es-EC'] })
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
   })
   await mockApi(page)
   await page.goto('/login')
-  await expectLogin(page, 'en')
+  await expectLogin(page, 'es')
   await page.evaluate(() => {
-    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['fr-FR', 'es-EC', 'en-GB'] })
+    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-GB', 'es-EC'] })
     window.dispatchEvent(new Event('languagechange'))
   })
   await expectLogin(page, 'es')
@@ -212,7 +215,7 @@ test('keyboard selection persists through browser language changes and keeps the
   await trigger.focus()
   await page.keyboard.press('Enter')
   await page.keyboard.press('End')
-  await expect(page.getByRole('menuitemradio', { name: 'Inglés' })).toBeFocused()
+  await expect(page.getByRole('menuitemradio', { name: 'English' })).toBeFocused()
   await page.keyboard.press('Enter')
   await expectLogin(page, 'en')
   await expect(page.getByRole('alert')).toContainText('You canceled sign-in.')
@@ -225,7 +228,7 @@ test('keyboard selection persists through browser language changes and keeps the
   await expectLogin(page, 'en')
   await expect(page.locator('html')).not.toHaveClass(/\bdark\b/)
   await page.getByRole('button', { name: 'Language' }).click()
-  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await page.getByRole('menuitemradio', { name: 'Español' }).click()
   await expectLogin(page, 'es')
   await expect(page.getByText(/12\.480,35/)).toBeVisible()
   await page.reload()
@@ -263,10 +266,7 @@ test('switching language preserves a registration in progress and its validation
   await expect(page.getByText('Ingresa los apellidos', { exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('registro-espanol.png') })
 
-  await page.getByRole('button', { name: 'Menú de usuario' }).click()
-  const menu = page.getByRole('menuitem', { name: /Idioma/ })
-  await menu.press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await elegirIdioma(page, 'en')
 
   await expect(page).toHaveURL(/\/registrar-cliente$/)
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -285,9 +285,7 @@ test('switching language preserves a registration in progress and its validation
   expect(writes).toEqual(['/api/v1/clientes/validaciones/documento'])
   await page.screenshot({ path: testInfo.outputPath('registro-ingles.png') })
 
-  await page.getByRole('button', { name: 'User menu' }).click()
-  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await elegirIdioma(page, 'es')
   await expect(page.getByLabel('Nombres', { exact: true })).toHaveValue('Ana QA')
   await expect(page.getByText('Ingresa los apellidos', { exact: true })).toBeVisible()
 
@@ -308,9 +306,7 @@ test('switching language preserves a registration in progress and its validation
   await page.getByLabel('Calle principal, número y secundaria').fill('Calle QA 123')
   await page.getByLabel('Referencia de ubicación').fill('Frente al parque QA')
 
-  await page.getByRole('button', { name: 'Menú de usuario' }).click()
-  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await elegirIdioma(page, 'en')
   await expect(page.getByRole('heading', { name: 'Client addresses' })).toBeVisible()
   await expect(page.getByLabel('Main street, number and cross street')).toHaveValue('Calle QA 123')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
@@ -332,11 +328,9 @@ test('switching language preserves a registration in progress and its validation
 })
 
 test('the company form keeps its draft and the local validation changes language', async ({ page }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['en-US'] })
-  })
   const writes = await mockApi(page, true)
   await page.goto('/registrar-cliente')
+  await elegirIdioma(page, 'en')
   await page.getByRole('combobox', { name: 'Client type' }).click()
   await page.getByRole('option', { name: 'Legal entity' }).click()
   await page.getByLabel('Document number').fill('1234567890001')
@@ -346,9 +340,7 @@ test('the company form keeps its draft and the local validation changes language
   await page.getByLabel('Registered company name').fill('Cooperativa QA')
   await page.getByRole('button', { name: 'Continue', exact: true }).click()
   await expect(page.getByText('Enter the email address', { exact: true })).toBeVisible()
-  await page.getByRole('button', { name: 'User menu' }).click()
-  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await elegirIdioma(page, 'es')
 
   await expect(page.getByRole('heading', { name: 'Datos de la empresa' })).toBeVisible()
   await expect(page.getByLabel('Razón social')).toHaveValue('Cooperativa QA')
@@ -370,9 +362,7 @@ test('search filters and the selected profile tab survive a language change', as
   const ficha = page.locator('main a[href="/clientes-busqueda/42"]')
   await expect(ficha).toBeVisible()
 
-  await page.getByRole('button', { name: 'Menú de usuario' }).click()
-  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await elegirIdioma(page, 'en')
   await expect(page.getByRole('heading', { name: 'Find clients' })).toBeVisible()
   await expect(nombre).toHaveValue('Ana')
   await expect(ficha).toBeVisible()
@@ -384,9 +374,7 @@ test('search filters and the selected profile tab survive a language change', as
   await expect(page.getByText(fichaQA.email, { exact: true })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('ficha-ingles.png') })
 
-  await page.getByRole('button', { name: 'User menu' }).click()
-  await page.getByRole('menuitem', { name: /Language/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Spanish' }).click()
+  await elegirIdioma(page, 'es')
   await expect(page).toHaveURL(/#ficha-contacto$/)
   await expect(page.getByRole('tab', { name: 'Contacto', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText(fichaQA.email, { exact: true })).toBeVisible()
@@ -406,23 +394,17 @@ test('a server failure in the profile gives a localized next step and support re
   await expect(page.getByRole('main').getByText('qa-ref-123', { exact: true })).toBeVisible()
 })
 
-test('the editor dialog can change language without losing the client draft', async ({ page }, testInfo) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'languages', { configurable: true, value: ['es-EC'] })
-  })
+test('the editor dialog follows the chosen language and does not repeat the selector', async ({ page }, testInfo) => {
   const writes = await mockApi(page, true)
   await page.goto('/clientes-busqueda/42')
-  await page.getByRole('button', { name: 'Editar datos de identidad' }).click()
+  await elegirIdioma(page, 'en')
+  await page.getByRole('button', { name: 'Edit identity details' }).click()
   const dialog = page.getByRole('dialog')
-  const nombre = dialog.locator('#editar-nombres')
-  await nombre.fill('Ana Borrador QA')
-  await dialog.getByRole('button', { name: 'Idioma', exact: true }).click()
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
-
   await expect(dialog).toHaveAttribute('lang', 'en')
-  await expect(dialog.getByRole('button', { name: 'Language', exact: true })).toBeFocused()
   await expect(dialog.getByRole('heading', { name: 'Identity and primary email' })).toBeVisible()
-  await expect(nombre).toHaveValue('Ana Borrador QA')
+  await expect(dialog.getByRole('button', { name: /^(Idioma|Language)$/ })).toHaveCount(0)
+  await dialog.locator('#editar-nombres').fill('Ana Borrador QA')
+  await expect(dialog.locator('#editar-nombres')).toHaveValue('Ana Borrador QA')
   await expect(page).toHaveURL(/\/clientes-busqueda\/42$/)
   expect(writes).toHaveLength(0)
   await page.screenshot({ path: testInfo.outputPath('edicion-ingles.png') })
@@ -469,9 +451,7 @@ test('home switches language in place and keeps it after reload', async ({ page 
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Hola, Operador' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Pendientes por revisar' })).toBeVisible()
-  await page.getByRole('button', { name: 'Menú de usuario' }).click()
-  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await elegirIdioma(page, 'en')
   await expect(page).toHaveURL('https://enquo-idioma.test/')
   await expect(page.getByRole('heading', { name: 'Hello, Operador' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Quick actions' })).toBeVisible()
@@ -496,9 +476,7 @@ test('access editor translates in place while preserving role, permissions and d
   await main.getByRole('checkbox', { name: 'Editar cliente: Administrador' }).uncheck()
   await main.getByLabel('Motivo del cambio').fill('Borrador de prueba')
 
-  await page.getByRole('button', { name: 'Menú de usuario' }).click()
-  await page.getByRole('menuitem', { name: /Idioma/ }).press('ArrowRight')
-  await page.getByRole('menuitemradio', { name: 'Inglés' }).click()
+  await elegirIdioma(page, 'en')
 
   await expect(page).toHaveURL(/\/seguridad\/pestanas$/)
   await expect(main.getByRole('heading', { name: 'Access by function' })).toBeVisible()

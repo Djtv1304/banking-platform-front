@@ -18,7 +18,7 @@ export const adminLocalizationMessages = {
   'Desactivar registro {id}': 'Deactivate record {id}',
   'Activar registro {id}': 'Activate record {id}',
   'Eliminar registro {id}': 'Delete record {id}',
-  'Confirmar eliminar registro {id}': 'Confirm deletion of record {id}',
+  'Sí, eliminar registro {id}': 'Yes, delete record {id}',
   'Eliminamos el registro.': 'The record was deleted.',
   'Activamos el registro.': 'The record was activated.',
   'Desactivamos el registro: ya no se ofrece en los formularios.': 'The record was deactivated and is no longer offered in forms.',

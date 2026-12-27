@@ -10,7 +10,7 @@ const base = '/api/v1/parametros'
 export const BASE_HISTORIAL_AUDITORIA = '/api/v1/seguridad/historial-parametros'
 function validar<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
   const r = schema.safeParse(data)
-  if (!r.success) throw new ApiError('La respuesta del servicio de parametros no es valida.', null, 'respuesta_invalida')
+  if (!r.success) throw new ApiError('La respuesta del servicio de parámetros no es válida.', null, 'respuesta_invalida')
   return r.data
 }
 export async function listarParametros(filtros: FiltrosParametros, signal?: AbortSignal, auditoria = false) {
@@ -25,7 +25,7 @@ export async function programarValor(clave: string, entrada: EntradaValor) {
   const { data, status } = await apiClient.post<unknown>(`${base}/${encodeURIComponent(clave)}/valores`, entradaSchema.parse(entrada))
   if (status === 202) return { tipo: 'pendiente' as const, ...validar(pendienteSchema, data) }
   if (status === 201) return { tipo: 'registrado' as const, ...validar(registradoSchema, data) }
-  throw new ApiError('El servidor no confirmo el registro ni una solicitud de aprobacion.', status, 'respuesta_invalida')
+  throw new ApiError('El servidor no confirmó el registro ni una solicitud de aprobación.', status, 'respuesta_invalida')
 }
 export type ResultadoDestino =
   | { idAgencia: string | null; tipo: 'registrado'; idParametroValor: number }

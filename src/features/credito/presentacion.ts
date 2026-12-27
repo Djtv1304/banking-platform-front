@@ -4,8 +4,12 @@ import type { Message } from '@/shared/i18n/catalog'
 import type { useTranslate } from '@/shared/i18n/use-translate'
 
 type Translate = ReturnType<typeof useTranslate>
-const estados = new Set<string>(["REGISTRADA","REVISION_MANUAL","APROBADA","RECHAZADA","DESEMBOLSADA","PENDIENTE","PENDIENTE_APLICACION","APLICADA","VENCIDA","PAGADA","CANCELADA","Completada","PAGARE","CONTRATO","APROBAR","RECHAZAR","CUMPLIDO","FALTANTE","PENDIENTE_VALIDACION","GARANTIA_CONSTITUIDA","PAGARE_FIRMADO","CONTRATO_FIRMADO","APROBACION_VIGENTE","SEGURO_ACEPTADO"])
+const estados = new Set<string>(["REGISTRADA","APROBADA","RECHAZADA","DESEMBOLSADA","PENDIENTE","APLICADA","VENCIDA","PAGADA","CANCELADA","Completada","PAGARE","CONTRATO","APROBAR","RECHAZAR","CUMPLIDO","FALTANTE","GARANTIA_CONSTITUIDA","PAGARE_FIRMADO","CONTRATO_FIRMADO","SEGURO_ACEPTADO"])
 export function estadoCredito(t: Translate, code: string | null | undefined) {
+  if (code === 'REVISION_MANUAL') return t('Revisión manual')
+  if (code === 'PENDIENTE_APLICACION') return t('Pendiente de aplicación')
+  if (code === 'PENDIENTE_VALIDACION') return t('Pendiente de validación')
+  if (code === 'APROBACION_VIGENTE') return t('Aprobación vigente')
   return code != null && estados.has(code) ? t(code as Message) : code
 }
 

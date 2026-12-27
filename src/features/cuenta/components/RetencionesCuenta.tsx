@@ -162,7 +162,7 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
               {t("Orden original:")} {dinero(ret.montoSolicitado)} {t("· Pagado:")} {dinero(ret.montoPagado)} {t("· Remanente retenido:")} {dinero(ret.remanente)} {t("· Pendiente de la orden:")} {dinero(ret.pendienteOrden)}
             </p>}
             <p className="text-sm text-muted-foreground">{ret.fechaInicio}{ret.fechaFin ? ` ${t("a")} ${ret.fechaFin}` : ''}{ret.origen === 'Modulo' ? t(" · Gestionada por el módulo de origen") : ''}</p>
-            {ret.idSolicitud !== null && <Link className="text-sm underline" to={'/aprobaciones/' + ret.idSolicitud}>{t("Solicitud de retención #")}{ret.idSolicitud}</Link>}
+            {ret.idSolicitud !== null && <Link className="inline-block py-1 text-sm underline" to={'/aprobaciones/' + ret.idSolicitud}>{t("Solicitud de retención #")}{ret.idSolicitud}</Link>}
             {gestionable && judicial && !puedeLeerEvidencia && (puedeGestionarRetencion || puedePagar) &&
               <p className="text-sm text-muted-foreground">{t("Necesitas acceso a los archivos del titular para solicitar un pago o levantamiento judicial.")}</p>}
             {ret.motivoLiberacion && <p>{ret.motivoLiberacion}</p>}

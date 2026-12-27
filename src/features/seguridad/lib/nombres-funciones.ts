@@ -144,9 +144,9 @@ const originalesPorModulo: readonly (readonly [string, Readonly<Record<string, s
     "productos.editar": "Crear y editar productos y subproductos",
     "productos.estado": "Solicitar cambios de estado de productos",
     "productos.eliminar": "Eliminar producto",
-    "productos.configurar": "Configurar vinculos de productos",
+    "productos.configurar": "Configurar vínculos de productos",
     "productos.programar": "Programar condiciones, cupos y restricciones",
-    "productos.numeracion": "Solicitar reglas de numeracion de cuentas",
+    "productos.numeracion": "Solicitar reglas de numeración de cuentas",
     "productos.exportar": "Exportar ficha de producto",
   }],
   ["Catálogos", {

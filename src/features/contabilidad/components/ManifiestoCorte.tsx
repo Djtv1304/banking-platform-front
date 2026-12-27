@@ -3,10 +3,11 @@ import { formatCurrency } from '@/shared/i18n/formats'
 import type { ReactNode } from 'react'
 import { Download } from 'lucide-react'
 import type { PlanCorte } from '@/features/contabilidad/api/corte.contract'
+import { cn } from '@/shared/lib'
 import { Button } from '@/shared/ui'
 
-function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
-  return <div className="min-w-0"><dt className="text-sm text-muted-foreground">{nombre}</dt>
+function Dato({ nombre, className, children }: { nombre: string; className?: string; children: ReactNode }) {
+  return <div className={cn('min-w-0', className)}><dt className="text-sm text-muted-foreground">{nombre}</dt>
     <dd className="mt-1 font-medium break-words tabular-nums">{children}</dd></div>
 }
 
@@ -27,9 +28,9 @@ export function IdentificacionPlan({ plan }: { plan: PlanCorte }) {
       <Button variant="outline" onClick={() => descargar(plan)}><Download />{t("Descargar manifiesto")}</Button>
     </div>
     <dl className="grid gap-4 sm:grid-cols-2">
-      <Dato nombre={t('ID del plan')}><code className="select-all">{plan.idPlan}</code></Dato>
-      <Dato nombre={t('Preparador institucional')}>{plan.manifiesto.PreparadoPor}</Dato>
-      <div className="sm:col-span-2"><Dato nombre={t('Hash del plan (SHA-256)')}><code className="break-all select-all">{plan.hashPlan}</code></Dato></div>
+      <Dato nombre={t("ID del plan")}><code className="select-all">{plan.idPlan}</code></Dato>
+      <Dato nombre={t("Preparador institucional")}>{plan.manifiesto.PreparadoPor}</Dato>
+      <Dato nombre={t("Hash del plan (SHA-256)")} className="sm:col-span-2"><code className="break-all select-all">{plan.hashPlan}</code></Dato>
     </dl>
     <details><summary className="cursor-pointer font-medium">{t("Manifiesto original (JSON)")}</summary>
       <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-muted p-3 text-xs whitespace-pre-wrap break-all">{plan.contenido}</pre>
@@ -71,11 +72,11 @@ export function ManifiestoCorte({ datos }: { datos: PlanCorte["manifiesto"] }) {
     </dl>}
     <h3 className="font-semibold">{t("Conciliación de ahorro")}</h3>
     <dl className="grid gap-4 sm:grid-cols-3">
-      <Dato nombre={t('Mayor 210135')}>{usd(a.Libro210135)}</Dato>
-      <Dato nombre={t('Libro PN')}>{usd(a.LibroPN)}</Dato><Dato nombre={t('Operativo PN')}>{usd(a.OperativoPN)}</Dato>
-      <Dato nombre={t('Líneas sin mapeo')}>{a.LineasSinMapeo}</Dato>
-      <Dato nombre={t('Libro PJ')}>{usd(a.LibroPJ)}</Dato><Dato nombre={t('Operativo PJ')}>{usd(a.OperativoPJ)}</Dato>
-      <div className="sm:col-span-3"><Dato nombre={t('Evidencia de conciliación')}>{a.Evidencia}</Dato></div>
+      <Dato nombre={t("Mayor 210135")}>{usd(a.Libro210135)}</Dato>
+      <Dato nombre={t("Libro PN")}>{usd(a.LibroPN)}</Dato><Dato nombre={t("Operativo PN")}>{usd(a.OperativoPN)}</Dato>
+      <Dato nombre={t("Líneas sin mapeo")}>{a.LineasSinMapeo}</Dato>
+      <Dato nombre={t("Libro PJ")}>{usd(a.LibroPJ)}</Dato><Dato nombre={t("Operativo PJ")}>{usd(a.OperativoPJ)}</Dato>
+      <Dato nombre={t("Evidencia de conciliación")} className="sm:col-span-3">{a.Evidencia}</Dato>
     </dl>
   </section>
 }

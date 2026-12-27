@@ -43,6 +43,14 @@ describe('Una política para menú, rutas y accesos rápidos', () => {
     const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/clientes-busqueda/33'] }, createElement(Routes, null, createElement(Route, { element: createElement(RequireAuth) }, createElement(Route, { path: '*', element: createElement('p', null, 'Ficha privada') })))) )
     expect(html).not.toContain('Ficha privada')
   })
+  it('si el servidor no responde, el guard avisa sin mostrar la ficha ni mandar al inicio de sesión', () => {
+    useAuthStore.setState({ status: 'unavailable', user: null })
+    const client = new QueryClient()
+    const html = renderToStaticMarkup(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, { initialEntries: ['/clientes-busqueda/33'] }, createElement(Routes, null, createElement(Route, { element: createElement(RequireAuth) }, createElement(Route, { path: '*', element: createElement('p', null, 'Ficha privada') }))))))
+    expect(html).toContain('El servidor no responde')
+    expect(html).toContain('Reintentar')
+    expect(html).not.toContain('Ficha privada')
+  })
   it('el guard permite la ruta cuando está habilitada en la política', () => {
     useAuthStore.getState().setSession({ ...usuario, accesosSecciones: { ...accesos, habilitadas: ['/clientes-busqueda'] } })
     const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/clientes-busqueda/33'] }, createElement(Routes, null, createElement(Route, { element: createElement(RequireAuth) }, createElement(Route, { path: '*', element: createElement('p', null, 'Ficha privada') })))) )

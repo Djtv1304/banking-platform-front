@@ -16,6 +16,7 @@
     - `shared/`: Código reutilizable (`api/` para transporte y errores, `config/`  para valores públicos, `lib/` para utilidades sin UI como `cn`, `ui/` para piezas visuales reutilizables).
     - `styles/`: Estilos globales (`index.css`).
 - **Archivos Barril (Barrel Files)**: Los `index.ts` **solo** deben existir dentro de las subcarpetas de `features/` (ej. `src/features/auth/index.ts`) y `shared/` (ej. `src/shared/ui/index.ts`). Estos archivos exponen la API pública del módulo.
+- **Pantallas (`paginas.ts`)**: cada módulo se baja aparte al entrar por primera vez. Sus pantallas se exportan en `src/features/<módulo>/paginas.ts`, que sólo importa el enrutador con `import()`; las demás piezas van en el barril. `sideEffects` en `package.json` hace que un barril no arrastre lo que no se usa, así que ningún archivo de `src/` puede depender de importarse sólo por su efecto (`import '@/…'`).
 - **Importaciones**: Usar siempre el alias absoluto (ej. `import { Button } from '@/shared/ui'`).
 
 ## 03 The gotchas it's got wrong more than once

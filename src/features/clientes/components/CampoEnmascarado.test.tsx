@@ -30,7 +30,7 @@ describe('E5-05 · CampoEnmascarado', () => {
     const html = campo()
     expect(html).toContain('******4065')
     expect(html).toContain('Mostrar valor completo')
-    expect(html).toContain('aria-label="Mostrar valor completo de el documento"')
+    expect(html).toContain('aria-label="Mostrar valor completo: el documento"')
     expect(h.campos).toEqual(['identificacion'])
   })
 

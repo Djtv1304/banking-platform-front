@@ -120,8 +120,8 @@ function AyudaTraslado() {
 function accionDetalle(regla: ReglaContable, language: Language) {
   const nombre = nombreRegla(regla)
   return regla.fuente === 'PLANTILLA_ASIENTO'
-    ? translate(language, 'Ver {nombre}, versión {version}', { nombre, version: regla.Version })
-    : translate(language, regla.Naturaleza === 'I' ? 'Ver Bóveda, {nombre}, ingreso, agencia {agencia}' : 'Ver Bóveda, {nombre}, egreso, agencia {agencia}', { nombre, agencia: regla.IdAgencia })
+    ? translate(language, 'Ver detalle: {nombre}, versión {version}', { nombre, version: regla.Version })
+    : translate(language, regla.Naturaleza === 'I' ? 'Ver detalle: Bóveda, {nombre}, ingreso, agencia {agencia}' : 'Ver detalle: Bóveda, {nombre}, egreso, agencia {agencia}', { nombre, agencia: regla.IdAgencia })
 }
 
 const columnas = ['Plantilla', 'Módulo contable', 'Desde', 'Hacia', 'Estado', 'Vigencia', 'Acción']
@@ -179,7 +179,7 @@ function TablaDesplazable({ etiqueta, children }: { etiqueta: string; children: 
     <Button type="button" variant="outline" size="sm" aria-controls={id}
       className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-10" onClick={() => desplazar(1)}>{t("Desplazar tabla a la derecha")}
     </Button>
-    <div ref={region} id={id} className="overflow-x-auto rounded-xl border border-border" role="region" aria-label={etiqueta}>
+    <div ref={region} id={id} className="overflow-x-auto rounded-xl border border-border" role="region" tabIndex={0} aria-label={etiqueta}>
       {children}
     </div>
   </div>

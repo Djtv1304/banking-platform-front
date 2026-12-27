@@ -2,6 +2,7 @@
 // Sirve para exportar únicamente los componentes, hooks o tipos que otros módulos necesitan usar, ocultando los archivos internos.
 
 export { LoginPage } from '@/features/auth/pages/LoginPage';
+export { AvisoCambioAgencia } from '@/features/auth/components/AvisoCambioAgencia';
 export { AvisoInactividad } from '@/features/auth/components/AvisoInactividad';
 export { useActividadReciente } from '@/features/auth/inactividad';
 export { useAccessProfile, useAuthStatus, useAuthStore, usePermisos } from '@/features/auth/store/auth.store';
@@ -26,3 +27,6 @@ export { permiteSeccion } from '@/features/auth/lib/accesos-secciones';
 export { ActualizarAccesosButton } from '@/features/auth/components/ActualizarAccesosButton';
 export { publicar as publicarEventoSesion } from '@/features/auth/lib/canal-sesion';
 export { rutaLoginConRetorno } from '@/features/auth/lib/return-to';
+
+export { RUTA_ELEGIR_ESPACIO } from '@/features/auth/lib/espacios';
+export { permiteModulo } from '@/features/auth/lib/modulos';

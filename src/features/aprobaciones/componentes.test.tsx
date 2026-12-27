@@ -15,7 +15,7 @@ describe('componentes reutilizables de aprobaciones', () => {
   it('compara antes y despues sin depender solo del color y escapa texto', () => {
     const html = renderToStaticMarkup(<ComparadorCambios antes={{ valor: 10 }} despues={{ valor: '<script>fixture</script>' }} />)
     expect(html).toContain('Antes')
-    expect(html).toContain('Despues')
+    expect(html).toContain('Después')
     expect(html).toContain('Cambio')
     expect(html).toContain('&lt;script&gt;')
     expect(html).not.toContain('<script>fixture')
@@ -23,11 +23,11 @@ describe('componentes reutilizables de aprobaciones', () => {
   })
   it('oculta campos iguales y diferencias de formato decimal', () => {
     const html = renderToStaticMarkup(<ComparadorCambios antes={{ montoAperturaMinimo: '50.00', saldoMinimo: '10.00', periodicidadInteres: 'Mensual', tasaInteresAnual: '1.5000' }} despues={{ montoAperturaMinimo: '75', saldoMinimo: '10', periodicidadInteres: 'Mensual', tasaInteresAnual: '1.5' }} />)
-    expect(html).toContain('Monto minimo de apertura (USD)')
+    expect(html).toContain('Monto mínimo de apertura (USD)')
     expect(html).toContain('50.00')
     expect(html).toContain('75')
-    expect(html).not.toContain('Saldo minimo')
-    expect(html).not.toContain('Periodicidad de interes')
+    expect(html).not.toContain('Saldo mínimo')
+    expect(html).not.toContain('Periodicidad de interés')
     expect(html).not.toContain('Tasa anual')
   })
   it('no inventa diferencias al cambiar el orden de claves', () => {

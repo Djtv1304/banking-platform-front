@@ -5,15 +5,15 @@ export type Destino = string | null
 
 export const MODOS_ALCANCE = [
   { modo: 'global', etiqueta: 'Global', ayuda: 'Aplica a todas las agencias que no tengan un valor propio.' },
-  { modo: 'matriz', etiqueta: 'Solo matriz', ayuda: 'Aplica unicamente a la agencia matriz.' },
+  { modo: 'matriz', etiqueta: 'Solo matriz', ayuda: 'Aplica únicamente a la agencia matriz.' },
   { modo: 'una', etiqueta: 'Una agencia', ayuda: 'Aplica a una agencia especifica.' },
   { modo: 'varias', etiqueta: 'Varias agencias', ayuda: 'Registra el mismo valor en cada agencia seleccionada.' },
 ] as const satisfies readonly { modo: ModoAlcance; etiqueta: string; ayuda: string }[]
 
 export type MensajeAlcance =
-  | 'No hay una agencia matriz disponible para su usuario.'
-  | 'Seleccione una agencia.'
-  | 'Seleccione al menos una agencia.'
+  | 'No hay una agencia matriz disponible para tu usuario.'
+  | 'Selecciona una agencia.'
+  | 'Selecciona al menos una agencia.'
 
 /** Une las agencias permitidas al usuario con el tipo (Matriz/Sucursal) cuando se conoce. */
 export function opcionesAgencia(
@@ -34,10 +34,10 @@ export function destinosAlcance(modo: ModoAlcance, seleccion: string[], agencias
     case 'global': return { destinos: [null] }
     case 'matriz': {
       const matriz = agencias.filter(a => a.esMatriz).map(a => a.idAgencia)
-      return matriz.length ? { destinos: matriz } : { error: 'No hay una agencia matriz disponible para su usuario.' }
+      return matriz.length ? { destinos: matriz } : { error: 'No hay una agencia matriz disponible para tu usuario.' }
     }
-    case 'una': return elegidas.length === 1 ? { destinos: elegidas } : { error: 'Seleccione una agencia.' }
-    case 'varias': return elegidas.length ? { destinos: elegidas } : { error: 'Seleccione al menos una agencia.' }
+    case 'una': return elegidas.length === 1 ? { destinos: elegidas } : { error: 'Selecciona una agencia.' }
+    case 'varias': return elegidas.length ? { destinos: elegidas } : { error: 'Selecciona al menos una agencia.' }
   }
 }
 

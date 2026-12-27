@@ -40,7 +40,7 @@ const DARK_SLIDE = {
 const LIGHT_SLIDE = {
   text: 'text-brand-ink',
   body: 'text-brand-ink/85',
-  tagline: 'text-brand-ink/60',
+  tagline: 'text-brand-ink/70',
   stack: 'bg-brand-ink/10',
   check: 'text-brand-ink',
   barTrack: 'bg-brand-ink/15',

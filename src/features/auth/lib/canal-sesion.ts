@@ -13,7 +13,8 @@ export type MensajeSesion =
   | { tipo: 'consulta' }
   /** Una pestaña restauró la sesión: las que están en /login pueden entrar sin volver a WorkOS */
   | { tipo: 'iniciada' }
-  | { tipo: 'agencia-cambiada' }
+  /** Una pestaña eligió otra agencia operativa: las demás avisan sin recargarse solas */
+  | { tipo: 'agencia-cambiada'; idAgencia: string | null }
   | { tipo: 'accesos-cambiados' }
 
 const NOMBRE_CANAL = 'enquocoop-sesion'

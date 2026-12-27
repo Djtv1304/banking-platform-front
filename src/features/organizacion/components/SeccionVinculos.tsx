@@ -1,6 +1,5 @@
 import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
-import { useTranslate } from '@/shared/i18n/use-translate'
-import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
@@ -15,7 +14,7 @@ import {
 } from '@/features/catalogos'
 import type { DestinoVinculos, ProductoAdmin, Vinculos, VinculosVista } from '@/features/organizacion/api/productos.contract'
 import { useGuardarVinculos, useVinculos } from '@/features/organizacion/hooks/useProductosAdmin'
-import { dinero, fechaProducto, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
+import { dinero, esErrorProductoPropio, fechaProducto, mensajeErrorProducto, porcentaje } from '@/features/organizacion/lib/producto-form'
 import { alternar, comisionesPermitidas, marcarComision, marcarSeguro, segurosPermitidos, soloPropios, tasasPermitidas } from '@/features/organizacion/lib/vinculos'
 
 interface SeccionVinculosProps {
@@ -30,8 +29,15 @@ interface SeccionVinculosProps {
  * viene del producto aparece marcado y bloqueado («del producto»); las comisiones heredadas se
  * pueden exonerar solo para ese subproducto.
  */
+function mensajeVinculos(error: unknown, traducir: (mensaje: string) => string) {
+  const problema = toApiError(error)
+  const mensaje = mensajeErrorProducto(problema)
+  return esErrorProductoPropio(problema) ? traducir(mensaje) : mensaje
+}
+
 export function SeccionVinculos(props: SeccionVinculosProps) {
   const t = useTranslate()
+  const tConocido = useTranslateKnown()
   const vinculos = useVinculos(props.destino)
   return (
     <section className="flex flex-col gap-4 rounded-2xl border border-border p-4">
@@ -45,7 +51,7 @@ export function SeccionVinculos(props: SeccionVinculosProps) {
         </p>
       </div>
       {vinculos.isError ? (
-        <Aviso tono="error">{mensajeErrorProducto(toApiError(vinculos.error))}</Aviso>
+        <Aviso tono="error">{mensajeVinculos(vinculos.error, tConocido)}</Aviso>
       ) : vinculos.isPending ? (
         <Cargando texto={t("Cargando vínculos…")} />
       ) : (
@@ -117,7 +123,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
   const segurosDelProducto = segurosPermitidos(producto, seguros.data)
 
   const fallos = [tasas, comisiones, seguros, ...(esCredito ? [sistemas] : [])].filter(q => q.isError)
-  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">{t("No se cargaron todos los catalogos.")} {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>{t("Reintentar catalogos")}</Button></div>
+  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">{t("No se cargaron todos los catálogos.")} {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>{t("Reintentar catálogos")}</Button></div>
   if (tasas.isPending || comisiones.isPending || seguros.isPending || (esCredito && sistemas.isPending)) return <Cargando texto={t('Cargando catálogos…')} />
 
   const traducirRango = (min: Parameters<typeof dinero>[0], max: Parameters<typeof dinero>[0], meses?: number | null) =>
@@ -208,7 +214,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         })}
       </Grupo>
 
-      <Grupo titulo="Seguros" vacio={segurosDelProducto.length === 0 ? t("No hay seguros activos para este producto.") : null}>
+      <Grupo titulo={t("Seguros")} vacio={segurosDelProducto.length === 0 ? t("No hay seguros activos para este producto.") : null}>
         {segurosDelProducto.map((s) => {
           const delProducto = heredado?.seguros.find((x) => x.idSeguro === s.idSeguro)
           const propio = v.seguros.find((x) => x.idSeguro === s.idSeguro)
@@ -248,7 +254,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
       </Grupo>
 
       {esCredito && (
-        <Grupo titulo="Tablas de amortización" vacio={sistemas.data.length === 0 ? t("No hay sistemas activos.") : null}>
+        <Grupo titulo={t("Tablas de amortización")} vacio={sistemas.data.length === 0 ? t("No hay sistemas activos.") : null}>
           {sistemas.data.map((s) => {
             const delProducto = heredado?.sistemasAmortizacion.includes(s.codigo) ?? false
             return (
@@ -271,7 +277,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         </Grupo>
       )}
 
-      {guardar.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(guardar.error))}</Aviso>}
+      {guardar.error && <Aviso tono="error">{mensajeVinculos(guardar.error, tConocido)}</Aviso>}
       {!soloLectura && (
         <div className="flex justify-end">
           <Button type="button" onClick={enviar} disabled={guardar.isPending} className="rounded-lg px-4 font-semibold">

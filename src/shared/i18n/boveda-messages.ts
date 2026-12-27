@@ -1,4 +1,5 @@
 export const bovedaMessages = {
+  "Registra el acta que documenta la diferencia con el desglose solicitado.": "Enter the record documenting the discrepancy with the requested breakdown.",
   ". Revisa las cantidades marcadas.": ". Check the marked quantities.",
   "Abastece a": "Supplies",
   "Acta de novedad": "Discrepancy report",
@@ -54,6 +55,7 @@ export const bovedaMessages = {
   "Confirmada por": "Confirmed by",
   "Confirmar despacho": "Confirm dispatch",
   "Confirmar recepción": "Confirm receipt",
+  "Registra el efectivo contado en la bóveda de origen e indica el acta que documenta el retorno, aunque el conteo coincida.": "Enter the cash counted at the originating vault and specify the record documenting the return, even if the count matches.",
   "Confirmar retorno": "Confirm return",
   "Consulta los movimientos de efectivo de una bóveda.": "View cash movements for a vault.",
   "Consultando las solicitudes…": "Loading requests…",

@@ -1,4 +1,5 @@
 import { ApiError, apiClient, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
+import { RUTA_ELEGIR_ESPACIO } from '@/features/auth/lib/espacios'
 import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgenciasSchema, meResponseSchema, type LogoutResponse } from '@/features/auth/api/auth.contract'
 
 /**
@@ -6,17 +7,17 @@ import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgen
  * hacia el dominio de WorkOS, algo que un fetch/XHR no puede seguir.
  */
 export function buildLoginUrl(returnTo?: string) {
-  const query = returnTo && returnTo !== '/' ? `?${new URLSearchParams({ return_to: returnTo })}` : ''
-  return `${AUTH_ENDPOINTS.login}${query}`
+  const destino = returnTo && returnTo !== '/' ? returnTo : RUTA_ELEGIR_ESPACIO
+  return `${AUTH_ENDPOINTS.login}?${new URLSearchParams({ return_to: destino })}`
 }
 
 /**
  * Usuario de la sesión actual (la cookie viaja sola gracias a `withCredentials`).
  * Si la respuesta no tiene la forma esperada (p. ej. HTML porque el backend no está conectado),
- * se rechaza y la sesión queda anónima en lugar de romper la app.
+ * se rechaza y la app avisa de que el servidor no responde.
  */
 export async function getMe() {
-  const { data, status } = await apiClient.get<unknown>(AUTH_ENDPOINTS.me)
+  const { data, status } = await apiClient.get<unknown>(AUTH_ENDPOINTS.me, { timeout: 30_000 })
   const result = meResponseSchema.safeParse(data)
   if (!result.success) {
     throw new ApiError('No pudimos verificar tu sesión. Inténtalo más tarde.', status, 'respuesta_invalida')

@@ -406,7 +406,7 @@ test('aporte rechazado por cambio de política en el envío: definitivo, se vuel
   await expect(page.getByText('Aporte registrado')).toHaveCount(0)
   await page.getByRole('button', { name: 'Volver a editar' }).click()
   await page.getByRole('button', { name: 'Revisar aporte' }).click()
-  expect(prevalidaciones).toHaveLength(2)
+  await expect.poll(() => prevalidaciones.length).toBe(2)
   await series(page, /1 serie$/).fill('AS01')
   await confirmarAporte(page).click()
   await expect(page.getByText('Aporte registrado')).toBeVisible()

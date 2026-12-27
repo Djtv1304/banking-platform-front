@@ -8,6 +8,7 @@ import { useAuthStore } from '@/features/auth/store/auth.store'
 import { entradaColorTemaSchema, temaInstitucionalSchema } from '@/features/parametros/api/parametros.contract'
 import {
   aplicarTemaInstitucional,
+  calcularPrimarioOscuro,
   calcularTextoSobrePrimario,
   calcularVarianteClara,
   calcularVarianteInk,
@@ -60,6 +61,22 @@ describe('tema de color institucional', () => {
     },
   )
 
+  it.each([
+    '#660C6B', '#FF8F00', '#FFFF00', '#00E5FF', '#1D4ED8', '#000000', '#FFFFFF', '#0A2540', '#0F766E', '#B91C1C', '#777777',
+  ])('en modo oscuro el primario de %s se distingue del fondo y su texto se lee', (hex) => {
+    const primario = calcularPrimarioOscuro(hex)
+    expect(esHexColor(primario)).toBe(true)
+    for (const fondo of ['#111113', '#18191B', '#232427']) {
+      expect(contrastRatio(primario, fondo)).toBeGreaterThanOrEqual(3)
+    }
+    expect(contrastRatio(primario, calcularTextoSobrePrimario(primario))).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('en modo oscuro no toca un color institucional que ya se distingue', () => {
+    expect(calcularPrimarioOscuro('#FF8F00')).toBe('#FF8F00')
+    expect(calcularPrimarioOscuro('#00E5FF')).toBe('#00E5FF')
+  })
+
   it('elige texto legible sobre primario segun luminancia', () => {
     expect(calcularTextoSobrePrimario('#660C6B')).toBe('#FFFFFF')
     expect(calcularTextoSobrePrimario('#FF8F00')).toBe('#0F172A')
@@ -73,12 +90,16 @@ describe('tema de color institucional', () => {
     expect(esHexColor(el.style.getPropertyValue('--brand-amber-ink'))).toBe(true)
     expect(esHexColor(el.style.getPropertyValue('--brand-amber-light'))).toBe(true)
     expect(el.style.getPropertyValue('--brand-on-primary')).toBe('#FFFFFF')
+    expect(el.style.getPropertyValue('--brand-amber-night')).toBe(calcularPrimarioOscuro('#1D4ED8'))
+    expect(el.style.getPropertyValue('--brand-on-primary-night')).toBe('#FFFFFF')
 
     limpiarTemaInstitucional(el)
     expect(el.style.getPropertyValue('--brand-amber')).toBe('')
     expect(el.style.getPropertyValue('--brand-amber-ink')).toBe('')
     expect(el.style.getPropertyValue('--brand-amber-light')).toBe('')
     expect(el.style.getPropertyValue('--brand-on-primary')).toBe('')
+    expect(el.style.getPropertyValue('--brand-amber-night')).toBe('')
+    expect(el.style.getPropertyValue('--brand-on-primary-night')).toBe('')
   })
 
   it('valida los contratos de GET /parametros/tema y POST valor YYYYMMDD', () => {

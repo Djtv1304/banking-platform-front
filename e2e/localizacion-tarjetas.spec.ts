@@ -107,4 +107,3 @@ test('Tarjetas: solicitud cambia idioma y conserva la búsqueda, cuenta y nombre
   await expect(page.locator('#nombreTarjeta')).toHaveValue('NOMBRE PROPIO Ñ')
   await expect(writes).toEqual([])
 })
-

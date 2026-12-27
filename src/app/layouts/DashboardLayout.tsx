@@ -1,37 +1,25 @@
 import { NotificacionesAprobaciones, useAccesosAprobaciones } from '@/features/aprobaciones'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import {
-  CircleHelp,
   Building2,
-  LogOut,
-  Moon,
   PanelLeft,
-  Sun,
 } from 'lucide-react'
 
-import { EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, formatRol, formatRoles, hasAnyRole, signOut, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { AvisoCambioAgencia, EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, hasAnyRole, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
 import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
 import { cn } from '@/shared/lib'
-import { useThemeStore } from '@/shared/theme'
-import { useAgencias } from '@/features/catalogos'
+import { BajandoPantalla, HeaderUser, UserMenu } from '@/app/layouts/encabezado'
 import { InstitucionDocumentTitle, useInstitucion } from '@/shared/institucion'
 import {
   Aviso,
   Badge,
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from '@/shared/ui'
-import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { LOCALES } from '@/shared/i18n/language-store'
+import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LanguageMenu } from '@/shared/ui/language-menu'
 
 const SIDEBAR_STORAGE_KEY = 'enquocoop-sidebar-collapsed'
@@ -54,10 +42,12 @@ export function DashboardLayout() {
   const { nombre, sitioWeb } = useInstitucion()
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const { pathname, state } = useLocation()
+  const contenido = useRef<HTMLElement>(null)
   const roles = useAuthStore((state) => state.user?.roles)
   const permisos = usePermisos()
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
   const autorizacion = useAuthStore((state) => state.user?.autorizacion)
+  const modulos = useAuthStore((state) => state.user?.modulos)
   // Si la configuración no llega (error o tabla sin crear) se usa el menú por defecto
   const pestanas = usePestanas(Boolean(roles?.length) && !autorizacion?.activa).data
   const aprobaciones = useAccesosAprobaciones()
@@ -71,7 +61,7 @@ export function DashboardLayout() {
     refetchInterval: 60_000,
     retry: false,
   })
-  const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion)
+  const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion, modulos)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))
@@ -83,7 +73,18 @@ export function DashboardLayout() {
 
   return (
     <div className="flex h-svh bg-panel print:block print:h-auto print:bg-white">
-      <InstitucionDocumentTitle />
+      <InstitucionDocumentTitle pagina={currentPage && localize(currentPage.label)} />
+      <a
+        href="#contenido"
+        // Sin cambiar la dirección: el enrutador lo tomaría como una navegación
+        onClick={(event) => {
+          event.preventDefault()
+          contenido.current?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-primary-foreground focus:ring-3 focus:ring-ring/50 focus:outline-none print:hidden"
+      >
+        {t('Saltar al contenido')}
+      </a>
       <aside
         className={cn(
           'flex shrink-0 flex-col print:hidden border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200',
@@ -128,9 +129,10 @@ export function DashboardLayout() {
                 <NavLink
                   key={to}
                   to={to}
+                  // Con el menú abierto el nombre sale del texto visible; plegado sólo queda el icono
                   aria-label={
-                    to === '/aprobaciones'
-                      ? t('Aprobaciones: {v1} pendientes para mi', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
+                    !collapsed ? undefined : to === '/aprobaciones'
+                      ? t('Aprobaciones: {v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
                       : to === '/auditoria/alertas' && alertasNuevas.data
                         ? t('Alertas de seguridad: {v1} nuevas', { v1: alertasNuevas.data.nuevas })
                         : undefined
@@ -151,9 +153,11 @@ export function DashboardLayout() {
                     <>
                       <Icon className={cn('size-[18px] shrink-0', isActive && currentPage?.to === to && 'text-link')} />
                       {!collapsed && <span className={to.startsWith('/creditos') ? 'min-w-0 whitespace-normal leading-snug' : 'truncate'}>{localize(label)}</span>}
-                      {!collapsed && to === '/aprobaciones' && <Badge variant="secondary" aria-hidden="true">{aprobaciones.data?.pendientesParaMi ?? 0}</Badge>}
+                      {!collapsed && to === '/aprobaciones' && (
+                        <Conteo numero={aprobaciones.data?.pendientesParaMi ?? 0} texto={t('{v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })} />
+                      )}
                       {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
-                        <Badge variant="secondary" aria-hidden="true">{alertasNuevas.data.nuevas}</Badge>
+                        <Conteo numero={alertasNuevas.data.nuevas} texto={t('{v1} nuevas', { v1: alertasNuevas.data.nuevas })} />
                       )}
                       {!collapsed && enPreparacion && (
                         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
@@ -185,15 +189,6 @@ export function DashboardLayout() {
 
           <div className="ml-auto flex items-center sm:gap-1 max-sm:[&_button]:ml-0 max-sm:[&_button]:size-8">
             <EstadoActualizacionAccesos />
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label={t('Ayuda')}
-              title={t('Ayuda')}
-              className="size-9 rounded-lg text-muted-foreground"
-            >
-              <CircleHelp className="size-[18px]" />
-            </Button>
             <NotificacionesAprobaciones />
             <HeaderUser />
             <div className="md:ml-3"><LanguageMenu compacto /></div>
@@ -202,10 +197,12 @@ export function DashboardLayout() {
         </header>
 
         <div className="print:hidden border-b border-border bg-card px-4 py-2 sm:px-6"><SelectorAgencia /></div>
+        <AvisoCambioAgencia />
+        <BajandoPantalla />
         {/* `relative`: lo absoluto sin ancestro posicionado (p. ej. `sr-only`) queda dentro del scroll y no alarga el documento */}
-        <main className="relative print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
-          {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tiene acceso a esta sección.')}</Aviso>}
-          <Outlet />
+        <main ref={contenido} id="contenido" tabIndex={-1} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+            {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tienes acceso a esta sección.')}</Aviso>}
+            <Outlet />
         </main>
       </div>
       <AvisoInactividad />
@@ -213,115 +210,12 @@ export function DashboardLayout() {
   )
 }
 
-/** Agencia del usuario: «Agencia <nombre>» (o el id mientras el catálogo no responda) o «Sin agencia asignada» */
-function useAgenciaLabel() {
-  const t = useTranslate()
-  const idAgencia = useAuthStore((state) => state.user?.idAgencia ?? null)
-  const nombreAgencia = useAuthStore((state) => state.user?.nombreAgencia)
-  const { data: agencias } = useAgencias()
-  const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
-  if (contexto.data?.alcanceGlobal || (contexto.data?.accesoTodasAgencias && contexto.data.agenciasPermitidas.length > 1)) return t('Acceso a todas las agencias')
-  if (!idAgencia) return t('Sin agencia asignada')
-  const agencia = agencias?.find((item) => item.idAgencia === idAgencia)
-  return t('Agencia {v1}', { v1: agencia?.nombre ?? nombreAgencia ?? idAgencia })
-}
-
-function UltimoIngreso() {
-  const t = useTranslate()
-  const language = useLanguage()
-  const ultimaConexion = useAuthStore((state) => state.user?.ultimaConexion)
-  if (!ultimaConexion) return null
-  const fecha = new Intl.DateTimeFormat(LOCALES[language], {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil',
-  }).format(new Date(ultimaConexion))
-  return <span className="truncate text-xs text-muted-foreground">{t('Último ingreso')} · {fecha}</span>
-}
-
-/** Usuario, rol, agencia e institución en el encabezado (desde `md`; en móvil se ven en el menú de usuario) */
-function HeaderUser() {
-  const localize = useTranslateKnown()
-  const { nombre } = useInstitucion()
-  const user = useAuthStore((state) => state.user)
-  const agencia = useAgenciaLabel()
-  if (!user) return null
-
+/** Insignia del menú: se ve el número y el lector de pantalla oye qué cuenta */
+function Conteo({ numero, texto }: { numero: number; texto: string }) {
   return (
-    <div className="ml-2 hidden max-w-72 min-w-0 flex-col items-end md:flex">
-      <span className="max-w-full truncate text-sm font-semibold text-heading">{user.nombre || user.email}</span>
-      <span className="max-w-full truncate text-xs text-muted-foreground">
-        {formatRoles(user.roles).split(', ').map(localize).join(', ')} · {agencia} · {nombre}
-      </span>
-      <UltimoIngreso />
-    </div>
-  )
-}
-
-function UserMenu() {
-  const t = useTranslate()
-  const localize = useTranslateKnown()
-  const { nombre } = useInstitucion()
-  const user = useAuthStore((state) => state.user)
-  const agencia = useAgenciaLabel()
-  const theme = useThemeStore((state) => state.theme)
-  const toggleTheme = useThemeStore((state) => state.toggleTheme)
-  const [signingOut, setSigningOut] = useState(false)
-  const displayName = user?.nombre || user?.email || ''
-  const isDark = theme === 'dark'
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        aria-label={t('Menú de usuario')}
-        className="ml-2 flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-      >
-        {displayName.slice(0, 1).toUpperCase() || '?'}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="w-64 rounded-xl p-1.5">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 px-2.5 py-2 font-normal">
-          <span className="truncate text-sm font-semibold text-heading">{displayName}</span>
-          <span className="truncate text-sm text-muted-foreground">{user?.email}</span>
-          <span className="truncate text-xs text-muted-foreground">
-            {agencia} · {nombre}
-          </span>
-          <UltimoIngreso />
-          {user && user.roles.length > 0 ? (
-            <span className="mt-1.5 flex flex-wrap gap-1">
-              {user.roles.map((role) => (
-                <Badge key={role} className="h-5 bg-info/30 px-2 text-xs text-foreground">
-                  {localize(formatRol(role))}
-                </Badge>
-              ))}
-            </span>
-          ) : (
-            <span className="mt-1.5 text-xs text-muted-foreground">{t('Sin rol asignado')}</span>
-          )}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          onSelect={(event) => {
-            event.preventDefault()
-            toggleTheme()
-          }}
-          className="h-9 gap-2.5 rounded-lg px-2.5"
-        >
-          {isDark ? <Moon className="size-4" /> : <Sun className="size-4" />}
-          {t('Tema')}
-          <span className="ml-auto text-xs text-muted-foreground">{isDark ? t('Oscuro') : t('Claro')}</span>
-        </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem
-          variant="destructive"
-          disabled={signingOut}
-          onSelect={() => {
-            setSigningOut(true)
-            void signOut()
-          }}
-          className="h-9 gap-2.5 rounded-lg px-2.5"
-        >
-          <LogOut className="size-4" />
-          {signingOut ? t('Cerrando sesión…') : t('Cerrar sesión')}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <>
+      <Badge variant="secondary" aria-hidden="true">{numero}</Badge>
+      <span className="sr-only">{texto}</span>
+    </>
   )
 }

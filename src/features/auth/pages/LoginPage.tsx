@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { ThemeToggle } from '@/shared/ui'
-import { HelpCenterCard } from '@/features/auth/components/HelpCenterCard'
 import { SignInButton } from '@/features/auth/components/SignInButton'
 import { SignupCard } from '@/features/auth/components/SignupCard'
 import { PromoSlider } from '@/features/auth/components/promo-slider/PromoSlider'
 import { borrarCierrePendiente, leerCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
 import { getLoginErrorMessage, getMotivoCierreMessage, type AvisoLogin } from '@/features/auth/lib/login-errors'
 import { sanitizeReturnTo } from '@/features/auth/lib/return-to'
-import { useAuthStore } from '@/features/auth/store/auth.store'
+import { useAuthStatus, useAuthStore } from '@/features/auth/store/auth.store'
 import { InstitucionDocumentTitle } from '@/shared/institucion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LanguageMenu } from '@/shared/ui/language-menu'
@@ -27,6 +26,9 @@ export function LoginPage() {
   const [cierre] = useState(() =>
     getMotivoCierreMessage(useAuthStore.getState().motivoCierre ?? pendiente?.motivo ?? null),
   )
+
+  const sinRespuesta = useAuthStatus() === 'unavailable'
+  const avisoError = error ?? (sinRespuesta ? getLoginErrorMessage('AUTENTICACION_NO_DISPONIBLE') : null)
 
   useEffect(() => {
     if (useAuthStore.getState().motivoCierre) useAuthStore.getState().consumirMotivoCierre()
@@ -49,7 +51,6 @@ export function LoginPage() {
       <InstitucionDocumentTitle />
       <aside className="hidden w-120 shrink-0 flex-col gap-6 lg:flex">
         <PromoSlider />
-        <HelpCenterCard />
       </aside>
 
       <main className="flex flex-1 flex-col rounded-[28px] bg-panel p-6">
@@ -66,8 +67,8 @@ export function LoginPage() {
                 {t('Ingresa con tu usuario de funcionario para atender a los clientes de la cooperativa.')}
               </p>
 
-              {error ? (
-                <LoginNotice aviso={error} tono="error" />
+              {avisoError ? (
+                <LoginNotice aviso={avisoError} tono="error" />
               ) : (
                 cierre && <LoginNotice aviso={cierre} tono="info" />
               )}
@@ -101,7 +102,7 @@ function LoginNotice({ aviso, tono }: { aviso: AvisoLogin; tono: 'error' | 'info
       }
     >
       <p>{localize(aviso.mensaje)}</p>
-      {aviso.nota && <p className="mt-2 text-xs opacity-80">{localize(aviso.nota)}</p>}
+      {aviso.nota && <p className="mt-2 text-xs">{localize(aviso.nota)}</p>}
     </div>
   )
 }

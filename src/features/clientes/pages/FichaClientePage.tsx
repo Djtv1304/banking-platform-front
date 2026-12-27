@@ -20,7 +20,7 @@ import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
 import { Badge, Button } from '@/shared/ui'
-import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
+import { permiteModulo, usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
 import { GestionCliente, type AccionesClienteHandle } from '@/features/clientes/components/GestionCliente'
 import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
 import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
@@ -144,13 +144,15 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   )
   // Mismos roles que GET /clientes/{id}/habilitacion: el cajero no la consulta (ficha reducida).
   const verHabilitacion = (roles ?? []).some((rol) => ROLES_HABILITACION.includes(rol.trim().toUpperCase()))
-  const verBuro = (roles ?? []).some((rol) => ROLES_BURO.includes(rol.trim().toUpperCase()))
-  const verCartera = (roles ?? []).some(rol => ['AUDITOR', 'CONTADOR', 'ADMIN'].includes(rol))
+  // Solicitudes, cartera y situación financiera son del módulo de créditos
+  const conCreditos = useAuthStore((estado) => permiteModulo('/creditos', estado.user?.modulos))
+  const verBuro = conCreditos && (roles ?? []).some((rol) => ROLES_BURO.includes(rol.trim().toUpperCase()))
+  const verCartera = conCreditos && (roles ?? []).some(rol => ['AUDITOR', 'CONTADOR', 'ADMIN'].includes(rol))
   const agencias = useAgencias()
   const agencia = agencias.data.find((item) => item.idAgencia === cliente.idAgenciaRegistro)
   const id = cliente.idCliente
   const permisosFinancieros = useAuthStore((estado) => estado.user?.permisos)
-  const verSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN', 'APROBADOR_CREDITO'].includes(rol))
+  const verSituacion = conCreditos && (roles ?? []).some(rol => ['ASESOR', 'ADMIN', 'APROBADOR_CREDITO'].includes(rol))
   const editarSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol)) &&
     permisosFinancieros?.includes('cre-evaluacion') === true && !['Eliminado', 'Bloqueado'].includes(cliente.estado)
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))

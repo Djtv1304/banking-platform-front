@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Copy } from 'lucide-react'
 
-import { toApiError } from '@/shared/api'
+import { mensajePropio, toApiError } from '@/shared/api'
 import { Aviso } from '@/shared/ui/aviso'
 import { Button } from '@/shared/ui/button'
 import { useTranslate } from '@/shared/i18n/use-translate'
@@ -18,14 +18,8 @@ export function ErrorApi({ error, reintentar, mensaje, className }: {
 }) {
   const t = useTranslate()
   const normalizado = toApiError(error)
-  // Solo los errores sintéticos propios, sin detalle externo, tienen texto localizable.
-  const mensajeNormalizado = normalizado.status === null && normalizado.code === 'network_error'
-    && normalizado.message === 'No pudimos conectarnos con el servidor. Revisa tu conexión.'
-    ? t('No pudimos conectarnos con el servidor. Revisa tu conexión.')
-    : normalizado.status === null && normalizado.code === 'unknown'
-      && normalizado.message === 'Ocurrió un error inesperado. Inténtalo nuevamente.'
-      ? t('Ocurrió un error inesperado. Inténtalo nuevamente.')
-      : normalizado.message
+  const propio = mensajePropio(normalizado)
+  const mensajeNormalizado = propio ? t(propio) : normalizado.message
   const [copiado, setCopiado] = useState(false)
 
   async function copiar(codigo: string) {

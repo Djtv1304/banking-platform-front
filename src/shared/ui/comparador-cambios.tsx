@@ -1,7 +1,7 @@
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import type { ReactNode } from 'react'
 
-const ETIQUETAS: Record<string, string> = { montoAperturaMinimo: 'Monto minimo de apertura (USD)', saldoMinimo: 'Saldo minimo (USD)', tasaInteresAnual: 'Tasa anual (%)', costoMantenimiento: 'Mantenimiento (USD)', periodicidadInteres: 'Periodicidad de interes', periodicidadCosto: 'Periodicidad de mantenimiento', mesesInactividad: 'Meses de inactividad', aplicaACuentasExistentes: 'Aplicar a cuentas existentes', vigenciaDesde: 'Fecha de inicio', vigenciaHasta: 'Fecha final', cupoDiarioMaximo: 'Cupo diario (USD)', cupoMensualMaximo: 'Cupo mensual (USD)', montoMaxTransaccion: 'Maximo por transaccion (USD)', maxTransaccionesDia: 'Transacciones por dia', tipoRestriccion: 'Tipo de restriccion', descripcion: 'Descripcion', cantidad: 'Cantidad', monto: 'Monto (USD)', dias: 'Dias' }
+const ETIQUETAS: Record<string, string> = { montoAperturaMinimo: 'Monto mínimo de apertura (USD)', saldoMinimo: 'Saldo mínimo (USD)', tasaInteresAnual: 'Tasa anual (%)', costoMantenimiento: 'Mantenimiento (USD)', periodicidadInteres: 'Periodicidad de interés', periodicidadCosto: 'Periodicidad de mantenimiento', mesesInactividad: 'Meses de inactividad', aplicaACuentasExistentes: 'Aplicar a cuentas existentes', vigenciaDesde: 'Fecha de inicio', vigenciaHasta: 'Fecha final', cupoDiarioMaximo: 'Cupo diario (USD)', cupoMensualMaximo: 'Cupo mensual (USD)', montoMaxTransaccion: 'Máximo por transacción (USD)', maxTransaccionesDia: 'Transacciones por día', tipoRestriccion: 'Tipo de restricción', descripcion: 'Descripción', cantidad: 'Cantidad', monto: 'Monto (USD)', dias: 'Días' }
 export function nombreCampo(clave: string): string {
   return ETIQUETAS[clave] ?? clave.replaceAll('_', ' ').replace(/([a-z])([A-Z])/g, '$1 $2')
 }
@@ -62,8 +62,8 @@ export function ComparadorCambios({ antes, despues, presentacion }: { antes: Rec
   const a = filas(antes), b = filas(despues)
   const claves = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(clave => !valoresIguales(a[clave], b[clave], clave)).sort((a, b) => a.localeCompare(b, 'es'))
   if (!claves.length) return <p className="text-sm text-muted-foreground">{t("No hay valores modificados en este conjunto.")}</p>
-  return <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="sr-only">{t("Comparacion del estado anterior y el cambio propuesto")}</caption>
-    <thead className="bg-muted/50"><tr><th scope="col" className="p-3">{t("Campo")}</th><th scope="col" className="p-3">{t("Antes")}</th><th scope="col" className="p-3">{t("Despues")}</th></tr></thead>
+  return <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="sr-only">{t("Comparación del estado anterior y el cambio propuesto")}</caption>
+    <thead className="bg-muted/50"><tr><th scope="col" className="p-3">{t("Campo")}</th><th scope="col" className="p-3">{t("Antes")}</th><th scope="col" className="p-3">{t("Después")}</th></tr></thead>
     <tbody>{claves.map((clave) => <tr key={clave} className="border-t border-border"><th scope="row" className="p-3 font-medium">{clave.split('.').map(segmento => presentacion?.campo?.(segmento) ?? (Object.hasOwn(ETIQUETAS, segmento) ? localize(nombreCampo(segmento)) : nombreCampo(segmento))).join(' / ')}<span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-950">{t("Cambio")}</span></th><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(a[clave], clave.split('.').at(-1) ?? clave, a, presentacion, localize, locale)}</td><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(b[clave], clave.split('.').at(-1) ?? clave, b, presentacion, localize, locale)}</td></tr>)}</tbody>
   </table></div>
 }

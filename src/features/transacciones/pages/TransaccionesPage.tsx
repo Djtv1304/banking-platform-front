@@ -63,7 +63,7 @@ export function TransaccionesPage() {
 
   const verCuenta = (idCuenta: number) =>
     puedeVerCuentas ? (
-      <Link to={`/cuentas/${idCuenta}`} className="font-medium text-primary underline-offset-4 hover:underline">
+      <Link to={`/cuentas/${idCuenta}`} className="font-medium text-link underline-offset-4 hover:underline">
         {t('Ver cuenta')}
       </Link>
     ) : (
@@ -72,7 +72,7 @@ export function TransaccionesPage() {
 
   const verAsiento = (idAsiento: number, numero: string) =>
     puedeVerAsientos ? (
-      <Link to={`/contabilidad/asientos?asiento=${idAsiento}`} className="font-medium text-primary underline-offset-4 hover:underline">
+      <Link to={`/contabilidad/asientos?asiento=${idAsiento}`} className="font-medium text-link underline-offset-4 hover:underline">
         {numero}
       </Link>
     ) : (
@@ -81,7 +81,7 @@ export function TransaccionesPage() {
 
   const verAprobacion = (idSolicitud: number) =>
     puedeVerAprobaciones ? (
-      <Link to={`/aprobaciones/${idSolicitud}`} className="font-medium text-primary underline-offset-4 hover:underline">
+      <Link to={`/aprobaciones/${idSolicitud}`} className="font-medium text-link underline-offset-4 hover:underline">
         {t('Solicitud')} {idSolicitud}
       </Link>
     ) : (

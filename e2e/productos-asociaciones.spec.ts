@@ -21,7 +21,7 @@ async function simular(page: Page, opciones: { lectura?: boolean; herencia?: boo
     if (ruta.endsWith('/aprobaciones/notificaciones')) return responder({ items: [], total: 0 })
     if (ruta.endsWith('/catalogos/agencias')) return responder([{ idAgencia: '001', codigo: '001', nombre: 'Agencia Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A' }])
     if (ruta.endsWith('/catalogos/tasas-interes')) return estado.falloCatalogo ? responder({ title: 'Catalogo no disponible', status: 503, detail: 'No se pudo consultar el catalogo de tasas.' }, 503) : responder(tasas)
-    if (ruta.endsWith('/catalogos/comisiones')) return responder([{ idComision: 5, codigoComision: 'COM-5', tipoComision: 'Servicio', tipoCalculo: 'Fijo', valor: 2, nombreCanal: 'Ventanilla', descripcion: 'Comision de servicio' }])
+    if (ruta.endsWith('/catalogos/comisiones')) return responder([{ idComision: 5, codigoComision: 'COM-5', tipoComision: 'Servicio', tipoCalculo: 'Fijo', valor: 2, nombreCanal: 'Ventanilla', descripcion: 'Comision de servicio', naturaleza: 'RECARGO' }])
     if (ruta.endsWith('/catalogos/seguros')) return responder([{ idSeguro: 7, codigoSeguro: 'SEG-7', nombre: 'Seguro de proteccion', aseguradora: 'Aseguradora QA', tipoCalculo: 'Fijo', valor: 3 }])
     if (ruta.endsWith('/catalogos/sistemas-amortizacion')) return responder([{ codigo: 'FRANCES', nombre: 'Frances', descripcion: 'Cuota fija' }])
     const coincidencia = ruta.match(/\/subproductos\/(41|42)\/(ficha|vinculos|vigencias|cupos)$/)
@@ -92,10 +92,10 @@ test('respeta herencia, exoneracion propia y no elimina asociaciones comunes', a
 test('sin permiso solo consulta; conserva las pestanas de vigencias y numeracion', async ({ page }) => {
   const estado = await simular(page, { lectura: true, tipo: 'Cuenta', herencia: true })
   await page.goto('/productos/subproductos/41/condiciones?tab=configuracion')
-  await expect(page.getByText('Solo tiene permisos de lectura.', { exact: true })).toBeVisible()
+  await expect(page.getByText('Solo tienes permisos de lectura.', { exact: true })).toBeVisible()
   await expect(page.locator('#vin-tasa-1')).toBeDisabled()
   await expect(page.getByRole('button', { name: /Guardar v/ })).toHaveCount(0)
-  for (const nombre of ['Condiciones', 'Cupos por canal', 'Restricciones', 'Numeracion']) await expect(page.getByRole('tab', { name: nombre, exact: true })).toBeVisible()
+  for (const nombre of ['Condiciones', 'Cupos por canal', 'Restricciones', 'Numeración']) await expect(page.getByRole('tab', { name: nombre, exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Restricciones', exact: true }).click()
   await expect(page.getByRole('tabpanel', { name: 'Restricciones', exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Tasas y cargos', exact: true }).click()
@@ -107,11 +107,11 @@ test('sin permiso solo consulta; conserva las pestanas de vigencias y numeracion
 test('un catalogo fallido impide vaciar vinculos y el error de guardado queda visible', async ({ page }) => {
   const estado = await simular(page, { falloCatalogo: true })
   await page.goto('/productos/subproductos/41/condiciones?tab=configuracion')
-  await expect(page.getByRole('button', { name: 'Reintentar catalogos', exact: true })).toBeVisible({ timeout: 15000 })
+  await expect(page.getByRole('button', { name: 'Reintentar catálogos', exact: true })).toBeVisible({ timeout: 15000 })
   await expect(page.getByRole('button', { name: /Guardar v/ })).toHaveCount(0)
   expect(estado.escrituras).toHaveLength(0)
   estado.falloCatalogo = false
-  await page.getByRole('button', { name: 'Reintentar catalogos', exact: true }).click()
+  await page.getByRole('button', { name: 'Reintentar catálogos', exact: true }).click()
   await page.locator('#vin-tasa-1').check()
   estado.rechazo = true
   await page.getByRole('button', { name: /Guardar v/ }).click()

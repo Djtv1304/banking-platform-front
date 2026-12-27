@@ -1,5 +1,2 @@
-export { ParametrosPage } from '@/features/parametros/pages/ParametrosPage'
-export { ParametroDetallePage } from '@/features/parametros/pages/ParametroDetallePage'
 export { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
-export { LimitesOperacionPage } from '@/features/parametros/pages/LimitesOperacionPage'
 export { TemaInstitucional } from '@/features/parametros/components/TemaInstitucional'

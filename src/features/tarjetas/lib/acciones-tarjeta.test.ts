@@ -167,6 +167,15 @@ describe('mensajes', () => {
     )
   })
 
+  it('distingue la autoaprobación de la falta de permiso para cambiar el estado', () => {
+    const autoaprobacion = new ApiError('Debe resolver otra persona.', 403, 'AUTOAPROBACION_NO_PERMITIDA')
+    const sinPermiso = new ApiError('Falta el acceso de aprobación.', 403, 'SIN_PERMISO_APROBACION')
+    expect(mensajeErrorAccionTarjeta(autoaprobacion, 'estado')).toBe(
+      'Otra persona con permiso de aprobación debe completar este cambio de estado.',
+    )
+    expect(mensajeErrorAccionTarjeta(sinPermiso, 'estado')).toBe('No tienes permiso para cambiar el estado de esta tarjeta.')
+  })
+
   it('las reglas de negocio tienen texto propio y lo demás usa el del backend', () => {
     expect(mensajeErrorAccionTarjeta(new ApiError('x', 409, 'ACTIVACION_AUTOMATICA'), 'estado')).toContain('se activa sola')
     expect(mensajeErrorAccionTarjeta(new ApiError('Otro error', 409, 'OTRO'), 'estado')).toBe('Otro error')

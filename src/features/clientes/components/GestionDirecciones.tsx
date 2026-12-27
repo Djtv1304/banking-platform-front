@@ -80,7 +80,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
       {soloLectura && <p className="text-sm text-muted-foreground">{t("Direcciones disponibles solo para consulta.")}</p>}
       {puedeVerSensible && (consulta.data?.length ?? 0) > 0 && revelacion.estado.fase === 'cerrado' &&
         <Button type="button" size="sm" variant="outline" className="self-start" onClick={revelacion.abrir}
-          aria-label={t("Mostrar completas las direcciones")}>{t("Mostrar valor completo")}</Button>}
+          aria-label={t("Mostrar valor completo: {etiqueta}", { etiqueta: t("las direcciones") })}>{t("Mostrar valor completo")}</Button>}
       <PanelRevelacion id={`revelar-direcciones-${idCliente}`} etiqueta="las direcciones" control={revelacion} />
       {revelacion.estado.fase === 'visible' && <div className="flex flex-wrap items-center gap-3">
         <AvisoOcultamiento />

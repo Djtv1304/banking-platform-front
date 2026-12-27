@@ -266,9 +266,9 @@ const MENSAJES: Record<string, string> = {
 
 export const esErrorProductoPropio = (error: ApiError) => error.status === 403 || Object.hasOwn(MENSAJES, error.code)
 
-export function mensajeErrorProducto(error: ApiError) {
-  if (error.status === 403) return 'No tienes permiso para esta operaci\u00f3n.'
-  return MENSAJES[error.code] ?? error.message
+export function mensajeErrorProducto(error: ApiError, traducir?: (mensaje: string) => string) {
+  const mensaje = error.status === 403 ? 'No tienes permiso para esta operación.' : MENSAJES[error.code] ?? error.message
+  return traducir && esErrorProductoPropio(error) ? traducir(mensaje) : mensaje
 }
 
 const CAMPO_DEL_ERROR: Record<string, CampoProducto> = {

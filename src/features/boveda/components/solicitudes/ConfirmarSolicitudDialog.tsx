@@ -1,6 +1,7 @@
 import { errorCampoBoveda } from '@/features/boveda/lib/campos'
 import type { Message } from '@/shared/i18n/catalog'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
@@ -10,7 +11,7 @@ import { toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { useDenominaciones } from '@/features/catalogos'
 import { mensajeErrorOperacion } from '@/features/boveda/api/bovedas.api'
-import { REFERENCIA_REMESA_MAX, type AccionSolicitud, type ConfirmacionSolicitud, type SolicitudMovimiento } from '@/features/boveda/api/bovedas.contract'
+import { REFERENCIA_REMESA_MAX, type AccionSolicitud, type ConfirmacionSolicitud, type PiezaDesglose, type SolicitudMovimiento } from '@/features/boveda/api/bovedas.contract'
 import { Campo } from '@/features/boveda/components/Campo'
 import { CuadriculaDenominaciones } from '@/features/boveda/components/operaciones/CuadriculaDenominaciones'
 import { DialogoOperacion, ErrorOperacion } from '@/features/boveda/components/operaciones/DialogoOperacion'
@@ -38,7 +39,7 @@ const TEXTOS_CONFIRMACION: Record<AccionSolicitud, { titulo: Message; descripcio
   },
   devolucion: {
     titulo: 'Confirmar retorno',
-    descripcion: 'Registra las piezas devueltas que contaste al recibirlas en la bóveda de origen.',
+    descripcion: 'Registra el efectivo contado en la bóveda de origen e indica el acta que documenta el retorno, aunque el conteo coincida.',
     exito: 'Retorno confirmado.',
   },
   cierre: {
@@ -67,17 +68,24 @@ const formulario = z.object({
 type Formulario = z.infer<typeof formulario>
 type CampoReferencia = keyof typeof REFERENCIAS
 
-function esquema(accion: AccionSolicitud, solicitud: SolicitudMovimiento, campos: CampoReferencia[], requiereGuia: boolean) {
+function difiereConteo(conteo: PiezaDesglose[], solicitado: SolicitudMovimiento['desglose']) {
+  const piezasSolicitadas = new Map(solicitado.map((pieza) => [pieza.idDenominacion, pieza.cantidad]))
+  return conteo.length !== piezasSolicitadas.size ||
+    conteo.some(({ idDenominacion, cantidad }) => piezasSolicitadas.get(idDenominacion) !== cantidad)
+}
+
+function requiereActaRecepcion(conteo: PiezaDesglose[], solicitud: SolicitudMovimiento, actaPedidaPorServidor: boolean) {
+  return solicitud.tipoMovimiento === 'Traslado' && (actaPedidaPorServidor || difiereConteo(conteo, solicitud.desglose))
+}
+
+function esquema(accion: AccionSolicitud, solicitud: SolicitudMovimiento, campos: CampoReferencia[], requiereGuia: boolean, actaPedidaPorServidor: boolean) {
   const cuentaPiezas = accion === 'recepcion' || accion === 'devolucion'
   return formulario.superRefine((datos, ctx) => {
     if (cuentaPiezas) validarCantidades(datos.cantidades, ctx)
-    const conteo = armarDesglose(datos.cantidades)
-    const piezasSolicitadas = new Map(solicitud.desglose.map((pieza) => [pieza.idDenominacion, pieza.cantidad]))
-    const discrepancia = conteo.length !== piezasSolicitadas.size ||
-      conteo.some(({ idDenominacion, cantidad }) => piezasSolicitadas.get(idDenominacion) !== cantidad)
     for (const campo of campos) {
       const obligatoria = campo === 'comprobanteBanco' ||
-        (campo === 'actaNovedad' && (accion === 'devolucion' || discrepancia)) ||
+        (campo === 'actaNovedad' && (accion === 'devolucion' ||
+          requiereActaRecepcion(armarDesglose(datos.cantidades), solicitud, actaPedidaPorServidor))) ||
         ((campo === 'precinto' || campo === 'numeroGuia') && (requiereGuia || Boolean(datos.numeroGuia || datos.precinto)))
       if (obligatoria && !datos[campo]) {
         ctx.addIssue({ code: 'custom', path: [campo], message: 'Ingresa la referencia requerida.' })
@@ -86,7 +94,7 @@ function esquema(accion: AccionSolicitud, solicitud: SolicitudMovimiento, campos
   })
 }
 
-function payload(accion: AccionSolicitud, formulario: Formulario): ConfirmacionSolicitud {
+function payload(accion: AccionSolicitud, formulario: Formulario, solicitud: SolicitudMovimiento, actaPedidaPorServidor: boolean): ConfirmacionSolicitud {
   const { numeroGuia, precinto, actaNovedad, comprobanteBanco, cantidades } = formulario
   const guia = { numeroGuia: numeroGuia || undefined, precinto: precinto || undefined }
   switch (accion) {
@@ -94,8 +102,11 @@ function payload(accion: AccionSolicitud, formulario: Formulario): ConfirmacionS
       return { accion, datos: {} }
     case 'despacho':
       return { accion, datos: guia }
-    case 'recepcion':
-      return { accion, datos: { ...guia, desglose: armarDesglose(cantidades), actaNovedad: actaNovedad || undefined } }
+    case 'recepcion': {
+      const desglose = armarDesglose(cantidades)
+      const requiereActa = requiereActaRecepcion(desglose, solicitud, actaPedidaPorServidor)
+      return { accion, datos: { ...guia, desglose, actaNovedad: requiereActa ? actaNovedad : undefined } }
+    }
     case 'devolucion':
       return { accion, datos: { desglose: armarDesglose(cantidades), actaNovedad } }
     case 'cierre':
@@ -123,21 +134,28 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
   const textos = TEXTOS_CONFIRMACION[accion]
   const operacion = useAvanzarSolicitudMovimiento(solicitud.idSolicitudMovimiento)
   const catalogo = useDenominaciones()
-  const { control, register, handleSubmit, setError, formState: { errors } } = useForm<Formulario>({
-    resolver: zodResolver(esquema(accion, solicitud, campos, requiereGuia)),
+  const [actaPedidaPorServidor, setActaPedidaPorServidor] = useState(false)
+  const { control, register, handleSubmit, setError, formState: { errors, submitCount } } = useForm<Formulario>({
+    resolver: zodResolver(esquema(accion, solicitud, campos, requiereGuia, actaPedidaPorServidor)),
     defaultValues: { numeroGuia: '', precinto: '', actaNovedad: '', comprobanteBanco: '', cantidades: {} },
   })
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
-  const totalContado = totalDesglose(armarDesglose(cantidades), valoresDeSolicitud(solicitud, catalogo.data))
+  const conteo = armarDesglose(cantidades)
+  const conteoIniciado = submitCount > 0 || Object.values(cantidades).some((cantidad) => cantidad.trim() !== '')
+  const mostrarActa = accion === 'devolucion' ||
+    (recepcion && conteoIniciado && requiereActaRecepcion(conteo, solicitud, actaPedidaPorServidor))
+  const totalContado = totalDesglose(conteo, valoresDeSolicitud(solicitud, catalogo.data))
   const pendiente = operacion.isPending
   const errorCantidades = errorCampoBoveda(errors.cantidades as { message?: string; type?: string } | undefined, language)
 
   const enviar = async (datos: Formulario) => {
     try {
-      await operacion.mutateAsync(payload(accion, datos))
+      await operacion.mutateAsync(payload(accion, datos, solicitud, actaPedidaPorServidor))
       onConfirmada(textos.exito)
     } catch (error) {
-      for (const { field, message } of toApiError(error).fields) {
+      const problema = toApiError(error)
+      if (recepcion && !provision && problema.code === 'ACTA_NOVEDAD_REQUERIDA') setActaPedidaPorServidor(true)
+      for (const { field, message } of problema.fields) {
         const campo = campos.find((nombre) => field.endsWith(nombre))
         if (campo) setError(campo, { type: 'server', message }, { shouldFocus: true })
         if (field.includes('desglose')) setError('cantidades', { type: 'server', message })
@@ -181,14 +199,16 @@ export function ConfirmarSolicitudDialog({ accion, solicitud, onCerrar, onConfir
             </p>
           </>
         )}
-        {campos.map((campo) => {
+        {campos.filter((campo) => campo !== 'actaNovedad' || mostrarActa).map((campo) => {
           const id = `remesa-${campo}`
+          const actaRecepcion = campo === 'actaNovedad' && recepcion
           return (
             <Campo key={campo} id={id} label={t(REFERENCIAS[campo])} error={errorCampoBoveda(errors[campo], language)}
-              ayuda={campo === 'actaNovedad' && recepcion ? t("Obligatoria si el efectivo recibido difiere del solicitado.") : undefined}
+              ayuda={actaRecepcion ? t('Registra el acta que documenta la diferencia con el desglose solicitado.') : undefined}
             >
               <Input id={id} maxLength={REFERENCIA_REMESA_MAX} className={campoClassName} disabled={pendiente}
-                {...ariaCampo(id, errorCampoBoveda(errors[campo], language), campo === 'actaNovedad' && recepcion)} {...register(campo)}
+                aria-required={campo === 'actaNovedad' || undefined}
+                {...ariaCampo(id, errorCampoBoveda(errors[campo], language), actaRecepcion)} {...register(campo)}
               />
             </Campo>
           )

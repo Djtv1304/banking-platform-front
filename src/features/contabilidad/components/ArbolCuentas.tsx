@@ -1,3 +1,4 @@
+import { translate, type Message } from '@/shared/i18n/catalog'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { formatCurrency } from '@/shared/i18n/formats'
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
@@ -18,6 +19,18 @@ interface ArbolCuentasProps {
   seleccionada: number | null
   onAlternar: (id: number, abrir: boolean) => void
   onSeleccionar: (id: number) => void
+}
+
+/** Lo mismo que muestra la fila: el árbol se lee por el nombre del elemento, no por sus columnas. */
+function nombreAccesible(cuenta: NodoCuenta['cuenta'], activa: boolean, language: ReturnType<typeof useLanguage>): string {
+  const t = (key: Message) => translate(language, key)
+  return [
+    `${cuenta.codigoCuenta} ${cuenta.nombreCuenta}`,
+    ...(activa ? [] : [t('inactiva')]),
+    `${t('saldo')} ${formatCurrency(language, cuenta.saldo, 'USD')}`,
+    ...(cuenta.naturaleza.trim() ? [`${t('naturaleza')} ${etiquetaCodigoContable(cuenta.naturaleza, language).toLowerCase()}`] : []),
+    cuenta.esImputable ? t('imputable') : t('no imputable'),
+  ].join(', ')
 }
 
 /**
@@ -65,7 +78,7 @@ export function ArbolCuentas({ raices, abiertos, visibles, coincidencias, selecc
             else elementos.current.delete(id)
           }}
           role="treeitem"
-          aria-label={`${cuenta.codigoCuenta} ${cuenta.nombreCuenta}${activa ? '' : t(', inactiva')}`}
+          aria-label={nombreAccesible(cuenta, activa, language)}
           aria-level={nodo.nivel}
           aria-setsize={hermanos.length}
           aria-posinset={indice + 1}

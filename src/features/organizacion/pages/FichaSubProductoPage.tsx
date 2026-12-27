@@ -38,7 +38,7 @@ export function FichaSubProductoPage() {
   const canales = useQuery({ queryKey: ['productos', 'cupos', Number(idSubProducto)], queryFn: () => obtenerCupos(Number(idSubProducto)), enabled: ficha.data !== undefined && ficha.data.producto.tipoProducto !== 'Credito' })
   const puedeImprimir = hasPermission(usePermisos(), PERMISOS.productosExportar)
 
-  if (ficha.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(ficha.error))}</Aviso>
+  if (ficha.isError) return <Aviso tono="error">{mensajeErrorProducto(toApiError(ficha.error), tConocido)}</Aviso>
   if (ficha.isPending) return <Cargando texto={t("Cargando ficha…")} />
   const { producto, condiciones, fecha, subproducto: sub, elegibilidad: e, cupos, restricciones, tasas, comisiones, seguros, sistemasAmortizacion } = ficha.data
   const delProducto = (heredado: boolean) => heredado ? t(' · del producto') : ''
@@ -65,7 +65,7 @@ export function FichaSubProductoPage() {
           {t('Imprimir')}
         </Button>}
       </div>
-      {imprimir.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(imprimir.error))}</Aviso>}
+      {imprimir.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(imprimir.error), tConocido)}</Aviso>}
       <header>
         <p className="text-sm text-muted-foreground">
           {tConocido(ETIQUETA_TIPO[producto.tipoProducto])} · {producto.nombreProducto}
@@ -138,7 +138,7 @@ export function FichaSubProductoPage() {
           </Bloque>
           <div className="flex flex-col gap-2 print:hidden">
             {canales.data && <AvisoCanalSinCupo canales={canales.data} idSubProducto={sub.idSubProducto} />}
-            <Link to={rutaCuposCanal(sub.idSubProducto)} className="text-sm text-primary underline">{t("Configurar cupos por canal")}</Link>
+            <Link to={rutaCuposCanal(sub.idSubProducto)} className="text-sm text-link underline">{t("Configurar cupos por canal")}</Link>
           </div>
           </>
         )}

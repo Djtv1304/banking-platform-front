@@ -54,7 +54,7 @@ export function FuncionesRolPage() {
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-primary"><ShieldCheck className="size-4" />{t("Administración de seguridad")}</div>
+          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-link"><ShieldCheck className="size-4" />{t("Administración de seguridad")}</div>
           <h1 className="text-3xl font-bold tracking-tight text-heading sm:text-4xl">{t("Accesos por función")}</h1>
           <p className="mt-2 max-w-3xl text-muted-foreground">{t("Elige un rol y configura lo que puede consultar o hacer. Revisa los cambios antes de guardarlos.")}</p>
         </div>
@@ -93,7 +93,7 @@ export function FuncionesRolPage() {
             const pendientes = editor.cambios.filter((c) => c.rol === r).length
             return <button key={r} type="button" aria-pressed={r === seleccionado} onClick={() => setRol(r)}
               className={`flex min-h-16 min-w-0 items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-ring ${r === seleccionado ? 'bg-primary/15 text-heading ring-1 ring-primary/50' : 'text-muted-foreground hover:bg-muted'}`}>
-              <Users className={`size-4 shrink-0 ${r === seleccionado ? 'text-primary' : ''}`} />
+              <Users className={`size-4 shrink-0 ${r === seleccionado ? 'text-link' : ''}`} />
               <span className="min-w-0"><span className="block break-words text-sm font-semibold">{rolVisible(r)}</span><span className="block text-xs text-muted-foreground">{t(cantidad === 1 ? "{n} función" : "{n} funciones", { n: cantidad })}{pendientes ? ` · ${t(pendientes === 1 ? "{n} cambio" : "{n} cambios", { n: pendientes })}` : ''}</span></span>
             </button>
           })}</div>

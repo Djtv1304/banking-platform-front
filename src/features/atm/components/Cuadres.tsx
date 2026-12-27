@@ -167,9 +167,9 @@ function Fila({ cuadre, puedeOperar, codigo }: { cuadre: Cuadre; puedeOperar: bo
             <p>{localError(alerta.error, t('consultar la alerta de integridad'), mensajeErrorAtm, t)}</p>
           ) : alerta.data ? (
             <dl className="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-3">
-              <div><dt className="text-xs opacity-80">{t('Saldo de gavetas')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoGavetasArqueo)}</dd></div>
-              <div><dt className="text-xs opacity-80">{t('Saldo físico declarado')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoFisicoDeclarado)}</dd></div>
-              <div><dt className="text-xs opacity-80">{t('Diferencia de integridad')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.diferenciaIntegridad)}</dd></div>
+              <div><dt className="text-xs">{t('Saldo de gavetas')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoGavetasArqueo)}</dd></div>
+              <div><dt className="text-xs">{t('Saldo físico declarado')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.saldoFisicoDeclarado)}</dd></div>
+              <div><dt className="text-xs">{t('Diferencia de integridad')}</dt><dd className="font-semibold tabular-nums">{formatearMonto(alerta.data.diferenciaIntegridad)}</dd></div>
             </dl>
           ) : null}
         </Aviso>

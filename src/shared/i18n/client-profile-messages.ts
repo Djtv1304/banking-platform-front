@@ -50,7 +50,7 @@ export const clientProfileMessages = {
   "Confirmar": "Confirm",
   "Sin dato registrado": "No data recorded",
   "Mostrar valor completo": "Show full value",
-  "Mostrar valor completo de {etiqueta}": "Show full value of {etiqueta}",
+  "Mostrar valor completo: {etiqueta}": "Show full value: {etiqueta}",
   "Ocultar": "Hide",
   "Ocultar {etiqueta}": "Hide {etiqueta}",
   "Se ocultará automáticamente en {segundos} segundos.": "It will be hidden automatically in {segundos} seconds.",

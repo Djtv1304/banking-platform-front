@@ -36,6 +36,12 @@ describe('catalog integrity', () => {
     }
   })
 
+  it('keeps the accents in the Spanish source', () => {
+    const sinTilde = /(?<!\p{L})(\p{L}+[cs]ion|parametros?|numeros?|minimos?|maximos?|ultim[oa]s?|codigos?|creditos?|debitos?|limites?|dias?|catalogos?|vinculos?|digitos?|modulos?|periodos?|historicos?|unicamente|despues|todavia|tambien|para mi)(?!\p{L})/iu
+    const visible = (source: string) => source.replace(/\{[^}]*\}/g, '')
+    expect(Object.keys(english).filter((source) => sinTilde.test(visible(source)))).toEqual([])
+  })
+
   it('falls back to the Spanish source for an unexpectedly missing English key', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {

@@ -1,4 +1,5 @@
 export const tarjetasMessages = {
+  "Otra persona con permiso de aprobación debe completar este cambio de estado.": "Another authorized approver must complete this status change.",
   "Selecciona una agencia operativa para consultar las tarjetas por renovar.": "Select an operating branch to view cards due for renewal.",
   "Buscando tarjetas…": "Searching for cards…",
   "No hay tarjetas por renovar en la agencia operativa.": "No cards are due for renewal at the operating branch.",

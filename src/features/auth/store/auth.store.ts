@@ -4,7 +4,8 @@ import type { MeResponse, MotivoCierre } from '@/features/auth/api/auth.contract
 import { getAccessProfile, type AccessProfile } from '@/features/auth/lib/access'
 import { accionesPermitidas, type Permiso } from '@/shared/lib'
 
-export type AuthStatus = 'restoring' | 'authenticated' | 'anonymous'
+/** `unavailable`: el servidor no respondió al preguntar por la sesión, así que no se sabe si sigue abierta */
+export type AuthStatus = 'restoring' | 'authenticated' | 'anonymous' | 'unavailable'
 
 /**
  * Solo datos para pintar la UI. No hay tokens en el navegador: la sesión vive en la cookie
@@ -17,6 +18,7 @@ interface AuthState {
   motivoCierre: MotivoCierre | null
   setSession: (me: MeResponse) => void
   clearSession: (motivo?: MotivoCierre | null) => void
+  marcarSinRespuesta: () => void
   consumirMotivoCierre: () => void
 }
 
@@ -26,6 +28,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
   motivoCierre: null,
   setSession: (me) => set({ status: 'authenticated', user: me, motivoCierre: null }),
   clearSession: (motivo = null) => set({ status: 'anonymous', user: null, motivoCierre: motivo }),
+  marcarSinRespuesta: () => set({ status: 'unavailable', user: null }),
   consumirMotivoCierre: () => set({ motivoCierre: null }),
 }))
 

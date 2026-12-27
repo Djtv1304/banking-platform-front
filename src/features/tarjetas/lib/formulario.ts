@@ -22,7 +22,7 @@ export const opcionClassName = cn(
 /** Texto largo (motivos) con el mismo estilo que los campos */
 export const textareaClassName = cn(
   'min-h-28 w-full resize-y rounded-xl border border-border bg-field px-4 py-3 text-base text-foreground outline-none',
-  'placeholder:text-muted-foreground/80 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
+  'placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50',
   'aria-invalid:border-destructive dark:bg-field',
 )
 

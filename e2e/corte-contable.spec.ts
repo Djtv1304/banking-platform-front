@@ -386,8 +386,8 @@ test('ADMIN supervisa saldos, custodios y solicitudes desde la página de Reclas
   await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar|Cancelar solicitud|Revocar corte)$/ })).toHaveCount(0)
   await page.getByRole('link', { name: 'Volver al historial de reclasificación' }).click()
   await expect(page.getByRole('heading', { name: 'Historial de solicitudes' })).toBeVisible()
-  await page.getByRole('link', { name: /Aprobaciones: .* pendientes para mi/ }).click()
-  await page.getByRole('button', { name: /Pendientes para mi/ }).click()
+  await page.getByRole('link', { name: /Aprobaciones .* pendientes para mí/ }).click()
+  await page.getByRole('button', { name: /Pendientes para mí/ }).click()
   await expect(page.getByText('No hay solicitudes en esta bandeja.')).toBeVisible()
   expect(peticiones.filter(p => p.ruta.startsWith(api)).map(p => [p.metodo, p.ruta])).toEqual([
     ['GET', api + '/contexto'], ['GET', api + '/' + IdPlan],

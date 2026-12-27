@@ -31,7 +31,7 @@ export const clienteUpdateSchema = z.strictObject({
     const campos = Object.keys(datos).filter((campo) => campo !== 'idArchivoRespaldo')
     const sensibles = campos.filter((campo) => (CAMPOS_SENSIBLES as readonly string[]).includes(campo))
     return sensibles.length === 0 || sensibles.length === campos.length
-  }, 'Guarde por separado los datos que requieren aprobación.')
+  }, 'Guarda por separado los datos que requieren aprobación.')
   // El backend responde 422 RESPALDO_NO_APLICA si no hay campos sensibles en el payload.
   .refine((datos) => {
     if (datos.idArchivoRespaldo === undefined) return true

@@ -20,7 +20,9 @@ const catalog = { clave: 'grupos-producto', nombre: 'Tipos de productos', descri
 const links = { tasasInteres: [], comisiones: [], seguros: [], sistemasAmortizacion: [] }
 const preview = { ejemplo: '12300000001', estadoSecuencia: 'DISPONIBLE', agenciaEjemplo: null }
 
-async function prepare(page: Page, readonly = false) {
+type ListScenario = 'normal' | 'forbidden' | 'no-groups' | 'no-products' | 'links-forbidden' | 'detail-forbidden'
+
+async function prepare(page: Page, readonly = false, scenario: ListScenario = 'normal') {
   const writes: string[] = []
   const agency = { idAgencia: '001', codigo: '001', nombre: 'Matriz QA', estado: 'A', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito' }
   const fixtures: Record<string, unknown> = {
@@ -29,15 +31,15 @@ async function prepare(page: Page, readonly = false) {
     '/aprobaciones/accesos': { puedeVer: true, puedeSolicitar: !readonly, pendientesParaMi: 0, diasResaltar: 30 },
     '/aprobaciones/notificaciones': { items: [], total: 0 },
     '/catalogos/agencias': [agency],
-    '/productos': [product, certificate],
-    '/productos/grupos': [group, contributions],
+    '/productos': scenario === 'no-products' ? [] : [product, certificate],
+    '/productos/grupos': scenario === 'no-groups' ? [] : [group, contributions],
     '/productos/9': product,
     '/productos/10': certificate,
     '/productos/9/vinculos': links,
     '/productos/tipos': [{ idTipoProducto: 1, codigo: 'AHO', nombre: 'Cuenta de ahorro', tipoProducto: 'Cuenta', tipoCuenta: 'Ahorro' }],
     '/productos/subproductos/41/ficha': { producto: product, subproducto: model, elegibilidad: { edadMinima: 18, tipoClientePermitido: 'Ambos' }, tasas: [], comisiones: [], seguros: [], sistemasAmortizacion: [], cupos: [] },
     '/productos/subproductos/41/vinculos': links,
-    '/productos/subproductos/41/vigencias': { fechaConsulta: '2026-11-19', condiciones: [], cupos: [], restricciones: [], solicitudes: [], tiposRestriccion: [] },
+    '/productos/subproductos/41/vigencias': { fechaConsulta: '2026-11-19', condiciones: [], cupos: [], restricciones: [], solicitudes: [], tiposRestriccion: [{ codigo: 'SIN_RETIROS_DIAS', nombre: 'Regla propia ñ', usaDias: true, usaMonto: false, usaCantidad: false }] },
     '/productos/subproductos/41/cupos': [],
     '/productos/subproductos/41/activacion': { completa: false, puntos: [] },
     '/productos/subproductos/41/numeracion': { ...preview, regla: null, historial: [], usada: false, solicitudPendiente: null },
@@ -64,11 +66,115 @@ async function prepare(page: Page, readonly = false) {
       writes.push(request.method() + ' ' + pathname)
       return route.fulfill({ status: 405, json: { code: 'ESCRITURA_PROHIBIDA_EN_PRUEBA' } })
     }
+    if ((scenario === 'forbidden' && pathname === '/productos/grupos') ||
+        (scenario === 'detail-forbidden' && pathname === '/productos/subproductos/41/ficha') ||
+        (scenario === 'links-forbidden' && pathname === '/productos/9/vinculos')) {
+      return route.fulfill({ status: 403, json: { code: 'FORBIDDEN', detail: 'Denegado QA' } })
+    }
     if (Object.hasOwn(fixtures, pathname)) return route.fulfill({ json: fixtures[pathname] })
     return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
   })
   return writes
 }
+
+test('Consulta de Productos conserva los datos propios y los permisos al cambiar de idioma', async ({ page }) => {
+  const writes = await prepare(page, true)
+  await page.goto('/productos?grupo=CTA')
+  const original = await page.evaluateHandle(() => document)
+  const main = page.getByRole('main')
+  await expect(main.getByText('Solo consulta', { exact: true })).toBeVisible()
+  for (const language of ['en', 'es'] as const) {
+    await switchLanguage(page, language)
+    await expect(main.getByText(language === 'es' ? 'Solo consulta' : 'Read only', { exact: true })).toBeVisible()
+    await expect(main.getByText('Cuenta propia ñ', { exact: true })).toBeVisible()
+    await expect(main.getByText('Descripción propia ñ', { exact: true })).toBeVisible()
+    await expect(main.getByRole('button', { name: /^(Nuevo subproducto|New subproduct|Tipos de productos|Product types)$/ })).toHaveCount(0)
+  }
+  await main.getByRole('searchbox').fill('ninguna-coincidencia-ñ')
+  await expect(main.getByText('Ningún subproducto coincide con los filtros.')).toBeVisible()
+  await switchLanguage(page, 'en')
+  await expect(main.getByText('No subproducts match the filters.')).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(main.getByRole('searchbox')).toHaveValue('ninguna-coincidencia-ñ')
+  await main.getByRole('searchbox').clear()
+  await expect(main.getByText('Cuenta propia ñ', { exact: true })).toBeVisible()
+  expect(await page.evaluate(d => d === document, original)).toBe(true)
+  expect(writes).toEqual([])
+})
+
+const listScenarios = [
+  ['forbidden', 'No tienes permiso para esta operación.', "You don't have permission for this operation."],
+  ['no-groups', 'Todavía no hay tipos de productos.', 'There are no product types yet.'],
+  ['no-products', 'Cuentas todavía no tiene subproductos.', 'Accounts has no subproducts yet.'],
+] as const
+
+for (const [scenario, es, en] of listScenarios) {
+  test(`Listado de Productos traduce el aviso sin recargar: ${scenario}`, async ({ page }) => {
+    const writes = await prepare(page, true, scenario)
+    await page.goto('/productos?grupo=CTA')
+    const original = await page.evaluateHandle(() => document)
+    const main = page.getByRole('main')
+    await expect(main.getByText(es)).toBeVisible()
+    await switchLanguage(page, 'en')
+    await expect(main.getByText(en)).toBeVisible()
+    await switchLanguage(page, 'es')
+    await expect(main.getByText(es)).toBeVisible()
+    expect(await page.evaluate(d => d === document, original)).toBe(true)
+    expect(writes).toEqual([])
+  })
+}
+
+test('Ficha de subproducto muestra el 403 propio en ambos idiomas', async ({ page }) => {
+  const writes = await prepare(page, false, 'detail-forbidden')
+  await page.goto('/productos/subproductos/41/ficha')
+  const main = page.getByRole('main')
+  await expect(main.getByText('No tienes permiso para esta operación.')).toBeVisible()
+  await switchLanguage(page, 'en')
+  await expect(main.getByText("You don't have permission for this operation.")).toBeVisible()
+  await switchLanguage(page, 'es')
+  await expect(main.getByText('No tienes permiso para esta operación.')).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('Vínculos de producto muestra el 403 propio en ambos idiomas', async ({ page }) => {
+  const writes = await prepare(page, false, 'links-forbidden')
+  await page.goto('/productos/9')
+  await page.getByRole('button', { name: 'Tasas y cargos' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.getByText('No tienes permiso para esta operación.')).toBeVisible()
+  await simulateLanguageUpdate(page, 'en')
+  await expect(dialog.getByText("You don't have permission for this operation.")).toBeVisible()
+  await simulateLanguageUpdate(page, 'es')
+  await expect(dialog.getByText('No tienes permiso para esta operación.')).toBeVisible()
+  expect(writes).toEqual([])
+})
+
+test('Programación mantiene restricciones y explica los cupos en ambos idiomas', async ({ page }) => {
+  const writes = await prepare(page)
+  await page.goto('/productos/subproductos/41/condiciones')
+  const dialog = page.getByRole('dialog')
+  await page.getByRole('tab', { name: 'Restricciones' }).click()
+  await page.getByRole('button', { name: 'Programar nuevo conjunto' }).click()
+  await expect(dialog.getByLabel('Tipo de restricción')).toHaveValue('SIN_RETIROS_DIAS')
+  await dialog.getByLabel('Descripción').fill('Regla propia ñ / 01')
+  await dialog.getByLabel('Días').fill('7')
+  await simulateLanguageUpdate(page, 'en')
+  await expect(dialog.getByLabel('Restriction type')).toHaveValue('SIN_RETIROS_DIAS')
+  await expect(dialog.getByLabel('Description')).toHaveValue('Regla propia ñ / 01')
+  await expect(dialog.getByLabel('Days')).toHaveValue('7')
+  await simulateLanguageUpdate(page, 'es')
+  await expect(dialog.getByLabel('Descripción')).toHaveValue('Regla propia ñ / 01')
+  await expect(dialog.getByLabel('Días')).toHaveValue('7')
+  await page.keyboard.press('Escape')
+  await page.getByRole('tab', { name: 'Cupos por canal' }).click()
+  await page.getByRole('button', { name: 'Programar nuevo conjunto' }).click()
+  await expect(dialog.getByText(/márcalo y completa sus importes/)).toBeVisible()
+  await simulateLanguageUpdate(page, 'en')
+  await expect(dialog.getByText(/The request includes the full set of channels/)).toBeVisible()
+  await simulateLanguageUpdate(page, 'es')
+  await expect(dialog.getByText(/se aplicará el menor entre el límite/)).toBeVisible()
+  expect(writes).toEqual([])
+})
 
 test('Productos conserva filtros y texto propio; formulario en ambos idiomas y simulación de estado abierto', async ({ page }) => {
   const writes = await prepare(page)
@@ -153,12 +259,12 @@ test('detalle, ficha, programación y numeración siguen el idioma y preservan e
 
   await page.goto('/productos/subproductos/41/condiciones')
   await page.getByRole('button', { name: 'Programar nuevo conjunto' }).click()
-  await dialog.getByLabel('Monto minimo de apertura (USD)').fill('12.34')
+  await dialog.getByLabel('Monto mínimo de apertura (USD)').fill('12.34')
   await test.step('SIMULACIÓN de estado: programación abierta conserva importe', async () => {
     await simulateLanguageUpdate(page, 'en')
     await expect(dialog.getByLabel('Minimum opening amount (USD)')).toHaveValue('12.34')
     await simulateLanguageUpdate(page, 'es')
-    await expect(dialog.getByLabel('Monto minimo de apertura (USD)')).toHaveValue('12.34')
+    await expect(dialog.getByLabel('Monto mínimo de apertura (USD)')).toHaveValue('12.34')
   })
   await dialog.getByRole('button', { name: 'Volver', exact: true }).click()
   await switchLanguage(page, 'en')

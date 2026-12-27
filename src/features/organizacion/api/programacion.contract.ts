@@ -19,7 +19,7 @@ export function centavos(valor: string): bigint | null {
   const [entero, decimal = ''] = valor.split('.')
   return BigInt(entero) * 100n + BigInt(decimal.padEnd(2, '0'))
 }
-type MensajeGrilla = "{canal}: ingrese importes positivos de hasta dos decimales." | "{canal}: el maximo por transaccion no puede superar el diario ni este el mensual." | "{canal}: ingrese de 1 a 10000 transacciones por dia."
+type MensajeGrilla = "{canal}: ingresa importes positivos de hasta dos decimales." | "{canal}: el máximo por transacción no puede superar el diario ni este el mensual." | "{canal}: ingresa de 1 a 10000 transacciones por día."
 
 export function validarGrilla(
   filas: EntradaCupoVigencia[],
@@ -27,9 +27,9 @@ export function validarGrilla(
 ): string | null {
   for (const f of filas.filter(f => f.habilitado)) {
     const diario = centavos(f.cupoDiarioMaximo), mensual = centavos(f.cupoMensualMaximo), transaccion = centavos(f.montoMaxTransaccion)
-    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return mostrar("{canal}: ingrese importes positivos de hasta dos decimales.", f.nombreCanal)
-    if (transaccion > diario || diario > mensual) return mostrar("{canal}: el maximo por transaccion no puede superar el diario ni este el mensual.", f.nombreCanal)
-    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return mostrar("{canal}: ingrese de 1 a 10000 transacciones por dia.", f.nombreCanal)
+    if (diario === null || mensual === null || transaccion === null || diario <= 0n || transaccion <= 0n) return mostrar("{canal}: ingresa importes positivos de hasta dos decimales.", f.nombreCanal)
+    if (transaccion > diario || diario > mensual) return mostrar("{canal}: el máximo por transacción no puede superar el diario ni este el mensual.", f.nombreCanal)
+    if (!/^\d{1,5}$/.test(f.maxTransaccionesDia) || Number(f.maxTransaccionesDia) < 1 || Number(f.maxTransaccionesDia) > 10_000) return mostrar("{canal}: ingresa de 1 a 10000 transacciones por día.", f.nombreCanal)
   }
   return null
 }

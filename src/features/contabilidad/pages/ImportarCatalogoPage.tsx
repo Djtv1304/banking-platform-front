@@ -25,7 +25,7 @@ function validarArchivo(archivo: File): string | null {
     return 'Selecciona un archivo con extensión .csv y un nombre de hasta 200 caracteres.'
   }
   if (/[^\x20-\x7e\xa0-\xff]/.test(archivo.name)) {
-    return 'Usa un nombre sencillo, por ejemplo, catalogo-seps.csv. Conserva el contenido del archivo.'
+    return 'Usa un nombre sencillo, por ejemplo, seps.csv. Conserva el contenido del archivo.'
   }
   if (archivo.size === 0) return 'El archivo está vacío. Incluye la cabecera y al menos una cuenta.'
   if (archivo.size > MAX_BYTES_CSV) return 'El archivo supera el tamaño máximo de 2 MiB.'
@@ -36,7 +36,7 @@ function validarArchivo(archivo: File): string | null {
 function presentarValidacionLocal(mensaje: string, language: Language) {
   switch (mensaje) {
     case 'Selecciona un archivo con extensión .csv y un nombre de hasta 200 caracteres.': return translate(language, 'Selecciona un archivo con extensión .csv y un nombre de hasta 200 caracteres.')
-    case 'Usa un nombre sencillo, por ejemplo, catalogo-seps.csv. Conserva el contenido del archivo.': return translate(language, 'Usa un nombre sencillo, por ejemplo, catalogo-seps.csv. Conserva el contenido del archivo.')
+    case 'Usa un nombre sencillo, por ejemplo, seps.csv. Conserva el contenido del archivo.': return translate(language, 'Usa un nombre sencillo, por ejemplo, seps.csv. Conserva el contenido del archivo.')
     case 'El archivo está vacío. Incluye la cabecera y al menos una cuenta.': return translate(language, 'El archivo está vacío. Incluye la cabecera y al menos una cuenta.')
     case 'El archivo supera el tamaño máximo de 2 MiB.': return translate(language, 'El archivo supera el tamaño máximo de 2 MiB.')
     case 'Ingresa un número de importación válido, entre 1 y 2.147.483.647.': return translate(language, 'Ingresa un número de importación válido, entre 1 y 2.147.483.647.')

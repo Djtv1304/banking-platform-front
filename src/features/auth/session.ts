@@ -1,7 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
+import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
-import { AUTH_ENDPOINTS, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
+import { AUTH_ENDPOINTS, ORGANIZACION_NO_AUTORIZADA, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
 import { iniciarControlInactividad, permiteActualizarAccesos } from '@/features/auth/inactividad'
 import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
 import { escuchar, publicar } from '@/features/auth/lib/canal-sesion'
@@ -31,6 +31,8 @@ function accessKey(user: MeResponse) {
     permissions,
     user.accesosSecciones?.version ?? null,
     user.autorizacion?.version ?? null,
+    user.administradorPlataforma ?? false,
+    user.modulos ? [...user.modulos].sort(compareAccessValues) : null,
   ])
 }
 
@@ -47,6 +49,18 @@ function cerrarSesionLocal(motivo: MotivoCierre | null) {
   if (teniaSesion) publicar({ tipo: 'cerrada', motivo })
 }
 
+/**
+ * La página trabaja con una sola agencia desde que se abre. Si la sesión pasó a otra, se avisa y la
+ * página sigue en la suya: aplicar la nueva aquí borraría lo que la persona estaba escribiendo.
+ */
+function conservarAgencia(previous: MeResponse, current: MeResponse): MeResponse {
+  if (previous.idUsuario !== current.idUsuario) return current
+  const agenciaCambiada = previous.idAgencia !== current.idAgencia
+  useEstadoAccesos.setState({ agenciaCambiada })
+  if (!agenciaCambiada) return current
+  return { ...current, idAgencia: previous.idAgencia, nombreAgencia: previous.nombreAgencia }
+}
+
 /** Relee /me tras una acción del usuario (403, cambio de rol propio). Nunca con temporizador. */
 export function refreshSession(): Promise<boolean> {
   const previous = useAuthStore.getState().user
@@ -55,9 +69,10 @@ export function refreshSession(): Promise<boolean> {
 
   const promise = (async () => {
     try {
-      const current = await getMe()
+      const leida = await getMe()
       // Un logout o una sesión nueva prevalecen sobre una respuesta antigua.
       if (useAuthStore.getState().user !== previous) return false
+      const current = conservarAgencia(previous, leida)
       if (accessKey(previous) !== accessKey(current)) sessionCache?.clear()
       useAuthStore.getState().setSession(current)
       ultimaRevisionAccesos = Date.now()
@@ -66,7 +81,8 @@ export function refreshSession(): Promise<boolean> {
     } catch (error) {
       // Un 401 ya lo atendió el interceptor (con su motivo)
       if (useAuthStore.getState().user !== previous) return false
-      if (toApiError(error).status === 403) cerrarSesionLocal(null)
+      if (toApiError(error).code === ORGANIZACION_NO_AUTORIZADA) await salir(ORGANIZACION_NO_AUTORIZADA)
+      else if (toApiError(error).status === 403) cerrarSesionLocal(null)
       if (useAuthStore.getState().status === 'authenticated') useEstadoAccesos.setState({ fallo: true })
       // Una caída temporal no significa que la sesión haya terminado.
       return false
@@ -89,25 +105,26 @@ export async function actualizarAccesosPorActividad() {
 }
 
 /**
- * Cierre por inactividad detectado en el navegador. Como el front cierra antes que WorkOS, la
- * sesión sigue viva allí: hay que navegar a su logout URL (POST /logout solo borra la cookie) o el
+ * Cierre decidido en el navegador, por inactividad o porque la organización ya no tiene entidad activa.
+ * La sesión sigue viva en WorkOS: hay que navegar a su logout URL (POST /logout solo borra la cookie) o el
  * siguiente "Iniciar sesión" entraría sin pedir credenciales. El aviso y la ruta actual se guardan
  * para mostrarlos al volver a /login.
  */
-async function expirarPorInactividad() {
-  guardarCierrePendiente({
-    motivo: 'SESION_INACTIVA',
-    returnTo: sanitizeReturnTo(`${window.location.pathname}${window.location.search}`),
-  })
+async function salir(motivo: MotivoCierre) {
+  const cierre = { motivo, returnTo: sanitizeReturnTo(`${window.location.pathname}${window.location.search}`) }
+  guardarCierrePendiente(cierre)
   // Deja de mostrar datos ya, sin esperar al backend
-  cerrarSesionLocal('SESION_INACTIVA')
+  cerrarSesionLocal(motivo)
   let logoutUrl: string | null = null
   try {
     ;({ logoutUrl } = await logout())
   } catch {
     // Sin respuesta: la cookie queda y WorkOS cierra la sesión por inactividad en minutos
   }
-  window.location.href = logoutUrl ?? '/login'
+  // /login pudo mostrarse (y borrar el aviso) mientras respondía el backend: se guarda otra vez antes de salir
+  guardarCierrePendiente(cierre)
+  // Sin URL de salida y ya en /login, recargar repetiría el mismo cierre sin fin
+  if (logoutUrl || window.location.pathname !== '/login') window.location.href = logoutUrl ?? '/login'
 }
 
 /**
@@ -120,7 +137,7 @@ export function startSessionSync() {
   let detenerInactividad: (() => void) | null = null
   const alCambiarEstado = (status: string) => {
     if (status === 'authenticated' && !detenerInactividad) {
-      detenerInactividad = iniciarControlInactividad(() => void expirarPorInactividad())
+      detenerInactividad = iniciarControlInactividad(() => void salir('SESION_INACTIVA'))
     } else if (status !== 'authenticated' && detenerInactividad) {
       detenerInactividad()
       detenerInactividad = null
@@ -136,7 +153,11 @@ export function startSessionSync() {
       useAuthStore.getState().clearSession(mensaje.motivo)
       sessionCache?.clear()
     }
-    if (mensaje.tipo === 'iniciada' && status === 'anonymous') void restoreSession()
+    if (mensaje.tipo === 'iniciada' && (status === 'anonymous' || status === 'unavailable')) void restoreSession()
+    if (mensaje.tipo === 'agencia-cambiada' && status === 'authenticated') {
+      // Si vuelve a la agencia de esta página, el aviso ya no hace falta
+      useEstadoAccesos.setState({ agenciaCambiada: mensaje.idAgencia !== useAuthStore.getState().user?.idAgencia })
+    }
     if (mensaje.tipo === 'accesos-cambiados' && status === 'authenticated' && permiteActualizarAccesos()) void refreshSession()
   })
 
@@ -154,6 +175,12 @@ export function startSessionSync() {
   }
 }
 
+/** Red caída, tiempo agotado, 5xx, límite de peticiones o una respuesta que no es del backend */
+function servidorSinRespuesta(error: unknown) {
+  const { status, code } = toApiError(error)
+  return status === null || status >= 500 || status === 429 || code === 'respuesta_invalida'
+}
+
 /**
  * Al cargar la app pregunta al backend quién es el usuario.
  *
@@ -166,12 +193,19 @@ export async function restoreSession() {
   try {
     useAuthStore.getState().setSession(await getMe())
     ultimaRevisionAccesos = Date.now()
-    useEstadoAccesos.setState({ fallo: false })
+    useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
     publicar({ tipo: 'iniciada' })
-  } catch {
-    // Error de red/servidor: se trata como anónimo y el guard lleva a /login. Un 401 ya lo atendió
-    // el interceptor y no se pisa su motivo.
-    if (useAuthStore.getState().status === 'restoring') useAuthStore.getState().clearSession()
+  } catch (error) {
+    const { status, clearSession, marcarSinRespuesta } = useAuthStore.getState()
+    // Un 401 ya lo atendió el interceptor y no se pisa su motivo.
+    if (status !== 'restoring' && status !== 'unavailable') return
+    if (toApiError(error).code === ORGANIZACION_NO_AUTORIZADA) {
+      await salir(ORGANIZACION_NO_AUTORIZADA)
+      return
+    }
+    // Un corte no dice nada de la sesión: se avisa y se puede reintentar, sin mandar a /login.
+    if (servidorSinRespuesta(error)) marcarSinRespuesta()
+    else clearSession()
   }
 }
 
@@ -214,4 +248,5 @@ export function registerAuthHandlers(queryClient: Pick<QueryClient, 'clear'>) {
     // /me también puede rechazar un usuario desactivado: no volver a llamarse a sí mismo.
     if (url !== AUTH_ENDPOINTS.me) await refreshSession()
   })
+  setAgenciaCambiadaHandler(() => useEstadoAccesos.setState({ agenciaCambiada: true }))
 }

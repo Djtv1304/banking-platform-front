@@ -245,7 +245,7 @@ test('Eliminar solicita confirmación y diferencia solicitud pendiente', async (
   const { escrituras, solicitudes } = await preparar(page)
   await page.goto('/catalogos?catalogo=denominaciones')
   await page.getByRole('button', { name: 'Eliminar registro 1' }).click()
-  await page.getByRole('button', { name: 'Confirmar eliminar registro 1' }).click()
+  await page.getByRole('button', { name: 'Sí, eliminar registro 1' }).click()
   const dialogo = page.getByRole('dialog')
   await dialogo.getByLabel('Ingresa el código').fill('AB12')
   await switchLanguage(page, 'en')

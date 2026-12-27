@@ -117,9 +117,9 @@ test('E6-10 exige agencia y resuelve las solicitudes de débito desde Aprobacion
   await expect(page.getByRole('heading', { name: 'Cliente' })).toHaveCount(0)
   await page.getByLabel('Seleccionar agencia operativa').selectOption('001')
   await page.getByRole('button', { name: 'Cambiar', exact: true }).click()
-  await expect(page).toHaveURL('/')
-  await solicitud.click()
+  // Cambiar de agencia recarga la misma pantalla con la agencia nueva
   await expect(page.getByRole('heading', { name: 'Cliente' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Solicitar tarjeta' })).toBeVisible()
   await solicitud.locator('..').screenshot({ path: info.outputPath('menu-tarjetas.png') })
 
   await page.goto('/aprobaciones')

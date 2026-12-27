@@ -13,7 +13,7 @@ import { PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { PestanaHistorialAprobaciones } from '@/features/aprobaciones/components/PestanaHistorialAprobaciones'
 import { puedeVerHistorialAprobaciones } from '@/features/aprobaciones/lib/historial'
 
-const nombres = { pendientes: 'Pendientes para mi', mias: 'Mis solicitudes', resueltas: 'Resueltas', aprobadas: 'Cortes aprobados' } satisfies Record<BandejaNombre, string>
+const nombres = { pendientes: 'Pendientes para mí', mias: 'Mis solicitudes', resueltas: 'Resueltas', aprobadas: 'Cortes aprobados' } satisfies Record<BandejaNombre, string>
 
 
 export function AprobacionesPage() {

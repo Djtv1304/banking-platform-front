@@ -2,16 +2,23 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { RUTA_ELEGIR_ESPACIO } from '@/app/router/espacios'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
 import { actualizarAccesosPorActividad } from '@/features/auth/session'
 
-import { Aviso } from '@/shared/ui'
-import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
+import { ServidorSinRespuesta } from '@/app/router/pantallas'
+import { Aviso, Cargando, ErrorApi } from '@/shared/ui'
+import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteModulo, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
-// Pantalla vacía mientras GET /api/v1/auth/me responde
-function SessionRestoring() {
-  return <div className="min-h-svh bg-shell" aria-busy="true" />
+/** Mientras responde GET /api/v1/auth/me o se baja la primera pantalla. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
+export function SessionRestoring() {
+  const t = useTranslate()
+  return (
+    <div className="flex min-h-svh items-center justify-center bg-shell">
+      <div className="animate-in rounded-2xl bg-card px-6 fade-in-0 fill-mode-backwards delay-700"><Cargando texto={t('Cargando información…')} /></div>
+    </div>
+  )
 }
 
 /**
@@ -24,12 +31,16 @@ export function RequireAuth() {
   const accesos = useAuthStore((state) => state.user?.accesosSecciones)
   const { pathname, search } = useLocation()
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
+  const modulos = useAuthStore((s) => s.user?.modulos)
   useEffect(() => { void actualizarAccesosPorActividad() }, [pathname])
 
   if (status === 'restoring') return <SessionRestoring />
+  if (status === 'unavailable') return <ServidorSinRespuesta />
   if (status === 'anonymous') {
     return <Navigate to={rutaLoginConRetorno(pathname, search)} replace />
   }
+  // Lo contratado por la entidad limita a cualquier rol
+  if (!permiteModulo(pathname, modulos)) return <Navigate to="/" replace state={SIN_ACCESO} />
   if (!autorizacion && !permiteSeccion(pathname, accesos)) {
     return pathname.replace(/\/$/, '').toLowerCase() === '/organizacion/agencias'
       ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">{t('No tienes permiso para administrar agencias.')}</Aviso></div>
@@ -45,7 +56,7 @@ export function GuestOnly() {
 
   if (status === 'restoring') return <SessionRestoring />
   if (status === 'authenticated') {
-    return <Navigate to={sanitizeReturnTo(searchParams.get('return_to')) ?? '/'} replace />
+    return <Navigate to={sanitizeReturnTo(searchParams.get('return_to')) ?? RUTA_ELEGIR_ESPACIO} replace />
   }
   return <Outlet />
 }
@@ -62,17 +73,26 @@ export function RequireProfile({ allowed }: { allowed: readonly AccessProfile[] 
   return <Outlet />
 }
 
+/** Administrador de plataforma: no lo da ningún rol; la API valida la misma concesión. */
+export function RequirePlataforma() {
+  const concedido = useAuthStore((s) => s.user?.administradorPlataforma)
+  return concedido ? <Outlet /> : <Navigate to="/" replace state={SIN_ACCESO} />
+}
+
 export function RequireMatriz() {
   const t = useTranslate()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   if (contexto.isPending) return <div aria-busy="true" />
-  return contexto.data?.agenciaEsMatriz
+  // Sin respuesta no se sabe qué agencia es: pedir que elija la matriz sería falso. Si ya se sabía, un
+  // fallo al actualizar no quita la pantalla.
+  if (!contexto.data) return <ErrorApi error={contexto.error} reintentar={() => void contexto.refetch()} />
+  return contexto.data.agenciaEsMatriz
     ? <Outlet />
     : <Aviso tono="error">{t('Selecciona la agencia matriz para acceder a esta sección.')}</Aviso>
 }
 
 /** Dentro de RequireAuth: la URL directa respeta los mismos roles que el menú. */
-/** Estado de navegación que el layout lee para avisar «No tiene acceso a esta sección». */
+/** Estado de navegación que el layout lee para avisar «No tienes acceso a esta sección». */
 const SIN_ACCESO = { sinAcceso: true } as const
 
 export function RequireRoles({ allowed, sinAcceso, permisoAlternativo }: { allowed: readonly string[]; sinAcceso?: ReactNode; permisoAlternativo?: Permiso }) {
