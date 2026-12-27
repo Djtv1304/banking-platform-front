@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useLocation, useParams } from 'react-router'
+import { History } from 'lucide-react'
+import { Link, useLocation, useParams } from 'react-router'
 
-import { ErrorApi, EstadoPantalla } from '@/shared/ui'
+import { Button, ErrorApi, EstadoPantalla } from '@/shared/ui'
 import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
 import type { FormatoExportacion, ValoresFiltros } from '@/features/reportes/api/reportes.contract'
 import { FiltrosReporte } from '@/features/reportes/components/FiltrosReporte'
@@ -82,11 +83,14 @@ export function ReportesPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Reportes</h1>
-        <p className="text-muted-foreground">
-          Consulta y exporta los reportes habilitados para tu perfil.
-        </p>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">Reportes</h1>
+          <p className="text-muted-foreground">
+            Consulta y exporta los reportes habilitados para tu perfil.
+          </p>
+        </div>
+        <Button asChild variant="outline"><Link to="/reportes/historial"><History aria-hidden /> Historial</Link></Button>
       </div>
 
       {catalogo.isLoading && <EstadoPantalla estado="cargando" titulo="Cargando reportes…" />}
