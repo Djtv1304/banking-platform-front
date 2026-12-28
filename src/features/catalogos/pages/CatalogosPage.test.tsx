@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 
 import { CatalogosPage } from '@/features/catalogos/pages/CatalogosPage'
 
-const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], catalogo: '' }))
+const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], catalogo: '', plataforma: false }))
 vi.mock('@/features/auth', async () => {
   const { hasPermission, PERMISOS } = await import('@/shared/lib')
   return {
@@ -12,7 +12,8 @@ vi.mock('@/features/auth', async () => {
     hasPermission,
     PERMISOS,
     hasAnyRole: (roles: string[], permitidos: string[]) => roles.some(rol => permitidos.includes(rol)),
-    useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
+    useAuthStore: (selector: (s: { user: { roles: string[]; administradorPlataforma: boolean } }) => unknown) =>
+      selector({ user: { roles: estado.roles, administradorPlataforma: estado.plataforma } }),
     usePermisos: () => (estado.roles.includes('ADMIN') ? ['catalogosEditar'] : []),
   }
 })
@@ -55,6 +56,9 @@ vi.mock('@/features/catalogos/components/EditarRegistroDialog', () => ({ EditarR
 vi.mock('@/features/catalogos/components/NuevaTasaDialog', () => ({ NuevaTasaDialog: () => null }))
 vi.mock('@/features/catalogos/components/ConfirmacionDialog', () => ({ ConfirmacionDialog: () => null }))
 vi.mock('@/features/catalogos/components/ComisionDialog', () => ({ ComisionDialog: () => null }))
+vi.mock('@/features/catalogos/components/ImportarCiiu', () => ({
+  ImportarCiiu: () => <p>Importar divisiones CIIU</p>,
+}))
 vi.mock('@/shared/ui', () => ({
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
@@ -68,9 +72,19 @@ const html = () => renderToStaticMarkup(<CatalogosPage />)
 beforeEach(() => {
   estado.roles = ['ADMIN']
   estado.catalogo = ''
+  estado.plataforma = false
 })
 
 describe('CatalogosPage', () => {
+  it('muestra la importación CIIU solo al administrador de plataforma en ese catálogo', () => {
+    estado.catalogo = 'actividades-economicas'
+    expect(html()).not.toContain('Importar divisiones CIIU')
+    estado.plataforma = true
+    expect(html()).toContain('Importar divisiones CIIU')
+    estado.catalogo = 'paises'
+    expect(html()).not.toContain('Importar divisiones CIIU')
+  })
+
   it('lista todos los catálogos y abre el primero', () => {
     const salida = html()
     expect(salida).toContain('Países')
