@@ -70,6 +70,9 @@ vi.mock('@/features/catalogos/components/ComisionDialog', () => ({ ComisionDialo
 vi.mock('@/features/catalogos/components/ImportarCiiu', () => ({
   ImportarCiiu: () => <p>Importar divisiones CIIU</p>,
 }))
+vi.mock('@/features/catalogos/components/GeografiaEcuador', () => ({
+  GeografiaEcuador: () => <p>Parroquias vigentes</p>,
+}))
 vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
   TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
 }))
@@ -90,6 +93,15 @@ beforeEach(() => {
 })
 
 describe('CatalogosPage', () => {
+  it('habilita la consulta geográfica en el administrador para roles de catálogo', () => {
+    estado.roles = ['SUPERVISOR']
+    estado.catalogo = 'geografia-ecuador'
+    expect(html()).toContain('Cantones y parroquias')
+    expect(html()).toContain('Parroquias vigentes')
+    estado.roles = ['CONTADOR']
+    expect(html()).not.toContain('Parroquias vigentes')
+  })
+
   it('permite al asesor seleccionar solo divisiones vigentes para consultar sus equivalencias', () => {
     estado.roles = ['ASESOR']
     estado.catalogo = 'actividades-economicas'

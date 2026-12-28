@@ -8,6 +8,8 @@ import { descriptorCatalogo } from '@/features/catalogos/lib/descriptor'
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { usePuedeFuncion, hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
+import { CATALOGOS_ROLES } from '@/features/catalogos/api/catalogos.contract'
+import { GeografiaEcuador } from '@/features/catalogos/components/GeografiaEcuador'
 import { HomologacionesCiiu } from '@/features/catalogos/components/HomologacionesCiiu'
 import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
@@ -32,7 +34,7 @@ export function CatalogosPage() {
   const eliminar = usePuedeFuncion('catalogos.eliminar', anterior)
   const esAdmin = editar || crear || eliminar
   const roles = useAuthStore((s) => s.user?.roles)
-  const consultar = usePuedeFuncion('catalogos.consultar', hasAnyRole(roles ?? [], ['ADMIN', 'ASESOR', 'SUPERVISOR']))
+  const consultar = usePuedeFuncion('catalogos.consultar', hasAnyRole(roles ?? [], CATALOGOS_ROLES.consultar))
   const publicadorCiiu = useAuthStore((s) => s.user?.administradorPlataforma
     ? `${s.user.idUsuario}:${s.user.idOrganizacion ?? ''}`
     : null)
@@ -76,6 +78,7 @@ export function CatalogosPage() {
         <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
           <nav aria-label={t('Catálogos')} className="flex gap-2 overflow-x-auto lg:sticky lg:top-4 lg:flex-col lg:self-start">
             <Button variant="ghost" type="button" onClick={() => elegir('tipos-documento')}>{t('Tipos de documento')}</Button>
+            {consultar && <Button variant="ghost" type="button" onClick={() => elegir('geografia-ecuador')}>{t('Cantones y parroquias')}</Button>}
             {catalogos.data.map((c) => (
               <button
                 key={c.clave}
@@ -95,6 +98,7 @@ export function CatalogosPage() {
           <div className="flex min-w-0 flex-col gap-4">
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
+            {clave === 'geografia-ecuador' && consultar && <GeografiaEcuador />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
             {catalogo && (
