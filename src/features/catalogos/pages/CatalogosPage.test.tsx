@@ -19,6 +19,14 @@ vi.mock('@/features/auth', async () => {
 })
 vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(estado.catalogo ? { catalogo: estado.catalogo } : {}), vi.fn()] }))
 vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
+  useActividadesEconomicas: () => ({
+    isPending: false,
+    isError: false,
+    data: [
+      { idActividadEconomica: 71, codigoCiiu: '71', descripcion: 'División vigente' },
+      { idActividadEconomica: 1, codigoCiiu: 'A', descripcion: 'Sección de catálogo' },
+    ],
+  }),
   useCatalogosAdministrables: () => ({
     isPending: false,
     isError: false,
@@ -76,6 +84,15 @@ beforeEach(() => {
 })
 
 describe('CatalogosPage', () => {
+  it('permite al asesor seleccionar solo divisiones vigentes para consultar sus equivalencias', () => {
+    estado.roles = ['ASESOR']
+    estado.catalogo = 'actividades-economicas'
+    expect(html()).toContain('Equivalencias CIIU')
+    expect(html()).toContain('71 · División vigente')
+    expect(html()).not.toContain('Sección de catálogo')
+    expect(html()).not.toContain('Importar divisiones CIIU')
+  })
+
   it('muestra la importación CIIU solo al administrador de plataforma en ese catálogo', () => {
     estado.catalogo = 'actividades-economicas'
     expect(html()).not.toContain('Importar divisiones CIIU')

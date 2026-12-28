@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Eye } from 'lucide-react'
 
@@ -7,12 +7,13 @@ import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-
 import { descriptorCatalogo } from '@/features/catalogos/lib/descriptor'
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
-import { usePuedeFuncion, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
+import { usePuedeFuncion, hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
+import { HomologacionesCiiu } from '@/features/catalogos/components/HomologacionesCiiu'
 import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
 import { presentarConfirmacion } from '@/features/catalogos/lib/confirmacion'
 import { TiposDocumentoCatalogo } from '@/features/catalogos/components/TiposDocumentoCatalogo'
-import { useCatalogosAdministrables } from '@/features/catalogos/hooks/useCatalogos'
+import { useActividadesEconomicas, useCatalogosAdministrables } from '@/features/catalogos/hooks/useCatalogos'
 import { mensajeErrorCatalogoLocalizado } from '@/features/catalogos/lib/mensajes'
 
 /**
@@ -30,6 +31,8 @@ export function CatalogosPage() {
   const crear = usePuedeFuncion('catalogos.crear', anterior)
   const eliminar = usePuedeFuncion('catalogos.eliminar', anterior)
   const esAdmin = editar || crear || eliminar
+  const roles = useAuthStore((s) => s.user?.roles)
+  const consultar = usePuedeFuncion('catalogos.consultar', hasAnyRole(roles ?? [], ['ADMIN', 'ASESOR', 'SUPERVISOR']))
   const publicadorCiiu = useAuthStore((s) => s.user?.administradorPlataforma
     ? `${s.user.idUsuario}:${s.user.idOrganizacion ?? ''}`
     : null)
@@ -91,6 +94,7 @@ export function CatalogosPage() {
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
+            {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
             {catalogo && (
               <TablaCatalogo
                 key={catalogo.clave}
@@ -103,5 +107,40 @@ export function CatalogosPage() {
         </div>
       )}
     </div>
+  )
+}
+
+function SelectorHomologacionesCiiu({ puedeCrear }: { puedeCrear: boolean }) {
+  const t = useTranslate()
+  const idSelector = useId()
+  const [idActividad, setIdActividad] = useState('')
+  const actividades = useActividadesEconomicas()
+  if (actividades.isPending) return <Cargando texto={t('Cargando actividades…')} />
+  if (actividades.isError) return <Aviso tono="error">{t('No se pudieron cargar las divisiones CIIU.')}</Aviso>
+
+  const divisiones = actividades.data.filter((actividad) => /^\d{2}$/.test(actividad.codigoCiiu ?? ''))
+  const seleccionada = divisiones.find((actividad) => String(actividad.idActividadEconomica) === idActividad)
+  return (
+    <section className="grid gap-3 rounded-xl border bg-card p-4">
+      <label htmlFor={idSelector} className="font-semibold text-heading">{t('Equivalencias CIIU')}</label>
+      {divisiones.length === 0 ? (
+        <Aviso>{t('No hay divisiones CIIU vigentes.')}</Aviso>
+      ) : (
+        <select
+          id={idSelector}
+          value={seleccionada?.idActividadEconomica ?? ''}
+          onChange={(evento) => setIdActividad(evento.target.value)}
+          className="w-full min-w-0 rounded-lg border bg-field px-3 py-2 text-sm text-heading"
+        >
+          <option value="">{t('Selecciona una división CIIU')}</option>
+          {divisiones.map((actividad) => (
+            <option key={actividad.idActividadEconomica} value={actividad.idActividadEconomica}>
+              {actividad.codigoCiiu} · {actividad.descripcion}
+            </option>
+          ))}
+        </select>
+      )}
+      {seleccionada && <HomologacionesCiiu actividad={seleccionada} puedeConsultar puedeCrear={puedeCrear} />}
+    </section>
   )
 }
