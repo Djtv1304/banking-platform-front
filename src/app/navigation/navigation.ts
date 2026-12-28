@@ -1,4 +1,4 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -12,6 +12,7 @@ import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAud
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
 import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
+import { NOTIFICACIONES_ROLES } from '@/features/notificaciones'
 import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
@@ -202,6 +203,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
       { to: '/auditoria/alertas', label: 'Alertas de seguridad', Icon: ShieldAlert, roles: ALERTAS_ROLES },
       { to: '/sistema/tareas', label: 'Monitor de tareas', Icon: Activity, roles: TAREAS_ROLES },
+      { to: '/notificaciones', label: 'Historial de avisos', Icon: BellRing, roles: NOTIFICACIONES_ROLES },
     ],
   },
   {
