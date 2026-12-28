@@ -73,6 +73,9 @@ vi.mock('@/features/catalogos/components/ImportarCiiu', () => ({
 vi.mock('@/features/catalogos/components/GeografiaEcuador', () => ({
   GeografiaEcuador: () => <p>Parroquias vigentes</p>,
 }))
+vi.mock('@/features/catalogos/components/ImportarGeografia', () => ({
+  ImportarGeografia: () => <p>Importar cantones y parroquias</p>,
+}))
 vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
   TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
 }))
@@ -93,6 +96,15 @@ beforeEach(() => {
 })
 
 describe('CatalogosPage', () => {
+  it('permite publicar el catálogo común geográfico solo a quien tiene la concesión de plataforma', () => {
+    estado.catalogo = 'geografia-ecuador'
+    expect(html()).not.toContain('Importar cantones y parroquias')
+    estado.plataforma = true
+    expect(html()).toContain('Importar cantones y parroquias')
+    estado.roles = ['SUPERVISOR']
+    expect(html()).not.toContain('Importar cantones y parroquias')
+  })
+
   it('habilita la consulta geográfica en el administrador para roles de catálogo', () => {
     estado.roles = ['SUPERVISOR']
     estado.catalogo = 'geografia-ecuador'

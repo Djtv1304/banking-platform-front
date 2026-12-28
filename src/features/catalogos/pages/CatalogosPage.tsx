@@ -12,6 +12,7 @@ import { CATALOGOS_ROLES } from '@/features/catalogos/api/catalogos.contract'
 import { GeografiaEcuador } from '@/features/catalogos/components/GeografiaEcuador'
 import { HomologacionesCiiu } from '@/features/catalogos/components/HomologacionesCiiu'
 import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
+import { ImportarGeografia } from '@/features/catalogos/components/ImportarGeografia'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
 import { presentarConfirmacion } from '@/features/catalogos/lib/confirmacion'
 import { TiposDocumentoCatalogo } from '@/features/catalogos/components/TiposDocumentoCatalogo'
@@ -99,6 +100,7 @@ export function CatalogosPage() {
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
             {clave === 'geografia-ecuador' && consultar && <GeografiaEcuador />}
+            {clave === 'geografia-ecuador' && crear && publicadorCiiu && <ImportarGeografia key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
             {catalogo && (
