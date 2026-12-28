@@ -22,6 +22,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "test:criticos": "playwright test --config e2e/criticos/criticos.config.ts",
     "audit:ci": "audit-ci --config audit-ci.jsonc"
   },
   "dependencies": {
