@@ -7,7 +7,7 @@ import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-
 import { descriptorCatalogo } from '@/features/catalogos/lib/descriptor'
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
-import { usePuedeFuncion, hasPermission, PERMISOS, usePermisos } from '@/features/auth'
+import { usePuedeFuncion, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
 import { presentarConfirmacion } from '@/features/catalogos/lib/confirmacion'
 import { TiposDocumentoCatalogo } from '@/features/catalogos/components/TiposDocumentoCatalogo'
@@ -29,6 +29,8 @@ export function CatalogosPage() {
   const crear = usePuedeFuncion('catalogos.crear', anterior)
   const eliminar = usePuedeFuncion('catalogos.eliminar', anterior)
   const esAdmin = editar || crear || eliminar
+  // Los tipos de documento son comunes a todas las cooperativas
+  const esPlataforma = !!useAuthStore((s) => s.user?.administradorPlataforma)
   const todos = useCatalogosAdministrables()
   // Productos y cajas tienen su propia pantalla: aquí solo los datos externos
   const catalogos = { ...todos, data: todos.data.filter((c) => c.ambito !== 'productos' && c.ambito !== 'cajas') }
@@ -85,7 +87,7 @@ export function CatalogosPage() {
           {/* Una sola columna: el aviso de confirmación se apila sobre la tabla y no la empuja a otra fila */}
           <div className="flex min-w-0 flex-col gap-4">
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
-            {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
+            {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
             {catalogo && (
               <TablaCatalogo
                 key={catalogo.clave}

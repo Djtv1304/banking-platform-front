@@ -1,4 +1,5 @@
 export const catalogLocalizationMessages = {
+  "Es común a todas las cooperativas: solo el administrador de plataforma puede cambiarlo.": "Shared by all cooperatives: only the platform administrator can change it.",
   "Tipo de tasa": "Rate type",
   "Tipo de crédito": "Loan type",
   "Volver a cargar": "Reload",
