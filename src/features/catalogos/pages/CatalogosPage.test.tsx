@@ -79,6 +79,9 @@ vi.mock('@/features/catalogos/components/ImportarGeografia', () => ({
 vi.mock('@/features/catalogos/components/CatalogosPropios', () => ({
   CatalogosPropios: ({ puedeEditar }: { puedeEditar: boolean }) => <p>propios editar={puedeEditar ? 'si' : 'no'}</p>,
 }))
+vi.mock('@/features/catalogos/components/CatalogosOficiales', () => ({
+  CatalogosOficiales: ({ puedePublicar }: { puedePublicar: boolean }) => <p>oficiales publicar={puedePublicar ? 'si' : 'no'}</p>,
+}))
 vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
   TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
 }))
@@ -99,6 +102,16 @@ beforeEach(() => {
 })
 
 describe('CatalogosPage', () => {
+  it('permite revisar ediciones y condiciona la carga a plataforma y rol efectivo', () => {
+    estado.catalogo = 'oficiales'
+    expect(html()).toContain('oficiales publicar=no')
+    estado.plataforma = true
+    expect(html()).toContain('oficiales publicar=si')
+    estado.roles = ['ASESOR']
+    expect(html()).toContain('oficiales publicar=no')
+    estado.roles = ['CONTADOR']
+    expect(html()).not.toContain('oficiales publicar=')
+  })
   it('ofrece consulta de catálogos propios y exige permiso para editarlos', () => {
     estado.catalogo = 'propios'
     expect(html()).toContain('propios editar=si')

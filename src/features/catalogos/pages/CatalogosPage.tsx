@@ -11,6 +11,7 @@ import { usePuedeFuncion, hasAnyRole, hasPermission, PERMISOS, useAuthStore, use
 import { CATALOGOS_ROLES } from '@/features/catalogos/api/catalogos.contract'
 import { GeografiaEcuador } from '@/features/catalogos/components/GeografiaEcuador'
 import { CatalogosPropios } from '@/features/catalogos/components/CatalogosPropios'
+import { CatalogosOficiales } from '@/features/catalogos/components/CatalogosOficiales'
 import { HomologacionesCiiu } from '@/features/catalogos/components/HomologacionesCiiu'
 import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
 import { ImportarGeografia } from '@/features/catalogos/components/ImportarGeografia'
@@ -82,6 +83,7 @@ export function CatalogosPage() {
             <Button variant="ghost" type="button" onClick={() => elegir('tipos-documento')}>{t('Tipos de documento')}</Button>
             {consultar && <Button variant="ghost" type="button" onClick={() => elegir('geografia-ecuador')}>{t('Cantones y parroquias')}</Button>}
             {consultar && <Button variant="ghost" type="button" onClick={() => elegir('propios')}>{t('Catálogos propios')}</Button>}
+            {consultar && <Button variant="ghost" type="button" onClick={() => elegir('oficiales')}>{tKnown('Catálogos oficiales')}</Button>}
             {catalogos.data.map((c) => (
               <button
                 key={c.clave}
@@ -103,6 +105,7 @@ export function CatalogosPage() {
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
             {clave === 'geografia-ecuador' && consultar && <GeografiaEcuador />}
             {clave === 'propios' && consultar && <CatalogosPropios puedeEditar={crear} />}
+            {clave === 'oficiales' && consultar && <CatalogosOficiales puedePublicar={crear && esPlataforma} />}
             {clave === 'geografia-ecuador' && crear && publicadorCiiu && <ImportarGeografia key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
