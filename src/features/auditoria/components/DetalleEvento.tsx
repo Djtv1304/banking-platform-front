@@ -25,6 +25,16 @@ function Campo({ etiqueta, children }: { etiqueta: string; children: React.React
 export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
   const t = useTranslate()
   const idioma = useLanguage()
+  const cambios = evento.cambios && typeof evento.cambios === 'object'
+    ? evento.cambios as Record<string, unknown> : null
+  const equipo = cambios?.equipo && typeof cambios.equipo === 'object'
+    ? cambios.equipo as Record<string, unknown> : null
+  const origenEquipo = equipo && [
+    typeof equipo.canal === 'string' ? equipo.canal : null,
+    typeof equipo.idTerminal === 'number' ? t('Terminal {id}', { id: equipo.idTerminal }) : null,
+    typeof equipo.idJornada === 'number' ? t('Jornada {id}', { id: equipo.idJornada }) : null,
+    typeof equipo.origen === 'string' ? equipo.origen : null,
+  ].filter(Boolean).join(' · ')
   return (
     <div className="flex flex-col gap-6">
       {/* Encabezado */}
@@ -55,6 +65,7 @@ export function DetalleEvento({ evento }: { evento: DetalleEventoType }) {
           <Campo etiqueta={t('Agencia')}>{evento.agencia}</Campo>
           <Campo etiqueta={t('Canal')}>{evento.canal}</Campo>
           <Campo etiqueta={t('Origen')}>{evento.origen}</Campo>
+          {origenEquipo && <Campo etiqueta={t('Equipo de origen')}>{origenEquipo}</Campo>}
           <Campo etiqueta={t('Tipo de objetivo')}>{evento.tipoObjetivo}</Campo>
           <Campo etiqueta={t('ID de objetivo')}>{evento.idObjetivo}</Campo>
           <Campo etiqueta={t('ID de traza')}>{evento.correlacion}</Campo>

@@ -2,7 +2,7 @@ import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 
 import { solicitarCambioLimite, solicitarLimite } from '@/features/parametros/api/limites.api'
 import type { Limite, LimiteEntrada, LimiteParche } from '@/features/parametros/api/limites.contract'
@@ -60,6 +60,7 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, e
     defaultValues: limiteAFormulario(limite, hoy),
     resolver: zodResolver(formularioLimiteSchema(hoy, limite)),
   })
+  const compartido = useWatch({ control, name: 'idCanal' }) === 'todos'
   const enviar = useMutation({
     mutationFn: (datos: LimiteEntrada | LimiteParche) =>
       limite ? solicitarCambioLimite(limite.idLimiteOperacion, datos) : solicitarLimite(datos as LimiteEntrada),
@@ -101,9 +102,15 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, e
                 <Campo id="limite-canal" etiqueta={t("Canal")} error={errors.idCanal?.message ?? errorCanales}>
                   <select id="limite-canal" className={SELECT} aria-invalid={!!errors.idCanal || !!errorCanales} aria-describedby={errors.idCanal || errorCanales ? 'limite-canal-error' : undefined} {...register('idCanal')}>
                     <option value="">{t("Selecciona")}</option>
+                    <option value="todos">{t("Todos los canales (retiros)")}</option>
                     {canales.map((c) => <option key={c.valor} value={c.valor}>{c.texto}</option>)}
                   </select>
                 </Campo>
+                {compartido ? (
+                  <Campo id="limite-persona" etiqueta={t('ID del cliente (opcional)')} ayuda={t('Si omites el cliente, el máximo diario aplica por cuenta.')} error={errors.idClienteLimite?.message}>
+                    <Input id="limite-persona" inputMode="numeric" aria-invalid={!!errors.idClienteLimite} aria-describedby={errors.idClienteLimite ? 'limite-persona-error' : 'limite-persona-ayuda'} {...register('idClienteLimite')} />
+                  </Campo>
+                ) : <>
                 <Campo id="limite-alcance" etiqueta={t("Alcance")} error={errors.idAgencia?.message}>
                   <select id="limite-alcance" className={SELECT} aria-invalid={!!errors.idAgencia} aria-describedby={describir('idAgencia', 'limite-alcance')} {...register('idAgencia')}>
                     <option value="">{t("Global: todas las agencias")}</option>
@@ -121,6 +128,7 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, e
                     {grupos.map((g) => <option key={g.valor} value={g.valor}>{g.texto}</option>)}
                   </select>
                 </Campo>
+                </>}
               </div>
             )}
             <div className="grid gap-4 sm:grid-cols-3">
@@ -128,7 +136,7 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, e
                 ['montoRequiereAprobacion', 'Pide aprobación desde', 'Desde este monto otra persona autoriza la operación.'],
                 ['montoMaximoOperacion', 'Máximo por operación', 'Por encima se rechaza.'],
                 ['montoMaximoDiario', 'Máximo diario', 'Tope del total de operaciones del día.'],
-              ] as const).map(([campo, etiqueta, ayuda]) => (
+              ] as const).filter(([campo]) => !compartido || campo === 'montoMaximoDiario').map(([campo, etiqueta, ayuda]) => (
                 <Controller
                   key={campo}
                   name={campo}
@@ -146,7 +154,7 @@ export function LimiteDialog({ abierto, onCerrar, limite, hoy, tipos, canales, e
                 />
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">{t("Deja vacío el límite que no quieras fijar; al menos uno es obligatorio.")}</p>
+            <p className="text-sm text-muted-foreground">{compartido ? t('El máximo diario suma los retiros de todos los canales.') : t("Deja vacío el límite que no quieras fijar; al menos uno es obligatorio.")}</p>
             <div className="grid gap-4 sm:grid-cols-2">
               <Campo id="limite-desde" etiqueta={t("Vigente desde")} error={errors.vigenciaDesde?.message}>
                 <Input id="limite-desde" type="date" min={hoy} aria-invalid={!!errors.vigenciaDesde} aria-describedby={describir('vigenciaDesde', 'limite-desde')} {...register('vigenciaDesde')} />

@@ -57,6 +57,8 @@ async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{
       case '/parametros/limites-operacion/grupos':
         if (grupos === 'falla') return route.fulfill({ status: 500, json: { code: 'ERROR_INTERNO', detail: 'Error del servidor.' } })
         return route.fulfill({ json: grupos })
+      case '/parametros/limites-operacion/acumulado':
+        return route.fulfill({ json: { idCliente: 31, acumuladoCuenta: '150.00', acumuladoPersona: '150.00' } })
       case '/parametros/limites-operacion':
         if (request.method() === 'GET') {
           consultas.push(url.searchParams.get('idAgencia'))
@@ -84,6 +86,31 @@ async function preparar(page: Page, { roles, matriz = true, rechazo, grupos = [{
 }
 
 const tabla = (page: Page) => page.getByRole('table', { name: 'Límites operativos' })
+
+test('límite diario compartido y consulta de retiros acumulados', async ({ page }) => {
+  const { escrituras } = await preparar(page, { roles: ['ADMIN'] })
+  await page.goto('/parametros/limites-operacion')
+  const consulta = page.getByRole('region', { name: 'Acumulado diario de retiros' })
+  await consulta.getByLabel('ID de cuenta').fill('5')
+  const respuesta = page.waitForResponse((r) => new URL(r.url()).pathname.endsWith('/limites-operacion/acumulado'))
+  await consulta.getByRole('button', { name: 'Consultar', exact: true }).click()
+  expect(new URL((await respuesta).url()).searchParams.get('idCuenta')).toBe('5')
+  await expect(consulta.getByText('Cliente 31', { exact: true })).toBeVisible()
+  await expect(consulta.getByText(/150/)).toHaveCount(2)
+
+  await page.getByRole('button', { name: 'Nuevo límite' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Nuevo límite operativo' })
+  await dialogo.getByLabel('Tipo de transacción').selectOption('Retiro')
+  await dialogo.getByLabel('Canal', { exact: true }).selectOption('todos')
+  await dialogo.getByLabel('Máximo diario').fill('200')
+  await dialogo.getByLabel('Vigente desde').fill('2026-12-15')
+  await dialogo.getByRole('button', { name: 'Solicitar aprobación' }).click()
+  await expect(page.getByText('Solicitud #81 pendiente de aprobación.')).toBeVisible()
+  expect(escrituras[0]?.body).toMatchObject({
+    codigoTipoTransaccion: 'Retiro', idCanal: null, montoMaximoDiario: '200.00',
+    montoRequiereAprobacion: null, montoMaximoOperacion: null,
+  })
+})
 
 test('el administrador de la Matriz solicita un límite nuevo y queda pendiente de aprobación', async ({ page }) => {
   const { escrituras } = await preparar(page, { roles: ['ADMIN'] })

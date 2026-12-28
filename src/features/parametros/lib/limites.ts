@@ -11,6 +11,7 @@ import type { GrupoLimite, Limite, LimiteEntrada, LimiteParche } from '@/feature
 const formulario = z.object({
   codigoTipoTransaccion: z.string(),
   idCanal: z.string(),
+  idClienteLimite: z.string().optional(),
   /** Vacío: sin grupo */
   grupoId: z.string(),
   /** Vacío: global */
@@ -30,7 +31,8 @@ const montoAFormulario = (monto: number | null) => (monto == null ? '' : monto.t
 
 export const limiteAFormulario = (limite?: Limite, hoy?: string): FormularioLimite => ({
   codigoTipoTransaccion: limite?.codigoTipoTransaccion ?? '',
-  idCanal: limite ? String(limite.idCanal) : '',
+  idCanal: limite ? (limite.idCanal === null ? 'todos' : String(limite.idCanal)) : '',
+  idClienteLimite: limite?.idClienteLimite == null ? '' : String(limite.idClienteLimite),
   grupoId: limite?.grupoId == null ? '' : String(limite.grupoId),
   idAgencia: limite?.idAgencia ?? '',
   montoRequiereAprobacion: montoAFormulario(limite?.montoRequiereAprobacion ?? null),
@@ -64,12 +66,21 @@ const esFecha = (valor: string) => /^\d{4}-\d{2}-\d{2}$/.test(valor) && !Number.
 export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
   return formulario.transform((campos, ctx): LimiteEntrada | LimiteParche => {
     const error = (path: Campo, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
+    const compartido = anterior ? anterior.idCanal === null : campos.idCanal === 'todos'
+    const persona = campos.idClienteLimite?.trim()
 
     if (!anterior) {
       if (!campos.codigoTipoTransaccion) error('codigoTipoTransaccion', 'Elige el tipo de transacción.')
-      if (!/^[1-9]\d*$/.test(campos.idCanal)) error('idCanal', 'Elige el canal.')
-      if (campos.idAgencia !== '' && !/^\d{3}$/.test(campos.idAgencia)) error('idAgencia', 'Elige la agencia o el alcance global.')
-      if (campos.grupoId !== '' && !/^[1-9]\d*$/.test(campos.grupoId)) error('grupoId', 'Elige un grupo configurado o ninguno.')
+      if (compartido) {
+        if (campos.codigoTipoTransaccion !== 'Retiro') error('idCanal', 'Todos los canales está disponible para retiros.')
+        if (persona && (!/^[1-9]\d*$/.test(persona) || Number(persona) > 2147483647)) {
+          error('idClienteLimite', 'Ingresa un identificador de cliente válido.')
+        }
+      } else {
+        if (!/^[1-9]\d*$/.test(campos.idCanal)) error('idCanal', 'Elige el canal.')
+        if (campos.idAgencia !== '' && !/^\d{3}$/.test(campos.idAgencia)) error('idAgencia', 'Elige la agencia o el alcance global.')
+        if (campos.grupoId !== '' && !/^[1-9]\d*$/.test(campos.grupoId)) error('grupoId', 'Elige un grupo configurado o ninguno.')
+      }
     }
 
     const centavos: Record<(typeof CAMPOS_MONTO)[number], number | null> = {
@@ -77,14 +88,16 @@ export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
       montoMaximoOperacion: null,
       montoMaximoDiario: null,
     }
-    for (const campo of CAMPOS_MONTO) {
+    for (const campo of compartido ? (['montoMaximoDiario'] as const) : CAMPOS_MONTO) {
       const texto = campos[campo].trim()
       if (texto === '') continue
       const valor = centavosDeTexto(texto)
       if (valor === null || valor <= 0) error(campo, 'Ingresa un monto mayor que cero, con hasta dos decimales.')
       else centavos[campo] = valor
     }
-    if (CAMPOS_MONTO.every((campo) => campos[campo].trim() === '')) {
+    if (compartido && campos.montoMaximoDiario.trim() === '') {
+      error('montoMaximoDiario', 'Ingresa el máximo diario de retiro.')
+    } else if (!compartido && CAMPOS_MONTO.every((campo) => campos[campo].trim() === '')) {
       error('montoRequiereAprobacion', 'Define al menos uno de los tres límites.')
     }
     const { montoRequiereAprobacion: umbral, montoMaximoOperacion: maximo } = centavos
@@ -118,9 +131,10 @@ export function formularioLimiteSchema(hoy: string, anterior?: Limite) {
     if (anterior) return cambio
     return {
       codigoTipoTransaccion: campos.codigoTipoTransaccion,
-      idCanal: Number(campos.idCanal),
-      grupoId: campos.grupoId ? Number(campos.grupoId) : null,
-      idAgencia: campos.idAgencia || null,
+      idCanal: compartido ? null : Number(campos.idCanal),
+      ...(compartido && persona ? { idClienteLimite: Number(persona) } : {}),
+      grupoId: !compartido && campos.grupoId ? Number(campos.grupoId) : null,
+      idAgencia: compartido ? null : campos.idAgencia || null,
       ...cambio,
     }
   })
