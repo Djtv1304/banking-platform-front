@@ -284,6 +284,8 @@ export const catalogoAdministrableSchema = z.object({
   /** productos: se administra en la pestaña de cada producto, no en Catálogos */
   // general: Catálogos · productos: pestaña de cada producto · cajas: Tesorería
   ambito: z.enum(['general', 'productos', 'cajas']).default('general'),
+  /** Común a todas las cooperativas: solo lo escribe el administrador de plataforma */
+  soloPlataforma: z.boolean().default(false),
 })
 
 /** Una fila: `id` y `estado` (A/I) siempre; el resto según los campos del catálogo */

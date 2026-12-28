@@ -43,7 +43,10 @@ vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
           { nombre: 'tasaNominalAnual', etiqueta: 'Tasa anual', tipo: 'porcentaje', editable: true, nulo: false },
         ],
       },
-      { clave: 'paises', nombre: 'Países', descripcion: 'Países', permiteCrear: false, campos: [], camposAlta: [], permiteEliminar: false },
+      {
+        clave: 'paises', nombre: 'Países', descripcion: 'Países', permiteCrear: false, permiteEliminar: true, soloPlataforma: true,
+        campos: [], camposAlta: [{ nombre: 'codigoPais', etiqueta: 'Código', tipo: 'texto' }],
+      },
       {
         clave: 'comisiones', nombre: 'Comisiones y recargos', descripcion: 'Cobros por canal',
         permiteCrear: false, permiteEliminar: true,
@@ -66,6 +69,9 @@ vi.mock('@/features/catalogos/components/ConfirmacionDialog', () => ({ Confirmac
 vi.mock('@/features/catalogos/components/ComisionDialog', () => ({ ComisionDialog: () => null }))
 vi.mock('@/features/catalogos/components/ImportarCiiu', () => ({
   ImportarCiiu: () => <p>Importar divisiones CIIU</p>,
+}))
+vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
+  TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
 }))
 vi.mock('@/shared/ui', () => ({
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
@@ -115,6 +121,33 @@ describe('CatalogosPage', () => {
     expect(salida).toContain('aria-label="Desactivar registro 1"')
     expect(salida).toContain('Nueva tasa')
     expect(salida).toContain('aria-label="Eliminar registro 1"')
+  })
+
+  it('un catálogo común es solo consulta para el ADMIN sin la concesión de plataforma', () => {
+    estado.catalogo = 'paises'
+    const salida = html()
+    expect(salida).toContain('solo el administrador de plataforma puede cambiarlo')
+    expect(salida).not.toContain('aria-label="Editar registro 1"')
+    expect(salida).not.toContain('aria-label="Desactivar registro 1"')
+    expect(salida).not.toContain('aria-label="Eliminar registro 1"')
+    expect(salida).not.toContain('Nuevo<')
+  })
+
+  it('el administrador de plataforma edita los catálogos comunes', () => {
+    estado.catalogo = 'paises'
+    estado.plataforma = true
+    const salida = html()
+    expect(salida).toContain('aria-label="Editar registro 1"')
+    expect(salida).toContain('aria-label="Desactivar registro 1"')
+    expect(salida).toContain('aria-label="Eliminar registro 1"')
+    expect(salida).not.toContain('solo el administrador de plataforma')
+  })
+
+  it('los tipos de documento solo los escribe el administrador de plataforma', () => {
+    estado.catalogo = 'tipos-documento'
+    expect(html()).toContain('documentos crear=no editar=no')
+    estado.plataforma = true
+    expect(html()).toContain('documentos crear=si editar=si')
   })
 
   it('ASESOR solo consulta', () => {

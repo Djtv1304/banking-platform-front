@@ -6,11 +6,11 @@ import { funcionesDeRuta } from '@/app/router/funciones-ruta'
 import { TiposConceptosPage } from '@/features/contabilidad/pages/TiposConceptosPage'
 import type { ColumnaTabla } from '@/shared/ui'
 
-const estado = vi.hoisted(() => ({ roles: ['CONTADOR'], sinFuncion: false }))
+const estado = vi.hoisted(() => ({ roles: ['CONTADOR'], sinFuncion: false, plataforma: true }))
 
 vi.mock('@/features/auth', () => ({
   hasAnyRole: (roles: string[], permitidos: readonly string[]) => roles.some((rol) => permitidos.includes(rol)),
-  useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: { roles: estado.roles } }),
+  useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: { roles: estado.roles, administradorPlataforma: estado.plataforma } }),
   usePuedeFuncion: (_: string, anterior: boolean) => anterior && !estado.sinFuncion,
 }))
 
@@ -49,12 +49,21 @@ describe('TiposConceptosPage (E2-04)', () => {
   beforeEach(() => {
     estado.roles = ['CONTADOR']
     estado.sinFuncion = false
+    estado.plataforma = true
   })
 
   it('no ofrece desactivar un tipo automático con plantilla vigente', () => {
     expect(html()).toContain('Con plantilla vigente')
     expect(html()).not.toContain('aria-label="Desactivar Depósito"')
     expect(html()).toContain('aria-label="Desactivar Ajuste"')
+  })
+
+  it('sin la concesión de plataforma no edita tipos de asiento, pero sí conceptos', () => {
+    estado.plataforma = false
+    expect(html()).not.toContain('aria-label="Desactivar Ajuste"')
+    expect(html()).not.toContain('aria-label="Editar Ajuste"')
+    expect(html()).toContain('Nuevo concepto')
+    expect(html()).toContain('aria-label="Desactivar PAGO_SERVICIOS"')
   })
 
   it('deja crear conceptos, pero no tipos de asiento', () => {

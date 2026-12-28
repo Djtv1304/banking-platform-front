@@ -36,6 +36,8 @@ export function CatalogosPage() {
   const publicadorCiiu = useAuthStore((s) => s.user?.administradorPlataforma
     ? `${s.user.idUsuario}:${s.user.idOrganizacion ?? ''}`
     : null)
+  // Los tipos de documento son comunes a todas las cooperativas
+  const esPlataforma = !!useAuthStore((s) => s.user?.administradorPlataforma)
   const todos = useCatalogosAdministrables()
   // Productos y cajas tienen su propia pantalla: aquí solo los datos externos
   const catalogos = { ...todos, data: todos.data.filter((c) => c.ambito !== 'productos' && c.ambito !== 'cajas') }
@@ -92,7 +94,7 @@ export function CatalogosPage() {
           {/* Una sola columna: el aviso de confirmación se apila sobre la tabla y no la empuja a otra fila */}
           <div className="flex min-w-0 flex-col gap-4">
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
-            {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
+            {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
             {catalogo && (
