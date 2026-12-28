@@ -321,11 +321,16 @@ export const router = createBrowserRouter([
             // E7-02 · CAJ-03 y CAJ-04: la jornada propia es solo del CAJERO
             element: <RequireRoles allowed={CAJA_ROLES.ventanilla} />,
             children: [
-              { path: '/caja', ...pagina(caja, (m) => <m.VentanillaPage />) },
-              { path: '/caja/depositos', ...pagina(caja, (m) => <m.DepositoPage />) },
-              { path: '/caja/aportes', ...pagina(caja, (m) => <m.DepositoPage aporte />) },
-              { path: '/caja/retiros', ...pagina(caja, (m) => <m.RetiroPage />) },
-              { path: '/caja/transferencias', ...pagina(caja, (m) => <m.TransferenciaPage />) },
+              {
+                ...pagina(caja, (m) => <m.AtencionVentanilla />),
+                children: [
+                  { path: '/caja', ...pagina(caja, (m) => <m.VentanillaPage />) },
+                  { path: '/caja/depositos', ...pagina(caja, (m) => <m.DepositoPage />) },
+                  { path: '/caja/aportes', ...pagina(caja, (m) => <m.DepositoPage aporte />) },
+                  { path: '/caja/retiros', ...pagina(caja, (m) => <m.RetiroPage />) },
+                  { path: '/caja/transferencias', ...pagina(caja, (m) => <m.TransferenciaPage />) },
+                ],
+              },
             ],
           },
           {

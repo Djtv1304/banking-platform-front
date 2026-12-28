@@ -1,6 +1,7 @@
 // Pantallas del módulo: el enrutador las baja al entrar (src/app/router/router.tsx). No importar desde otro sitio.
 export { TiposMovimientoCajaPage } from '@/features/caja/pages/TiposMovimientoCajaPage'
 export { VentanillaPage } from '@/features/caja/pages/VentanillaPage'
+export { AtencionVentanilla } from '@/features/caja/components/AtencionVentanilla'
 export { DepositoPage } from '@/features/caja/pages/DepositoPage'
 export { RetiroPage } from '@/features/caja/pages/RetiroPage'
 export { DotacionesPorConfirmarPage } from '@/features/caja/pages/DotacionesPorConfirmarPage'
