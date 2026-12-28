@@ -1,10 +1,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
 import { primerAdministradorSchema } from '@/features/organizacion/api/plataforma-entidades'
-import { ejecutarAlta, pasosAlta, reintentarTalCual } from '@/features/organizacion/lib/alta-cooperativa'
+import { ejecutarAlta, pasosAlta, protegerBorrador, reintentarTalCual } from '@/features/organizacion/lib/alta-cooperativa'
 import { AltaCooperativaPage } from '@/features/organizacion/pages/AltaCooperativaPage'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
@@ -20,7 +20,9 @@ afterEach(() => vi.restoreAllMocks())
 describe('Alta de cooperativa', () => {
   it('pide los datos de la entidad y del primer administrador y muestra los cuatro pasos', () => {
     const salida = renderToStaticMarkup(
-      <QueryClientProvider client={new QueryClient()}><MemoryRouter><AltaCooperativaPage /></MemoryRouter></QueryClientProvider>,
+      <QueryClientProvider client={new QueryClient()}>
+        <RouterProvider router={createMemoryRouter([{ path: '/', element: <AltaCooperativaPage /> }])} />
+      </QueryClientProvider>,
     )
     for (const texto of ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'alta-ruc', 'alta-cedula', 'alta-email']) {
       expect(salida).toContain(texto)
@@ -63,6 +65,23 @@ describe('Alta de cooperativa', () => {
     await expect(ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() }))
       .rejects.toMatchObject({ code: 'RUC_DUPLICADO' })
     expect(get).not.toHaveBeenCalled()
+  })
+
+  it('protege el borrador mientras hay algo que perder', () => {
+    expect(protegerBorrador({ isDirty: false, enCurso: false, completada: false })).toBe(false)
+    expect(protegerBorrador({ isDirty: true, enCurso: false, completada: false })).toBe(true)
+    expect(protegerBorrador({ isDirty: false, enCurso: true, completada: false })).toBe(true)
+    expect(protegerBorrador({ isDirty: true, enCurso: false, completada: true })).toBe(false)
+  })
+
+  it('no llama «sin confirmar» a un rechazo conocido', () => {
+    const fallo = (status: number, code: string) => pasosAlta({ entidad, completada: false, enCurso: false, error: new ApiError('x', status, code) })
+    for (const code of ['USUARIO_WORKOS_SIN_MEMBRESIA', 'VINCULO_EN_CONFLICTO']) {
+      expect(fallo(409, code)).toEqual(['completado', 'completado', 'completado', 'error'])
+    }
+    for (const [status, code] of [[403, 'SIN_PERMISO'], [422, 'VALIDACION'], [409, 'CONTEXTO_AGENCIA_DESACTUALIZADO']] as const) {
+      expect(fallo(status, code)).toEqual(['completado', 'completado', 'pendiente', 'pendiente'])
+    }
   })
 
   it('marca solo lo confirmado en cada paso', () => {

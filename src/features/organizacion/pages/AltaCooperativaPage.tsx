@@ -2,14 +2,14 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useBeforeUnload, useBlocker, useSearchParams } from 'react-router'
 import { LoaderCircle, Save } from 'lucide-react'
 import { z } from 'zod'
 
 import { toApiError } from '@/shared/api'
 import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, ErrorApi, Input, InsigniaEstado, Label } from '@/shared/ui'
+import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input, InsigniaEstado, Label } from '@/shared/ui'
 import {
   ID_ENTIDAD_PRINCIPAL,
   PLATAFORMA_ENTIDADES_KEY,
@@ -18,7 +18,7 @@ import {
   primerAdministradorSchema,
   type EntidadPlataforma,
 } from '@/features/organizacion/api/plataforma-entidades'
-import { ejecutarAlta, pasosAlta, reintentarTalCual, type EstadoPaso } from '@/features/organizacion/lib/alta-cooperativa'
+import { ejecutarAlta, pasosAlta, protegerBorrador, reintentarTalCual, type EstadoPaso } from '@/features/organizacion/lib/alta-cooperativa'
 
 const ERRORES = {
   RUC_DUPLICADO: 'Ya existe una entidad con ese RUC.',
@@ -98,7 +98,7 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
   const [, setParametros] = useSearchParams()
   const [entidad, setEntidad] = useState(inicial)
   const incierto = useRef(false)
-  const { register, handleSubmit, formState: { errors } } = useForm<Formulario>({
+  const { register, handleSubmit, formState: { errors, isDirty } } = useForm<Formulario>({
     resolver: zodResolver(esquemaAlta(entidad !== null)),
     defaultValues: { nombre: inicial?.nombre ?? '', ruc: inicial?.ruc ?? '', username: '', nombres: '', apellidos: '', email: '', cedula: '' },
   })
@@ -117,6 +117,14 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
   })
   const pasos = pasosAlta({ entidad, completada: alta.isSuccess, enCurso: alta.isPending, error: alta.error })
   const codigo = alta.isError ? toApiError(alta.error).code : null
+  const proteger = protegerBorrador({ isDirty, enCurso: alta.isPending, completada: alta.isSuccess })
+  const bloqueo = useBlocker(({ currentLocation, nextLocation }) => proteger && currentLocation.pathname !== nextLocation.pathname)
+  useBeforeUnload((event) => {
+    if (proteger) {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+  })
 
   const campo = (nombre: keyof Formulario, etiqueta: string, fijo = false) => (
     <div key={nombre} className="flex flex-col gap-2">
@@ -176,6 +184,22 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
           </Button>
         </form>
       )}
+      <Dialog open={bloqueo.state === 'blocked'} onOpenChange={(abierto) => !abierto && bloqueo.reset?.()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('¿Descartar los cambios?')}</DialogTitle>
+            <DialogDescription>
+              {alta.isPending
+                ? t('El guardado está en curso. Espera a que termine antes de salir.')
+                : t('Tienes cambios sin guardar. Si sales, perderás este borrador.')}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => bloqueo.reset?.()}>{t('Seguir editando')}</Button>
+            <Button disabled={alta.isPending} onClick={() => bloqueo.proceed?.()}>{t('Descartar cambios')}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   )
 }

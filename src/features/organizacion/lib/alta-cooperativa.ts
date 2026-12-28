@@ -10,14 +10,26 @@ import {
 
 export const RUTA_ALTA_COOPERATIVA = '/plataforma/entidades/alta'
 
+/** Salir perdería lo escrito o el seguimiento del alta en curso. */
+export function protegerBorrador({ isDirty, enCurso, completada }: { isDirty: boolean; enCurso: boolean; completada: boolean }) {
+  return enCurso || (isDirty && !completada)
+}
+
 export type EstadoPaso = 'pendiente' | 'en_curso' | 'completado' | 'error' | 'sin_confirmar'
 
 const ERRORES_CATALOGOS = ['SIEMBRA_NO_DISPONIBLE', 'ENTIDAD_NO_SEMBRABLE']
 /** El backend los responde después de sembrar: los catálogos ya quedaron */
 const ERRORES_ADMINISTRADOR = [
   'MATRIZ_NO_ENCONTRADA', 'AGENCIA_INVALIDA', 'PRIMER_ADMIN_YA_EXISTE', 'PRIMER_ADMIN_NO_DISPONIBLE',
-  'USUARIO_DUPLICADO', 'WORKOS_NO_DISPONIBLE', 'WORKOS_RECHAZO',
+  'USUARIO_DUPLICADO', 'USUARIO_WORKOS_SIN_MEMBRESIA', 'VINCULO_EN_CONFLICTO',
+  'WORKOS_NO_DISPONIBLE', 'WORKOS_RECHAZO',
 ]
+
+/** La petición se rechazó antes de ejecutar nada */
+function rechazada(error: unknown) {
+  const { status, code } = toApiError(error)
+  return status === 403 || status === 422 || code === 'CONTEXTO_AGENCIA_DESACTUALIZADO'
+}
 
 /** Sin respuesta útil del servidor: pudo completarse. */
 function resultadoIncierto(error: unknown) {
@@ -48,6 +60,7 @@ export function pasosAlta({ entidad, completada, enCurso, error }: {
   const { code } = toApiError(error)
   if (ERRORES_CATALOGOS.includes(code)) return ['completado', 'completado', 'error', 'pendiente']
   if (ERRORES_ADMINISTRADOR.includes(code)) return ['completado', 'completado', 'completado', 'error']
+  if (rechazada(error)) return ['completado', 'completado', 'pendiente', 'pendiente']
   return ['completado', 'completado', 'sin_confirmar', 'sin_confirmar']
 }
 
