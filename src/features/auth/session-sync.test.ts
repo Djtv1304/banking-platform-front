@@ -191,6 +191,20 @@ describe('sincronización del acceso de la sesión', () => {
     await expect(apiClient.get('/api/v1/auth/me', { adapter })).rejects.toMatchObject({ status: 403 })
     expect(api.getMe).not.toHaveBeenCalled()
   })
+
+  it('al pasar a otra cooperativa vacía la caché y no conserva la agencia de la anterior', async () => {
+    api.getMe.mockResolvedValue({ ...perfil, idOrganizacion: 'org_otra', idAgencia: '002' })
+    await refreshSession()
+    expect(cache.clear).toHaveBeenCalledOnce()
+    expect(useAuthStore.getState().user).toMatchObject({ idOrganizacion: 'org_otra', idAgencia: '002' })
+  })
+
+  it('al entrar sin recargar la página vacía lo que quedara de la sesión anterior', async () => {
+    useAuthStore.getState().clearSession(null)
+    api.getMe.mockResolvedValue({ ...perfil, idOrganizacion: 'org_otra' })
+    await restoreSession()
+    expect(cache.clear).toHaveBeenCalledOnce()
+  })
 })
 
 describe('al abrir la aplicación', () => {

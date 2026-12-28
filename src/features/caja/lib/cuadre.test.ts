@@ -17,10 +17,13 @@ import {
   estadoCuadre,
   estadoDevolucion,
   olvidarDevolucion,
+  leerConteoGuardado,
+  guardarConteo,
   pasoCuadre,
   renglonesHoja,
   textoDiferencia,
 } from '@/features/caja/lib/cuadre'
+import { useAuthStore } from '@/features/auth'
 
 const CUADRE: Cuadre = {
   idCuadreCaja: 9,
@@ -150,6 +153,27 @@ describe('devolución a la bóveda', () => {
     expect(estadoDevolucion(10, []).entregada).toBe(false)
     olvidarDevolucion(9)
     expect(estadoDevolucion(9, []).entregada).toBe(false)
+  })
+
+  it('lo guardado con la sesión de una cooperativa no se lee con la de otra', () => {
+    const guardado = new Map<string, string>()
+    vi.stubGlobal('sessionStorage', {
+      getItem: (clave: string) => guardado.get(clave) ?? null,
+      setItem: (clave: string, valor: string) => void guardado.set(clave, valor),
+      removeItem: (clave: string) => void guardado.delete(clave),
+    })
+    const entrar = (idOrganizacion: string) => useAuthStore.getState().setSession({
+      idUsuario: 'user_demo', nombre: 'Cajero', email: 'caja@example.invalid',
+      idOrganizacion, roles: ['CAJERO'], permisos: [], idAgencia: '001',
+    })
+    entrar('org_a')
+    guardarConteo(3, { '1': '5' })
+    entrar('org_b')
+    expect(leerConteoGuardado(3)).toEqual({})
+    entrar('org_a')
+    expect(leerConteoGuardado(3)).toEqual({ '1': '5' })
+    useAuthStore.getState().clearSession(null)
+    vi.unstubAllGlobals()
   })
 
   it('explica los códigos del cuadre y del cierre', () => {

@@ -58,14 +58,17 @@ export function TablaCatalogo({
   const t = useTranslate()
   const language = useLanguage()
   const tKnown = useTranslateKnown()
-  const puedeCrear = usePuedeFuncion('catalogos.crear', esAdmin)
-  const puedeEditar = usePuedeFuncion('catalogos.editar', esAdmin)
-  const puedeEliminar = usePuedeFuncion('catalogos.eliminar', esAdmin)
+  const esPlataforma = useAuthStore(s => s.user?.administradorPlataforma)
+  // Catálogo común a todas las cooperativas: sin la concesión de plataforma, solo consulta
+  const reservado = catalogo.soloPlataforma && !esPlataforma
+  const puedeCrear = usePuedeFuncion('catalogos.crear', esAdmin) && !reservado
+  const puedeEditar = usePuedeFuncion('catalogos.editar', esAdmin) && !reservado
+  const puedeEliminar = usePuedeFuncion('catalogos.eliminar', esAdmin) && !reservado
   const esComision = catalogo.clave === 'comisiones'
   const roles = useAuthStore(s => s.user?.roles)
   const consultaComision = esComision && hasAnyRole(roles ?? [], ['ADMIN', 'SUPERVISOR', 'ASESOR'])
   const editaComision = consultaComision && puedeEditar && hasAnyRole(roles ?? [], ['ADMIN'])
-  const mostrarAcciones = esComision ? consultaComision : esAdmin
+  const mostrarAcciones = esComision ? consultaComision : esAdmin && !reservado
   const registros = useRegistrosCatalogo(catalogo.clave)
   const actualizar = useActualizarRegistroCatalogo()
   const eliminar = useEliminarRegistroCatalogo()
@@ -249,6 +252,7 @@ export function TablaCatalogo({
           className="h-11 rounded-xl pl-9"
         />
       </div>
+      {reservado && esAdmin && <p className="text-sm text-muted-foreground">{t('Es común a todas las cooperativas: solo el administrador de plataforma puede cambiarlo.')}</p>}
       {error && <Aviso tono="error">{mensajeErrorCatalogoLocalizado(error, tKnown)}</Aviso>}
       {contenido}
       {consultaComision && editando && (

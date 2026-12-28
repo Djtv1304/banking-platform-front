@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Blocks, LoaderCircle, Pencil, Plus, RefreshCw, Save } from 'lucide-react'
+import { Link } from 'react-router'
+import { Blocks, ListChecks, LoaderCircle, Pencil, Plus, RefreshCw, Save } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -16,10 +17,10 @@ import {
   editarEntidadPlataforma,
   entidadPlataformaFormSchema,
   listarEntidades,
-  registrarEntidad,
   type EntidadPlataforma,
   type EntidadPlataformaForm,
 } from '@/features/organizacion/api/plataforma-entidades'
+import { RUTA_ALTA_COOPERATIVA } from '@/features/organizacion/lib/alta-cooperativa'
 
 /** Códigos del backend con texto propio; los demás muestran el mensaje de la API */
 const ERRORES = {
@@ -41,13 +42,13 @@ export function EntidadesPlataformaPage() {
   const entidades = useQuery({ queryKey: PLATAFORMA_ENTIDADES_KEY, queryFn: ({ signal }) => listarEntidades(signal), retry: false })
   const actualizar = () => cliente.invalidateQueries({ queryKey: PLATAFORMA_ENTIDADES_KEY })
   const organizacion = useMutation({ mutationFn: crearOrganizacionEntidad, onSettled: actualizar })
-  /** null = cerrado; 'nueva' = alta */
-  const [formulario, setFormulario] = useState<EntidadPlataforma | 'nueva' | null>(null)
-  const [aviso, setAviso] = useState<'guardada' | 'pendiente' | 'modulos' | null>(null)
+  /** Entidad en edición; null = cerrado */
+  const [formulario, setFormulario] = useState<EntidadPlataforma | null>(null)
+  const [aviso, setAviso] = useState<'guardada' | 'modulos' | null>(null)
   const [modulosDe, setModulosDe] = useState<EntidadPlataforma | null>(null)
   const disparador = useRef<HTMLElement | null>(null)
 
-  const abrir = (valor: EntidadPlataforma | 'nueva') => {
+  const abrir = (valor: EntidadPlataforma) => {
     disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setAviso(null)
     organizacion.reset()
@@ -86,6 +87,13 @@ export function EntidadesPlataformaPage() {
           >
             <Blocks aria-hidden />{t('Módulos')}
           </Button>
+          {e.idEntidad !== ID_ENTIDAD_PRINCIPAL && e.estado === 'I' && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`${RUTA_ALTA_COOPERATIVA}?entidad=${e.idEntidad}`} aria-label={t('Continuar el alta de la entidad {id}', { id: e.idEntidad })}>
+                <ListChecks aria-hidden />{t('Continuar alta')}
+              </Link>
+            </Button>
+          )}
           {e.organizacionPendiente && e.idEntidad !== ID_ENTIDAD_PRINCIPAL && (
             <Button variant="outline" size="sm" disabled={organizacion.isPending} aria-label={t('Crear la organización de la entidad {id}', { id: e.idEntidad })} onClick={() => { setAviso(null); organizacion.mutate(e.idEntidad) }}>
               <RefreshCw aria-hidden />{t('Crear organización')}
@@ -103,12 +111,11 @@ export function EntidadesPlataformaPage() {
           <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">{t('Entidades')}</h1>
           <p className="mt-2 text-base text-muted-foreground">{t('Registra y administra las entidades de la plataforma.')}</p>
         </div>
-        <Button size="lg" disabled={!entidades.isSuccess} onClick={() => abrir('nueva')} className="rounded-lg px-4 font-semibold">
-          <Plus aria-hidden />{t('Nueva entidad')}
+        <Button asChild size="lg" className="rounded-lg px-4 font-semibold">
+          <Link to={RUTA_ALTA_COOPERATIVA}><Plus aria-hidden />{t('Nueva entidad')}</Link>
         </Button>
       </header>
       {aviso === 'guardada' && <Aviso>{t('Entidad guardada.')}</Aviso>}
-      {aviso === 'pendiente' && <Aviso>{t('La entidad se guardó, pero su organización en WorkOS quedó pendiente. Puedes crearla desde la lista.')}</Aviso>}
       {aviso === 'modulos' && <Aviso>{t('Módulos guardados.')}</Aviso>}
       {organizacion.isError && <ErrorEntidad error={organizacion.error} />}
       <TablaPaginada
@@ -128,11 +135,11 @@ export function EntidadesPlataformaPage() {
       )}
       {formulario && (
         <DialogoEntidad
-          entidad={formulario === 'nueva' ? null : formulario}
+          entidad={formulario}
           onCerrar={() => setFormulario(null)}
-          onGuardada={(guardada) => {
+          onGuardada={() => {
             setFormulario(null)
-            setAviso(formulario === 'nueva' && guardada.organizacionPendiente ? 'pendiente' : 'guardada')
+            setAviso('guardada')
           }}
           onRestaurarFoco={() => disparador.current?.focus()}
           actualizar={actualizar}
@@ -143,10 +150,9 @@ export function EntidadesPlataformaPage() {
 }
 
 function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actualizar }: {
-  /** null = alta */
-  entidad: EntidadPlataforma | null
+  entidad: EntidadPlataforma
   onCerrar: () => void
-  onGuardada: (guardada: EntidadPlataforma) => void
+  onGuardada: () => void
   onRestaurarFoco: () => void
   actualizar: () => Promise<void>
 }) {
@@ -154,7 +160,6 @@ function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actual
   const tKnown = useTranslateKnown()
   const guardar = useMutation({
     mutationFn: async (datos: EntidadPlataformaForm) => {
-      if (!entidad) return registrarEntidad(datos)
       const cambios = cambiosEntidadPlataforma(entidad, datos)
       return Object.keys(cambios).length ? editarEntidadPlataforma(entidad.idEntidad, cambios) : entidad
     },
@@ -162,10 +167,10 @@ function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actual
     onSettled: actualizar,
   })
   const { register, handleSubmit, formState: { errors } } = useForm<EntidadPlataformaForm>({
-    resolver: zodResolver(entidadPlataformaFormSchema(entidad?.ruc)),
-    defaultValues: { nombre: entidad?.nombre ?? '', ruc: entidad?.ruc ?? '', estado: entidad?.estado ?? 'I' },
+    resolver: zodResolver(entidadPlataformaFormSchema(entidad.ruc)),
+    defaultValues: { nombre: entidad.nombre ?? '', ruc: entidad.ruc ?? '', estado: entidad.estado },
   })
-  const principal = entidad?.idEntidad === ID_ENTIDAD_PRINCIPAL
+  const principal = entidad.idEntidad === ID_ENTIDAD_PRINCIPAL
 
   const campo = (nombre: 'nombre' | 'ruc', etiqueta: string) => (
     <div className="flex flex-col gap-2">
@@ -187,27 +192,23 @@ function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actual
       <DialogContent showCloseButton={!guardar.isPending} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
-            {entidad ? t('Editar entidad {id}', { id: entidad.idEntidad }) : t('Nueva entidad')}
+            {t('Editar entidad {id}', { id: entidad.idEntidad })}
           </DialogTitle>
-          <DialogDescription>
-            {entidad ? t('Cambia solo lo que necesites.') : t('La entidad se crea inactiva y con su organización en WorkOS.')}
-          </DialogDescription>
+          <DialogDescription>{t('Cambia solo lo que necesites.')}</DialogDescription>
         </DialogHeader>
         <form noValidate className="flex flex-col gap-4" onSubmit={(event) => void handleSubmit((datos) => guardar.mutate(datos))(event)}>
           {campo('nombre', t('Nombre'))}
           {campo('ruc', 'RUC')}
-          {entidad && (
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="entidad-estado">{t('Estado')}</Label>
-              <select id="entidad-estado" aria-describedby="entidad-estado-ayuda" className="h-9 rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" {...register('estado')}>
-                <option value="A">{t('Activa')}</option>
-                <option value="I" disabled={principal}>{t('Inactiva')}</option>
-              </select>
-              <p id="entidad-estado-ayuda" className="text-xs text-muted-foreground">
-                {principal ? t('La entidad principal no se puede desactivar.') : t('Todavía no se pueden activar entidades adicionales.')}
-              </p>
-            </div>
-          )}
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="entidad-estado">{t('Estado')}</Label>
+            <select id="entidad-estado" aria-describedby="entidad-estado-ayuda" className="h-9 rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" {...register('estado')}>
+              <option value="A">{t('Activa')}</option>
+              <option value="I" disabled={principal}>{t('Inactiva')}</option>
+            </select>
+            <p id="entidad-estado-ayuda" className="text-xs text-muted-foreground">
+              {principal ? t('La entidad principal no se puede desactivar.') : t('Todavía no se pueden activar entidades adicionales.')}
+            </p>
+          </div>
           {guardar.isError && <ErrorEntidad error={guardar.error} />}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={guardar.isPending} onClick={onCerrar}>{t('Cancelar')}</Button>

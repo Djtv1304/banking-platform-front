@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query'
-import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, limpiarContextoAgencia } from '@/shared/api'
+import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
 import { AUTH_ENDPOINTS, ORGANIZACION_NO_AUTORIZADA, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
 import { iniciarControlInactividad, permiteActualizarAccesos } from '@/features/auth/inactividad'
@@ -54,7 +54,14 @@ function cerrarSesionLocal(motivo: MotivoCierre | null) {
  * página sigue en la suya: aplicar la nueva aquí borraría lo que la persona estaba escribiendo.
  */
 function conservarAgencia(previous: MeResponse, current: MeResponse): MeResponse {
-  if (previous.idUsuario !== current.idUsuario) return current
+  if (previous.idUsuario !== current.idUsuario || previous.idOrganizacion !== current.idOrganizacion) {
+    // Otra persona u otra cooperativa: nada de la anterior (tampoco su agencia) sigue en la página
+    // getMe no reemplaza el contexto ya fijado: se suelta y se vuelve a fijar la agencia vigente
+    limpiarContextoAgencia()
+    fijarContextoAgencia(current.idAgencia)
+    useEstadoAccesos.setState({ agenciaCambiada: false })
+    return current
+  }
   const agenciaCambiada = previous.idAgencia !== current.idAgencia
   useEstadoAccesos.setState({ agenciaCambiada })
   if (!agenciaCambiada) return current
@@ -190,8 +197,15 @@ function servidorSinRespuesta(error: unknown) {
  * que puso el interceptor, p. ej. al recargar tras 15 min de inactividad).
  */
 export async function restoreSession() {
+  // Entrar sin recargar (desde /login o tras un corte): nada de una sesión anterior puede seguir en caché.
+  // En la carga inicial no hay nada que vaciar y se cancelarían las consultas en curso.
+  const sinRecarga = useAuthStore.getState().status !== 'restoring'
+  // Antes de getMe, que es quien fija la agencia de la página
+  if (sinRecarga) limpiarContextoAgencia()
   try {
-    useAuthStore.getState().setSession(await getMe())
+    const usuario = await getMe()
+    if (sinRecarga) sessionCache?.clear()
+    useAuthStore.getState().setSession(usuario)
     ultimaRevisionAccesos = Date.now()
     useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
     publicar({ tipo: 'iniciada' })
