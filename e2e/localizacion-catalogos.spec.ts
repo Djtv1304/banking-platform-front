@@ -118,7 +118,7 @@ async function preparar(page: Page) {
     }
     const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
     const respuestas: Record<string, unknown> = {
-      '/auth/me': { idUsuario: 'qa', nombre: 'Admin QA', email: 'qa@example.invalid', idOrganizacion: null, idAgencia: '001', roles: ['ADMIN'], permisos: ['prd-consultar', 'prd-editar'] },
+      '/auth/me': { idUsuario: 'qa', nombre: 'Admin QA', email: 'qa@example.invalid', idOrganizacion: null, idAgencia: '001', roles: ['ADMIN'], permisos: ['prd-consultar', 'prd-editar'], administradorPlataforma: true },
       '/auth/agencias': { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true },
       '/productos/grupos': [grupo], '/productos': [producto],
       '/parametros/comisiones': [comisionActual], '/parametros/comisiones/1/tarifa': { idComision: 1, valor: '2', vigenciaDesde: '2026-01-01', vigenciaHasta: null }, '/aprobaciones/42': aprobacion,

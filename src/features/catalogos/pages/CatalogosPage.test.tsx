@@ -4,7 +4,7 @@ import type { ComponentProps } from 'react'
 
 import { CatalogosPage } from '@/features/catalogos/pages/CatalogosPage'
 
-const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], catalogo: '' }))
+const estado = vi.hoisted(() => ({ roles: ['ADMIN'] as string[], catalogo: '', plataforma: false }))
 vi.mock('@/features/auth', async () => {
   const { hasPermission, PERMISOS } = await import('@/shared/lib')
   return {
@@ -12,7 +12,7 @@ vi.mock('@/features/auth', async () => {
     hasPermission,
     PERMISOS,
     hasAnyRole: (roles: string[], permitidos: string[]) => roles.some(rol => permitidos.includes(rol)),
-    useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
+    useAuthStore: (selector: (s: { user: { roles: string[]; administradorPlataforma: boolean } }) => unknown) => selector({ user: { roles: estado.roles, administradorPlataforma: estado.plataforma } }),
     usePermisos: () => (estado.roles.includes('ADMIN') ? ['catalogosEditar'] : []),
   }
 })
@@ -34,7 +34,10 @@ vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
           { nombre: 'tasaNominalAnual', etiqueta: 'Tasa anual', tipo: 'porcentaje', editable: true, nulo: false },
         ],
       },
-      { clave: 'paises', nombre: 'Países', descripcion: 'Países', permiteCrear: false, campos: [], camposAlta: [], permiteEliminar: false },
+      {
+        clave: 'paises', nombre: 'Países', descripcion: 'Países', permiteCrear: false, permiteEliminar: true, soloPlataforma: true,
+        campos: [], camposAlta: [{ nombre: 'codigoPais', etiqueta: 'Código', tipo: 'texto' }],
+      },
       {
         clave: 'comisiones', nombre: 'Comisiones y recargos', descripcion: 'Cobros por canal',
         permiteCrear: false, permiteEliminar: true,
@@ -55,6 +58,9 @@ vi.mock('@/features/catalogos/components/EditarRegistroDialog', () => ({ EditarR
 vi.mock('@/features/catalogos/components/NuevaTasaDialog', () => ({ NuevaTasaDialog: () => null }))
 vi.mock('@/features/catalogos/components/ConfirmacionDialog', () => ({ ConfirmacionDialog: () => null }))
 vi.mock('@/features/catalogos/components/ComisionDialog', () => ({ ComisionDialog: () => null }))
+vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
+  TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
+}))
 vi.mock('@/shared/ui', () => ({
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
@@ -68,6 +74,7 @@ const html = () => renderToStaticMarkup(<CatalogosPage />)
 beforeEach(() => {
   estado.roles = ['ADMIN']
   estado.catalogo = ''
+  estado.plataforma = false
 })
 
 describe('CatalogosPage', () => {
@@ -84,6 +91,33 @@ describe('CatalogosPage', () => {
     expect(salida).toContain('aria-label="Desactivar registro 1"')
     expect(salida).toContain('Nueva tasa')
     expect(salida).toContain('aria-label="Eliminar registro 1"')
+  })
+
+  it('un catálogo común es solo consulta para el ADMIN sin la concesión de plataforma', () => {
+    estado.catalogo = 'paises'
+    const salida = html()
+    expect(salida).toContain('solo el administrador de plataforma puede cambiarlo')
+    expect(salida).not.toContain('aria-label="Editar registro 1"')
+    expect(salida).not.toContain('aria-label="Desactivar registro 1"')
+    expect(salida).not.toContain('aria-label="Eliminar registro 1"')
+    expect(salida).not.toContain('Nuevo<')
+  })
+
+  it('el administrador de plataforma edita los catálogos comunes', () => {
+    estado.catalogo = 'paises'
+    estado.plataforma = true
+    const salida = html()
+    expect(salida).toContain('aria-label="Editar registro 1"')
+    expect(salida).toContain('aria-label="Desactivar registro 1"')
+    expect(salida).toContain('aria-label="Eliminar registro 1"')
+    expect(salida).not.toContain('solo el administrador de plataforma')
+  })
+
+  it('los tipos de documento solo los escribe el administrador de plataforma', () => {
+    estado.catalogo = 'tipos-documento'
+    expect(html()).toContain('documentos crear=no editar=no')
+    estado.plataforma = true
+    expect(html()).toContain('documentos crear=si editar=si')
   })
 
   it('ASESOR solo consulta', () => {
