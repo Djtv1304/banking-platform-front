@@ -36,6 +36,7 @@ export const catalogLocalizationMessages = {
   "No hay divisiones CIIU vigentes.": "There are no current ISIC divisions.",
   "Selecciona una división CIIU": "Select an ISIC division",
   "Cantones y parroquias": "Cantons and parishes",
+  "Catálogos propios": "Organization catalogs",
   "Cantón": "Canton",
   "Selecciona un cantón": "Select a canton",
   "Cargando cantones…": "Loading cantons…",
