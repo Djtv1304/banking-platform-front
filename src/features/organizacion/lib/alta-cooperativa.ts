@@ -19,6 +19,18 @@ const ERRORES_ADMINISTRADOR = [
   'USUARIO_DUPLICADO', 'WORKOS_NO_DISPONIBLE', 'WORKOS_RECHAZO',
 ]
 
+/** Sin respuesta útil del servidor: pudo completarse. */
+function resultadoIncierto(error: unknown) {
+  const { status, code } = toApiError(error)
+  return code !== 'ORGANIZACION_PENDIENTE' && (status === null || status >= 500 || code === 'respuesta_invalida')
+}
+
+/** Reintentar con los mismos datos solo sirve si no se sabe qué pasó o el fallo es temporal. */
+export function reintentarTalCual(error: unknown) {
+  const { code } = toApiError(error)
+  return resultadoIncierto(error) || code === 'ORGANIZACION_PENDIENTE' || code.endsWith('_NO_DISPONIBLE')
+}
+
 /** Avance confirmado: entidad, organización, catálogos y primer administrador. */
 export function pasosAlta({ entidad, completada, enCurso, error }: {
   entidad: EntidadPlataforma | null
@@ -27,10 +39,12 @@ export function pasosAlta({ entidad, completada, enCurso, error }: {
   error: unknown
 }): [EstadoPaso, EstadoPaso, EstadoPaso, EstadoPaso] {
   if (completada) return ['completado', 'completado', 'completado', 'completado']
-  const actual: EstadoPaso = enCurso ? 'en_curso' : error ? 'error' : 'pendiente'
+  const actual: EstadoPaso = enCurso ? 'en_curso'
+    : !error ? 'pendiente'
+      : resultadoIncierto(error) ? 'sin_confirmar' : 'error'
   if (!entidad) return [actual, 'pendiente', 'pendiente', 'pendiente']
   if (entidad.organizacionPendiente) return ['completado', actual, 'pendiente', 'pendiente']
-  if (actual !== 'error') return ['completado', 'completado', actual, actual]
+  if (enCurso || !error) return ['completado', 'completado', actual, actual]
   const { code } = toApiError(error)
   if (ERRORES_CATALOGOS.includes(code)) return ['completado', 'completado', 'error', 'pendiente']
   if (ERRORES_ADMINISTRADOR.includes(code)) return ['completado', 'completado', 'completado', 'error']
@@ -70,8 +84,7 @@ async function registrarSinDuplicar({ nombre, ruc }: { nombre: string; ruc: stri
   try {
     return await registrarEntidad({ nombre, ruc, estado: 'I' })
   } catch (error) {
-    const { status, code } = toApiError(error)
-    if (status === null || status >= 500 || code === 'respuesta_invalida') {
+    if (resultadoIncierto(error)) {
       incierto.current = true
       const guardada = await buscar().catch(() => undefined)
       if (guardada) return guardada

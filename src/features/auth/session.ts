@@ -235,12 +235,6 @@ export async function signOut() {
     // Aunque el backend falle, se limpia el estado local
   }
   cerrarSesionLocal(null)
-  try {
-    // Salida voluntaria: los borradores de la pestaña (conteos de caja) no pasan a la siguiente sesión
-    sessionStorage.clear()
-  } catch {
-    // Sin almacenamiento no hay nada que borrar
-  }
   window.location.href = logoutUrl ?? '/login'
 }
 

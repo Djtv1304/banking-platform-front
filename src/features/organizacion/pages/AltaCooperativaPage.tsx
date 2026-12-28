@@ -18,7 +18,7 @@ import {
   primerAdministradorSchema,
   type EntidadPlataforma,
 } from '@/features/organizacion/api/plataforma-entidades'
-import { ejecutarAlta, pasosAlta, type EstadoPaso } from '@/features/organizacion/lib/alta-cooperativa'
+import { ejecutarAlta, pasosAlta, reintentarTalCual, type EstadoPaso } from '@/features/organizacion/lib/alta-cooperativa'
 
 const ERRORES = {
   RUC_DUPLICADO: 'Ya existe una entidad con ese RUC.',
@@ -165,7 +165,9 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
           {alta.isError && (
             <>
               <ErrorApi error={alta.error} mensaje={codigo && codigo in ERRORES ? t(ERRORES[codigo as keyof typeof ERRORES]) : undefined} />
-              <p className="text-sm text-muted-foreground">{t('Reintenta con los mismos datos del administrador: lo ya creado no se duplica.')}</p>
+              {reintentarTalCual(alta.error) && (
+                <p className="text-sm text-muted-foreground">{t('Reintenta con los mismos datos del administrador: lo ya creado no se duplica.')}</p>
+              )}
             </>
           )}
           <Button type="submit" disabled={alta.isPending} className="self-start">

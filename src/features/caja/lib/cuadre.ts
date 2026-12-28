@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { useAuthStore } from '@/features/auth'
 import { translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
 
@@ -87,7 +88,10 @@ export function renglonesHoja(cuadre: Cuadre) {
 
 /* ── El conteo se guarda en la pestaña para no perderlo si la sesión expira ── */
 
-const claveConteo = (idJornada: number) => `caja:conteo:${idJornada}`
+/** Los borradores de una cooperativa no se leen con la sesión de otra */
+const deLaCooperativa = () => useAuthStore.getState().user?.idOrganizacion ?? ''
+
+const claveConteo = (idJornada: number) => `caja:conteo:${deLaCooperativa()}:${idJornada}`
 
 export function leerConteoGuardado(idJornada: number): Cantidades {
   try {
@@ -119,7 +123,7 @@ export function olvidarConteo(idJornada: number) {
  * El back no dice si una devolución se confirmó: solo deja de listarla. Como nada más el cajero la cancela,
  * una enviada que ya no está pendiente se da por confirmada, y el cierre lo comprueba (EFECTIVO_NO_DEVUELTO).
  */
-const claveDevolucion = (idCuadre: number) => `caja:devolucion:${idCuadre}`
+const claveDevolucion = (idCuadre: number) => `caja:devolucion:${deLaCooperativa()}:${idCuadre}`
 
 export function recordarDevolucion(idCuadre: number) {
   try {

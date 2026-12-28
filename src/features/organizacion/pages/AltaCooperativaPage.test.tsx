@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
 import { primerAdministradorSchema } from '@/features/organizacion/api/plataforma-entidades'
-import { ejecutarAlta, pasosAlta } from '@/features/organizacion/lib/alta-cooperativa'
+import { ejecutarAlta, pasosAlta, reintentarTalCual } from '@/features/organizacion/lib/alta-cooperativa'
 import { AltaCooperativaPage } from '@/features/organizacion/pages/AltaCooperativaPage'
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
@@ -72,6 +72,13 @@ describe('Alta de cooperativa', () => {
     expect(fallo('tiempo_agotado')).toEqual(['completado', 'completado', 'sin_confirmar', 'sin_confirmar'])
     expect(pasosAlta({ entidad: { ...entidad, organizacionPendiente: true }, completada: false, enCurso: true, error: null }))
       .toEqual(['completado', 'en_curso', 'pendiente', 'pendiente'])
+    const sinRed = new ApiError('x', null, 'network_error')
+    expect(pasosAlta({ entidad: null, completada: false, enCurso: false, error: sinRed }))
+      .toEqual(['sin_confirmar', 'pendiente', 'pendiente', 'pendiente'])
+    expect(pasosAlta({ entidad: { ...entidad, organizacionPendiente: true }, completada: false, enCurso: false, error: new ApiError('x', 500, 'error') }))
+      .toEqual(['completado', 'sin_confirmar', 'pendiente', 'pendiente'])
+    expect(reintentarTalCual(sinRed)).toBe(true)
+    expect(reintentarTalCual(new ApiError('x', 409, 'USUARIO_DUPLICADO'))).toBe(false)
     expect(pasosAlta({ entidad, completada: true, enCurso: false, error: null })).toEqual(Array(4).fill('completado'))
   })
 })
