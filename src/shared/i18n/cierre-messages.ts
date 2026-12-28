@@ -94,7 +94,6 @@ export const cierreMessages = {
   "Si omites el cliente, el máximo diario aplica por cuenta.": "Leave the customer blank to apply the daily maximum per account.",
   "El máximo diario suma los retiros de todos los canales.": "The daily maximum combines withdrawals from all channels.",
   "Por cuenta": "Per account",
-  "Cliente {id}": "Customer {id}",
   "Todos los canales está disponible para retiros.": "The all-channels option is available for withdrawals.",
   "Ingresa un identificador de cliente válido.": "Enter a valid customer ID.",
   "Ingresa el máximo diario de retiro.": "Enter the daily withdrawal maximum.",
