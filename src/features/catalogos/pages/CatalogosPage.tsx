@@ -90,7 +90,7 @@ export function CatalogosPage() {
           <div className="flex min-w-0 flex-col gap-4">
             {confirmacion && <Aviso>{presentarConfirmacion(confirmacion, language)}</Aviso>}
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear} editar={editar} />}
-            {clave === 'actividades-economicas' && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
+            {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {catalogo && (
               <TablaCatalogo
                 key={catalogo.clave}
