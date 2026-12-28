@@ -35,6 +35,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/sistema/tareas` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Monitor, horario e historial. |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/plataforma/entidades` | IMPLEMENTADO, 2026-12-25 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
+| `/plataforma/entidades/alta` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
 | `/registrar-cliente` | CERRADO local representativo (simulado) | [Registro de clientes](localizacion-registro-clientes.md): tipos, build, lint, 75 focales y dos Chrome ES→EN→ES aprobados, borradores y valores propios conservados |
 | `/solicitar-tarjeta` | IMPLEMENTADO y VERIFICADO en recorrido simulado | [Tarjetas](localizacion-tarjetas.md) |
 | `/cuentas` | IMPLEMENTADO y VERIFICADO localmente (recorrido representativo) | [Cuentas](localizacion-cuentas.md), `e2e/localizacion-cuentas.spec.ts` |

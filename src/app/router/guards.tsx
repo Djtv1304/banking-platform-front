@@ -32,6 +32,7 @@ export function RequireAuth() {
   const { pathname, search } = useLocation()
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
   const modulos = useAuthStore((s) => s.user?.modulos)
+  const idOrganizacion = useAuthStore((s) => s.user?.idOrganizacion)
   useEffect(() => { void actualizarAccesosPorActividad() }, [pathname])
 
   if (status === 'restoring') return <SessionRestoring />
@@ -46,7 +47,8 @@ export function RequireAuth() {
       ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">{t('No tienes permiso para administrar agencias.')}</Aviso></div>
       : <Navigate to="/" replace />
   }
-  return <Outlet />
+  // Otra cooperativa sin recargar: las pantallas se montan de nuevo, sin nombre, título ni formularios de la anterior
+  return <Outlet key={idOrganizacion} />
 }
 
 /** Rutas públicas (login): con sesión activa redirige al destino pendiente o al Home. */

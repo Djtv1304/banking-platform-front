@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 import { getVisibleSections } from '@/app/navigation/navigation'
@@ -18,7 +19,7 @@ vi.mock('@tanstack/react-query', async (original) => ({
 
 const nueva = { idEntidad: 2, nombre: 'Cooperativa Ficticia', ruc: '1790000000001', estado: 'I', organizacionPendiente: true } as const
 const principal = { ...nueva, idEntidad: 1, nombre: null, ruc: null, estado: 'A' } as const
-const html = () => renderToStaticMarkup(<EntidadesPlataformaPage />)
+const html = () => renderToStaticMarkup(<MemoryRouter><EntidadesPlataformaPage /></MemoryRouter>)
 
 beforeEach(() => { consulta.data = [principal, nueva]; consulta.error = null; consulta.pendiente = false; vi.restoreAllMocks() })
 
@@ -28,6 +29,9 @@ describe('Entidades de la plataforma', () => {
     expect(salida).toContain('Cooperativa Ficticia')
     expect(salida).toContain('aria-label="Crear la organización de la entidad 2"')
     expect(salida).not.toContain('aria-label="Crear la organización de la entidad 1"')
+    expect(salida).toContain('href="/plataforma/entidades/alta"')
+    expect(salida).toContain('href="/plataforma/entidades/alta?entidad=2"')
+    expect(salida).not.toContain('alta?entidad=1"')
   })
 
   it('muestra carga, vacío y error', () => {
