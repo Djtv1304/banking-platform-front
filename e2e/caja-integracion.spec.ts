@@ -33,7 +33,7 @@ interface Escenario {
   permisoComprobante?: boolean
   sensible?: boolean
   limite?: 'valido' | 'permisos' | 'matriz' | 'funcion' | 'minimo' | 'pendiente'
-  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada'
+  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada' | 'sin-bitacora'
 }
 
 async function preparar(page: Page, escenario: Escenario = {}) {
@@ -134,6 +134,7 @@ async function preparar(page: Page, escenario: Escenario = {}) {
       case '/caja/jornadas/55/transferencias':
         escrituras.push(request.postDataJSON())
         if (escenario.transferencia === 'apagada') return route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE' } })
+        if (escenario.transferencia === 'sin-bitacora') return route.fulfill({ status: 503, json: { code: 'AUDITORIA_OPERACION_NO_DISPONIBLE', detail: 'No se pudo registrar la auditoría de la operación.' } })
         if (escrituras.length === 1 && escenario.transferencia === 'aprobacion') return route.fulfill({ status: 202, json: aprobacion(7) })
         if (escrituras.length === 1 && escenario.transferencia === 'incierta') return route.abort('failed')
         return route.fulfill({ status: escrituras.length === 1 ? 201 : 200, json: { idTransaccion: 90, numeroComprobante: 'VEN-001-0000090', monto: 20, comision: 0, estado: 'Completada' } })
@@ -349,6 +350,15 @@ async function revisarTransferencia(page: Page) {
   await page.getByLabel('Monto de la transferencia').fill('20')
   await page.getByRole('button', { name: 'Revisar transferencia' }).click()
 }
+
+test('la transferencia rechazada por Bitácora no muestra comprobante', async ({ page }) => {
+  const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia: 'sin-bitacora' })
+  await revisarTransferencia(page)
+  await page.getByRole('button', { name: 'Confirmar transferencia' }).click()
+  await expect(page.getByText('La transferencia no se registró porque la bitácora no está disponible.')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Imprimir comprobante' })).toHaveCount(0)
+  expect(escenario.escrituras).toHaveLength(1)
+})
 
 for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] as const) {
   test(`transferencia ${transferencia} desde Mi ventanilla`, async ({ page }, info) => {
