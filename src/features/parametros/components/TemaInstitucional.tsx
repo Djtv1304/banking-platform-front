@@ -23,10 +23,10 @@ export function TemaInstitucional() {
       limpiarTemaInstitucional()
       return
     }
-    if (consulta.data?.colorTema) {
-      aplicarTemaInstitucional(consulta.data.colorTema)
-    }
-  }, [authenticated, consulta.data?.colorTema])
+    // Sin color propio se quita el que hubiera: puede ser de la cooperativa anterior
+    if (consulta.data?.colorTema) aplicarTemaInstitucional(consulta.data.colorTema)
+    else if (consulta.data) limpiarTemaInstitucional()
+  }, [authenticated, consulta.data])
 
   return null
 }

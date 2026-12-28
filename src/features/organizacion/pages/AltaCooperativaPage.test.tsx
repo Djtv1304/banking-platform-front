@@ -1,0 +1,77 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { MemoryRouter } from 'react-router'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, apiClient } from '@/shared/api'
+import { primerAdministradorSchema } from '@/features/organizacion/api/plataforma-entidades'
+import { ejecutarAlta, pasosAlta } from '@/features/organizacion/lib/alta-cooperativa'
+import { AltaCooperativaPage } from '@/features/organizacion/pages/AltaCooperativaPage'
+
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
+
+const entidad = { idEntidad: 3, nombre: 'Cooperativa C', ruc: '1790000000001', estado: 'I', organizacionPendiente: false } as const
+const datosEntidad = { nombre: entidad.nombre, ruc: entidad.ruc }
+const administrador = { username: 'admin.c', nombres: 'Ana', apellidos: 'Demo', email: 'ana@example.invalid', cedula: '1710034065' }
+const inicializada = { entidad, sembrada: true, administrador: { ...administrador, estadoInvitacion: 'pending' } }
+const ruta = '/api/v1/plataforma/entidades'
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('Alta de cooperativa', () => {
+  it('pide los datos de la entidad y del primer administrador y muestra los cuatro pasos', () => {
+    const salida = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient()}><MemoryRouter><AltaCooperativaPage /></MemoryRouter></QueryClientProvider>,
+    )
+    for (const texto of ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'alta-ruc', 'alta-cedula', 'alta-email']) {
+      expect(salida).toContain(texto)
+    }
+  })
+
+  it('valida al administrador con los límites del backend', () => {
+    expect(primerAdministradorSchema.safeParse(administrador).success).toBe(true)
+    for (const cambio of [{ username: 'a b' }, { cedula: '1710034060' }, { email: 'sin-arroba' }, { email: `${'a'.repeat(100)}@x.ec` }]) {
+      expect(primerAdministradorSchema.safeParse({ ...administrador, ...cambio }).success).toBe(false)
+    }
+  })
+
+  it('registra, crea la organización pendiente e inicializa, en ese orden', async () => {
+    const post = vi.spyOn(apiClient, 'post')
+      .mockResolvedValueOnce({ data: { ...entidad, organizacionPendiente: true } })
+      .mockResolvedValueOnce({ data: entidad })
+      .mockResolvedValueOnce({ data: inicializada })
+    const vistas: boolean[] = []
+    await ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: (e) => vistas.push(e.organizacionPendiente) })
+    expect(post.mock.calls.map(([url]) => url)).toEqual([ruta, `${ruta}/3/organizacion`, `${ruta}/3/inicializacion`])
+    expect(post).toHaveBeenLastCalledWith(`${ruta}/3/inicializacion`, administrador)
+    expect(vistas).toEqual([true, false])
+  })
+
+  it('al reintentar no repite el alta: ni con la entidad conocida ni si se guardó sin respuesta', async () => {
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: inicializada })
+    await ejecutarAlta({ entidad, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() })
+    expect(post).toHaveBeenCalledExactlyOnceWith(`${ruta}/3/inicializacion`, administrador)
+
+    post.mockReset().mockRejectedValueOnce(new ApiError('Sin red', null, 'network_error')).mockResolvedValue({ data: inicializada })
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [entidad] })
+    await ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() })
+    expect(post.mock.calls.map(([url]) => url)).toEqual([ruta, `${ruta}/3/inicializacion`])
+  })
+
+  it('un RUC ya registrado no adopta la entidad existente', async () => {
+    vi.spyOn(apiClient, 'post').mockRejectedValue(new ApiError('Existe', 409, 'RUC_DUPLICADO'))
+    const get = vi.spyOn(apiClient, 'get')
+    await expect(ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() }))
+      .rejects.toMatchObject({ code: 'RUC_DUPLICADO' })
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('marca solo lo confirmado en cada paso', () => {
+    const fallo = (code: string) => pasosAlta({ entidad, completada: false, enCurso: false, error: new ApiError('x', 503, code) })
+    expect(fallo('SIEMBRA_NO_DISPONIBLE')).toEqual(['completado', 'completado', 'error', 'pendiente'])
+    expect(fallo('PRIMER_ADMIN_NO_DISPONIBLE')).toEqual(['completado', 'completado', 'completado', 'error'])
+    expect(fallo('tiempo_agotado')).toEqual(['completado', 'completado', 'sin_confirmar', 'sin_confirmar'])
+    expect(pasosAlta({ entidad: { ...entidad, organizacionPendiente: true }, completada: false, enCurso: true, error: null }))
+      .toEqual(['completado', 'en_curso', 'pendiente', 'pendiente'])
+    expect(pasosAlta({ entidad, completada: true, enCurso: false, error: null })).toEqual(Array(4).fill('completado'))
+  })
+})

@@ -72,6 +72,7 @@ export const router = createBrowserRouter([
             children: [{ errorElement: <ErrorDePantalla />, children: [
               { path: '/plataforma', element: <Navigate to={RUTA_CONSOLA} replace /> },
               { path: RUTA_CONSOLA, ...pagina(organizacion, (m) => <m.EntidadesPlataformaPage />) },
+              { path: '/plataforma/entidades/alta', ...pagina(organizacion, (m) => <m.AltaCooperativaPage />) },
             ] }],
           },
         ],

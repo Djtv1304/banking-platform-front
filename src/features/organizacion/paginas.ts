@@ -8,3 +8,4 @@ export { DetalleProductoPage } from '@/features/organizacion/pages/DetalleProduc
 export { FichaSubProductoPage } from '@/features/organizacion/pages/FichaSubProductoPage'
 export { NumeracionSubProductoPage } from '@/features/organizacion/pages/NumeracionSubProductoPage'
 export { EntidadesPlataformaPage } from '@/features/organizacion/pages/EntidadesPlataformaPage'
+export { AltaCooperativaPage } from '@/features/organizacion/pages/AltaCooperativaPage'

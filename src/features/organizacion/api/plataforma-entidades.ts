@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { apiClient } from '@/shared/api'
 import { esRucValido } from '@/features/clientes/lib/identificacion'
+import { esCedulaValida } from '@/shared/lib'
 
 export const PLATAFORMA_ENTIDADES_ENDPOINT = '/api/v1/plataforma/entidades'
 export const PLATAFORMA_ENTIDADES_KEY = ['plataforma', 'entidades'] as const
@@ -104,4 +105,40 @@ export function alternarModulo(catalogo: readonly Modulo[], seleccion: ReadonlyS
   }
   visitar(codigo)
   return siguiente
+}
+
+const obligatorio = (maximo: number, mensaje: string) =>
+  z.string().trim().min(1, 'Completa este campo.').max(maximo, mensaje)
+
+/** Primer administrador de la cooperativa. La agencia no viaja: el backend usa la matriz sembrada. */
+export const primerAdministradorSchema = z.object({
+  username: z.string().trim()
+    .min(3, 'Usa al menos 3 caracteres.')
+    .max(50, 'Usa hasta 50 caracteres.')
+    .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras sin tildes, números, punto, guion o guion bajo, sin espacios.'),
+  nombres: obligatorio(100, 'Usa hasta 100 caracteres.'),
+  apellidos: obligatorio(100, 'Usa hasta 100 caracteres.'),
+  email: obligatorio(100, 'Usa hasta 100 caracteres.').regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Ingresa un correo válido.'),
+  cedula: z.string().trim().refine(esCedulaValida, 'Ingresa una cédula ecuatoriana válida de 10 dígitos.'),
+})
+export type PrimerAdministrador = z.infer<typeof primerAdministradorSchema>
+
+const entidadInicializadaSchema = z.object({
+  entidad: entidadPlataformaSchema,
+  sembrada: z.literal(true),
+  administrador: z.object({
+    username: z.string(),
+    email: z.string(),
+    estadoInvitacion: z.string().nullish(),
+  }),
+})
+export type EntidadInicializada = z.infer<typeof entidadInicializadaSchema>
+
+/** Siembra los catálogos iniciales e invita al primer administrador. Repetible con los mismos datos. */
+export async function inicializarEntidad(id: number, { username, nombres, apellidos, email, cedula }: PrimerAdministrador) {
+  const { data } = await apiClient.post<unknown>(
+    `${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/inicializacion`,
+    { username, nombres, apellidos, email, cedula },
+  )
+  return entidadInicializadaSchema.parse(data)
 }

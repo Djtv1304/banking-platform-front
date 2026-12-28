@@ -54,7 +54,12 @@ function cerrarSesionLocal(motivo: MotivoCierre | null) {
  * página sigue en la suya: aplicar la nueva aquí borraría lo que la persona estaba escribiendo.
  */
 function conservarAgencia(previous: MeResponse, current: MeResponse): MeResponse {
-  if (previous.idUsuario !== current.idUsuario) return current
+  if (previous.idUsuario !== current.idUsuario || previous.idOrganizacion !== current.idOrganizacion) {
+    // Otra persona u otra cooperativa: nada de la anterior (tampoco su agencia) sigue en la página
+    limpiarContextoAgencia()
+    useEstadoAccesos.setState({ agenciaCambiada: false })
+    return current
+  }
   const agenciaCambiada = previous.idAgencia !== current.idAgencia
   useEstadoAccesos.setState({ agenciaCambiada })
   if (!agenciaCambiada) return current
@@ -190,8 +195,16 @@ function servidorSinRespuesta(error: unknown) {
  * que puso el interceptor, p. ej. al recargar tras 15 min de inactividad).
  */
 export async function restoreSession() {
+  // Entrar sin recargar (desde /login o tras un corte): nada de una sesión anterior puede seguir en caché.
+  // En la carga inicial no hay nada que vaciar y se cancelarían las consultas en curso.
+  const sinRecarga = useAuthStore.getState().status !== 'restoring'
   try {
-    useAuthStore.getState().setSession(await getMe())
+    const usuario = await getMe()
+    if (sinRecarga) {
+      limpiarContextoAgencia()
+      sessionCache?.clear()
+    }
+    useAuthStore.getState().setSession(usuario)
     ultimaRevisionAccesos = Date.now()
     useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
     publicar({ tipo: 'iniciada' })
@@ -222,6 +235,12 @@ export async function signOut() {
     // Aunque el backend falle, se limpia el estado local
   }
   cerrarSesionLocal(null)
+  try {
+    // Salida voluntaria: los borradores de la pestaña (conteos de caja) no pasan a la siguiente sesión
+    sessionStorage.clear()
+  } catch {
+    // Sin almacenamiento no hay nada que borrar
+  }
   window.location.href = logoutUrl ?? '/login'
 }
 
