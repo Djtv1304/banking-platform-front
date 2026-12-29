@@ -47,4 +47,16 @@ describe('PersonalizacionParametros', () => {
     sesion.roles = ['ASESOR']
     expect(renderizar(cache)).not.toContain('Personalizar esta pantalla')
   })
+
+  it('muestra únicamente el manual de la versión vinculada a la entidad', () => {
+    const cache = new QueryClient()
+    const clave = ['personalizacion', 'entidad-a', 'qa', 'es', 'parametros', '1']
+    cache.setQueryData(clave, { texto: 'Ayuda de entidad A', manualClave: 'parametros-v1' })
+    expect(renderizar(cache)).toContain('Manual de Parámetros · Versión 1')
+    cache.setQueryData(clave, { texto: 'Ayuda de entidad A', manualClave: 'parametros-v2' })
+    expect(renderizar(cache)).not.toContain('Manual de Parámetros · Versión 1')
+    cache.setQueryData(clave, { texto: 'Ayuda de entidad A', manualClave: 'parametros-v1' })
+    sesion.idOrganizacion = 'entidad-b'
+    expect(renderizar(cache)).not.toContain('Manual de Parámetros · Versión 1')
+  })
 })

@@ -1,3 +1,5 @@
+import { Sincronizar, Pendiente } from '@/features/usuarios/components/Directorio'
+import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
@@ -44,7 +46,9 @@ export function UsuariosPage() {
   const [filtros, setFiltros] = useState<Filtros>(() => filtrosDesdeRol(searchParams.get('rol')))
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
-  const [creando, setCreando] = useState(false)
+  const { solicitar, sincronizar } = useDirectorio()
+  const [creando, setCreando] = useState<'directorio' | 'normal' | null>(null)
+  const [solicitud, setSolicitud] = useState<number>()
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
   const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
@@ -116,12 +120,23 @@ export function UsuariosPage() {
           </p>
         </div>
         {acceso.creacion && (
-          <Button onClick={() => setCreando(true)} className="h-[52px] rounded-xl px-6 text-base font-semibold">
+          <Button onClick={() => setCreando('normal')} className="h-[52px] rounded-xl px-6 text-base font-semibold">
             <UserPlus />
             {t('Nuevo usuario')}
           </Button>
         )}
       </header>
+
+      {(solicitar || sincronizar) && (
+        <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <h2 className="text-xl font-semibold text-heading">{t('Directorio corporativo')}</h2>
+          <div className="flex flex-wrap gap-3">
+            {solicitar && <Button onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
+            {sincronizar && <Sincronizar />}
+          </div>
+          {solicitud && <Pendiente id={solicitud} />}
+        </section>
+      )}
 
       {alta?.tipo === 'solicitud' && (
         <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
@@ -161,13 +176,14 @@ export function UsuariosPage() {
         {resultado}
       </section>
 
-      {acceso.creacion && (
+      {creando && (creando === 'directorio' ? solicitar : acceso.creacion) && (
         <CrearUsuarioDialog
-          open={creando}
-          onOpenChange={setCreando}
+          open directorio={creando === 'directorio'}
+          onOpenChange={() => setCreando(null)}
           onConfirmado={(resultadoAlta) => {
-            setCreando(false)
-            setAlta(resultadoAlta)
+            setCreando(null)
+            if (creando === 'directorio' && resultadoAlta.tipo === 'solicitud') setSolicitud(resultadoAlta.solicitud.idSolicitud)
+            else setAlta(resultadoAlta)
           }}
         />
       )}

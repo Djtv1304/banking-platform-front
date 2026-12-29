@@ -14,7 +14,7 @@ import { toApiError } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 
-export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCampos; idRecurso: number }) {
+export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCampos; idRecurso: number | string }) {
   const t = useTranslate()
   const usuario = useAuthStore((s) => s.user)
   const [abierto, setAbierto] = useState(false)
@@ -31,7 +31,7 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
 
 function EditorCampos({ recurso, idRecurso, organizacion, usuario }: {
   recurso: RecursoCampos
-  idRecurso: number
+  idRecurso: number | string
   organizacion: string
   usuario: string
 }) {
