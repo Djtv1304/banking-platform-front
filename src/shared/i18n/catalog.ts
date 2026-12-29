@@ -13,6 +13,7 @@ import { tarjetasMessages } from '@/shared/i18n/tarjetas-messages'
 import { cuentasMessages } from '@/shared/i18n/cuentas-messages'
 import { bovedaMessages } from '@/shared/i18n/boveda-messages'
 import { cajaAdminMessages } from '@/shared/i18n/caja-admin-messages'
+import { confirmacionesMessages } from '@/shared/i18n/confirmaciones-messages'
 import { cajaVentanillaMessages } from '@/shared/i18n/caja-ventanilla-messages'
 import { productLocalizationMessages } from '@/shared/i18n/product-localization-messages'
 import { validatedDependencyMessages } from '@/shared/i18n/validated-dependency-messages'
@@ -61,6 +62,7 @@ export const messageCatalogs = [
   bovedaMessages,
   cajaAdminMessages,
   cajaVentanillaMessages,
+  confirmacionesMessages,
   productLocalizationMessages,
   validatedDependencyMessages,
   clientesEstadoLocalizationMessages,
@@ -98,6 +100,7 @@ export const english = {
   ...bovedaMessages,
   ...cajaAdminMessages,
   ...cajaVentanillaMessages,
+  ...confirmacionesMessages,
   ...productLocalizationMessages,
   ...validatedDependencyMessages,
   ...clientesEstadoLocalizationMessages,

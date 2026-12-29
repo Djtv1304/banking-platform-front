@@ -47,6 +47,15 @@ const transacciones = () => import('@/features/transacciones/paginas')
 const usuarios = () => import('@/features/usuarios/paginas')
 
 export const router = createBrowserRouter([
+  // Pantalla del cliente sin conectar (NOT-I03.3): solo en desarrollo, sin sesión ni backend, con datos de ejemplo.
+  ...(import.meta.env.DEV
+    ? [{
+        path: '/vista-previa/confirmacion-operacion',
+        errorElement: <ErrorDePantalla completa />,
+        hydrateFallbackElement: <SessionRestoring />,
+        ...pagina(() => import('@/features/confirmaciones/vista-previa/VistaPreviaConfirmacionPage'), (m) => <m.VistaPreviaConfirmacionPage />),
+      }]
+    : []),
   {
     element: <GuestOnly />,
     errorElement: <ErrorDePantalla completa />,
