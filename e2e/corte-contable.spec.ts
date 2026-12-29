@@ -506,6 +506,32 @@ test('sin el permiso de plataforma registra solo feriados de una ciudad, sin toc
   ])
 })
 
+test('los errores de feriados dejan el código de soporte', async ({ page }) => {
+  await simular(page, [], { fechaContable: true, feriados: true, plataforma: true })
+  let consultaFalla = true
+  await page.route('**/api/v1/parametros/feriados**', (route) => {
+    const metodo = route.request().method()
+    if (metodo === 'GET' && !consultaFalla) return route.fallback()
+    const [status, code] = metodo === 'GET' ? [422, 'CONSULTA_QA'] : [409, 'OTRA_COOPERATIVA_LO_IMPIDE']
+    return route.fulfill({ status, json: { code, detail: `Rechazo ${metodo}`, traceId: `qa-feriado-${metodo}` } })
+  })
+  await page.goto('/contabilidad/fecha-contable')
+  await expect(page.getByText('qa-feriado-GET', { exact: true })).toBeVisible()
+  consultaFalla = false
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await page.getByRole('button', { name: 'Eliminar Feriado local' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  await expect(page.getByText('qa-feriado-DELETE', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Registrar feriado' }).click()
+  await dialogo.getByLabel('Nombre', { exact: true }).fill('Feriado de prueba')
+  await dialogo.getByLabel('Primer día de descanso').fill('2026-12-01')
+  await dialogo.getByLabel('Último día de descanso').fill('2026-12-01')
+  await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await expect(dialogo.getByText('Rechazo POST')).toBeVisible()
+  await expect(dialogo.getByText('qa-feriado-POST', { exact: true })).toBeVisible()
+})
+
 test('el administrador de plataforma gestiona feriados nacionales futuros y refresca los próximos días', async ({ page }) => {
   const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true, plataforma: true })
   await page.goto('/contabilidad/fecha-contable')

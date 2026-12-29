@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 
 import type { MensajeContable } from '@/features/contabilidad/lib/mensajes'
 import { toApiError } from '@/shared/api'
-import { Aviso, Badge, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
+import { Aviso, Badge, Button, Cargando, DialogoConfirmacion, ErrorApi } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
 import { useCiudades } from '@/features/catalogos'
 import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
@@ -69,11 +69,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
   const contenido = (() => {
     if (feriados.isError) {
       return (
-        <Aviso tono="error">
-          {mensajeErrorFeriados(toApiError(feriados.error), 'consulta', traducir)}
-          <Button variant="outline" size="sm" onClick={() => feriados.refetch()} className="w-fit">
-            {t("Reintentar")}</Button>
-        </Aviso>
+        <ErrorApi
+          error={feriados.error}
+          mensaje={mensajeErrorFeriados(toApiError(feriados.error), 'consulta', traducir)}
+          reintentar={() => void feriados.refetch()}
+        />
       )
     }
     if (feriados.isPending) return <Cargando texto={t("Consultando los feriados…")} />
@@ -140,7 +140,7 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
 
       <div className="flex flex-col gap-3">
         {aviso && <Aviso>{t(aviso.clave, aviso.valores)}</Aviso>}
-        {errorEliminar && <Aviso tono="error">{mensajeErrorFeriados(errorEliminar, 'mantenimiento', traducir)}</Aviso>}
+        {errorEliminar && <ErrorApi error={errorEliminar} mensaje={mensajeErrorFeriados(errorEliminar, 'mantenimiento', traducir)} />}
         {contenido}
       </div>
 

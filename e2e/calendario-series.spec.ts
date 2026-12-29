@@ -231,6 +231,22 @@ test('enseña qué valor cambia y sólo lo reemplaza al confirmarlo', async ({ p
   await expect(main.getByRole('cell', { name: 'Vigente', exact: true })).toBeVisible()
 })
 
+test('si la carga de valores falla deja el código de soporte y lo escrito', async ({ page }) => {
+  await preparar(page, {
+    [SERIES]: [serie],
+    [`${SERIES}/TASA_ACTIVA/valores`]: pagina([]),
+    [`POST ${SERIES}/TASA_ACTIVA/valores`]: () => ({ status: 500, json: { code: 'ERROR_INTERNO', detail: 'x', traceId: 'qa-valores-0001' } }),
+  })
+  await page.goto(`${SERIES}/TASA_ACTIVA`)
+  await page.getByRole('main').getByRole('button', { name: 'Cargar valores' }).click()
+  const dialogo = page.getByRole('dialog')
+  const area = dialogo.getByLabel('Una fecha y un valor por línea')
+  await area.fill('30/11/2026 11,5')
+  await dialogo.getByRole('button', { name: 'Cargar valores' }).click()
+  await expect(dialogo.getByText('qa-valores-0001', { exact: true })).toBeVisible()
+  await expect(area).toHaveValue('30/11/2026 11,5')
+})
+
 test('quien sólo consulta ve los valores sin poder cargar, también en inglés', async ({ page }) => {
   await preparar(page, { [SERIES]: [serie], [`${SERIES}/TASA_ACTIVA/valores`]: pagina([registrado('2026-11-30', 11.25)]) }, 'SUPERVISOR')
   await page.goto(SERIES)
@@ -254,7 +270,7 @@ test('el administrador de plataforma crea una serie oficial; el resto de ADMIN l
     [`POST ${SERIES}`]: (peticion: Request) => {
       if (ajena) {
         ajena = false
-        return { status: 409, json: { code: 'OTRA_COOPERATIVA_LO_IMPIDE', detail: 'Cooperativa Norte QA: Ya hay una serie con ese código.' } }
+        return { status: 409, json: { code: 'OTRA_COOPERATIVA_LO_IMPIDE', detail: 'Cooperativa Norte QA: Ya hay una serie con ese código.', traceId: 'qa-serie-0001' } }
       }
       enviadas.push(peticion.postDataJSON())
       return { status: 201, json: oficial }
@@ -274,6 +290,7 @@ test('el administrador de plataforma crea una serie oficial; el resto de ADMIN l
   await alta.getByLabel('Serie oficial, común a todas las cooperativas').click()
   await alta.getByRole('button', { name: 'Crear serie' }).click()
   await expect(alta.getByText('Cooperativa Norte QA: Ya hay una serie con ese código.')).toBeVisible()
+  await expect(alta.getByText('qa-serie-0001', { exact: true })).toBeVisible()
   await alta.getByRole('button', { name: 'Crear serie' }).click()
   await expect(main.getByRole('heading', { level: 1, name: oficial.nombre })).toBeVisible()
   await expect(main.getByText('Oficial', { exact: true })).toBeVisible()

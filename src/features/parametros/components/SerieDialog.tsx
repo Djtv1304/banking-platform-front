@@ -13,7 +13,7 @@ import { Campo, SELECT } from '@/features/parametros/components/Campo'
 import { useCrearSerie } from '@/features/parametros/hooks/useSeries'
 import { ETIQUETA_PERIODICIDAD, ETIQUETA_UNIDAD, mensajeErrorSerie } from '@/features/parametros/lib/series'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input, Label } from '@/shared/ui'
+import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input, Label } from '@/shared/ui'
 
 interface SerieDialogProps {
   puedeOficial: boolean
@@ -79,7 +79,7 @@ export function SerieDialog({ puedeOficial, onCerrar, onCreada }: SerieDialogPro
               </div>
             )}
           </fieldset>
-          {crear.isError && <Aviso tono="error">{mensajeErrorSerie(crear.error, 'crear', known)}</Aviso>}
+          {crear.isError && <ErrorApi error={crear.error} mensaje={mensajeErrorSerie(crear.error, 'crear', known)} />}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={crear.isPending} onClick={onCerrar}>{t('Cancelar')}</Button>
             <Button type="submit" disabled={crear.isPending}>{crear.isPending ? t('Guardando…') : t('Crear serie')}</Button>

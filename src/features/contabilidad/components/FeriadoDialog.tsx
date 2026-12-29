@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorApi,
   Input,
   Label,
   Select,
@@ -236,7 +237,8 @@ function FormularioFeriado({
         </div>
       )}
 
-      {errorGeneral && <Aviso tono="error">{errorGeneral === 'sin-cambio' ? t('No cambiaste nada.') : mensajeErrorFeriados(errorGeneral, 'mantenimiento', traducir)}</Aviso>}
+      {errorGeneral === 'sin-cambio' && <Aviso tono="error">{t('No cambiaste nada.')}</Aviso>}
+      {errorGeneral && errorGeneral !== 'sin-cambio' && <ErrorApi error={errorGeneral} mensaje={mensajeErrorFeriados(errorGeneral, 'mantenimiento', traducir)} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">

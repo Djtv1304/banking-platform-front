@@ -27,12 +27,13 @@ vi.mock('@/features/contabilidad/hooks/useFeriados', () => ({
 
 vi.mock('@/features/contabilidad/components/FeriadoDialog', () => ({ FeriadoDialog: () => null }))
 
-vi.mock('@/shared/ui', () => ({
+vi.mock('@/shared/ui', async () => ({
   Aviso: ({ tono = 'info', children }: { tono?: string; children: ReactNode }) => <div data-tono={tono}>{children}</div>,
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Cargando: ({ texto }: { texto: string }) => <p>{texto}</p>,
   DialogoConfirmacion: () => null,
+  ErrorApi: (await import('@/shared/ui/error-api')).ErrorApi,
 }))
 
 const feriado = (cambios: Partial<Feriado> = {}): Feriado => ({
@@ -107,7 +108,9 @@ describe('FeriadosAnio', () => {
 
   it('avisa si el año no tiene feriados y si la consulta falla', () => {
     expect(html()).toContain('No hay feriados registrados en 2026.')
-    estado.consulta = { ...estado.consulta, isError: true, error: new ApiError('x', 403, 'SIN_PERMISO') }
+    estado.consulta = { ...estado.consulta, isError: true, error: new ApiError('x', 403, 'SIN_PERMISO', [], 'qa-feriados-0001') }
     expect(html()).toContain('Tu rol no tiene acceso a los feriados.')
+    expect(html()).toContain('qa-feriados-0001')
+    expect(html()).toContain('Reintentar')
   })
 })
