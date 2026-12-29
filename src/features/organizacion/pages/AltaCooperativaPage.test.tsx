@@ -11,8 +11,8 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
 const entidad = { idEntidad: 3, nombre: 'Cooperativa C', ruc: '1790000000001', estado: 'I', organizacionPendiente: false } as const
 const datosEntidad = { nombre: entidad.nombre, ruc: entidad.ruc }
-const administrador = { username: 'admin.c', nombres: 'Ana', apellidos: 'Demo', email: 'ana@example.invalid', cedula: '1710034065' }
-const otra = { username: 'berta.c', nombres: 'Berta', apellidos: 'Demo', email: 'berta@example.invalid', cedula: '0926687856' }
+const administrador = { username: 'admin.c', nombres: 'Ana', apellidos: 'Demo', email: 'ana@example.invalid', cedula: '1710034065' } // dato-sintetico
+const otra = { username: 'berta.c', nombres: 'Berta', apellidos: 'Demo', email: 'berta@example.invalid', cedula: '0926687856' } // dato-sintetico
 const administradores = [administrador, otra]
 const inicializada = { entidad, sembrada: true, administradores: administradores.map((persona) => ({ ...persona, estadoInvitacion: 'pending' })) }
 const ruta = '/api/v1/plataforma/entidades'
