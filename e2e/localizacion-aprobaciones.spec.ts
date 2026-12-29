@@ -218,3 +218,35 @@ for (const [caso, opciones] of [['sin intentos fallidos', { codigoError: null }]
   const { cerrar } = await aprobadaSinAplicar(page, { ...opciones, roles: 'roles' in opciones ? [...opciones.roles] : undefined })
   await expect(cerrar).toHaveCount(0)
 })
+
+test('Política de acceso · solo otra persona con permiso puede aprobar', async ({ page }) => {
+  const api = await aprobaciones(page, 'aprobar')
+  let idUsuario = 'qa-solicitante'
+  let permisos = ['parametros:aprobar']
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario, nombre: 'Personal QA', email: 'qa@example.invalid', roles: ['ADMIN'], permisos,
+    idOrganizacion: null, idAgencia: '001',
+  } }))
+  await page.route('**/api/v1/aprobaciones/77', route => route.fulfill({ json: {
+    idSolicitud: 77, codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'Parametro', idObjetivo: 'SEG_INTENTOS_MAX',
+    idAgencia: null, estado: api.writes.length ? 'Ejecutada' : 'Pendiente', fechaSolicitud: '2026-12-16T10:00:00-05:00',
+    solicitante: { sujeto: 'qa-solicitante', nombre: 'Solicitante QA', idInterno: 7 },
+    resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
+    puedeAprobar: !api.writes.length, puedeRechazar: !api.writes.length, puedeCancelar: false,
+    antes: { valor: '6' }, despues: { valor: '5', vigenciaDesde: '2099-01-01' }, eventos: [],
+  } }))
+  const main = page.getByRole('main')
+  for (const propio of [true, false]) {
+    idUsuario = propio ? 'qa-solicitante' : 'qa-aprobador'
+    permisos = propio ? ['parametros:aprobar'] : []
+    await page.goto('/aprobaciones/77')
+    await expect(main.getByText('Intentos fallidos', { exact: false })).toBeVisible()
+    await expect(main.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
+  }
+  permisos = ['parametros:aprobar']
+  await page.reload()
+  await main.getByRole('button', { name: 'Aprobar', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Aprobar', exact: true }).click()
+  await expect(main.locator('header').getByText('Ejecutada')).toBeVisible()
+  expect(api.writes).toHaveLength(1)
+})

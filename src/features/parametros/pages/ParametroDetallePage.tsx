@@ -1,3 +1,4 @@
+import { controlPersonal } from '@/features/parametros/api/politicas'
 import { useEtiquetaAlcance } from '@/features/parametros/hooks/useEtiquetaAlcance'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { usePresentacionParametro } from '@/features/parametros/hooks/usePresentacionParametro'
@@ -51,12 +52,12 @@ export function ParametroDetallePage({ auditoria = false }: { auditoria?: boolea
   if (parametro.isPending) return <Cargando texto={t('Cargando parámetro…')} />
   if (parametro.isError) return <ErrorParametro error={parametro.error} />
   const p = parametro.data
-  const puedeEditar = !auditoria && p.puedeEditar && p.estado === 'A'
+  const puedeEditar = !controlPersonal(p.clave) && !auditoria && p.puedeEditar && p.estado === 'A'
   const errorCancelacion = cancelacion.isError ? toApiError(cancelacion.error) : null
   const haySolicitud = errorCancelacion?.code === 'SOLICITUD_YA_PENDIENTE'
   return <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
     <Button asChild variant="ghost" className="-ml-2.5 w-fit text-muted-foreground"><Link to={`${auditoria ? '/organizacion/historial-parametros' : '/parametros'}?idAgencia=${encodeURIComponent(agencia ?? '')}`}><ArrowLeft aria-hidden /> {auditoria ? t('Volver al historial de parámetros') : t('Volver a parámetros')}</Link></Button>
-    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">{p.modulo}</p><h1 className="text-3xl font-bold text-heading">{p.descripcion}</h1><p className="mt-2 text-muted-foreground">{p.clave}</p></div><Button variant="outline" disabled={parametro.isFetching} onClick={() => { setResultados(null); void parametro.refetch() }}>{t("Actualizar")}</Button>{puedeEditar && <Button onClick={() => { setCancelacionConfirmada(false); setResultados(null); setFormulario(true) }}>{t("Programar valor")}</Button>}</header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-sm text-muted-foreground">{p.modulo}</p><h1 className="text-3xl font-bold text-heading">{p.descripcion}</h1>{!controlPersonal(p.clave) && <p className="mt-2 text-muted-foreground">{p.clave}</p>}</div><Button variant="outline" disabled={parametro.isFetching} onClick={() => { setResultados(null); void parametro.refetch() }}>{t("Actualizar")}</Button>{puedeEditar && <Button onClick={() => { setCancelacionConfirmada(false); setResultados(null); setFormulario(true) }}>{t("Programar valor")}</Button>}</header>
     {cancelacionConfirmada && <Aviso>{t('Programación cancelada. Se conserva la continuidad del valor anterior.')}</Aviso>}
     {resultados && <ResumenResultados resultados={resultados} agencias={agencias} />}
     <div className="self-end"><ExportarCsvButton ruta={`${auditoria ? BASE_HISTORIAL_AUDITORIA : '/api/v1/parametros'}/${encodeURIComponent(clave)}`} parametros={agencia ? { idAgencia: agencia } : {}} archivo="parametros-historial.csv" etiqueta={t('Exportar historial CSV')} /></div>
