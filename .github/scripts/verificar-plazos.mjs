@@ -1,5 +1,6 @@
 // Plazos de la política de seguridad (STD-I02): falla si una excepción de audit-ci.jsonc no tiene fecha e issue o ya
-// venció, o si un aviso de `npm audit` lleva publicado más que el plazo de su severidad y no tiene excepción vigente.
+// venció, o si un aviso de `npm audit` lleva publicado más que el plazo de su severidad. Una excepción no alarga el
+// plazo: solo evita que audit-ci bloquee mientras corre.
 //   npm audit --json | node .github/scripts/verificar-plazos.mjs audit-ci.jsonc
 import { readFileSync } from 'node:fs'
 
@@ -9,14 +10,12 @@ const problemas = []
 
 // JSONC con comentarios solo en línea propia
 const config = JSON.parse(readFileSync(process.argv[2] ?? 'audit-ci.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''))
-const vigentes = new Set()
 for (const entrada of config.allowlist ?? []) {
   const [id, regla] = typeof entrada === 'string' ? [entrada, {}] : Object.entries(entrada)[0]
   const fecha = String(regla.expiry ?? '')
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !/#\d+/.test(regla.notes ?? ''))
     problemas.push(`excepción ${id}: falta expiry (AAAA-MM-DD) o el número de issue en notes`)
   else if (fecha < hoy) problemas.push(`excepción ${id}: venció el ${fecha}`)
-  else vigentes.add(id)
 }
 
 const informe = JSON.parse(readFileSync(0, 'utf8'))
@@ -27,7 +26,6 @@ for (const paquete of Object.values(informe.vulnerabilities))
     if (typeof aviso !== 'string') avisos.set(aviso.url.split('/').pop(), aviso)
 
 for (const [id, aviso] of avisos) {
-  if (vigentes.has(id)) continue
   const respuesta = await fetch(`https://api.github.com/advisories/${id}`, {
     headers: process.env.GH_TOKEN ? { authorization: `Bearer ${process.env.GH_TOKEN}` } : {},
   })

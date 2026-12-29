@@ -6,7 +6,7 @@ import { join } from 'node:path'
 
 const carpeta = process.argv[2] ?? 'dist'
 const ARCHIVO = /\.map$|\.(test|spec)\.|(^|[\\/])(e2e|__tests__|mocks?)([\\/]|$)/i
-const CONTENIDO = /data-funcion-desarrollo|sourceMappingURL=|__contrato_simulado|\bvi\.mock\(/
+const CONTENIDO = /data-funcion-desarrollo|sourceMappingURL=|FUERA_DEL_CONTRATO|\bvi\.mock\(/
 
 const archivos = readdirSync(carpeta, { recursive: true, withFileTypes: true })
   .filter((e) => e.isFile())
