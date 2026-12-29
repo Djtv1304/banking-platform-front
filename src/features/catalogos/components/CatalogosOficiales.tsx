@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type SubmitEvent } from 'react'
+import { Link } from 'react-router'
 
 import { useAuthStore } from '@/features/auth'
 import {
@@ -32,29 +33,34 @@ export function CatalogosOficiales({ puedePublicar }: { puedePublicar: boolean }
 }
 
 function Panel({ ambito, puedePublicar }: { ambito: readonly [string, string]; puedePublicar: boolean }) {
-  const [catalogo, setCatalogo] = useState('ciiu')
+  const [seleccion, seleccionar] = useState({ catalogo: 'ciiu', version: '' })
+  const { catalogo, version } = seleccion
   const lista = useQuery({
     queryKey: [...claveCatalogos, ...ambito, 'lista'],
     queryFn: ({ signal }) => listarOficiales(signal),
     gcTime: 0, retry: false,
   })
-  const catalogos = new Set(['ciiu', 'profesiones', ...(lista.data ?? [])])
+  const catalogos = new Set(['ciiu', 'profesiones', ...(lista.data ?? []), catalogo])
   return <div className="grid gap-4">
     <section className="grid gap-4 rounded-xl border bg-card p-4">
       <label className="grid gap-1 text-sm font-medium">Catálogo oficial
-        <select className="rounded-lg border bg-field p-2" value={catalogo} onChange={evento => setCatalogo(evento.currentTarget.value)}>
+        <select className="rounded-lg border bg-field p-2" value={catalogo} onChange={evento => seleccionar({ catalogo: evento.currentTarget.value, version: '' })}>
           {[...catalogos].map(opcion => <option key={opcion} value={opcion}>{nombreCatalogo(opcion)}</option>)}
         </select>
       </label>
       {lista.isError && <Aviso tono="error">{toApiError(lista.error).message}</Aviso>}
-      <Consulta key={catalogo} catalogo={catalogo} ambito={ambito} />
+      <Consulta key={JSON.stringify(seleccion)} catalogo={catalogo} versionInicial={version} ambito={ambito} />
     </section>
-    {puedePublicar && <CargarEdicion />}
+    {puedePublicar && <CargarEdicion verPublicacion={({ catalogo, version }) => seleccionar({ catalogo, version })} />}
   </div>
 }
 
-function Consulta({ catalogo, ambito }: { catalogo: string; ambito: readonly [string, string] }) {
-  const [version, setVersion] = useState('')
+function Consulta({ catalogo, versionInicial, ambito }: {
+  catalogo: string
+  versionInicial: string
+  ambito: readonly [string, string]
+}) {
+  const [version, setVersion] = useState(versionInicial)
   const [buscar, setBuscar] = useState('')
   const clave = [...claveCatalogos, ...ambito, catalogo] as const
   const historial = useQuery({
@@ -75,6 +81,7 @@ function Consulta({ catalogo, ambito }: { catalogo: string; ambito: readonly [st
     <label className="grid gap-1 text-sm">Edición
       <select className="rounded-lg border bg-field p-2" value={version} onChange={evento => setVersion(evento.currentTarget.value)}>
         <option value="">Vigente hoy</option>
+        {version && !historial.data?.some(e => e.version === version) && <option value={version}>{version}</option>}
         {historial.data?.map(e => <option value={e.version} key={e.version}>
           {e.version} · {e.vigenciaDesde}{e.vigenciaHasta ? ` a ${e.vigenciaHasta}` : ''}
         </option>)}
@@ -95,9 +102,16 @@ function Consulta({ catalogo, ambito }: { catalogo: string; ambito: readonly [st
       : registros.length === 0 ? <Aviso>No hay valores para esta consulta.</Aviso>
       : <div className="overflow-auto" tabIndex={0} aria-label="Valores oficiales">
         <table className="w-full text-left text-sm">
-          <thead><tr><th>Código</th><th>Nombre</th><th>Padre</th></tr></thead>
+          <thead><tr><th>Código</th><th>Nombre</th><th>Padre</th>{catalogo === 'ciiu' && <th>Equivalencias</th>}</tr></thead>
           <tbody>{registros.map(valor => <tr key={valor.codigo} className="border-t">
             <td className="py-2 pr-4">{valor.codigo}</td><td>{valor.nombre}</td><td>{valor.padre ?? '—'}</td>
+            {catalogo === 'ciiu' && <td>{/^\d{2}$/.test(valor.codigo) ? (
+              <Link
+                className="font-medium text-primary underline"
+                to={{ search: `?${new URLSearchParams({ catalogo: 'actividades-economicas', division: valor.codigo })}` }}
+                aria-label={`Consultar equivalencias vigentes de la división ${valor.codigo}`}
+              >Consultar</Link>
+            ) : '—'}</td>}
           </tr>)}</tbody>
         </table>
       </div>}
@@ -106,7 +120,7 @@ function Consulta({ catalogo, ambito }: { catalogo: string; ambito: readonly [st
   </>
 }
 
-function CargarEdicion() {
+function CargarEdicion({ verPublicacion }: { verPublicacion: (edicion: Revision['edicion']) => void }) {
   const [familia, setFamilia] = useState('ciiu')
   const cliente = useQueryClient()
   const revisar = useMutation({ mutationFn: revisarOficial, retry: false })
@@ -162,7 +176,12 @@ function CargarEdicion() {
         {publicar.isPending ? 'Publicando…' : 'Publicar edición'}
       </Button>
     </>}
-    {publicar.data && <Aviso>{publicar.data.filasAplicadas} valores en la edición publicada.</Aviso>}
+    {publicar.data && revision && <>
+      <Aviso>{publicar.data.filasAplicadas} valores en la edición publicada.</Aviso>
+      <Button type="button" variant="outline" className="w-fit" onClick={() => verPublicacion(revision.edicion)}>
+        Ver edición publicada
+      </Button>
+    </>}
   </section>
 }
 
