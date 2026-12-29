@@ -1,3 +1,4 @@
+import { BITACORA } from '@/features/aprobaciones/api/archivoAutorizado'
 import { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
@@ -10,7 +11,7 @@ import { ErrorApi } from '@/shared/ui'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
 type Descarga = (signal: AbortSignal) => Promise<unknown>
-type Solicitud = { id: number; estado: string; formato: string; descargar?: Descarga; vence?: number; anterior?: number }
+type Solicitud = { filas?: number; id: number; estado: string; formato: string; descargar?: Descarga; vence?: number; anterior?: number }
 interface Opciones<T> {
   mensajeInvalido?: string
   recurso?: string
@@ -39,7 +40,7 @@ async function comprobar(s: Solicitud, alcance: Alcance, signal: AbortSignal): P
   if (detalle.recurso !== alcance.recurso || detalle.formato !== s.formato) {
     throw new ApiError('', 409, 'EXPORTACION_INVALIDA')
   }
-  return { ...s, estado: detalle.estado, vence: detalle.vence }
+  return { ...s, filas: detalle.filas, estado: detalle.estado, vence: detalle.vence }
 }
 
 export function useExportacion<T>({ recurso, formato, mutationFn, mensajeInvalido }: Opciones<T>) {
@@ -134,7 +135,7 @@ export function useExportacion<T>({ recurso, formato, mutationFn, mensajeInvalid
       if (previa) guardar({ id: previa, estado: 'Archivo recibido', formato: tipo })
     } catch (fallo) {
       if (signal.aborted || !(fallo instanceof AutorizacionPendiente)) throw fallo
-      guardar({ id: fallo.idSolicitud, formato: tipo, estado: fallo.estado, descargar,
+      guardar({ id: fallo.idSolicitud, formato: tipo, estado: fallo.estado, descargar: recurso === BITACORA ? undefined : descargar,
         anterior: previa && previa !== fallo.idSolicitud ? previa : undefined })
     }
   }
@@ -167,11 +168,15 @@ export function useExportacion<T>({ recurso, formato, mutationFn, mensajeInvalid
   }
 
   const vencida = solicitud?.estado === 'Ejecutada' && (!solicitud.vence || solicitud.vence <= ahora)
+  const corte = solicitud?.estado === 'Ejecutada' && recurso === BITACORA
+  const contexto = JSON.stringify([usuario?.idOrganizacion, usuario?.idUsuario, usuario?.idAgencia, usuario?.autorizacion?.version])
   const aviso = alcance && <>
     {seguir && historial.isError && <ErrorApi error={historial.error} reintentar={() => void historial.refetch()} />}
-    {seguir && recuperadas.length > 0 && <ExportacionesRecuperadas solicitudes={recuperadas}
+    {seguir && recuperadas.length > 0 && <ExportacionesRecuperadas key={contexto} solicitudes={recuperadas}
       ocupado={historial.isFetching} actualizar={() => void historial.refetch()} otra={() => prepararOtra(true)} />}
-    {solicitud && <SeguimientoExportacion key={solicitud.id} id={solicitud.id} anterior={solicitud.anterior}
+    {corte && <ExportacionesRecuperadas key={contexto} solicitudes={[{ ...solicitud, estado: 'Ejecutada', filas: solicitud.filas, recurso, vence: solicitud.vence ?? 0 }]}
+      ocupado={ocupado} actualizar={() => actualizar(solicitud)} otra={() => { reset(); prepararOtra(true) }} />}
+    {solicitud && !corte && <SeguimientoExportacion key={solicitud.id} id={solicitud.id} anterior={solicitud.anterior}
       estado={vencida ? 'Vencida' : solicitud.estado} ocupado={ocupado}
       actualizar={() => actualizar(solicitud)} descargar={() => descargar(solicitud)} cerrar={reset} />}
     {error && <ErrorApi error={error} mensaje={error.status === 429 ? t('Espera antes de volver a exportar.') : mensajeError} />}

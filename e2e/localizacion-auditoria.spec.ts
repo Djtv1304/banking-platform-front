@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { switchLanguage } from './helpers/idioma-simulado'
 
@@ -5,7 +6,7 @@ test.use({ locale: 'es-EC', actionTimeout: 10_000, serviceWorkers: 'block' })
 const evento = { id: 42, idEvento: 'QA-42', codigoEvento: 'QA_EVENTO_PERSONAL', modulo: 'QA_MODULO', severidad: 'Informativo', fechaHoraUtc: '2026-12-15T15:00:00Z', fechaHoraLocal: '2026-12-15T10:00:00', usuario: 9, nombreUsuario: 'Guardar personalizado', agencia: '001', canal: 'Canal propio', origen: '192.0.2.1', resultado: 'Exitoso', tipoObjetivo: 'cliente', idObjetivo: '007', correlacion: 'QA-TRAZA-007', descripcion: 'Estado personalizado ñ 007', formatoAnterior: false }
 const alerta = { idAlerta: 12, codigoRegla: 'QA_REGLA', nombreRegla: 'Regla personalizada ñ', valorGrupo: 'Grupo propio ñ', inicioVentanaUtc: '2026-12-15T15:00:00Z', finVentanaUtc: '2026-12-15T15:30:00Z', primerEventoId: 42, ultimoEventoId: 42, cantidadEventos: 1, estado: 'Nueva', revisadaPor: null, nombreRevisor: null, notaRevision: null, fechaCreacionUtc: '2026-12-15T15:30:00Z', fechaRevisionUtc: null }
 const regla = { codigo: 'QA_REGLA', nombre: 'Regla personalizada ñ', descripcion: 'Descripción propia ñ', codigoEvento: 'QA_EVENTO_PERSONAL', filtroResultado: null, filtroTexto: null, cantidadMinima: 5, ventanaMinutos: 30, agruparPor: 'Usuario', estado: 'A', fechaActualizacionUtc: '2026-12-15T15:00:00Z' }
-async function instalar(page: Page, baseURL?: string) {
+async function instalar(page: Page, baseURL?: string, exportar = false) {
   const escrituras: string[] = [], busquedas: Record<string, unknown>[] = [], documentos: string[] = []
   const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', estado: 'A', principal: true }
   const opciones = { agencias: [{ codigo: '001', nombre: 'Agencia personalizada' }], modulos: ['QA_MODULO'], codigosEvento: ['QA_EVENTO_PERSONAL'], tiposObjetivo: [{ codigo: 'cliente', nombre: 'Tipo personalizado' }], canales: ['Canal propio'], idsObjetivo: ['007'], correlaciones: ['QA-TRAZA-007'], limite: 100 }
@@ -22,7 +23,7 @@ async function instalar(page: Page, baseURL?: string) {
     if (!u.pathname.startsWith('/api/')) return route.continue()
     const fixtures: Record<string, unknown> = {
       '/institucion': { nombre: 'EnquoCoop', logoUrl: null, sitioWeb: null, origen: 'ENTORNO' },
-      '/auth/me': { idUsuario: 'qa', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN'], permisos: ['organizacion-exportar'], idOrganizacion: null, idAgencia: '001' },
+      '/auth/me': { idUsuario: 'qa', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN'], permisos: exportar ? ['org-exportar'] : ['organizacion-exportar'], idOrganizacion: null, idAgencia: '001' },
       '/auth/agencias': { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false, agenciaEsMatriz: true },
       '/auditoria/eventos/42': { ...evento, cambios: { antes: { nombre: 'Nombre original ñ' }, despues: { nombre: 'Nombre propio ñ' } }, aprobacion: null, relacionados: [] },
       '/auditoria/tipos-evento': [],
@@ -147,3 +148,79 @@ test('Auditoría alertas · nota, regla y filtro conservados con diálogos abier
   expect(control.escrituras).toEqual([])
   expect(control.documentos).toEqual(['/auditoria/alertas'])
 })
+
+for (const conflicto of [false, true]) {
+  test('SEG-I07 · recupera bitácora por ID y ' + (conflicto ? 'revalida el conflicto' : 'guarda el corte una sola vez'), async ({ page, baseURL }) => {
+    test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
+    const api = await instalar(page, baseURL, true)
+    let solicitudes = 0
+    await page.route('**/api/v1/auditoria/eventos/exportacion', route => {
+      solicitudes++
+      return route.fulfill({ status: 202, json: { idSolicitud: 145, estado: 'Pendiente', requiereAprobacion: true } })
+    })
+    const solicitud = {
+      idSolicitud: 145, estado: 'Ejecutada', codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Exportacion',
+      idObjetivo: 'qa', idAgencia: '001', fechaSolicitud: new Date().toISOString(), fechaResolucion: new Date().toISOString(),
+      solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: null, comentario: null,
+      codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+    }
+    await page.route('**/api/v1/aprobaciones?**', route => route.fulfill({ json: {
+      items: conflicto ? [solicitud] : [], total: Number(conflicto), page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12,
+    } }))
+    await page.route('**/api/v1/aprobaciones/145', route => route.fulfill({ json: {
+      ...solicitud, antes: {}, despues: { recurso: 'bitacora-auditoria', formato: 'CSV', filas: 1250 }, eventos: [],
+    } }))
+    let estado = 'disponible'
+    let descargas = 0
+    const ruta = '**/api/v1/auditoria/eventos/exportacion/145'
+    await page.route(ruta, route => route.fulfill({ json: {
+      idSolicitud: 145, estado, venceEn: new Date(Date.now() + 60000).toISOString(),
+    } }))
+    const csv = 'evento,fecha\r\nSEG-QA-145'
+    await page.route(ruta + '/descarga', route => {
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().postData()).toBeNull()
+      descargas++
+      estado = 'consumida'
+      if (conflicto) return route.fulfill({ status: 409, contentType: 'application/problem+json',
+        json: { code: 'EXPORTACION_CONSUMIDA', traceId: 'qa-conflicto-1085' } })
+      return route.fulfill({ body: csv, contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="corte.csv"' } })
+    })
+    await page.goto('/auditoria')
+    const boton = page.getByRole('button', { name: 'Descargar archivo autorizado' })
+    if (conflicto) {
+      await expect(boton).toBeVisible()
+      await page.reload()
+    } else {
+      await page.locator('#aud-desde').fill('2026-12-15')
+      await page.locator('#aud-hasta').fill('2026-12-16')
+      await page.getByRole('button', { name: 'Buscar', exact: true }).click()
+      await page.getByRole('button', { name: 'Exportar CSV' }).click()
+      await expect(page.getByRole('dialog')).toContainText('#145')
+      await page.keyboard.press('Escape')
+      await page.getByRole('button', { name: 'Actualizar estado' }).click()
+    }
+    await expect(page.getByText('1250 filas')).toBeVisible()
+    for (const [codigo, texto] of [['vencida', 'Vencida'], ['incompatible', 'Incompatible'], ['contenido_no_reproducible', 'Contenido no reproducible']]) {
+      estado = codigo
+      await page.getByRole('button', { name: 'Actualizar archivo' }).click()
+      await expect(page.getByText(texto, { exact: true })).toBeVisible()
+      await expect(boton).toHaveCount(0)
+    }
+    estado = 'disponible'
+    await page.getByRole('button', { name: 'Actualizar archivo' }).click()
+    if (conflicto) {
+      await boton.click()
+      await expect(page.getByText('qa-conflicto-1085')).toBeVisible()
+    } else {
+      const [archivo] = await Promise.all([page.waitForEvent('download'), boton.click()])
+      expect(archivo.suggestedFilename()).toBe('corte.csv')
+      expect(await readFile((await archivo.path())!, 'utf8')).toBe(csv)
+    }
+    await expect(page.getByText('Consumida', { exact: true })).toBeVisible()
+    await expect(boton).toHaveCount(0)
+    expect(descargas).toBe(1)
+    expect(solicitudes).toBe(conflicto ? 0 : 1)
+    expect(api.escrituras).toEqual([])
+  })
+}

@@ -1,3 +1,5 @@
+import { ArchivoAutorizado } from '@/features/aprobaciones/components/ArchivoAutorizado'
+import { BITACORA } from '@/features/aprobaciones/api/archivoAutorizado'
 import { Link } from 'react-router'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import type { ExportacionRecuperada } from '@/features/aprobaciones/api/seguimientoExportaciones'
@@ -14,6 +16,7 @@ interface Props {
 export function ExportacionesRecuperadas({ solicitudes, ocupado, actualizar, otra }: Props) {
   const t = useTranslate()
   const traducir = useTranslateKnown()
+  const bitacora = solicitudes[0]?.recurso === BITACORA
   const ejecutadas = solicitudes.some(s => s.estado === 'Ejecutada')
   return <section className="grid gap-2 rounded-xl border border-border bg-card p-3 text-sm text-card-foreground">
     <h3 className="font-medium">{t('Mis solicitudes de exportación')}</h3>
@@ -26,10 +29,11 @@ export function ExportacionesRecuperadas({ solicitudes, ocupado, actualizar, otr
           </Link>
         </Button>
         <Badge variant="outline">{traducir(s.estado)}</Badge>
+        {bitacora && s.estado === 'Ejecutada' && <ArchivoAutorizado {...s} ocupado={ocupado} />}
       </li>)}
     </ul>
-    <p>{t('Aquí puedes consultar el estado. La descarga requiere la vista original con sus filtros.')}</p>
-    {ejecutadas && <p>{t('El estado Ejecutada no indica si el archivo ya se descargó. Volver a exportar puede crear otra solicitud.')}</p>}
+    {!bitacora && <p>{t('Aquí puedes consultar el estado. La descarga requiere la vista original con sus filtros.')}</p>}
+    {!bitacora && ejecutadas && <p>{t('El estado Ejecutada no indica si el archivo ya se descargó. Volver a exportar puede crear otra solicitud.')}</p>}
     <div className="flex flex-wrap gap-2">
       <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={actualizar}>
         <RefreshCw aria-hidden />{t('Actualizar estado')}

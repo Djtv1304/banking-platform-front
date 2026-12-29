@@ -21,10 +21,11 @@ function propia(s: Solicitud, alcance: Alcance) {
 export async function leerExportacion(id: number, alcance: Alcance, signal: AbortSignal) {
   const s = await obtenerSolicitud(id, signal)
   signal.throwIfAborted()
-  if (!propia(s, alcance)) throw new ApiError('', 403, 'SIN_PERMISO')
+  if (s.idSolicitud !== id || !propia(s, alcance)) throw new ApiError('', 403, 'SIN_PERMISO')
   const { recurso, formato } = s.despues
   if (typeof recurso !== 'string' || typeof formato !== 'string') throw new ApiError('', 200, 'RESPUESTA_APROBACION_INVALIDA')
-  return { id, recurso, formato: formato.toUpperCase(), estado: s.estado, vence: vencimiento(s.fechaResolucion) }
+  const filas = typeof s.despues.filas === 'number' ? s.despues.filas : undefined
+  return { id, filas, recurso, formato: formato.toUpperCase(), estado: s.estado, vence: vencimiento(s.fechaResolucion) }
 }
 
 export type ExportacionRecuperada = Awaited<ReturnType<typeof leerExportacion>>
