@@ -257,3 +257,27 @@ test('fuera de la Matriz y con el back anterior a PAR-I03 lo explica', async ({ 
   await page.goto(SERIES)
   await expect(page.getByRole('main').getByText('Las series de índices todavía no están habilitadas.')).toBeVisible()
 })
+
+test('la simulación muestra la cuota movida por el feriado junto a la fecha que tocaba', async ({ page }) => {
+  await preparar(page, {
+    '/catalogos/productos': [{ ...producto, idTipoCredito: 1, montoAperturaMinimo: null, idRed: null, subproductos: [{ idSubProducto: 41, codigoSubProducto: 'CRE-QA-01', nombreSubProducto: 'Consumo QA', tipoTarjeta: null }] }],
+    'POST /creditos/simulaciones': () => ({ json: {
+      cuotaReferencial: 85, totalIntereses: 3.34, totalSeguros: 0, totalImpuestos: 0, costoTotal: 170, tasaNominalAnual: 0.1,
+      reglaCalendario: { desplazamiento: 'SIGUIENTE', baseDias: 360, conteoMeses: 'COMPLETOS', inicio: '2026-12-30' },
+      plan: [
+        { numero: 1, vencimiento: '2027-02-01', vencimientoOriginal: '2027-01-30', capital: 83.33, interes: 1.67, valor: 85 },
+        { numero: 2, vencimiento: '2027-03-02', capital: 83.33, interes: 1.67, valor: 85 },
+      ],
+    } }),
+  })
+  await page.goto('/creditos/simulador')
+  await page.getByLabel('Subproducto').selectOption('41')
+  await page.getByLabel('Monto (USD)').fill('166.66')
+  await page.getByLabel('Plazo en meses').fill('2')
+  await page.getByRole('button', { name: 'Simular', exact: true }).click()
+  const plan = page.getByRole('table', { name: 'Tabla de amortización' })
+  await expect(plan.getByRole('row', { name: /2027-02-01/ })).toContainText('Movido desde el 2027-01-30')
+  await expect(plan.getByText('Movido desde el')).toHaveCount(1)
+  await switchLanguage(page, 'en')
+  await expect(page.getByRole('table')).toContainText('Moved from 2027-01-30')
+})

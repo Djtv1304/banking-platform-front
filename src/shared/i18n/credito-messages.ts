@@ -481,4 +481,5 @@ export const creditoMessages = {
   "Simulador": "Simulator",
   "Seguimiento de créditos": "Loan tracking",
   "Validación de evidencias": "Evidence validation",
+  "Movido desde el {fecha}": "Moved from {fecha}",
 } as const

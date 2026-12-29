@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
+import { VencimientoCuota, type FechasCuota } from '@/features/credito/VencimientoCuota'
 import { CancelacionEfectivo } from '@/features/credito/CancelacionEfectivo'
 import { cobroEnEfectivo } from '@/features/credito/cobro-efectivo'
 import { permiteModulo, useAuthStore } from '@/features/auth'
@@ -37,7 +38,7 @@ type EntradaPago = { credito: string; cuenta: string; monto: string } & (
   { tipo?: 'Cancelacion' } | { tipo: 'AbonoCapital'; modalidad: Modalidad; huellaPlan: string }
 )
 type SolicitudAbono = Pick<EntradaPago, 'credito' | 'cuenta' | 'monto'> & { modalidad: Modalidad }
-type CuotaPlan = { numero: number; vencimiento: string; capital: string; interes: string; valor: string }
+type CuotaPlan = { numero: number; capital: string; interes: string; valor: string } & FechasCuota
 type ComparacionAbono = {
   fechaCorte: string; versionAnterior: number; huellaPlan: string; anterior: CuotaPlan[]; nuevo: CuotaPlan[]
 }
@@ -72,7 +73,7 @@ function DistribucionPago({ aplicaciones }: { aplicaciones: Aplicacion[] }) {
 function PlanAbono({ nombre, cuotas }: { nombre: string; cuotas: CuotaPlan[] }) {
   const t = useTranslate()
   return <TablaCredito caption={nombre} columns={[t("Cuota"), t("Vencimiento"), t("Capital"), t("Interés"), t("Total")]} rows={cuotas.map(cuota => ({
-    id: cuota.numero, header: cuota.numero, cells: [cuota.vencimiento, cuota.capital, cuota.interes, cuota.valor],
+    id: cuota.numero, header: cuota.numero, cells: [<VencimientoCuota {...cuota} />, cuota.capital, cuota.interes, cuota.valor],
   }))} />
 }
 

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { apiClient } from '@/shared/api'
+import type { FechasCuota } from '@/features/credito/VencimientoCuota'
 
 export type Simulacion = {
   cuotaReferencial: number
@@ -12,7 +13,7 @@ export type Simulacion = {
     huella: string
     rubros: { id: number; nombre: string; tipoCalculo: string; valor: number }[]
   }
-  plan: { numero: number; vencimiento: string; capital: number; interes: number; valor: number }[]
+  plan: ({ numero: number; capital: number; interes: number; valor: number } & FechasCuota)[]
 }
 
 export const condiciones = z.object({

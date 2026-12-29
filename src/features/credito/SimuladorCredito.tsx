@@ -8,6 +8,7 @@ import { useProductos } from '@/features/catalogos'
 import { condiciones, simularCredito, type CondicionesSimulacion, type Simulacion } from '@/features/credito/simulacion'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
+import { VencimientoCuota } from '@/features/credito/VencimientoCuota'
 
 type Subproducto = { idSubProducto: number; nombreSubProducto: string; idTipoCredito?: number | null }
 
@@ -45,7 +46,7 @@ export function ResultadosSimulacion({ plan }: { plan: Simulacion }) {
     </dl>
     <TablaCredito caption={t("Tabla de amortización")} columns={[t("Cuota"), t("Vencimiento"), t("Capital"), t("Interés"), t("Total")]}
       rows={plan.plan.map(c => ({ id: c.numero, header: c.numero, cells: [
-        c.vencimiento, usd.format(c.capital), usd.format(c.interes), usd.format(c.valor),
+        <VencimientoCuota {...c} />, usd.format(c.capital), usd.format(c.interes), usd.format(c.valor),
       ] }))} />
   </section>
 }
