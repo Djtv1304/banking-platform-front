@@ -12,7 +12,7 @@ describe('catálogo de tipos de dirección', () => {
     ]
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: tipos })
     await expect(getTiposDireccion()).resolves.toEqual(tipos)
-    expect(get).toHaveBeenCalledWith('/api/v1/catalogos/tipos-direccion')
+    expect(get).toHaveBeenCalledWith('/api/v1/catalogos/tipos-direccion', { signal: undefined })
   })
 
   it('rechaza respuestas HTML o estados no documentados', async () => {

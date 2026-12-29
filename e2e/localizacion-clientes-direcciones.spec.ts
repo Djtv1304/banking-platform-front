@@ -46,6 +46,30 @@ async function direcciones(page: Page, modo: 'editar' | 'alta' | 'principal' | '
 const panel = (page: Page) => page.getByRole('tabpanel')
 const tarjeta = (page: Page, calle: string) => panel(page).getByRole('listitem').filter({ hasText: calle })
 
+test('una ficha abierta incorpora un tipo cuando cambia su vigencia', async ({ page }) => {
+  await page.clock.install()
+  await direcciones(page, 'alta')
+  let vigente = false
+  await page.route('**/api/v1/catalogos/tipos-direccion', route => route.fulfill({ json: [
+    { codigo: 'Domicilio', nombre: 'Domicilio', estado: 'A' },
+    { codigo: 'Temporal', nombre: 'Alojamiento temporal', estado: vigente ? 'A' : 'I' },
+  ] }))
+  await page.goto('/clientes-busqueda/42#ficha-direcciones')
+  await panel(page).getByRole('button', { name: 'Agregar dirección', exact: true }).click()
+  const selector = page.getByRole('dialog').locator('#gestion-direccion-tipo')
+  await expect(selector).toHaveText('Domicilio')
+  await selector.click()
+  await expect(page.getByRole('option', { name: 'Alojamiento temporal' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  vigente = true
+  const consulta = page.waitForResponse(respuesta => respuesta.url().endsWith('/catalogos/tipos-direccion'))
+  await page.clock.fastForward(60_001)
+  await consulta
+  await selector.click()
+  await expect(page.getByRole('option', { name: 'Alojamiento temporal' })).toBeVisible()
+})
+
 test('edición conserva dirección, borrador y ubicación; envía solo campos modificados', async ({ page }, testInfo) => {
   const api = await direcciones(page, 'editar')
   await page.goto('/clientes-busqueda/42#ficha-direcciones')
