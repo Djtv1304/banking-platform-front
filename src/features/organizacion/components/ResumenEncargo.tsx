@@ -1,12 +1,14 @@
+import { hasAnyRole, useAuthStore } from '@/features/auth'
 import { textoFecha } from '@/features/organizacion/lib/organigrama'
-import { nombreCompleto, useUsuario } from '@/features/usuarios'
+import { nombreCompleto, ROLES_GESTION_USUARIOS, useUsuario } from '@/features/usuarios'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
 /** El detalle de la solicitud solo trae ids: quien aprueba necesita ver a quién. Sin acceso al usuario, queda el id. */
 function Persona({ id }: { id: unknown }) {
   const t = useTranslate()
   const valido = typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : null
-  const usuario = useUsuario(valido, true)
+  const consulta = useAuthStore((s) => hasAnyRole(s.user?.roles ?? [], ROLES_GESTION_USUARIOS))
+  const usuario = useUsuario(valido, consulta)
   return usuario.data ? nombreCompleto(usuario.data) : t('Usuario #{id}', { id: String(id) })
 }
 

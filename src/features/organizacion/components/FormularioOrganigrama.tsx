@@ -39,6 +39,8 @@ export function SelectorPersona({ id, label, valor, onCambiar, error }: { id: st
       <Input
         type="search" aria-label={t('Buscar en {campo}', { campo: label })} placeholder={t('Buscar por nombre o usuario')} className={inputClassName}
         maxLength={100} value={texto} onChange={(e) => { setTexto(e.target.value); programador.programar(e.target.value.trim()) }}
+        // Enter busca; sin esto enviaría el formulario con la persona elegida antes
+        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); programador.aplicarAhora(texto.trim()) } }}
       />
       <Seleccion {...campo(id, error)} value={valor} onChange={(e) => {
         setElegida(opciones.find((o) => o.valor === e.target.value) ?? null)
@@ -63,10 +65,12 @@ export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, gua
   children: ReactNode
 }) {
   const t = useTranslate()
+  // Se abre sin `DialogTrigger`: el foco vuelve a mano a lo que lo tenía
+  const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
   const propio = error ? mensajeOrganigrama(error) : undefined
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !guardando && onCerrar()}>
-      <DialogContent showCloseButton={!guardando} className="max-h-[90svh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
+      <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(e) => { e.preventDefault(); if (origen?.isConnected) origen.focus() }} className="max-h-[90svh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">{titulo}</DialogTitle>
           <DialogDescription>{descripcion}</DialogDescription>

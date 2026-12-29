@@ -26,6 +26,12 @@ export function OrganigramaPage() {
   const t = useTranslate()
   const esAdmin = useAuthStore((s) => hasAnyRole(s.user?.roles ?? [], ['ADMIN']))
   const [fecha, setFecha] = useState(() => fechaEcuador())
+  // Al teclear el año llegan fechas como 0002-…: se consulta (y audita) solo con un año plausible
+  const [escrita, setEscrita] = useState(fecha)
+  const ver = (valor: string) => {
+    setEscrita(valor)
+    if (valor >= '2000') setFecha(valor)
+  }
   const [abierto, setAbierto] = useState<Abierto>(null)
   const [solicitud, setSolicitud] = useState<number | null>(null)
   const organigrama = useOrganigrama(fecha)
@@ -34,7 +40,7 @@ export function OrganigramaPage() {
   const { raices, sinUnidad } = armarArbol(unidades, cargos)
   const cerrar = () => setAbierto(null)
   const guardado = (desde?: string) => {
-    if (desde && desde > fecha) setFecha(desde)
+    if (desde && desde > fecha) ver(desde)
     setAbierto(null)
   }
   const dialogo = { onCerrar: cerrar, onGuardado: guardado }
@@ -58,8 +64,7 @@ export function OrganigramaPage() {
           <h2 id="estructura" className="text-lg font-semibold text-heading">{t('Estructura')}</h2>
           <label className="flex flex-col gap-1 text-sm text-muted-foreground">
             {t('Vigente al')}
-            {/* Vacía o a medias no se consulta: se conserva la última fecha válida */}
-            <Fecha value={fecha} onChange={(e) => e.target.value && setFecha(e.target.value)} />
+            <Fecha value={escrita} onChange={(e) => ver(e.target.value)} onBlur={() => setEscrita(fecha)} />
           </label>
         </div>
         {organigrama.isPending ? <Cargando texto={t('Cargando organigrama…')} />

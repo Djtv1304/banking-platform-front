@@ -3,7 +3,9 @@ import { expect, it, vi } from 'vitest'
 
 import { ResumenEncargo } from '@/features/organizacion/components/ResumenEncargo'
 
+vi.mock('@/features/auth', () => ({ hasAnyRole: () => true, useAuthStore: () => true }))
 vi.mock('@/features/usuarios', () => ({
+  ROLES_GESTION_USUARIOS: ['ADMIN'],
   useUsuario: (id: number | null) => ({ data: id === 31 ? { nombres: 'Ana', apellidos: 'QA' } : undefined }),
   nombreCompleto: (u: { nombres: string; apellidos: string }) => `${u.nombres} ${u.apellidos}`,
 }))
