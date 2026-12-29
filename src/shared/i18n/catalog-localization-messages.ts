@@ -65,7 +65,6 @@ export const catalogLocalizationMessages = {
   "No se pudieron consultar los horarios.": "Opening hours could not be loaded.",
   "Selecciona un canal": "Select a channel",
   "Día de la semana": "Day of the week",
-  "Día cerrado": "Closed for the day",
   "Horario sin configurar": "Opening hours are not set",
   "Apertura (HH:MM)": "Opens (HH:MM)",
   "Cierre (HH:MM)": "Closes (HH:MM)",
