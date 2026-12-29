@@ -42,6 +42,7 @@ function mensajeTransferencia(error: unknown, accion: string, t: ReturnType<type
   if (code === 'FUNCION_NO_DISPONIBLE') return t('Las transferencias internas no están habilitadas en esta agencia.')
   if (code === 'CUENTA_DESTINO_INVALIDA') return t('La cuenta de destino no admite transferencias. Verifica el número.')
   if (code === 'FONDOS_INSUFICIENTES') return t('La cuenta de origen no tiene saldo disponible suficiente para la transferencia y su comisión.')
+  if (code === 'AUDITORIA_OPERACION_NO_DISPONIBLE') return t('La transferencia no se registró porque la bitácora no está disponible.')
   if (code === 'PERSONA_NO_AUTORIZADA') return t('La transferencia debe solicitarla el titular o una persona autorizada.')
   if (code === 'DOCUMENTO_NO_VERIFICADO' || code === 'DOCUMENTO_NO_COINCIDE') return t('Revisa el tipo y el número de documento de la persona que solicita la transferencia.')
   return mensajeErrorCaja(error, accion, t('No pudimos confirmar el resultado. Reintenta este mismo envío para evitar duplicar la transferencia.'), language)

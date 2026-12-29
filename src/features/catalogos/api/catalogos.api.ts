@@ -11,6 +11,7 @@ import {
   catalogoAdministrableSchema,
   ciudadSchema,
   denominacionSchema,
+  jurisdiccionSchema,
   paisSchema,
   productoSchema,
   redSchema,
@@ -44,6 +45,8 @@ async function getLista<T extends z.ZodType>(url: string, schema: T, params?: Re
 export const getPaises = () => getLista(CATALOGOS_ENDPOINTS.paises, paisSchema)
 
 export const getCiudades = (codigoPais: string) => getLista(CATALOGOS_ENDPOINTS.ciudades(codigoPais), ciudadSchema)
+export const getCantones = () => getLista(CATALOGOS_ENDPOINTS.cantones, jurisdiccionSchema)
+export const getParroquias = (canton: string) => getLista(CATALOGOS_ENDPOINTS.parroquias(canton), jurisdiccionSchema)
 
 export const getActividadesEconomicas = () =>
   getLista(CATALOGOS_ENDPOINTS.actividadesEconomicas, actividadEconomicaSchema)

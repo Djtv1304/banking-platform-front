@@ -2,7 +2,7 @@ import { create } from 'zustand'
 
 import type { MeResponse, MotivoCierre } from '@/features/auth/api/auth.contract'
 import { getAccessProfile, type AccessProfile } from '@/features/auth/lib/access'
-import { accionesPermitidas, type Permiso } from '@/shared/lib'
+import { accionesPermitidas, useOrganizacionSesion, type Permiso } from '@/shared/lib'
 
 /** `unavailable`: el servidor no respondió al preguntar por la sesión, así que no se sabe si sigue abierta */
 export type AuthStatus = 'restoring' | 'authenticated' | 'anonymous' | 'unavailable'
@@ -47,3 +47,5 @@ export const usePermisos = (): readonly Permiso[] => useAuthStore((state) => acc
 /** Perfil de acceso del usuario autenticado (null mientras no hay sesión) */
 export const useAccessProfile = (): AccessProfile | null =>
   useAuthStore((state) => (state.user ? getAccessProfile(state.user.roles) : null))
+
+useAuthStore.subscribe(({ user }) => useOrganizacionSesion.setState({ id: user?.idOrganizacion ?? null }))

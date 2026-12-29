@@ -9,6 +9,7 @@ import { etiquetaTipo, TIPOS_TRANSACCION } from '@/shared/lib/tipos-transaccion'
 import { listarGruposLimite, listarLimites } from '@/features/parametros/api/limites.api'
 import { LIMITES_ROLES, type Limite } from '@/features/parametros/api/limites.contract'
 import { LimiteDialog, type Opcion } from '@/features/parametros/components/LimiteDialog'
+import { AcumuladoRetiros } from '@/features/parametros/components/AcumuladoRetiros'
 import { useAgenciasParametro } from '@/features/parametros/hooks/useAgenciasParametro'
 import { etiquetaAlcance } from '@/features/parametros/lib/alcance'
 import { admiteCambio, estadoVigencia, etiquetaGrupo, mensajeErrorLimite, yaRige, type EstadoVigencia } from '@/features/parametros/lib/limites'
@@ -51,11 +52,13 @@ export function LimitesOperacionPage() {
   const opcionesTipo = TIPOS_TRANSACCION.map((tipo) => ({ valor: tipo, texto: known(etiquetaTipo(tipo)) }))
   const opcionesCanal = useMemo<Opcion[]>(() => canales.data.map((c) => ({ valor: String(c.idCanal), texto: c.nombreCanal })), [canales.data])
   const opcionesAgencia = useMemo<Opcion[]>(() => agencias.map((a) => ({ valor: a.idAgencia, texto: `${a.idAgencia} · ${a.codigo}` })), [agencias])
-  const nombreCanal = (idCanal: number) => opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? t('Canal {id}', { id: idCanal })
+  const nombreCanal = (idCanal: number | null) => idCanal === null ? t('Todos los canales') : opcionesCanal.find((c) => c.valor === String(idCanal))?.texto ?? t('Canal {id}', { id: idCanal })
   const gruposConfigurados = useMemo(() => grupos.data ?? [], [grupos.data])
   const grupo = (id: number) => etiquetaGrupo(id, gruposConfigurados, (rol) => known(formatRol(rol)), t('Grupo {id}', { id }))
   const opcionesGrupo = gruposConfigurados.map((g) => ({ valor: String(g.grupoId), texto: grupo(g.grupoId) }))
-  const alcance = (l: Limite) => [etiquetaAlcance(l.idAgencia, agencias, t('Agencia'), t('Matriz')), l.grupoId === null ? null : grupo(l.grupoId)].filter(Boolean).join(' · ')
+  const alcance = (l: Limite) => l.idCanal === null
+    ? l.idClienteLimite == null ? t('Por cuenta') : t('Cliente {id}', { id: l.idClienteLimite })
+    : [etiquetaAlcance(l.idAgencia, agencias, t('Agencia'), t('Matriz')), l.grupoId === null ? null : grupo(l.grupoId)].filter(Boolean).join(' · ')
   const describir = (l: Limite) => `${known(etiquetaTipo(l.codigoTipoTransaccion))} · ${nombreCanal(l.idCanal)} · ${alcance(l)}`
 
   return (
@@ -131,6 +134,7 @@ export function LimitesOperacionPage() {
           </div>
         )}
       </section>
+      {puedeEditar && <AcumuladoRetiros hoy={hoy} />}
       {dialogo && (
         <LimiteDialog
           abierto

@@ -2,6 +2,7 @@ import type { z } from 'zod'
 
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import {
+  acumuladoRetiroSchema,
   grupoLimiteSchema,
   LIMITES_ENDPOINTS,
   limiteEntradaSchema,
@@ -23,6 +24,11 @@ function leer<T extends z.ZodType>(schema: T, data: unknown, status: number, cod
 export async function listarLimites(idAgencia: string | null, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(LIMITES_ENDPOINTS.lista, { params: idAgencia ? { idAgencia } : {}, signal })
   return leer(limiteSchema.array(), data, status)
+}
+
+export async function consultarAcumuladoRetiro(params: { idCuenta: string; fecha: string; idCliente?: string }) {
+  const { data, status } = await apiClient.get<unknown>(LIMITES_ENDPOINTS.acumulado, { params })
+  return leer(acumuladoRetiroSchema, data, status)
 }
 
 /** E1-11 · Grupos válidos para `grupoId` (E111_GRUPOS_WORKOS); vacío si la institución no tiene ninguno */

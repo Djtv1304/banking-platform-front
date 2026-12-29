@@ -19,7 +19,7 @@ import { z } from 'zod'
  */
 
 const BASE = '/api/v1/parametros/limites-operacion'
-export const LIMITES_ENDPOINTS = { lista: BASE, grupos: `${BASE}/grupos`, limite: (id: number) => `${BASE}/${id}` } as const
+export const LIMITES_ENDPOINTS = { lista: BASE, grupos: `${BASE}/grupos`, acumulado: `${BASE}/acumulado`, limite: (id: number) => `${BASE}/${id}` } as const
 
 /** Leen la consulta; escribe solo ADMIN desde la Matriz */
 export const LIMITES_ROLES = { consultar: ['ADMIN', 'SUPERVISOR', 'ASESOR'], editar: ['ADMIN'] } as const
@@ -29,7 +29,8 @@ const monto = z.union([z.string(), z.number()]).transform(Number).pipe(z.number(
 export const limiteSchema = z.object({
   idLimiteOperacion: z.number().int().positive(),
   codigoTipoTransaccion: z.string(),
-  idCanal: z.number().int(),
+  idCanal: z.number().int().nullable(),
+  idClienteLimite: z.number().int().positive().nullish(),
   grupoId: z.number().int().nullable(),
   idAgencia: z.string().nullable(),
   montoRequiereAprobacion: monto,
@@ -41,12 +42,20 @@ export const limiteSchema = z.object({
 })
 export type Limite = z.infer<typeof limiteSchema>
 
+const acumulado = z.union([z.string(), z.number()]).transform(Number).pipe(z.number().nonnegative())
+export const acumuladoRetiroSchema = z.object({
+  idCliente: z.number().int().positive(),
+  acumuladoCuenta: acumulado,
+  acumuladoPersona: acumulado,
+})
+
 /** Los montos viajan como texto con dos decimales para no perder exactitud */
 const montoTexto = z.string().regex(/^\d{1,16}\.\d{2}$/).nullable()
 
 export const limiteEntradaSchema = z.object({
   codigoTipoTransaccion: z.string().min(1).max(30),
-  idCanal: z.number().int().positive(),
+  idCanal: z.number().int().positive().nullable(),
+  idClienteLimite: z.number().int().positive().nullish(),
   grupoId: z.number().int().positive().nullable(),
   idAgencia: z.string().regex(/^\d{3}$/).nullable(),
   montoRequiereAprobacion: montoTexto,

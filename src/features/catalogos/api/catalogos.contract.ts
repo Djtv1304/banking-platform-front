@@ -12,6 +12,8 @@ import { z } from 'zod'
 const BASE = '/api/v1/catalogos'
 
 export const CATALOGOS_ENDPOINTS = {
+  cantones: `${BASE}/cantones`,
+  parroquias: (canton: string) => `${BASE}/cantones/${encodeURIComponent(canton)}/parroquias`,
   paises: `${BASE}/paises`,
   ciudades: (codigoPais: string) => `${BASE}/paises/${encodeURIComponent(codigoPais)}/ciudades`,
   actividadesEconomicas: `${BASE}/actividades-economicas`,
@@ -33,6 +35,14 @@ export const CATALOGOS_ENDPOINTS = {
   registro: (clave: string, id: string) =>
     `${BASE}/administracion/${encodeURIComponent(clave)}/${encodeURIComponent(id)}`,
 } as const
+
+export const jurisdiccionSchema = z.object({
+  codigo: z.string().regex(/^(?:[0-9]{4}|[0-9]{6})$/),
+  nombre: z.string().min(1),
+  edicion: z.number().int(),
+  vigenciaDesde: z.iso.date(),
+  vigenciaHasta: z.iso.date().nullable(),
+})
 
 /** Quién ve Catálogos; crear, editar y eliminar dependen del permiso catalogos:editar */
 export const CATALOGOS_ROLES = {

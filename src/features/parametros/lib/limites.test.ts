@@ -38,6 +38,16 @@ beforeEach(() => {
 describe('formulario', () => {
   const nuevo = formularioLimiteSchema(HOY)
 
+  it('envía el máximo diario compartido con el socio opcional', () => {
+    const retiro = { ...alta, codigoTipoTransaccion: 'Retiro', idCanal: 'todos', montoMaximoDiario: '200.00' }
+    expect(nuevo.parse(retiro)).toMatchObject({
+      idCanal: null, grupoId: null, idAgencia: null,
+      montoRequiereAprobacion: null, montoMaximoOperacion: null, montoMaximoDiario: '200.00',
+    })
+    expect(nuevo.parse({ ...retiro, idClienteLimite: '31' })).toMatchObject({ idClienteLimite: 31 })
+    expect(nuevo.safeParse({ ...retiro, montoMaximoDiario: '' }).success).toBe(false)
+  })
+
   it('el alta envía el alcance, los montos como texto exacto y sin grupo', () => {
     expect(nuevo.parse(alta)).toEqual({
       codigoTipoTransaccion: 'Deposito', idCanal: 2, grupoId: null, idAgencia: null,

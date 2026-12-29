@@ -22,6 +22,7 @@ import {
 import { ProductoFormDialog, type ModoProducto } from '@/features/organizacion/components/ProductoFormDialog'
 import { SubProductoFormDialog } from '@/features/organizacion/components/SubProductoFormDialog'
 import { CatalogosGrupo } from '@/features/organizacion/components/CatalogosGrupo'
+import { CamposProducto } from '@/features/organizacion/components/CamposProducto'
 import {
   useEliminarProducto,
   useGruposProducto,
@@ -176,6 +177,7 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
 
       {confirmacion && <Aviso>{t(confirmacion.mensaje, confirmacion.valores)}</Aviso>}
       {error && <Aviso tono="error">{esErrorProductoPropio(error) ? tKnown(mensajeErrorProducto(error)) : error.message}</Aviso>}
+      <CamposProducto idProducto={producto.idProducto} />
 
       <section aria-labelledby="titulo-subproductos" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
