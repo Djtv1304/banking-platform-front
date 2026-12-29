@@ -59,10 +59,13 @@ export const router = createBrowserRouter([
     children: [
       // Simulador de ATM (HSM simulado): el permiso atm-simular lo acota a quien deba probarlo; el servidor
       // además rechaza estas rutas fuera de app_env=development (ver noDev en SimuladorAtmPage).
-      {
-        element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
-        children: [{ path: '/atm-simulador', ...pagina(atm, (m) => <m.SimuladorAtmPage />) }],
-      },
+      // No entra en el build de producción: se descarga con su propio import, no desde paginas.ts.
+      ...(import.meta.env.DEV || import.meta.env.VITE_SIMULADOR_ATM === '1'
+        ? [{
+            element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
+            children: [{ path: '/atm-simulador', ...pagina(() => import('@/features/atm/simulador/SimuladorAtmPage'), (m) => <m.SimuladorAtmPage />) }],
+          }]
+        : []),
       // Destino del login: quien no administra la plataforma pasa directo al core
       { path: RUTA_ELEGIR_ESPACIO, element: <ElegirEspacioPage /> },
       // Consola de administración SaaS: rutas y layout propios, fuera del core
