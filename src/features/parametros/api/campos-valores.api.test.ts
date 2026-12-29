@@ -11,13 +11,14 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('valores de campos adicionales', () => {
   it.each([
-    ['productos', '/api/v1/productos/15/campos-adicionales'],
-    ['canales', '/api/v1/catalogos/canales/15/campos-adicionales'],
-  ] as const)('usa la operacion de %s con el identificador solicitado', async (recurso, ruta) => {
+    ['productos', 15, '/api/v1/productos/15/campos-adicionales'],
+    ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales'],
+    ['oficinas', '001', '/api/v1/organizacion/agencias/001/campos-adicionales'],
+  ] as const)('usa la operación de %s con el identificador solicitado', async (recurso, id, ruta) => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [campo], status: 200 })
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ status: 204 })
-    await expect(consultarCampos(recurso, 15)).resolves.toEqual([campo])
-    await guardarCampos(recurso, 15, { referencia: 'A-062' })
+    await expect(consultarCampos(recurso, id)).resolves.toEqual([campo])
+    await guardarCampos(recurso, id, { referencia: 'A-062' })
     expect(get).toHaveBeenCalledWith(ruta, { signal: undefined })
     expect(put).toHaveBeenCalledWith(ruta, { valores: { referencia: 'A-062' } })
   })
