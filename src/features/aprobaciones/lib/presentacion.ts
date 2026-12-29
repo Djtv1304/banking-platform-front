@@ -8,6 +8,7 @@ import { nombreCampo } from '@/shared/ui/comparador-cambios'
 const tiposObjetivo = {
   PlantillaAsiento: 'Versión de plantilla contable',
   SubProducto: 'Modelo comercial',
+  SubProductoCalendario: 'Calendario del modelo comercial',
   CajaFisica: 'Caja física',
   Parametro: 'Parámetro',
   Tarjeta: 'Tarjeta',

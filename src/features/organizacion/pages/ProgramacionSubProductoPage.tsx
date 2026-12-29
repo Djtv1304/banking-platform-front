@@ -2,6 +2,7 @@ import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { PestanasSubProducto } from '@/features/organizacion/components/PestanasSubProducto'
+import { CalendarioSubProducto } from '@/features/organizacion/components/CalendarioSubProducto'
 import { ConfiguracionSubProducto } from '@/features/organizacion/components/ConfiguracionSubProducto'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
@@ -20,7 +21,9 @@ const NOMBRES: Record<ClaseConjunto, string> = { condiciones: 'Condiciones', cup
 interface Confirmacion { clase: ClaseConjunto; id: number; accion: 'cancelar' | 'fin'; titulo: string }
 export function ProgramacionSubProductoPage() {
   const [busqueda] = useSearchParams()
-  return busqueda.get('tab') === 'configuracion' ? <ConfiguracionSubProducto /> : <ProgramacionConVigencias />
+  const pestana = busqueda.get('tab')
+  if (pestana === 'calendario') return <CalendarioSubProducto />
+  return pestana === 'configuracion' ? <ConfiguracionSubProducto /> : <ProgramacionConVigencias />
 }
 
 function ProgramacionConVigencias() {
