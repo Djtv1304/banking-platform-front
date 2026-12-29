@@ -14,6 +14,7 @@ import {
   valoresEditables,
   type CampoAdicional,
   type RecursoCampos,
+  type RecursoCamposPersonales,
   type ValoresCampos,
 } from '@/features/parametros/api/campos-valores.api'
 import { toApiError } from '@/shared/api'
@@ -33,7 +34,10 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
       {abierto && <EditorCampos key={sesion}
         recurso={recurso} idRecurso={idRecurso} organizacion={usuario.idOrganizacion} usuario={usuario.idUsuario} />}
       {abierto && recurso === 'clientes' && (
-        <CamposPersonalesAutorizados key={`personales:${sesion}`} idCliente={idRecurso} sesion={sesion} />
+        <CamposPersonalesCliente key={`personales:${sesion}`} idRecurso={idRecurso} sesion={sesion} />
+      )}
+      {abierto && recurso === 'garantias' && usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN') && (
+        <CamposPersonales key={`personales:${sesion}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
       )}
     </details>
   )
@@ -115,16 +119,20 @@ function ControlCampo({ campo, bloqueado, permitirConservar = false }: {
   )
 }
 
-function CamposPersonalesAutorizados(props: { idCliente: number | string; sesion: string }) {
-  return usePuedeVerSensible() ? <CamposPersonales {...props} /> : null
+function CamposPersonalesCliente(props: { idRecurso: number | string; sesion: string }) {
+  return usePuedeVerSensible() ? <CamposPersonales recurso="clientes" {...props} /> : null
 }
 
-function CamposPersonales({ idCliente, sesion }: { idCliente: number | string; sesion: string }) {
+function CamposPersonales({ recurso, idRecurso, sesion }: {
+  recurso: RecursoCamposPersonales
+  idRecurso: number | string
+  sesion: string
+}) {
   const t = useTranslate()
   const titulo = useId()
   const consulta = useQuery({
     queryKey: ['campos-adicionales-personales', sesion],
-    queryFn: ({ signal }) => consultarCamposPersonales(idCliente, signal),
+    queryFn: ({ signal }) => consultarCamposPersonales(recurso, idRecurso, signal),
     retry: false,
     gcTime: 0,
   })
@@ -147,7 +155,7 @@ function CamposPersonales({ idCliente, sesion }: { idCliente: number | string; s
     setGuardando(true)
     setMensaje(null)
     try {
-      await guardarCamposPersonales(idCliente, valores)
+      await guardarCamposPersonales(recurso, idRecurso, valores)
       formulario.reset()
       setVersion(valor => valor + 1)
       setMensaje({ texto: t('Guardamos los campos personales.'), error: false })
@@ -166,7 +174,7 @@ function CamposPersonales({ idCliente, sesion }: { idCliente: number | string; s
     <section className="mt-5 grid gap-4 border-t pt-4" aria-labelledby={titulo}>
       <h3 id={titulo} className="text-sm font-semibold">{t('Campos personales adicionales')}</h3>
       <div className="grid gap-4 sm:grid-cols-2">
-        {campos.map(campo => <RevelarCampoPersonal key={`${campo.clave}:${version}`} idCliente={idCliente} campo={campo} />)}
+        {campos.map(campo => <RevelarCampoPersonal key={`${campo.clave}:${version}`} recurso={recurso} idRecurso={idRecurso} campo={campo} />)}
       </div>
       {editables.length > 0 && (
         <form className="grid gap-4" onSubmit={evento => { void guardar(evento) }} autoComplete="off">
@@ -182,12 +190,16 @@ function CamposPersonales({ idCliente, sesion }: { idCliente: number | string; s
   )
 }
 
-function RevelarCampoPersonal({ idCliente, campo }: { idCliente: number | string; campo: CampoAdicional }) {
+function RevelarCampoPersonal({ recurso, idRecurso, campo }: {
+  recurso: RecursoCamposPersonales
+  idRecurso: number | string
+  campo: CampoAdicional
+}) {
   const t = useTranslate()
   const id = useId()
   const control = useDesafioRevelacion(
-    () => desafiarCampoPersonal(idCliente, campo.clave),
-    prueba => revelarCampoPersonal(idCliente, campo.clave, prueba),
+    () => desafiarCampoPersonal(recurso, idRecurso, campo.clave),
+    prueba => revelarCampoPersonal(recurso, idRecurso, campo.clave, prueba),
   )
   const { fase, datos } = control.estado
   const valor = campo.tipo === 'BOOLEANO' && datos?.valor != null ? t(datos.valor === 'true' ? 'Sí' : 'No') : datos?.valor
