@@ -19,6 +19,8 @@ vi.mock('@/features/organizacion/hooks/useEntidad', () => ({
 }))
 vi.mock('@/features/organizacion/hooks/useCrearEntidad', () => ({ useCrearEntidad: () => ({ registrar: vi.fn(), pendiente: false, error: null, reset: vi.fn() }) }))
 vi.mock('@/features/organizacion/components/EntidadForm', () => ({ EntidadForm: () => null }))
+vi.mock('@/features/organizacion/components/SegmentosEntidad', () => ({ SegmentosEntidad: () => null }))
+vi.mock('@/features/organizacion/hooks/useSegmentos', () => ({ useSegmentos: () => ({ data: undefined }), segmentoVigente: () => undefined }))
 vi.mock('@/shared/ui', () => ({
   Button: ({ children, asChild, ...props }: ComponentProps<'button'> & { asChild?: boolean }) => asChild ? children : <button {...props}>{children}</button>,
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,

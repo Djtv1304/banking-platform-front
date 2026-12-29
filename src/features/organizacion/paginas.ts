@@ -1,6 +1,7 @@
 // Pantallas del módulo: el enrutador las baja al entrar (src/app/router/router.tsx). No importar desde otro sitio.
 export { ProgramacionSubProductoPage } from '@/features/organizacion/pages/ProgramacionSubProductoPage'
 export { AgenciasPage } from '@/features/organizacion/pages/AgenciasPage'
+export { ActividadesOficinaPage } from '@/features/organizacion/pages/ActividadesOficinaPage'
 export { OrganigramaPage } from '@/features/organizacion/pages/OrganigramaPage'
 export { DirectoriosAuditoriaPage } from '@/features/organizacion/pages/DirectoriosAuditoriaPage'
 export { DatosCooperativaPage } from '@/features/organizacion/pages/DatosCooperativaPage'

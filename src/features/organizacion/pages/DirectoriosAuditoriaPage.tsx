@@ -7,6 +7,7 @@ import { formatRol, hasAnyRole, useAuthStore, usePuedeFuncion } from '@/features
 import { CambiarEstadoAgenciaDialog, type CambioEstado } from '@/features/organizacion/components/CambiarEstadoAgenciaDialog'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
 import { agenciaDetalleSchema } from '@/features/organizacion/api/agencias.contract'
+import { ETIQUETA_TIPO } from '@/features/organizacion/lib/agencias'
 import { presentarAvisoAgencia, type AvisoAgencia } from '@/features/organizacion/lib/aviso-agencia'
 import { ROLES_USUARIO } from '@/features/usuarios'
 import { paginaUsuariosSchema, type CampoOrden } from '@/features/usuarios/api/usuarios.contract'
@@ -97,7 +98,7 @@ export function DirectoriosAuditoriaPage() {
   const columnas = directorio === 'agencias' ? columnasAgencias : columnasUsuarios.map(({ etiqueta }) => etiqueta)
   const filas = datos?.tipo === 'agencias'
     ? datos.agencias.slice((page - 1) * TAMANO, page * TAMANO).map(agencia => [
-      agencia.idAgencia, agencia.codigo, t(agencia.tipoAgencia), t(estadoDirectorio[agencia.estado]),
+      agencia.idAgencia, agencia.codigo, t(ETIQUETA_TIPO[agencia.tipoAgencia] as Message), t(estadoDirectorio[agencia.estado]),
     ])
     : datos?.usuarios.map(usuario => [
       usuario.idUsuario, usuario.username, usuario.nombre,

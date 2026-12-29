@@ -10,7 +10,23 @@ const obligatorio = (max: number) =>
 const opcional = (max: number) =>
   z.string().trim().max(max, `Usa hasta ${max} caracteres.`)
 
+/** Pares nombre → valor (códigos por ente de control y datos adicionales) */
+const pares = z.array(z.object({
+  clave: obligatorio(40),
+  valor: obligatorio(100),
+})).max(15, 'Registra 15 como máximo.').superRefine((lista, ctx) => {
+  lista.forEach((par, i) => {
+    if (lista.findIndex((otro) => otro.clave === par.clave) !== i) ctx.addIssue({ code: 'custom', path: [i, 'clave'], message: 'Ese nombre ya está en la lista.' })
+  })
+})
+
 export const entidadFormSchema = z.object({
+  codigoInterno: opcional(20),
+  direccion: opcional(250),
+  tipoCooperativa: z.enum(['', 'Abierta', 'Cerrada']),
+  referenciaAutorizacionTerceros: opcional(100),
+  codigosControl: pares,
+  datosAdicionales: pares,
   ruc: z.string().trim().regex(
     /^[0-9]{10}001$/,
     'Usa 13 dígitos terminados en 001, según el contrato institucional.',
@@ -65,13 +81,30 @@ export function valoresEntidadInicial(): EntidadForm {
     telefono: '',
     email: '',
     sitioWeb: '',
+    codigoInterno: '',
+    direccion: '',
+    tipoCooperativa: '',
+    referenciaAutorizacionTerceros: '',
+    codigosControl: [],
+    datosAdicionales: [],
   }
 }
 
+const aPares = (datos: Record<string, string> | null | undefined) => Object.entries(datos ?? {}).map(([clave, valor]) => ({ clave, valor }))
+/** Lista vacía = borrar la columna */
+const dePares = (lista: { clave: string; valor: string }[]) => lista.length ? Object.fromEntries(lista.map((p) => [p.clave, p.valor])) : null
+
 export function datosCrearEntidad(formulario: EntidadForm): EntidadCreate {
-  const values = entidadFormSchema.parse(formulario)
+  const { codigoInterno, direccion, tipoCooperativa, referenciaAutorizacionTerceros, codigosControl, datosAdicionales, ...values } = entidadFormSchema.parse(formulario)
   return entidadCreateSchema.parse({
     ...values,
+    // Los datos ampliados solo viajan si se registran
+    ...(codigoInterno ? { codigoInterno } : {}),
+    ...(direccion ? { direccion } : {}),
+    ...(tipoCooperativa ? { tipoCooperativa } : {}),
+    ...(referenciaAutorizacionTerceros ? { referenciaAutorizacionTerceros } : {}),
+    ...(codigosControl.length ? { codigosControl: dePares(codigosControl) } : {}),
+    ...(datosAdicionales.length ? { datosAdicionales: dePares(datosAdicionales) } : {}),
     nombreComercial: values.nombreComercial || null,
     segmento: values.segmento ? Number(values.segmento) : null,
     numeroResolucionSeps: values.numeroResolucionSeps || null,
@@ -95,21 +128,32 @@ export function valoresEntidad(entidad: Entidad): EntidadForm {
     telefono: entidad.telefono ?? '',
     email: entidad.email ?? '',
     sitioWeb: entidad.sitioWeb ?? '',
+    codigoInterno: entidad.codigoInterno ?? '',
+    direccion: entidad.direccion ?? '',
+    tipoCooperativa: entidad.tipoCooperativa ?? '',
+    referenciaAutorizacionTerceros: entidad.referenciaAutorizacionTerceros ?? '',
+    codigosControl: aPares(entidad.codigosControl),
+    datosAdicionales: aPares(entidad.datosAdicionales),
   }
 }
 
 export function cambiosEntidad(original: Entidad, formulario: EntidadForm): EntidadPatch {
   const values = entidadFormSchema.parse(formulario)
   const anteriores = valoresEntidad(original)
-  const cambios: Record<string, string | number | null> = {}
+  const cambios: Record<string, unknown> = {}
 
   for (const key of Object.keys(values) as (keyof EntidadForm)[]) {
+    const nuevo = values[key]
+    if (Array.isArray(nuevo)) {
+      if (JSON.stringify(dePares(nuevo)) !== JSON.stringify(dePares(anteriores[key] as typeof nuevo))) cambios[key] = dePares(nuevo)
+      continue
+    }
     // Un vacío ya persistido (NULL o '') no requiere otra escritura.
-    if (values[key] === anteriores[key]) continue
+    if (nuevo === anteriores[key]) continue
 
     cambios[key] = key === 'segmento'
-      ? (values[key] ? Number(values[key]) : null)
-      : values[key] || null
+      ? (nuevo ? Number(nuevo) : null)
+      : nuevo || null
   }
 
   return cambios as EntidadPatch

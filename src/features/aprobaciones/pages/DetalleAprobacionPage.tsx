@@ -23,7 +23,7 @@ import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
 import { toApiError } from '@/shared/api'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { LineaDeTiempo } from '@/shared/ui/linea-de-tiempo'
-import { mensajeCodigoOrganigrama, mensajeOrganigrama, ResumenCambioProducto, ResumenEncargo } from '@/features/organizacion'
+import { mensajeCodigoOficina, mensajeCodigoOrganigrama, mensajeOficina, mensajeOrganigrama, ResumenCambioProducto, ResumenEncargo, ResumenOficina } from '@/features/organizacion'
 
 const etiquetas: Record<Accion, string> = { aprobar: 'Aprobar', rechazar: 'Rechazar', cancelar: 'Cancelar solicitud', revocar: 'Revocar corte', 'cerrar-fallida': 'Cerrar sin aplicar' }
 /** Por qué el backend no cierra una aprobada que no se pudo aplicar (E0-08) */
@@ -100,6 +100,10 @@ function DetalleAprobacion({ id }: { id: number }) {
   const esEncargo = s.codigoTransaccion === 'ORG-ENCARGO'
   const falloEncargo = esEncargo ? mensajeCodigoOrganigrama(s.codigoError) : undefined
   const rechazoEncargo = esEncargo && resolver.error ? mensajeOrganigrama(resolver.error) : undefined
+  // PAR-I01 · Cierre, reasignación, baja, cambio de tipo y matriz de actividades
+  const esOficina = s.codigoTransaccion === 'ORG-AGENCIA-EDITAR' && (s.tipoObjetivo === 'Agencia' || s.tipoObjetivo === 'MatrizOficina')
+  const falloOficina = esOficina ? mensajeCodigoOficina(s.codigoError) : undefined
+  const rechazoOficina = esOficina && resolver.error ? mensajeOficina(resolver.error) : undefined
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
   const efectivoReverso = esReverso ? desgloseReverso(s.despues) : null
@@ -203,7 +207,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'cierre' ? translateKnown(erroresCierre[mensaje.codigo]) : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
     {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{translateKnown(estadosCorte[s.estado])}</Aviso>}
     {!esCorte && s.estado === 'Aprobada' && <Aviso>{t('El cambio está pendiente de aplicación.')}</Aviso>}
-    {s.codigoError && <Aviso tono="error">{falloEncargo ? t(falloEncargo) : esCorte && s.codigoError === 'CORTE_REVOCADO'
+    {s.codigoError && <Aviso tono="error">{falloOficina ? translateKnown(falloOficina) : falloEncargo ? t(falloEncargo) : esCorte && s.codigoError === 'CORTE_REVOCADO'
       ? t("El corte fue revocado (CORTE_REVOCADO).")
       : esCorte ? t('Código de la solicitud: {codigo}', { codigo: s.codigoError }) : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
     {esCorte && puedeConsultarManifiesto && <>
@@ -212,7 +216,7 @@ function DetalleAprobacion({ id }: { id: number }) {
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : esOficina ? <ResumenOficina solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}{!verificar && puedeCerrarFallida && <Button variant="outline" onClick={() => abrir('cerrar-fallida')}>{t('Cerrar sin aplicar')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? t("Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.") : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? t("Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.") : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
@@ -220,6 +224,7 @@ function DetalleAprobacion({ id }: { id: number }) {
         {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
           ? t('Consulta la solicitud para confirmar el resultado.')
           : rechazoEncargo ? t(rechazoEncargo)
+          : rechazoOficina ? [translateKnown(rechazoOficina), ...toApiError(resolver.error).bloqueos].join(' · ')
           : toApiError(resolver.error).code === 'APROBADOR_ES_PARTE'
             ? t('Ni el titular ni el reemplazo pueden aprobar su encargo.')
           : toApiError(resolver.error).code === 'SOLICITUD_DESACTUALIZADA'

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { actualizarAgencia, cambiarEstadoAgencia, crearAgencia, listarAgencias, obtenerAgencia, restaurarAgencia } from '@/features/organizacion/api/agencias.api'
-import type { AgenciaEstadoUpdate, AgenciaUpdate } from '@/features/organizacion/api/agencias.contract'
+import { actualizarAgencia, cambiarEstadoAgencia, consultarCierre, crearAgencia, guardarActividades, listarActividades, listarAgencias, listarAgenciasCerradas, obtenerAgencia, reasignarCuentas, restaurarAgencia, solicitarCierreAgencia } from '@/features/organizacion/api/agencias.api'
+import type { AgenciaEstadoUpdate, AgenciaUpdate, CierreAgencia, MatrizOficina, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
 
 const CLAVE_ADMIN = ['organizacion', 'agencias'] as const
 const CLAVE_CATALOGO = ['catalogos', 'agencias'] as const
@@ -42,11 +42,14 @@ export function useCrearAgencia() {
 }
 
 export function useActualizarAgencia() {
+  const client = useQueryClient()
   const invalidar = useInvalidarAgencias()
   return useMutation({
     mutationFn: ({ idAgencia, body }: { idAgencia: string; body: AgenciaUpdate }) => actualizarAgencia(idAgencia, body),
     retry: false,
-    onSuccess: invalidar,
+    onSuccess: (resultado) => 'idSolicitud' in resultado
+      ? client.invalidateQueries({ queryKey: ['aprobaciones'] })
+      : invalidar(),
   })
 }
 
@@ -60,5 +63,49 @@ export function useCambiarEstadoAgencia() {
     onSuccess: (resultado) => 'idSolicitud' in resultado
       ? client.invalidateQueries({ queryKey: ['aprobaciones'] })
       : invalidar(),
+  })
+}
+
+export function useAgenciasCerradas(activo: boolean) {
+  return useQuery({
+    queryKey: [...CLAVE_ADMIN, 'cerradas'],
+    queryFn: ({ signal }) => listarAgenciasCerradas(signal),
+    enabled: activo,
+    retry: false,
+  })
+}
+
+/** Siempre fresca: otra persona aprueba entre un paso y otro del cierre */
+export function useSituacionCierre(idAgencia: string | null) {
+  return useQuery({
+    queryKey: [...CLAVE_ADMIN, 'cierre', idAgencia],
+    queryFn: ({ signal }) => consultarCierre(idAgencia ?? '', signal),
+    enabled: idAgencia !== null,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  })
+}
+
+export function useSolicitarCierre() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idAgencia, body }: { idAgencia: string; body: CierreAgencia | { idAgenciaDestino: string; motivo: string } }) =>
+      'idAgenciaDestino' in body ? reasignarCuentas(idAgencia, body) : solicitarCierreAgencia(idAgencia, body),
+    retry: false,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['aprobaciones'] }),
+  })
+}
+
+export function useActividadesOficina() {
+  return useQuery({ queryKey: ['organizacion', 'actividades-oficina'], queryFn: ({ signal }) => listarActividades(signal), staleTime: 0, retry: false })
+}
+
+export function useGuardarActividades() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: ({ tipo, body }: { tipo: TipoAgencia; body: MatrizOficina }) => guardarActividades(tipo, body),
+    retry: false,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['aprobaciones'] }),
   })
 }

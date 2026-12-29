@@ -1,8 +1,11 @@
 import { z } from 'zod'
 
-import type { ApiError } from '@/shared/api'
+import type { Message } from '@/shared/i18n/catalog'
+
+import { toApiError, type ApiError } from '@/shared/api'
 import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
-import type { AccionEstado } from '@/features/organizacion/lib/agencias'
+import { TIPOS_AGENCIA, type AccionEstado } from '@/features/organizacion/lib/agencias'
+import { restarDias } from '@/features/organizacion/lib/cierre'
 
 export const MAX_LONGITUD_CODIGO_AGENCIA = 20
 
@@ -26,6 +29,13 @@ const opcional = (valido: (valor: string) => boolean, error: string) =>
     .refine((valor) => valor === '' || valido(valor), error)
     .transform((valor) => valor || undefined)
 
+const texto = (max: number) => opcional(
+  (valor) => valor.length <= max && sinControl(valor),
+  `Usa ${max} caracteres como máximo, sin saltos de línea.`,
+)
+
+const fecha = opcional((valor) => /^\d{4}-\d{2}-\d{2}$/.test(valor), 'Ingresa una fecha válida.')
+
 const camposAgencia = z.object({
   codigo: z
     .string()
@@ -36,7 +46,7 @@ const camposAgencia = z.object({
     .regex(/^[A-Z0-9-]+$/, 'Usa solo letras, números y guiones.'),
   tipoAgencia: z
     .string()
-    .refine((valor) => valor === 'Matriz' || valor === 'Sucursal', 'Elige el tipo de agencia.')
+    .refine((valor) => (TIPOS_AGENCIA as readonly string[]).includes(valor), 'Elige el tipo de agencia.')
     .transform((valor) => valor as TipoAgencia),
   /** '' = sin ciudad elegida */
   idCiudad: z
@@ -51,6 +61,18 @@ const camposAgencia = z.object({
     (valor) => valor.length <= 250 && sinControl(valor),
     'Usa 250 caracteres como máximo, sin saltos de línea.',
   ),
+  codigoSeps: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((valor) => valor === '' || /^[A-Z0-9-]{1,20}$/.test(valor), 'Usa hasta 20 letras, números o guiones.')
+    .transform((valor) => valor || undefined),
+  responsable: texto(150),
+  resolucionApertura: texto(100),
+  fechaInformeAsambleaApertura: fecha,
+  permisoFuncionamiento: texto(100),
+  /** Solo se envía al cambiar el tipo de una oficina activa */
+  motivo: texto(300),
 })
 
 /** La ciudad es obligatoria en el alta y en la edición (el back no admite quitarla) */
@@ -63,18 +85,18 @@ export function existeMatriz(agencias: readonly { tipoAgencia: TipoAgencia }[]) 
   return agencias.some((agencia) => agencia.tipoAgencia === 'Matriz')
 }
 
-/** La propia Matriz conserva sus opciones; otra agencia no puede ser una segunda Matriz. */
-export function soloPermitirSucursal(
+/** La propia Matriz conserva sus opciones; otra oficina no puede ser una segunda Matriz. */
+export function sinOpcionMatriz(
   agencias: readonly { tipoAgencia: TipoAgencia }[],
   tipoActual?: TipoAgencia,
 ) {
   return tipoActual !== 'Matriz' && existeMatriz(agencias)
 }
 
-export function esquemaTipoAgencia(soloSucursal: boolean) {
+export function esquemaTipoAgencia(sinMatriz: boolean) {
   return agenciaFormSchema.superRefine((valor, ctx) => {
-    if (soloSucursal && valor.tipoAgencia !== 'Sucursal') {
-      ctx.addIssue({ code: 'custom', path: ['tipoAgencia'], message: 'Ya existe una Matriz. Esta agencia solo puede ser Sucursal.' })
+    if (sinMatriz && valor.tipoAgencia === 'Matriz') {
+      ctx.addIssue({ code: 'custom', path: ['tipoAgencia'], message: 'Ya existe una Matriz. Elige otro tipo.' })
     }
   })
 }
@@ -89,6 +111,12 @@ export const VALORES_NUEVA: AgenciaFormInput = {
   idCiudad: '',
   telefono: '',
   direccion: '',
+  codigoSeps: '',
+  responsable: '',
+  resolucionApertura: '',
+  fechaInformeAsambleaApertura: '',
+  permisoFuncionamiento: '',
+  motivo: '',
 }
 
 /** ORG-02 · Se precarga lo que devuelve GET /agencias/{id}; el ID no se edita */
@@ -98,6 +126,12 @@ export const valoresEdicion = (agencia: AgenciaDetalle): AgenciaFormInput => ({
   idCiudad: String(agencia.idCiudad),
   telefono: agencia.telefono ?? '',
   direccion: agencia.direccion ?? '',
+  codigoSeps: agencia.codigoSeps ?? '',
+  responsable: agencia.responsable ?? '',
+  resolucionApertura: agencia.resolucionApertura ?? '',
+  fechaInformeAsambleaApertura: agencia.fechaInformeAsambleaApertura ?? '',
+  permisoFuncionamiento: agencia.permisoFuncionamiento ?? '',
+  motivo: '',
 })
 
 /** Quita las claves `undefined` para que el body lleve solo lo que se define */
@@ -112,6 +146,11 @@ export function payloadCrear(datos: AgenciaFormData): AgenciaCreate {
     idCiudad: datos.idCiudad ?? 0,
     telefono: datos.telefono,
     direccion: datos.direccion,
+    codigoSeps: datos.codigoSeps,
+    responsable: datos.responsable,
+    resolucionApertura: datos.resolucionApertura,
+    fechaInformeAsambleaApertura: datos.fechaInformeAsambleaApertura,
+    permisoFuncionamiento: datos.permisoFuncionamiento,
   })
 }
 
@@ -130,7 +169,20 @@ export function payloadEdicion(inicial: AgenciaFormInput, datos: AgenciaFormData
     idCiudad: datos.idCiudad !== Number(inicial.idCiudad) ? datos.idCiudad : undefined,
     telefono: opcionalCambiado(inicial.telefono, datos.telefono),
     direccion: opcionalCambiado(inicial.direccion, datos.direccion),
+    codigoSeps: opcionalCambiado(inicial.codigoSeps, datos.codigoSeps),
+    responsable: opcionalCambiado(inicial.responsable, datos.responsable),
+    resolucionApertura: opcionalCambiado(inicial.resolucionApertura, datos.resolucionApertura),
+    fechaInformeAsambleaApertura: opcionalCambiado(inicial.fechaInformeAsambleaApertura, datos.fechaInformeAsambleaApertura),
+    permisoFuncionamiento: opcionalCambiado(inicial.permisoFuncionamiento, datos.permisoFuncionamiento),
   })
+}
+
+/** Errores propios de la edición de una oficina activa, antes de enviar (el backend los repite) */
+export function problemaOficinaActiva(body: AgenciaUpdate, motivo: string | undefined): Message | null {
+  if (body.resolucionApertura === null || body.permisoFuncionamiento === null) return 'Una oficina activa conserva su resolución y su permiso.'
+  if (body.tipoAgencia === undefined) return null
+  if (Object.keys(body).length > 1) return 'Cambia el tipo por separado: guarda primero los demás datos.'
+  return motivo ? null : 'Indica el motivo del cambio de tipo.'
 }
 
 /** Motivo del cambio de estado: queda en la auditoría */
@@ -146,12 +198,20 @@ export const motivoFormSchema = z.object({
 export type MotivoFormInput = z.input<typeof motivoFormSchema>
 export type MotivoFormData = z.output<typeof motivoFormSchema>
 
-export function cambioEstadoAgenciaFormSchema(accion: AccionEstado) {
+/** `hoy` es la fecha de Ecuador: el aviso de una suspensión se publica al menos 5 días antes */
+export function cambioEstadoAgenciaFormSchema(accion: AccionEstado, hoy = '') {
   return motivoFormSchema.extend({
     confirmacion: z.string().refine(
       (valor) => accion !== 'eliminar' || valor === 'ELIMINAR',
       'Escribe ELIMINAR exactamente.',
     ),
+    fechaAviso: z.string(),
+    dispuestoPorControl: z.boolean(),
+  }).superRefine((v, ctx) => {
+    if (accion !== 'desactivar' || v.dispuestoPorControl) return
+    const error = (message: string) => ctx.addIssue({ code: 'custom', path: ['fechaAviso'], message })
+    if (!v.fechaAviso) error('Registra la fecha del aviso a la Superintendencia y al público.')
+    else if (v.fechaAviso > restarDias(hoy, 5)) error('El aviso a la Superintendencia y al público exige 5 días de anticipación.')
   })
 }
 
@@ -168,6 +228,19 @@ const MENSAJES: Record<string, string> = {
   TRANSICION_INVALIDA: 'Ese cambio de estado no está permitido para esta agencia.',
   CAMBIO_MATRIZ_NO_PERMITIDO: 'La agencia Matriz no puede pasar a Sucursal.',
   DATOS_INVALIDOS: 'Revisa los datos: hay valores que no son válidos.',
+  AGENCIA_SIN_AUTORIZACION: 'Registra la resolución del Consejo y el permiso de funcionamiento antes de activar la oficina.',
+  AUTORIZACION_NO_SE_BORRA: 'Una oficina activa conserva su resolución y su permiso.',
+  CAMBIO_TIPO_CON_EDICION: 'Cambia el tipo por separado: guarda primero los demás datos.',
+  MOTIVO_REQUERIDO: 'Indica el motivo del cambio de tipo.',
+  AGENCIA_CON_CUENTAS: 'Reasigna las cuentas de la oficina antes de cerrarla.',
+  DESTINO_INVALIDO: 'Elige otra oficina de destino.',
+  AGENCIA_NO_ACTIVA: 'La oficina de destino debe estar activa.',
+  NADA_QUE_REASIGNAR: 'La oficina no tiene cuentas ni créditos por reasignar.',
+  PLANTILLA_NO_DEFINIDA: 'Contabilidad debe aprobar la plantilla ORG_TRASPASO_OFICINA antes de reasignar.',
+  FECHA_CIERRE_FUTURA: 'Solicita el cierre en la fecha en que la oficina deja de atender.',
+  AVISO_CIERRE_REQUERIDO: 'El aviso a la Superintendencia y al público exige 5 días de anticipación.',
+  AVISO_SUSPENSION_REQUERIDO: 'El aviso a la Superintendencia y al público exige 5 días de anticipación.',
+  ACTIVIDAD_INVALIDA: 'Alguna transacción o producto de la matriz no existe.',
   ASIGNACIONES_CAJA_OCUPADAS: 'Hay otra modificación de asignaciones en curso. Espera un momento y vuelve a intentarlo.',
 }
 
@@ -189,3 +262,17 @@ const CAMPO_DEL_ERROR: Record<string, CampoAgencia> = {
 }
 
 export const campoDelError = (error: ApiError): CampoAgencia | null => CAMPO_DEL_ERROR[error.code] ?? null
+
+const DESACTUALIZADA = 'La oficina cambió desde que se pidió la solicitud (datos, cuentas o créditos). Recházala o cancélala y pide una nueva.'
+
+/** Fallo registrado en una solicitud de oficina ya resuelta o por aplicar */
+export function mensajeCodigoOficina(codigo: string | null) {
+  if (codigo === 'SOLICITUD_DESACTUALIZADA') return DESACTUALIZADA
+  return codigo ? MENSAJES[codigo] : undefined
+}
+
+/** Rechazo del backend al aprobar o rechazar una solicitud de oficina */
+export function mensajeOficina(error: unknown) {
+  const api = toApiError(error)
+  return mensajeCodigoOficina(api.code) ?? mensajeErrorAgencia(api)
+}

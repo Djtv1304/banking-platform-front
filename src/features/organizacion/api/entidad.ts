@@ -29,7 +29,13 @@ export const entidadSchema = z.object({
   }).or(z.iso.datetime({
     offset: true
   })),
-  modificadoPor: z.number().int()
+  modificadoPor: z.number().int(),
+  codigoInterno: z.string().nullish(),
+  direccion: z.string().nullish(),
+  codigosControl: z.record(z.string(), z.string()).nullish(),
+  datosAdicionales: z.record(z.string(), z.string()).nullish(),
+  tipoCooperativa: z.enum(['Abierta', 'Cerrada']).nullish(),
+  referenciaAutorizacionTerceros: z.string().nullish()
 })
 
 export type Entidad = z.infer<typeof entidadSchema>
@@ -49,7 +55,13 @@ const camposEntidadSchema = z.object({
     .refine(valor => esCedulaValida(valor.slice(0, 10)), 'La cédula del representante no es válida.'),
   telefono: z.string().max(15).nullable(),
   email: z.string().max(150).nullable(),
-  sitioWeb: z.string().max(150).nullable()
+  sitioWeb: z.string().max(150).nullable(),
+  codigoInterno: z.string().max(20).nullable(),
+  direccion: z.string().max(250).nullable(),
+  codigosControl: z.record(z.string().min(1).max(40), z.string().min(1).max(100)).nullable(),
+  datosAdicionales: z.record(z.string().min(1).max(40), z.string().min(1).max(100)).nullable(),
+  tipoCooperativa: z.enum(['Abierta', 'Cerrada']).nullable(),
+  referenciaAutorizacionTerceros: z.string().max(100).nullable()
 })
 
 export const entidadPatchSchema = camposEntidadSchema.partial().strict()
@@ -139,4 +151,32 @@ export function mensajeErrorEntidad(error: unknown, guardando = false, language:
   }
   if (e.code === 'respuesta_invalida') return translate(language, 'No pudimos confirmar los datos de la cooperativa recibidos del servidor.')
   return e.message
+}
+
+/** PAR-003 · Segmento por activos con vigencia: se agrega uno por año y no se reescribe */
+export const segmentoVigenciaSchema = z.object({
+  anio: z.number().int(),
+  fechaCorte: z.iso.date(),
+  activosCorte: z.union([z.string(), z.number()]).transform(String),
+  segmento: z.number().int().min(1).max(5),
+  vigenteDesde: z.iso.date(),
+  vigenteHasta: z.iso.date().nullable()
+})
+export type SegmentoVigencia = z.infer<typeof segmentoVigenciaSchema>
+export interface SegmentoRegistro { anio: number; fechaCorte: string; activosCorte: string }
+
+export const SEGMENTOS_ENDPOINT = ENTIDAD_ENDPOINT + '/segmentos'
+
+export async function listarSegmentos(signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(SEGMENTOS_ENDPOINT, { signal })
+  const result = z.array(segmentoVigenciaSchema).safeParse(data)
+  if (!result.success) throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')
+  return result.data
+}
+
+export async function registrarSegmento(body: SegmentoRegistro) {
+  const { data, status } = await apiClient.post<unknown>(SEGMENTOS_ENDPOINT, body)
+  const result = segmentoVigenciaSchema.safeParse(data)
+  if (!result.success) throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')
+  return result.data
 }

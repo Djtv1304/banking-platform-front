@@ -39,6 +39,10 @@ export function agenciasSimuladas(): Plugin {
     crearFicha('004', { codigo: 'SUC-SUR', tipoAgencia: 'Sucursal', idCiudad: 17 }),
   ]
   const solicitudes: DetalleSolicitud[] = []
+  /** Lo que se aplica al aprobar cada solicitud de oficina (PAR-I01) */
+  const alAprobar = new Map<number, () => void>()
+  const cuentas = new Map<string, number>()
+  let matriz: { tipoAgencia: string; codigoTransaccion: string; idProducto: number | null; permitida: boolean }[] = []
   const bovedas = [{
     idBoveda: 1, idAgencia: '001', tipoBoveda: 'General' as AltaBovedaAgencia['tipoBoveda'],
     codigoBoveda: 'GEN-MTZ', idBovedaSuperior: null as number | null, estado: 'A',
@@ -52,6 +56,19 @@ export function agenciasSimuladas(): Plugin {
       ...(mayores.length ? [] : ['Bóveda Mayor activa de la agencia']),
       ...(hayPulmon ? [] : ['Bóveda Pulmón activa de la agencia vinculada a la Mayor']),
     ]
+  }
+
+  function pedirAprobacion(tipoObjetivo: string, idObjetivo: string, solicitante: (typeof USUARIOS)[Usuario], antes: Record<string, unknown>, despues: Record<string, unknown>, motivo: string, aplicar: () => void) {
+    const idSolicitud = solicitudes.length + 1
+    const fechaSolicitud = new Date().toISOString()
+    solicitudes.push({
+      idSolicitud, codigoTransaccion: 'ORG-AGENCIA-EDITAR', tipoObjetivo, idObjetivo, idAgencia: tipoObjetivo === 'Agencia' ? idObjetivo : null,
+      estado: 'Pendiente', fechaSolicitud, solicitante, resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
+      puedeAprobar: false, puedeRechazar: false, puedeCancelar: true, antes, despues,
+      eventos: [{ estadoAnterior: null, estadoNuevo: 'Pendiente', responsable: solicitante, comentario: motivo, fechaEvento: fechaSolicitud }],
+    })
+    alAprobar.set(idSolicitud, aplicar)
+    return { idSolicitud, estado: 'Pendiente', requiereAprobacion: true }
   }
 
   function vista(s: DetalleSolicitud, usuario: Usuario): DetalleSolicitud {
@@ -116,6 +133,18 @@ export function agenciasSimuladas(): Plugin {
         })))
 
         try {
+          if (ruta === API + '/productos' && req.method === 'GET') return responder(200, [])
+          if (ruta === API + '/organizacion/actividades-oficina' && req.method === 'GET') return responder(200, matriz)
+          if (ruta.startsWith(API + '/organizacion/actividades-oficina/') && req.method === 'PUT') {
+            if (!admin) return problema(403, 'SIN_PERMISO', 'No tienes permiso para administrar agencias.')
+            const tipo = ruta.split('/').at(-1)!
+            const body = await leerJson<{ actividades: { codigoTransaccion: string; idProducto: number | null; permitida: boolean }[]; motivo: string }>(req)
+            // Como el backend: `antes` llega en snake_case y `despues` en camelCase
+            const antes = matriz.filter(a => a.tipoAgencia === tipo).map(a => ({ tipo_agencia: tipo, codigo_transaccion: a.codigoTransaccion, id_producto: a.idProducto, permitida: a.permitida }))
+            return responder(202, pedirAprobacion('MatrizOficina', tipo, usuario, { tipoAgencia: tipo, actividades: antes }, { tipoAgencia: tipo, actividades: body.actividades }, body.motivo, () => {
+              matriz = [...matriz.filter(a => a.tipoAgencia !== tipo), ...body.actividades.map(a => ({ ...a, tipoAgencia: tipo }))]
+            }))
+          }
           if (ruta === API + '/seguridad/directorio-agencias' && req.method === 'GET') {
             if (!admin) return problema(403, 'SIN_PERMISO', 'No tienes acceso al directorio.')
             const filtro = url.searchParams.get('q')?.toUpperCase() ?? ''
@@ -127,17 +156,37 @@ export function agenciasSimuladas(): Plugin {
             const agencia = agencias.find((item) => item.idAgencia === id)
 
             if (req.method === 'GET' && !id) return responder(200, agencias.filter((item) =>
-              (item.estado === 'A' || item.estado === 'I') &&
+              (url.searchParams.get('estado') === 'C' || item.estado === 'A' || item.estado === 'I') &&
               (!url.searchParams.has('estado') || item.estado === url.searchParams.get('estado'))))
             if (req.method === 'POST' && !id) {
               const body = await leerJson<AgenciaCreate>(req)
               if (agencias.some((item) => item.codigo === body.codigo)) return problema(409, 'CODIGO_DUPLICADO', 'Ya existe ese código.')
               const creada = crearFicha(String(agencias.length + 1).padStart(3, '0'), body)
               agencias.push(creada)
+              if (creada.codigo === 'AGENCIA-NORTE') cuentas.set(creada.idAgencia, 2)
               return responder(201, creada)
             }
             if (!agencia) return problema(404, 'AGENCIA_NO_ENCONTRADA', 'No existe la agencia.')
             if (req.method === 'GET' && !recurso) return responder(200, agencia)
+            if (recurso === 'cierre') {
+              const total = cuentas.get(id) ?? 0
+              const diferencias = total ? [{ codigoCuenta: '2101', importe: '15.50' }] : []
+              if (req.method === 'GET') return responder(200, {
+                idAgencia: id, totalCuentas: total, totalCreditos: 0, diferenciasSaldo: diferencias, bloqueos: [],
+                cuentas: Array.from({ length: total }, (_, i) => ({ idCuenta: i + 1, numeroCuenta: `001-${i + 1}`, estado: 'Activa' })),
+              })
+              const body = await leerJson<Record<string, string>>(req)
+              if (url.pathname.endsWith('/reasignacion')) {
+                const antes = { idAgencia: id, totalCuentas: total, totalCreditos: 0, diferenciasSaldo: diferencias }
+                return responder(202, pedirAprobacion('Agencia', id, usuario, antes, { ...antes, idAgencia: body.idAgenciaDestino }, body.motivo, () => { cuentas.set(id, 0) }))
+              }
+              if (total) return problema(409, 'AGENCIA_CON_CUENTAS', `Reasigne las ${total} cuentas de la oficina antes de cerrarla.`)
+              const antes = { ...agencia, diferenciasSaldo: [] }
+              return responder(202, pedirAprobacion('Agencia', id, usuario, antes, { ...antes, estado: 'C' }, body.motivo, () => {
+                agencia.estado = 'C'
+                agencia.fechaCierre = body.fechaCierre
+              }))
+            }
             if (req.method === 'GET' && recurso === 'bovedas') return responder(200, {
               bovedas: bovedas.filter(b => b.idAgencia === id),
               superioresMayor: bovedas.filter(b => b.tipoBoveda === 'General' && b.estado === 'A'),
@@ -172,8 +221,14 @@ export function agenciasSimuladas(): Plugin {
               if (body.estado === 'A') {
                 const bloqueos = bloqueosBovedas(id)
                 if (bloqueos.length) return problema(409, 'AGENCIA_SIN_BOVEDAS', 'Configure las bóvedas requeridas antes de activar la agencia.', { bloqueos })
+                if (agencia.tipoAgencia !== 'Matriz' && !(agencia.resolucionApertura && agencia.permisoFuncionamiento)) {
+                  return problema(409, 'AGENCIA_SIN_AUTORIZACION', 'Registre la resolución del Consejo y el permiso de funcionamiento.')
+                }
                 agencia.estado = 'A'
                 return responder(200, { idAgencia: id, estado: agencia.estado })
+              }
+              if (body.estado === 'I' && !body.cierreDispuestoPorControl && !body.fechaAvisoCierre) {
+                return problema(422, 'AVISO_SUSPENSION_REQUERIDO', 'El aviso exige 5 días de anticipación.')
               }
               if (agencia.tipoAgencia === 'Matriz') return problema(409, 'MATRIZ_NO_DESACTIVABLE', 'La Matriz no se puede desactivar.')
               if (id === '002') return problema(409, 'AGENCIA_CON_OPERACION', 'La agencia tiene operaciones activas.', {
@@ -220,7 +275,9 @@ export function agenciasSimuladas(): Plugin {
               if (s.estado !== 'Pendiente') return problema(409, 'SOLICITUD_NO_PENDIENTE', 'La solicitud ya fue resuelta.')
               const agencia = agencias.find((item) => item.idAgencia === s.idObjetivo)
               const destino = s.despues?.estado
-              if (accion === 'aprobar' && agencia && (destino === 'I' || destino === 'E')) {
+              const aplicar = alAprobar.get(s.idSolicitud)
+              if (accion === 'aprobar' && aplicar) aplicar()
+              if (accion === 'aprobar' && !aplicar && agencia && (destino === 'I' || destino === 'E')) {
                 if (agencia.estado !== s.antes?.estado) return problema(409, 'SOLICITUD_DESACTUALIZADA', 'La agencia cambió de estado.')
                 agencia.estado = destino
               }

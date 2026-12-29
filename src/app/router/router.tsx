@@ -220,7 +220,10 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.agencias} sinAcceso={<SinPermisoAgencias />} />,
-            children: [{ path: '/organizacion/agencias', ...pagina(organizacion, (m) => <m.AgenciasPage />) }],
+            children: [
+              { path: '/organizacion/agencias', ...pagina(organizacion, (m) => <m.AgenciasPage />) },
+              { path: '/organizacion/agencias/actividades', ...pagina(organizacion, (m) => <m.ActividadesOficinaPage />) },
+            ],
           },
           {
             element: <RequireRoles allowed={ORGANIZACION_ROLES.organigrama} />,
