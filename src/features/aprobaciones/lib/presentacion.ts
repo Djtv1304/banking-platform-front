@@ -12,6 +12,7 @@ const tiposObjetivo = {
   Parametro: 'Parámetro',
   Tarjeta: 'Tarjeta',
   Usuario: 'Usuario',
+  Encargo: 'Encargo temporal',
 } as const satisfies Record<string, Message>
 
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {

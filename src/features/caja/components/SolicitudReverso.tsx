@@ -3,14 +3,15 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation } from '@tanstack/react-query'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 
 import { armarDesglose, claveDenominacion, totalDesglose } from '@/features/boveda'
 import { toApiError } from '@/shared/api'
 import { mensajeErrorReverso, solicitarReverso } from '@/features/caja/api/caja.api'
-import { MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso as Solicitud } from '@/features/caja/api/reverso.contract'
+import { useAuthStore } from '@/features/auth'
+import { consultarMotivosReverso, MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso as Solicitud } from '@/features/caja/api/reverso.contract'
 import { Campo, SeccionDesglose } from '@/features/caja/components/OperacionVentanilla'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
@@ -45,6 +46,7 @@ export interface SolicitudReversoProps {
 export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, compacto = false }: SolicitudReversoProps) {
   const language = useLanguage()
   const t = useTranslate()
+  const ambito = useAuthStore(s => s.user ? `${s.user.idOrganizacion}:${s.user.idUsuario}` : '')
   const [abierto, setAbierto] = useState(false)
   const idSolicitud = useSolicitudReverso(idTransaccion)
   const [reversada, setReversada] = useState<number>()
@@ -82,6 +84,7 @@ export function SolicitudReverso({ idTransaccion, operacion, monto, efectivo, co
           </DialogHeader>
           {abierto && (
             <FormularioReverso
+              key={ambito}
               idTransaccion={idTransaccion}
               monto={monto}
               efectivo={efectivo}
@@ -107,7 +110,16 @@ function FormularioReverso({
   const language = useLanguage()
   const t = useTranslate()
   const { catalogo, valores } = useValoresDenominaciones()
-  const { register, control, handleSubmit, formState: { errors } } = useForm({
+  const usuario = useAuthStore(s => s.user)
+  const [codigoMotivo, seleccionarMotivo] = useState('')
+  const motivos = useQuery({
+    queryKey: ['transacciones', 'motivos-reverso', usuario?.idOrganizacion, usuario?.idUsuario],
+    queryFn: ({ signal }) => consultarMotivosReverso(signal),
+    enabled: Boolean(usuario?.idOrganizacion),
+    gcTime: 0,
+    retry: false,
+  })
+  const { register, control, handleSubmit, setValue, formState: { errors } } = useForm({
     defaultValues: REVERSO_VACIO,
     resolver: zodResolver(formularioReversoSchema(monto, efectivo, valores)),
   })
@@ -142,7 +154,9 @@ function FormularioReverso({
   }
 
   const enviar = handleSubmit((solicitud) => {
-    if (!solicitar.isPending) solicitar.mutate(solicitud)
+    if (!solicitar.isPending) solicitar.mutate(
+      codigoMotivo ? { ...solicitud, codigoMotivo } : solicitud,
+    )
   })
   const idMotivo = `reverso-motivo-${idTransaccion}`
   return (
@@ -152,11 +166,29 @@ function FormularioReverso({
           <dt className="text-sm text-muted-foreground">{t("Monto que se reversa")}</dt>
           <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(monto, language)}</dd>
         </dl>
+        {!!motivos.data?.length && (
+          <label className="grid gap-1 text-sm">
+            {t('Motivo configurado')}
+            <select
+              className="rounded-lg border bg-field px-3 py-2"
+              value={codigoMotivo}
+              onChange={evento => {
+                const codigo = evento.currentTarget.value
+                seleccionarMotivo(codigo)
+                setValue('motivo', motivos.data.find(motivo => motivo.codigo === codigo)?.nombre ?? '', { shouldValidate: true })
+              }}
+            >
+              <option value="">{t('Escribir otro motivo')}</option>
+              {motivos.data.map(motivo => <option key={motivo.codigo} value={motivo.codigo}>{motivo.nombre}</option>)}
+            </select>
+          </label>
+        )}
         <Campo id={idMotivo} etiqueta={t("Motivo del reverso")} error={localizarValidacionCaja(errors.motivo?.message, language)}>
           <Textarea
             id={idMotivo}
             rows={3}
             maxLength={MOTIVO_REVERSO_MAX}
+            readOnly={Boolean(codigoMotivo)}
             aria-invalid={!!errors.motivo}
             aria-describedby={errors.motivo ? `${idMotivo}-error` : undefined}
             {...register('motivo')}

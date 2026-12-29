@@ -52,18 +52,25 @@ function PanelHomologaciones({ actividad, puedeCrear, clave }: {
   const cliente = useQueryClient()
   const envioPendiente = useRef(false)
   const [entradaInvalida, setEntradaInvalida] = useState(false)
+  const [anio, consultarAnio] = useState<number>()
   const idActividad = actividad.idActividadEconomica
   const consulta = useQuery({
-    queryKey: clave,
-    queryFn: ({ signal }) => consultarHomologacionesCiiu(idActividad, signal),
+    queryKey: anio === undefined ? clave : [...clave, anio],
+    queryFn: ({ signal }) => consultarHomologacionesCiiu(idActividad, signal, anio),
     gcTime: 0,
     retry: false,
   })
   const alta = useMutation({
     mutationFn: registrarHomologacionCiiu.bind(null, idActividad),
     retry: false,
-    onSuccess: () => cliente.invalidateQueries({ queryKey: clave, exact: true }),
+    onSuccess: () => cliente.invalidateQueries({ queryKey: clave }),
   })
+
+  function mostrarAnio(evento: SubmitEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const valor = Number(new FormData(evento.currentTarget).get('anio'))
+    if (Number.isInteger(valor) && valor >= 1900 && valor <= 9998) consultarAnio(valor)
+  }
 
   async function enviar(evento: SubmitEvent<HTMLFormElement>) {
     evento.preventDefault()
@@ -95,6 +102,15 @@ function PanelHomologaciones({ actividad, puedeCrear, clave }: {
     <section aria-labelledby={idTitulo} className="space-y-4 rounded-xl border border-border p-4">
       <h3 id={idTitulo} className="font-semibold">{t('Equivalencias CIIU')}</h3>
       <p className="text-sm text-muted-foreground">{[actividad.codigoCiiu, actividad.descripcion].filter(Boolean).join(' · ')}</p>
+      <form onSubmit={mostrarAnio} className="flex flex-wrap items-end gap-2">
+        <label className="grid gap-1 text-sm">
+          <span>{t('Año del historial de equivalencias')}</span>
+          <Input type="number" name="anio" required min={1900} max={9998} defaultValue={new Date().getFullYear()} />
+        </label>
+        <Button type="submit" variant="secondary">{t('Consultar año')}</Button>
+        {anio !== undefined && <Button type="button" variant="ghost" onClick={() => consultarAnio(undefined)}>{t('Consultar equivalencias vigentes')}</Button>}
+      </form>
+      {anio !== undefined && <p className="text-sm" role="status">{t('Equivalencias del año {anio}', { anio })}</p>}
       {consulta.isPending && <Cargando texto={t('Consultando equivalencias…')} />}
       {consulta.isError && (
         <Aviso tono="error">
@@ -104,7 +120,7 @@ function PanelHomologaciones({ actividad, puedeCrear, clave }: {
       )}
       {consulta.isSuccess && (
         consulta.data.length === 0
-          ? <Aviso>{t('No hay equivalencias vigentes.')}</Aviso>
+          ? <Aviso>{t(anio === undefined ? 'No hay equivalencias vigentes.' : 'No hay equivalencias para ese año.')}</Aviso>
           : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm" aria-labelledby={idTitulo}>
@@ -130,9 +146,9 @@ function PanelHomologaciones({ actividad, puedeCrear, clave }: {
             </div>
           )
       )}
-      {puedeCrear && alta.isSuccess && <Aviso>{t('Equivalencia registrada. La lista muestra las vigentes a la fecha.')}</Aviso>}
-      {puedeCrear && alta.isError && <Aviso tono="error">{t(mensajeError(alta.error, true))}</Aviso>}
-      {puedeCrear && consulta.isSuccess && (
+      {puedeCrear && anio === undefined && alta.isSuccess && <Aviso>{t('Equivalencia registrada. La lista muestra las vigentes a la fecha.')}</Aviso>}
+      {puedeCrear && anio === undefined && alta.isError && <Aviso tono="error">{t(mensajeError(alta.error, true))}</Aviso>}
+      {puedeCrear && anio === undefined && consulta.isSuccess && (
         <form onSubmit={enviar} className="space-y-3 border-t border-border pt-4">
           {entradaInvalida && <Aviso tono="error">{t('Revisa el código y las fechas de vigencia.')}</Aviso>}
           <fieldset disabled={alta.isPending} className="grid gap-3 sm:grid-cols-2">

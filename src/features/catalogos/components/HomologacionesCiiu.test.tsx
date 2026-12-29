@@ -44,13 +44,14 @@ describe('panel de homologaciones CIIU', () => {
   it('muestra las equivalencias al lector sin controles de registro', () => {
     const html = renderizar(true, false)
     expect(html).toContain('SINTETICO-42')
-    expect(html).not.toContain('<form')
+    expect(html).toContain('name="anio"')
+    expect(html).not.toContain('name="codigoExterno"')
   })
 
   it('habilita el registro al usuario con permiso de escritura', () => {
     const html = renderizar(true, true)
     expect(html).toContain('SINTETICO-42')
-    expect(html).toContain('<form')
+    expect(html).toContain('name="codigoExterno"')
     expect(html).toContain('ASEGURADORA')
   })
 

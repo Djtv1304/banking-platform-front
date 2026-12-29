@@ -29,6 +29,8 @@ export const ROUTE_ACCESS = {
   cuentasContables: ['staff'],
   // ORG-01/02: consulta ADMIN, SUPERVISOR y AUDITOR (el rol exacto se comprueba en el menú y el router)
   agencias: ['admin', 'staff'],
+  // PAR-I06: consulta ADMIN, SUPERVISOR y AUDITOR
+  organigrama: ['admin', 'staff'],
   // CTA-01: ASESOR y ADMIN
   abrirCuenta: ['staff'],
 } as const satisfies Record<string, readonly AccessProfile[]>

@@ -34,17 +34,18 @@ const VACIO: CrearUsuarioInput = { username: '', nombres: '', apellidos: '', ema
 const CAMPOS = new Set<string>(Object.keys(VACIO))
 
 interface CrearUsuarioDialogProps {
+  directorio?: boolean
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirmado: (resultado: ResultadoAltaUsuario) => void
 }
 
 /** AUT-06 · El usuario recibe una invitación por correo y define su contraseña al aceptarla */
-export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
+export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
   const t = useTranslate()
   const validarTexto = useMensajeValidacion()
   const localize = useTranslateKnown()
-  const creacion = useCrearUsuario()
+  const creacion = useCrearUsuario(directorio)
   const agencias = useAgencias()
   const agenciasActivas = agencias.data.filter((agencia) => agencia.estado === 'A')
   const {
@@ -96,6 +97,10 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
 
   const errorCreacion = () => {
     const e = toApiError(creacion.error)
+    if (directorio && e.status === 409) return t('Conflicto. Revisa los datos actualizados antes de reintentar.')
+    if (directorio && e.status === 403) return t('No tienes autorización para esta operación.')
+    if (directorio && e.status === 404) return t('El usuario no está disponible.')
+    if (directorio && e.fields.length) return e.fields.map(f => f.message).join(' ')
     const propio = e.status === 403 || e.status === 429 || e.status === 503 || e.status === null || (e.status !== null && e.status >= 500) || (e.status === 422 && e.fields.length > 0)
     return propio ? localize(mensajeErrorCreacion(e)) : e.message
   }
@@ -117,7 +122,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
         <DialogHeader className="gap-2">
           <DialogTitle className="text-2xl font-bold tracking-tight text-heading">{t("Nuevo usuario")}</DialogTitle>
           <DialogDescription className="text-base">
-            {localize('Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.')}
+            {directorio ? t('La invitación requiere aprobación independiente y sincronización.') : localize('Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -263,7 +268,7 @@ export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUs
             </Button>
             <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
               {pendiente ? <LoaderCircle className="animate-spin" /> : <MailPlus />}
-              {pendiente ? localize('Enviando…') : localize('Registrar usuario')}
+              {pendiente ? localize('Enviando…') : directorio ? t('Solicitar alta') : localize('Registrar usuario')}
             </Button>
           </DialogFooter>
         </form>

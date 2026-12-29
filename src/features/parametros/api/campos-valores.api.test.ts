@@ -1,21 +1,25 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { consultarCamposProducto, guardarCamposProducto, valoresEditables, type CampoProducto } from '@/features/organizacion/api/campos-producto.api'
+import { consultarCampos, guardarCampos, valoresEditables, type CampoAdicional } from '@/features/parametros/api/campos-valores.api'
 import { apiClient } from '@/shared/api'
 
 const campo = {
   clave: 'referencia', etiqueta: 'Referencia', tipo: 'TEXTO', editable: true, obligatorio: true, valor: null,
-} satisfies CampoProducto
-const ruta = '/api/v1/productos/15/campos-adicionales'
+} satisfies CampoAdicional
 
 afterEach(() => vi.restoreAllMocks())
 
-describe('campos adicionales de producto', () => {
-  it('conserva el identificador y usa la operación de campos del backend', async () => {
+describe('valores de campos adicionales', () => {
+  it.each([
+    ['productos', 15, '/api/v1/productos/15/campos-adicionales'],
+    ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales'],
+    ['oficinas', '001', '/api/v1/organizacion/agencias/001/campos-adicionales'],
+    ['clientes', 15, '/api/v1/clientes/15/campos-adicionales'],
+  ] as const)('usa la operación de %s con el identificador solicitado', async (recurso, id, ruta) => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [campo], status: 200 })
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ status: 204 })
-    await expect(consultarCamposProducto(15)).resolves.toEqual([campo])
-    await guardarCamposProducto(15, { referencia: 'A-062' })
+    await expect(consultarCampos(recurso, id)).resolves.toEqual([campo])
+    await guardarCampos(recurso, id, { referencia: 'A-062' })
     expect(get).toHaveBeenCalledWith(ruta, { signal: undefined })
     expect(put).toHaveBeenCalledWith(ruta, { valores: { referencia: 'A-062' } })
   })
@@ -37,6 +41,6 @@ describe('campos adicionales de producto', () => {
 
   it('rechaza respuestas sin esquema de campos', async () => {
     vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [{ ...campo, clave: 'otro campo' }], status: 200 })
-    await expect(consultarCamposProducto(15)).rejects.toMatchObject({ code: 'respuesta_invalida' })
+    await expect(consultarCampos('productos', 15)).rejects.toMatchObject({ code: 'respuesta_invalida' })
   })
 })
