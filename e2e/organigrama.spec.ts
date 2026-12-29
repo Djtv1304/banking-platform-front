@@ -255,7 +255,8 @@ test('PAR-I06: en créditos el reemplazo distingue lo propio y se retira el form
   const fila = (idSolicitud: number, estado: string) => ({ idSolicitud, numeroSolicitud: `SOL-${idSolicitud}`, monto: '1000.00', plazoMeses: 12, estado })
   const expediente = { monto: '1000.00', plazoMeses: 12, cuotaReferencial: '90.00', capacidadEvaluada: null, nivelRequerido: 1, ingresoMensual: null, gastoMensual: null, cuotaDeudaExterna: null, fechaDeclaracion: null, score: null, diasMora: null, deudaSistema: null, fechaReporte: null, garantes: [], historial: [] }
   const { rechazadas, escrituras, consultas } = await reemplazo(page, 'creditos.solicitud.resolver', {
-    '/creditos/solicitudes': [fila(11, 'REVISION_MANUAL'), fila(12, 'REVISION_MANUAL'), fila(13, 'APROBADA')],
+    '/creditos/solicitudes': [fila(11, 'REVISION_MANUAL'), fila(12, 'REVISION_MANUAL'), fila(13, 'APROBADA'), fila(14, 'REVISION_MANUAL')],
+    '/creditos/solicitudes/14/expediente-aprobacion': { ...expediente, puedeDecidir: false },
     '/creditos/solicitudes/11/expediente-aprobacion': expediente,
     '/creditos/solicitudes/12/expediente-aprobacion': expediente,
   }, (ruta) => ruta.includes('/12/')
@@ -269,6 +270,9 @@ test('PAR-I06: en créditos el reemplazo distingue lo propio y se retira el form
     await page.getByLabel('Observación').fill('Cumple')
     await page.getByRole('button', { name: 'Registrar decisión' }).click()
   }
+  await page.getByRole('button', { name: /SOL-14/ }).click()
+  await expect(page.getByText(/No puedes decidir esto/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Registrar decisión' })).toHaveCount(0)
   await decidir('SOL-12')
   await expect(page.getByRole('alert')).toContainText('No puede decidir por encargo')
   await expect(page.getByRole('button', { name: 'Registrar decisión' })).toHaveCount(0)
@@ -279,4 +283,17 @@ test('PAR-I06: en créditos el reemplazo distingue lo propio y se retira el form
   await expect(page.getByRole('status').filter({ hasText: 'Votos' })).toBeVisible()
   expect(escrituras).toEqual(['/creditos/solicitudes/12/resolucion', '/creditos/solicitudes/11/resolucion'])
   expect(rechazadas).toEqual([])
+})
+
+test('PAR-I06: la refinanciación que no puede decidirse no ofrece decisión, y aplicar no depende de ese indicador', async ({ page }) => {
+  await simular(page, ['APROBADOR_CREDITO'])
+  await page.route('**/api/v1/auth/me', (route) => route.fulfill({ json: { idUsuario: 'user_qa', nombre: 'Persona QA', email: 'qa@qa.invalid', idOrganizacion: null, idAgencia: '001', roles: ['APROBADOR_CREDITO'], permisos: ['cre-solicitar:aprobar'] } }))
+  const revision = (idRevision: number, estado: string) => ({ idCredito: 1, idRevision, numeroCredito: `CRE-${idRevision}`, tipo: 'Refinanciacion', estado, capital: '900.00', plazoMeses: 6, cuotaPropuesta: '160.00', interesCapitalizado: '0.00', motivo: 'Flujo', puedeDecidir: false })
+  await page.route('**/api/v1/creditos/**', (route) => route.fulfill({ json: new URL(route.request().url()).pathname.endsWith('/pendientes') ? [revision(21, 'PENDIENTE'), revision(22, 'PENDIENTE_APLICACION')] : [] }))
+  await page.goto('/creditos/aprobaciones')
+  await page.getByRole('button', { name: /CRE-21/ }).click()
+  await expect(page.getByRole('note')).toContainText('No puedes decidir esto')
+  await expect(page.getByRole('button', { name: /(Aprobar|Rechazar) revisión/ })).toHaveCount(0)
+  await page.getByRole('button', { name: /CRE-22/ }).click()
+  await expect(page.getByRole('button', { name: 'Aplicar plan' })).toBeVisible()
 })

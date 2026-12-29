@@ -19,6 +19,8 @@ type Revision = {
   cuotaPropuesta: string
   interesCapitalizado: string
   motivo: string
+  /** PAR-I06 · Solo cubre la decisión, no la aplicación; ausente en un backend anterior */
+  puedeDecidir?: boolean
 }
 type Decision = {
   estado: Revision['estado'] | 'RECHAZADA'
@@ -68,6 +70,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
     onSettled: () => { enCurso.current = false },
   })
   const revision = bandeja.data?.find(fila => fila.idRevision === seleccion)
+  const sinDecision = revision?.estado === 'PENDIENTE' && revision.puedeDecidir === false
   const errorAccion = accion.isError ? toApiError(accion.error) : null
   return <section className="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby="revision-condiciones">
     <h2 className="text-xl font-semibold" id="revision-condiciones">{t("Refinanciamientos y reestructuraciones")}</h2>
@@ -106,7 +109,8 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
         {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
         <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
       </dl>
-      {!RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid gap-3" disabled={accion.isPending}>
+      {sinDecision && <p role="note">{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</p>}
+      {!sinDecision && !RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid gap-3" disabled={accion.isPending}>
         {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
         {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
           <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>

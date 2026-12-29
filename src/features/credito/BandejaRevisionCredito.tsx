@@ -25,6 +25,8 @@ type Expediente = {
   cuotaReferencial: Importe
   capacidadEvaluada: Importe | null
   nivelRequerido: number
+  /** PAR-I06 · Falso si el servidor rechazaría la decisión; ausente en un backend anterior */
+  puedeDecidir?: boolean
   ingresoMensual: Importe | null
   gastoMensual: Importe | null
   cuotaDeudaExterna: Importe | null
@@ -99,7 +101,7 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
             : t("El expediente no está disponible.")}</p>}
           {expediente.data && <>
             <DatosExpediente datos={expediente.data} />
-            {autorizado && <DecisionCredito key={seleccion} id={seleccion} />}
+            {autorizado && <DecisionCredito key={seleccion} id={seleccion} puedeDecidir={expediente.data.puedeDecidir} />}
           </>}
         </div>
       )}

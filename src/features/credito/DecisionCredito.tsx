@@ -24,7 +24,7 @@ type VersionPlan = {
   modoDescarga?: 'ARCHIVADO' | 'GENERADO' | 'NO_DISPONIBLE'
 }
 
-export function DecisionCredito({ id }: { id: number }) {
+export function DecisionCredito({ id, puedeDecidir }: { id: number; puedeDecidir?: boolean }) {
   const t = useTranslate()
   const cache = useQueryClient()
   const [decision, elegir] = useState<'APROBAR' | 'RECHAZAR'>('APROBAR')
@@ -50,7 +50,8 @@ export function DecisionCredito({ id }: { id: number }) {
   return (
     <section className="grid gap-3">
       <h3 className="font-semibold">{t("Decisión de crédito")}</h3>
-      {!resolver.data && !vetada && <form className="grid gap-3" onSubmit={enviar}>
+      {!resolver.data && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</Aviso>}
+      {!resolver.data && puedeDecidir !== false && !vetada && <form className="grid gap-3" onSubmit={enviar}>
         <label>{t("Decisión")}
           <select className="block rounded border p-2" value={decision}
             onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>
