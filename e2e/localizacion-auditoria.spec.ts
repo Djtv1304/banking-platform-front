@@ -150,42 +150,46 @@ test('Auditoría alertas · nota, regla y filtro conservados con diálogos abier
 })
 
 for (const conflicto of [false, true]) {
-  test('SEG-I07 · recupera bitácora por ID y ' + (conflicto ? 'revalida el conflicto' : 'guarda el corte una sola vez'), async ({ page, baseURL }) => {
+  test('SEG-I07 · recupera bitácora por ID y ' + (conflicto ? 'revalida el conflicto' : 'guarda el corte una sola vez'), async ({ page, browser, baseURL }) => {
     test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
-    const api = await instalar(page, baseURL, true)
     let solicitudes = 0
-    await page.route('**/api/v1/auditoria/eventos/exportacion', route => {
-      solicitudes++
-      return route.fulfill({ status: 202, json: { idSolicitud: 145, estado: 'Pendiente', requiereAprobacion: true } })
-    })
-    const solicitud = {
-      idSolicitud: 145, estado: 'Ejecutada', codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Exportacion',
-      idObjetivo: 'qa', idAgencia: '001', fechaSolicitud: new Date().toISOString(), fechaResolucion: new Date().toISOString(),
-      solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: null, comentario: null,
-      codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
-    }
-    await page.route('**/api/v1/aprobaciones?**', route => route.fulfill({ json: {
-      items: conflicto ? [solicitud] : [], total: Number(conflicto), page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12,
-    } }))
-    await page.route('**/api/v1/aprobaciones/145', route => route.fulfill({ json: {
-      ...solicitud, antes: {}, despues: { recurso: 'bitacora-auditoria', formato: 'CSV', filas: 1250 }, eventos: [],
-    } }))
     let estado = 'disponible'
     let descargas = 0
-    const ruta = '**/api/v1/auditoria/eventos/exportacion/145'
-    await page.route(ruta, route => route.fulfill({ json: {
-      idSolicitud: 145, estado, venceEn: new Date(Date.now() + 60000).toISOString(),
-    } }))
     const csv = 'evento,fecha\r\nSEG-QA-145'
-    await page.route(ruta + '/descarga', route => {
-      expect(route.request().method()).toBe('POST')
-      expect(route.request().postData()).toBeNull()
-      descargas++
-      estado = 'consumida'
-      if (conflicto) return route.fulfill({ status: 409, contentType: 'application/problem+json',
-        json: { code: 'EXPORTACION_CONSUMIDA', traceId: 'qa-conflicto-1085' } })
-      return route.fulfill({ body: csv, contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="corte.csv"' } })
-    })
+    async function sesion(p: Page) {
+      const api = await instalar(p, baseURL, true)
+      await p.route('**/api/v1/auditoria/eventos/exportacion', route => {
+        solicitudes++
+        return route.fulfill({ status: 202, json: { idSolicitud: 145, estado: 'Pendiente', requiereAprobacion: true } })
+      })
+      const solicitud = {
+        idSolicitud: 145, estado: 'Ejecutada', codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Exportacion',
+        idObjetivo: 'qa', idAgencia: '001', fechaSolicitud: new Date().toISOString(), fechaResolucion: new Date().toISOString(),
+        solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: null, comentario: null,
+        codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+      }
+      await p.route('**/api/v1/aprobaciones?**', route => route.fulfill({ json: {
+        items: conflicto || solicitudes ? [solicitud] : [], total: Number(conflicto || solicitudes > 0), page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12,
+      } }))
+      await p.route('**/api/v1/aprobaciones/145', route => route.fulfill({ json: {
+        ...solicitud, antes: {}, despues: { recurso: 'bitacora-auditoria', formato: 'CSV', filas: 1250 }, eventos: [],
+      } }))
+      const ruta = '**/api/v1/auditoria/eventos/exportacion/145'
+      await p.route(ruta, route => route.fulfill({ json: {
+        idSolicitud: 145, estado, venceEn: new Date(Date.now() + 60000).toISOString(),
+      } }))
+      await p.route(ruta + '/descarga', route => {
+        expect(route.request().method()).toBe('POST')
+        expect(route.request().postData()).toBeNull()
+        descargas++
+        estado = 'consumida'
+        if (conflicto) return route.fulfill({ status: 409, contentType: 'application/problem+json',
+          json: { code: 'EXPORTACION_CONSUMIDA', traceId: 'qa-conflicto-1085' } })
+        return route.fulfill({ body: csv, contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="corte.csv"' } })
+      })
+      return api
+    }
+    const api = await sesion(page)
     await page.goto('/auditoria')
     const boton = page.getByRole('button', { name: 'Descargar archivo autorizado' })
     if (conflicto) {
@@ -201,6 +205,10 @@ for (const conflicto of [false, true]) {
       await page.getByRole('button', { name: 'Actualizar estado' }).click()
     }
     await expect(page.getByText('1250 filas')).toBeVisible()
+    await page.getByRole('button', { name: 'Cerrar seguimiento' }).click()
+    await expect(boton).toBeHidden()
+    await page.getByRole('button', { name: 'Reabrir seguimiento' }).click()
+    await expect(boton).toBeVisible()
     for (const [codigo, texto] of [['vencida', 'Vencida'], ['incompatible', 'Incompatible'], ['contenido_no_reproducible', 'Contenido no reproducible']]) {
       estado = codigo
       await page.getByRole('button', { name: 'Actualizar archivo' }).click()
@@ -213,9 +221,16 @@ for (const conflicto of [false, true]) {
       await boton.click()
       await expect(page.getByText('qa-conflicto-1085')).toBeVisible()
     } else {
-      const [archivo] = await Promise.all([page.waitForEvent('download'), boton.click()])
+      const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize() })
+      const segunda = await sesion(nueva)
+      await nueva.goto('/auditoria')
+      const [archivo] = await Promise.all([nueva.waitForEvent('download'), nueva.getByRole('button', { name: 'Descargar archivo autorizado' }).click()])
       expect(archivo.suggestedFilename()).toBe('corte.csv')
       expect(await readFile((await archivo.path())!, 'utf8')).toBe(csv)
+      expect(segunda.escrituras).toEqual([])
+      expect(segunda.busquedas).toEqual([])
+      await nueva.close()
+      await page.reload()
     }
     await expect(page.getByText('Consumida', { exact: true })).toBeVisible()
     await expect(boton).toHaveCount(0)

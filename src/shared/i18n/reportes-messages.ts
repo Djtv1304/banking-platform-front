@@ -16,6 +16,8 @@ export const reportesMessages = {
   "Consultar Aprobaciones": "View approvals",
   "Se abre en otra pestaña": "Opens in another tab",
   "No se pudo verificar la integridad. Contacta con soporte.": "Integrity could not be verified. Contact support.",
+  "Cerrar seguimiento": "Close tracking",
+  "Reabrir seguimiento": "Reopen tracking",
   "Consumida": "Used",
   "Incompatible": "Incompatible",
   "Contenido no reproducible": "Content cannot be reproduced",
