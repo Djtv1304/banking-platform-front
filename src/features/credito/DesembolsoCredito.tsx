@@ -1,4 +1,4 @@
-import { estadoCredito } from '@/features/credito/presentacion'
+import { errorCredito, estadoCredito } from '@/features/credito/presentacion'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -179,7 +179,7 @@ export function DesembolsoCredito({ agencia }: { agencia: string }) {
       </div>
       {seleccion && <div className="grid gap-4 rounded-md border border-border p-4">
         {vista.isPending && <p role="status">{t("Consultando requisitos del desembolso…")}</p>}
-        {vista.isError && <p role="alert">{toApiError(vista.error).message}</p>}
+        {vista.isError && <p role="alert">{errorCredito(t, vista.error)}</p>}
         {vista.data && <DatosDesembolso datos={vista.data} />}
         {vista.data?.puedeDesembolsar && !recibo && <form key={condiciones} className="grid gap-2" onSubmit={evento => {
           evento.preventDefault()
@@ -190,7 +190,7 @@ export function DesembolsoCredito({ agencia }: { agencia: string }) {
             {desembolso.isPending ? t("Procesando…") : t("Desembolsar")}
           </Button>
         </form>}
-        {desembolso.isError && <p role="alert">{toApiError(desembolso.error).message}</p>}
+        {desembolso.isError && <p role="alert">{errorCredito(t, desembolso.error)}</p>}
         {recibo && <>
           <div role="status" className="grid gap-2">
             <h4 className="font-semibold">{t("Desembolso confirmado")}</h4>

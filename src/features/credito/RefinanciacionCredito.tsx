@@ -2,6 +2,7 @@ import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
+import { errorCredito } from '@/features/credito/presentacion'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
@@ -173,7 +174,7 @@ export function RefinanciacionCredito() {
         <Button className="w-fit" type="submit">{cotizar.isPending ? t("Calculando…") : t("Calcular propuesta")}</Button>
       </fieldset>
     </form>
-    {cotizar.isError && <p role="alert">{toApiError(cotizar.error).message}</p>}
+    {cotizar.isError && <p role="alert">{errorCredito(t, cotizar.error)}</p>}
     {cotizacion && <div className="grid gap-4">
       <Comparacion cotizacion={cotizacion.datos} />
       {respuesta ? <div className="grid gap-3">
@@ -191,7 +192,7 @@ export function RefinanciacionCredito() {
             disabled={solicitar.isPending || solicitar.isError} onChange={evento => setMotivo(evento.target.value)} /></label>
           <label className="flex items-center gap-2"><input type="checkbox" required checked={confirma}
             disabled={solicitar.isPending || solicitar.isError} onChange={evento => confirmar(evento.target.checked)} /> {t("Confirmo que revisé el plan propuesto.")}</label>
-          {errorSolicitud && <p role="alert">{errorSolicitud.message}{!rechazoConfirmado &&
+          {errorSolicitud && <p role="alert">{errorCredito(t, errorSolicitud)}{!rechazoConfirmado &&
             " " + t("Vuelve a enviar con la misma referencia para recuperar el resultado sin duplicar la solicitud.")}</p>}
           {rechazoConfirmado ? <Button className="w-fit" variant="outline" type="button" onClick={limpiarRevision}>
             {t("Volver a calcular")}

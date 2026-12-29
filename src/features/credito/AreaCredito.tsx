@@ -1,6 +1,6 @@
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { hasAnyRole, hasPermission, useAuthStore, usePermisos } from '@/features/auth'
+import { CREDITOS_ROLES, AvisoReemplazo, hasAnyRole, hasPermission, rutaDelegada, useAuthStore, useEncargosVigentes, usePermisos } from '@/features/auth'
 import { DecisionesRefinanciacion } from '@/features/credito/DecisionesRefinanciacion'
 import { BandejaRevisionCredito } from '@/features/credito/BandejaRevisionCredito'
 import { DesembolsoCredito } from '@/features/credito/DesembolsoCredito'
@@ -27,14 +27,16 @@ export function InicioCredito() {
   const usuario = useAuthStore(estado => estado.user)
   const permisos = usePermisos()
   const roles = usuario?.roles ?? []
+  const { acciones: delegadas, cargando } = useEncargosVigentes()
   const autorizadas = CREDITOS_NAVEGACION.filter(accion =>
-    hasAnyRole(roles, accion.roles) && (!accion.permiso || hasPermission(permisos, accion.permiso)),
+    rutaDelegada(accion.to, delegadas) || (hasAnyRole(roles, accion.roles) && (!accion.permiso || hasPermission(permisos, accion.permiso))),
   )
   const prioritaria = accesosPrioritarios
     .filter(grupo => hasAnyRole(roles, grupo.roles))
     .flatMap(grupo => grupo.rutas)
     .find(ruta => autorizadas.some(accion => accion.to === ruta))
   const destino = prioritaria ?? autorizadas[0]?.to
+  if (!destino && cargando) return null
   return destino ? <Navigate replace to={destino} /> : <p>{t("No hay operaciones de crédito autorizadas para tu perfil.")}</p>
 }
 
@@ -42,7 +44,16 @@ export function AprobacionesCredito() {
   const localize = useTranslateKnown()
   const t = useTranslate()
   const agencia = useAuthStore(estado => estado.user?.idAgencia)
-  const puedeDecidir = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
+  const propio = useAuthStore(estado => Boolean(estado.user?.permisos.includes('cre-solicitar:aprobar')))
+  const { acciones: delegadas } = useEncargosVigentes()
+  const resuelve = propio || delegadas.has('creditos.solicitud.resolver')
+  const condiciones = propio || delegadas.has('creditos.refinanciacion.decidir')
+  // Las dos pestañas solo tienen sentido si hay algo que ver en ambas
+  const puedeDecidir = resuelve && condiciones
+  // Con rol de aprobación la bandeja se ofrece aunque falte el permiso: ahí solo se consulta
+  const aprobador = useAuthStore(estado => hasAnyRole(estado.user?.roles ?? [], CREDITOS_ROLES.revision))
+  // Solo se oculta a quien entra únicamente para decidir refinanciaciones por encargo
+  const verSolicitudes = resuelve || aprobador || !delegadas.has('creditos.refinanciacion.decidir')
   const [params] = useSearchParams()
   const solicitada = params.get('vista')
   const vista = puedeDecidir && (solicitada === 'solicitudes' || solicitada === 'condiciones') ? solicitada : 'todas'
@@ -60,8 +71,9 @@ export function AprobacionesCredito() {
           </Link>
         </li>)}
       </ul></nav>}
-      {vista !== 'condiciones' && <BandejaRevisionCredito agencia={agencia} />}
-      {puedeDecidir && vista !== 'solicitudes' && <DecisionesRefinanciacion agencia={agencia} />}
+      {!propio && <AvisoReemplazo acciones={['creditos.solicitud.resolver', 'creditos.refinanciacion.decidir']} />}
+      {verSolicitudes && vista !== 'condiciones' && <BandejaRevisionCredito agencia={agencia} />}
+      {condiciones && vista !== 'solicitudes' && <DecisionesRefinanciacion agencia={agencia} />}
     </div>
       : <p role="status">{t("Selecciona una agencia operativa para revisar solicitudes.")}</p>}
   </div>

@@ -124,3 +124,13 @@ describe('catalogo y personalizacion de atajos', () => {
     expect(html).not.toContain('href="/registrar-cliente"')
   })
 })
+
+describe('PAR-I06 · atajos de quien reemplaza', () => {
+  it('suma solo la bandeja delegada', () => {
+    const user = { idUsuario: 'u', nombre: 'Asesor', email: 'a@b.ec', roles: ['ASESOR'], permisos: [] } as unknown as Parameters<typeof filtrarAtajosDisponibles>[0]
+    const claves = (delegadas: string[]) => filtrarAtajosDisponibles(user, [], new Set(delegadas)).map((a) => a.clave)
+    expect(claves([])).not.toContain('caja-cierres')
+    expect(claves(['caja.cuadre.autorizar'])).toContain('caja-cierres')
+    expect(claves(['caja.cuadre.autorizar'])).not.toContain('caja-dotaciones')
+  })
+})

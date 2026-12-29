@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -22,11 +23,13 @@ import { ElegirEspacioPage } from '@/app/layouts/ElegirEspacioPage'
 import { RequireAuth } from '@/app/router/guards'
 
 const entrar = (ruta: string) => renderToStaticMarkup(
-  <MemoryRouter initialEntries={[ruta]}>
-    <Routes>
-      <Route element={<RequireAuth />}><Route path="*" element={<p>pantalla</p>} /></Route>
-    </Routes>
-  </MemoryRouter>,
+  <QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={[ruta]}>
+      <Routes>
+        <Route element={<RequireAuth />}><Route path="*" element={<p>pantalla</p>} /></Route>
+      </Routes>
+    </MemoryRouter>
+  </QueryClientProvider>,
 )
 const elegir = () => renderToStaticMarkup(<MemoryRouter><ElegirEspacioPage /></MemoryRouter>)
 

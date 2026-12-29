@@ -233,6 +233,7 @@ export const router = createBrowserRouter([
             children: [
               { path: '/organizacion/agencias', ...pagina(organizacion, (m) => <m.AgenciasPage />) },
               { path: '/organizacion/agencias/actividades', ...pagina(organizacion, (m) => <m.ActividadesOficinaPage />) },
+              { path: '/organizacion/agencias/autorizaciones', ...pagina(organizacion, (m) => <m.AutorizacionesOperacionPage />) },
             ],
           },
           {

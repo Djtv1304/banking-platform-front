@@ -13,10 +13,10 @@ export const claveFila = (f: Pick<Fila, 'codigoTransaccion' | 'idProducto'>) => 
  * La matriz completa del tipo, fila a fila: sin configurar, todo permitido (es lo que rige hoy);
  * configurada, lo que no figura está bloqueado. Las excepciones por producto se conservan.
  */
-export function filasDelTipo(actividades: readonly ActividadOficina[], tipo: TipoAgencia) {
+export function filasDelTipo(actividades: readonly ActividadOficina[], tipo: TipoAgencia, interbancarias: readonly string[] = []) {
   const delTipo = actividades.filter((a) => a.tipoAgencia === tipo)
   const configurado = delTipo.length > 0
-  const codigos = [...new Set<string>([...TRANSACCIONES_MATRIZ, ...delTipo.map((a) => a.codigoTransaccion)])]
+  const codigos = [...new Set<string>([...TRANSACCIONES_MATRIZ, ...interbancarias, ...delTipo.map((a) => a.codigoTransaccion)])]
   const generales: Fila[] = codigos.map((codigoTransaccion) => ({
     codigoTransaccion,
     idProducto: null,

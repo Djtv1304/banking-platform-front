@@ -1,4 +1,4 @@
-import { toApiError } from '@/shared/api'
+import { mensajePropio, toApiError } from '@/shared/api'
 import { PERMISO_PAGO_JUDICIAL, SIN_CONFIRMAR_PAGO_JUDICIAL } from '@/features/cuenta/api/retenciones.api'
 import { leerArchivo, type ArchivoCliente } from '@/features/clientes/api/archivos'
 
@@ -71,5 +71,5 @@ export function mensajeErrorPagoJudicial(error: unknown, localize: (source: stri
   if (e.status === 403) return localize('Tu rol no puede solicitar pagos por orden judicial.')
   if (e.status === null || e.status >= 500) return localize(MENSAJES[SIN_CONFIRMAR_PAGO_JUDICIAL])
   // El destino que no admite créditos u otro rechazo trae su detalle
-  return e.message
+  return mensajePropio(e) ? localize(e.message) : e.message
 }

@@ -28,6 +28,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/parametros/series-indices` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): ADMIN en la Matriz crea la serie en español; SUPERVISOR la consulta en inglés; nombre, código y fuente propios sin traducir |
 | `/parametros/series-indices/:codigo` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): carga, reemplazo confirmado e historial en español; consulta en inglés; fechas y valores con el formato del idioma |
 | `/contabilidad/plantillas` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
+| `/organizacion/agencias/autorizaciones` | Textos propios en catálogo ES/EN, 2026-12-29 | Escenario simulado de alta en `e2e/agencias.spec.ts`; sin recorrido ES→EN→ES en navegador |
 | `/aprobaciones` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/aprobaciones/:idSolicitud` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/auditoria` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Filtros y búsquedas. [Pruebas y límites](localizacion-auditoria.md) |

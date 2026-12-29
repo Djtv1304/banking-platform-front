@@ -4,6 +4,8 @@ import type { Language } from '@/shared/i18n/language-store'
 import { useState } from 'react'
 import { Check, X } from 'lucide-react'
 
+import { AvisoReemplazo, hasAnyRole, useAuthStore, useEncargosVigentes } from '@/features/auth'
+import { CAJA_ROLES } from '@/features/caja/lib/acceso'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCaja, mensajeErrorCierre, mensajeErrorDotacionSupervisor, solicitudDeOtroSupervisor } from '@/features/caja/api/caja.api'
@@ -41,10 +43,16 @@ export function DotacionesPorConfirmarPage() {
   const known = useTranslateKnown()
   const ventanillas = useVentanillasAbiertas()
   const { jornadas: listaJornadas, valores, nombreBoveda, ventanilla } = ventanillas
-  const solicitudes = useSolicitudesPorJornada(listaJornadas)
+  const roles = useAuthStore((s) => s.user?.roles)
+  const { acciones: delegadas } = useEncargosVigentes()
+  const propio = hasAnyRole(roles ?? [], CAJA_ROLES.confirmarDotacion)
+  const puedeConfirmar = propio || delegadas.has('caja.dotacion.confirmar')
+  const puedeRechazar = propio || delegadas.has('caja.dotacion.rechazar')
+  const puedeRecibir = propio || delegadas.has('caja.devolucion.confirmar')
+  const solicitudes = useSolicitudesPorJornada(puedeConfirmar || puedeRechazar ? listaJornadas : [])
   const confirmar = useConfirmarDotacion()
   const rechazar = useRechazarDotacion()
-  const devolucionesPorJornada = useDevolucionesPorJornada(listaJornadas)
+  const devolucionesPorJornada = useDevolucionesPorJornada(puedeRecibir ? listaJornadas : [])
   const recibir = useConfirmarDevolucion()
   const [accion, setAccion] = useState<Accion | null>(null)
   const [resultado, setResultado] = useState<ResultadoBandeja | null>(null)
@@ -155,14 +163,14 @@ export function DotacionesPorConfirmarPage() {
                     </div>
                   ) : (
                     <div className="flex flex-wrap gap-2">
-                      <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
+                      {puedeConfirmar && <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'confirmar', solicitud })}>
                         <Check />
                         {t("Confirmar entrega")}
-                      </Button>
-                      <Button variant="outline" size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'rechazar', solicitud })}>
+                      </Button>}
+                      {puedeRechazar && <Button variant="outline" size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'rechazar', solicitud })}>
                         <X />
                         {t("Rechazar")}
-                      </Button>
+                      </Button>}
                     </div>
                   )}
                 </li>
@@ -182,6 +190,7 @@ export function DotacionesPorConfirmarPage() {
         resultado={resultado}
         onActualizar={() => setResultado(null)}
       />
+      {!propio && <AvisoReemplazo acciones={['caja.dotacion.confirmar', 'caja.dotacion.rechazar', 'caja.devolucion.confirmar']} />}
       {contenido}
 
       <DialogoConfirmacion

@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, Ban, CircleCheck, FileClock, RefreshCw, ShieldCh
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando } from '@/shared/ui'
-import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
+import { AvisoReemplazo, useEncargosVigentes, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { useAgencias, useDenominaciones } from '@/features/catalogos'
 import { esBovedaInexistente, mensajeErrorBoveda } from '@/features/boveda/api/bovedas.api'
 import type { AccionSolicitud, SolicitudMovimiento } from '@/features/boveda/api/bovedas.contract'
@@ -53,7 +53,8 @@ export function DetalleSolicitudPage() {
   const { idSolicitud: param } = useParams()
   const idSolicitud = leerIdBoveda(param)
   const roles = useAuthStore((state) => state.user?.roles)
-  const acceso = accesoBoveda(roles ?? [])
+  const { acciones: delegadas } = useEncargosVigentes()
+  const acceso = accesoBoveda(roles ?? [], delegadas)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const solicitud = useSolicitudMovimiento(idSolicitud, acceso.solicitudes)
   const bovedas = useBovedas(SIN_FILTROS, acceso.listar)
@@ -97,10 +98,12 @@ export function DetalleSolicitudPage() {
     const pendiente = solicitudPendiente(datos)
     const agenciaOperativa = contexto.data?.idAgencia ?? null
     const enOrigen = (roles ?? []).includes('ADMIN') || (agenciaOperativa !== null && datos.idAgencia === agenciaOperativa)
-    const puedeResolver = pendiente && acceso.resolverSolicitud && enOrigen
+    const puedeRechazar = pendiente && acceso.rechazarSolicitud && enOrigen
     const puedeCancelar = pendiente && acceso.cancelarSolicitud && enOrigen
     const puedeAnular = datos.estado === 'APROBADO' && acceso.resolverSolicitud && enOrigen
-    const confirmaciones = acceso.resolverSolicitud ? accionesConfirmacion(datos, agenciaOperativa, (roles ?? []).includes('ADMIN')) : []
+    // Quien reemplaza solo aprueba: despacho, recepción, retorno y cierre no se delegan
+    const confirmaciones = accionesConfirmacion(datos, agenciaOperativa, (roles ?? []).includes('ADMIN'))
+      .filter((paso) => acceso.resolverSolicitud || (paso === 'aprobacion' && acceso.aprobarSolicitud))
 
     return (
       <>
@@ -121,14 +124,14 @@ export function DetalleSolicitudPage() {
               )}
             </div>
           </div>
-          {(puedeResolver || puedeCancelar || puedeAnular || confirmaciones.length > 0) && (
+          {(puedeRechazar || puedeCancelar || puedeAnular || confirmaciones.length > 0) && (
             <div className="flex w-full flex-wrap gap-3 sm:w-auto">
               {puedeCancelar && (
                 <Button variant="ghost" size="lg" onClick={() => setMotivo('cancelar')} className="h-11 rounded-xl px-4 text-muted-foreground">
                   <Ban />{t("Cancelar")}
                 </Button>
               )}
-              {puedeResolver && (
+              {puedeRechazar && (
                 <Button variant="outline" size="lg" onClick={() => setMotivo('rechazar')} className="h-11 rounded-xl px-4 font-semibold">
                   <XCircle />{t("Rechazar")}
                 </Button>
@@ -164,7 +167,9 @@ export function DetalleSolicitudPage() {
           </div>
         )}
 
-        {pendiente && !puedeResolver && (
+        {!accesoBoveda(roles ?? []).resolverSolicitud && <AvisoReemplazo acciones={['boveda.movimiento.aprobar', 'boveda.movimiento.rechazar']} />}
+
+        {pendiente && !puedeRechazar && !confirmaciones.includes('aprobacion') && (
           <Aviso>{t("La solicitud espera la aprobación del jefe de origen.")}</Aviso>
         )}
 
@@ -269,7 +274,7 @@ export function DetalleSolicitudPage() {
             }}
           />
         )}
-        {(acceso.resolverSolicitud || acceso.cancelarSolicitud) && (
+        {(acceso.rechazarSolicitud || acceso.cancelarSolicitud) && (
           <MotivoSolicitudDialog
             modo={motivo}
             solicitud={datos}

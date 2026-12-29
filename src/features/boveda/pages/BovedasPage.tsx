@@ -5,7 +5,7 @@ import { ArrowRight, FileClock, RefreshCw, Vault } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
-import { useAuthStore } from '@/features/auth'
+import { useEncargosVigentes, useAuthStore } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
 import { mensajeErrorBoveda } from '@/features/boveda/api/bovedas.api'
 import { TIPOS_BOVEDA, type Boveda } from '@/features/boveda/api/bovedas.contract'
@@ -35,7 +35,8 @@ export function BovedasPage() {
   const t = useTranslate()
   const language = useLanguage()
   const roles = useAuthStore((state) => state.user?.roles)
-  const acceso = accesoBoveda(roles ?? [])
+  const { acciones: delegadas } = useEncargosVigentes()
+  const acceso = accesoBoveda(roles ?? [], delegadas)
   // La pestaña vive en la URL: al volver del detalle de una solicitud se sigue en la cola
   const [busqueda, setBusqueda] = useSearchParams()
   const vista: Vista = acceso.solicitudes && busqueda.get('vista') === 'solicitudes' ? 'solicitudes' : 'bovedas'

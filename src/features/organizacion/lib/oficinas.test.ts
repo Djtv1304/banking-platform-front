@@ -69,6 +69,7 @@ describe('PAR-006 · matriz por tipo', () => {
     actividadOficinaSchema.parse({ tipoAgencia: 'Ventanilla', codigoTransaccion, idProducto, permitida }) as ActividadOficina
 
   it('sin configurar muestra todo permitido', () => {
+    expect(filasDelTipo([], 'Ventanilla', ['Transferencia_SPI']).filas).toContainEqual({ codigoTransaccion: 'Transferencia_SPI', idProducto: null, permitida: true })
     const { configurado, filas } = filasDelTipo([], 'Ventanilla')
     expect(configurado).toBe(false)
     expect(filas).toHaveLength(TRANSACCIONES_MATRIZ.length)
