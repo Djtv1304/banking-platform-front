@@ -122,7 +122,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando el catálogo de antecedentes…')}</p>}
             {catalogo.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-                <p>{mensajeErrorRiesgo(catalogo.error, t)}</p>
+                <p>{mensajeErrorRiesgo(catalogo.error, t)}<CodigoSoporte error={catalogo.error} /></p>
                 <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>{t('Reintentar catálogo')}</Button>
               </div>
             )}

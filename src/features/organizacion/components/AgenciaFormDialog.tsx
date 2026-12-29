@@ -65,7 +65,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
     if (!modo) return null
     if (agencias.isError) {
       return (
-        <Aviso tono="error">
+        <Aviso tono="error" error={agencias.error}>
           {t('No pudimos comprobar si ya existe una Matriz.')}
           <Button type="button" variant="outline" onClick={() => void agencias.refetch()} disabled={agencias.isFetching}>
             {t('Reintentar')}

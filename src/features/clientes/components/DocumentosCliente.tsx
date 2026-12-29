@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { Message } from '@/shared/i18n/catalog'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
@@ -177,10 +178,10 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
                       <SelectField id="gestion-documento-tipo" value={tipo} onChange={nuevo => { setTipo(nuevo); setEmisor('') }}
                         options={(tipos.data ?? []).filter(item => item.activo).map(item => ({ value: item.codigo, label: item.nombre }))}
                         placeholder={t("Selecciona el tipo")} required disabled={guardar.isPending || tipos.isPending} />
-                      {tipos.isError && (
+                      {tipos.isError && (<>
                         <button type="button" className="self-start text-link underline" onClick={() => void tipos.refetch()}>
                           {t('Reintentar tipos de documento')}
-                        </button>
+                        </button><CodigoSoporte error={tipos.error} /></>
                       )}
                     </Field>
                     <Field id="gestion-documento-numero" label={t("Número de documento")}>
@@ -194,10 +195,10 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
                     <SelectField id="gestion-documento-emisor" name="emisor" value={emisor} onChange={setEmisor}
                       options={paises.data.map(pais => ({ value: pais.codigoPais, label: pais.nombrePais }))}
                       placeholder={t("Selecciona el país")} required disabled={guardar.isPending || paises.isPending} />
-                    {paises.isError && (
+                    {paises.isError && (<>
                       <button type="button" className="self-start text-link underline" onClick={() => void paises.refetch()}>
                         {t('Reintentar países')}
-                      </button>
+                      </button><CodigoSoporte error={paises.error} /></>
                     )}
                   </Field>
                 )}

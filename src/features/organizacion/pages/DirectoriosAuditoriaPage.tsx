@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -140,7 +141,7 @@ export function DirectoriosAuditoriaPage() {
               <option value="">{t('Todas')}</option>
               {agenciasDisponibles.data?.map(agencia => <option key={agencia.idAgencia} value={agencia.idAgencia}>{agencia.idAgencia} · {agencia.codigo}</option>)}
             </select>
-            {agenciasDisponibles.isError && <span role="status" className="text-sm text-muted-foreground">{t('No se pudieron cargar las agencias.')}</span>}
+            {agenciasDisponibles.isError && <span role="status" className="text-sm text-muted-foreground">{t('No se pudieron cargar las agencias.')}<CodigoSoporte error={agenciasDisponibles.error} /></span>}
           </div>
           <Button type="submit" variant="outline">{t('Aplicar filtros')}</Button>
           {Object.values(campos).some(Boolean) || Object.values(filtrosUsuarios).some(Boolean) ? (

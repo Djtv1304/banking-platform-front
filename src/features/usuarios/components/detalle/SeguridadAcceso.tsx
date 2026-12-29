@@ -44,7 +44,7 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
       }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
     </div>
     {acceso.isPending && <Cargando texto={t('Cargando la ficha del usuario…')} />}
-    {acceso.isError && <Aviso tono="error">{t('No pudimos consultar el acceso. Actualiza la ficha.')}</Aviso>}
+    {acceso.isError && <Aviso tono="error" error={acceso.error}>{t('No pudimos consultar el acceso. Actualiza la ficha.')}</Aviso>}
     {a && <>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {([
@@ -84,7 +84,7 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
       </div>}
     </>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
-    {liberar.isError && <Aviso tono="error">{error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
+    {liberar.isError && <Aviso tono="error" error={liberar.error}>{error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')}</Aviso>}
   </section>
 }
