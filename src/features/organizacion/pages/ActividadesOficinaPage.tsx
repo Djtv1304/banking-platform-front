@@ -9,7 +9,7 @@ import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, ErrorApi, Input, Label } from '@/shared/ui'
 import type { ActividadOficina, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
-import { useActividadesOficina, useGuardarActividades } from '@/features/organizacion/hooks/useAgenciasAdmin'
+import { useActividadesOficina, useGuardarActividades, useTransaccionesInterbancarias } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import { useProductosAdmin } from '@/features/organizacion/hooks/useProductosAdmin'
 import { claveFila, filasDelTipo, type Fila } from '@/features/organizacion/lib/actividades'
 import { mensajeErrorAgenciaLocalizado } from '@/features/organizacion/lib/agencia-form'
@@ -23,6 +23,7 @@ export function ActividadesOficinaPage() {
   const roles = useAuthStore((s) => s.user?.roles) ?? []
   const puedeEditar = usePuedeFuncion('agencias.editar', hasAnyRole(roles, ['ADMIN']))
   const actividades = useActividadesOficina()
+  const interbancarias = useTransaccionesInterbancarias()
   const [tipo, setTipo] = useState<TipoAgencia>('Matriz')
 
   return (
@@ -41,21 +42,22 @@ export function ActividadesOficinaPage() {
         </select>
       </div>
       {actividades.isError ? <ErrorApi error={actividades.error} reintentar={() => void actividades.refetch()} />
-        : actividades.isPending ? <Cargando texto={t('Cargando actividades…')} />
-          : <Matriz key={tipo} tipo={tipo} actividades={actividades.data} puedeEditar={puedeEditar} />}
+        // Sin los códigos interbancarios, guardar los dejaría bloqueados: no se edita a ciegas
+        : interbancarias.isError ? <ErrorApi error={interbancarias.error} reintentar={() => void interbancarias.refetch()} />
+          : actividades.isPending || interbancarias.isPending ? <Cargando texto={t('Cargando actividades…')} />
+            : <Matriz key={tipo} tipo={tipo} actividades={actividades.data} interbancarias={interbancarias.data} puedeEditar={puedeEditar} />}
     </div>
   )
 }
 
-function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; actividades: ActividadOficina[]; puedeEditar: boolean }) {
+function Matriz({ tipo, actividades, interbancarias, puedeEditar }: { tipo: TipoAgencia; actividades: ActividadOficina[]; interbancarias: string[]; puedeEditar: boolean }) {
   const t = useTranslate()
   const tKnown = useTranslateKnown()
   const productos = useProductosAdmin()
   const guardar = useGuardarActividades()
-  const [{ configurado, filas: iniciales }] = useState(() => filasDelTipo(actividades, tipo))
+  const [{ configurado, filas: iniciales }] = useState(() => filasDelTipo(actividades, tipo, interbancarias))
   const [filas, setFilas] = useState<Fila[]>(iniciales)
   const [motivo, setMotivo] = useState('')
-  const [otra, setOtra] = useState('')
   const [sinMotivo, setSinMotivo] = useState(false)
   const [nueva, setNueva] = useState({ codigoTransaccion: '', idProducto: '', permitida: false })
   const nombreTipo = t(ETIQUETA_TIPO[tipo] as Message)
@@ -64,15 +66,6 @@ function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; activid
   const generales = filas.filter((f) => f.idProducto === null)
   const excepciones = filas.filter((f) => f.idProducto !== null)
   const cambiar = (clave: string, permitida: boolean) => setFilas((previas) => previas.map((f) => claveFila(f) === clave ? { ...f, permitida } : f))
-
-  const agregarOtra = () => {
-    const codigoTransaccion = otra.trim()
-    if (!codigoTransaccion) return
-    if (!generales.some((f) => f.codigoTransaccion === codigoTransaccion)) {
-      setFilas((previas) => [...previas, { codigoTransaccion, idProducto: null, permitida: true }])
-    }
-    setOtra('')
-  }
 
   const agregar = () => {
     if (!nueva.codigoTransaccion || !nueva.idProducto) return
@@ -108,16 +101,7 @@ function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; activid
               </li>
             ))}
           </ul>
-          {puedeEditar && (
-            <div className="mt-4 space-y-2">
-              <Label htmlFor="matriz-otra">{t('Otro código de transacción')}</Label>
-              <p id="matriz-otra-ayuda" className="text-sm text-muted-foreground">{t('Las transferencias interbancarias usan el código que configuró la institución: agrégalo aquí para no bloquearlas.')}</p>
-              <div className="flex flex-wrap gap-3">
-                <Input id="matriz-otra" className="max-w-xs" maxLength={30} value={otra} aria-describedby="matriz-otra-ayuda" onChange={(e) => setOtra(e.target.value)} />
-                <Button type="button" variant="outline" onClick={agregarOtra} disabled={!otra.trim()}>{t('Agregar transacción')}</Button>
-              </div>
-            </div>
-          )}
+          {interbancarias.length === 0 && <p className="mt-3 text-sm text-muted-foreground">{t('La institución no tiene transferencias interbancarias configuradas.')}</p>}
         </fieldset>
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 font-semibold text-heading">{t('Excepciones por producto')}</legend>

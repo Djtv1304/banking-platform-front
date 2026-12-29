@@ -32,6 +32,7 @@ import {
   permiteModulo,
   permiteSeccion,
   PERMISOS,
+  rutaDelegada,
   TARJETAS_ROLES,
   type MeResponse,
   type Permiso,
@@ -81,13 +82,13 @@ export const QUICK_ACTIONS: readonly QuickAction[] = [
   { clave: 'reportes', label: 'Reportes', Icon: FileSpreadsheet, to: '/reportes' },
 ]
 
-export function filtrarAtajosDisponibles(user: MeResponse, permisos: readonly Permiso[]): QuickAction[] {
+export function filtrarAtajosDisponibles(user: MeResponse, permisos: readonly Permiso[], delegadas: ReadonlySet<string> = new Set()): QuickAction[] {
   return QUICK_ACTIONS.filter((action) =>
-    permiteModulo(action.to, user.modulos) && (action.funcion && user.autorizacion?.activa
+    permiteModulo(action.to, user.modulos) && (rutaDelegada(action.to, delegadas) || (action.funcion && user.autorizacion?.activa
       ? permiteFuncion(user.autorizacion, action.funcion, false)
       : (!action.roles || hasAnyRole(user.roles, action.roles)) &&
         (!action.permiso || permisos.includes(action.permiso)) &&
-        permiteSeccion(action.to, user.accesosSecciones)),
+        permiteSeccion(action.to, user.accesosSecciones))),
   )
 }
 

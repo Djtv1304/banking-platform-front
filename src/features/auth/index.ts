@@ -17,6 +17,8 @@ export { ConPermiso, type ConPermisoProps } from '@/features/auth/components/Con
 export type { AutorizacionFunciones } from '@/features/auth/lib/funciones';
 export { EstadoActualizacionAccesos } from '@/features/auth/components/EstadoActualizacionAccesos';
 export { formatRol, formatRoles } from '@/features/auth/lib/roles';
+export { puedeDelegarse, rutaDelegada, useEncargosVigentes } from '@/features/auth/lib/encargos';
+export { AvisoReemplazo } from '@/features/auth/components/AvisoReemplazo';
 
 export { SelectorAgencia } from '@/features/auth/components/SelectorAgencia';
 export { agenciaAsignadaSchema } from '@/features/auth/api/auth.contract';

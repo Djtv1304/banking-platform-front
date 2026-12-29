@@ -207,6 +207,8 @@ export const creditoMessages = {
   "Garante registrado.": "Guarantor registered.",
   "Garante propietario": "Guarantor owner",
   "Tipo de bien": "Asset type",
+  "Bien de garantía": "Collateral asset",
+  "Selecciona un bien": "Select an asset",
   "Vehículo": "Vehicle",
   "Inmueble": "Real estate",
   "Avalúo": "Appraisal value",

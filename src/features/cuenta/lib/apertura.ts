@@ -1,4 +1,4 @@
-import type { ApiError } from '@/shared/api'
+import { mensajePropio, type ApiError } from '@/shared/api'
 
 /* Mensajes de la apertura de cuenta (CTA-01) por `code` de ProblemDetails, sin UI para probarlos aparte */
 
@@ -24,7 +24,8 @@ export type CampoApertura = (typeof CAMPOS)[keyof typeof CAMPOS]
 
 export function mensajeErrorApertura(error: ApiError, localize: (source: string) => string = source => source) {
   if (error.status === 403) return localize(SIN_PERMISO)
-  return MENSAJES[error.code] ? localize(MENSAJES[error.code]) : error.message
+  if (MENSAJES[error.code]) return localize(MENSAJES[error.code])
+  return mensajePropio(error) ? localize(error.message) : error.message
 }
 
 /** `null` si el error no es de un campo concreto (cliente, riesgo, permiso, red…) */

@@ -3,7 +3,8 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
 import { useTiposIdentidad } from '@/features/clientes/api/documentos-identidad'
-import { claveGarantes, rutaGarantes as ruta, useGarantes, type Garante } from '@/features/credito/garantes.api'
+import { claveBienesGarantes, claveGarantes, rutaGarantes as ruta, useBienesGarante, useGarantes, type Garante } from '@/features/credito/garantes.api'
+import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { apiClient } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -25,6 +26,9 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
   const [externo, setExterno] = useState(false)
   const [persona, setPersona] = useState<PersonaRelacionada | null>(null)
   const [tipo, setTipo] = useState('Otro')
+  const [garante, setGarante] = useState('')
+  const [idBien, seleccionarBien] = useState('')
+  const bienes = useBienesGarante(garante)
   const alta = useMutation({
     mutationFn: async (formulario: FormData) => apiClient.post(ruta, externo ? {
       esExterno: true, tipoDocumento: formulario.get('tipoDocumento'),
@@ -38,12 +42,16 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
     onSuccess: () => cache.invalidateQueries({ queryKey: claveGarantes }),
   })
   const bien = useMutation({
-    mutationFn: (formulario: FormData) => apiClient.post(`${ruta}/${formulario.get('garante')}/bienes`, {
+    mutationFn: (formulario: FormData) => apiClient.post<{ idGaranteBien: number }>(`${ruta}/${encodeURIComponent(garante)}/bienes`, {
       tipoBien: tipo, descripcion: formulario.get('descripcion'), valorAvaluo: formulario.get('valorAvaluo'),
       gravamen: formulario.get('gravamen'), tieneEscritura: tipo === 'Inmueble',
       numeroEscritura: formulario.get('numeroEscritura') || null, notaria: formulario.get('notaria') || null,
       fechaEscritura: formulario.get('fechaEscritura') || null, registroPropiedad: formulario.get('registroPropiedad') || null,
     }),
+    onSuccess: ({ data }) => {
+      seleccionarBien(String(data.idGaranteBien))
+      return cache.invalidateQueries({ queryKey: claveBienesGarantes })
+    },
   })
   return <details className="rounded-lg border p-3">
     <summary className="cursor-pointer font-semibold">{t("Registrar garantes y bienes")}</summary>
@@ -70,7 +78,8 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
         {alta.isSuccess && <p role="status">{t("Garante registrado.")}</p>}
       </form>
       <form className="grid gap-3" onSubmit={e => { e.preventDefault(); bien.mutate(new FormData(e.currentTarget)) }}>
-        <label>{t("Garante propietario")} <select name="garante" required className="w-full rounded-md border p-2">
+        <label>{t("Garante propietario")} <select name="garante" required value={garante} disabled={bien.isPending}
+          onChange={evento => { setGarante(evento.currentTarget.value); seleccionarBien(''); bien.reset() }} className="w-full rounded-md border p-2">
           <OpcionesGarantes garantes={lista.data ?? []} />
         </select></label>
         <label>{t("Tipo de bien")} <select className="w-full rounded-md border p-2" value={tipo} onChange={e => setTipo(e.target.value)}>
@@ -91,6 +100,20 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
         {bien.error && <p role="alert">{bien.error.message}</p>}
         {bien.isSuccess && <p role="status">{t("Bien registrado.")}</p>}
       </form>
+      {garante && bienes.isError && <p role="alert">{bienes.error.message}</p>}
+      {garante && bienes.data && bienes.data.length > 0 && <div className="grid gap-3">
+        <label className="grid gap-1">{t('Bien de garantía')}
+          <select className="rounded-md border p-2" value={idBien} onChange={evento => seleccionarBien(evento.currentTarget.value)}>
+            <option value="">{t('Selecciona un bien')}</option>
+            {bienes.data.map(item => <option key={item.idGaranteBien} value={item.idGaranteBien}>
+              #{item.idGaranteBien} · {item.tipoBien}
+            </option>)}
+          </select>
+        </label>
+        {bienes.data.some(item => String(item.idGaranteBien) === idBien) && (
+          <CamposAdicionales key={idBien} recurso="garantias" idRecurso={idBien} />
+        )}
+      </div>}
     </div>
   </details>
 }

@@ -9,8 +9,8 @@ const tiposDireccionSchema = z.array(z.object({
   estado: z.enum(['A', 'I']),
 }))
 
-export async function getTiposDireccion() {
-  const { data } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-direccion')
+export async function getTiposDireccion(signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-direccion', { signal })
   const resultado = tiposDireccionSchema.safeParse(data)
   if (!resultado.success) {
     throw new ApiError('No pudimos leer los tipos de dirección.', 502, 'respuesta_invalida')
@@ -21,9 +21,10 @@ export async function getTiposDireccion() {
 export function useTiposDireccion() {
   const consulta = useQuery({
     queryKey: ['catalogos', 'tipos-direccion'],
-    queryFn: getTiposDireccion,
-    staleTime: Infinity,
-    gcTime: Infinity,
+    queryFn: ({ signal }) => getTiposDireccion(signal),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
+    refetchOnMount: 'always',
     retry: false,
   })
   return { ...consulta, data: consulta.data ?? [] }

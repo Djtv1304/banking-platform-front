@@ -15,6 +15,7 @@ const tiposObjetivo = {
   Usuario: 'Usuario',
   Encargo: 'Encargo temporal',
   MatrizOficina: 'Matriz de actividades',
+  AutorizacionOperacion: 'Autorización de operación',
 } as const satisfies Record<string, Message>
 
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
