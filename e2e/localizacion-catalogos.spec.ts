@@ -237,6 +237,41 @@ test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', as
   await expect(page.getByRole('button', { name: 'Registrar equivalencia' })).toHaveCount(0)
 })
 
+test('Plataforma programa un motivo de bloqueo conservando el código oficial', async ({ page }) => {
+  const { escrituras } = await preparar(page)
+  const clave = 'motivos-bloqueo-cuenta'
+  const descriptor = {
+    clave, nombre: 'Motivos de bloqueo de cuenta',
+    descripcion: 'Motivos disponibles al bloquear una cuenta. El historial conserva el motivo registrado.',
+    permiteCrear: false, soloPlataforma: true, ambito: 'general',
+    campos: [campo('codigo', 'Código', false), campo('nombre', 'Nombre', false),
+      { ...campo('vigenciaDesde', 'Vigente desde'), tipo: 'fecha', nulo: true },
+      { ...campo('vigenciaHasta', 'Vigente hasta'), tipo: 'fecha', nulo: true }],
+  }
+  const original = { id: 'QA', codigo: 'QA', estado: 'A', nombre: 'Motivo oficial QA', vigenciaDesde: null, vigenciaHasta: null }
+  const inicio = '2026-12-30'
+  let cambios: unknown
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [descriptor] }))
+  await page.route(`**/api/v1/catalogos/administracion/${clave}`, route => route.fulfill({
+    json: [cambios ? { ...original, vigenciaDesde: inicio } : original],
+  }))
+  await page.route(`**/api/v1/catalogos/administracion/${clave}/QA`, route => {
+    cambios = route.request().postDataJSON()
+    return route.fulfill({ json: { ...original, vigenciaDesde: inicio } })
+  })
+  await page.goto(`/catalogos?catalogo=${clave}`)
+  await page.getByRole('button', { name: 'Editar registro QA' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Vigente desde').fill(inicio)
+  await switchLanguage(page, 'en')
+  await expect(dialogo.getByLabel('Effective from')).toHaveValue(inicio)
+  await dialogo.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByText('Motivo oficial QA', { exact: true })).toBeVisible()
+  expect(cambios).toEqual({ vigenciaDesde: inicio })
+  expect(escrituras).toEqual([])
+})
+
 test('Plataforma programa la vigencia de una institución sin cambiar su código', async ({ page }) => {
   const { escrituras } = await preparar(page)
   const catalogo = {

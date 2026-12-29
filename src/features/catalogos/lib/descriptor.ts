@@ -303,6 +303,32 @@ const originales: Record<string, Definicion> = {
       "descripcion": etiquetasComunes.descripcion
     }
   },
+  "motivos-bloqueo-cuenta": {
+    "nombre": ["Motivos de bloqueo de cuenta", "Account block reasons"],
+    "descripcion": [
+      "Motivos disponibles al bloquear una cuenta. El historial conserva el motivo registrado.",
+      "Reasons available when blocking an account. The history keeps the original reason.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": ["Vigente desde", "Effective from"],
+      "vigenciaHasta": ["Vigente hasta", "Effective to"],
+    },
+  },
+  "motivos-rechazo-interbancario": {
+    "nombre": ["Motivos de rechazo interbancario", "Interbank rejection reasons"],
+    "descripcion": [
+      "Motivos disponibles para resultados nuevos de órdenes interbancarias.",
+      "Reasons available for new interbank order outcomes.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "descripcion": etiquetasComunes.descripcion,
+      "vigenciaDesde": ["Vigente desde", "Effective from"],
+      "vigenciaHasta": ["Vigente hasta", "Effective to"],
+    },
+  },
   "instituciones-financieras": {
     "nombre": ["Instituciones financieras", "Financial institutions"],
     "descripcion": [
