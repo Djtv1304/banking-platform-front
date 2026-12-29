@@ -1,6 +1,6 @@
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
-import { useForm, useWatch } from 'react-hook-form'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
 
@@ -18,7 +18,13 @@ import {
   DialogTitle,
   Input,
   Label,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
 } from '@/shared/ui'
+import { useCiudades } from '@/features/catalogos'
 import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
 import { CampoCuenta, inputCuentaClassName } from '@/features/contabilidad/components/CampoCuenta'
 import { useCrearFeriado, useEditarFeriado } from '@/features/contabilidad/hooks/useFeriados'
@@ -36,6 +42,8 @@ import {
   type FeriadoFormInput,
 } from '@/features/contabilidad/lib/feriados'
 
+const selectClassName = 'w-full rounded-xl border-border bg-field px-3 text-base data-[size=default]:h-11'
+
 /** `undefined` = cerrado, `null` = registrar uno nuevo, un feriado = editarlo */
 export type FeriadoEnEdicion = Feriado | null | undefined
 
@@ -46,7 +54,7 @@ interface FeriadoDialogProps {
   onHecho: (mensaje: MensajeContable) => void
 }
 
-/** Registrar o cambiar un feriado nacional. El rango es el descanso efectivo */
+/** Registrar o cambiar un feriado, nacional o de una ciudad. El rango es el descanso efectivo */
 export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: FeriadoDialogProps) {
   const t = useTranslate()
   return (
@@ -56,8 +64,7 @@ export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: Feri
           <DialogTitle className="text-lg font-semibold text-heading">
             {feriado ? t('Editar {nombre}', { nombre: feriado.nombre }) : t('Registrar feriado')}
           </DialogTitle>
-          <DialogDescription>{t("Los días del rango dejan de ser hábiles en el calendario contable. Solo se cambian días posteriores a la fecha vigente.")}
-          </DialogDescription>
+          <DialogDescription>{t('Solo se cambian días posteriores a la fecha contable vigente.')}</DialogDescription>
         </DialogHeader>
         {feriado !== undefined && (
           <FormularioFeriado key={feriado?.idFeriado ?? 'nuevo'} feriado={feriado} fechaVigente={fechaVigente} onCancelar={onCerrar} onHecho={onHecho} />
@@ -94,6 +101,8 @@ function FormularioFeriado({
     defaultValues: valoresIniciales(feriado),
   })
   const trasladado = useWatch({ control, name: 'trasladado' })
+  const local = useWatch({ control, name: 'local' })
+  const ciudades = useCiudades(local ? 'ECU' : undefined)
   const procesando = crear.isPending || editar.isPending
 
   const alFallar = (error: unknown) => setErrorGeneral(toApiError(error))
@@ -147,6 +156,53 @@ function FormularioFeriado({
           />
         </CampoCuenta>
       </div>
+
+      {/* El alcance se elige al registrar: un feriado guardado no pasa de nacional a local */}
+      {!feriado && (
+        <div className="flex items-center gap-3">
+          <Checkbox id="feriado-local" checked={local} onCheckedChange={(marcado) => setValue('local', marcado === true, { shouldValidate: false })} />
+          <Label htmlFor="feriado-local" className="text-sm font-medium text-heading">{t('Rige solo en una ciudad')}</Label>
+        </div>
+      )}
+
+      {local && (
+        <CampoCuenta
+          id="feriado-ciudad"
+          label={t('Ciudad')}
+          error={errors.idCiudad?.message && traducir(errors.idCiudad.message)}
+          ayuda={t('Cuenta para los vencimientos y la caja de las agencias de esa ciudad.')}
+        >
+          <Controller
+            control={control}
+            name="idCiudad"
+            render={({ field }) => (
+              <Select value={field.value} onValueChange={field.onChange} disabled={!ciudades.data.length}>
+                <SelectTrigger
+                  id="feriado-ciudad"
+                  ref={field.ref}
+                  onBlur={field.onBlur}
+                  className={selectClassName}
+                  {...a11yCampoCuenta('feriado-ciudad', errors.idCiudad?.message, 'ayuda')}
+                >
+                  <SelectValue placeholder={ciudades.isLoading ? t('Cargando ciudades…') : ciudades.isError ? t('No se pudo cargar') : t('Elige la ciudad')} />
+                </SelectTrigger>
+                <SelectContent position="popper" className="max-h-72">
+                  {ciudades.data.map((ciudad) => (
+                    <SelectItem key={ciudad.idCiudad} value={String(ciudad.idCiudad)}>
+                      {ciudad.nombre} ({ciudad.provincia})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          />
+          {ciudades.isError && (
+            <Button type="button" variant="outline" size="sm" onClick={() => ciudades.refetch()} className="w-fit">
+              {t('Reintentar')}
+            </Button>
+          )}
+        </CampoCuenta>
+      )}
 
       <div className="flex items-center gap-3">
         <Checkbox

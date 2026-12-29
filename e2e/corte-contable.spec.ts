@@ -114,13 +114,17 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
       if (path.endsWith('/periodos/2026/10/seguro-depositos')) return route.fulfill({ json: seguroDePrueba({ mes: 10, fechaCorte: '2026-10-30' }) })
       if (path.endsWith('/cuentas-contables')) return route.fulfill({ json: [] })
     }
+    if (opciones.feriados && path === '/api/v1/catalogos/paises/ECU/ciudades') return route.fulfill({ json: [
+      { idCiudad: 1, codigoPais: 'ECU', nombre: 'Quito', provincia: 'Pichincha' },
+      { idCiudad: 3, codigoPais: 'ECU', nombre: 'Guayaquil', provincia: 'Guayas' },
+    ] })
     if (opciones.feriados && path.startsWith('/api/v1/parametros/feriados')) {
       if (req.method() === 'GET') return route.fulfill({ json: feriados })
       const datos = req.postDataJSON()
       peticiones.push({ metodo: req.method(), ruta: path, datos })
       if (req.method() === 'POST') {
         const feriado = { idFeriado: 14, fechaOriginal: null, motivoTraslado: null, esTrasladado: false,
-          festivaNacional: true, idCiudad: null, ...datos }
+          festivaNacional: datos.idCiudad === undefined, idCiudad: null, ...datos }
         feriados.push(feriado)
         return route.fulfill({ status: 201, json: feriado })
       }
@@ -470,6 +474,36 @@ test('consulta las redenciones en su pestaña y refresca el estado aprobado', as
   expect(peticiones.find(p => p.ruta.endsWith('/aprobacion-estados'))?.datos).toEqual({ anioEjercicio: 2025, fechaAprobacion: '2026-05-12' })
 })
 
+test('registra un feriado local en su ciudad sin tocar el calendario contable', async ({ page }) => {
+  const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true })
+  await page.goto('/contabilidad/fecha-contable')
+  await expect(page.getByText('Local: Guayaquil', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Registrar feriado' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Nombre', { exact: true }).fill('Fundación de Quito')
+  await dialogo.getByLabel('Primer día de descanso').fill('2026-12-01')
+  await dialogo.getByLabel('Último día de descanso').fill('2026-12-01')
+  await dialogo.getByLabel('Rige solo en una ciudad').click()
+  await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await expect(dialogo.getByText('Elige la ciudad.', { exact: true })).toBeVisible()
+  await dialogo.getByRole('combobox', { name: 'Ciudad' }).click()
+  await page.getByRole('option', { name: 'Quito (Pichincha)' }).click()
+  await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await expect(page.getByText('Local: Quito', { exact: true })).toBeVisible()
+  const dia = page.getByRole('region', { name: 'Próximos días' }).getByRole('listitem').filter({ has: page.locator('time[datetime="2026-12-01"]') })
+  await expect(dia.getByText('Hábil')).toBeVisible()
+  await page.getByRole('button', { name: 'Editar Fundación de Quito' }).click()
+  await expect(dialogo.getByLabel('Rige solo en una ciudad')).toHaveCount(0)
+  await dialogo.getByRole('combobox', { name: 'Ciudad' }).click()
+  await page.getByRole('option', { name: 'Guayaquil (Guayas)' }).click()
+  await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click()
+  await expect(page.getByText('Actualizamos el feriado Fundación de Quito.')).toBeVisible()
+  expect(peticiones.map(({ metodo, datos }) => ({ metodo, datos }))).toEqual([
+    { metodo: 'POST', datos: { nombre: 'Fundación de Quito', fechaDesde: '2026-12-01', fechaHasta: '2026-12-01', idCiudad: 1 } },
+    { metodo: 'PATCH', datos: { idCiudad: 3 } },
+  ])
+})
+
 test('gestiona feriados nacionales futuros y refresca los próximos días', async ({ page }) => {
   const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true })
   await page.goto('/contabilidad/fecha-contable')
@@ -477,7 +511,8 @@ test('gestiona feriados nacionales futuros y refresca los próximos días', asyn
   await expect(page.getByText('Feriado anterior', { exact: true })).toBeVisible()
   await expect(page.getByText('Feriado local', { exact: true })).toBeVisible()
   await page.screenshot({ path: 'test-results/enquo/fecha.png', fullPage: true, animations: 'disabled' })
-  await expect(page.getByRole('button', { name: /Editar Feriado anterior|Eliminar Feriado anterior|Editar Feriado local|Eliminar Feriado local/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Editar Feriado anterior|Eliminar Feriado anterior/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Editar Feriado local|Eliminar Feriado local/ })).toHaveCount(2)
   const dia = page.getByRole('region', { name: 'Próximos días' }).getByRole('listitem').filter({ has: page.locator('time[datetime="2026-12-01"]') })
   await expect(dia.getByText('Hábil')).toBeVisible()
   await page.getByRole('button', { name: 'Registrar feriado' }).click()
