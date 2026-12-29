@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { revisarAcceso } from './helpers/revision-acceso'
 import { switchLanguage } from './helpers/idioma-simulado'
 
 test.use({ locale: 'es-EC' })
@@ -175,18 +176,7 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
   await expect(enviar).toBeDisabled()
   await valor.fill('6')
   await page.getByLabel('Vigencia desde', { exact: true }).fill('2099-01-01')
-  if (process.env.REVISION_ACCESO) {
-    await page.setViewportSize({ width: 1366, height: 920 })
-    await page.screenshot({ path: info.outputPath('politica.png') })
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: 'Contraer menú' }).click()
-    await page.evaluate(() => {
-      document.documentElement.classList.add('dark')
-      document.documentElement.style.colorScheme = 'dark'
-    })
-    await page.setViewportSize({ width: 390, height: 1550 })
-    await page.screenshot({ path: info.outputPath('politica-movil.png'), fullPage: true })
-  }
+  await revisarAcceso(page, info, 'politica')
   await enviar.click()
   await expect(page.getByRole('link', { name: 'Ver solicitud' })).toHaveAttribute('href', '/aprobaciones/98')
   await expect(page.getByRole('button', { name: /Intentos fallidos/ })).toContainText('5')

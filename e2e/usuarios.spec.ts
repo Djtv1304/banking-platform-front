@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { revisarAcceso } from './helpers/revision-acceso'
 
 test('E1-04 protege la edición propia y permite asignar varios roles a otro usuario', async ({ page }) => {
   test.setTimeout(90_000)
@@ -534,18 +535,7 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
   await referencia.fill('!abc')
   await expect(boton).toBeDisabled()
   await referencia.fill('CASO-123')
-  if (process.env.REVISION_ACCESO) {
-    await page.setViewportSize({ width: 1366, height: 920 })
-    await page.screenshot({ path: info.outputPath('seguridad.png') })
-    await page.setViewportSize({ width: 390, height: 844 })
-    await page.getByRole('button', { name: 'Contraer menú' }).click()
-    await page.evaluate(() => {
-      document.documentElement.classList.add('dark')
-      document.documentElement.style.colorScheme = 'dark'
-    })
-    await page.setViewportSize({ width: 390, height: 1550 })
-    await panel.screenshot({ path: info.outputPath('seguridad-movil.png') })
-  }
+  await revisarAcceso(page, info, 'seguridad', panel)
   await boton.click()
   await expect(panel.getByText(/El estado cambió/)).toBeVisible()
   await expect(boton).toHaveCount(0)
