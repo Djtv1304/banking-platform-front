@@ -55,6 +55,7 @@ function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; activid
   const [{ configurado, filas: iniciales }] = useState(() => filasDelTipo(actividades, tipo))
   const [filas, setFilas] = useState<Fila[]>(iniciales)
   const [motivo, setMotivo] = useState('')
+  const [otra, setOtra] = useState('')
   const [sinMotivo, setSinMotivo] = useState(false)
   const [nueva, setNueva] = useState({ codigoTransaccion: '', idProducto: '', permitida: false })
   const nombreTipo = t(ETIQUETA_TIPO[tipo] as Message)
@@ -63,6 +64,15 @@ function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; activid
   const generales = filas.filter((f) => f.idProducto === null)
   const excepciones = filas.filter((f) => f.idProducto !== null)
   const cambiar = (clave: string, permitida: boolean) => setFilas((previas) => previas.map((f) => claveFila(f) === clave ? { ...f, permitida } : f))
+
+  const agregarOtra = () => {
+    const codigoTransaccion = otra.trim()
+    if (!codigoTransaccion) return
+    if (!generales.some((f) => f.codigoTransaccion === codigoTransaccion)) {
+      setFilas((previas) => [...previas, { codigoTransaccion, idProducto: null, permitida: true }])
+    }
+    setOtra('')
+  }
 
   const agregar = () => {
     if (!nueva.codigoTransaccion || !nueva.idProducto) return
@@ -98,6 +108,16 @@ function Matriz({ tipo, actividades, puedeEditar }: { tipo: TipoAgencia; activid
               </li>
             ))}
           </ul>
+          {puedeEditar && (
+            <div className="mt-4 space-y-2">
+              <Label htmlFor="matriz-otra">{t('Otro código de transacción')}</Label>
+              <p id="matriz-otra-ayuda" className="text-sm text-muted-foreground">{t('Las transferencias interbancarias usan el código que configuró la institución: agrégalo aquí para no bloquearlas.')}</p>
+              <div className="flex flex-wrap gap-3">
+                <Input id="matriz-otra" className="max-w-xs" maxLength={30} value={otra} aria-describedby="matriz-otra-ayuda" onChange={(e) => setOtra(e.target.value)} />
+                <Button type="button" variant="outline" onClick={agregarOtra} disabled={!otra.trim()}>{t('Agregar transacción')}</Button>
+              </div>
+            </div>
+          )}
         </fieldset>
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-3 font-semibold text-heading">{t('Excepciones por producto')}</legend>

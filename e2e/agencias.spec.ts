@@ -7,11 +7,18 @@ async function ingresar(page: Page, usuario = 'solicitante', destino = '/organiz
   await page.goto(`/api/v1/auth/login?usuario=${usuario}&return_to=${encodeURIComponent(destino)}`)
 }
 
-async function solicitarBaja(page: Page, codigo: string) {
+async function solicitarBaja(page: Page, codigo: string, conAviso = false) {
   await page.getByRole('button', { name: `Desactivar ${codigo}` }).click()
   const dialogo = page.getByRole('dialog')
   await dialogo.getByLabel('Motivo').fill('Cierre temporal')
-  await dialogo.getByLabel('La suspensión la dispuso el organismo de control').check()
+  if (conAviso) {
+    const aviso = new Date(Date.now() - 10 * 86_400_000)
+    await dialogo.getByLabel('Día').fill(String(aviso.getUTCDate()).padStart(2, '0'))
+    await dialogo.getByLabel('Mes').selectOption(String(aviso.getUTCMonth() + 1).padStart(2, '0'))
+    await dialogo.getByLabel('Año').fill(String(aviso.getUTCFullYear()))
+  } else {
+    await dialogo.getByLabel('La suspensión la dispuso el organismo de control').check()
+  }
   await dialogo.getByRole('button', { name: 'Solicitar desactivación' }).click()
   return dialogo
 }
@@ -149,7 +156,9 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await page.keyboard.press('Escape')
   await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
   await dialogo.getByLabel('Motivo').fill('Apertura')
+  const activacion = page.waitForRequest((r) => r.method() === 'PATCH')
   await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
+  expect((await activacion).postDataJSON()).toEqual({ estado: 'A', motivo: 'Apertura' })
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   expect(await (await page.request.get(catalogo)).json()).toContainEqual(expect.objectContaining({ codigo: 'SUC-NUEVA' }))
 })
@@ -160,7 +169,11 @@ test('bloqueos y baja pendiente hasta que otra sesión aprueba en E0-08', async 
   await expect(bloqueada.getByRole('alert').getByRole('listitem')).toHaveText(['jornadas de caja abiertas', 'bóvedas activas'])
   await page.keyboard.press('Escape')
 
-  await solicitarBaja(page, 'SUC-NORTE')
+  const suspension = page.waitForRequest((r) => r.method() === 'PATCH')
+  await solicitarBaja(page, 'SUC-NORTE', true)
+  const enviado = (await suspension).postDataJSON()
+  expect(enviado).toMatchObject({ estado: 'I', fechaAvisoCierre: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+  expect(enviado).not.toHaveProperty('cierreDispuestoPorControl')
   const fila = page.getByRole('row').filter({ hasText: 'SUC-NORTE' })
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   const enlace = page.getByRole('link', { name: 'Consultar solicitud' })
@@ -338,12 +351,16 @@ test('PAR-I01: crea la ventanilla Agencia Norte sin desembolsos y la cierra reas
   await page.getByLabel('Tipo de oficina').selectOption('Ventanilla')
   await expect(page.getByText(/todo lo que no quede permitido se bloquea/)).toBeVisible()
   await page.getByRole('checkbox', { name: 'Desembolso de crédito' }).uncheck()
+  // Las interbancarias usan el código que configuró la institución
+  await page.getByLabel('Otro código de transacción').fill('Transferencia_SPI')
+  await page.getByRole('button', { name: 'Agregar transacción' }).click()
   await page.getByLabel('Motivo').fill('Ventanilla sin desembolsos')
   const envio = page.waitForRequest((r) => r.method() === 'PUT')
   await page.getByRole('button', { name: 'Solicitar aprobación de la matriz' }).click()
   // La matriz viaja completa, con lo permitido y lo bloqueado
   const { actividades } = (await envio).postDataJSON()
-  expect(actividades).toHaveLength(8)
+  expect(actividades).toHaveLength(9)
+  expect(actividades).toContainEqual({ codigoTransaccion: 'Transferencia_SPI', idProducto: null, permitida: true })
   expect(actividades).toContainEqual({ codigoTransaccion: 'Desembolso_Credito', idProducto: null, permitida: false })
   await aprobar(browser, await idSolicitud(page), async (aprobador) => {
     await expect(aprobador.getByRole('row', { name: /Desembolso de crédito/ })).toContainText('Bloqueada')

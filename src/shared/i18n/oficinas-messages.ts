@@ -1,4 +1,7 @@
 export const oficinasMessages = {
+  "Otro código de transacción": "Other transaction code",
+  "Agregar transacción": "Add transaction",
+  "Las transferencias interbancarias usan el código que configuró la institución: agrégalo aquí para no bloquearlas.": "Interbank transfers use the code configured by the institution: add it here so they are not blocked.",
   "Matriz de actividades": "Activity matrix",
   "Móvil": "Mobile office",
   "Corresponsal no bancario": "Non-bank correspondent",

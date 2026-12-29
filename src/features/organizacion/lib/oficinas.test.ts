@@ -118,9 +118,15 @@ describe('PAR-003 · ficha y segmento', () => {
 })
 
 describe('#860 · el segmento no llega a clientes ni público', () => {
-  it('ninguna fuente fuera de la ficha y la contabilidad lo referencia', () => {
-    const fuentes = import.meta.glob(['/src/features/{transacciones,caja,cuenta,cuentas,clientes,atm,tarjetas,auth}/**/*.tsx', '/src/shared/**/institucion*.ts*', '!**/*.test.tsx'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-    expect(Object.keys(fuentes).length).toBeGreaterThan(20)
-    expect(Object.entries(fuentes).filter(([, codigo]) => /\bsegmento\b/i.test(codigo)).map(([ruta]) => ruta)).toEqual([])
+  // Quedan fuera las pantallas internas que sí lo usan: ficha, catálogo de productos, contabilidad y sus textos
+  it('ningún otro fuente del front lo referencia, comprobantes incluidos', () => {
+    const fuentes = import.meta.glob([
+      '/src/**/*.{ts,tsx}', '!/src/**/*.test.*', '!/src/features/{organizacion,contabilidad}/**',
+      '!/src/shared/i18n/**', '!/src/shared/ui/comparador-cambios.tsx',
+    ], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    for (const comprobante of ['/caja/components/BotonComprobante.tsx', '/transacciones/components/DetalleTransaccionDialog.tsx', '/credito/DesembolsoCredito.tsx']) {
+      expect(Object.keys(fuentes).some((ruta) => ruta.endsWith(comprobante))).toBe(true)
+    }
+    expect(Object.entries(fuentes).filter(([, codigo]) => /\bsegmento\b|idSegmento|segmentoEntidad/i.test(codigo)).map(([ruta]) => ruta)).toEqual([])
   })
 })
