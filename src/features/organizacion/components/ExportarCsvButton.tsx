@@ -20,6 +20,8 @@ export function ExportarCsvButton({ ruta, parametros, metodo = 'GET', archivo, e
   const t = useTranslate()
   const autorizado = useAuthStore((state) => state.user?.permisos.includes('org-exportar') ?? false)
   const exportacion = useExportacion<void>({
+    mensajeInvalido: t('El servidor no devolvió un archivo CSV.'),
+    recurso: autorizado ? archivo.replace(/\.csv$/, '') : undefined,
     mutationFn: async (_, signal) => {
       const filtros = { ...parametros, formato: 'csv' }
       const { data, headers } = await recibirArchivo(metodo === 'POST'

@@ -59,7 +59,10 @@ export function BitacoraPage() {
     gcTime: 0,
     retry: false,
   })
-  const exportacion = useExportacion({ mutationFn: (formato: 'csv' | 'pdf', signal) => exportarEventos({ ...filtros!, formato }, signal) })
+  const exportacion = useExportacion<'csv' | 'pdf'>({
+    recurso: puedeExportar ? 'bitacora-auditoria' : undefined, formato: f => f,
+    mutationFn: (formato, signal) => exportarEventos({ ...filtros!, formato }, signal),
+  })
 
   const [desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo'] })
   const consulta = consultaOpciones(desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo)

@@ -326,6 +326,7 @@ test('directorios envia filtros personales en el cuerpo para buscar y exportar',
         roles: ['ADMIN'], permisos: ['org-exportar'], idOrganizacion: null, idAgencia: '001',
       } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
     if (path === '/api/v1/seguridad/directorio-agencias') {
       return route.fulfill({ json: [{
         idAgencia: '001', codigo: 'MTZ-UIO', tipoAgencia: 'Matriz',
