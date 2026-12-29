@@ -4,8 +4,8 @@
   python datos_personales.py      # líneas agregadas desde donde la rama se separó de origin/develop
 
 Datos personales: cédula ecuatoriana, RUC de persona natural o número de tarjeta con dígito verificador válido.
-Contraseñas: cadena de conexión con Pwd=, sqlcmd -P, SQLCMDPASSWORD, mongodb://usuario:clave@ y
-CREATE/ALTER USER o LOGIN ... PASSWORD. Una variable (${X}, {x}, %X%, $(X), <x>) no es una contraseña.
+Contraseñas: en una cadena de conexión, en la línea de órdenes o las variables de sqlcmd, en una URI de MongoDB y
+al crear o cambiar un usuario o login de SQL. Una variable (${X}, {x}, %X%, $(X), <x>) no es una contraseña.
 
 No marca lo que ya está en la base ni los números de prueba de las marcas de tarjeta. Un dato inventado que el
 control confunda con uno real se declara en la misma línea con `dato-sintetico`, a la vista del revisor. Nunca
