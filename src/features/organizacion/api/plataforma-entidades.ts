@@ -123,22 +123,49 @@ export const primerAdministradorSchema = z.object({
 })
 export type PrimerAdministrador = z.infer<typeof primerAdministradorSchema>
 
+/** La cooperativa arranca con dos personas distintas: la segunda aprueba lo que pide la primera */
+export const administradoresSchema = z.array(primerAdministradorSchema).length(2).superRefine((personas, contexto) => {
+  const [primera, segunda] = personas
+  for (const campo of ['username', 'email', 'cedula'] as const) {
+    if (primera?.[campo] && primera[campo].toLowerCase() === segunda?.[campo]?.toLowerCase()) {
+      contexto.addIssue({ code: 'custom', path: [1, campo], message: 'Los dos administradores deben ser personas distintas.' })
+    }
+  }
+})
+
+const administradorInvitadoSchema = z.object({
+  username: z.string(),
+  email: z.string(),
+  estadoInvitacion: z.string().nullish(),
+})
+
 const entidadInicializadaSchema = z.object({
   entidad: entidadPlataformaSchema,
   sembrada: z.literal(true),
-  administrador: z.object({
-    username: z.string(),
-    email: z.string(),
-    estadoInvitacion: z.string().nullish(),
-  }),
+  administradores: z.array(administradorInvitadoSchema),
 })
 export type EntidadInicializada = z.infer<typeof entidadInicializadaSchema>
 
-/** Siembra los catálogos iniciales e invita al primer administrador. Repetible con los mismos datos. */
-export async function inicializarEntidad(id: number, { username, nombres, apellidos, email, cedula }: PrimerAdministrador) {
+const soloDatos = ({ username, nombres, apellidos, email, cedula }: PrimerAdministrador) => ({ username, nombres, apellidos, email, cedula })
+
+/** Siembra los catálogos iniciales e invita a los dos administradores. Repetible con los mismos datos. */
+export async function inicializarEntidad(id: number, administradores: PrimerAdministrador[]) {
   const { data } = await apiClient.post<unknown>(
     `${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/inicializacion`,
-    { username, nombres, apellidos, email, cedula },
+    { administradores: administradores.map(soloDatos) },
   )
   return entidadInicializadaSchema.parse(data)
+}
+
+const administradoresEntidadSchema = z.object({ vigentes: z.number().int().nonnegative(), requeridos: z.number().int().positive() })
+const administradorAgregadoSchema = administradoresEntidadSchema.extend({ administrador: administradorInvitadoSchema })
+
+export async function obtenerAdministradoresEntidad(id: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, { signal })
+  return administradoresEntidadSchema.parse(data)
+}
+
+export async function agregarAdministradorEntidad(id: number, datos: PrimerAdministrador) {
+  const { data } = await apiClient.post<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, soloDatos(datos))
+  return administradorAgregadoSchema.parse(data)
 }

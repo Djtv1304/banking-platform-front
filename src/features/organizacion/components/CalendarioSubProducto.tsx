@@ -49,7 +49,7 @@ export function CalendarioSubProducto() {
       {regla.isPending && <Cargando texto={t('Cargando la regla de calendario…')} />}
       {error && (
         <div className="flex flex-col items-start gap-3">
-          <Aviso tono={reglasSinHabilitar(error) ? undefined : 'error'}>{mensajeErrorRegla(error, traducir)}</Aviso>
+          <Aviso tono={reglasSinHabilitar(error) ? undefined : 'error'} error={error}>{mensajeErrorRegla(error, traducir)}</Aviso>
           {!reglasSinHabilitar(error) && (
             <Button variant="outline" onClick={() => void regla.refetch()}>
               {t('Reintentar')}

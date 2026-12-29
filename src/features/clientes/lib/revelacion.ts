@@ -13,6 +13,8 @@ export interface EstadoRevelacion {
   comprobante: string | null
   codigo: string
   error: string | null
+  /** El error original, para su código de soporte */
+  causa?: unknown
   /** Solo en memoria del componente: nunca en la caché de consultas ni en el almacenamiento del navegador */
   datos: Revelacion | null
 }
@@ -25,7 +27,7 @@ export type AccionRevelacion =
   /** El backend no exige código (MFA apagado): se revela directo */
   | { tipo: 'sinCodigo' }
   | { tipo: 'revelado'; datos: Revelacion }
-  | { tipo: 'fallo'; mensaje: string; nuevoCodigo: boolean }
+  | { tipo: 'fallo'; mensaje: string; nuevoCodigo: boolean; causa?: unknown }
   | { tipo: 'ocultar' }
 
 export const REVELACION_INICIAL: EstadoRevelacion = { fase: 'cerrado', idDesafio: null, comprobante: null, codigo: '', error: null, datos: null }
@@ -45,7 +47,7 @@ export function revelacionReducer(estado: EstadoRevelacion, accion: AccionRevela
       return estado.fase === 'pidiendo' ? { ...estado, fase: 'verificando' } : estado
     case 'verificar':
       return estado.fase === 'codigo' && estado.idDesafio && codigoValido(estado.codigo)
-        ? { ...estado, fase: 'verificando', error: null }
+        ? { ...estado, fase: 'verificando', error: null, causa: undefined }
         : estado
     case 'revelado':
       // Una respuesta que llega después de cancelar no se muestra
@@ -57,6 +59,7 @@ export function revelacionReducer(estado: EstadoRevelacion, accion: AccionRevela
         fase: 'codigo',
         codigo: '',
         error: accion.mensaje,
+        causa: accion.causa,
         idDesafio: accion.nuevoCodigo ? null : estado.idDesafio,
         comprobante: accion.nuevoCodigo ? null : estado.comprobante,
       }

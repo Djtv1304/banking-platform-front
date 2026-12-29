@@ -354,7 +354,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
       </div>
 
       {sinCambios && <Aviso>{t('No cambiaste ningún dato: no hay nada que guardar.')}</Aviso>}
-      {errorGeneral && <Aviso tono="error" error={errorApi}>{errorApi && esErrorProductoPropio(errorApi) ? tKnown(errorGeneral) : errorGeneral}</Aviso>}
+      {errorGeneral ? <Aviso tono="error" error={errorApi}>{errorApi && esErrorProductoPropio(errorApi) ? tKnown(errorGeneral) : errorGeneral}</Aviso> : <CodigoSoporte error={errorApi} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">

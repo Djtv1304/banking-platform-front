@@ -163,4 +163,7 @@ export const oficinasMessages = {
   "Tu usuario no tiene acceso a esta oficina: desactivar, cerrar y bóvedas se hacen desde tu agencia de trabajo.": "Your user has no access to this office: deactivation, closing and vaults are done from your working branch.",
   "Solicita el rol Administrador por separado de otros roles privilegiados.": "Request the Administrator role separately from other privileged roles.",
   "Quita el rol Administrador, cambia el correo y solicítalo de nuevo.": "Remove the Administrator role, change the email and request it again.",
+  "Persona que se daría de alta": "Person who would be added",
+  "Quita el rol Administrador, reactiva al usuario y solicítalo de nuevo.": "Remove the Administrator role, reactivate the user and request it again.",
+  "Tu usuario no tiene acceso a esta oficina": "Your user has no access to this office",
 } as const

@@ -82,7 +82,7 @@ export function PendientesInicio() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold">
-                    {t('Solicitud #{id}', { id: s.idSolicitud })} · {etiquetaObjetivo(s.tipoObjetivo, t)} {idLegible(s.tipoObjetivo, s.idObjetivo, t)}
+                    {t('Solicitud #{id}', { id: s.idSolicitud })} · {etiquetaObjetivo(s.tipoObjetivo, t)} {idLegible(s.tipoObjetivo, s.idObjetivo, t, s.persona)}
                   </span>
                   <span className="block text-xs text-muted-foreground">
                     {responsable(s.solicitante)} · <time dateTime={s.fechaSolicitud}>{fecha(s.fechaSolicitud, language)}</time>

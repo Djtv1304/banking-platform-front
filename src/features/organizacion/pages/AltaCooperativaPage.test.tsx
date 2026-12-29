@@ -3,7 +3,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
-import { primerAdministradorSchema } from '@/features/organizacion/api/plataforma-entidades'
+import { administradoresSchema, primerAdministradorSchema } from '@/features/organizacion/api/plataforma-entidades'
 import { ejecutarAlta, pasosAlta, protegerBorrador, reintentarTalCual } from '@/features/organizacion/lib/alta-cooperativa'
 import { AltaCooperativaPage } from '@/features/organizacion/pages/AltaCooperativaPage'
 
@@ -12,19 +12,21 @@ vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 const entidad = { idEntidad: 3, nombre: 'Cooperativa C', ruc: '1790000000001', estado: 'I', organizacionPendiente: false } as const
 const datosEntidad = { nombre: entidad.nombre, ruc: entidad.ruc }
 const administrador = { username: 'admin.c', nombres: 'Ana', apellidos: 'Demo', email: 'ana@example.invalid', cedula: '1710034065' }
-const inicializada = { entidad, sembrada: true, administrador: { ...administrador, estadoInvitacion: 'pending' } }
+const otra = { username: 'berta.c', nombres: 'Berta', apellidos: 'Demo', email: 'berta@example.invalid', cedula: '0926687856' }
+const administradores = [administrador, otra]
+const inicializada = { entidad, sembrada: true, administradores: administradores.map((persona) => ({ ...persona, estadoInvitacion: 'pending' })) }
 const ruta = '/api/v1/plataforma/entidades'
 
 afterEach(() => vi.restoreAllMocks())
 
 describe('Alta de cooperativa', () => {
-  it('pide los datos de la entidad y del primer administrador y muestra los cuatro pasos', () => {
+  it('pide los datos de la entidad y de los dos administradores y muestra los cuatro pasos', () => {
     const salida = renderToStaticMarkup(
       <QueryClientProvider client={new QueryClient()}>
         <RouterProvider router={createMemoryRouter([{ path: '/', element: <AltaCooperativaPage /> }])} />
       </QueryClientProvider>,
     )
-    for (const texto of ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'alta-ruc', 'alta-cedula', 'alta-email']) {
+    for (const texto of ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'alta-ruc', 'alta-0-cedula', 'alta-1-email']) {
       expect(salida).toContain(texto)
     }
   })
@@ -36,33 +38,41 @@ describe('Alta de cooperativa', () => {
     }
   })
 
+  it('exige dos personas distintas', () => {
+    expect(administradoresSchema.safeParse(administradores).success).toBe(true)
+    expect(administradoresSchema.safeParse([administrador]).success).toBe(false)
+    const repetida = administradoresSchema.safeParse([administrador, { ...otra, email: 'ANA@example.invalid' }])
+    expect(repetida.success).toBe(false)
+    expect(repetida.error?.issues[0]?.path).toEqual([1, 'email'])
+  })
+
   it('registra, crea la organización pendiente e inicializa, en ese orden', async () => {
     const post = vi.spyOn(apiClient, 'post')
       .mockResolvedValueOnce({ data: { ...entidad, organizacionPendiente: true } })
       .mockResolvedValueOnce({ data: entidad })
       .mockResolvedValueOnce({ data: inicializada })
     const vistas: boolean[] = []
-    await ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: (e) => vistas.push(e.organizacionPendiente) })
+    await ejecutarAlta({ entidad: null, datosEntidad, administradores, incierto: { current: false }, onEntidad: (e) => vistas.push(e.organizacionPendiente) })
     expect(post.mock.calls.map(([url]) => url)).toEqual([ruta, `${ruta}/3/organizacion`, `${ruta}/3/inicializacion`])
-    expect(post).toHaveBeenLastCalledWith(`${ruta}/3/inicializacion`, administrador)
+    expect(post).toHaveBeenLastCalledWith(`${ruta}/3/inicializacion`, { administradores })
     expect(vistas).toEqual([true, false])
   })
 
   it('al reintentar no repite el alta: ni con la entidad conocida ni si se guardó sin respuesta', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: inicializada })
-    await ejecutarAlta({ entidad, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() })
-    expect(post).toHaveBeenCalledExactlyOnceWith(`${ruta}/3/inicializacion`, administrador)
+    await ejecutarAlta({ entidad, datosEntidad, administradores, incierto: { current: false }, onEntidad: vi.fn() })
+    expect(post).toHaveBeenCalledExactlyOnceWith(`${ruta}/3/inicializacion`, { administradores })
 
     post.mockReset().mockRejectedValueOnce(new ApiError('Sin red', null, 'network_error')).mockResolvedValue({ data: inicializada })
     vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [entidad] })
-    await ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() })
+    await ejecutarAlta({ entidad: null, datosEntidad, administradores, incierto: { current: false }, onEntidad: vi.fn() })
     expect(post.mock.calls.map(([url]) => url)).toEqual([ruta, `${ruta}/3/inicializacion`])
   })
 
   it('un RUC ya registrado no adopta la entidad existente', async () => {
     vi.spyOn(apiClient, 'post').mockRejectedValue(new ApiError('Existe', 409, 'RUC_DUPLICADO'))
     const get = vi.spyOn(apiClient, 'get')
-    await expect(ejecutarAlta({ entidad: null, datosEntidad, administrador, incierto: { current: false }, onEntidad: vi.fn() }))
+    await expect(ejecutarAlta({ entidad: null, datosEntidad, administradores, incierto: { current: false }, onEntidad: vi.fn() }))
       .rejects.toMatchObject({ code: 'RUC_DUPLICADO' })
     expect(get).not.toHaveBeenCalled()
   })

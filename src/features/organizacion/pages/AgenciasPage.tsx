@@ -1,6 +1,6 @@
-import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion, obtenerContextoAgencias } from '@/features/auth'
+import { useAlcanceOficina } from '@/features/organizacion/hooks/useAlcanceOficina'
+import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { DoorClosed, FileText, Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 
@@ -38,9 +38,7 @@ export function AgenciasPage() {
   const puedeEditar = usePuedeFuncion('agencias.editar', esAdmin)
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', esAdmin)
   const agencias = useAgenciasAdmin()
-  const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
-  /* Quien también opera en caja o asesoría solo actúa sobre su agencia de trabajo (lo exige el servidor) */
-  const fueraDeAlcance = (idAgencia: string) => contexto.data !== undefined && !contexto.data.alcanceGlobal && contexto.data.idAgencia !== idAgencia
+  const fueraDeAlcance = useAlcanceOficina()
   const [estado, setEstado] = useState('')
   const cerradas = useAgenciasCerradas(estado === 'C')
   const ciudades = useCiudades('ECU')

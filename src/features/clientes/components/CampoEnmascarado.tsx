@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { ShieldCheck } from 'lucide-react'
 
@@ -62,7 +63,7 @@ export function AvisoOcultamiento() {
 export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlRevelacion }) {
   const t = useTranslateKnown()
   const etiquetaVisible = t(etiqueta)
-  const { fase, idDesafio, codigo, error } = control.estado
+  const { fase, idDesafio, codigo, error, causa } = control.estado
   if (fase === 'cerrado' || fase === 'visible') return null
   const verificando = fase === 'verificando'
 
@@ -74,7 +75,7 @@ export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiquet
         {t('Para ver {etiqueta} completo escribe el código de 6 dígitos de tu app de autenticación. La consulta queda registrada a tu nombre.').replace('{etiqueta}', etiquetaVisible)}
       </p>
       {fase === 'pidiendo' && <p role="status" className="text-muted-foreground">{t("Preparando la verificación…")}</p>}
-      {error && <p role="alert" className="text-destructive">{t(error)}</p>}
+      {error && <p role="alert" className="text-destructive">{t(error)}<CodigoSoporte error={causa} /></p>}
       {(fase === 'codigo' || verificando) && idDesafio && (
         <form className="flex flex-col gap-2" noValidate onSubmit={(event) => { event.preventDefault(); control.enviar() }}>
           <Label htmlFor={id}>{t("Código de verificación")}</Label>

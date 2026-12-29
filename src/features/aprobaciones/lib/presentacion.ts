@@ -26,8 +26,8 @@ export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string
 }
 
 /** El identificador del objetivo en palabras del negocio cuando es un código interno */
-export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje: Message, valores?: MessageValues) => string) {
-  if (tipoObjetivo === 'AltaUsuario') return t('Usuario nuevo')
+export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje: Message, valores?: MessageValues) => string, persona?: { nombre: string; username: string } | null) {
+  if (tipoObjetivo === 'AltaUsuario') return persona ? `${persona.nombre} (${persona.username})` : t('Usuario nuevo')
   return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo
 }
 

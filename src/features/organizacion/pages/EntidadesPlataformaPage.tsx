@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router'
-import { Blocks, ListChecks, LoaderCircle, Pencil, Plus, RefreshCw, Save } from 'lucide-react'
+import { Blocks, ListChecks, LoaderCircle, Pencil, Plus, RefreshCw, Save, UserPlus } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { AdministradoresEntidadDialog } from '@/features/organizacion/components/AdministradoresEntidadDialog'
 import { ModulosEntidadDialog } from '@/features/organizacion/components/ModulosEntidadDialog'
 import {
   PLATAFORMA_ENTIDADES_KEY,
@@ -46,6 +47,7 @@ export function EntidadesPlataformaPage() {
   const [formulario, setFormulario] = useState<EntidadPlataforma | null>(null)
   const [aviso, setAviso] = useState<'guardada' | 'modulos' | null>(null)
   const [modulosDe, setModulosDe] = useState<EntidadPlataforma | null>(null)
+  const [administradoresDe, setAdministradoresDe] = useState<number | null>(null)
   const disparador = useRef<HTMLElement | null>(null)
 
   const abrir = (valor: EntidadPlataforma) => {
@@ -87,6 +89,20 @@ export function EntidadesPlataformaPage() {
           >
             <Blocks aria-hidden />{t('Módulos')}
           </Button>
+          {(!e.organizacionPendiente || e.idEntidad === ID_ENTIDAD_PRINCIPAL) && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('Administradores de la entidad {id}', { id: e.idEntidad })}
+              onClick={() => {
+                disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+                setAviso(null)
+                setAdministradoresDe(e.idEntidad)
+              }}
+            >
+              <UserPlus aria-hidden />{t('Administradores')}
+            </Button>
+          )}
           {e.idEntidad !== ID_ENTIDAD_PRINCIPAL && e.estado === 'I' && (
             <Button asChild variant="outline" size="sm">
               <Link to={`${RUTA_ALTA_COOPERATIVA}?entidad=${e.idEntidad}`} aria-label={t('Continuar el alta de la entidad {id}', { id: e.idEntidad })}>
@@ -130,6 +146,13 @@ export function EntidadesPlataformaPage() {
           idEntidad={modulosDe.idEntidad}
           onCerrar={() => setModulosDe(null)}
           onGuardados={() => { setModulosDe(null); setAviso('modulos') }}
+          onRestaurarFoco={() => disparador.current?.focus()}
+        />
+      )}
+      {administradoresDe !== null && (
+        <AdministradoresEntidadDialog
+          idEntidad={administradoresDe}
+          onCerrar={() => setAdministradoresDe(null)}
           onRestaurarFoco={() => disparador.current?.focus()}
         />
       )}

@@ -30,7 +30,7 @@ export function useRevelacion(idCliente: number, campos: readonly CampoRevelable
       despachar({ tipo: 'sinCodigo' })
       despachar({ tipo: 'revelado', datos: await revelarDatos(idCliente, { campos: [...campos] }) })
     } catch (error) {
-      despachar({ tipo: 'fallo', ...errorRevelacion(error) })
+      despachar({ tipo: 'fallo', ...errorRevelacion(error), causa: error })
     }
   }
 
@@ -42,7 +42,7 @@ export function useRevelacion(idCliente: number, campos: readonly CampoRevelable
       const datos = await revelarDatos(idCliente, { campos: [...campos], idDesafio: estado.idDesafio, comprobante: estado.comprobante, codigo: estado.codigo })
       despachar({ tipo: 'revelado', datos })
     } catch (error) {
-      despachar({ tipo: 'fallo', ...errorRevelacion(error) })
+      despachar({ tipo: 'fallo', ...errorRevelacion(error), causa: error })
     }
   }
 
