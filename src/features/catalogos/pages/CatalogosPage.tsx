@@ -13,6 +13,7 @@ import { GeografiaEcuador } from '@/features/catalogos/components/GeografiaEcuad
 import { CatalogosPropios } from '@/features/catalogos/components/CatalogosPropios'
 import { CatalogosOficiales } from '@/features/catalogos/components/CatalogosOficiales'
 import { HomologacionesCiiu } from '@/features/catalogos/components/HomologacionesCiiu'
+import { HorariosCanal } from '@/features/catalogos/components/HorariosCanal'
 import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
 import { ImportarGeografia } from '@/features/catalogos/components/ImportarGeografia'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
@@ -109,6 +110,7 @@ export function CatalogosPage() {
             {clave === 'geografia-ecuador' && crear && publicadorCiiu && <ImportarGeografia key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
+            {clave === 'canales' && consultar && <HorariosCanal puedeEditar={editar} />}
             {catalogo && (
               <TablaCatalogo
                 key={catalogo.clave}
