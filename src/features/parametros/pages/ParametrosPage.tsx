@@ -8,7 +8,7 @@ import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
-import { Gauge, Search, SlidersHorizontal } from 'lucide-react'
+import { ChartLine, Gauge, Search, SlidersHorizontal } from 'lucide-react'
 import { hasAnyRole, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { LIMITES_ROLES } from '@/features/parametros/api/limites.contract'
 import { Aviso, Button, Cargando, Input, Paginacion } from '@/shared/ui'
@@ -52,7 +52,10 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
   const filtrar = (cambiar: (valor: string) => void, valor: string) => { cambiar(valor); setPage(1) }
   const seleccionClase = 'rounded-lg border border-border bg-field px-3 py-2 text-sm'
   return <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
-    <header className="flex flex-wrap items-end justify-between gap-4"><div>{auditoria ? <h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><SlidersHorizontal aria-hidden />{t("Historial de parámetros")}</h1> : <PersonalizacionParametros titulo={t("Parámetros")} />}{!enPoliticas && <p className="mt-2 text-muted-foreground">{auditoria ? t("Consulta los valores de negocio vigentes, programados e históricos.") : t("Valores de negocio, programaciones e historial. Las condiciones pasadas se conservan.")}</p>}</div>{!enPoliticas && !auditoria && hasAnyRole(usuario?.roles ?? [], LIMITES_ROLES.consultar) && <Button asChild variant="outline"><Link to="/parametros/limites-operacion"><Gauge aria-hidden />{tKnown('Límites operativos por transacción y canal')}</Link></Button>}</header>
+    <header className="flex flex-wrap items-end justify-between gap-4"><div>{auditoria ? <h1 className="flex items-center gap-3 text-[40px] font-bold tracking-tight text-heading"><SlidersHorizontal aria-hidden />{t("Historial de parámetros")}</h1> : <PersonalizacionParametros titulo={t("Parámetros")} />}{!enPoliticas && <p className="mt-2 text-muted-foreground">{auditoria ? t("Consulta los valores de negocio vigentes, programados e históricos.") : t("Valores de negocio, programaciones e historial. Las condiciones pasadas se conservan.")}</p>}</div>{!enPoliticas && !auditoria && hasAnyRole(usuario?.roles ?? [], LIMITES_ROLES.consultar) && <div className="flex flex-wrap gap-2">
+      <Button asChild variant="outline"><Link to="/parametros/limites-operacion"><Gauge aria-hidden />{tKnown('Límites operativos por transacción y canal')}</Link></Button>
+      <Button asChild variant="outline"><Link to="/parametros/series-indices"><ChartLine aria-hidden />{t('Tasas e índices')}</Link></Button>
+    </div>}</header>
     {mostrarPoliticas && <nav aria-label={t('Parámetros')} className="flex max-w-full gap-1 self-start rounded-2xl bg-muted p-1">
       {([['General', false], ['Políticas de acceso', true]] as const).map(([titulo, valor]) =>
         <button key={titulo} type="button" aria-pressed={seguridad === valor} onClick={() => elegirSeguridad(valor)}

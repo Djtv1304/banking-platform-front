@@ -34,6 +34,8 @@ export const feriadoFormSchema = z
       .max(LARGO_MAXIMO_NOMBRE_FERIADO, `Máximo ${LARGO_MAXIMO_NOMBRE_FERIADO} caracteres.`),
     fechaDesde: fechaFeriado('Elige el primer día de descanso.'),
     fechaHasta: fechaFeriado('Elige el último día de descanso.'),
+    local: z.boolean(),
+    idCiudad: z.string(),
     trasladado: z.boolean(),
     fechaOriginal: z.string(),
     motivoTraslado: z.string().trim().max(LARGO_MAXIMO_MOTIVO_TRASLADO, `Máximo ${LARGO_MAXIMO_MOTIVO_TRASLADO} caracteres.`),
@@ -46,6 +48,9 @@ export const feriadoFormSchema = z
       } else if (diasDelRango(fechaDesde, fechaHasta) > MAXIMO_DIAS_FERIADO) {
         ctx.addIssue({ code: 'custom', path: ['fechaHasta'], message: `Un feriado dura como máximo ${MAXIMO_DIAS_FERIADO} días.` })
       }
+    }
+    if (valores.local && !valores.idCiudad) {
+      ctx.addIssue({ code: 'custom', path: ['idCiudad'], message: 'Elige la ciudad.' })
     }
     if (!valores.trasladado) return
     if (!ES_FECHA.test(valores.fechaOriginal)) {
@@ -78,6 +83,8 @@ export const valoresIniciales = (feriado: Feriado | null): FeriadoFormInput => (
   nombre: feriado?.nombre ?? '',
   fechaDesde: feriado?.fechaDesde ?? '',
   fechaHasta: feriado?.fechaHasta ?? '',
+  local: feriado ? esLocal(feriado) : false,
+  idCiudad: feriado?.idCiudad ? String(feriado.idCiudad) : '',
   trasladado: feriado?.esTrasladado ?? false,
   fechaOriginal: feriado?.fechaOriginal ?? '',
   motivoTraslado: feriado?.motivoTraslado ?? '',
@@ -85,9 +92,13 @@ export const valoresIniciales = (feriado: Feriado | null): FeriadoFormInput => (
 
 export function aEntrada(datos: FeriadoFormData): FeriadoEntrada {
   const { nombre, fechaDesde, fechaHasta } = datos
-  return datos.trasladado
-    ? { nombre, fechaDesde, fechaHasta, fechaOriginal: datos.fechaOriginal, motivoTraslado: datos.motivoTraslado }
-    : { nombre, fechaDesde, fechaHasta }
+  return {
+    nombre,
+    fechaDesde,
+    fechaHasta,
+    ...(datos.local && { idCiudad: Number(datos.idCiudad) }),
+    ...(datos.trasladado && { fechaOriginal: datos.fechaOriginal, motivoTraslado: datos.motivoTraslado }),
+  }
 }
 
 /** Solo lo que cambió respecto del feriado guardado; `null` si no cambió nada */
@@ -96,6 +107,7 @@ export function aParche(feriado: Feriado, datos: FeriadoFormData): FeriadoParche
   if (datos.nombre !== feriado.nombre) parche.nombre = datos.nombre
   if (datos.fechaDesde !== feriado.fechaDesde) parche.fechaDesde = datos.fechaDesde
   if (datos.fechaHasta !== feriado.fechaHasta) parche.fechaHasta = datos.fechaHasta
+  if (esLocal(feriado) && Number(datos.idCiudad) !== feriado.idCiudad) parche.idCiudad = Number(datos.idCiudad)
   if (!datos.trasladado) {
     if (feriado.esTrasladado || feriado.fechaOriginal !== null) {
       parche.fechaOriginal = null
@@ -108,11 +120,11 @@ export function aParche(feriado: Feriado, datos: FeriadoFormData): FeriadoParche
   return Object.keys(parche).length ? parche : null
 }
 
-/** Un feriado local llega en la lista, pero el backend todavía no deja cambiarlo */
-export const esEditable = (feriado: Feriado) => feriado.festivaNacional && feriado.idCiudad === null
+/** Rige solo en una ciudad y no cambia el calendario contable */
+export const esLocal = (feriado: Pick<Feriado, 'festivaNacional'>) => !feriado.festivaNacional
 
-/** Se cambia o se borra solo si es nacional y aún no empieza: lo ya vivido no se toca */
-export const esModificable = (feriado: Feriado, fechaVigente: string) => esEditable(feriado) && feriado.fechaDesde > fechaVigente
+/** Se cambia o se borra solo si aún no empieza: lo ya vivido no se toca */
+export const esModificable = (feriado: Pick<Feriado, 'fechaDesde'>, fechaVigente: string) => feriado.fechaDesde > fechaVigente
 
 const MENSAJES: Record<string, string> = {
   FERIADO_LOCAL_NO_SOPORTADO: 'Los feriados locales todavía no se pueden cambiar desde aquí.',
@@ -122,7 +134,9 @@ const MENSAJES: Record<string, string> = {
   TRASLADO_INVALIDO: 'El día original no puede caer dentro del descanso trasladado.',
   CAMBIO_VACIO: 'No cambiaste nada.',
   FERIADO_NO_ENCONTRADO: 'El feriado ya no existe. Recarga la lista.',
-  FERIADO_DUPLICADO: 'Se cruza con otro feriado nacional, o ya existe uno con ese nombre y ese primer día.',
+  FERIADO_DUPLICADO: 'Se cruza con otro feriado del mismo alcance, o ya existe uno con ese nombre y ese primer día.',
+  FERIADO_AMBITO_INMUTABLE: 'Un feriado nacional no pasa a ser local. Elimínalo y regístralo con su ciudad.',
+  CIUDAD_NO_ENCONTRADA: 'La ciudad elegida no existe en el catálogo.',
   FECHA_EN_CURSO: 'Solo se pueden cambiar días posteriores a la fecha contable vigente.',
   DIA_CERRADO: 'Uno de los días ya está cerrado contablemente.',
   PERIODO_CERRADO: 'El mes de una de las fechas ya está cerrado.',

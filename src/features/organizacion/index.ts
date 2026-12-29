@@ -2,6 +2,7 @@ export { ResumenCambioProducto } from '@/features/organizacion/components/Resume
 
 export { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 
+export { ResumenReglaCalendario } from '@/features/organizacion/components/ResumenReglaCalendario'
 export { ResumenNumeracion } from '@/features/organizacion/components/ResumenNumeracion'
 export { listarAgencias } from '@/features/organizacion/api/agencias.api'
 

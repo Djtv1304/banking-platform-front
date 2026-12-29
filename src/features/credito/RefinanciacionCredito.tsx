@@ -5,11 +5,12 @@ import { useMutation } from '@tanstack/react-query'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 import { TablaCredito } from '@/features/credito/TablaCredito'
+import { VencimientoCuota, type FechasCuota } from '@/features/credito/VencimientoCuota'
 
 type TipoRevision = 'Refinanciacion' | 'Reestructuracion'
 type Condiciones = { tipo: TipoRevision; plazoMeses: number; capitalizarInteres: boolean }
 type Decimal = string | number
-type Cuota = { numero: number; vencimiento: string; capital: Decimal; interes: Decimal; valor: Decimal }
+type Cuota = { numero: number; capital: Decimal; interes: Decimal; valor: Decimal } & FechasCuota
 type Plan = {
   tasaNominalAnual?: Decimal
   totalIntereses?: Decimal
@@ -50,7 +51,7 @@ function DetalleCuotas({ titulo, plan }: { titulo: string; plan: Plan }) {
   const t = useTranslate()
   return <section className="min-w-0 rounded-lg border p-4" aria-label={titulo}>
     <TablaCredito caption={titulo} columns={[t("Cuota"), t("Vencimiento"), t("Capital"), t("Interés"), t("Importe")]} rows={plan.plan.map(c => ({
-      id: c.numero, header: c.numero, cells: [c.vencimiento, moneda(c.capital), moneda(c.interes), moneda(c.valor)],
+      id: c.numero, header: c.numero, cells: [<VencimientoCuota {...c} />, moneda(c.capital), moneda(c.interes), moneda(c.valor)],
     }))} />
   </section>
 }
