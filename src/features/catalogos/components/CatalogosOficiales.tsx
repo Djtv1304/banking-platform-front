@@ -1,0 +1,170 @@
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState, type SubmitEvent } from 'react'
+
+import { useAuthStore } from '@/features/auth'
+import {
+  listarEdiciones, listarOficiales, listarValoresOficiales, publicarOficial, revisarOficial,
+} from '@/features/catalogos/api/catalogos-oficiales.api'
+import { toApiError } from '@/shared/api'
+import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+
+const claveCatalogos = ['catalogos', 'oficiales'] as const
+const mensajes: Record<string, string> = {
+  CODIGO_DUPLICADO: 'El código se repite.',
+  CODIGO_INVALIDO: 'El código contiene caracteres no admitidos.',
+  CODIGO_CIIU_INVALIDO: 'La estructura del código no corresponde a CIIU.',
+  PADRE_CIIU_INVALIDO: 'Incluye el código padre correcto en la misma edición.',
+  NOMBRE_INVALIDO: 'Revisa la longitud y los caracteres del nombre.',
+  CATALOGO_SIN_JERARQUIA: 'Deja vacía la columna Padre para este catálogo.',
+}
+
+function nombreCatalogo(catalogo: string) {
+  if (catalogo === 'ciiu') return 'CIIU detallado'
+  if (catalogo === 'profesiones') return 'Profesiones'
+  return `SEPS · ${catalogo.slice(5)}`
+}
+
+export function CatalogosOficiales({ puedePublicar }: { puedePublicar: boolean }) {
+  const usuario = useAuthStore(s => s.user)
+  if (!usuario?.idOrganizacion) return null
+  const ambito = [usuario.idOrganizacion, usuario.idUsuario] as const
+  return <Panel key={JSON.stringify(ambito)} ambito={ambito} puedePublicar={puedePublicar} />
+}
+
+function Panel({ ambito, puedePublicar }: { ambito: readonly [string, string]; puedePublicar: boolean }) {
+  const [catalogo, setCatalogo] = useState('ciiu')
+  const lista = useQuery({
+    queryKey: [...claveCatalogos, ...ambito, 'lista'],
+    queryFn: ({ signal }) => listarOficiales(signal),
+    gcTime: 0, retry: false,
+  })
+  const catalogos = new Set(['ciiu', 'profesiones', ...(lista.data ?? [])])
+  return <div className="grid gap-4">
+    <section className="grid gap-4 rounded-xl border bg-card p-4">
+      <label className="grid gap-1 text-sm font-medium">Catálogo oficial
+        <select className="rounded-lg border bg-field p-2" value={catalogo} onChange={evento => setCatalogo(evento.currentTarget.value)}>
+          {[...catalogos].map(opcion => <option key={opcion} value={opcion}>{nombreCatalogo(opcion)}</option>)}
+        </select>
+      </label>
+      {lista.isError && <Aviso tono="error">{toApiError(lista.error).message}</Aviso>}
+      <Consulta key={catalogo} catalogo={catalogo} ambito={ambito} />
+    </section>
+    {puedePublicar && <CargarEdicion />}
+  </div>
+}
+
+function Consulta({ catalogo, ambito }: { catalogo: string; ambito: readonly [string, string] }) {
+  const [version, setVersion] = useState('')
+  const [buscar, setBuscar] = useState('')
+  const clave = [...claveCatalogos, ...ambito, catalogo] as const
+  const historial = useQuery({
+    queryKey: [...clave, 'ediciones'], queryFn: ({ signal }) => listarEdiciones(catalogo, signal),
+    gcTime: 0, retry: false,
+  })
+  const valores = useInfiniteQuery({
+    queryKey: [...clave, 'valores', version, buscar],
+    queryFn: ({ pageParam, signal }) => listarValoresOficiales(catalogo, {
+      version: version || undefined, buscar: buscar || undefined, despues: pageParam || undefined,
+    }, signal),
+    initialPageParam: '',
+    getNextPageParam: ultima => ultima.siguiente ?? undefined,
+    gcTime: 0, retry: false,
+  })
+  const registros = valores.data?.pages.flatMap(pagina => pagina.valores) ?? []
+  return <>
+    <label className="grid gap-1 text-sm">Edición
+      <select className="rounded-lg border bg-field p-2" value={version} onChange={evento => setVersion(evento.currentTarget.value)}>
+        <option value="">Vigente hoy</option>
+        {historial.data?.map(e => <option value={e.version} key={e.version}>
+          {e.version} · {e.vigenciaDesde}{e.vigenciaHasta ? ` a ${e.vigenciaHasta}` : ''}
+        </option>)}
+      </select>
+    </label>
+    {historial.isError && <Aviso tono="error">{toApiError(historial.error).message}</Aviso>}
+    <form className="flex flex-wrap items-end gap-2" onSubmit={evento => {
+      evento.preventDefault()
+      setBuscar(String(new FormData(evento.currentTarget).get('buscar') ?? '').trim())
+    }}>
+      <label className="grid flex-1 gap-1 text-sm">Buscar por código o nombre
+        <Input name="buscar" maxLength={120} />
+      </label>
+      <Button type="submit" variant="outline">Buscar</Button>
+    </form>
+    {valores.isPending ? <Cargando texto="Cargando valores…" /> : valores.isError
+      ? <Aviso tono="error">{toApiError(valores.error).message}</Aviso>
+      : registros.length === 0 ? <Aviso>No hay valores para esta consulta.</Aviso>
+      : <div className="overflow-auto" tabIndex={0} aria-label="Valores oficiales">
+        <table className="w-full text-left text-sm">
+          <thead><tr><th>Código</th><th>Nombre</th><th>Padre</th></tr></thead>
+          <tbody>{registros.map(valor => <tr key={valor.codigo} className="border-t">
+            <td className="py-2 pr-4">{valor.codigo}</td><td>{valor.nombre}</td><td>{valor.padre ?? '—'}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    {valores.hasNextPage && <Button type="button" variant="outline" className="w-fit"
+      disabled={valores.isFetchingNextPage} onClick={() => void valores.fetchNextPage()}>Cargar más</Button>}
+  </>
+}
+
+function CargarEdicion() {
+  const [familia, setFamilia] = useState('ciiu')
+  const cliente = useQueryClient()
+  const revisar = useMutation({ mutationFn: revisarOficial, retry: false })
+  const publicar = useMutation({
+    mutationFn: publicarOficial, retry: false,
+    onSuccess: () => cliente.invalidateQueries({ queryKey: claveCatalogos }),
+  })
+  const enCurso = revisar.isPending || publicar.isPending
+  const error = revisar.error ?? publicar.error
+  const revision = revisar.data
+  const rechazadas = revision?.filas.filter(fila => fila.error) ?? []
+  function enviar(evento: SubmitEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    const datos = new FormData(evento.currentTarget)
+    const archivo = datos.get('archivo')
+    if (!(archivo instanceof File) || !archivo.size) return
+    publicar.reset()
+    revisar.mutate({
+      catalogo: familia === 'seps' ? `seps-${String(datos.get('tabla') ?? '').trim()}` : familia,
+      version: String(datos.get('version') ?? '').trim(),
+      fuente: String(datos.get('fuente') ?? '').trim(),
+      desde: String(datos.get('desde') ?? ''),
+      archivo,
+    })
+  }
+  return <section className="grid gap-3 rounded-xl border bg-card p-4">
+    <h2 className="font-semibold">Importar edición oficial</h2>
+    <p className="text-sm text-muted-foreground">
+      Carga una edición completa en CSV UTF-8 con Codigo, Nombre y Padre. Solo CIIU usa la columna Padre.
+    </p>
+    <form className="grid gap-3" onSubmit={enviar} onChange={() => { revisar.reset(); publicar.reset() }}>
+      <fieldset disabled={enCurso} className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">Familia
+          <select className="rounded-lg border bg-field p-2" value={familia} onChange={e => setFamilia(e.currentTarget.value)}>
+            <option value="ciiu">CIIU detallado</option><option value="profesiones">Profesiones</option><option value="seps">SEPS</option>
+          </select>
+        </label>
+        {familia === 'seps' && <label className="grid gap-1 text-sm">Identificador de tabla SEPS
+          <Input name="tabla" required maxLength={59} pattern="[a-z0-9]+(?:\-[a-z0-9]+)*" />
+        </label>}
+        <label className="grid gap-1 text-sm">Versión <Input name="version" maxLength={32} required /></label>
+        <label className="grid gap-1 text-sm">Vigente desde <Input name="desde" type="date" required /></label>
+        <label className="grid gap-1 text-sm">Enlace a la fuente oficial <Input name="fuente" type="url" maxLength={400} required /></label>
+        <label className="grid gap-1 text-sm">Archivo CSV <Input type="file" name="archivo" accept=".csv,text/csv" required /></label>
+        <Button type="submit" className="w-fit">{revisar.isPending ? 'Revisando…' : 'Revisar archivo'}</Button>
+      </fieldset>
+    </form>
+    {error && <Aviso tono="error">{toApiError(error).message}</Aviso>}
+    {revision && !publicar.data && <>
+      <Aviso>{revision.filas.length} filas revisadas · {rechazadas.length} con errores.</Aviso>
+      {rechazadas.length > 0 && <ul className="max-h-48 list-inside list-disc overflow-auto text-sm">
+        {rechazadas.map(fila => <li key={fila.fila}>Fila {fila.fila} · {mensajes[fila.error ?? ''] ?? 'Fila rechazada'}</li>)}
+      </ul>}
+      <Button type="button" className="w-fit" disabled={enCurso || rechazadas.length > 0}
+        onClick={() => publicar.mutate(revision.idImportacion)}>
+        {publicar.isPending ? 'Publicando…' : 'Publicar edición'}
+      </Button>
+    </>}
+    {publicar.data && <Aviso>{publicar.data.filasAplicadas} valores en la edición publicada.</Aviso>}
+  </section>
+}
