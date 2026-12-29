@@ -33,6 +33,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/integridad` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Rango, validación y resultados. [Pruebas y límites](localizacion-auditoria.md) |
 | `/auditoria/alertas` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Bandeja, detalle y reglas. [Pruebas y límites](localizacion-auditoria.md) |
 | `/sistema/tareas` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Monitor, horario e historial. |
+| `/notificaciones` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias ES/EN; pendiente la verificación en navegador |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/plataforma/entidades` | IMPLEMENTADO, 2026-12-25 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
 | `/plataforma/entidades/alta` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |

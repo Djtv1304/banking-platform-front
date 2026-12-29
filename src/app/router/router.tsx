@@ -18,6 +18,7 @@ import { BOVEDA_ROLES } from '@/features/boveda'
 import { RetornoBusquedaClientes } from '@/features/clientes'
 import { CONTABILIDAD_ROLES, ConAvisoApertura, PLANTILLAS_ROLES } from '@/features/contabilidad'
 import { ALERTAS_ROLES, TAREAS_ROLES } from '@/features/auditoria'
+import { NOTIFICACIONES_ROLES } from '@/features/notificaciones'
 import { GuestOnly, RequireAuth, RequireMatriz, RequirePermiso, RequirePlataforma, RequireProfile, RequireRoles, SessionRestoring } from '@/app/router/guards'
 import { ErrorDePantalla, PaginaNoEncontrada } from '@/app/router/pantallas'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
@@ -29,6 +30,7 @@ import { SinPermisoAgencias } from '@/app/router/SinPermisoAgencias'
 const aprobaciones = () => import('@/features/aprobaciones/paginas')
 const atm = () => import('@/features/atm/paginas')
 const auditoria = () => import('@/features/auditoria/paginas')
+const notificaciones = () => import('@/features/notificaciones/paginas')
 const boveda = () => import('@/features/boveda/paginas')
 const caja = () => import('@/features/caja/paginas')
 const catalogos = () => import('@/features/catalogos/paginas')
@@ -114,6 +116,10 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={ALERTAS_ROLES} />,
             children: [{ element: <RequireMatriz />, children: [{ path: '/auditoria/alertas', ...pagina(auditoria, (m) => <m.AlertasPage />) }] }],
+          },
+          {
+            element: <RequireRoles allowed={NOTIFICACIONES_ROLES} />,
+            children: [{ element: <RequireMatriz />, children: [{ path: '/notificaciones', ...pagina(notificaciones, (m) => <m.HistorialAvisosPage />) }] }],
           },
           {
             element: <RequireRoles allowed={TAREAS_ROLES} />,
