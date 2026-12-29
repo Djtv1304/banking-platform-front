@@ -142,3 +142,41 @@ test('quien reemplaza sin ser administrador ve Aprobaciones y el aviso de fin, n
   await expect(page.getByRole('navigation').getByRole('link', { name: 'Organigrama' })).toHaveCount(0)
   await expect(page.getByText(/Terminó el encargo de Luis QA como reemplazo de Ana QA/)).toBeVisible()
 })
+
+// PAR-I06 · El reemplazo no tiene rol de jefe: si puede decidir (y en qué rango) lo dice el servidor en cada solicitud.
+const responsable = (sujeto: string, nombre: string, idInterno: number) => ({ sujeto, nombre, idInterno })
+async function solicitudPorEncargo(page: Page, dentroDelRango: boolean) {
+  await simular(page, ['CAJERO'])
+  const decisiones: string[] = []
+  const solicitud = () => ({
+    idSolicitud: 7, codigoTransaccion: 'ORG-AGENCIA-EDITAR', tipoObjetivo: 'Agencia', idObjetivo: '002', idAgencia: '001',
+    estado: decisiones.length ? 'Ejecutada' : 'Pendiente', fechaSolicitud: '2026-12-02T10:00:00', solicitante: responsable('user_sol', 'Eva QA', 3),
+    resolutor: decisiones.length ? responsable('user_qa', 'Luis QA', 32) : null, fechaResolucion: null, comentario: null, codigoError: null,
+    puedeAprobar: dentroDelRango && !decisiones.length, puedeRechazar: dentroDelRango && !decisiones.length, puedeCancelar: false,
+    delegante: decisiones.length ? responsable('user_ana', 'Ana QA', 31) : null,
+    antes: { idAgencia: '002', estado: 'A' }, despues: { idAgencia: '002', estado: 'I' }, eventos: [],
+  })
+  await page.route('**/api/v1/aprobaciones/7**', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: solicitud() })
+    decisiones.push(new URL(route.request().url()).pathname)
+    return route.fulfill({ json: { idSolicitud: 7, estado: 'Ejecutada' } })
+  })
+  await page.goto('/aprobaciones/7')
+  await expect(page.getByRole('heading', { name: 'Solicitud #7' })).toBeVisible()
+  return decisiones
+}
+
+test('PAR-I06: el reemplazo sin rol de jefe aprueba dentro del rango y queda a nombre de quien reemplaza', async ({ page }) => {
+  const decisiones = await solicitudPorEncargo(page, true)
+  await page.getByRole('button', { name: 'Aprobar' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Aprobar' }).click()
+  await expect(page.getByText('Decidió como reemplazo de Ana QA(31)')).toBeVisible()
+  expect(decisiones).toEqual(['/api/v1/aprobaciones/7/aprobar'])
+})
+
+test('PAR-I06: fuera del rango el reemplazo no tiene con qué decidir', async ({ page }) => {
+  const decisiones = await solicitudPorEncargo(page, false)
+  await expect(page.getByRole('button', { name: 'Actualizar estado' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
+  expect(decisiones).toEqual([])
+})
