@@ -15,6 +15,7 @@ describe('valores de campos adicionales', () => {
     ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales'],
     ['oficinas', '001', '/api/v1/organizacion/agencias/001/campos-adicionales'],
     ['clientes', 15, '/api/v1/clientes/15/campos-adicionales'],
+    ['garantias', 15, '/api/v1/creditos/bienes-garantia/15/campos-adicionales'],
   ] as const)('usa la operación de %s con el identificador solicitado', async (recurso, id, ruta) => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [campo], status: 200 })
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ status: 204 })
