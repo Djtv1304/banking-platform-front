@@ -19,6 +19,8 @@ describe('series de tasas e índices (#869)', () => {
     vi.mocked(apiClient.get).mockResolvedValue({ status: 200, data: [SERIE, { ...SERIE, codigo: 'IPC', ultimaFecha: '2026-11-30', ultimoValor: '10.25000000' }] })
     const series = await listarSeries()
     expect(series[0].ultimoValor).toBeUndefined()
+    // Un servidor sin series oficiales no manda el campo
+    expect(series[0].oficial).toBe(false)
     expect(series[1]).toMatchObject({ ultimaFecha: '2026-11-30', ultimoValor: 10.25 })
     vi.mocked(apiClient.get).mockResolvedValue({ status: 200, data: [{ ...SERIE, unidad: 'EUROS' }] })
     await expect(listarSeries()).rejects.toMatchObject({ code: 'respuesta_invalida' })
@@ -41,6 +43,14 @@ describe('series de tasas e índices (#869)', () => {
     vi.mocked(apiClient.post).mockResolvedValue({ status: 200, data: '' })
     await expect(cargarValores('IPC', carga)).rejects.toMatchObject({ code: SIN_CONFIRMAR_SERIE })
     await expect(crearSerie(serieNuevaSchema.parse(SERIE))).rejects.toMatchObject({ code: SIN_CONFIRMAR_SERIE })
+  })
+
+  it('sólo envía «oficial» cuando se pide', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status: 201, data: { ...SERIE, oficial: true } })
+    await expect(crearSerie(serieNuevaSchema.parse({ ...SERIE, oficial: true }))).resolves.toMatchObject({ oficial: true })
+    expect(apiClient.post).toHaveBeenLastCalledWith(RUTA, { ...SERIE, oficial: true })
+    await crearSerie(serieNuevaSchema.parse(SERIE))
+    expect(apiClient.post).toHaveBeenLastCalledWith(RUTA, SERIE)
   })
 
   it('normaliza el código y exige los datos de la serie', () => {

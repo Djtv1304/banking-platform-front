@@ -19,8 +19,9 @@ export async function listarSeries(signal?: AbortSignal) {
   return leer(serieSchema.array(), data, status)
 }
 
-export async function crearSerie(serie: SerieNueva) {
-  const { data, status } = await apiClient.post<unknown>(SERIES_ENDPOINTS.lista, serie)
+export async function crearSerie({ oficial, ...serie }: SerieNueva) {
+  // Solo viaja al pedirla: un servidor sin series oficiales no conoce el campo
+  const { data, status } = await apiClient.post<unknown>(SERIES_ENDPOINTS.lista, { ...serie, ...(oficial && { oficial }) })
   return leer(serieSchema, data, status, SIN_CONFIRMAR_SERIE)
 }
 

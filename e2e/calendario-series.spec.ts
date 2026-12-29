@@ -244,6 +244,56 @@ test('quien sólo consulta ve los valores sin poder cargar, también en inglés'
   await expect(main.getByRole('cell', { name: 'Nov 30, 2026' })).toBeVisible()
 })
 
+test('el administrador de plataforma crea una serie oficial; el resto de ADMIN la ve sin cargarla', async ({ page }) => {
+  const oficial = { ...serie, codigo: 'IPC', nombre: 'Índice de precios QA', oficial: true }
+  const enviadas: unknown[] = []
+  let ajena = true
+  const rutas: Record<string, Ruta> = {
+    [SERIES]: () => ({ json: enviadas.length ? [serie, oficial] : [serie] }),
+    [`${SERIES}/IPC/valores`]: pagina([registrado('2026-11-30', 11)]),
+    [`POST ${SERIES}`]: (peticion: Request) => {
+      if (ajena) {
+        ajena = false
+        return { status: 409, json: { code: 'OTRA_COOPERATIVA_LO_IMPIDE', detail: 'Cooperativa Norte QA: Ya hay una serie con ese código.' } }
+      }
+      enviadas.push(peticion.postDataJSON())
+      return { status: 201, json: oficial }
+    },
+  }
+  const persona = { idUsuario: 'qa', nombre: 'Personal QA', email: 'qa@example.invalid', idOrganizacion: null, idAgencia: '001', roles: ['ADMIN'], permisos: [] }
+  await preparar(page, { ...rutas, '/auth/me': { ...persona, administradorPlataforma: true } })
+  await page.goto(SERIES)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Nueva serie' }).click()
+  const alta = page.getByRole('dialog', { name: 'Nueva serie' })
+  await alta.getByLabel('Código').fill('IPC')
+  await alta.getByLabel('Nombre').fill(oficial.nombre)
+  await alta.getByLabel('Unidad').selectOption('PORCENTAJE')
+  await alta.getByLabel('Periodicidad').selectOption('MENSUAL')
+  await alta.getByLabel('Fuente').fill(serie.fuente)
+  await alta.getByLabel('Serie oficial, común a todas las cooperativas').click()
+  await alta.getByRole('button', { name: 'Crear serie' }).click()
+  await expect(alta.getByText('Cooperativa Norte QA: Ya hay una serie con ese código.')).toBeVisible()
+  await alta.getByRole('button', { name: 'Crear serie' }).click()
+  await expect(main.getByRole('heading', { level: 1, name: oficial.nombre })).toBeVisible()
+  await expect(main.getByText('Oficial', { exact: true })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Cargar valores' })).toBeVisible()
+  expect(enviadas).toEqual([oficial])
+
+  await page.unrouteAll()
+  await preparar(page, rutas)
+  await page.goto(SERIES)
+  await expect(main.getByRole('row', { name: /IPC/ }).getByText('Oficial', { exact: true })).toBeVisible()
+  await expect(main.getByText('Oficial', { exact: true })).toHaveCount(1)
+  await main.getByRole('button', { name: 'Nueva serie' }).click()
+  await expect(alta.getByLabel('Código')).toBeVisible()
+  await expect(alta.getByRole('checkbox')).toHaveCount(0)
+  await alta.getByRole('button', { name: 'Cancelar' }).click()
+  await main.getByRole('link', { name: oficial.nombre }).click()
+  await expect(main.getByText('solo el administrador de plataforma carga sus valores', { exact: false })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Cargar valores' })).toHaveCount(0)
+})
+
 test('fuera de la Matriz y con el back anterior a PAR-I03 lo explica', async ({ page }) => {
   await preparar(page, {
     [SERIES]: [serie],
