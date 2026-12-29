@@ -5,7 +5,7 @@ import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { desbloquear, leerAcceso, referenciaSchema } from '@/features/usuarios/api/accesoPersonal'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+import { Button, Cargando, ErrorApi, Input } from '@/shared/ui'
 
 export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean }) {
   const t = useTranslate()
@@ -44,7 +44,7 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
       }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
     </div>
     {acceso.isPending && <Cargando texto={t('Cargando la ficha del usuario…')} />}
-    {acceso.isError && <Aviso tono="error">{t('No pudimos consultar el acceso. Actualiza la ficha.')}</Aviso>}
+    {acceso.isError && <ErrorApi error={acceso.error} mensaje={t('No pudimos consultar el acceso. Actualiza la ficha.')} /> }
     {a && <>
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {([
@@ -84,7 +84,7 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
       </div>}
     </>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
-    {liberar.isError && <Aviso tono="error">{error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
-      error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')}</Aviso>}
+    {liberar.isError && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
+      error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }
   </section>
 }
