@@ -45,7 +45,8 @@ const MENSAJES_PROPIOS = [DEFAULT_MESSAGE, NETWORK_MESSAGE, MENSAJE_LECTURA_AGOT
 
 /** Texto que escribió el front, no el servidor (corte, tiempo agotado, fallo inesperado): el único que la interfaz puede traducir. */
 export function mensajePropio({ status, message }: Pick<ApiError, 'status' | 'message'>) {
-  return status === null ? MENSAJES_PROPIOS.find((mensaje) => mensaje === message) : undefined
+  if (status === null) return MENSAJES_PROPIOS.find((mensaje) => mensaje === message)
+  return Object.values(MENSAJES_RESTRICCION).find((mensaje) => mensaje === message)
 }
 
 /** E4-08 (#386) · Lo responde cualquier operación de dinero mientras la contabilidad no tenga inicio */
@@ -54,8 +55,16 @@ export const MENSAJE_APERTURA_REQUERIDA = 'Falta el asiento de apertura o confir
 /** La sesión ya trabaja en otra agencia: el servidor no acepta escrituras de una página abierta en la anterior */
 export const CONTEXTO_AGENCIA_DESACTUALIZADO = 'CONTEXTO_AGENCIA_DESACTUALIZADO'
 
+/** PAR-I01 · Restricciones de la cooperativa que frenan aperturas, ventanilla, créditos y cualquier movimiento */
+const MENSAJES_RESTRICCION: Readonly<Record<string, string>> = {
+  OPERACION_SOLO_SOCIOS: 'La cooperativa es cerrada: el cliente necesita su cuenta de certificados de aportación, con el primer aporte, para operar.',
+  AUTORIZACION_TERCEROS_REQUERIDA: 'El cliente no tiene certificados de aportación y la cooperativa no registra autorización para operar con terceros. Abre su cuenta de certificados de aportación o pide a un administrador que registre la autorización en los datos de la cooperativa.',
+  OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación para su segmento.',
+}
+
 /** Códigos que pueden salir de cualquier módulo: el mismo texto en toda la aplicación */
 const MENSAJES_GLOBALES: Readonly<Record<string, string>> = {
+  ...MENSAJES_RESTRICCION,
   APERTURA_REQUERIDA: MENSAJE_APERTURA_REQUERIDA,
   [CONTEXTO_AGENCIA_DESACTUALIZADO]: 'Cambió tu agencia de trabajo. Recarga la página y vuelve a intentarlo.',
 }

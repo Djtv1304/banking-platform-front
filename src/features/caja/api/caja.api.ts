@@ -3,7 +3,7 @@ import type { Language } from '@/shared/i18n/language-store'
 import type { z } from 'zod'
 
 
-import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, mensajePropio, toApiError } from '@/shared/api'
 import { certificadosVentanillaSchema } from '@/features/caja/api/certificados.contract'
 import {
   comprobanteDepositoSchema,
@@ -531,7 +531,8 @@ export function mensajeErrorCaja(error: unknown, que: string, escritura: boolean
   if ((e.status === 400 || e.status === 422) && e.fields.length > 0) return traducirMensajePropio('Revisa los campos marcados.', language)
   if (/dotaci[oó]n\s+inicial/i.test(e.message)) return traducirMensajePropio('Solicita primero la dotación inicial en Mi ventanilla: la jornada no opera hasta recibir ese efectivo.', language)
   // 409 u otros 4xx traen un detalle legible del backend
-  return e.message
+  const propio = mensajePropio(e)
+  return propio ? traducirMensajePropio(propio, language) : e.message
 }
 
 export function mensajePermisoAdministrarCaja(error: unknown, language: Language = 'es') {
@@ -665,6 +666,9 @@ export function mensajeErrorDeposito(error: unknown, que: string, escritura: boo
 
 /** Qué cambió mientras la solicitud esperaba la aprobación, según su `codigoError` */
 const CAUSAS_FALLIDA: Record<string, string> = {
+  OPERACION_SOLO_SOCIOS: 'Mientras se aprobaba la solicitud, el cliente dejó de cumplir el requisito de certificados de aportación.',
+  AUTORIZACION_TERCEROS_REQUERIDA: 'Mientras se aprobaba la solicitud, operar con este cliente pasó a exigir la autorización para operar con terceros.',
+  OPERACION_NO_AUTORIZADA: 'Mientras se aprobaba la solicitud, la operación dejó de estar autorizada para la cooperativa.',
   SERIES_EFECTIVO_NO_COINCIDEN: 'Cambiaron los billetes que requieren registrar su serie mientras se aprobaba la solicitud.',
   DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos.',
   PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.',

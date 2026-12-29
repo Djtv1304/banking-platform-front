@@ -1,4 +1,4 @@
-import { toApiError } from '@/shared/api'
+import { mensajePropio, toApiError } from '@/shared/api'
 import type { Language } from '@/shared/i18n/language-store'
 import type { Message } from '@/shared/i18n/catalog'
 import type { useTranslate } from '@/shared/i18n/use-translate'
@@ -23,7 +23,9 @@ export class ErrorInterfazCredito extends Error {
 
 export function errorCredito(t: Translate, error: unknown) {
   if (error instanceof ErrorInterfazCredito) return t(error.key)
-  return toApiError(error).message
+  const api = toApiError(error)
+  const propio = mensajePropio(api)
+  return propio ? t(propio) : api.message
 }
 
 export function dineroCreditoExacto(language: Language, value: string) {

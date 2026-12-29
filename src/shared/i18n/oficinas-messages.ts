@@ -115,7 +115,11 @@ export const oficinasMessages = {
   "Solicitar aprobación de la matriz": "Request matrix approval",
   "Cierre o suspensión dispuesto por el organismo de control": "Closure or suspension ordered by the supervisory body",
   "Informe a la Asamblea (cierre)": "Report to the Assembly (closure)",
-  "Fecha de cierre": "Closing date",
   "La institución no tiene transferencias interbancarias configuradas.": "The institution has no interbank transfers configured.",
   "La cooperativa no tiene autorizada esta operación para su segmento.": "The cooperative is not authorized to perform this operation for its segment.",
+  "La cooperativa es cerrada: el cliente necesita su cuenta de certificados de aportación, con el primer aporte, para operar.": "This is a closed cooperative: the customer needs a contribution certificate account, with its first contribution, to transact.",
+  "El cliente no tiene certificados de aportación y la cooperativa no registra autorización para operar con terceros. Abre su cuenta de certificados de aportación o pide a un administrador que registre la autorización en los datos de la cooperativa.": "The customer has no contribution certificates and the cooperative has no authorization on record to operate with third parties. Open their contribution certificate account or ask an administrator to record the authorization in the cooperative details.",
+  "Mientras se aprobaba la solicitud, el cliente dejó de cumplir el requisito de certificados de aportación.": "While the request was awaiting approval, the customer stopped meeting the contribution certificate requirement.",
+  "Mientras se aprobaba la solicitud, operar con este cliente pasó a exigir la autorización para operar con terceros.": "While the request was awaiting approval, transacting with this customer began to require the authorization to operate with third parties.",
+  "Mientras se aprobaba la solicitud, la operación dejó de estar autorizada para la cooperativa.": "While the request was awaiting approval, the cooperative stopped being authorized for the operation.",
 } as const
