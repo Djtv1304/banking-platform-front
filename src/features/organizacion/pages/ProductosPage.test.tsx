@@ -20,6 +20,8 @@ vi.mock('@/features/auth', async () => {
     usePuedeFuncion: (_funcion: string, anterior: boolean) => anterior,
     hasPermission,
     PERMISOS,
+    useAuthStore: (selector: (estado: { user: { idOrganizacion: string; idUsuario: string } }) => unknown) =>
+      selector({ user: { idOrganizacion: 'org_qa', idUsuario: 'user_qa' } }),
     usePermisos: () => (estado.roles.includes('ADMIN') ? estado.permisos : []),
   }
 })
@@ -169,6 +171,7 @@ describe('DetalleProductoPage', () => {
     expect(salida).toContain('href="/productos?grupo=CTA"')
     expect(salida).toContain('Productos · Cuentas')
     expect(salida).toContain('data-catalogos="Cuenta"')
+    expect(salida).toContain('Campos adicionales')
   })
 
   it('ADMIN edita, cambia estado y agrega subproductos', () => {
