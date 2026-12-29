@@ -1,4 +1,5 @@
 import { translate, isMessage } from '@/shared/i18n/catalog'
+import { formatDateTime } from '@/shared/i18n/formats'
 import { LOCALES, type Language } from '@/shared/i18n/language-store'
 import type { TonoInsignia } from '@/shared/ui'
 import type { TipoMovimientoCaja } from '@/features/catalogos'
@@ -7,22 +8,15 @@ import type { CajaFisica, Dotacion, Jornada, MovimientoCaja } from '@/features/c
 /* Cómo se muestran los datos de la ventanilla (sin UI, para poder probarlo aparte) */
 
 const MONTO = new Intl.NumberFormat('es-EC', { style: 'currency', currency: 'USD' })
-/** La hora es la de la cooperativa (Ecuador), sin importar dónde esté el navegador */
-const FECHA_HORA = new Intl.DateTimeFormat('es-EC', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  hourCycle: 'h23',
-  timeZone: 'America/Guayaquil',
-})
 
 /** La cooperativa opera solo en USD: «$1.234,50» */
 export const formatearMonto = (valor: number, language: Language = 'es') => language === 'es' ? MONTO.format(valor) : new Intl.NumberFormat(LOCALES[language], { style: 'currency', currency: 'USD' }).format(valor)
 
-/** «14 oct 2026, 17:15»; si no es una fecha válida se muestra tal cual */
-export function formatearFechaHora(iso: string, language: Language = 'es') {
-  const fecha = new Date(iso)
-  return Number.isNaN(fecha.getTime()) ? iso : language === 'es' ? FECHA_HORA.format(fecha) : new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23', timeZone: 'America/Guayaquil' }).format(fecha)
-}
+/** «14 oct 2026, 17:15», en la hora de la cooperativa (Ecuador), sin importar dónde esté el navegador */
+export const formatearFechaHora = (iso: string, language: Language = 'es') => formatDateTime(language, iso)
+
+/** «OPI-00000012»: la misma referencia que lleva el aviso al cliente */
+export const referenciaOperacion = (idOperacion: number) => `OPI-${String(idOperacion).padStart(8, '0')}`
 
 const DIA_ECUADOR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' })
 
