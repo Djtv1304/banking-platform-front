@@ -1,13 +1,13 @@
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 
 import { solicitarCambioLimite, solicitarLimite } from '@/features/parametros/api/limites.api'
 import type { Limite, LimiteEntrada, LimiteParche } from '@/features/parametros/api/limites.contract'
+import { Campo, SELECT } from '@/features/parametros/components/Campo'
 import { formularioLimiteSchema, limiteAFormulario, mensajeErrorLimite, yaRige } from '@/features/parametros/lib/limites'
-import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, MontoInput } from '@/shared/ui'
+import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, MontoInput } from '@/shared/ui'
 
 export interface Opcion {
   valor: string
@@ -32,20 +32,6 @@ interface Props {
   /** Describe el alcance del límite que se cambia */
   descripcion?: string
   onSolicitado: (idSolicitud: number) => void
-}
-
-const SELECT = 'h-10 w-full rounded-lg border border-input bg-field px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
-function Campo({ id, etiqueta, ayuda, error, children }: { id: string; etiqueta: string; ayuda?: string; error?: string; children: ReactNode }) {
-  const known = useTranslateKnown()
-  return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{etiqueta}</Label>
-      {children}
-      {ayuda && !error && <p id={`${id}-ayuda`} className="text-xs text-muted-foreground">{ayuda}</p>}
-      {error && <p id={`${id}-error`} className="text-sm text-destructive">{known(error)}</p>}
-    </div>
-  )
 }
 
 /**

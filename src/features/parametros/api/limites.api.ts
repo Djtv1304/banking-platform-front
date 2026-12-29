@@ -1,5 +1,4 @@
-import type { z } from 'zod'
-
+import { leer } from '@/features/parametros/api/leer'
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import {
   acumuladoRetiroSchema,
@@ -13,12 +12,6 @@ import {
 } from '@/features/parametros/api/limites.contract'
 
 export const SIN_CONFIRMAR_LIMITE = 'sin_confirmar'
-
-function leer<T extends z.ZodType>(schema: T, data: unknown, status: number, codigo = 'respuesta_invalida'): z.infer<T> {
-  const r = schema.safeParse(data)
-  if (!r.success) throw new ApiError('No pudimos leer la respuesta del servidor.', status, codigo)
-  return r.data
-}
 
 /** E1-11 · Límites globales y de la agencia consultada */
 export async function listarLimites(idAgencia: string | null, signal?: AbortSignal) {

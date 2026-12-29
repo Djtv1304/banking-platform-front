@@ -1,7 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test'
 import { switchLanguage } from './helpers/idioma-simulado'
 
-/** #869 (PAR-I03): regla de calendario del subproducto, con la API simulada. Toda ruta no prevista responde 404 */
+/** #869 (PAR-I03): regla de calendario del subproducto y series de tasas e índices, con la API simulada. Toda ruta no prevista responde 404 */
 test.use({ locale: 'es-EC' })
 
 const HOY = '2026-12-29'
@@ -133,4 +133,127 @@ test('quien aprueba ve el cambio de calendario con palabras', async ({ page }) =
   await expect(cambio).toContainText('Consumo QA · Crédito QA')
   await expect(cambio.getByRole('row', { name: /Si el vencimiento cae en día no hábil/ })).toContainText('Pasa al siguiente día hábil')
   await expect(page.getByRole('main').getByText('Calendario del modelo comercial', { exact: false })).toBeVisible()
+})
+
+const SERIES = '/parametros/series-indices'
+const serie = { codigo: 'TASA_ACTIVA', nombre: 'Tasa activa referencial QA', unidad: 'PORCENTAJE', periodicidad: 'MENSUAL', fuente: 'Banco Central QA' }
+const registrado = (fecha: string, valor: number, extra = {}) => ({ fecha, valor, revision: 1, vigente: true, responsable: 'Ana QA(7)', fechaCreacion: '2026-12-01T15:00:00Z', ...extra })
+const pagina = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 25 })
+
+test('crea una serie, carga tres valores y los muestra con su fecha', async ({ page }) => {
+  let creada: unknown = null, carga: { valores: { fecha: string; valor: string }[]; corregir: boolean } | null = null
+  const valores = () => (carga?.valores ?? []).map((v) => registrado(v.fecha, Number(v.valor))).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const inesperadas = await preparar(page, {
+    [SERIES]: () => ({ json: creada ? [{ ...serie, ultimaFecha: valores()[0]?.fecha ?? null, ultimoValor: valores()[0]?.valor ?? null }] : [] }),
+    [`POST ${SERIES}`]: (peticion) => {
+      creada = peticion.postDataJSON()
+      return { status: 201, json: { ...serie, ultimaFecha: null, ultimoValor: null } }
+    },
+    [`${SERIES}/TASA_ACTIVA/valores`]: () => ({ json: pagina(valores()) }),
+    [`POST ${SERIES}/TASA_ACTIVA/valores`]: (peticion) => {
+      carga = peticion.postDataJSON() as typeof carga
+      return { json: { registrados: 3, corregidos: 0, sinCambios: 0 } }
+    },
+  })
+  await page.goto(SERIES)
+  const main = page.getByRole('main')
+  await expect(main.getByText('No hay series registradas')).toBeVisible()
+  await main.getByRole('button', { name: 'Nueva serie' }).click()
+  const alta = page.getByRole('dialog', { name: 'Nueva serie' })
+  await alta.getByRole('button', { name: 'Crear serie' }).click()
+  await expect(alta.getByText('Elige una opción.')).toHaveCount(2)
+  await alta.getByLabel('Código').fill('tasa_activa')
+  await alta.getByLabel('Nombre').fill(serie.nombre)
+  await alta.getByLabel('Unidad').selectOption('PORCENTAJE')
+  await alta.getByLabel('Periodicidad').selectOption('MENSUAL')
+  await alta.getByLabel('Fuente').fill(serie.fuente)
+  await alta.getByRole('button', { name: 'Crear serie' }).click()
+
+  await expect(main.getByRole('heading', { level: 1, name: serie.nombre })).toBeVisible()
+  expect(creada).toEqual(serie)
+  await main.getByRole('button', { name: 'Cargar valores' }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Cargar valores' })
+  const area = dialogo.getByLabel('Una fecha y un valor por línea')
+  await area.fill('Fecha\tValor\n30/09/2026\t10,25\n31/02/2026\t10,5\n30/11/2026\t11')
+  await dialogo.getByRole('button', { name: 'Cargar valores' }).click()
+  await expect(dialogo.getByRole('alert')).toContainText('Línea 3: Fecha inválida.')
+  await expect(area).toBeFocused()
+  expect(carga).toBeNull()
+  await area.fill('Fecha\tValor\n30/09/2026\t10,25\n31/10/2026\t10,5\n30/11/2026\t11')
+  await expect(dialogo.getByRole('row')).toHaveCount(4)
+  await dialogo.getByRole('button', { name: 'Cargar valores' }).click()
+
+  await expect(dialogo).toBeHidden()
+  expect(carga).toEqual({ valores: [{ fecha: '2026-09-30', valor: '10.25' }, { fecha: '2026-10-31', valor: '10.5' }, { fecha: '2026-11-30', valor: '11' }], corregir: false })
+  await expect(main.getByText('Valores nuevos: 3. Reemplazados: 0. Sin cambios: 0.')).toBeVisible()
+  const tabla = main.getByRole('table', { name: 'Valores de la serie' })
+  await expect(tabla.getByRole('row')).toHaveCount(4)
+  for (const [fecha, valor] of [['30 sept 2026', '10,25'], ['31 oct 2026', '10,5'], ['30 nov 2026', '11']]) await expect(tabla.getByRole('row', { name: new RegExp(fecha) })).toContainText(valor)
+
+  await main.getByRole('link', { name: 'Volver a tasas e índices' }).click()
+  await expect(main.getByRole('row', { name: /Tasa activa referencial QA/ })).toContainText('30 nov 2026')
+  expect(inesperadas).toEqual([])
+})
+
+test('enseña qué valor cambia y sólo lo reemplaza al confirmarlo', async ({ page }) => {
+  const cargas: { corregir: boolean }[] = []
+  await preparar(page, {
+    [SERIES]: [{ ...serie, ultimaFecha: '2026-11-30', ultimoValor: 11 }],
+    [`${SERIES}/TASA_ACTIVA/valores`]: (_: Request, url: URL) => ({ json: pagina(url.searchParams.get('historial') === 'true'
+      ? [registrado('2026-11-30', 11.5, { revision: 2 }), registrado('2026-11-30', 11, { vigente: false })]
+      : [registrado('2026-11-30', cargas.some((c) => c.corregir) ? 11.5 : 11)]) }),
+    [`POST ${SERIES}/TASA_ACTIVA/valores`]: (peticion: Request) => {
+      const carga = peticion.postDataJSON() as { corregir: boolean }
+      cargas.push(carga)
+      return carga.corregir ? { json: { registrados: 0, corregidos: 1, sinCambios: 0 } } : { status: 409, json: { code: 'VALOR_YA_REGISTRADO', detail: 'x' } }
+    },
+  })
+  await page.goto(`${SERIES}/TASA_ACTIVA`)
+  const main = page.getByRole('main')
+  await main.getByRole('button', { name: 'Cargar valores' }).click()
+  const dialogo = page.getByRole('dialog')
+  const area = dialogo.getByLabel('Una fecha y un valor por línea')
+  await area.fill('30/11/2026 12')
+  await dialogo.getByRole('button', { name: 'Cargar valores' }).click()
+  await expect(dialogo.getByRole('button', { name: 'Reemplazar valores' })).toBeVisible()
+  // Cambiar el texto anula la confirmación anterior
+  await area.fill('30/11/2026 11,5')
+  await dialogo.getByRole('button', { name: 'Cargar valores' }).click()
+  await expect(dialogo.getByRole('alert')).toContainText(/30 nov 2026: 11.*cambia a.*11,5/)
+  await dialogo.getByRole('button', { name: 'Reemplazar valores' }).click()
+  await expect(dialogo).toBeHidden()
+  expect(cargas.map((c) => c.corregir)).toEqual([false, false, true])
+  await expect(main.getByText('Reemplazados: 1.', { exact: false })).toBeVisible()
+
+  await main.getByLabel('Incluir valores reemplazados').click()
+  await main.getByRole('button', { name: 'Buscar' }).click()
+  await expect(main.getByRole('cell', { name: 'Reemplazado', exact: true })).toBeVisible()
+  await expect(main.getByRole('cell', { name: 'Vigente', exact: true })).toBeVisible()
+})
+
+test('quien sólo consulta ve los valores sin poder cargar, también en inglés', async ({ page }) => {
+  await preparar(page, { [SERIES]: [serie], [`${SERIES}/TASA_ACTIVA/valores`]: pagina([registrado('2026-11-30', 11.25)]) }, 'SUPERVISOR')
+  await page.goto(SERIES)
+  const main = page.getByRole('main')
+  await expect(main.getByRole('button', { name: 'Nueva serie' })).toHaveCount(0)
+  await main.getByRole('link', { name: serie.nombre }).click()
+  await expect(main.getByRole('cell', { name: /11,25/ })).toBeVisible()
+  await expect(main.getByRole('button', { name: 'Cargar valores' })).toHaveCount(0)
+  await switchLanguage(page, 'en')
+  await expect(main.getByRole('cell', { name: '11.25%' })).toBeVisible()
+  await expect(main.getByRole('cell', { name: 'Nov 30, 2026' })).toBeVisible()
+})
+
+test('fuera de la Matriz y con el back anterior a PAR-I03 lo explica', async ({ page }) => {
+  await preparar(page, {
+    [SERIES]: [serie],
+    '/auth/agencias': { idAgencia: '002', idAgenciaPrincipal: '002', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, agenciaEsMatriz: false },
+  })
+  await page.goto(SERIES)
+  await expect(page.getByRole('main').getByText('Las tasas e índices solo se cambian desde la agencia Matriz.')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('button', { name: 'Nueva serie' })).toHaveCount(0)
+  await page.unrouteAll()
+  await preparar(page, {})
+  await page.goto(SERIES)
+  await expect(page.getByRole('main').getByText('Las series de índices todavía no están habilitadas.')).toBeVisible()
 })
