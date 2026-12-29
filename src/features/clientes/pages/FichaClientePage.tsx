@@ -30,6 +30,7 @@ import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
 import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
+import { useTextosFichaCliente } from '@/features/parametros/hooks/useTextosFichaCliente'
 import { IndicadorHabilitacion } from '@/features/clientes/components/IndicadorHabilitacion'
 import { useAgencias } from '@/features/catalogos'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
@@ -127,6 +128,7 @@ function ClienteNoEncontrado() {
 
 function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes: boolean }) {
   const t = useTranslateKnown()
+  const { rotulo, textoAyuda } = useTextosFichaCliente()
   const locale = LOCALES[useLanguage()]
   const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const ubicacion = useLocation()
@@ -209,11 +211,15 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       </Tabs.List>
 
       <Seccion id="ficha-identidad" titulo={t("Identidad")} conservar={false}>
+        {textoAyuda && <details className="rounded-lg border p-3 text-sm">
+          <summary className="cursor-pointer font-medium">{t('Ayuda')}</summary>
+          <p className="mt-2 whitespace-pre-wrap break-words">{textoAyuda}</p>
+        </details>}
         <dl className="grid gap-5 sm:grid-cols-2">
           <Dato etiqueta={t('Documento ({tipo})').replace('{tipo}', (Object.hasOwn(TIPO_DOCUMENTO_LABEL, cliente.tipoDocumento) ? t(TIPO_DOCUMENTO_LABEL[cliente.tipoDocumento]) : cliente.tipoDocumento))}>
             <CampoEnmascarado idCliente={id} campo="identificacion" valor={cliente.identificacion} etiqueta={t("el documento")} />
           </Dato>
-          <Dato etiqueta={t("Tipo de cliente")}>{t(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</Dato>
+          <Dato etiqueta={rotulo ? `${rotulo} · ${t('Tipo')}` : t('Tipo de cliente')}>{t(TIPO_CLIENTE_LABEL[cliente.tipoCliente])}</Dato>
           {cliente.tipoCliente === 'Natural' ? (
             <Dato etiqueta={t("Fecha de nacimiento")}>
               {cliente.fechaNacimientoEnmascarada

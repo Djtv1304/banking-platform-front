@@ -3,6 +3,7 @@ import { type SubmitEvent } from 'react'
 import { z } from 'zod'
 
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
+import { EditarTextosFichaCliente } from '@/features/parametros/components/TextosFichaCliente'
 import { apiClient, toApiError } from '@/shared/api'
 import { useLanguageStore } from '@/shared/i18n/language-store'
 import { Aviso, Button, Input, Textarea } from '@/shared/ui'
@@ -98,6 +99,7 @@ function Contenido({ titulo, idioma, sesion, puedeEditar }: {
         <p className="mt-2 whitespace-pre-wrap break-words">{consultaAyuda.data.texto}</p>
       </details>}
       {consultaAyuda.data?.manualClave === claveManual && <ManualParametros idioma={idioma} />}
+      {puedeEditar && <EditarTextosFichaCliente />}
       {puedeEditar && <details className="rounded-lg border border-border p-3 text-sm">
         <summary className="cursor-pointer font-medium">Personalizar esta pantalla</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
