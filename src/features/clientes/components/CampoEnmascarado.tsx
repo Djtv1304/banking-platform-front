@@ -59,7 +59,9 @@ export function AvisoOcultamiento() {
 }
 
 /** Panel en línea (sin portal) para pedir el código de la app de autenticación */
-export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlRevelacion }) {
+type ControlPanelRevelacion = Omit<ControlRevelacion, 'estado'> & { estado: Omit<ControlRevelacion['estado'], 'datos'> }
+
+export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlPanelRevelacion }) {
   const t = useTranslateKnown()
   const etiquetaVisible = t(etiqueta)
   const { fase, idDesafio, codigo, error } = control.estado

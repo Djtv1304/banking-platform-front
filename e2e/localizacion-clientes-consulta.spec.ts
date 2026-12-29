@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { switchLanguage } from './helpers/idioma-simulado'
 
 test.use({ locale: 'es-EC' })
-async function clientes(page: Page, modo: 'normal' | 'juridico' | 'cajero' | 'error' = 'normal') {
+async function clientes(page: Page, modo: 'normal' | 'juridico' | 'cajero' | 'error' | 'personal' | 'sin-personal' = 'normal') {
   await page.addInitScript(() => localStorage.setItem('enquocoop-language', 'es'))
   const id = modo === 'juridico' ? 43 : 42
   const ficha = { idCliente: id, identificacion: '******4065', tipoDocumento: modo === 'juridico' ? 'R' : 'C', tipoCliente: modo === 'juridico' ? 'Juridico' : 'Natural', nombres: modo === 'juridico' ? '' : 'Ana QA', apellidos: modo === 'juridico' ? null : 'Prueba', razonSocial: modo === 'juridico' ? 'Empresa Activo QA' : null, estado: modo === 'cajero' ? 'Guardar' : 'Activo', email: 'a***@example.invalid', telefonoCelular: '******4567', telefonoConvencional: null, nombreComercial: modo === 'juridico' ? 'Activo' : null, estadoCivil: modo === 'juridico' ? null : 'Soltero', idActividadEconomica: null, fechaNacimiento: null, fechaNacimientoEnmascarada: modo === 'juridico' ? null : '2000', fechaConstitucion: modo === 'juridico' ? '2000-01-15' : null, fechaRegistro: '2026-11-06T10:00:00Z', direcciones: [], emailVerificado: false, idAgenciaRegistro: '001' }
@@ -12,7 +12,7 @@ async function clientes(page: Page, modo: 'normal' | 'juridico' | 'cajero' | 'er
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), url = new URL(req.url()), path = url.pathname
     if (path === '/api/v1/auth/refresh' && req.method() === 'POST') return route.fulfill({ status: 204 })
-    if (path === '/api/v1/auth/me') return route.fulfill({ json: { idUsuario: 'qa-clientes', nombre: 'Personal QA', email: 'qa@example.invalid', roles: [modo === 'cajero' ? 'CAJERO' : 'ASESOR'], permisos: [], autorizacion: { activa: true, version: 'a'.repeat(64), funciones: ['clientes.consultar', ...(modo === 'cajero' ? [] : ['clientes.editar'])], rutas: [] }, idOrganizacion: null, idAgencia: '001' } })
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: { idUsuario: 'qa-clientes', nombre: 'Personal QA', email: 'qa@example.invalid', roles: [modo === 'cajero' ? 'CAJERO' : 'ASESOR'], permisos: [], autorizacion: { activa: true, version: 'a'.repeat(64), funciones: ['clientes.consultar', ...(modo === 'cajero' ? [] : ['clientes.editar']), ...(modo === 'personal' ? ['clientes.verSensible'] : [])], rutas: [] }, idOrganizacion: ['personal', 'sin-personal'].includes(modo) ? 'org-qa' : null, idAgencia: '001' } })
     if (path === '/api/v1/auth/agencias') {
       const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
       return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, agenciaEsMatriz: true } })
@@ -20,6 +20,17 @@ async function clientes(page: Page, modo: 'normal' | 'juridico' | 'cajero' | 'er
     if (path === '/api/v1/catalogos/agencias') return route.fulfill({ json: [{ idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', estado: 'A', principal: true, provincia: 'Pichincha', ciudad: 'Quito' }] })
     if (path === '/api/v1/catalogos/actividades-economicas') return route.fulfill({ json: [{ idActividadEconomica: 1, descripcion: 'Actividad personalizada ñ', areaActividad: 'Sector QA' }] })
     if (path === '/api/v1/clientes/busqueda' && req.method() === 'POST') { const body = req.postDataJSON(); queries.push({ url: req.url(), body }); return route.fulfill({ json: { items: [ficha], page: body.page, pageSize: 20, total: 25 } }) }
+    if (['personal', 'sin-personal'].includes(modo) && path === `/api/v1/clientes/${id}/campos-adicionales`) return route.fulfill({ json: [] })
+    const personales = `/api/v1/clientes/${id}/campos-adicionales/personales`
+    if (modo === 'personal' && path.startsWith(personales)) {
+      if (path === personales && req.method() === 'GET') return route.fulfill({ json: [
+        { clave: 'referencia', etiqueta: 'Referencia privada QA', valor: null, obligatorio: true, editable: true, tipo: 'TEXTO' },
+      ] })
+      writes.push({ path, body: req.postDataJSON() })
+      if (req.method() === 'PUT') return route.fulfill({ status: 204 })
+      if (path.endsWith('/desafio')) return route.fulfill({ json: { requiereCodigo: true, idDesafio: 'reto', comprobante: 'firma', expiraEn: '2027-01-01T00:00:00Z' } })
+      return route.fulfill({ json: { valor: 'Valor sintético revelado' } })
+    }
     if (path === `/api/v1/clientes/${id}` && req.method() === 'PATCH') {
       writes.push({ path, body: req.postDataJSON() })
       if (writes.length === 1) return route.fulfill({ status: 400, json: { codigo: 'EXTERNO_QA', detail: 'Activo' } })
@@ -32,6 +43,42 @@ async function clientes(page: Page, modo: 'normal' | 'juridico' | 'cajero' | 'er
   })
   return { queries, writes, blocked, documents }
 }
+
+test('guarda un campo personal y revela su valor solo tras MFA', async ({ page }) => {
+  const api = await clientes(page, 'personal')
+  await page.goto('/clientes-busqueda/42')
+  await page.getByText('Campos adicionales', { exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Campos personales adicionales' })
+  await expect(panel).toBeVisible()
+  await expect(panel.getByText('Valor sintético revelado')).toBeHidden()
+  await panel.getByLabel('Referencia privada QA', { exact: true }).fill('Valor nuevo QA')
+  await panel.getByRole('button', { name: 'Guardar campos personales' }).click()
+  await expect(panel.getByText('Guardamos los campos personales.')).toBeVisible()
+  expect(api.writes.at(-1)?.body).toEqual({ valores: { referencia: 'Valor nuevo QA' } })
+  await expect(panel.getByLabel('Referencia privada QA', { exact: true })).toHaveValue('')
+  await panel.getByRole('button', { name: 'Mostrar valor completo: Referencia privada QA' }).click()
+  await expect(panel.getByText('Valor sintético revelado')).toBeHidden()
+  await panel.getByLabel('Código de verificación').fill('123456')
+  await panel.getByRole('button', { name: 'Ver valor completo', exact: true }).click()
+  await expect(panel.getByText('Valor sintético revelado')).toBeVisible()
+  expect(api.writes.at(-1)?.body).toMatchObject({ clave: 'referencia', idDesafio: 'reto', codigo: '123456' })
+  await panel.getByRole('button', { name: 'Ocultar', exact: true }).click()
+  await expect(panel.getByText('Valor sintético revelado')).toBeHidden()
+  expect(await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))).not.toContain('Valor sintético revelado')
+})
+
+test('oculta los campos personales cuando la función no está habilitada', async ({ page }) => {
+  const consultas: string[] = []
+  page.on('request', request => {
+    if (request.url().includes('/campos-adicionales/personales')) consultas.push(request.url())
+  })
+  await clientes(page, 'sin-personal')
+  await page.goto('/clientes-busqueda/42')
+  await page.getByText('Campos adicionales', { exact: true }).click()
+  await expect(page.getByText('No hay campos adicionales visibles.')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Campos personales adicionales' })).toHaveCount(0)
+  expect(consultas).toHaveLength(0)
+})
 
 test('búsqueda conserva filtros, orden, página y cliente al alternar y volver de ficha', async ({ page }) => {
   const api = await clientes(page)
