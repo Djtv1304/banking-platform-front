@@ -180,7 +180,7 @@ function Cierre({ agencia, solicitar, onGuardado }: { agencia: AgenciaDetalle; s
   const { register, control, handleSubmit, formState: { errors } } = useForm<CierreForm>({
     resolver: zodResolver(cierreSchema(hoy, agencia.fechaCreacion.slice(0, 10))),
     defaultValues: {
-      fechaCierre: hoy, resolucionCierre: '', motivo: '', fechaAvisoCierre: agencia.fechaAvisoCierre ?? '',
+      fechaCierre: hoy, resolucionCierre: '', motivo: '', fechaAvisoCierre: '',
       cierreDispuestoPorControl: false, fechaInformeAsambleaCierre: '',
     },
   })
