@@ -433,6 +433,12 @@ test('verifica el PDF original y rechaza el alterado desde Mi ventanilla', async
   await page.getByLabel('Comprobante PDF').setInputFiles({ ...documento, buffer: Buffer.from('%PDF-1.4\n% alterado') })
   await page.getByRole('button', { name: 'Verificar comprobante' }).click()
   await expect(page.getByText('El PDF o el código no coinciden con un comprobante verificable de tu agencia.')).toBeVisible()
+  const traceId = '3a31454c-da47-4d91-86c2-f42ba73d02e4'
+  await page.route('**/api/v1/transacciones/comprobantes/verificar', async route => {
+    await route.fulfill({ status: 503, json: { title: 'Verificación no disponible', traceId } })
+  }, { times: 1 })
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText(traceId, { exact: true })).toBeVisible()
 })
 
 test('un cajero sin permiso no puede abrir transferencias ni consultar jornadas generales', async ({ page }) => {

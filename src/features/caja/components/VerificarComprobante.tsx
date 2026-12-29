@@ -2,15 +2,17 @@ import { type SubmitEvent, useState } from 'react'
 
 import { comprobarIntegridad } from '@/features/caja/lib/verificacion-comprobante'
 import { useTranslate } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Input } from '@/shared/ui'
+import { Aviso, Button, ErrorApi, Input } from '@/shared/ui'
 
 export function VerificarComprobante() {
   const t = useTranslate()
   const [estado, setEstado] = useState<'espera' | 'validando' | 'valido' | 'invalido' | 'error'>('espera')
+  const [error, setError] = useState<{ causa: unknown }>()
   async function verificar(evento: SubmitEvent<HTMLFormElement>) {
     evento.preventDefault()
     if (estado === 'validando') return
     const datos = new FormData(evento.currentTarget)
+    setError(undefined)
     const pdf = datos.get('pdf')
     const codigo = String(datos.get('codigo') ?? '').trim()
     if (!(pdf instanceof File) || pdf.size === 0 || pdf.size > 5 * 1024 * 1024) {
@@ -20,7 +22,8 @@ export function VerificarComprobante() {
     setEstado('validando')
     try {
       setEstado(await comprobarIntegridad(codigo, pdf) ? 'valido' : 'invalido')
-    } catch {
+    } catch (causa) {
+      setError({ causa })
       setEstado('error')
     }
   }
@@ -41,7 +44,9 @@ export function VerificarComprobante() {
       </form>
       {estado === 'valido' && <Aviso className="mt-3">{t('El PDF coincide con el comprobante emitido.')}</Aviso>}
       {estado === 'invalido' && <Aviso className="mt-3" tono="error">{t('El PDF o el código no coinciden con un comprobante verificable de tu agencia.')}</Aviso>}
-      {estado === 'error' && <Aviso className="mt-3" tono="error">{t('No se pudo verificar el comprobante. Comprueba el archivo y vuelve a intentarlo. Máximo 5 MB.')}</Aviso>}
+      {estado === 'error' && (error
+        ? <ErrorApi className="mt-3" error={error.causa} mensaje={t('No se pudo verificar el comprobante. Comprueba el archivo y vuelve a intentarlo. Máximo 5 MB.')} />
+        : <Aviso className="mt-3" tono="error">{t('No se pudo verificar el comprobante. Comprueba el archivo y vuelve a intentarlo. Máximo 5 MB.')}</Aviso>)}
     </details>
   )
 }
