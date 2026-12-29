@@ -120,8 +120,11 @@ export async function solicitarReevaluacion(id: number, motivo: string) {
   return validar(aceptadaSchema, data, status).idSolicitud
 }
 
-export async function listarTiposAntecedente(signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-antecedente', { signal })
+export async function listarTiposAntecedente(signal?: AbortSignal, incluirHistoricos = false) {
+  const { data, status } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-antecedente', {
+    signal,
+    ...(incluirHistoricos ? { params: { incluirHistoricos: true } } : {}),
+  })
   return validar(z.array(tipoAntecedenteSchema), data, status)
 }
 
