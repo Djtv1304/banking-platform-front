@@ -1,3 +1,4 @@
+import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
 import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
@@ -57,7 +58,7 @@ export function DetalleUsuarioPage() {
     }
     if (!usuario.data) return null
     const esPropio = idSesion === String(usuario.data.idUsuario) || (!!emailSesion && emailSesion.trim().toLowerCase() === usuario.data.email.trim().toLowerCase())
-    return <FichaUsuario key={usuario.data.idUsuario} usuario={usuario.data} esPropio={esPropio} actualizando={usuario.isFetching} />
+    return <FichaUsuario key={usuario.data.idUsuario} usuario={usuario.data} esPropio={esPropio} verAcceso={anterior.consulta && acceso.creacion} actualizando={usuario.isFetching} />
   })()
 
   return (
@@ -74,7 +75,7 @@ export function DetalleUsuarioPage() {
   )
 }
 
-function FichaUsuario({ usuario, esPropio, actualizando }: { usuario: UsuarioDetalle; esPropio: boolean; actualizando: boolean }) {
+function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcceso: boolean; usuario: UsuarioDetalle; esPropio: boolean; actualizando: boolean }) {
   const puedeCerrarSesiones = useAuthStore((state) => state.user?.roles.includes('ADMIN')
     && state.user.permisos.includes('seg-sesion-cerrar'))
   const t = useTranslate()
@@ -133,6 +134,7 @@ function FichaUsuario({ usuario, esPropio, actualizando }: { usuario: UsuarioDet
         </div>
       )}
 
+      {verAcceso && <SeguridadAcceso id={usuario.idUsuario} propio={esPropio} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />

@@ -147,3 +147,50 @@ test('historial auditoría comparte idioma y conserva alcance sin acciones de es
   await expect(main.getByRole('button', { name: /Programar valor|Cancelar/ })).toHaveCount(0)
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
+
+test('Políticas de acceso · conserva el valor vigente y envía una propuesta global', async ({ page }, info) => {
+  await parametros(page)
+  const envios: unknown[] = []
+  await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
+    intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
+  } }))
+  await page.route(url => url.pathname.startsWith('/api/v1/parametros/SEG_INTENTOS_MAX'), route => {
+    if (route.request().method() === 'POST') {
+      envios.push(route.request().postDataJSON())
+      return route.fulfill({ status: 202, json: { idSolicitud: 98, estado: 'Pendiente', requiereAprobacion: true } })
+    }
+    return route.fulfill({ json: {
+      clave: 'SEG_INTENTOS_MAX', modulo: 'Seguridad', descripcion: 'Intentos', tipoDato: 'Entero',
+      unidad: null, minimo: '1', maximo: '6', puedeEditar: true, valoresPermitidos: null, esSensible: true,
+      admiteAgencia: false, estado: 'A', valorActual: null, proximoValor: null, valoresProgramados: [],
+      historial: [], agenciaConsultada: null, fechaConsulta: '2026-12-29',
+    } })
+  })
+  await page.goto('/parametros')
+  await page.getByRole('button', { name: 'Políticas de acceso' }).click()
+  const valor = page.getByRole('spinbutton', { name: 'Nuevo valor' })
+  await expect(valor).toHaveValue('5')
+  const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
+  await valor.fill('7')
+  await expect(enviar).toBeDisabled()
+  await valor.fill('6')
+  await page.getByLabel('Vigencia desde', { exact: true }).fill('2099-01-01')
+  if (process.env.REVISION_ACCESO) {
+    await page.setViewportSize({ width: 1366, height: 920 })
+    await page.screenshot({ path: info.outputPath('politica.png') })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Contraer menú' }).click()
+    await page.evaluate(() => {
+      document.documentElement.classList.add('dark')
+      document.documentElement.style.colorScheme = 'dark'
+    })
+    await page.setViewportSize({ width: 390, height: 1550 })
+    await page.screenshot({ path: info.outputPath('politica-movil.png'), fullPage: true })
+  }
+  await enviar.click()
+  await expect(page.getByRole('link', { name: 'Ver solicitud' })).toHaveAttribute('href', '/aprobaciones/98')
+  await expect(page.getByRole('button', { name: /Intentos fallidos/ })).toContainText('5')
+  expect(envios).toEqual([{ valor: '6', vigenciaDesde: '2099-01-01' }])
+  await switchLanguage(page, 'en')
+  await expect(page.getByRole('heading', { name: 'Current policy' })).toBeVisible()
+})

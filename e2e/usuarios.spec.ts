@@ -484,3 +484,76 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     await expect(page.getByText('Directorio corporativo')).toHaveCount(0)
   }
 })
+
+test('Seguridad y acceso · verifica la identidad en el servidor antes del desbloqueo', async ({ page }, info) => {
+  let verificada = false
+  let bloqueado = true
+  let global = true
+  const enviados: unknown[] = []
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'admin.qa', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:personal:desbloquear'], idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/auth/agencias') return route.fulfill({ json: {
+      idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agenciaSeguridad],
+      agenciasPermitidas: [agenciaSeguridad], requiereSeleccionAgencia: false, alcanceGlobal: global,
+    } })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: {
+      idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-10-10T13:00:00Z', vigenteHasta: null,
+      baja: null, soporteTemporal: false, intentosFallidos: 5, bloqueoHasta: '2026-12-29T17:30:00Z',
+      bloqueoTemporal: bloqueado, identidadVerificada: verificada, fueraDeVigencia: false, inactivoPorDesuso: false,
+      politica: { intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
+    } })
+    if (path === '/api/v1/usuarios/32/acceso/desbloquear') {
+      enviados.push(route.request().postDataJSON())
+      verificada = false
+      if (enviados.length === 1) return route.fulfill({ status: 409, json: { detail: 'Conflicto' } })
+      bloqueado = false
+      return route.fulfill({ status: 204 })
+    }
+    return responderBase(route)
+  })
+  await page.goto('/usuarios/32')
+  const panel = page.getByRole('region', { name: 'Seguridad y acceso' })
+  const boton = panel.getByRole('button', { name: 'Desbloquear acceso' })
+  const actualizar = panel.getByRole('button', { name: 'Actualizar' })
+  await expect(panel.getByText('Bloqueo temporal')).toBeVisible()
+  await expect(boton).toHaveCount(0)
+  verificada = true
+  global = false
+  await actualizar.click()
+  await expect(panel.getByText('Identidad verificada')).toBeVisible()
+  await expect(actualizar).toBeEnabled()
+  await expect(boton).toHaveCount(0)
+  global = true
+  await actualizar.click()
+  const referencia = panel.getByLabel('Referencia del caso')
+  await referencia.fill('!abc')
+  await expect(boton).toBeDisabled()
+  await referencia.fill('CASO-123')
+  if (process.env.REVISION_ACCESO) {
+    await page.setViewportSize({ width: 1366, height: 920 })
+    await page.screenshot({ path: info.outputPath('seguridad.png') })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: 'Contraer menú' }).click()
+    await page.evaluate(() => {
+      document.documentElement.classList.add('dark')
+      document.documentElement.style.colorScheme = 'dark'
+    })
+    await page.setViewportSize({ width: 390, height: 1550 })
+    await panel.screenshot({ path: info.outputPath('seguridad-movil.png') })
+  }
+  await boton.click()
+  await expect(panel.getByText(/El estado cambió/)).toBeVisible()
+  await expect(boton).toHaveCount(0)
+  verificada = true
+  await actualizar.click()
+  await referencia.fill('CASO-456')
+  await boton.click()
+  await expect(panel.getByText('Sin bloqueo', { exact: true })).toBeVisible()
+  await expect(boton).toHaveCount(0)
+  expect(enviados).toEqual([{ referencia: 'CASO-123' }, { referencia: 'CASO-456' }])
+})

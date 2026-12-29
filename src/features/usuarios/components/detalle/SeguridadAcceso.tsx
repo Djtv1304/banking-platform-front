@@ -1,0 +1,90 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { LockKeyholeOpen, RefreshCw, ShieldCheck } from 'lucide-react'
+import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
+import { desbloquear, leerAcceso, referenciaSchema } from '@/features/usuarios/api/accesoPersonal'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { toApiError } from '@/shared/api'
+import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+
+export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean }) {
+  const t = useTranslate()
+  const localize = useTranslateKnown()
+  const idioma = useLanguage()
+  const cache = useQueryClient()
+  const actor = useAuthStore(s => s.user)
+  const [referencia, cambiar] = useState('')
+  const autorizado = !propio && actor?.roles.includes('ADMIN') && actor.permisos.includes('seg:personal:desbloquear')
+  const contexto = useQuery({
+    queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), enabled: !!autorizado,
+  })
+  const acceso = useQuery({
+    queryKey: ['usuarios', 'acceso', actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, id],
+    queryFn: ({ signal }) => leerAcceso(id, signal), retry: false, refetchInterval: 30000,
+  })
+  const liberar = useMutation({
+    mutationFn: () => desbloquear(id, referencia), retry: false,
+    onSuccess: () => { cambiar('') },
+    onSettled: () => cache.invalidateQueries({ queryKey: ['usuarios'] }),
+  })
+  const fecha = (valor: string | null) => valor ? new Intl.DateTimeFormat(idioma === 'es' ? 'es-EC' : 'en-US', {
+    timeZone: 'America/Guayaquil', dateStyle: 'medium', timeStyle: 'short',
+  }).format(new Date(valor)) : t('Sin límite')
+  const a = acceso.isSuccess ? acceso.data : undefined
+  const permite = autorizado && contexto.isSuccess && contexto.data.alcanceGlobal && a?.bloqueoTemporal && a.identidadVerificada
+  const valido = referenciaSchema.safeParse(referencia).success
+  const error = toApiError(liberar.error)
+  return <section aria-labelledby="seguridad-personal" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="seguridad-personal" className="flex items-center gap-2 text-xl font-bold text-heading"><ShieldCheck aria-hidden className="text-link" />{t('Seguridad y acceso')}</h2>
+      <Button size="sm" variant="outline" disabled={acceso.isFetching || contexto.isFetching || liberar.isPending} onClick={() => {
+        liberar.reset()
+        void acceso.refetch()
+        if (autorizado) void contexto.refetch()
+      }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
+    </div>
+    {acceso.isPending && <Cargando texto={t('Cargando la ficha del usuario…')} />}
+    {acceso.isError && <Aviso tono="error">{t('No pudimos consultar el acceso. Actualiza la ficha.')}</Aviso>}
+    {a && <>
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {([
+          [t('Estado administrativo'), localize(a.estado), a.estado !== 'Activo'],
+          [t('Bloqueo por intentos'), a.bloqueoTemporal ? t('Bloqueo temporal') : t('Sin bloqueo'), a.bloqueoTemporal],
+          [t('Vigencia'), a.fueraDeVigencia ? t('Fuera de vigencia') : t('Vigente'), a.fueraDeVigencia],
+          [t('Inactivación por desuso'), a.inactivoPorDesuso ? t('Inactivo por desuso') : t('Sin inactivación'), a.inactivoPorDesuso],
+        ] as const).map(([label, valor, alerta]) => <div key={label} className="rounded-2xl bg-muted/50 p-3 sm:p-4 text-sm">
+          <p className="text-muted-foreground">{label}</p>
+          <p className="mt-1 flex items-center gap-2 font-semibold text-heading"><span aria-hidden className={'size-2 rounded-full ' + (alerta ? 'bg-destructive' : 'bg-primary')} />{valor}</p>
+        </div>)}
+      </div>
+      <dl className="grid grid-cols-2 gap-4 text-sm lg:grid-cols-4">
+        {[
+          [t('Desde (inclusive)'), fecha(a.vigenteDesde)], [t('Hasta (exclusivo)'), fecha(a.vigenteHasta)],
+          [t('Baja del personal'), a.baja ? fecha(a.baja) : t('Sin baja')],
+          [t('Intentos fallidos'), a.intentosFallidos + ' / ' + a.politica.intentos],
+        ].map(([label, valor]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-medium">{valor}</dd></div>)}
+      </dl>
+      <p className="text-xs text-muted-foreground">{t('Hora de Quito (UTC−05:00)')}{a.soporteTemporal && ' · ' + t('Soporte temporal')}</p>
+      {a.bloqueoTemporal && <div className="space-y-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 text-sm">
+        <p className="font-semibold text-heading">{a.bloqueoHasta ? t('Bloqueo hasta el {fecha}', { fecha: fecha(a.bloqueoHasta) }) : t('Bloqueo temporal')}</p>
+        <p>{a.identidadVerificada ? t('Identidad verificada') : t('El titular debe autenticarse de nuevo para verificar su identidad. Después, actualiza la ficha. La verificación dura cinco minutos.')}</p>
+        {permite && <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
+          e.preventDefault()
+          if (valido && !liberar.isPending && !acceso.isFetching && !contexto.isFetching) liberar.mutate()
+        }}>
+          <label className="grid min-w-0 flex-auto gap-2 font-medium">{t('Referencia del caso')}
+            <Input value={referencia} onChange={e => cambiar(e.target.value)} autoComplete="off" required maxLength={60}
+              disabled={liberar.isPending} aria-describedby="ayuda-referencia" />
+          </label>
+          <Button className="min-h-11 w-full sm:w-auto" type="submit" disabled={!valido || liberar.isPending || acceso.isFetching || contexto.isFetching}>
+            <LockKeyholeOpen aria-hidden />{t('Desbloquear acceso')}
+          </Button>
+          <p id="ayuda-referencia" className="w-full text-xs text-muted-foreground">{t('Usa de 4 a 60 letras sin tildes, números o guiones (-, _). Empieza con letra o número. Evita datos personales y secretos.')}</p>
+        </form>}
+      </div>}
+    </>}
+    {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
+    {liberar.isError && <Aviso tono="error">{error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
+      error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')}</Aviso>}
+  </section>
+}

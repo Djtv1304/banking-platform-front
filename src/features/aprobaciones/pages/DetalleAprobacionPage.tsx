@@ -1,3 +1,4 @@
+import { controlPersonal } from '@/features/parametros/api/politicas'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { formatCurrency } from '@/shared/i18n/formats'
 import { CUENTAS_ROLES, PERMISOS, hasAnyRole, useAuthStore, usePuedeFuncion, usePermisos } from '@/features/auth'
@@ -81,9 +82,11 @@ function DetalleAprobacion({ id }: { id: number }) {
   const manifiesto = plan.isSuccess ? plan.data : undefined
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const directorio = s.codigoTransaccion === 'SEG-DIRECTORIO'
-  const independiente = !directorio || (usuario?.roles.includes('ADMIN') &&
-    usuario.permisos.includes('seg:directorio:aprobar') && !!usuario.idUsuario &&
-    s.solicitante.sujeto !== usuario.idUsuario && String(s.solicitante.idInterno) !== usuario.idUsuario)
+  const politica = s.codigoTransaccion === 'PAR-EDITAR' ? controlPersonal(s.idObjetivo) : undefined
+  const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario &&
+    String(s.solicitante.idInterno) !== usuario.idUsuario
+  const independiente = politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
+    !directorio || (distinto && usuario.roles.includes('ADMIN') && usuario.permisos.includes('seg:directorio:aprobar'))
   const puedeAprobar = independiente && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
@@ -126,7 +129,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
     : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
-  const objetivo = esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
+  const objetivo = politica ? t(politica.nombre) : esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
     : esEncargo ? t('Encargo temporal')
     : esCancelacionParametro ? t('Cancelación de un valor programado')
     : esReverso ? t('Reverso de la transacción {id}', { id: s.idObjetivo })
@@ -151,7 +154,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!accion || !permitido || bloqueado || resolver.isPending) return
     try {
       const resultado = await resolver.mutateAsync({ accion, comentario, hashPlan: esCorte && accion === 'aprobar' ? manifiesto?.hashPlan : undefined })
-      setMensaje(esCorte ? null : !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
+      setMensaje(esCorte ? null : !politica && !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)
@@ -179,6 +182,7 @@ function DetalleAprobacion({ id }: { id: number }) {
         ? <Link to={RUTA_HISTORIAL_RECLASIFICACION}><ArrowLeft aria-hidden /> {t('Volver al historial de reclasificación')}</Link>
         : <Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link>}
     </Button>
+    {politica && <Aviso>{t('El valor aprobado entra en vigor en la fecha indicada.')}</Aviso>}
     {directorio && <Aviso>{t('La baja corta el acceso al aprobarse. Las altas y los cambios requieren sincronización.')}</Aviso>}
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}{s.delegante && <p className="text-sm">{t('Decidió como reemplazo de {nombre}', { nombre: responsable(s.delegante) })}</p>}</header>
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
