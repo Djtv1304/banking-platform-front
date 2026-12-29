@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ApiError, apiClient } from '@/shared/api'
-import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, mensajeErrorAporte, mensajeErrorRedencion, obtenerCertificadosVentanilla, registrarAporte, registrarRetiro, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
+import { consultarCajasFisicas, consultarCuentaDestino, consultarJornadas, mensajeErrorAporte, mensajeErrorRedencion, obtenerCertificadosVentanilla, operacionSinConfirmar, registrarAporte, registrarRetiro, registrarTransferencia, solicitarLimiteEfectivo } from '@/features/caja/api/caja.api'
 import { cancelarValor } from '@/features/parametros/api/parametros.api'
 
 vi.mock('@/shared/api', async importOriginal => {
@@ -57,6 +57,31 @@ describe('contratos de Caja y D10', () => {
     await expect(registrarTransferencia(8, transferencia)).resolves.toEqual(status === 202
       ? { tipo: 'solicitud', solicitud: pendiente } : { tipo: 'comprobante', comprobante })
     expect(apiClient.post).toHaveBeenCalledWith('/api/v1/caja/jornadas/8/transferencias', transferencia)
+  })
+
+  it('distingue la transferencia que espera al cliente de la que espera una aprobación', async () => {
+    const operacion = { idOperacion: 12, estado: 'PendienteCliente', vence: '2026-12-30T10:15:00-05:00', requiereConfirmacionCliente: true }
+    vi.mocked(apiClient.post).mockResolvedValue({ status: 202, data: operacion })
+    await expect(registrarTransferencia(8, transferencia)).resolves.toEqual({ tipo: 'espera', operacion })
+    // Las demás operaciones de ventanilla no la reconocen
+    await expect(registrarRetiro(8, { ...transferencia, desglose: [] })).rejects.toMatchObject({ code: 'sin_confirmar' })
+  })
+
+  it.each([
+    ['vacía', {}],
+    ['sin vencimiento', { idOperacion: 12, estado: 'PendienteCliente', requiereConfirmacionCliente: true }],
+    ['con otro estado', { idOperacion: 12, estado: 'Confirmada', vence: '2026-12-30T10:15:00-05:00', requiereConfirmacionCliente: true }],
+    ['con una fecha ilegible', { idOperacion: 12, estado: 'PendienteCliente', vence: 'mañana', requiereConfirmacionCliente: true }],
+  ])('una transferencia aceptada con respuesta %s queda sin confirmar', async (_, data) => {
+    vi.mocked(apiClient.post).mockResolvedValue({ status: 202, data })
+    await expect(registrarTransferencia(8, transferencia)).rejects.toMatchObject({ status: 202, code: 'sin_confirmar' })
+  })
+
+  it.each(['OPERACION_RECHAZADA_POR_CLIENTE', 'OPERACION_EXPIRADA', 'OPERACION_NO_COMPLETADA'])('conserva el código %s y no lo toma por incierto', async code => {
+    vi.mocked(apiClient.post).mockRejectedValue(new ApiError('Fallo', 409, code))
+    const error: unknown = await registrarTransferencia(8, transferencia).catch((e: unknown) => e)
+    expect(error).toMatchObject({ status: 409, code })
+    expect(operacionSinConfirmar(error)).toBe(false)
   })
 })
 
