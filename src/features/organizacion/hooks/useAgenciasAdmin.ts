@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { actualizarAgencia, cambiarEstadoAgencia, consultarCierre, crearAgencia, guardarActividades, listarActividades, listarAgencias, listarAgenciasCerradas, obtenerAgencia, reasignarCuentas, restaurarAgencia, solicitarCierreAgencia } from '@/features/organizacion/api/agencias.api'
+import { actualizarAgencia, cambiarEstadoAgencia, consultarCierre, crearAgencia, guardarActividades, listarActividades, listarTransaccionesInterbancarias, listarAgencias, listarAgenciasCerradas, obtenerAgencia, reasignarCuentas, restaurarAgencia, solicitarCierreAgencia } from '@/features/organizacion/api/agencias.api'
 import type { AgenciaEstadoUpdate, AgenciaUpdate, CierreAgencia, MatrizOficina, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
 
 const CLAVE_ADMIN = ['organizacion', 'agencias'] as const
@@ -99,6 +99,10 @@ export function useSolicitarCierre() {
 
 export function useActividadesOficina() {
   return useQuery({ queryKey: ['organizacion', 'actividades-oficina'], queryFn: ({ signal }) => listarActividades(signal), staleTime: 0, retry: false })
+}
+
+export function useTransaccionesInterbancarias() {
+  return useQuery({ queryKey: ['organizacion', 'transacciones-interbancarias'], queryFn: ({ signal }) => listarTransaccionesInterbancarias(signal), staleTime: 0, retry: false })
 }
 
 export function useGuardarActividades() {

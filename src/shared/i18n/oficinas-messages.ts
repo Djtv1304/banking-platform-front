@@ -1,7 +1,4 @@
 export const oficinasMessages = {
-  "Otro código de transacción": "Other transaction code",
-  "Agregar transacción": "Add transaction",
-  "Las transferencias interbancarias usan el código que configuró la institución: agrégalo aquí para no bloquearlas.": "Interbank transfers use the code configured by the institution: add it here so they are not blocked.",
   "Matriz de actividades": "Activity matrix",
   "Móvil": "Mobile office",
   "Corresponsal no bancario": "Non-bank correspondent",
@@ -119,4 +116,6 @@ export const oficinasMessages = {
   "Cierre o suspensión dispuesto por el organismo de control": "Closure or suspension ordered by the supervisory body",
   "Informe a la Asamblea (cierre)": "Report to the Assembly (closure)",
   "Fecha de cierre": "Closing date",
+  "La institución no tiene transferencias interbancarias configuradas.": "The institution has no interbank transfers configured.",
+  "La cooperativa no tiene autorizada esta operación para su segmento.": "The cooperative is not authorized to perform this operation for its segment.",
 } as const

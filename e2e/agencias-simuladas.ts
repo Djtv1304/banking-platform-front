@@ -135,6 +135,7 @@ export function agenciasSimuladas(): Plugin {
         try {
           if (ruta === API + '/productos' && req.method === 'GET') return responder(200, [])
           if (ruta === API + '/organizacion/actividades-oficina' && req.method === 'GET') return responder(200, matriz)
+          if (ruta === API + '/organizacion/actividades-oficina/transacciones-interbancarias' && req.method === 'GET') return responder(200, ['Transferencia_SPI'])
           if (ruta.startsWith(API + '/organizacion/actividades-oficina/') && req.method === 'PUT') {
             if (!admin) return problema(403, 'SIN_PERMISO', 'No tienes permiso para administrar agencias.')
             const tipo = ruta.split('/').at(-1)!

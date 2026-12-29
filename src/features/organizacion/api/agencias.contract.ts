@@ -11,6 +11,7 @@ export const AGENCIAS_ENDPOINTS = {
   reasignacion: (id: string) => `${BASE}/${encodeURIComponent(id)}/cierre/reasignacion`,
   actividades: '/api/v1/organizacion/actividades-oficina',
   actividadesTipo: (tipo: string) => `/api/v1/organizacion/actividades-oficina/${encodeURIComponent(tipo)}`,
+  interbancarias: '/api/v1/organizacion/actividades-oficina/transacciones-interbancarias',
 } as const
 
 export const tipoAgenciaSchema = z.enum(['Matriz', 'Sucursal', 'Agencia', 'Ventanilla', 'Movil', 'CNB'])

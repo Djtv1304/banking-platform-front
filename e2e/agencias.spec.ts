@@ -351,9 +351,8 @@ test('PAR-I01: crea la ventanilla Agencia Norte sin desembolsos y la cierra reas
   await page.getByLabel('Tipo de oficina').selectOption('Ventanilla')
   await expect(page.getByText(/todo lo que no quede permitido se bloquea/)).toBeVisible()
   await page.getByRole('checkbox', { name: 'Desembolso de crédito' }).uncheck()
-  // Las interbancarias usan el código que configuró la institución
-  await page.getByLabel('Otro código de transacción').fill('Transferencia_SPI')
-  await page.getByRole('button', { name: 'Agregar transacción' }).click()
+  // Las interbancarias ya vienen con el código que configuró la institución
+  await expect(page.getByRole('checkbox', { name: 'Transferencia SPI' })).toBeChecked()
   await page.getByLabel('Motivo').fill('Ventanilla sin desembolsos')
   const envio = page.waitForRequest((r) => r.method() === 'PUT')
   await page.getByRole('button', { name: 'Solicitar aprobación de la matriz' }).click()

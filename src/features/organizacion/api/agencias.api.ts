@@ -80,6 +80,12 @@ export async function listarActividades(signal?: AbortSignal) {
   return validar(z.array(actividadOficinaSchema), data, status)
 }
 
+/** Códigos con los que la institución envía transferencias; vacío si no hay */
+export async function listarTransaccionesInterbancarias(signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(AGENCIAS_ENDPOINTS.interbancarias, { signal })
+  return validar(z.array(z.string().min(1)), data, status)
+}
+
 export async function guardarActividades(tipo: TipoAgencia, body: MatrizOficina) {
   const { data, status } = await apiClient.put<unknown>(AGENCIAS_ENDPOINTS.actividadesTipo(tipo), body)
   return validar(aceptadaSchema, data, status)
