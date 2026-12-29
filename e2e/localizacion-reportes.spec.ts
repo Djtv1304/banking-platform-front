@@ -122,3 +122,47 @@ test('Historial de reportes conserva filtros, fechas y resultados al alternar id
   expect(control.escrituras).toEqual([])
   expect(control.vistas).toEqual([])
 })
+
+test('SEG-I07 · conserva la petición y la marca tras la aprobación', async ({ page, baseURL }) => {
+  test.setTimeout(120000)
+  await instalar(page, baseURL)
+  const cuerpos: unknown[] = []
+  await page.route('**/reportes/CTA-01/exportacion**', route => {
+    cuerpos.push(route.request().postDataJSON())
+    if (cuerpos.length === 1) return route.fulfill({ status: 202, json: { idSolicitud: 31, estado: 'Pendiente', requiereAprobacion: true } })
+    return route.fulfill({ contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="reporte.csv"' }, body: 'SEG-qa\n1' })
+  })
+  await page.route('**/aprobaciones/31', route => route.fulfill({ json: {
+    idSolicitud: 31, estado: 'Ejecutada', codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Reporte',
+    idObjetivo: 'CTA-01', idAgencia: '001', fechaSolicitud: new Date().toISOString(), fechaResolucion: new Date().toISOString(),
+    solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: { sujeto: 'otro', nombre: null, idInterno: 8 },
+    comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+    antes: {}, despues: {}, eventos: [],
+  } }))
+  await page.goto('/reportes/CTA-01')
+  await page.locator('#rep-filtro-cuenta').fill('501')
+  await page.getByRole('button', { name: 'Exportar CSV' }).click()
+  await expect(page.getByText(/#31.*Pendiente/)).toBeVisible()
+  await page.getByRole('button', { name: 'Actualizar estado' }).click()
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descargar archivo autorizado' }).click()
+  const archivo = await descarga
+  expect(await (await import('node:fs/promises')).readFile(await archivo.path(), 'utf8')).toBe('SEG-qa\n1')
+  expect(cuerpos).toEqual([cuerpos[0], cuerpos[0]])
+})
+
+test('SEG-I07 · una exportación limitada no se reenvía sola', async ({ page, baseURL }) => {
+  await instalar(page, baseURL)
+  let envios = 0
+  await page.route('**/reportes/CTA-01/exportacion**', route => {
+    envios++
+    return route.fulfill({ status: 429, contentType: 'application/problem+json', json: { code: 'EXPORTACION_FRECUENTE', traceId: 'qa-traza-1085' } })
+  })
+  await page.goto('/reportes/CTA-01')
+  await page.locator('#rep-filtro-cuenta').fill('501')
+  const exportar = page.getByRole('button', { name: 'Exportar CSV' })
+  await exportar.click()
+  await expect(page.getByText('qa-traza-1085')).toBeVisible()
+  await expect(exportar).toBeEnabled()
+  expect(envios).toBe(1)
+})
