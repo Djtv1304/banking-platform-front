@@ -37,6 +37,8 @@ export interface DialogoConfirmacionProps {
   onConfirmar: (motivo?: string) => void | Promise<void>
   /** Acción en curso: bloquea los controles y el cierre */
   procesando?: boolean
+  /** Se abre sin disparador propio: quien llama devuelve el foco al cerrar */
+  onRestaurarFoco?: () => void
 }
 
 /**
@@ -44,7 +46,7 @@ export interface DialogoConfirmacionProps {
  * Radix aporta el foco atrapado, Esc y el regreso del foco al disparador; aquí se fija el foco inicial y se valida el motivo.
  */
 export function DialogoConfirmacion(props: DialogoConfirmacionProps) {
-  const { abierto, onAbiertoChange, procesando = false } = props
+  const { abierto, onAbiertoChange, procesando = false, onRestaurarFoco } = props
   const contenido = useRef<HTMLDivElement>(null)
 
   return (
@@ -58,6 +60,10 @@ export function DialogoConfirmacion(props: DialogoConfirmacionProps) {
           evento.preventDefault()
           contenido.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
         }}
+        onCloseAutoFocus={onRestaurarFoco && ((evento) => {
+          evento.preventDefault()
+          onRestaurarFoco()
+        })}
         onEscapeKeyDown={(evento) => procesando && evento.preventDefault()}
         onInteractOutside={(evento) => procesando && evento.preventDefault()}
       >

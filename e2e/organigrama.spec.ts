@@ -1,0 +1,144 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const agencia = { idAgencia: '001', codigo: 'MATRIZ', nombre: 'Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
+const persona = (idUsuario: number, nombres: string) => ({
+  idUsuario, username: nombres.toLowerCase(), nombres, apellidos: 'QA', email: `${idUsuario}@qa.invalid`, rol: 'SUPERVISOR', roles: ['SUPERVISOR'],
+  estado: 'Activo', idAgencia: '001', vinculado: true, fechaCreacion: '2026-12-01',
+})
+
+/** Primer y quinto día del mes siguiente, como pide el criterio de #882. */
+function mesSiguiente() {
+  const [anio, mes] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(new Date()).split('-').map(Number)
+  const prefijo = mes === 12 ? `${anio + 1}-01` : `${anio}-${String(mes + 1).padStart(2, '0')}`
+  return { desde: `${prefijo}-01`, hasta: `${prefijo}-05` }
+}
+
+async function simular(page: Page, roles: string[]) {
+  const unidades: Record<string, unknown>[] = []
+  const cargos: Record<string, unknown>[] = []
+  const encargos: Record<string, unknown>[] = []
+  const escrituras: { ruta: string; cuerpo: Record<string, unknown> }[] = []
+  const avisos = roles.includes('CAJERO')
+    ? [{ idEncargo: 9, idDelegante: 31, delegante: 'Ana QA', idSustituto: 32, sustituto: 'Luis QA', desde: '2026-12-01', hasta: '2026-12-05', motivo: 'Vacaciones', estado: 'Terminado' }]
+    : []
+
+  await page.route('**/api/v1/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const ruta = url.pathname.replace('/api/v1', '')
+    if (ruta === '/auth/me') return route.fulfill({ json: { idUsuario: 'user_qa', nombre: 'Persona QA', email: 'qa@qa.invalid', idOrganizacion: null, idAgencia: '001', roles, permisos: [] } })
+    if (ruta === '/auth/refresh') return route.fulfill({ status: 204 })
+    if (ruta === '/auth/agencias') return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, agenciaEsMatriz: true } })
+    if (ruta === '/aprobaciones/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: false, pendientesParaMi: 2, diasResaltar: 5 } })
+    if (ruta === '/organizacion/encargos/avisos') return route.fulfill({ json: avisos })
+    if (ruta === '/usuarios/busqueda') return route.fulfill({ json: { page: 1, pageSize: 100, total: 2, items: [persona(31, 'Ana'), persona(32, 'Luis')] } })
+    if (ruta === '/organizacion/organigrama') {
+      const fecha = url.searchParams.get('fecha')!
+      return route.fulfill({ json: { fecha, unidades, cargos } })
+    }
+    if (ruta === '/organizacion/encargos' && req.method() === 'GET') return route.fulfill({ json: encargos })
+    if (req.method() !== 'GET' && ruta.startsWith('/organizacion/')) {
+      const cuerpo = req.postDataJSON()
+      escrituras.push({ ruta, cuerpo })
+      if (ruta === '/organizacion/unidades') {
+        const unidad = { idUnidad: 1, ...cuerpo }
+        unidades.push(unidad)
+        return route.fulfill({ status: 201, json: unidad })
+      }
+      if (ruta === '/organizacion/cargos') {
+        const cargo = { idCargo: 1, ...cuerpo, ocupantes: [] }
+        cargos.push(cargo)
+        return route.fulfill({ status: 201, json: cargo })
+      }
+      if (ruta === '/organizacion/ocupaciones') {
+        ;(cargos[0].ocupantes as unknown[]).push({ idOcupacion: 1, usuarioId: cuerpo.usuarioId, nombre: 'Ana QA', desde: cuerpo.desde, hasta: cuerpo.hasta })
+        return route.fulfill({ status: 201, json: { idOcupacion: 1, ...cuerpo } })
+      }
+      if (ruta === '/organizacion/encargos') return route.fulfill({ status: 202, json: { idSolicitud: 41, estado: 'Pendiente', requiereAprobacion: true } })
+    }
+    return route.fulfill({ status: 404, json: { detail: 'Ruta ajena al escenario' } })
+  })
+
+  /** Lo que hace el segundo administrador desde Aprobaciones. */
+  const aprobar = () => {
+    const { idDelegante, idSustituto, desde, hasta, motivo } = escrituras.at(-1)!.cuerpo
+    encargos.push({ idEncargo: 1, idDelegante, delegante: 'Ana QA', idSustituto, sustituto: 'Luis QA', desde, hasta, motivo, estado: 'Programado' })
+  }
+  return { escrituras, aprobar }
+}
+
+test('#882 crea Crédito con su jefatura y encarga sus aprobaciones del 1 al 5 del mes siguiente', async ({ page }) => {
+  const api = await simular(page, ['ADMIN'])
+  const { desde, hasta } = mesSiguiente()
+  await page.goto('/organizacion/organigrama')
+  const dialogo = page.getByRole('dialog')
+  const guardar = dialogo.getByRole('button', { name: 'Guardar' })
+
+  const nueva = page.getByRole('button', { name: 'Nueva unidad' })
+  await nueva.click()
+  await page.keyboard.press('Escape')
+  await expect(nueva).toBeFocused()
+  await nueva.click()
+  await dialogo.getByLabel('Código').fill('cre')
+  await dialogo.getByLabel('Nombre').fill('Crédito')
+  await guardar.click()
+  await expect(page.getByRole('heading', { name: 'Crédito CRE' })).toBeVisible()
+
+  await page.getByRole('button', { name: 'Agregar cargo en Crédito' }).click()
+  await dialogo.getByLabel('Código').fill('jef-cre')
+  await dialogo.getByLabel('Nombre').fill('Jefatura de Crédito')
+  await dialogo.getByLabel('Funciones').fill('Dirigir el área')
+  await dialogo.getByLabel('Responsabilidades').fill('Aprobar operaciones')
+  await dialogo.getByLabel('Perfil requerido').fill('Tercer nivel')
+  await guardar.click()
+
+  await page.getByRole('button', { name: 'Asignar persona a Jefatura de Crédito' }).click()
+  await dialogo.getByRole('combobox', { name: 'Persona' }).selectOption('31')
+  await guardar.click()
+  await expect(page.getByText(/^Ana QA · Desde el/)).toBeVisible()
+
+  await page.getByRole('button', { name: 'Nuevo encargo' }).click()
+  await dialogo.getByRole('combobox', { name: 'Titular ausente' }).selectOption('31')
+  await dialogo.getByRole('combobox', { name: 'Reemplazo' }).selectOption('32')
+  await dialogo.getByLabel('Desde').fill(hasta)
+  await dialogo.getByLabel('Hasta').fill(desde)
+  await dialogo.getByLabel('Motivo').fill('Vacaciones')
+  await dialogo.getByLabel('Buscar en Reemplazo').press('Enter')
+  await expect(dialogo.getByText('La fecha final no puede ser anterior a la inicial.')).toHaveCount(0)
+  await guardar.click()
+  await expect(dialogo.getByText('La fecha final no puede ser anterior a la inicial.')).toBeVisible()
+  await expect(dialogo.getByLabel('Hasta')).toHaveAttribute('aria-invalid', 'true')
+  expect(api.escrituras.filter((e) => e.ruta === '/organizacion/encargos')).toEqual([])
+
+  await dialogo.getByLabel('Desde').fill(desde)
+  await dialogo.getByLabel('Hasta').fill(hasta)
+  await guardar.click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(page.getByText('Solicitud #41 pendiente de aprobación. El cambio aún no se aplica.')).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Programado' })).toHaveCount(0)
+  expect(api.escrituras.at(-1)).toEqual({ ruta: '/organizacion/encargos', cuerpo: { idDelegante: 31, idSustituto: 32, desde, hasta, motivo: 'Vacaciones' } })
+
+  api.aprobar()
+  await page.reload()
+  await expect(page.getByRole('row', { name: /Ana QA Luis QA.*Vacaciones.*Programado/ })).toBeVisible()
+  const revocar = page.getByRole('button', { name: 'Revocar encargo de Luis QA' })
+  await revocar.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+  await expect(revocar).toBeFocused()
+})
+
+test('quien consulta no ve acciones de escritura', async ({ page }) => {
+  await simular(page, ['AUDITOR'])
+  await page.goto('/organizacion/organigrama')
+  await expect(page.getByRole('heading', { name: 'Organigrama' })).toBeVisible()
+  await expect(page.getByText('No hay encargos registrados.')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Nueva unidad|Nuevo cargo|Nuevo encargo|Revocar/ })).toHaveCount(0)
+})
+
+test('quien reemplaza sin ser administrador ve Aprobaciones y el aviso de fin, no el organigrama', async ({ page }) => {
+  await simular(page, ['CAJERO'])
+  await page.goto('/')
+  await expect(page.getByRole('navigation').getByRole('link', { name: /^Aprobaciones/ })).toBeVisible()
+  await expect(page.getByRole('navigation').getByRole('link', { name: 'Organigrama' })).toHaveCount(0)
+  await expect(page.getByText(/Terminó el encargo de Luis QA como reemplazo de Ana QA/)).toBeVisible()
+})

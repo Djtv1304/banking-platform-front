@@ -8,8 +8,11 @@ export const solicitudSchema = z.object({
   estado: estadoSolicitudSchema, fechaSolicitud: z.string(), solicitante: responsableSchema,
   resolutor: responsableSchema.nullable(), fechaResolucion: z.string().nullable(), comentario: z.string().nullable(), codigoError: z.string().nullable(),
   puedeAprobar: z.boolean(), puedeRechazar: z.boolean(), puedeCancelar: z.boolean(),
+  // PAR-I06: solo llega cuando se decidió por un reemplazo temporal
+  idEncargo: z.number().int().positive().nullish(),
 })
 export const detalleSchema = solicitudSchema.extend({
+  delegante: responsableSchema.nullish(),
   antes: z.record(z.string(), z.unknown()), despues: z.record(z.string(), z.unknown()),
   eventos: z.array(z.object({ estadoAnterior: estadoSolicitudSchema.nullable(), estadoNuevo: estadoSolicitudSchema, responsable: responsableSchema.nullable(), comentario: z.string().nullable(), fechaEvento: z.string() })),
 })

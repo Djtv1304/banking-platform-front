@@ -1,3 +1,4 @@
+import { fechaEcuador } from '@/shared/lib'
 import { translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
 import type { Verificacion } from '@/features/auditoria/api/auditoria.contract'
@@ -21,11 +22,7 @@ export function textoFechaLocal(fechaHoraLocal: string | null): string {
   return fechaHoraLocal.slice(0, 19).replace('T', ' ') + ' (hora de Ecuador)'
 }
 
-/** Fecha de hoy (o desplazada en días) en el calendario de Ecuador, como YYYY-MM-DD. */
-export function fechaEcuador(dias = 0, ahora = new Date()): string {
-  const fecha = new Date(ahora.getTime() + dias * 86_400_000)
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(fecha)
-}
+export { fechaEcuador }
 
 /** Texto del resultado: la primera secuencia rota es lo que el auditor necesita investigar. */
 export function textoResultado(v: Pick<Verificacion, 'resultado' | 'primeraRota'>, idioma: Language = 'es'): string {

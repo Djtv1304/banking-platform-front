@@ -54,6 +54,8 @@ export const ORGANIZACION_ROLES = {
   entidad: ['ASESOR', 'ADMIN'],
   // Consultan SUPERVISOR y AUDITOR; crear, editar y cambiar estado siguen siendo de ADMIN
   agencias: ['ADMIN', 'SUPERVISOR', 'AUDITOR'],
+  // PAR-I06: consulta; las escrituras son solo de ADMIN
+  organigrama: ['ADMIN', 'SUPERVISOR', 'AUDITOR'],
 } as const
 
 /** E8-01: consulta de la bitácora de auditoría. Exportar exige además org-exportar. */
