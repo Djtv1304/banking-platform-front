@@ -22,7 +22,7 @@ import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
 import { toApiError } from '@/shared/api'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { LineaDeTiempo } from '@/shared/ui/linea-de-tiempo'
-import { ResumenCambioProducto, ResumenEncargo } from '@/features/organizacion'
+import { mensajeCodigoOrganigrama, mensajeOrganigrama, ResumenCambioProducto, ResumenEncargo } from '@/features/organizacion'
 
 const etiquetas: Record<Accion, string> = { aprobar: 'Aprobar', rechazar: 'Rechazar', cancelar: 'Cancelar solicitud', revocar: 'Revocar corte', 'cerrar-fallida': 'Cerrar sin aplicar' }
 /** Por qué el backend no cierra una aprobada que no se pudo aplicar (E0-08) */
@@ -91,6 +91,8 @@ function DetalleAprobacion({ id }: { id: number }) {
   const esCancelacionParametro = s.codigoTransaccion === 'PAR-CANCELAR' && s.tipoObjetivo === 'Parametro'
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esEncargo = s.codigoTransaccion === 'ORG-ENCARGO'
+  const falloEncargo = esEncargo ? mensajeCodigoOrganigrama(s.codigoError) : undefined
+  const rechazoEncargo = esEncargo && resolver.error ? mensajeOrganigrama(resolver.error) : undefined
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
   const efectivoReverso = esReverso ? desgloseReverso(s.despues) : null
@@ -192,7 +194,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'cierre' ? translateKnown(erroresCierre[mensaje.codigo]) : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
     {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{translateKnown(estadosCorte[s.estado])}</Aviso>}
     {!esCorte && s.estado === 'Aprobada' && <Aviso>{t('El cambio está pendiente de aplicación.')}</Aviso>}
-    {s.codigoError && <Aviso tono="error">{esCorte && s.codigoError === 'CORTE_REVOCADO'
+    {s.codigoError && <Aviso tono="error">{falloEncargo ? t(falloEncargo) : esCorte && s.codigoError === 'CORTE_REVOCADO'
       ? t("El corte fue revocado (CORTE_REVOCADO).")
       : esCorte ? t('Código de la solicitud: {codigo}', { codigo: s.codigoError }) : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
     {esCorte && puedeConsultarManifiesto && <>
@@ -208,6 +210,7 @@ function DetalleAprobacion({ id }: { id: number }) {
       <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">{accion && comentarioObligatorio(accion, esCorte) ? t('Comentario obligatorio') : t('Comentario opcional')}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{translateKnown(form.formState.errors.comentario.message ?? '')}</p>}</div>
         {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
           ? t('Consulta la solicitud para confirmar el resultado.')
+          : rechazoEncargo ? t(rechazoEncargo)
           : toApiError(resolver.error).code === 'APROBADOR_ES_PARTE'
             ? t('Ni el titular ni el reemplazo pueden aprobar su encargo.')
           : toApiError(resolver.error).code === 'SOLICITUD_DESACTUALIZADA'

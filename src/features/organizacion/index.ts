@@ -6,4 +6,5 @@ export { ResumenNumeracion } from '@/features/organizacion/components/ResumenNum
 export { listarAgencias } from '@/features/organizacion/api/agencias.api'
 
 export { ResumenEncargo } from '@/features/organizacion/components/ResumenEncargo'
+export { mensajeCodigoOrganigrama, mensajeOrganigrama } from '@/features/organizacion/lib/organigrama'
 export { AvisosEncargo } from '@/features/organizacion/components/AvisosEncargo'

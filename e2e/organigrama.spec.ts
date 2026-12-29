@@ -121,6 +121,10 @@ test('#882 crea Crédito con su jefatura y encarga sus aprobaciones del 1 al 5 d
   api.aprobar()
   await page.reload()
   await expect(page.getByRole('row', { name: /Ana QA Luis QA.*Vacaciones.*Programado/ })).toBeVisible()
+  const revocar = page.getByRole('button', { name: 'Revocar encargo de Luis QA' })
+  await revocar.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click()
+  await expect(revocar).toBeFocused()
 })
 
 test('quien consulta no ve acciones de escritura', async ({ page }) => {

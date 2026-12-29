@@ -25,6 +25,7 @@ export function UnidadDialog({ unidad, unidades, onCerrar, onGuardado }: Cierre 
     defaultValues: { codigo: unidad?.codigo ?? '', nombre: unidad?.nombre ?? '', idUnidadSuperior: String(unidad?.idUnidadSuperior ?? ''), estado: unidad?.estado ?? 'A' },
   })
   const estado = useWatch({ control, name: 'estado' })
+  const avisoInactiva = estado === 'I' ? t('Una unidad inactiva deja de mostrarse en el organigrama y no se puede reactivar desde la interfaz.') : undefined
   const opciones = superioresPosibles(unidades, unidad?.idUnidad ?? null)
   // La superior inactiva no llega en el organigrama: se conserva para no borrarla al guardar
   const actual = unidad?.idUnidadSuperior
@@ -54,8 +55,8 @@ export function UnidadDialog({ unidad, unidades, onCerrar, onGuardado }: Cierre 
           {opciones.map((u) => <option key={u.idUnidad} value={u.idUnidad}>{u.nombre}</option>)}
         </Seleccion>
       </Campo>
-      {!alta && <Campo id="unidad-estado" label={t('Estado')} ayuda={estado === 'I' ? t('Una unidad inactiva deja de mostrarse en el organigrama.') : undefined}>
-        <Seleccion id="unidad-estado" {...register('estado')}>
+      {!alta && <Campo id="unidad-estado" label={t('Estado')} ayuda={avisoInactiva}>
+        <Seleccion {...campo('unidad-estado', undefined, avisoInactiva)} {...register('estado')}>
           <option value="A">{t('Activa')}</option>
           <option value="I">{t('Inactiva')}</option>
         </Seleccion>
@@ -154,7 +155,7 @@ export function OcupacionDialog({ cargo, onCerrar, onGuardado }: Cierre & { carg
       onSubmit={handleSubmit((v) => guardar.mutate(v, { onSuccess: () => onGuardado(v.desde) }))}
     >
       <Controller control={control} name="usuarioId" render={({ field }) =>
-        <SelectorPersona id="ocupacion-persona" label={t('Persona')} valor={field.value} onCambiar={field.onChange} error={errors.usuarioId?.message} />} />
+        <SelectorPersona id="ocupacion-persona" label={t('Persona')} selectRef={field.ref} valor={field.value} onCambiar={field.onChange} error={errors.usuarioId?.message} />} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="ocupacion-desde" label={t('Desde')} error={errors.desde?.message}>
           <Fecha {...campo('ocupacion-desde', errors.desde?.message)} {...register('desde')} />
@@ -208,9 +209,9 @@ export function EncargoDialog({ onCerrar, onSolicitado }: Pick<Cierre, 'onCerrar
       onSubmit={handleSubmit((v) => guardar.mutate(v, { onSuccess: ({ idSolicitud }) => onSolicitado(idSolicitud) }))}
     >
       <Controller control={control} name="idDelegante" render={({ field }) =>
-        <SelectorPersona id="encargo-titular" label={t('Titular ausente')} valor={field.value} onCambiar={field.onChange} error={errors.idDelegante?.message} />} />
+        <SelectorPersona id="encargo-titular" label={t('Titular ausente')} selectRef={field.ref} valor={field.value} onCambiar={field.onChange} error={errors.idDelegante?.message} />} />
       <Controller control={control} name="idSustituto" render={({ field }) =>
-        <SelectorPersona id="encargo-reemplazo" label={t('Reemplazo')} valor={field.value} onCambiar={field.onChange} error={errors.idSustituto?.message} />} />
+        <SelectorPersona id="encargo-reemplazo" label={t('Reemplazo')} selectRef={field.ref} valor={field.value} onCambiar={field.onChange} error={errors.idSustituto?.message} />} />
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="encargo-desde" label={t('Desde')} error={errors.desde?.message}>
           <Fecha {...campo('encargo-desde', errors.desde?.message)} min={hoy} {...register('desde')} />

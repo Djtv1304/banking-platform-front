@@ -1,7 +1,7 @@
 import { AxiosHeaders } from 'axios'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { apiClient } from '@/shared/api'
+import { ApiError, apiClient } from '@/shared/api'
 import { intervaloAccesos } from '@/features/aprobaciones/hooks/useAprobaciones'
 import { crearUnidad, solicitarEncargo } from '@/features/organizacion/api/organigrama.api'
 import type { Cargo, Unidad } from '@/features/organizacion/api/organigrama.contract'
@@ -93,5 +93,6 @@ describe('respuestas y accesos', () => {
     expect(intervaloAccesos(true, false)).toBe(30_000)
     expect(intervaloAccesos(false, true)).toBe(60_000)
     expect(intervaloAccesos(false, false)).toBe(false)
+    expect(intervaloAccesos(undefined, true, new ApiError('Sin permiso', 403, 'SIN_PERMISO'))).toBe(false)
   })
 })

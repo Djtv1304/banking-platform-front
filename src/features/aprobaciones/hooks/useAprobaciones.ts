@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
+import { toApiError } from '@/shared/api'
 import { obtenerContextoAgencias, useActividadReciente, useAuthStore } from '@/features/auth'
 import {
   buscarHistorialAprobaciones,
@@ -39,13 +40,14 @@ export function useContextoCorte(habilitado: boolean) {
 }
 
 /** Sin acceso también se vuelve a consultar (más despacio): un encargo puede empezar con la sesión abierta (PAR-I06). */
-export const intervaloAccesos = (puedeVer: boolean | undefined, activo: boolean) => puedeVer ? 30_000 : activo ? 60_000 : false
+export const intervaloAccesos = (puedeVer: boolean | undefined, activo: boolean, error?: unknown) =>
+  error && toApiError(error).status === 403 ? false : puedeVer ? 30_000 : activo ? 60_000 : false
 
 export function useAccesosAprobaciones() {
   const key = useClaveAprobaciones()
   const authenticated = useAuthStore((s) => s.status === 'authenticated')
   const activo = useActividadReciente()
-  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchInterval: (query) => intervaloAccesos(query.state.data?.puedeVer, activo) })
+  return useQuery({ queryKey: [...key, 'accesos'], queryFn: obtenerAccesos, enabled: authenticated, retry: false, staleTime: 30_000, refetchInterval: (query) => intervaloAccesos(query.state.data?.puedeVer, activo, query.state.error) })
 }
 
 export function useBandejaAprobaciones(bandeja: BandejaNombre, page: number, autorizado: boolean, estado?: EstadoResuelto) {

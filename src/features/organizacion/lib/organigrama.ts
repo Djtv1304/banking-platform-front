@@ -5,7 +5,7 @@ import type { Cargo, Unidad } from '@/features/organizacion/api/organigrama.cont
 import type { Message } from '@/shared/i18n/catalog'
 
 /** Atributos de un control: id, error enlazado y estado inválido. */
-export const campo = (id: string, error?: string) => ({ id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined })
+export const campo = (id: string, error?: string, ayuda?: string) => ({ id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : ayuda ? `${id}-ayuda` : undefined })
 
 export interface NodoUnidad {
   unidad: Unidad
@@ -114,15 +114,16 @@ const ERRORES: Readonly<Record<string, Message>> = {
   AUTOASIGNACION_NO_PERMITIDA: 'Otra persona debe registrar tu encargo como reemplazo.',
   REEMPLAZO_INCOMPATIBLE: 'Quien audita no puede reemplazar en aprobaciones.',
   ENCARGO_FINALIZADO: 'El encargo ya terminó.',
+  ENCARGO_VENCIDO: 'El rango del encargo ya terminó. Rechaza la solicitud.',
   OCUPACIONES_FUERA_DE_VIGENCIA: 'Cierra o ajusta antes las ocupaciones fuera de esa vigencia.',
   OCUPACION_CERRADA: 'Una ocupación cerrada no se reabre; registra otra.',
 }
 
 /** Mensaje propio para los rechazos conocidos; `undefined` deja el del servidor. */
-export const mensajeOrganigrama = (error: unknown): Message | undefined => {
-  const { code } = toApiError(error)
-  return code && Object.hasOwn(ERRORES, code) ? ERRORES[code] : undefined
-}
+export const mensajeOrganigrama = (error: unknown): Message | undefined => mensajeCodigoOrganigrama(toApiError(error).code)
+
+export const mensajeCodigoOrganigrama = (code: string | null | undefined): Message | undefined =>
+  code && Object.hasOwn(ERRORES, code) ? ERRORES[code] : undefined
 
 /** `YYYY-MM-DD` como fecha de calendario: sin zona horaria que la mueva de día. */
 export const textoFecha = (iso: string, idioma: 'es' | 'en') =>

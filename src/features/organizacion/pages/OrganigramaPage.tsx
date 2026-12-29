@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Pencil, Plus, UserPlus } from 'lucide-react'
 
 import { hasAnyRole, useAuthStore } from '@/features/auth'
@@ -159,6 +159,8 @@ function Encargos({ esAdmin, solicitud, onNuevo }: { esAdmin: boolean; solicitud
   const encargos = useEncargos()
   const [porRevocar, setPorRevocar] = useState<Encargo | null>(null)
   const revocar = useEscrituraOrganigrama(revocarEncargo)
+  const origen = useRef<HTMLElement | null>(null)
+  const nuevo = useRef<HTMLButtonElement>(null)
   const propio = revocar.error ? mensajeOrganigrama(revocar.error) : undefined
   const columnas: ColumnaTabla<Encargo>[] = [
     { id: 'titular', titulo: t('Titular ausente'), celda: (e) => e.delegante },
@@ -169,14 +171,14 @@ function Encargos({ esAdmin, solicitud, onNuevo }: { esAdmin: boolean; solicitud
     { id: 'estado', titulo: t('Estado'), celda: (e) => <InsigniaEstado tono={TONOS[e.estado]}>{t(e.estado)}</InsigniaEstado> },
     ...(esAdmin ? [{
       id: 'acciones', titulo: t('Acciones'), celda: (e: Encargo) => (e.estado === 'Programado' || e.estado === 'Vigente') &&
-        <Button size="sm" variant="outline" aria-label={t('Revocar encargo de {nombre}', { nombre: e.sustituto })} onClick={() => { revocar.reset(); setPorRevocar(e) }}>{t('Revocar')}</Button>,
+        <Button size="sm" variant="outline" aria-label={t('Revocar encargo de {nombre}', { nombre: e.sustituto })} onClick={(evento) => { origen.current = evento.currentTarget; revocar.reset(); setPorRevocar(e) }}>{t('Revocar')}</Button>,
     }] : []),
   ]
   return (
     <section aria-labelledby="encargos" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id="encargos" className="text-lg font-semibold text-heading">{t('Encargos temporales')}</h2>
-        {esAdmin && <Button variant="outline" onClick={onNuevo}><Plus aria-hidden />{t('Nuevo encargo')}</Button>}
+        {esAdmin && <Button ref={nuevo} variant="outline" onClick={onNuevo}><Plus aria-hidden />{t('Nuevo encargo')}</Button>}
       </div>
       <p className="text-sm text-muted-foreground">{t('Un encargo nuevo aparece aquí cuando otro administrador lo aprueba.')}</p>
       {solicitud !== null && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
@@ -193,6 +195,8 @@ function Encargos({ esAdmin, solicitud, onNuevo }: { esAdmin: boolean; solicitud
         textoConfirmar={t('Revocar')}
         destructiva
         procesando={revocar.isPending}
+        // Si el encargo quedó revocado su botón ya no está
+        onRestaurarFoco={() => (origen.current?.isConnected ? origen.current : nuevo.current)?.focus()}
         onConfirmar={() => { if (porRevocar) revocar.mutate(porRevocar.idEncargo, { onSettled: () => setPorRevocar(null) }) }}
       />
     </section>

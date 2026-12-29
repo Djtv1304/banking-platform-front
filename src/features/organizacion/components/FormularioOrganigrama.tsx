@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentProps, type FormEventHandler, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentProps, type FormEventHandler, type ReactNode, type Ref } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
 import { useUsuarios } from '@/features/usuarios'
@@ -22,7 +22,7 @@ export function Fecha(props: ComponentProps<typeof Input>) {
 }
 
 /** Persona activa de la cooperativa: el listado trae hasta 100, el resto se alcanza buscando. */
-export function SelectorPersona({ id, label, valor, onCambiar, error }: { id: string; label: string; valor: string; onCambiar: (valor: string) => void; error?: string }) {
+export function SelectorPersona({ id, label, valor, onCambiar, error, selectRef }: { id: string; label: string; valor: string; onCambiar: (valor: string) => void; error?: string; selectRef?: Ref<HTMLSelectElement> }) {
   const t = useTranslate()
   const [texto, setTexto] = useState('')
   const [q, setQ] = useState('')
@@ -34,15 +34,17 @@ export function SelectorPersona({ id, label, valor, onCambiar, error }: { id: st
   // La elegida sigue en la lista aunque una búsqueda nueva ya no la traiga
   if (elegida && elegida.valor === valor && !opciones.some((o) => o.valor === valor)) opciones.unshift(elegida)
 
+  const ayuda = consulta.data && consulta.data.total > consulta.data.items.length ? t('Hay más personas: busca por nombre.') : undefined
+
   return (
-    <Campo id={id} label={label} error={error} ayuda={consulta.data && consulta.data.total > consulta.data.items.length ? t('Hay más personas: busca por nombre.') : undefined}>
+    <Campo id={id} label={label} error={error} ayuda={ayuda}>
       <Input
         type="search" aria-label={t('Buscar en {campo}', { campo: label })} placeholder={t('Buscar por nombre o usuario')} className={inputClassName}
         maxLength={100} value={texto} onChange={(e) => { setTexto(e.target.value); programador.programar(e.target.value.trim()) }}
         // Enter busca; sin esto enviaría el formulario con la persona elegida antes
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); programador.aplicarAhora(texto.trim()) } }}
       />
-      <Seleccion {...campo(id, error)} value={valor} onChange={(e) => {
+      <Seleccion {...campo(id, error, ayuda)} ref={selectRef} value={valor} onChange={(e) => {
         setElegida(opciones.find((o) => o.valor === e.target.value) ?? null)
         onCambiar(e.target.value)
       }}>

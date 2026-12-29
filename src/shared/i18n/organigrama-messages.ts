@@ -10,7 +10,7 @@ export const organigramaMessages = {
   "Unidad superior": "Parent unit",
   "Sin unidad superior": "No parent unit",
   "Unidad inactiva": "Inactive unit",
-  "Una unidad inactiva deja de mostrarse en el organigrama.": "An inactive unit is no longer shown in the chart.",
+  "Una unidad inactiva deja de mostrarse en el organigrama y no se puede reactivar desde la interfaz.": "An inactive unit is no longer shown in the chart and cannot be reactivated from the interface.",
   "Funciones": "Duties",
   "Responsabilidades": "Responsibilities",
   "Perfil requerido": "Required profile",
@@ -84,4 +84,5 @@ export const organigramaMessages = {
   "Encargo temporal": "Temporary delegation",
   "Encargo solicitado": "Requested delegation",
   "Ni el titular ni el reemplazo pueden aprobar su encargo.": "Neither the holder nor the substitute may approve their delegation.",
+  "El rango del encargo ya terminó. Rechaza la solicitud.": "The delegation period has already ended. Reject the request.",
 } as const
