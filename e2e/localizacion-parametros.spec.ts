@@ -1,3 +1,4 @@
+import { revisarPanel } from './helpers/revision-seg'
 import { expect, test, type Page } from '@playwright/test'
 import { revisarAcceso } from './helpers/revision-acceso'
 import { switchLanguage } from './helpers/idioma-simulado'
@@ -176,6 +177,7 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
   await expect(enviar).toBeDisabled()
   await valor.fill('2')
   await page.getByLabel('Vigencia desde', { exact: true }).fill('2099-01-01')
+  await revisarPanel(page, 'parametros')
   await revisarAcceso(page, info, 'politica')
   await enviar.click()
   await expect(page.getByRole('link', { name: 'Ver solicitud' })).toHaveAttribute('href', '/aprobaciones/98')
