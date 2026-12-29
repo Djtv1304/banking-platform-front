@@ -167,7 +167,7 @@ function DialogoEntidad({ entidad, onCerrar, onGuardada, onRestaurarFoco, actual
     onSettled: actualizar,
   })
   const { register, handleSubmit, formState: { errors } } = useForm<EntidadPlataformaForm>({
-    resolver: zodResolver(entidadPlataformaFormSchema(entidad.ruc)),
+    resolver: zodResolver(entidadPlataformaFormSchema(entidad.ruc, entidad.nombre)),
     defaultValues: { nombre: entidad.nombre ?? '', ruc: entidad.ruc ?? '', estado: entidad.estado },
   })
   const principal = entidad.idEntidad === ID_ENTIDAD_PRINCIPAL

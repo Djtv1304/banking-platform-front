@@ -1,4 +1,7 @@
 export const commonLocalizationMessages = {
+  'Escribe un correo válido, por ejemplo nombre@example.com.': 'Enter a valid email address, for example name@example.com.',
+  'Escribe al menos 2 letras; solo letras, espacios, apóstrofo, guion y punto.': 'Enter at least 2 letters; only letters, spaces, apostrophes, hyphens and periods.',
+  'Escribe al menos 2 letras o números.': 'Enter at least 2 letters or numbers.',
   'Este módulo está en preparación.': 'This module is in preparation.',
   'Actualizando…': 'Updating…',
   'Actualizar accesos': 'Refresh access',

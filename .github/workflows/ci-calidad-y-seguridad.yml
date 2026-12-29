@@ -228,3 +228,55 @@ jobs:
           --metrics=off
           --exclude node_modules
           --exclude dist
+
+  # ---------------------------------------------------------------------------
+  # Atestación firmada del build y su SBOM (ASVS 15.1.2). Cloudflare reconstruye lo que publica: esto identifica
+  # el build del CI del mismo commit. Verificar: gh attestation verify dist.tar --repo <dueño>/<repositorio>
+  # ---------------------------------------------------------------------------
+  atestacion:
+    name: Atestación del build y SBOM
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    needs: [calidad, dependencias]
+    timeout-minutes: 10
+    # En develop un fallo no marca la ejecución; en master queda en rojo
+    continue-on-error: ${{ github.ref != 'refs/heads/master' }}
+    permissions:
+      contents: read
+      id-token: write # firma con la identidad del flujo
+      attestations: write
+    steps:
+      - name: Descargar build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+
+      - name: Descargar SBOM
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: frontend-sbom
+
+      - name: Empaquetar
+        run: tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -cf dist.tar -C dist .
+
+      - name: Procedencia del build
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist.tar
+
+      - name: SBOM firmado del build
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist.tar
+          sbom-path: sbom-frontend.cdx.json
+
+      - name: Conservar lo atestado
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: frontend-atestado
+          path: |
+            dist.tar
+            sbom-frontend.cdx.json
+          if-no-files-found: error
+          retention-days: 90

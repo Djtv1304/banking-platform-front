@@ -107,7 +107,6 @@ export const usuariosLocalizationMessages = {
   "Ingresa los apellidos.": "Enter last names.",
   "Ingresa una cédula ecuatoriana válida de 10 dígitos.": "Enter a valid 10-digit Ecuadorian ID.",
   "Usa solo letras sin tildes, números, punto, guion o guion bajo, sin espacios.": "Use unaccented letters, numbers, periods, hyphens or underscores, without spaces.",
-  "Ingresa un correo válido. A este correo llegará la invitación.": "Enter a valid email address. The invitation will be sent there.",
   "Elige la agencia donde operará.": "Choose the operating branch.",
   "Elige el rol del usuario.": "Choose the user role.",
   "No tienes permiso para crear usuarios. Se requiere el rol ADMIN.": "You do not have permission to create users. The ADMIN role is required.",

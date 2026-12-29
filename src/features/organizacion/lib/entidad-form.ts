@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
 import { isMessage, translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
 
@@ -47,7 +49,7 @@ export const entidadFormSchema = z.object({
     'Ingresa un teléfono con dígitos y signos de formato.',
   ),
   email: opcional(150).refine(
-    (v) => !v || z.email().safeParse(v).success,
+    (v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),
     'Ingresa un correo válido.',
   ),
   sitioWeb: opcional(150).refine(
@@ -57,6 +59,22 @@ export const entidadFormSchema = z.object({
 })
 
 export type EntidadForm = z.infer<typeof entidadFormSchema>
+
+const REGLAS = [
+  { campo: 'razonSocial', cumple: esRazonSocial, mensaje: MENSAJE_RAZON_SOCIAL },
+  { campo: 'representanteLegal', cumple: esNombre, mensaje: MENSAJE_NOMBRE },
+  { campo: 'email', cumple: esCorreo, mensaje: MENSAJE_CORREO },
+] as const
+
+/** El esquema del formulario: la forma de nombres y correo se exige solo a lo que se ingresa o cambia. */
+export function esquemaEntidad(anteriores?: EntidadForm) {
+  return entidadFormSchema.superRefine((datos, ctx) => {
+    for (const { campo, cumple, mensaje } of REGLAS) {
+      const valor = datos[campo]
+      if (valor && valor !== anteriores?.[campo] && !cumple(valor)) ctx.addIssue({ code: 'custom', path: [campo], message: mensaje })
+    }
+  })
+}
 
 /** Localiza mensajes propios de la validación del formulario. */
 export function mensajeValidacionEntidad(message: string | undefined, language: Language) {
