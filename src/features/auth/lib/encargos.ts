@@ -34,16 +34,21 @@ export function rutaDelegada(ruta: string, acciones: ReadonlySet<string>): boole
 /** Solo estas pantallas esperan la respuesta antes de rechazar el ingreso */
 export const puedeDelegarse = (ruta: string) => rutaDelegada(ruta, new Set([...Object.keys(PANTALLAS), 'caja.devolucion.confirmar']))
 
+export const ENCARGOS_KEY = ['auth', 'encargos-vigentes'] as const
+export const ENCARGOS_URL = '/api/v1/organizacion/encargos/mios-vigentes'
+
 /** Si la consulta falla no hay nada delegado: la pantalla se comporta según el rol propio. */
 export function useEncargosVigentes() {
   const idUsuario = useAuthStore((s) => s.user?.idUsuario)
   const idAgencia = useAuthStore((s) => s.user?.idAgencia)
   const consulta = useQuery({
-    queryKey: ['auth', 'encargos-vigentes', idUsuario, idAgencia],
-    queryFn: async ({ signal }) => z.array(miEncargoSchema).parse((await apiClient.get<unknown>('/api/v1/organizacion/encargos/mios-vigentes', { signal })).data),
+    queryKey: [...ENCARGOS_KEY, idUsuario, idAgencia],
+    queryFn: async ({ signal }) => z.array(miEncargoSchema).parse((await apiClient.get<unknown>(ENCARGOS_URL, { signal })).data),
     enabled: Boolean(idUsuario),
     retry: false,
     staleTime: 60_000,
+    // Un encargo vence o se revoca sin que el navegador se entere
+    refetchInterval: 60_000,
   })
   const encargos = consulta.isError ? [] : consulta.data ?? []
   return { encargos, acciones: new Set(encargos.flatMap((e) => e.acciones)), cargando: consulta.isLoading }

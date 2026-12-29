@@ -105,7 +105,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
         {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
         <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
       </dl>
-      <fieldset className="grid gap-3" disabled={accion.isPending}>
+      {errorAccion?.code !== 'SEPARACION_FUNCIONES_ENCARGO' && <fieldset className="grid gap-3" disabled={accion.isPending}>
         {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
         {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
           <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
@@ -119,7 +119,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
               <Button type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>
             </>}
         </div>
-      </fieldset>
+      </fieldset>}
       {accion.isPending && <p role="status">{t("Registrando la operación…")}</p>}
       {errorAccion && <div className="grid gap-2">
         <p role="alert">{errorAccion.message}</p>

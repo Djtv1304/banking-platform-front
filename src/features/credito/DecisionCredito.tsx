@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
 import { Aviso, Button, Input } from '@/shared/ui'
 
 const base = '/api/v1/creditos/solicitudes'
@@ -41,6 +41,8 @@ export function DecisionCredito({ id }: { id: number }) {
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['creditos', 'revision'] }),
   })
+  // PAR-I06: lo del delegante solo se sabe cuando el servidor lo rechaza; ahí se retira el formulario
+  const vetada = resolver.isError && toApiError(resolver.error).code === 'SEPARACION_FUNCIONES_ENCARGO'
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     resolver.mutate(new FormData(evento.currentTarget))
@@ -48,7 +50,7 @@ export function DecisionCredito({ id }: { id: number }) {
   return (
     <section className="grid gap-3">
       <h3 className="font-semibold">{t("Decisión de crédito")}</h3>
-      {!resolver.data && <form className="grid gap-3" onSubmit={enviar}>
+      {!resolver.data && !vetada && <form className="grid gap-3" onSubmit={enviar}>
         <label>{t("Decisión")}
           <select className="block rounded border p-2" value={decision}
             onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>

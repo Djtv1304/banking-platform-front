@@ -2,12 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ApiError } from '@/shared/api'
 
-const captured = vi.hoisted(() => ({ handler: null as ((error: ApiError) => void) | null }))
+const captured = vi.hoisted(() => ({
+  handler: null as ((error: ApiError) => void) | null,
+  prohibido: null as ((url?: string) => Promise<void>) | null,
+}))
 
 vi.mock('@/shared/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/shared/api')>()),
   setUnauthorizedHandler: (h: (error: ApiError) => void) => {
     captured.handler = h
+  },
+  setForbiddenHandler: (h: (url?: string) => Promise<void>) => {
+    captured.prohibido = h
   },
 }))
 
@@ -58,4 +64,15 @@ describe('registerAuthHandlers', () => {
     captured.handler?.(no401('NO_AUTENTICADO'))
     expect(useAuthStore.getState().motivoCierre).toBe('SESION_REVOCADA')
   })
+})
+
+it('PAR-I06: un 403 vuelve a pedir los encargos, salvo que venga de esa misma consulta', async () => {
+  const cache = { clear: vi.fn(), invalidateQueries: vi.fn(async () => {}) }
+  registerAuthHandlers(cache)
+  // /me como URL para no releer la sesión en la prueba
+  await captured.prohibido?.('/api/v1/auth/me')
+  expect(cache.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['auth', 'encargos-vigentes'] })
+  cache.invalidateQueries.mockClear()
+  await captured.prohibido?.('/api/v1/organizacion/encargos/mios-vigentes').catch(() => {})
+  expect(cache.invalidateQueries).not.toHaveBeenCalled()
 })
