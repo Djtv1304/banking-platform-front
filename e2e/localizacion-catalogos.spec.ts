@@ -146,9 +146,11 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
     permisos: [], administradorPlataforma: true,
   } }))
   let sePublico = false
+  const edicion = { catalogo: 'profesiones', version: 'ces-qa', fuente: 'https://gaceta.ces.gob.ec/', vigenciaDesde: '2026-12-16', vigenciaHasta: null }
   await page.route('**/api/v1/catalogos/oficiales/**', async route => {
     const req = route.request()
-    const ruta = new URL(req.url()).pathname
+    const url = new URL(req.url())
+    const ruta = url.pathname
     if (ruta.endsWith('/importaciones/7/aplicar')) {
       sePublico = true
       return route.fulfill({ json: { filasAplicadas: 16 } })
@@ -157,12 +159,16 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
       const invalido = req.postData()?.includes('ARCHIVO-INVALIDO') ?? false
       return route.fulfill({ status: 201, json: {
         idImportacion: 7,
-        edicion: { catalogo: 'profesiones', version: 'ces-qa', fuente: 'https://gaceta.ces.gob.ec/', vigenciaDesde: '2026-12-16', vigenciaHasta: null },
+        edicion,
         filas: Array.from({ length: 16 }, (_, i) => ({
           fila: i + 2, codigo: `QA-${i + 1}`, nombre: `Profesión QA ${i + 1}`, padre: null,
           error: invalido && i === 15 ? 'CODIGO_DUPLICADO' : null,
         })),
       } })
+    }
+    if (sePublico && ruta.endsWith('/profesiones/ediciones')) return route.fulfill({ json: [edicion] })
+    if (sePublico && ruta.endsWith('/profesiones/valores') && url.searchParams.get('version') === edicion.version) {
+      return route.fulfill({ json: { valores: [{ codigo: 'QA-1', nombre: 'Profesión publicada', padre: null }], siguiente: null } })
     }
     return route.fulfill({ json: ruta.endsWith('/ediciones') ? [] : { valores: [], siguiente: null } })
   })
@@ -194,6 +200,41 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
   await publicar.click()
   await expect(page.getByText('16 valores en la edición publicada.')).toBeVisible()
   expect(sePublico).toBe(true)
+  await expect(page.getByLabel('Catálogo oficial')).toHaveValue('ciiu')
+  await page.getByRole('button', { name: 'Ver edición publicada' }).click()
+  await expect(page.getByLabel('Catálogo oficial')).toHaveValue(edicion.catalogo)
+  await expect(page.getByRole('combobox', { name: 'Edición', exact: true })).toHaveValue(edicion.version)
+  await expect(page.getByRole('row', { name: /Profesión publicada/ })).toBeVisible()
+})
+
+test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', async ({ page }) => {
+  await preparar(page)
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'lector-qa', nombre: 'Lector QA', email: 'qa@example.invalid',
+    idOrganizacion: 'org_qa', idAgencia: '001', roles: ['ASESOR'], permisos: [],
+    administradorPlataforma: false,
+  } }))
+  await page.route('**/api/v1/catalogos/oficiales', route => route.fulfill({ json: ['ciiu'] }))
+  await page.route('**/api/v1/catalogos/oficiales/ciiu/ediciones', route => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/catalogos/oficiales/ciiu/valores', route => route.fulfill({ json: {
+    valores: [{ codigo: '02', nombre: 'Silvicultura', padre: 'A' }, { codigo: 'A0210', nombre: 'Detalle', padre: 'A021' }],
+    siguiente: null,
+  } }))
+  await page.route('**/api/v1/catalogos/actividades-economicas', route => route.fulfill({ json: [
+    { idActividadEconomica: 42, codigoCiiu: '02', descripcion: 'Silvicultura', areaActividad: 'Agricultura' },
+  ] }))
+  await page.route('**/api/v1/catalogos/ciiu/homologaciones/42', route => route.fulfill({ json: [
+    { idHomologacion: 17, sistema: 'SEPS', codigoExterno: 'SEPS-02-ENTIDAD-QA', vigenciaDesde: '2026-12-01', vigenciaHasta: null },
+  ] }))
+
+  await page.goto('/catalogos?catalogo=oficiales')
+  await expect(page.getByRole('row', { name: /A0210/ }).getByRole('link')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revisar archivo' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Consultar equivalencias vigentes de la división 02' }).click()
+  await expect(page).toHaveURL(/catalogo=actividades-economicas&division=02$/)
+  await expect(page.getByRole('combobox', { name: 'Equivalencias CIIU', exact: true })).toHaveValue('42')
+  await expect(page.getByRole('row', { name: /SEPS-02-ENTIDAD-QA/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Registrar equivalencia' })).toHaveCount(0)
 })
 
 test('Canales conserva filtro, borrador y error al alternar sin recargar', async ({ page }, testInfo) => {
