@@ -49,6 +49,7 @@ const ESPERA_LECTURA_MS = 60_000
 const ESPERA_LARGA_MS = 240_000
 
 apiClient.interceptors.request.use((config) => {
+  if (typeof globalThis.crypto?.randomUUID === 'function') config.headers.set('X-Request-Id', crypto.randomUUID(), false)
   if (agenciaPagina !== undefined && ['post', 'put', 'patch', 'delete'].includes((config.method ?? 'get').toLowerCase())) {
     config.headers.set('X-Agencia-Contexto', agenciaPagina ?? 'global')
   }

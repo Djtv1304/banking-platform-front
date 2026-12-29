@@ -1,4 +1,6 @@
 export const reportesMessages = {
+  "Descargar archivo autorizado": "Download approved file",
+  "Espera antes de volver a exportar.": "Wait before exporting again.",
   "Reporte": "Report",
   "Formato": "Format",
   "Vista previa": "Preview",

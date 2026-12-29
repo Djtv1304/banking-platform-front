@@ -506,7 +506,7 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
       idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-10-10T13:00:00Z', vigenteHasta: null,
       baja: null, soporteTemporal: false, intentosFallidos: 5, bloqueoHasta: '2026-12-29T17:30:00Z',
       bloqueoTemporal: bloqueado, identidadVerificada: verificada, fueraDeVigencia: false, inactivoPorDesuso: false,
-      politica: { intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
+      politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
     } })
     if (path === '/api/v1/usuarios/32/acceso/desbloquear') {
       enviados.push(route.request().postDataJSON())
