@@ -1,3 +1,4 @@
+import { mascaraCuenta } from '@/shared/lib/mascara-cuenta'
 import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -57,8 +58,8 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
   const destino = useMutation({
     mutationFn: async (numeroCuenta: string) => ({ numeroCuenta, ...await consultarCuentaDestino(numeroCuenta) }),
   })
-  const coincideConOrigen = numero.trim().toUpperCase() === cuenta.numeroCuenta.toUpperCase()
-  const verificado = !coincideConOrigen && destino.data?.numeroCuenta === numero.trim() ? destino.data : undefined
+  const destinoEnmascarado = /[*•]/.test(numero)
+  const verificado = !destinoEnmascarado && destino.data?.numeroCuenta === numero.trim() ? destino.data : undefined
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(datosSchema),
     defaultValues: { idPresentante: '', tipoDocumento: '', numeroDocumento: '', monto: '' },
@@ -66,7 +67,7 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
 
   function consultar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (numero.trim() && !coincideConOrigen && !destino.isPending) destino.mutate(numero.trim())
+    if (numero.trim() && !destinoEnmascarado && !destino.isPending) destino.mutate(numero.trim())
   }
 
   const revisar = handleSubmit(campos => {
@@ -93,18 +94,18 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
       <h2 className="text-lg font-semibold text-heading">{t("Cuenta de destino")}</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={consultar}>
         <div className="min-w-0 flex-1 sm:max-w-sm">
-          <Campo id="transferencia-destino" etiqueta={t("Número de cuenta de destino")} error={coincideConOrigen ? t("Elige una cuenta diferente de la cuenta de origen.") : undefined}>
-            <Input id="transferencia-destino" autoComplete="off" maxLength={20} value={numero} disabled={destino.isPending} aria-invalid={coincideConOrigen}
+          <Campo id="transferencia-destino" etiqueta={t("Número de cuenta de destino")} error={destinoEnmascarado ? t("Ingresa el número completo de la cuenta de destino.") : undefined}>
+            <Input id="transferencia-destino" autoComplete="off" maxLength={20} value={numero} disabled={destino.isPending} aria-invalid={destinoEnmascarado}
               onChange={evento => { setNumero(evento.target.value); destino.reset() }} />
           </Campo>
         </div>
-        <Button type="submit" size="lg" disabled={!numero.trim() || coincideConOrigen || destino.isPending}>
+        <Button type="submit" size="lg" disabled={!numero.trim() || destinoEnmascarado || destino.isPending}>
           {destino.isPending ? t("Consultando…") : t("Consultar cuenta")}
         </Button>
       </form>
       {destino.isError && <Aviso tono="error">{toApiError(destino.error).code === 'CUENTA_DESTINO_INVALIDA'
         ? mensajeTransferencia(destino.error, 'consultar la cuenta de destino', t, language) : mensajeErrorCaja(destino.error, 'consultar la cuenta de destino', false, language)}</Aviso>}
-      {verificado && <div className="rounded-xl bg-muted/50 px-4 py-3"><p className="font-semibold text-heading">{verificado.titularEnmascarado}</p><p className="text-sm text-muted-foreground">{verificado.numeroCuenta}</p></div>}
+      {verificado && <div className="rounded-xl bg-muted/50 px-4 py-3"><p className="font-semibold text-heading">{verificado.titularEnmascarado}</p><p className="text-sm text-muted-foreground">{mascaraCuenta(verificado.numeroCuenta)}</p></div>}
     </section>
     {verificado && (autorizados.isPending ? <Cargando texto={t("Consultando quién puede transferir…")} /> : (
       <form className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" onSubmit={revisar}>
@@ -161,7 +162,7 @@ function DatosResumen({ revision, comprobante }: { revision: Revision; comproban
   const t = useTranslate()
   const datos = [
     [t('Cuenta de origen'), revision.origen],
-    [t('Cuenta de destino'), `${revision.datos.numeroCuentaDestino} · ${revision.titularDestino}`],
+    [t('Cuenta de destino'), `${mascaraCuenta(revision.datos.numeroCuentaDestino)} · ${revision.titularDestino}`],
     [t('Solicitante'), revision.presentante],
     [t('Monto'), formatearMonto(comprobante?.monto ?? revision.datos.monto, language)],
     ...(comprobante ? [

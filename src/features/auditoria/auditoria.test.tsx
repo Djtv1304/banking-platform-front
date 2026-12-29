@@ -140,7 +140,7 @@ describe('E8-01 · pestaña Historial', () => {
 
 describe('E8-01 · exportación', () => {
   it('CSV: mismo cuerpo con el formato y descarga sin guardar en caché', async () => {
-    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: 'id\n1', status: 200 })
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ data: 'id\n1', status: 200, headers: { 'content-type': 'text/csv' } })
     await exportarEventos({ desde: '2026-11-01', hasta: '2026-11-20', formato: 'csv' })
     expect(post).toHaveBeenCalledWith('/api/v1/auditoria/eventos/exportacion', { desde: '2026-11-01', hasta: '2026-11-20', formato: 'csv' }, { responseType: 'text' })
     expect(descargarCsv).toHaveBeenCalledWith('auditoria-2026-11-01-2026-11-20.csv', 'id\n1')

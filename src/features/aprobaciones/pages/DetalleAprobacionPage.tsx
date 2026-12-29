@@ -85,7 +85,8 @@ function DetalleAprobacion({ id }: { id: number }) {
   const politica = s.codigoTransaccion === 'PAR-EDITAR' ? controlPersonal(s.idObjetivo) : undefined
   const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario &&
     String(s.solicitante.idInterno) !== usuario.idUsuario
-  const independiente = politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
+  const independiente = s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
+    politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
     !directorio || (distinto && usuario.roles.includes('ADMIN') && usuario.permisos.includes('seg:directorio:aprobar'))
   const puedeAprobar = independiente && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)

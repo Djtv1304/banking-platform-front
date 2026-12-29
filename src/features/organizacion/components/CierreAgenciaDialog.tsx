@@ -1,3 +1,4 @@
+import { mascaraCuenta } from '@/shared/lib/mascara-cuenta'
 import { useState, type ReactNode } from 'react'
 import { Controller, useForm, useWatch, type Control, type FieldValues, type Path } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -82,7 +83,7 @@ function Situacion({ situacion: s }: { situacion: SituacionCierre }) {
         <details>
           <summary className="cursor-pointer text-link">{t('Ver cuentas ({mostradas} de {total})', { mostradas: s.cuentas.length, total: s.totalCuentas })}</summary>
           <ul className="mt-2 max-h-40 overflow-y-auto">
-            {s.cuentas.map((c) => <li key={c.idCuenta}>{c.numeroCuenta} · {c.estado}</li>)}
+            {s.cuentas.map((c) => <li key={c.idCuenta}>{mascaraCuenta(c.numeroCuenta)} · {c.estado}</li>)}
           </ul>
         </details>
       )}
