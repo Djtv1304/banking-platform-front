@@ -33,6 +33,12 @@ describe('homologaciones CIIU', () => {
     await expect(consultarHomologacionesCiiu(42)).rejects.toBe(error)
   })
 
+  it('permite consultar equivalencias históricas por año con la misma sesión', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ status: 200, data: [] })
+    await expect(consultarHomologacionesCiiu(42, undefined, 2025)).resolves.toEqual([])
+    expect(get).toHaveBeenCalledWith(ruta, { signal: undefined, params: { anio: 2025 } })
+  })
+
   it('registra una equivalencia sin aceptar identidad de entidad en el cuerpo', async () => {
     const fila = { idHomologacion: 1, ...alta }
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 201, data: fila })
