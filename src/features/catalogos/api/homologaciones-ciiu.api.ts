@@ -22,8 +22,11 @@ const homologacionSchema = z.object({
 
 export type AltaHomologacionCiiu = z.infer<typeof altaHomologacionSchema>
 
-export async function consultarHomologacionesCiiu(idActividad: number, signal?: AbortSignal) {
-  const { data, status } = await apiClient.get(`${base}/${idActividad}`, { signal })
+export async function consultarHomologacionesCiiu(idActividad: number, signal?: AbortSignal, anio?: number) {
+  const { data, status } = await apiClient.get(`${base}/${idActividad}`, {
+    signal,
+    ...(anio === undefined ? {} : { params: { anio } }),
+  })
   const resultado = homologacionSchema.array().safeParse(data)
   if (!resultado.success) {
     throw new ApiError('Respuesta de homologaciones CIIU inválida.', status, 'respuesta_invalida')
