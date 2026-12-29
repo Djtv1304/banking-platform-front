@@ -80,12 +80,16 @@ function DetalleAprobacion({ id }: { id: number }) {
   if (esCorte && !puedeConsultarCorte) return <Aviso tono="error">{t('No tienes permiso para consultar esta solicitud de corte.')}</Aviso>
   const manifiesto = plan.isSuccess ? plan.data : undefined
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
-  const puedeAprobar = s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
-  const puedeRechazar = s.puedeRechazar && (!esCorte || puedeRevisarCorte)
+  const directorio = s.codigoTransaccion === 'SEG-DIRECTORIO'
+  const independiente = !directorio || (usuario?.roles.includes('ADMIN') &&
+    usuario.permisos.includes('seg:directorio:aprobar') && !!usuario.idUsuario &&
+    s.solicitante.sujeto !== usuario.idUsuario && String(s.solicitante.idInterno) !== usuario.idUsuario)
+  const puedeAprobar = independiente && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
+  const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
   const puedeRevocar = esCorte && puedeRevisarCorte && s.estado === 'Aprobada' && Boolean(usuario?.idUsuario) && s.solicitante.sujeto !== usuario?.idUsuario
   // El detalle no trae los intentos, pero cada intento fallido guarda su código. El permiso sobre la operación lo decide el backend.
-  const puedeCerrarFallida = !esCorte && s.estado === 'Aprobada' && s.codigoError !== null && Boolean(usuario?.idUsuario)
+  const puedeCerrarFallida = !directorio && !esCorte && s.estado === 'Aprobada' && s.codigoError !== null && Boolean(usuario?.idUsuario)
     && s.solicitante.sujeto !== usuario?.idUsuario && (usuario?.roles.some(rol => rol !== 'AUDITOR') ?? false)
   const esPlantilla = s.codigoTransaccion === 'CON-PLANTILLA' || s.tipoObjetivo === 'PlantillaAsiento'
   const esCancelacionParametro = s.codigoTransaccion === 'PAR-CANCELAR' && s.tipoObjetivo === 'Parametro'
@@ -143,7 +147,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!accion || !permitido || bloqueado || resolver.isPending) return
     try {
       const resultado = await resolver.mutateAsync({ accion, comentario, hashPlan: esCorte && accion === 'aprobar' ? manifiesto?.hashPlan : undefined })
-      setMensaje(esCorte ? null : resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
+      setMensaje(esCorte ? null : !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)
@@ -171,6 +175,7 @@ function DetalleAprobacion({ id }: { id: number }) {
         ? <Link to={RUTA_HISTORIAL_RECLASIFICACION}><ArrowLeft aria-hidden /> {t('Volver al historial de reclasificación')}</Link>
         : <Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link>}
     </Button>
+    {directorio && <Aviso>{t('La baja corta el acceso al aprobarse. Las altas y los cambios requieren sincronización.')}</Aviso>}
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}</header>
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
       <div className="min-w-0"><dt className="text-sm text-muted-foreground">{t("Parámetro")}</dt><dd className="break-words font-medium">{s.idObjetivo}</dd></div>

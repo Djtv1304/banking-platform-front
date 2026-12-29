@@ -92,7 +92,7 @@ export function useResolverAprobacion(id: number, operacion?: string) {
     if (operacion === OPERACION_TARIFA_COMISION && accion === 'aprobar') {
       await invalidarComisiones(client)
     }
-    if (operacion === 'SEG-USUARIO-ROLES' && resultado?.estado === 'Ejecutada') {
+    if (operacion === 'SEG-DIRECTORIO' || (operacion === 'SEG-USUARIO-ROLES' && resultado?.estado === 'Ejecutada')) {
       await client.invalidateQueries({ queryKey: ['usuarios'] })
     }
     if (operacion === 'TAR-SOLICITAR') {
