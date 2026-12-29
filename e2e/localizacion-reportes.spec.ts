@@ -61,6 +61,7 @@ test('Reportes · catálogo, selección, filtro, validación y vista sin recarga
   await page.goto('/reportes', { timeout: 150_000 })
   await page.getByRole('link', { name: /Informe propio ñ/ }).click()
   await expect(page).toHaveURL(/[/]reportes[/]CTA-01$/)
+  await expect(page.getByRole('heading', { name: reporte.nombre, exact: true })).toBeVisible()
   const texto = page.locator('#rep-filtro-cuenta')
   const estado = page.locator('#rep-filtro-estado')
   await expect(estado.getByRole('option', { name: 'Todos QA', exact: true })).toHaveCount(1)
