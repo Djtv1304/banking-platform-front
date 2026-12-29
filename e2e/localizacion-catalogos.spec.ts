@@ -138,6 +138,64 @@ async function preparar(page: Page) {
   return { escrituras, solicitudes }
 }
 
+test('la revisión de una edición oficial muestra filas y bloquea la publicación con errores', async ({ page }) => {
+  await preparar(page)
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'publicador-qa', nombre: 'Publicador QA', email: 'qa@example.invalid',
+    idOrganizacion: 'org_qa', idAgencia: '001', roles: ['ADMIN'],
+    permisos: [], administradorPlataforma: true,
+  } }))
+  let sePublico = false
+  await page.route('**/api/v1/catalogos/oficiales/**', async route => {
+    const req = route.request()
+    const ruta = new URL(req.url()).pathname
+    if (ruta.endsWith('/importaciones/7/aplicar')) {
+      sePublico = true
+      return route.fulfill({ json: { filasAplicadas: 16 } })
+    }
+    if (req.method() === 'POST' && ruta.endsWith('/importaciones')) {
+      const invalido = req.postData()?.includes('ARCHIVO-INVALIDO') ?? false
+      return route.fulfill({ status: 201, json: {
+        idImportacion: 7,
+        edicion: { catalogo: 'profesiones', version: 'ces-qa', fuente: 'https://gaceta.ces.gob.ec/', vigenciaDesde: '2026-12-16', vigenciaHasta: null },
+        filas: Array.from({ length: 16 }, (_, i) => ({
+          fila: i + 2, codigo: `QA-${i + 1}`, nombre: `Profesión QA ${i + 1}`, padre: null,
+          error: invalido && i === 15 ? 'CODIGO_DUPLICADO' : null,
+        })),
+      } })
+    }
+    return route.fulfill({ json: ruta.endsWith('/ediciones') ? [] : { valores: [], siguiente: null } })
+  })
+  await page.route('**/api/v1/catalogos/oficiales', route => route.fulfill({ json: ['profesiones'] }))
+
+  await page.goto('/catalogos?catalogo=oficiales')
+  await page.getByLabel('Familia').selectOption('profesiones')
+  await page.getByLabel('Versión', { exact: true }).fill('ces-qa')
+  await page.getByLabel('Vigente desde').fill('2026-12-16')
+  await page.getByLabel('Enlace a la fuente oficial').fill('https://gaceta.ces.gob.ec/')
+  const archivo = page.getByLabel('Archivo CSV')
+  const revisar = page.getByRole('button', { name: 'Revisar archivo' })
+  const publicar = page.getByRole('button', { name: 'Publicar edición' })
+  await archivo.setInputFiles({ name: 'profesiones.csv', mimeType: 'text/csv', buffer: Buffer.from('ARCHIVO-INVALIDO') })
+  await revisar.click()
+  const revision = page.getByRole('region', { name: 'Revisión de edición oficial' })
+  await expect(revision.getByText('Profesiones · ces-qa')).toBeVisible()
+  await expect(revision.getByText('2026-12-16')).toBeVisible()
+  await expect(revision.getByText('Profesión QA 16', { exact: true })).toHaveCount(0)
+  await revision.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(revision.getByText('Profesión QA 16', { exact: true })).toBeVisible()
+  await revision.getByRole('checkbox').check()
+  await expect(revision.getByText('El código se repite.')).toBeVisible()
+  await expect(publicar).toBeDisabled()
+  expect(sePublico).toBe(false)
+  await archivo.setInputFiles({ name: 'profesiones.csv', mimeType: 'text/csv', buffer: Buffer.from('ARCHIVO-VALIDO') })
+  await expect(revision).toHaveCount(0)
+  await revisar.click()
+  await publicar.click()
+  await expect(page.getByText('16 valores en la edición publicada.')).toBeVisible()
+  expect(sePublico).toBe(true)
+})
+
 test('Canales conserva filtro, borrador y error al alternar sin recargar', async ({ page }, testInfo) => {
   const { escrituras, solicitudes } = await preparar(page)
   await page.goto('/catalogos?catalogo=canales')
