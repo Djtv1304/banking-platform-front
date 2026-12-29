@@ -12,13 +12,18 @@ const campoSchema = z.object({
   valor: z.string().nullable(),
 })
 
-export type CampoProducto = z.infer<typeof campoSchema>
-export type ValoresProducto = Record<string, string | boolean | null>
+export type CampoAdicional = z.infer<typeof campoSchema>
+export type ValoresCampos = Record<string, string | boolean | null>
 
-const endpoint = (idProducto: number) => `${PRODUCTOS_ENDPOINTS.producto(idProducto)}/campos-adicionales`
+export type RecursoCampos = 'productos' | 'canales'
 
-export async function consultarCamposProducto(idProducto: number, signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(endpoint(idProducto), { signal })
+function endpoint(recurso: RecursoCampos, id: number) {
+  const base = recurso === 'productos' ? PRODUCTOS_ENDPOINTS.producto(id) : `/api/v1/catalogos/canales/${id}`
+  return `${base}/campos-adicionales`
+}
+
+export async function consultarCampos(recurso: RecursoCampos, id: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(endpoint(recurso, id), { signal })
   const campos = campoSchema.array().safeParse(data)
   if (!campos.success) {
     throw new ApiError('No se pudieron cargar los campos adicionales.', status, 'respuesta_invalida')
@@ -26,12 +31,12 @@ export async function consultarCamposProducto(idProducto: number, signal?: Abort
   return campos.data
 }
 
-export async function guardarCamposProducto(idProducto: number, valores: ValoresProducto) {
-  await apiClient.put(endpoint(idProducto), { valores })
+export async function guardarCampos(recurso: RecursoCampos, id: number, valores: ValoresCampos) {
+  await apiClient.put(endpoint(recurso, id), { valores })
 }
 
-export function valoresEditables(campos: CampoProducto[], formulario: FormData): ValoresProducto {
-  const valores = new Map<string, ValoresProducto[string]>()
+export function valoresEditables(campos: CampoAdicional[], formulario: FormData): ValoresCampos {
+  const valores = new Map<string, ValoresCampos[string]>()
   for (const campo of campos) {
     if (!campo.editable) continue
     const entrada = formulario.get(campo.clave)
