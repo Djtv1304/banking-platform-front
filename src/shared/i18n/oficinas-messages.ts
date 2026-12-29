@@ -141,4 +141,5 @@ export const oficinasMessages = {
   "No tienes permiso para registrar autorizaciones.": "You do not have permission to record authorizations.",
   "Autorización de operación": "Operation authorization",
   "Segmento {segmento} · {transaccion}": "Segment {segmento} · {transaccion}",
+  "Actúas por reemplazo de {delegante} hasta el {hasta}.": "You are acting as a stand-in for {delegante} until {hasta}.",
 } as const

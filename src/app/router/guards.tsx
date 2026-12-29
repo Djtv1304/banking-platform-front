@@ -8,7 +8,7 @@ import { actualizarAccesosPorActividad } from '@/features/auth/session'
 
 import { ServidorSinRespuesta } from '@/app/router/pantallas'
 import { Aviso, Cargando, ErrorApi } from '@/shared/ui'
-import { canAccess, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteModulo, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
+import { canAccess, puedeDelegarse, rutaDelegada, useEncargosVigentes, hasAnyRole, hasPermission, obtenerContextoAgencias, permiteModulo, permiteSeccion, rutaLoginConRetorno, sanitizeReturnTo, useAccessProfile, useAuthStatus, useAuthStore, usePermisos, type AccessProfile, type Permiso } from '@/features/auth'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
 /** Mientras responde GET /api/v1/auth/me o se baja la primera pantalla. El texto aparece sólo si tarda, para que no parpadee en cada carga. */
@@ -34,6 +34,8 @@ export function RequireAuth() {
   const modulos = useAuthStore((s) => s.user?.modulos)
   const idOrganizacion = useAuthStore((s) => s.user?.idOrganizacion)
   useEffect(() => { void actualizarAccesosPorActividad() }, [pathname])
+  const encargos = useEncargosVigentes()
+  const delegada = rutaDelegada(pathname, encargos.acciones)
 
   if (status === 'restoring') return <SessionRestoring />
   if (status === 'unavailable') return <ServidorSinRespuesta />
@@ -42,7 +44,9 @@ export function RequireAuth() {
   }
   // Lo contratado por la entidad limita a cualquier rol
   if (!permiteModulo(pathname, modulos)) return <Navigate to="/" replace state={SIN_ACCESO} />
-  if (!autorizacion && !permiteSeccion(pathname, accesos)) {
+  if (!autorizacion && !delegada && !permiteSeccion(pathname, accesos)) {
+    // Un encargo puede abrirla: no se redirige antes de saberlo
+    if (encargos.cargando && puedeDelegarse(pathname)) return <SessionRestoring />
     return pathname.replace(/\/$/, '').toLowerCase() === '/organizacion/agencias'
       ? <div className="mx-auto max-w-6xl p-6"><Aviso tono="error">{t('No tienes permiso para administrar agencias.')}</Aviso></div>
       : <Navigate to="/" replace />
@@ -103,9 +107,11 @@ export function RequireRoles({ allowed, sinAcceso, permisoAlternativo }: { allow
   const autorizacion = useAuthStore((s) => s.user?.autorizacion)
   const { pathname } = useLocation()
   const funciones = funcionesDeRuta(pathname)
+  const encargos = useEncargosVigentes()
   if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f)) ? <Outlet /> : <Navigate to="/" replace state={SIN_ACCESO} />
-  if (!hasAnyRole(roles ?? [], allowed) && (!permisoAlternativo || !hasPermission(permisos, permisoAlternativo))) return sinAcceso ?? <Navigate to="/" replace state={SIN_ACCESO} />
-  return <Outlet />
+  if (hasAnyRole(roles ?? [], allowed) || (permisoAlternativo && hasPermission(permisos, permisoAlternativo)) || rutaDelegada(pathname, encargos.acciones)) return <Outlet />
+  if (encargos.cargando && puedeDelegarse(pathname)) return <SessionRestoring />
+  return sinAcceso ?? <Navigate to="/" replace state={SIN_ACCESO} />
 }
 
 /** Pantallas que solo sirven para escribir (registrar, abrir, solicitar): exigen el permiso. */

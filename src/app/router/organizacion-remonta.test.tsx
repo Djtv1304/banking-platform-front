@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
@@ -21,7 +22,7 @@ it('las pantallas privadas se montan de nuevo al cambiar de cooperativa', () => 
   }
   for (const org of ['org_a', 'org_b']) {
     sesion.org = org
-    renderToStaticMarkup(<MemoryRouter><Sonda /></MemoryRouter>)
+    renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Sonda /></MemoryRouter></QueryClientProvider>)
   }
   expect(claves).toEqual(['org_a', 'org_b'])
 })

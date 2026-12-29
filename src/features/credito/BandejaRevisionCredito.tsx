@@ -4,7 +4,7 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { useAuthStore } from '@/features/auth'
+import { useEncargosVigentes, useAuthStore } from '@/features/auth'
 import { DecisionCredito } from '@/features/credito/DecisionCredito'
 import { apiClient } from '@/shared/api'
 import { Button } from '@/shared/ui'
@@ -42,7 +42,9 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
   const moneda = new Intl.NumberFormat(LOCALES[useLanguage()], { style: "currency", currency: "USD" })
   const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
   const t = useTranslate()
-  const autorizado = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
+  const propio = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
+  const { acciones: delegadas } = useEncargosVigentes()
+  const autorizado = propio || delegadas.has('creditos.solicitud.resolver')
   const [pagina, cambiarPagina] = useState(1)
   const [seleccion, seleccionar] = useState<number>()
   const solicitudes = useQuery({

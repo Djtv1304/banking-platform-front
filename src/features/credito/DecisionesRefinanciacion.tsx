@@ -3,6 +3,7 @@ import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '@/features/auth'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -34,6 +35,8 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
   const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
   const t = useTranslate()
   const cache = useQueryClient()
+  // Aplicar el plan no se delega: un reemplazo solo decide (PAR-I06)
+  const puedeAplicar = useAuthStore(s => Boolean(s.user?.permisos.includes('cre-solicitar:aprobar')))
   const [seleccion, seleccionar] = useState<number>()
   const [mensaje, informar] = useState<Mensaje | null>(null)
   const enCurso = useRef(false)
@@ -104,13 +107,13 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
       </dl>
       <fieldset className="grid gap-3" disabled={accion.isPending}>
         {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
-        {revision.estado === 'PENDIENTE_APLICACION' && <>
+        {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
           <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
           <label className="flex items-center gap-2"><input type="checkbox" required /> {t("Confirmo la aplicación del nuevo plan.")}</label>
         </>}
         <div className="flex flex-wrap gap-2">
           {revision.estado === 'PENDIENTE_APLICACION'
-            ? <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
+            ? puedeAplicar && <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
             : <>
               <Button type="submit" value="APROBAR">{t("Aprobar revisión")}</Button>
               <Button type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>

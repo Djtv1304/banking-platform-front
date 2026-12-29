@@ -17,7 +17,7 @@ import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { funcionesDeRuta } from '@/app/router/funciones-ruta'
-import { permiteModulo, permiteSeccion, useAuthStore, type MeResponse } from '@/features/auth'
+import { permiteModulo, permiteSeccion, rutaDelegada, useAuthStore, type MeResponse } from '@/features/auth'
 
 export interface NavItem {
   capacidad?: 'aprobaciones'
@@ -236,7 +236,7 @@ function rolPuedeVer(item: NavItem, roles: readonly string[], pestanas?: Pestana
  * (vista de un rol en «Roles y accesos») no se filtra por permiso: eso se configura en WorkOS.
  * Solo decide qué se muestra: cada API valida su propio rol o permiso.
  */
-export function getVisibleSections(profile: AccessProfile | null, roles: readonly string[], permisos?: readonly string[], pestanas?: PestanasPorRol, accesos?: MeResponse['accesosSecciones'], capacidades: { aprobaciones?: boolean; matriz?: boolean } = {}, autorizacion?: MeResponse['autorizacion'], modulos?: MeResponse['modulos']) {
+export function getVisibleSections(profile: AccessProfile | null, roles: readonly string[], permisos?: readonly string[], pestanas?: PestanasPorRol, accesos?: MeResponse['accesosSecciones'], capacidades: { aprobaciones?: boolean; matriz?: boolean } = {}, autorizacion?: MeResponse['autorizacion'], modulos?: MeResponse['modulos'], delegadas: ReadonlySet<string> = new Set()) {
   if (!profile) return []
   const visibles = NAV_SECTIONS.map((section) => ({
     ...section,
@@ -245,6 +245,8 @@ export function getVisibleSections(profile: AccessProfile | null, roles: readonl
         if (item.capacidad && !capacidades[item.capacidad]) return false
         if (capacidades.matriz === false && /^\/(contabilidad|auditoria)(\/|$)/.test(item.to)) return false
         if (!permiteModulo(item.to, modulos)) return false
+        // PAR-I06: un encargo vigente abre la opción aunque el rol propio no la tenga
+        if (rutaDelegada(item.to, delegadas)) return true
         const funciones = funcionesDeRuta(item.to)
         if (autorizacion?.activa && funciones) return funciones.some((f) => autorizacion.funciones.includes(f))
         return (
