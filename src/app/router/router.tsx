@@ -88,6 +88,8 @@ export const router = createBrowserRouter([
             { path: '/parametros', ...pagina(parametros, (m) => <m.ParametrosPage />) },
             { path: '/parametros/:clave', ...pagina(parametros, (m) => <m.ParametroDetallePage />) },
             { path: '/parametros/limites-operacion', ...pagina(parametros, (m) => <m.LimitesOperacionPage />) },
+            { path: '/parametros/series-indices', ...pagina(parametros, (m) => <m.SeriesIndicesPage />) },
+            { path: '/parametros/series-indices/:codigo', ...pagina(parametros, (m) => <m.SerieValoresPage />) },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
           ] },
           { element: <RequireRoles allowed={['ADMIN']} permisoAlternativo={PERMISOS.corteAcceder} />, children: [

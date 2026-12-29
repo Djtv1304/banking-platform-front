@@ -6,11 +6,12 @@ import type { MensajeContable } from '@/features/contabilidad/lib/mensajes'
 import { toApiError } from '@/shared/api'
 import { Aviso, Badge, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
+import { useCiudades } from '@/features/catalogos'
 import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
 import { FeriadoDialog, type FeriadoEnEdicion } from '@/features/contabilidad/components/FeriadoDialog'
 import { useEliminarFeriado, useFeriados } from '@/features/contabilidad/hooks/useFeriados'
 import { formatearFechaCorta } from '@/features/contabilidad/lib/fecha-contable'
-import { ROLES_FERIADOS, esEditable, esModificable, mensajeErrorFeriados, rangoFeriado } from '@/features/contabilidad/lib/feriados'
+import { ROLES_FERIADOS, esLocal, esModificable, mensajeErrorFeriados, rangoFeriado } from '@/features/contabilidad/lib/feriados'
 
 const puedeGestionar = (roles: readonly string[] | undefined) =>
   !!roles?.some((rol) => (ROLES_FERIADOS as readonly string[]).includes(rol))
@@ -33,6 +34,14 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
   const [errorEliminar, setErrorEliminar] = useState<ReturnType<typeof toApiError> | null>(null)
   const feriados = useFeriados(anio)
   const eliminar = useEliminarFeriado()
+  const hayLocales = !!feriados.data?.some(esLocal)
+  const ciudades = useCiudades(hayLocales ? 'ECU' : undefined)
+
+  /** «Local: Quito», o solo «Local» mientras no se conoce la ciudad */
+  const alcance = (feriado: Feriado) => {
+    const ciudad = ciudades.data.find(({ idCiudad }) => idCiudad === feriado.idCiudad)
+    return ciudad ? t('Local: {ciudad}', { ciudad: ciudad.nombre }) : t('Local')
+  }
 
   const terminar = (mensaje: MensajeContable) => {
     setEnEdicion(undefined)
@@ -42,11 +51,12 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
   const confirmarEliminar = () => {
     if (!porEliminar) return
     const { idFeriado, nombre } = porEliminar
+    const clave = esLocal(porEliminar) ? 'Eliminamos el feriado {nombre}.' : 'Eliminamos el feriado {nombre}. Sus días vuelven a ser hábiles.'
     setErrorEliminar(null)
     eliminar.mutate(idFeriado, {
       onSuccess: () => {
         setPorEliminar(null)
-        setAviso({ clave: 'Eliminamos el feriado {nombre}. Sus días vuelven a ser hábiles.', valores: { nombre } })
+        setAviso({ clave, valores: { nombre } })
       },
       onError: (error) => {
         setPorEliminar(null)
@@ -79,7 +89,7 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
                 {feriado.motivoTraslado && ` (${feriado.motivoTraslado})`}
               </p>
             </div>
-            {!esEditable(feriado) && <Badge variant="outline">{t("Local")}</Badge>}
+            {esLocal(feriado) && <Badge variant="outline">{alcance(feriado)}</Badge>}
             {esModificable(feriado, fechaVigente) && (
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setEnEdicion(feriado)} aria-label={t('Editar {nombre}', { nombre: feriado.nombre })}>
@@ -106,8 +116,8 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
     <section aria-labelledby="feriados-titulo" className="rounded-3xl border border-border bg-card p-6 sm:p-8">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="feriados-titulo" className="text-lg font-semibold text-heading">{t("Feriados nacionales")}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t("Registrar un feriado quita sus días del calendario hábil.")}</p>
+          <h2 id="feriados-titulo" className="text-lg font-semibold text-heading">{t('Feriados')}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t('Los nacionales quitan sus días del calendario contable. Los locales rigen en las agencias de su ciudad.')}</p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setAnio(anio - 1)} aria-label={t("Año anterior")}>
@@ -134,7 +144,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
         abierto={porEliminar !== null}
         onAbiertoChange={(abierto) => !abierto && setPorEliminar(null)}
         titulo={porEliminar ? t('Eliminar {nombre}', { nombre: porEliminar.nombre }) : ''}
-        descripcion={t("Sus días vuelven a ser hábiles en el calendario contable. No se puede deshacer: si te equivocas, regístralo de nuevo.")}
+        descripcion={
+          porEliminar && esLocal(porEliminar)
+            ? t('Sus días vuelven a ser hábiles en las agencias de esa ciudad. No se puede deshacer: si te equivocas, regístralo de nuevo.')
+            : t('Sus días vuelven a ser hábiles en el calendario contable. No se puede deshacer: si te equivocas, regístralo de nuevo.')
+        }
         textoConfirmar={t('Eliminar')}
         destructiva
         procesando={eliminar.isPending}

@@ -6,7 +6,7 @@ import {
   aEntrada,
   aParche,
   diasDelRango,
-  esEditable,
+  esLocal,
   esModificable,
   feriadoFormSchema,
   feriadoFormSchemaDesde,
@@ -34,6 +34,8 @@ const formulario = (cambios: Partial<FeriadoFormInput> = {}): FeriadoFormInput =
   nombre: 'Navidad',
   fechaDesde: '2026-12-25',
   fechaHasta: '2026-12-25',
+  local: false,
+  idCiudad: '',
   trasladado: false,
   fechaOriginal: '',
   motivoTraslado: '',
@@ -83,6 +85,11 @@ describe('feriadoFormSchema', () => {
     expect(conVigente(formulario()).success).toBe(true)
   })
 
+  it('un feriado local necesita su ciudad', () => {
+    expect(errores(formulario({ local: true }))).toEqual({ idCiudad: 'Elige la ciudad.' })
+    expect(errores(formulario({ local: true, idCiudad: '3' }))).toEqual({})
+  })
+
   it('un traslado necesita el día original fuera del descanso y el motivo', () => {
     expect(errores(formulario({ trasladado: true }))).toEqual({
       fechaOriginal: 'Indica el día en que caía el feriado.',
@@ -101,6 +108,21 @@ describe('cuerpos del POST y del PATCH', () => {
     expect(aEntrada(datos)).toEqual({ nombre: 'Navidad', fechaDesde: '2026-12-25', fechaHasta: '2026-12-25' })
     const trasladado = feriadoFormSchema.parse(formulario({ trasladado: true, fechaOriginal: '2026-12-23', motivoTraslado: 'Ley' }))
     expect(aEntrada(trasladado)).toMatchObject({ fechaOriginal: '2026-12-23', motivoTraslado: 'Ley' })
+  })
+
+  it('el alta lleva la ciudad solo si el feriado es local', () => {
+    expect(aEntrada(feriadoFormSchema.parse(formulario({ local: true, idCiudad: '3' })))).toEqual({
+      nombre: 'Navidad', fechaDesde: '2026-12-25', fechaHasta: '2026-12-25', idCiudad: 3,
+    })
+    expect(aEntrada(feriadoFormSchema.parse(formulario({ idCiudad: '3' })))).not.toHaveProperty('idCiudad')
+  })
+
+  it('un feriado local pasa a otra ciudad y uno nacional nunca lleva ciudad', () => {
+    const local = feriado({ festivaNacional: false, idCiudad: 3 })
+    expect(valoresIniciales(local)).toMatchObject({ local: true, idCiudad: '3' })
+    expect(aParche(local, feriadoFormSchema.parse(valoresIniciales(local)))).toBeNull()
+    expect(aParche(local, feriadoFormSchema.parse({ ...valoresIniciales(local), idCiudad: '5' }))).toEqual({ idCiudad: 5 })
+    expect(aParche(feriado(), feriadoFormSchema.parse(formulario({ idCiudad: '5' })))).toBeNull()
   })
 
   it('el parche lleva solo lo que cambió y null para quitar el traslado', () => {
@@ -122,11 +144,14 @@ describe('utilidades', () => {
     expect(diasDelRango('2026-12-31', '2027-01-02')).toBe(3)
   })
 
-  it('solo los feriados nacionales se pueden cambiar', () => {
-    expect(esEditable(feriado())).toBe(true)
-    expect(esEditable(feriado({ festivaNacional: false, idCiudad: 3 }))).toBe(false)
-    expect(esModificable(feriado(), '2026-12-02')).toBe(true)
-    expect(esModificable(feriado(), feriado().fechaDesde)).toBe(false)
+  it('un feriado, nacional o local, se cambia mientras no empieza', () => {
+    const local = feriado({ festivaNacional: false, idCiudad: 3 })
+    expect(esLocal(feriado())).toBe(false)
+    expect(esLocal(local)).toBe(true)
+    for (const uno of [feriado(), local]) {
+      expect(esModificable(uno, '2026-12-02')).toBe(true)
+      expect(esModificable(uno, uno.fechaDesde)).toBe(false)
+    }
   })
 
   it('muestra un día o un rango', () => {

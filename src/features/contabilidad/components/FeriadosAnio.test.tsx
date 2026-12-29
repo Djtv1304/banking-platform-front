@@ -15,6 +15,10 @@ vi.mock('@/features/auth', () => ({
   useAuthStore: (selector: (s: { user: { roles?: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
 }))
 
+vi.mock('@/features/catalogos', () => ({
+  useCiudades: (pais?: string) => ({ data: pais ? [{ idCiudad: 1, codigoPais: 'ECU', nombre: 'Quito', provincia: 'Pichincha' }] : [] }),
+}))
+
 vi.mock('@/features/contabilidad/hooks/useFeriados', () => ({
   useFeriados: () => estado.consulta,
   useEliminarFeriado: () => ({ mutate: vi.fn(), isPending: false }),
@@ -65,19 +69,23 @@ describe('FeriadosAnio', () => {
       data: [
         feriado(),
         feriado({ idFeriado: 2, nombre: 'Fundación de Quito', festivaNacional: false, idCiudad: 1, fechaDesde: '2026-12-07', fechaHasta: '2026-12-07' }),
+        feriado({ idFeriado: 4, nombre: 'Fiesta sin ciudad', festivaNacional: false, idCiudad: 99, fechaDesde: '2026-12-08', fechaHasta: '2026-12-08' }),
         feriado({ idFeriado: 3, nombre: 'Primer Grito', esTrasladado: true, fechaOriginal: '2026-08-10', motivoTraslado: 'Ley de feriados', fechaDesde: '2026-08-07', fechaHasta: '2026-08-07' }),
       ],
     }
     const salida = html()
-    expect(salida).toContain('Feriados nacionales')
+    expect(salida).toContain('>Feriados</h2>')
     expect(salida).toContain('2026')
     expect(salida).toContain('aria-label="Editar Navidad"')
     expect(salida).toContain('aria-label="Eliminar Navidad"')
-    expect(salida).not.toContain('aria-label="Editar Fundación de Quito"')
+    // Los locales también se cambian, con su ciudad a la vista
+    expect(salida).toContain('aria-label="Editar Fundación de Quito"')
+    expect(salida).toContain('aria-label="Eliminar Fundación de Quito"')
+    expect(salida).toContain('<span>Local: Quito</span>')
+    expect(salida).toContain('<span>Local</span>')
     // Ya pasó: no se cambia ni se borra
     expect(salida).not.toContain('aria-label="Editar Primer Grito"')
     expect(salida).not.toContain('aria-label="Eliminar Primer Grito"')
-    expect(salida).toContain('Local')
     expect(salida).toContain('trasladado del')
     expect(salida).toContain('(Ley de feriados)')
   })

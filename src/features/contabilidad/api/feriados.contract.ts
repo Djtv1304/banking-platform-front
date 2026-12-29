@@ -1,15 +1,16 @@
 import { z } from 'zod'
 
 /*
- * Feriados nacionales (E1-11 en el backend, se gestionan desde E4-05) en camelCase.
+ * Feriados nacionales y locales (E1-11, E4-05 y PAR-I03 en el backend) en camelCase.
  *
  * - GET    /parametros/feriados?anio=     → feriados (nacionales y locales) cuyo rango toca el año.
- * - POST   /parametros/feriados           → 201 Feriado: registra un feriado nacional y marca sus días.
+ * - POST   /parametros/feriados           → 201 Feriado: nacional, o local si lleva `idCiudad`.
  * - PATCH  /parametros/feriados/{id}      → 200 Feriado: solo los campos que cambian.
  * - DELETE /parametros/feriados/{id}      → 204: desmarca sus días y borra el feriado.
  *
- * Roles CONTADOR, ADMIN y SUPERVISOR; las escrituras exigen además la agencia Matriz. Registrar,
- * cambiar o borrar un feriado mueve el calendario contable (EsDiaContable).
+ * Roles CONTADOR, ADMIN y SUPERVISOR; las escrituras exigen además la agencia Matriz. Solo un feriado
+ * nacional mueve el calendario contable (EsDiaContable): uno local cuenta para los vencimientos y la caja
+ * de las agencias de su ciudad. Un feriado no pasa de nacional a local ni al revés.
  */
 
 const BASE = '/api/v1/parametros/feriados'
@@ -30,6 +31,7 @@ export const feriadoSchema = z.object({
   esTrasladado: z.boolean(),
   motivoTraslado: z.string().nullable(),
   festivaNacional: z.boolean(),
+  /** Solo en los locales: la ciudad donde se descansa */
   idCiudad: z.number().nullable(),
 })
 
@@ -44,6 +46,8 @@ export interface FeriadoEntrada {
   fechaHasta: string
   fechaOriginal?: string
   motivoTraslado?: string
+  /** Con ciudad, el feriado es local */
+  idCiudad?: number
 }
 
 /** Cuerpo del PATCH: solo lo que cambia; `null` en el traslado lo quita */
@@ -53,4 +57,6 @@ export interface FeriadoParche {
   fechaHasta?: string
   fechaOriginal?: string | null
   motivoTraslado?: string | null
+  /** Solo en un feriado local: lo pasa a otra ciudad */
+  idCiudad?: number
 }
