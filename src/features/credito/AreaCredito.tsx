@@ -1,6 +1,6 @@
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Link, Navigate, useSearchParams } from 'react-router'
-import { AvisoReemplazo, hasAnyRole, hasPermission, rutaDelegada, useAuthStore, useEncargosVigentes, usePermisos } from '@/features/auth'
+import { CREDITOS_ROLES, AvisoReemplazo, hasAnyRole, hasPermission, rutaDelegada, useAuthStore, useEncargosVigentes, usePermisos } from '@/features/auth'
 import { DecisionesRefinanciacion } from '@/features/credito/DecisionesRefinanciacion'
 import { BandejaRevisionCredito } from '@/features/credito/BandejaRevisionCredito'
 import { DesembolsoCredito } from '@/features/credito/DesembolsoCredito'
@@ -51,8 +51,9 @@ export function AprobacionesCredito() {
   // Las dos pestañas solo tienen sentido si hay algo que ver en ambas
   const puedeDecidir = resuelve && condiciones
   // Con rol de aprobación la bandeja se ofrece aunque falte el permiso: ahí solo se consulta
-  const aprobador = useAuthStore(estado => Boolean(estado.user?.roles.includes('APROBADOR_CREDITO')))
-  const verSolicitudes = resuelve || aprobador
+  const aprobador = useAuthStore(estado => hasAnyRole(estado.user?.roles ?? [], CREDITOS_ROLES.revision))
+  // Solo se oculta a quien entra únicamente para decidir refinanciaciones por encargo
+  const verSolicitudes = resuelve || aprobador || !delegadas.has('creditos.refinanciacion.decidir')
   const [params] = useSearchParams()
   const solicitada = params.get('vista')
   const vista = puedeDecidir && (solicitada === 'solicitudes' || solicitada === 'condiciones') ? solicitada : 'todas'

@@ -129,7 +129,7 @@ test('Bóveda: un reemplazo sin rol de jefe aprueba la solicitud y solo eso (PAR
   })
   await page.goto('/bovedas/solicitudes/16')
   await expect(page.getByText(/Actúas por reemplazo de Jefa QA/)).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Rechazar solicitud' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rechazar', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Aprobar', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Aprobar solicitud' }).click()
   await expect(page.getByText('Solicitud aprobada.')).toBeVisible()
@@ -141,4 +141,14 @@ test('Bóveda: si no se pueden consultar los encargos, la pantalla se comporta s
   await page.route('**/api/v1/organizacion/encargos/mios-vigentes', route => route.fulfill({ status: 503, json: { code: 'SERVICIO_NO_DISPONIBLE' } }))
   await page.goto('/bovedas/solicitudes/16')
   await expect(page).toHaveURL(/127\.0\.0\.1:5176\/$/)
+})
+
+test('Bóveda: con solo la aprobación de arqueos delegada no se ofrece resolver la novedad (PAR-I06)', async ({ page }) => {
+  await preparar(page, ['ASESOR'])
+  await page.route('**/api/v1/organizacion/encargos/mios-vigentes', route => route.fulfill({ json: [{ ...encargo, acciones: ['boveda.arqueo.aprobar'] }] }))
+  await page.goto('/bovedas/4')
+  await expect(page.getByText(/Actúas por reemplazo de Jefa QA/)).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Aprobar/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Resolver/ })).toHaveCount(0)
+  await expect(page.getByRole('tab', { name: 'Movimientos' })).toHaveCount(0)
 })
