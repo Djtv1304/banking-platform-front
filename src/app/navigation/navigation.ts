@@ -1,4 +1,4 @@
-import { Activity, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, BellOff, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, MailCheck, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -12,7 +12,7 @@ import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAud
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
 import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
-import { NOTIFICACIONES_ROLES } from '@/features/notificaciones'
+import { NOTIFICACIONES_ROLES, PLANTILLAS_AVISOS_ROLES, PREFERENCIAS_AVISOS_ROLES } from '@/features/notificaciones'
 import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
 import { ROUTE_ACCESS } from '@/app/router/route-access'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
@@ -60,6 +60,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
     items: [
       { to: '/registrar-cliente', label: 'Registrar cliente', Icon: UserPlus, profiles: ROUTE_ACCESS.registrarCliente, permiso: PERMISOS.clientesEditar },
       { to: '/clientes-busqueda', label: 'Consultar clientes', Icon: UserSearch, profiles: ROUTE_ACCESS.consultarClientes, roles: CLIENTES_ROLES.consultar },
+      { to: '/notificaciones/preferencias', label: 'Preferencias de avisos', Icon: BellOff, roles: PREFERENCIAS_AVISOS_ROLES },
     ],
   },
   {
@@ -204,7 +205,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
       { to: '/auditoria/alertas', label: 'Alertas de seguridad', Icon: ShieldAlert, roles: ALERTAS_ROLES },
       { to: '/sistema/tareas', label: 'Monitor de tareas', Icon: Activity, roles: TAREAS_ROLES },
-      { to: '/notificaciones', label: 'Historial de avisos', Icon: BellRing, roles: NOTIFICACIONES_ROLES },
+      { to: '/notificaciones', label: 'Historial de avisos', Icon: BellRing, roles: NOTIFICACIONES_ROLES, end: true },
+      { to: '/notificaciones/plantillas', label: 'Plantillas de avisos', Icon: MailCheck, roles: PLANTILLAS_AVISOS_ROLES },
     ],
   },
   {
