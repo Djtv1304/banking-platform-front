@@ -316,5 +316,4 @@ export const registrationMessages = {
   "{cantidad}/250 caracteres. Incluye la fuente de la verificación.": "{cantidad}/250 characters. Include the source used for verification.",
   "Consultando…": "Searching…",
   "Documento sin vencimiento": "Document without expiration",
-  "Los archivos solo se consultan desde la agencia de registro del cliente. Tu agencia actual no tiene acceso.": "Files can only be viewed from the client's registration branch. Your current branch has no access.",
 } as const

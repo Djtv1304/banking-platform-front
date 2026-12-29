@@ -157,8 +157,16 @@ export async function inicializarEntidad(id: number, administradores: PrimerAdmi
   return entidadInicializadaSchema.parse(data)
 }
 
-const administradoresEntidadSchema = z.object({ vigentes: z.number().int().nonnegative(), requeridos: z.number().int().positive() })
-const administradorAgregadoSchema = administradoresEntidadSchema.extend({ administrador: administradorInvitadoSchema })
+const conteoAdministradoresSchema = z.object({ vigentes: z.number().int().nonnegative(), requeridos: z.number().int().positive() })
+const administradoresEntidadSchema = conteoAdministradoresSchema.extend({
+  sinIngresar: z.array(z.object({
+    idUsuario: z.number().int().positive(),
+    username: z.string(),
+    email: z.string(),
+    invitacionVigente: z.boolean(),
+  })),
+})
+const administradorAgregadoSchema = conteoAdministradoresSchema.extend({ administrador: administradorInvitadoSchema })
 
 export async function obtenerAdministradoresEntidad(id: number, signal?: AbortSignal) {
   const { data } = await apiClient.get<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, { signal })
@@ -167,5 +175,11 @@ export async function obtenerAdministradoresEntidad(id: number, signal?: AbortSi
 
 export async function agregarAdministradorEntidad(id: number, datos: PrimerAdministrador) {
   const { data } = await apiClient.post<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, soloDatos(datos))
+  return administradorAgregadoSchema.parse(data)
+}
+
+/** Para quien tiene el rol y aún no ingresa: falló o venció su invitación */
+export async function reenviarInvitacionAdministrador(id: number, idUsuario: number) {
+  const { data } = await apiClient.post<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores/${idUsuario}/invitacion`)
   return administradorAgregadoSchema.parse(data)
 }
