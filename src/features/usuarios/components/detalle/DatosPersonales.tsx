@@ -41,7 +41,8 @@ function cambios(usuario: UsuarioDetalle, datos: EditarDatos) {
   const anteriores = valores(usuario)
   return Object.fromEntries(
     (Object.keys(datos) as (keyof EditarDatos)[])
-      .filter((campo) => datos[campo] !== anteriores[campo].trim())
+      // El esquema pasa el correo a minúsculas: uno guardado con mayúsculas no es un cambio
+      .filter((campo) => datos[campo] !== (campo === 'email' ? anteriores.email.trim().toLowerCase() : anteriores[campo].trim()))
       .map((campo) => [campo, datos[campo]]),
   ) as Partial<EditarDatos>
 }

@@ -49,7 +49,7 @@ export const entidadFormSchema = z.object({
     'Ingresa un teléfono con dígitos y signos de formato.',
   ),
   email: opcional(150).refine(
-    (v) => !v || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v),
+    (v) => !v || /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(v),
     'Ingresa un correo válido.',
   ),
   sitioWeb: opcional(150).refine(
