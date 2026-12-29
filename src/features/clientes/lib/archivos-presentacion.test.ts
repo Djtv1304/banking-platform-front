@@ -29,3 +29,9 @@ describe('presentación de archivos del cliente', () => {
     expect(nombreEstadoAnalisis('Activo', ingles)).toBe('Activo')
   })
 })
+
+it('explica que los archivos de otra agencia no se consultan', () => {
+  const error = new ApiError('No se encontró el cliente.', 404, 'CLIENTE_NO_ENCONTRADO')
+  expect(mensajeErrorArchivo(error, (mensaje) => translate('es', mensaje))).toContain('agencia de registro')
+  expect(mensajeErrorArchivo(error, (mensaje) => translate('en', mensaje))).toContain('registration branch')
+})
