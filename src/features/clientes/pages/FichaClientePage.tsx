@@ -29,6 +29,7 @@ import { GestionRiesgo } from '@/features/clientes/components/GestionRiesgo'
 import { accesoGestionClientes } from '@/features/clientes/lib/gestion-clientes'
 import { accesoRiesgo } from '@/features/clientes/api/riesgo'
 import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarado'
+import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { IndicadorHabilitacion } from '@/features/clientes/components/IndicadorHabilitacion'
 import { useAgencias } from '@/features/catalogos'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
@@ -228,6 +229,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           </Dato>
         </dl>
         {botonEditar(t('Editar datos de identidad'))}
+        {fichaCompleta && verDocumentos && cliente.estado !== 'Eliminado' && (
+          <CamposAdicionales recurso="clientes" idRecurso={id} />
+        )}
       </Seccion>
 
       {verDocumentos && (
