@@ -56,11 +56,11 @@ export const MENSAJE_APERTURA_REQUERIDA = 'Falta el asiento de apertura o confir
 export const CONTEXTO_AGENCIA_DESACTUALIZADO = 'CONTEXTO_AGENCIA_DESACTUALIZADO'
 
 /** PAR-I01 · Restricciones de la cooperativa que frenan aperturas, ventanilla, créditos y cualquier movimiento */
-const MENSAJES_RESTRICCION: Readonly<Record<string, string>> = {
+const MENSAJES_RESTRICCION = {
   OPERACION_SOLO_SOCIOS: 'La cooperativa es cerrada: el cliente necesita su cuenta de certificados de aportación, con el primer aporte, para operar.',
   AUTORIZACION_TERCEROS_REQUERIDA: 'El cliente no tiene certificados de aportación y la cooperativa no registra autorización para operar con terceros. Abre su cuenta de certificados de aportación o pide a un administrador que registre la autorización en los datos de la cooperativa.',
-  OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación para su segmento.',
-}
+  OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación.',
+} as const
 
 /** Códigos que pueden salir de cualquier módulo: el mismo texto en toda la aplicación */
 const MENSAJES_GLOBALES: Readonly<Record<string, string>> = {

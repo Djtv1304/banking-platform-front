@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { actualizarAgencia, cambiarEstadoAgencia, consultarCierre, crearAgencia, guardarActividades, listarActividades, listarTransaccionesInterbancarias, listarAgencias, listarAgenciasCerradas, obtenerAgencia, reasignarCuentas, restaurarAgencia, solicitarCierreAgencia } from '@/features/organizacion/api/agencias.api'
-import type { AgenciaEstadoUpdate, AgenciaUpdate, CierreAgencia, MatrizOficina, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
+import { actualizarAgencia, cambiarEstadoAgencia, consultarCierre, crearAgencia, guardarActividades, listarActividades, listarTransaccionesInterbancarias, listarAutorizaciones, registrarAutorizacion, listarAgencias, listarAgenciasCerradas, obtenerAgencia, reasignarCuentas, restaurarAgencia, solicitarCierreAgencia } from '@/features/organizacion/api/agencias.api'
+import type { AutorizacionOperacion, AgenciaEstadoUpdate, AgenciaUpdate, CierreAgencia, MatrizOficina, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
 
 const CLAVE_ADMIN = ['organizacion', 'agencias'] as const
 const CLAVE_CATALOGO = ['catalogos', 'agencias'] as const
@@ -103,6 +103,19 @@ export function useActividadesOficina() {
 
 export function useTransaccionesInterbancarias() {
   return useQuery({ queryKey: ['organizacion', 'transacciones-interbancarias'], queryFn: ({ signal }) => listarTransaccionesInterbancarias(signal), staleTime: 0, retry: false })
+}
+
+export function useAutorizacionesOperacion() {
+  return useQuery({ queryKey: ['organizacion', 'autorizaciones-operacion'], queryFn: ({ signal }) => listarAutorizaciones(signal), staleTime: 0, retry: false })
+}
+
+export function useRegistrarAutorizacion() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (body: AutorizacionOperacion) => registrarAutorizacion(body),
+    retry: false,
+    onSuccess: () => client.invalidateQueries({ queryKey: ['aprobaciones'] }),
+  })
 }
 
 export function useGuardarActividades() {

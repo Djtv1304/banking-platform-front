@@ -241,7 +241,7 @@ const MENSAJES: Record<string, string> = {
   AVISO_CIERRE_REQUERIDO: 'El aviso a la Superintendencia y al público exige 5 días de anticipación.',
   AVISO_SUSPENSION_REQUERIDO: 'El aviso a la Superintendencia y al público exige 5 días de anticipación.',
   ACTIVIDAD_INVALIDA: 'Alguna transacción o producto de la matriz no existe.',
-  OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación para su segmento.',
+  OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación.',
   ASIGNACIONES_CAJA_OCUPADAS: 'Hay otra modificación de asignaciones en curso. Espera un momento y vuelve a intentarlo.',
 }
 

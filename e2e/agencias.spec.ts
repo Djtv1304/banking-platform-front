@@ -391,3 +391,27 @@ test('PAR-I01: crea la ventanilla Agencia Norte sin desembolsos y la cierra reas
   await expect(fila).toContainText('Cerrada')
   await expect(fila.getByRole('button', { name: 'Informe a la Asamblea de AGENCIA-NORTE' })).toBeVisible()
 })
+
+test('PAR-I01: registra una autorización por segmento y queda pendiente de otra persona', async ({ page }) => {
+  await ingresar(page)
+  let enviado: unknown
+  await page.route('**/api/v1/organizacion/autorizaciones-operacion', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: [] })
+    enviado = route.request().postDataJSON()
+    return route.fulfill({ status: 202, json: { idSolicitud: 77, estado: 'Pendiente', requiereAprobacion: true } })
+  })
+  await page.getByRole('link', { name: 'Autorizaciones por segmento' }).click()
+  await expect(page.getByText('No hay autorizaciones registradas.')).toBeVisible()
+  const solicitar = page.getByRole('button', { name: 'Solicitar aprobación de la autorización' })
+  await solicitar.click()
+  await expect(page.getByLabel('Segmento')).toHaveAttribute('aria-invalid', 'true')
+  expect(enviado).toBeUndefined()
+
+  await page.getByLabel('Segmento').selectOption('4')
+  await page.getByLabel('Transacción').selectOption('Transferencia_SPI')
+  await page.getByLabel('Suspender').check()
+  await page.getByLabel('Motivo').fill('Resolución del organismo de control')
+  await solicitar.click()
+  await expect(page.getByText('Solicitud #77 pendiente de aprobación. El cambio aún no se aplica.')).toBeVisible()
+  expect(enviado).toMatchObject({ segmento: 4, codigoTransaccion: 'Transferencia_SPI', permitida: false, motivo: 'Resolución del organismo de control' })
+})

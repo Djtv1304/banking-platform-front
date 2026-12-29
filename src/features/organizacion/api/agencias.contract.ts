@@ -12,6 +12,7 @@ export const AGENCIAS_ENDPOINTS = {
   actividades: '/api/v1/organizacion/actividades-oficina',
   actividadesTipo: (tipo: string) => `/api/v1/organizacion/actividades-oficina/${encodeURIComponent(tipo)}`,
   interbancarias: '/api/v1/organizacion/actividades-oficina/transacciones-interbancarias',
+  autorizaciones: '/api/v1/organizacion/autorizaciones-operacion',
 } as const
 
 export const tipoAgenciaSchema = z.enum(['Matriz', 'Sucursal', 'Agencia', 'Ventanilla', 'Movil', 'CNB'])
@@ -129,3 +130,13 @@ export interface MatrizOficina {
   actividades: { codigoTransaccion: string; idProducto: number | null; permitida: boolean }[]
   motivo: string
 }
+
+/** PAR-I01 · Operación autorizada o suspendida a un segmento (COMF art. 194). Sin filas no hay restricción. */
+export const autorizacionOperacionSchema = z.object({
+  segmento: z.number().int().min(1).max(5),
+  codigoTransaccion: z.string().min(1),
+  permitida: z.boolean(),
+  vigenteDesde: z.iso.date(),
+  motivo: z.string(),
+})
+export type AutorizacionOperacion = z.infer<typeof autorizacionOperacionSchema>

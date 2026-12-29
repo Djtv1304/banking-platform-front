@@ -6,6 +6,8 @@ import {
   agenciaDetalleSchema,
   agenciaEstadoSchema,
   actividadOficinaSchema,
+  autorizacionOperacionSchema,
+  type AutorizacionOperacion,
   situacionCierreSchema,
   type CierreAgencia,
   type MatrizOficina,
@@ -84,6 +86,17 @@ export async function listarActividades(signal?: AbortSignal) {
 export async function listarTransaccionesInterbancarias(signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(AGENCIAS_ENDPOINTS.interbancarias, { signal })
   return validar(z.array(z.string().min(1)), data, status)
+}
+
+export async function listarAutorizaciones(signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(AGENCIAS_ENDPOINTS.autorizaciones, { signal })
+  return validar(z.array(autorizacionOperacionSchema), data, status)
+}
+
+/** No la registra: queda pendiente de otra persona (202, cola de aprobaciones) */
+export async function registrarAutorizacion(body: AutorizacionOperacion) {
+  const { data, status } = await apiClient.post<unknown>(AGENCIAS_ENDPOINTS.autorizaciones, body)
+  return validar(aceptadaSchema, data, status)
 }
 
 export async function guardarActividades(tipo: TipoAgencia, body: MatrizOficina) {

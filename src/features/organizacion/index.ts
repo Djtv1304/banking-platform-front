@@ -10,4 +10,6 @@ export { ResumenEncargo } from '@/features/organizacion/components/ResumenEncarg
 export { mensajeCodigoOrganigrama, mensajeOrganigrama } from '@/features/organizacion/lib/organigrama'
 export { AvisosEncargo } from '@/features/organizacion/components/AvisosEncargo'
 export { ResumenOficina } from '@/features/organizacion/components/ResumenOficina'
+export { ResumenAutorizacion } from '@/features/organizacion/components/ResumenAutorizacion'
+export { mensajeAutorizacion, mensajeCodigoAutorizacion } from '@/features/organizacion/lib/autorizaciones'
 export { mensajeCodigoOficina, mensajeOficina } from '@/features/organizacion/lib/agencia-form'

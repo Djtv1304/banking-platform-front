@@ -159,6 +159,7 @@ export function AgenciasPage() {
         <div className="flex flex-wrap gap-2">
           {hasAnyRole(roles, PARAMETROS_ROLES) && <Button asChild variant="outline"><Link to="/parametros">{t('Parámetros')}</Link></Button>}
           <Button asChild variant="outline"><Link to="/organizacion/agencias/actividades">{t('Actividades permitidas')}</Link></Button>
+          <Button asChild variant="outline"><Link to="/organizacion/agencias/autorizaciones">{t('Autorizaciones por segmento')}</Link></Button>
           {verDirectorios && <Button asChild variant="outline"><Link to="/organizacion/directorios">{t('Directorios')}</Link></Button>}
           {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
           <Plus />
