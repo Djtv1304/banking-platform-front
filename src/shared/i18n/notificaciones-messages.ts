@@ -33,6 +33,8 @@ export const notificacionesMessages = {
   'Terminado': 'Finished',
   'Texto enviado': 'Text sent',
   'Intentos por canal': 'Attempts by channel',
+  Aplazamientos: 'Postponements',
+  'En espera hasta': 'Waiting until',
   'Todavía no hay intentos.': 'No attempts yet.',
   'El cliente es un número interno.': 'The client is an internal number.',
   'Usa solo mayúsculas, números y guion bajo.': 'Use only uppercase letters, numbers and underscores.',

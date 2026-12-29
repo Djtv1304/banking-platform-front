@@ -54,6 +54,8 @@ export const detalleEnvioSchema = envioSchema.extend({
   viasMinimas: z.number().int(),
   proximoUtc: z.string().nullable(),
   intentos: z.array(intentoSchema),
+  /** Cada vez que el aviso no salió en su momento; se conserva aunque después se entregue. */
+  aplazamientos: z.array(z.object({ motivo: z.string(), registradoUtc: z.string(), hastaUtc: z.string() })),
 })
 
 const MAXIMO_DIAS = 366

@@ -42,6 +42,7 @@ const DETALLE = {
     { ...intento, canal: 'SMS', numero: 1, destino: '******4567', resultado: 'Fallido', detalle: 'CANAL_NO_DISPONIBLE' },
     { ...intento, canal: 'CORREO', numero: 1, destino: 'a***@example.com', resultado: 'Entregado', detalle: null },
   ],
+  aplazamientos: [{ motivo: 'FUERA_DE_HORARIO', registradoUtc: '2026-12-29T02:00:00Z', hastaUtc: '2026-12-29T12:00:00Z' }],
 }
 const FILTROS: FiltrosEnvios = { desde: '2026-12-22', hasta: '2026-12-28', idCliente: '', evento: '', canal: '', estado: '' }
 
@@ -111,6 +112,11 @@ describe('presentación', () => {
     const html = pintar('es', <HistorialAvisosPage />)
     expect(html).toContain('Número de cliente')
     expect(html).not.toContain('role="combobox"')
+  })
+
+  it('un aviso entregado conserva por qué esperó', () => {
+    const html = pintar('es', <DetalleAviso idEnvio={5} destinatario={() => 'Ana Prueba'} />)
+    for (const texto of ['Aplazamientos', 'Cobranza fuera de horario', fechaHora('2026-12-29T02:00:00Z', 'es')]) expect(html).toContain(texto)
   })
 
   it('el detalle muestra cada intento con su motivo y el contacto enmascarado', () => {

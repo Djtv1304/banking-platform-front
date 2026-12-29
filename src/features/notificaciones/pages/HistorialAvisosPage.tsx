@@ -257,6 +257,32 @@ export function DetalleAviso({ idEnvio, destinatario }: { idEnvio: number; desti
           </table>
         </div>
       )}
+      {envio.aplazamientos.length > 0 && (
+        <>
+          <h3 className="text-base font-semibold text-heading">{t('Aplazamientos')}</h3>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left">
+              <caption className="sr-only">{t('Aplazamientos')}</caption>
+              <thead>
+                <tr className="border-b border-border">
+                  {(['Hora', 'En espera hasta', 'Motivo'] as const).map((titulo) => (
+                    <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {envio.aplazamientos.map((aplazamiento, i) => (
+                  <tr key={i} className="border-b border-border">
+                    <td className="p-2 whitespace-nowrap">{fechaHora(aplazamiento.registradoUtc, idioma)}</td>
+                    <td className="p-2 whitespace-nowrap">{fechaHora(aplazamiento.hastaUtc, idioma)}</td>
+                    <td className="p-2">{textoMotivo(aplazamiento.motivo, t)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   )
 }

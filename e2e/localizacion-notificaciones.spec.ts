@@ -13,6 +13,7 @@ const sms = { canal: 'SMS', proveedor: 'SIMULADOR', destino: '******4567', resul
 const detalle = {
   ...envios[0], remitente: 'Cooperativa QA', asunto: 'Retiro realizado', texto: 'Se realizó un retiro de su cuenta.', versionPlantilla: null, viasMinimas: 1, proximoUtc: null,
   intentos: [1, 2, 3, 4].map((numero) => ({ ...sms, numero }) as Record<string, unknown>).concat({ ...sms, canal: 'CORREO', numero: 1, destino: 'a***@example.com', resultado: 'Entregado', detalle: null }),
+  aplazamientos: [{ motivo: 'LIMITE_DIARIO_COBRANZA', registradoUtc: '2026-12-28T02:00:00Z', hastaUtc: '2026-12-28T12:00:00Z' }],
 }
 
 async function instalar(page: Page, baseURL: string | undefined, rol: string) {
@@ -65,6 +66,7 @@ test('Historial de avisos · filtros, cliente e intentos por canal', async ({ pa
   const dialogo = page.getByRole('dialog')
   await expect(dialogo.getByText('El canal no respondió.')).toHaveCount(4)
   await expect(dialogo.getByText('a***@example.com')).toBeVisible()
+  await expect(dialogo.getByRole('table', { name: 'Aplazamientos' }).getByText(/Ya se le cobró hoy/)).toBeVisible()
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/avisos-detalle.png` })
   await page.keyboard.press('Escape')
   await switchLanguage(page, 'en')
