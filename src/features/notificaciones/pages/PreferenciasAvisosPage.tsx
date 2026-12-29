@@ -21,7 +21,7 @@ import {
   MontoInput,
 } from '@/shared/ui'
 import { guardarPreferencias, obtenerPreferencias, registrarSuscripcion, simularAviso } from '@/features/notificaciones/api/plantillas.api'
-import { MEDIOS, type AccionSuscripcion, type Medio, type Preferencias, type TipoEnvio } from '@/features/notificaciones/api/plantillas.contract'
+import { MEDIOS, OTORGANTES, type AccionSuscripcion, type Medio, type Otorgante, type Preferencias, type TipoEnvio } from '@/features/notificaciones/api/plantillas.contract'
 import { CANALES } from '@/features/notificaciones/api/notificaciones.contract'
 import { SelectorCliente } from '@/features/notificaciones/components/SelectorCliente'
 import {
@@ -30,6 +30,7 @@ import {
   leerMonto,
   NOMBRE_ACCION,
   NOMBRE_MEDIO,
+  NOMBRE_OTORGANTE,
   NOMBRE_TIPO,
   validarPreferencias,
   type FormularioPreferencias,
@@ -137,7 +138,7 @@ function Canales({ datos }: { datos: Preferencias }) {
           <MontoInput id="pref-monto" value={form.montoMinimo} onChange={(montoMinimo) => cambiar({ montoMinimo })} />
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">{t('Horas de Ecuador. Un recordatorio fuera de ese horario espera a que empiece; uno por un monto menor no se envía.')}</p>
+      <p className="text-xs text-muted-foreground">{t('Horas de Ecuador. Un recordatorio fuera de ese horario espera a que empiece; uno por un monto menor no se envía. Las promociones salen solo de lunes a viernes; sin horas elegidas, de 08:00 a 20:00.')}</p>
       {error && <Aviso tono="error">{t(error)}</Aviso>}
       {guardar.isError && <ErrorApi error={guardar.error} />}
       {guardar.isSuccess && <Aviso>{t('Preferencias guardadas.')}</Aviso>}
@@ -178,7 +179,7 @@ function Suscripciones({ datos }: { datos: Preferencias }) {
             <caption className="sr-only">{t('Historial de autorizaciones y bajas')}</caption>
             <thead>
               <tr className="border-b border-border">
-                {(['Fecha', 'Tipo de aviso', 'Acción', 'Medio', 'Respaldo'] as const).map((titulo) => <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>)}
+                {(['Fecha', 'Tipo de aviso', 'Acción', 'Medio', 'Respaldo', 'Versión del texto', 'Quién autorizó'] as const).map((titulo) => <th key={titulo} scope="col" className="p-2">{t(titulo)}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -189,6 +190,8 @@ function Suscripciones({ datos }: { datos: Preferencias }) {
                   <td className="p-2">{t(ACCION_HECHA[h.accion])}</td>
                   <td className="p-2">{t(NOMBRE_MEDIO[h.medio])}</td>
                   <td className="p-2 wrap-break-word">{h.referencia ?? '—'}</td>
+                  <td className="p-2 wrap-break-word">{h.versionTexto ?? '—'}</td>
+                  <td className="p-2">{h.otorgante ? t(NOMBRE_OTORGANTE[h.otorgante]) : '—'}</td>
                 </tr>
               ))}
             </tbody>
@@ -214,10 +217,17 @@ function RegistrarAccion({ tipo, accion, idCliente, onListo }: { tipo: TipoEnvio
   const cliente = useQueryClient()
   const [medio, setMedio] = useState<Medio>('OFICINA')
   const [referencia, setReferencia] = useState('')
-  const [falta, setFalta] = useState(false)
+  const [version, setVersion] = useState('')
+  const [otorgante, setOtorgante] = useState<Otorgante | ''>('')
+  const [intento, setIntento] = useState(false)
   const obligatoria = exigeRespaldo(tipo, accion)
+  // Al confirmar rige la versión que ya aceptó
+  const pideVersion = obligatoria && accion === 'ALTA'
+  const falta = intento && obligatoria && !referencia.trim()
+  const faltaVersion = intento && pideVersion && !version.trim()
+  const faltaOtorgante = intento && obligatoria && !otorgante
   const registrar = useMutation({
-    mutationFn: () => registrarSuscripcion(idCliente, { tipo, accion, medio, referencia: referencia.trim() || null }),
+    mutationFn: () => registrarSuscripcion(idCliente, { tipo, accion, medio, referencia: referencia.trim() || null, versionTexto: pideVersion ? version.trim() : null, otorgante: obligatoria && otorgante ? otorgante : null }),
     onSuccess: (nuevas) => { cliente.setQueryData(clave(idCliente), nuevas); onListo() },
   })
   return (
@@ -226,7 +236,8 @@ function RegistrarAccion({ tipo, accion, idCliente, onListo }: { tipo: TipoEnvio
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault()
-        if (obligatoria && !referencia.trim()) return setFalta(true)
+        setIntento(true)
+        if (obligatoria && (!referencia.trim() || !otorgante || (pideVersion && !version.trim()))) return
         registrar.mutate()
       }}
     >
@@ -240,6 +251,40 @@ function RegistrarAccion({ tipo, accion, idCliente, onListo }: { tipo: TipoEnvio
           {MEDIOS.map((m) => <option key={m} value={m}>{t(NOMBRE_MEDIO[m])}</option>)}
         </select>
       </div>
+      {obligatoria && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="pref-otorgante">{t('Quién autoriza (obligatorio)')}</Label>
+          <select
+            id="pref-otorgante"
+            className={SELECT}
+            value={otorgante}
+            aria-invalid={faltaOtorgante}
+            aria-describedby={faltaOtorgante ? 'pref-otorgante-error' : 'pref-otorgante-ayuda'}
+            onChange={(e) => setOtorgante(OTORGANTES.find((o) => o === e.target.value) ?? '')}
+          >
+            <option value="">{t('Selecciona una opción')}</option>
+            {OTORGANTES.map((o) => <option key={o} value={o}>{t(NOMBRE_OTORGANTE[o])}</option>)}
+          </select>
+          <p id="pref-otorgante-ayuda" className="text-xs text-muted-foreground">{t('Por un menor de 15 años autoriza su tutor; por una empresa, su representante legal.')}</p>
+          {faltaOtorgante && <p id="pref-otorgante-error" role="alert" className="text-xs text-destructive">{t('Indica quién autoriza.')}</p>}
+        </div>
+      )}
+      {pideVersion && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="pref-version">{t('Versión del texto que aceptó (obligatorio)')}</Label>
+          <Input
+            id="pref-version"
+            autoComplete="off"
+            maxLength={80}
+            value={version}
+            aria-invalid={faltaVersion}
+            aria-describedby={faltaVersion ? 'pref-version-error' : 'pref-version-ayuda'}
+            onChange={(e) => setVersion(e.target.value)}
+          />
+          <p id="pref-version-ayuda" className="text-xs text-muted-foreground">{t('La que aparece en el formulario o en el guion de la llamada.')}</p>
+          {faltaVersion && <p id="pref-version-error" role="alert" className="text-xs text-destructive">{t('Indica la versión del texto que aceptó el cliente.')}</p>}
+        </div>
+      )}
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="pref-referencia">{obligatoria ? t('Respaldo (obligatorio)') : t('Respaldo (opcional)')}</Label>
         <Input
@@ -249,7 +294,7 @@ function RegistrarAccion({ tipo, accion, idCliente, onListo }: { tipo: TipoEnvio
           value={referencia}
           aria-invalid={falta}
           aria-describedby={falta ? 'pref-referencia-error' : 'pref-referencia-ayuda'}
-          onChange={(e) => { setReferencia(e.target.value); setFalta(false) }}
+          onChange={(e) => { setReferencia(e.target.value) }}
         />
         <p id="pref-referencia-ayuda" className="text-xs text-muted-foreground">{t('Número de formulario, de llamada o de caso. No escribas datos personales.')}</p>
         {falta && <p id="pref-referencia-error" role="alert" className="text-xs text-destructive">{t('Indica el respaldo de la autorización.')}</p>}

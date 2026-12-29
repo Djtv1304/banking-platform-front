@@ -43,6 +43,7 @@ const MOTIVOS: Record<string, Message> = {
   BAJA_DEL_CLIENTE: 'El cliente pidió no recibir estos avisos.',
   CANALES_DESACTIVADOS: 'El cliente no acepta estos avisos por los canales disponibles.',
   MONTO_MENOR_AL_MINIMO: 'El monto es menor que el mínimo que eligió el cliente.',
+  FUERA_DE_HORARIO_COMERCIAL: 'Las promociones salen de lunes a viernes, de 08:00 a 20:00 o en las horas que pidió el cliente.',
   FUERA_DE_HORARIO_PREFERIDO: 'Fuera del horario que eligió el cliente: espera a que empiece.',
   SIN_PLANTILLA_APROBADA: 'Las promociones solo salen con una plantilla aprobada.',
   // Por qué salió con el texto del sistema

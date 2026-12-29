@@ -86,11 +86,13 @@ export interface Combinacion { evento: string; canal: (typeof CANALES)[number]; 
 
 export const ACCIONES = ['ALTA', 'CONFIRMACION', 'BAJA', 'OPOSICION'] as const
 export const MEDIOS = ['OFICINA', 'TELEFONO', 'CORREO', 'APP', 'WHATSAPP', 'SMS'] as const
+export const OTORGANTES = ['TITULAR', 'REPRESENTANTE'] as const
 const tipoEnvio = z.enum(['INFORMATIVO', 'COMERCIAL'])
 const accion = z.enum(ACCIONES)
 export type TipoEnvio = z.infer<typeof tipoEnvio>
 export type AccionSuscripcion = z.infer<typeof accion>
 export type Medio = (typeof MEDIOS)[number]
+export type Otorgante = (typeof OTORGANTES)[number]
 
 export const preferenciasSchema = z.object({
   idCliente: z.number().int(),
@@ -100,13 +102,13 @@ export const preferenciasSchema = z.object({
   horaHasta: z.string().nullable(),
   montoMinimo: z.number().nullable(),
   suscripciones: z.array(z.object({ tipo: tipoEnvio, activa: z.boolean(), ultimaAccion: accion.nullable(), acciones: z.array(accion) })),
-  historial: z.array(z.object({ tipo: tipoEnvio, accion, medio: z.enum(MEDIOS), referencia: z.string().nullable(), registradoUtc: z.string() })),
+  historial: z.array(z.object({ tipo: tipoEnvio, accion, medio: z.enum(MEDIOS), referencia: z.string().nullable(), versionTexto: z.string().nullable(), otorgante: z.enum(OTORGANTES).nullable(), registradoUtc: z.string() })),
   obligatorios: z.array(z.object({ evento: z.string(), nombre: z.string() })),
 })
 export type Preferencias = z.infer<typeof preferenciasSchema>
 
 export interface EdicionPreferencias { canales: (typeof CANALES)[number][]; horaDesde: string | null; horaHasta: string | null; montoMinimo: number | null }
-export interface NuevaSuscripcion { tipo: TipoEnvio; accion: AccionSuscripcion; medio: Medio; referencia: string | null }
+export interface NuevaSuscripcion { tipo: TipoEnvio; accion: AccionSuscripcion; medio: Medio; referencia: string | null; versionTexto: string | null; otorgante: Otorgante | null }
 
 export const simulacionSchema = z.object({
   seEnvia: z.boolean(),

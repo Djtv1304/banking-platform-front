@@ -8,6 +8,7 @@ import type {
   EdicionPreferencias,
   EstadoVersion,
   Medio,
+  Otorgante,
   Plantilla,
   TipoCliente,
   TipoEnvio,
@@ -38,12 +39,14 @@ export const ACCION_HECHA: Record<AccionSuscripcion, Message> = {
 }
 export const NOMBRE_MEDIO: Record<Medio, Message> = { OFICINA: 'Oficina', TELEFONO: 'Teléfono', CORREO: 'Correo', APP: 'Aplicación', WHATSAPP: 'WhatsApp', SMS: 'SMS' }
 
+export const NOMBRE_OTORGANTE: Record<Otorgante, Message> = { TITULAR: 'El propio cliente', REPRESENTANTE: 'Su tutor o representante legal' }
+
 export const mismaCombinacion = (p: Plantilla, c: Combinacion) => p.evento === c.evento && p.canal === c.canal && p.tipoCliente === c.tipoCliente
 
 /** La versión que se está preparando, si hay una. */
 export const versionAbierta = (versiones: Version[]) => versiones.find((v) => v.estado === 'Borrador' || v.estado === 'EnAprobacion')
 
-/** Una autorización comercial necesita el respaldo de cómo la dio el cliente; una baja nunca lo exige. */
+/** Una autorización comercial necesita el respaldo y quién la dio; una baja nunca lo exige. */
 export const exigeRespaldo = (tipo: TipoEnvio, accion: AccionSuscripcion) => tipo === 'COMERCIAL' && (accion === 'ALTA' || accion === 'CONFIRMACION')
 
 export interface FormularioPreferencias { canales: Canal[]; horaDesde: string; horaHasta: string; montoMinimo: string }

@@ -38,7 +38,7 @@ const PREFERENCIAS = {
     { tipo: 'INFORMATIVO', activa: true, ultimaAccion: null, acciones: ['BAJA', 'OPOSICION'] },
     { tipo: 'COMERCIAL', activa: false, ultimaAccion: 'ALTA', acciones: ['CONFIRMACION', 'BAJA', 'OPOSICION'] },
   ],
-  historial: [{ tipo: 'COMERCIAL', accion: 'ALTA', medio: 'OFICINA', referencia: 'Formulario 12', registradoUtc: '2026-12-29T15:00:00Z' }],
+  historial: [{ tipo: 'COMERCIAL', accion: 'ALTA', medio: 'OFICINA', referencia: 'Formulario 12', versionTexto: 'Promociones v1', otorgante: 'TITULAR', registradoUtc: '2026-12-29T15:00:00Z' }],
   obligatorios: [{ evento: 'MOVIMIENTO_DEBITO', nombre: 'Débito o retiro' }, { evento: 'PIN_CAMBIADO', nombre: 'Cambio de clave de la tarjeta' }],
 }
 const TEXTO = { asunto: 'A', cuerpo: 'B', vigenciaDesde: '', vigenciaHasta: '' }
@@ -137,8 +137,8 @@ describe('pantallas', () => {
     for (const texto of ['Enviar a aprobar', 'Descartar versión']) expect(consulta).not.toContain(texto)
   })
 
-  it.each([['es', 'Avisos que siempre se envían', 'Débito o retiro'], ['en', 'Notices that are always sent', 'Debit or withdrawal']] as const)('preferencias en %s', (idioma, titulo, evento) => {
+  it.each([['es', 'Avisos que siempre se envían', 'Débito o retiro', 'El propio cliente'], ['en', 'Notices that are always sent', 'Debit or withdrawal', 'The client']] as const)('preferencias en %s', (idioma, titulo, evento, autoriza) => {
     const html = pintar(idioma, <PreferenciasCliente idCliente={11} />)
-    for (const texto of [titulo, evento, 'value="100,00"', 'value="08:00"', 'Formulario 12']) expect(html).toContain(texto)
+    for (const texto of [titulo, evento, 'value="100,00"', 'value="08:00"', 'Formulario 12', 'Promociones v1', autoriza]) expect(html).toContain(texto)
   })
 })
