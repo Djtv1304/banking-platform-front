@@ -1,5 +1,6 @@
 export const parametrosLocalizationMessages = {
   "Políticas de acceso": "Access policies",
+  " · Predeterminado: 3": " · Default: 3",
   "Intentos fallidos": "Failed attempts",
   "Duración del bloqueo": "Lockout duration",
   "Inactivación por desuso": "Account inactivity",

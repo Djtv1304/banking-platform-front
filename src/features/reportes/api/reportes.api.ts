@@ -1,3 +1,5 @@
+import { descargarArchivo } from '@/shared/lib/descarga'
+import { recibirArchivo } from '@/shared/api/exportacion'
 import { ApiError, apiClient } from '@/shared/api'
 import {
   catalogoReportesSchema,
@@ -52,11 +54,11 @@ export async function obtenerVistaReporte({ codigo, filtros, page, pageSize }: E
 
 /** POST /api/v1/reportes/{codigo}/exportacion?formato=CSV|PDF — filtros en body; valida nombre y tipo antes de guardar. */
 export async function exportarReporte({ codigo, formato, filtros }: EntradaExportacion, signal?: AbortSignal) {
-  const { data, headers, status } = await apiClient.post<Blob>(
+  const { data, headers, status } = await recibirArchivo(apiClient.post<Blob>(
     REPORTES_ENDPOINTS.exportacion(codigo),
     { filtros },
     { params: { formato }, responseType: 'blob', signal },
-  )
+  ), signal)
   const nombre = extraerNombreAttachment(headers?.['content-disposition'])
   const tipoRecibido = (data instanceof Blob ? data.type : '') || String(headers?.['content-type'] ?? '')
   const mime = tipoRecibido.split(';')[0]?.trim().toLowerCase()
@@ -65,15 +67,7 @@ export async function exportarReporte({ codigo, formato, filtros }: EntradaExpor
     throw new ApiError('No pudimos validar el archivo exportado.', status, 'RESPUESTA_REPORTE_INVALIDA')
   }
 
-  const url = URL.createObjectURL(data)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = nombre
-  enlace.rel = 'noopener'
-  document.body.append(enlace)
-  enlace.click()
-  enlace.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  descargarArchivo(nombre, data)
 
   return { nombre, tipo: mime }
 }

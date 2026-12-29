@@ -39,7 +39,7 @@ export async function buscarCuentas(params: Record<string, string>) {
 }
 
 /** CTA-03 · Cuenta inexistente → 404 CUENTA_NO_ENCONTRADA */
-export const getCuenta = (idCuenta: number) => getValidado(CUENTAS_ENDPOINTS.detalle(idCuenta), cuentaSchema)
+export const getCuenta = (idCuenta: number) => getValidado(CUENTAS_ENDPOINTS.detalle(idCuenta), cuentaSchema.refine(c => c.idCuenta === idCuenta))
 
 /** CTA-04 · Cuenta inexistente → 404 CUENTA_NO_ENCONTRADA */
 export const getSaldoCuenta = (idCuenta: number) =>
