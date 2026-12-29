@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { Button } from '@/shared/ui'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 
@@ -5,6 +6,7 @@ interface EstadoCatalogoProps {
   id: string
   nombre: string
   consulta: {
+    error?: unknown
     data: readonly unknown[]
     isFetching: boolean
     isError: boolean
@@ -22,7 +24,7 @@ export function EstadoCatalogo({ id, nombre, consulta }: EstadoCatalogoProps) {
   if (consulta.isError) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <p id={id} role="alert" className="text-sm text-destructive">{t('No pudimos cargar {catalogo}.', { catalogo })}</p>
+        <p id={id} role="alert" className="text-sm text-destructive">{t('No pudimos cargar {catalogo}.', { catalogo })}<CodigoSoporte error={consulta.error} /></p>
         <Button type="button" variant="outline" size="sm" aria-label={t('Reintentar {catalogo}', { catalogo })}
           onClick={() => void consulta.refetch()}>
           {t('Reintentar')}

@@ -48,7 +48,7 @@ export function CierreAgenciaDialog({ agencia, onCerrar, onRestaurarFoco, ...pro
           <DialogDescription>{t('Primero se reasignan sus cuentas y créditos; después se solicita el cierre. Otra persona aprueba cada paso.')}</DialogDescription>
         </DialogHeader>
         {agencia && (situacion.isError ? (
-          <Aviso tono="error">
+          <Aviso tono="error" error={situacion.error}>
             {mensajeErrorAgenciaLocalizado(toApiError(situacion.error), tKnown)}
             <Button variant="outline" onClick={() => void situacion.refetch()}>{t('Reintentar')}</Button>
           </Aviso>
@@ -108,7 +108,7 @@ function ErrorSolicitud({ error }: { error: unknown }) {
   const tKnown = useTranslateKnown()
   const api = toApiError(error)
   return (
-    <Aviso tono="error">
+    <Aviso tono="error" error={api}>
       <p>{mensajeErrorAgenciaLocalizado(api, tKnown)}</p>
       {api.bloqueos.length > 0 && <ul className="list-disc pl-5">{api.bloqueos.map((b) => <li key={b}>{b}</li>)}</ul>}
     </Aviso>
@@ -248,7 +248,7 @@ function Informe({ agencia, onGuardado }: { agencia: AgenciaDetalle; onGuardado:
       }}
     >
       <FechaInput id="informe-cierre" label={t('Fecha del informe')} value={fecha} onChange={setFecha} onBlur={() => undefined} inputClassName={inputClassName} />
-      {actualizar.isError && <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(actualizar.error), tKnown)}</Aviso>}
+      {actualizar.isError && <Aviso tono="error" error={actualizar.error}>{mensajeErrorAgenciaLocalizado(toApiError(actualizar.error), tKnown)}</Aviso>}
       <Button type="submit" size="lg" disabled={!valida || actualizar.isPending} className="self-end">{actualizar.isPending ? t('Guardando…') : t('Guardar')}</Button>
     </form>
   )

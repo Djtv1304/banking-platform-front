@@ -63,7 +63,7 @@ export function DetalleProductoPage() {
     return (
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
         {volver}
-        <Aviso tono="error">{esErrorProductoPropio(toApiError(producto.error)) ? tKnown(mensajeErrorProducto(toApiError(producto.error))) : toApiError(producto.error).message}</Aviso>
+        <Aviso tono="error" error={producto.error}>{esErrorProductoPropio(toApiError(producto.error)) ? tKnown(mensajeErrorProducto(toApiError(producto.error))) : toApiError(producto.error).message}</Aviso>
       </div>
     )
   }
@@ -176,7 +176,7 @@ function Detalle({ producto, volver }: { producto: ProductoAdmin; volver: ReactN
       )}
 
       {confirmacion && <Aviso>{t(confirmacion.mensaje, confirmacion.valores)}</Aviso>}
-      {error && <Aviso tono="error">{esErrorProductoPropio(error) ? tKnown(mensajeErrorProducto(error)) : error.message}</Aviso>}
+      {error && <Aviso tono="error" error={error}>{esErrorProductoPropio(error) ? tKnown(mensajeErrorProducto(error)) : error.message}</Aviso>}
       <CamposAdicionales recurso="productos" idRecurso={producto.idProducto} />
 
       <section aria-labelledby="titulo-subproductos" className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-6 sm:p-8">

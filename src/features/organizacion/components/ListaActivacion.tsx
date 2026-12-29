@@ -10,7 +10,7 @@ export function ListaActivacion({ idSubProducto }: { idSubProducto: number }) {
   const t = useTranslate()
   const lista = useListaActivacion(idSubProducto)
   if (lista.isPending) return <Cargando texto={t("Revisando la lista de activación…")} />
-  if (lista.isError) return <Aviso tono="error">{toApiError(lista.error).message}</Aviso>
+  if (lista.isError) return <Aviso tono="error" error={lista.error}>{toApiError(lista.error).message}</Aviso>
   return (
     <section aria-label={t("Lista de activación")} className="flex flex-col gap-3">
       <h2 className="text-base font-semibold text-heading">{t("Lista de activación")}</h2>

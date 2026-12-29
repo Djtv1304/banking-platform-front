@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useForm } from 'react-hook-form'
@@ -159,7 +160,7 @@ function Formulario({
         </Campo>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" {...register('requiereTutor')} />{t('Requiere tutor')}</label>
       </div>
-      {general && <Aviso tono="error">{general}</Aviso>}
+      {general ? <Aviso tono="error" error={error}>{general}</Aviso> : <CodigoSoporte error={error} />}
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">
           {t('Cancelar')}

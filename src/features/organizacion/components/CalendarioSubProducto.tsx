@@ -32,7 +32,7 @@ export function CalendarioSubProducto() {
 
   if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t('El identificador del subproducto no es válido.')}</Aviso>
   if (ficha.isPending) return <Cargando texto={t('Cargando configuración del subproducto...')} />
-  if (ficha.isError) return <Aviso tono="error">{toApiError(ficha.error).message}</Aviso>
+  if (ficha.isError) return <Aviso tono="error" error={ficha.error}>{toApiError(ficha.error).message}</Aviso>
 
   const { producto, subproducto } = ficha.data
   const error = regla.isError ? toApiError(regla.error) : null

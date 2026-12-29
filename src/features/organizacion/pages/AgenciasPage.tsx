@@ -1,5 +1,6 @@
-import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
+import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion, obtenerContextoAgencias } from '@/features/auth'
 import { useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { DoorClosed, FileText, Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 
@@ -37,6 +38,9 @@ export function AgenciasPage() {
   const puedeEditar = usePuedeFuncion('agencias.editar', esAdmin)
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', esAdmin)
   const agencias = useAgenciasAdmin()
+  const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
+  /* Quien también opera en caja o asesoría solo actúa sobre su agencia de trabajo (lo exige el servidor) */
+  const fueraDeAlcance = (idAgencia: string) => contexto.data !== undefined && !contexto.data.alcanceGlobal && contexto.data.idAgencia !== idAgencia
   const [estado, setEstado] = useState('')
   const cerradas = useAgenciasCerradas(estado === 'C')
   const ciudades = useCiudades('ECU')
@@ -81,7 +85,7 @@ export function AgenciasPage() {
   const contenido = (() => {
     if (agencias.isError) {
       const error = toApiError(agencias.error)
-      return <Aviso tono="error">
+      return <Aviso tono="error" error={agencias.error}>
         {mensajeErrorAgenciaLocalizado(error, tKnown)}
         {error.status !== 403 && <Button variant="outline" disabled={agencias.isFetching} onClick={() => void agencias.refetch()}>{t('Reintentar')}</Button>}
       </Aviso>
@@ -90,7 +94,7 @@ export function AgenciasPage() {
     if (agencias.data.length === 0) return <Aviso>{t('Todavía no hay agencias registradas.')}</Aviso>
     const busqueda = filtro.trim().toUpperCase()
     if (estado === 'C' && cerradas.isError) {
-      return <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(cerradas.error), tKnown)}<Button variant="outline" onClick={() => void cerradas.refetch()}>{t('Reintentar')}</Button></Aviso>
+      return <Aviso tono="error" error={cerradas.error}>{mensajeErrorAgenciaLocalizado(toApiError(cerradas.error), tKnown)}<Button variant="outline" onClick={() => void cerradas.refetch()}>{t('Reintentar')}</Button></Aviso>
     }
     if (estado === 'C' && cerradas.isPending) return <Cargando texto={t('Cargando agencias…')} />
     const filtradas = (estado === 'C' ? cerradas.data ?? [] : agencias.data).filter((agencia) =>
@@ -124,6 +128,7 @@ export function AgenciasPage() {
               ciudades={ciudades.data}
               puedeEditar={puedeEditar}
               puedeEstado={puedeEstado}
+              fueraDeAlcance={fueraDeAlcance}
               onEditar={(agencia) => abrirFormulario({ tipo: 'editar', agencia })}
               onCambiarEstado={abrirCambio}
               puedeCerrar={puedeEstado || puedeEditar}
@@ -200,11 +205,12 @@ interface TablaAgenciasProps {
   onCambiarEstado: (cambio: CambioEstado) => void
   onBovedas: (agencia: AgenciaDetalle) => void
   puedeCerrar: boolean
+  fueraDeAlcance: (idAgencia: string) => boolean
   onCerrarOficina: (agencia: AgenciaDetalle) => void
   onInforme: (agencia: AgenciaDetalle) => void
 }
 
-function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas, puedeCerrar, onCerrarOficina, onInforme }: TablaAgenciasProps) {
+function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas, puedeCerrar, onCerrarOficina, onInforme, fueraDeAlcance }: TablaAgenciasProps) {
   const conBoveda = useAuthStore(state => permiteModulo('/bovedas', state.user?.modulos))
   const t = useTranslate()
   return (
@@ -234,6 +240,7 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
           {agencias.map((agencia) => {
             const accion = accionEstado(agencia.estado)
             const ciudad = ciudades.find((item) => item.idCiudad === agencia.idCiudad)
+            const ajena = fueraDeAlcance(agencia.idAgencia)
             return (
               <tr key={agencia.idAgencia} className="border-b border-border">
                 <td className="px-3 py-3">
@@ -251,7 +258,7 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                 <td className="px-3 py-3">
                   {accion ? (
                     <div className="flex flex-wrap justify-end gap-2">
-                      {conBoveda && <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={t('Configurar bóvedas de {codigo}', { codigo: agencia.codigo })}>
+                      {conBoveda && !ajena && <Button variant="ghost" size="sm" onClick={() => onBovedas(agencia)} aria-label={t('Configurar bóvedas de {codigo}', { codigo: agencia.codigo })}>
                         <Landmark />
                         {t('Bóvedas')}
                       </Button>}
@@ -259,7 +266,7 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                         <Pencil />
                         {t('Editar')}
                       </Button>}
-                      {puedeEstado && <Button
+                      {puedeEstado && !(ajena && accion === 'desactivar') && <Button
                         variant={accion === 'desactivar' ? 'destructive' : 'outline'}
                         size="sm"
                         onClick={() => onCambiarEstado({ agencia, accion })}
@@ -268,18 +275,19 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                         <Power />
                         {accion === 'desactivar' ? t('Desactivar') : t('Activar')}
                       </Button>}
-                      {puedeCerrar && agencia.tipoAgencia !== 'Matriz' && (
+                      {puedeCerrar && !ajena && agencia.tipoAgencia !== 'Matriz' && (
                         <Button variant="outline" size="sm" onClick={() => onCerrarOficina(agencia)} aria-label={t('Cerrar oficina {codigo}', { codigo: agencia.codigo })}>
                           <DoorClosed />
                           {t('Cerrar oficina')}
                         </Button>
                       )}
-                      {puedeEstado && agencia.estado === 'I' && agencia.tipoAgencia !== 'Matriz' && (
+                      {puedeEstado && !ajena && agencia.estado === 'I' && agencia.tipoAgencia !== 'Matriz' && (
                         <Button variant="destructive" size="sm" onClick={() => onCambiarEstado({ agencia, accion: 'eliminar' })} aria-label={t('Eliminar {codigo}', { codigo: agencia.codigo })}>
                           <Trash2 />
                           {t('Eliminar')}
                         </Button>
                       )}
+                      {ajena && (puedeEstado || puedeEditar) && <p className="w-full text-right text-xs text-muted-foreground">{t('Tu usuario no tiene acceso a esta oficina: desactivar, cerrar y bóvedas se hacen desde tu agencia de trabajo.')}</p>}
                     </div>
                   ) : agencia.estado === 'C' && puedeEditar ? (
                     <div className="flex flex-wrap items-center justify-end gap-2">

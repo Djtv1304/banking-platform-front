@@ -16,7 +16,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -148,7 +148,7 @@ function DetalleAprobacion({ id }: { id: number }) {
       : pagoJudicial ? objetivoPagoJudicial(s.idObjetivo, t)
       : esLimite ? objetivoLimiteOperacion(s.despues, Object.keys(s.antes).length === 0, t)
         : esLimiteCaja ? (typeof s.antes.codigoCaja === 'string' ? t('Cambio de límite de efectivo · Caja {codigo}', { codigo: s.antes.codigoCaja }) : t('Cambio de límite de efectivo'))
-          : `${etiquetaObjetivo(s.tipoObjetivo, t)}: ${s.idObjetivo}`
+          : `${etiquetaObjetivo(s.tipoObjetivo, t)}: ${idLegible(s.tipoObjetivo, s.idObjetivo, t)}`
   const esTarjeta = s.codigoTransaccion === 'TAR-SOLICITAR' && s.tipoObjetivo === 'Tarjeta' && /^[1-9]\d*$/.test(s.idObjetivo)
   const permitido = accion === 'aprobar' ? puedeAprobar : accion === 'rechazar' ? puedeRechazar : accion === 'revocar' ? puedeRevocar : accion === 'cerrar-fallida' ? puedeCerrarFallida : puedeCancelar
   const bloqueado = Boolean(verificar) || s.estado !== (accion === 'revocar' || accion === 'cerrar-fallida' ? 'Aprobada' : 'Pendiente')
