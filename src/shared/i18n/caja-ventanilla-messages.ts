@@ -193,6 +193,7 @@ export const cajaVentanillaMessages = {
   "Elige quién retira.": "Choose the person withdrawing.",
   "Elige quién solicita la transferencia.": "Choose the person requesting the transfer.",
   "Elige una cuenta de certificados de aportación.": "Choose a contribution certificate account.",
+  "Ingresa el número completo de la cuenta de destino.": "Enter the full destination account number.",
   "Elige una cuenta diferente de la cuenta de origen.": "Choose an account other than the source account.",
   "Elige una ventanilla": "Choose a teller station",
   "Empezar el cuadre": "Start balancing",

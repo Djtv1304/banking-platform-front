@@ -1,4 +1,6 @@
 export const cuentasMessages = {
+  "No se pudo verificar el acceso al número de cuenta.": "Access to the account number could not be verified.",
+  "número de cuenta": "account number",
   "Máx. por transacción": "Max. per transaction",
   "Actual": "Current",
   "Destino": "Destination",
