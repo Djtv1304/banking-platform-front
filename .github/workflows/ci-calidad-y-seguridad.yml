@@ -30,7 +30,7 @@ jobs:
   # ---------------------------------------------------------------------------
   calidad:
     # El push no lleva ZAP: con el mismo nombre, su resultado valdría como el check obligatorio del pull request
-    name: ${{ github.event_name == 'push' && 'Calidad en la rama integrada' || 'Calidad (lint · tipos · build)' }}
+    name: ${{ github.event_name != 'pull_request' && 'Calidad en la rama integrada' || 'Calidad (lint · tipos · build)' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
