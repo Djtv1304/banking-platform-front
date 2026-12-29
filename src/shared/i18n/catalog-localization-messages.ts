@@ -59,5 +59,16 @@ export const catalogLocalizationMessages = {
   "No se pudieron consultar las equivalencias.": "The equivalents could not be loaded.",
   "Equivalencia registrada. La lista muestra las vigentes a la fecha.": "Equivalent registered. The list shows the equivalents effective today.",
   "Registrar equivalencia": "Register equivalent",
-  "Guardar": "Save"
+  "Guardar": "Save",
+  "Horarios por canal": "Channel opening hours",
+  "Consultando horarios…": "Loading opening hours…",
+  "No se pudieron consultar los horarios.": "Opening hours could not be loaded.",
+  "Selecciona un canal": "Select a channel",
+  "Día de la semana": "Day of the week",
+  "Horario sin configurar": "Opening hours are not set",
+  "Apertura (HH:MM)": "Opens (HH:MM)",
+  "Cierre (HH:MM)": "Closes (HH:MM)",
+  "Revisa las horas de apertura y cierre.": "Check the opening and closing times.",
+  "No se pudo guardar el horario.": "Opening hours could not be saved.",
+  "Horario guardado.": "Opening hours saved."
 } as const
