@@ -23,7 +23,6 @@ import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCampos; idRecurso: number | string }) {
   const t = useTranslate()
   const usuario = useAuthStore((s) => s.user)
-  const puedeVerPersonal = usePuedeVerSensible()
   const [abierto, setAbierto] = useState(false)
   if (!usuario?.idOrganizacion) return null
   const sesion = `${usuario.idOrganizacion}:${usuario.idUsuario}:${recurso}:${idRecurso}`
@@ -33,8 +32,8 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
       <summary className="cursor-pointer font-semibold text-heading">{t('Campos adicionales')}</summary>
       {abierto && <EditorCampos key={sesion}
         recurso={recurso} idRecurso={idRecurso} organizacion={usuario.idOrganizacion} usuario={usuario.idUsuario} />}
-      {abierto && recurso === 'clientes' && puedeVerPersonal && (
-        <CamposPersonales key={`personales:${sesion}`} idCliente={idRecurso} sesion={sesion} />
+      {abierto && recurso === 'clientes' && (
+        <CamposPersonalesAutorizados key={`personales:${sesion}`} idCliente={idRecurso} sesion={sesion} />
       )}
     </details>
   )
@@ -114,6 +113,10 @@ function ControlCampo({ campo, bloqueado, permitirConservar = false }: {
       {permitirConservar && campo.obligatorio && <span className="text-muted-foreground">{t('Campo obligatorio')}</span>}
     </div>
   )
+}
+
+function CamposPersonalesAutorizados(props: { idCliente: number | string; sesion: string }) {
+  return usePuedeVerSensible() ? <CamposPersonales {...props} /> : null
 }
 
 function CamposPersonales({ idCliente, sesion }: { idCliente: number | string; sesion: string }) {
