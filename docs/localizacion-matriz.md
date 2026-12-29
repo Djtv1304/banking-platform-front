@@ -333,6 +333,7 @@ Trabajo local desde `89af83c4`, sin publicación. Vitest 76 pruebas distintas ap
 | `/caja/aportes` | Verificado en recorrido simulado | Consulta y formulario de certificados en ambos idiomas. |
 | `/caja/retiros` | Verificado en recorrido simulado | Consulta y formulario de retiro en ambos idiomas. Redención implementada. |
 | `/caja/transferencias` | Verificado en recorrido simulado | Consulta de origen/destino, conservación de nombre y cuenta, escenario de permiso en corrida agregada aprobada. |
+| `/caja/transferencias` · espera del cliente | IMPLEMENTADO | Espera, consulta de la respuesta y cierre sin transferencia (NOT-I03.3): pruebas unitarias en ES y textos de la espera en EN; sin recorrido ES→EN→ES. |
 | Administración de Caja | Implementada, verificación en curso | Véase fase 2 y su informe dedicado. |
 
 ## Caja: fase 2, administración
@@ -387,3 +388,9 @@ Se habilitó el idioma del módulo tras revisar los remates. Pasaron tipos/build
 ### Remates de interfaz posteriores al recorte
 
 [Registro de cierre local](localizacion-cierre.md). El encabezado y la navegación, las pestañas de Situación financiera y Productos, y los remates compartidos quedan implementados. Pruebas focales aprobadas. La alternancia en Chrome con asesor y datos ficticios queda sujeta al resultado del conjunto integrado.
+
+## Confirmación de una operación por el cliente (NOT-I03.3)
+
+| Superficie | Estado actual | Evidencia |
+| --- | --- | --- |
+| `src/features/confirmaciones` | IMPLEMENTADO, sin ruta definitiva | Pruebas unitarias de cada estado en ES y de uno en EN. Solo se ve en desarrollo, en `/vista-previa/confirmacion-operacion`; el rótulo y el selector de esa vista quedan en español a propósito, para no entrar en el catálogo del build. |

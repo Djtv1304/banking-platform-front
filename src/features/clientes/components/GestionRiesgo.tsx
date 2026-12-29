@@ -60,8 +60,8 @@ export function GestionRiesgo({
   const consulta = useQuery({ queryKey: riesgoKey(id), queryFn: ({ signal }) => listarRiesgos(id, signal), enabled: acceso.historial, retry: false })
   const turno = useQuery({ queryKey: estadoRiesgoKey(id), queryFn: ({ signal }) => consultarEstadoEvaluacion(id, signal), enabled: gestionable, retry: false })
   const tipos = useQuery({
-    queryKey: ['catalogos', 'tipos-antecedente'], queryFn: ({ signal }) => listarTiposAntecedente(signal),
-    enabled: acceso.historial, staleTime: Infinity, gcTime: Infinity, retry: false,
+    queryKey: ['catalogos', 'tipos-antecedente', 'historicos'], queryFn: ({ signal }) => listarTiposAntecedente(signal, true),
+    enabled: acceso.historial, staleTime: 60_000, refetchOnMount: 'always', retry: false,
   })
 
   const refrescar = () => Promise.allSettled([

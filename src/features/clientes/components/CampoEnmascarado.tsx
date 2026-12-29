@@ -1,8 +1,8 @@
-import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { ShieldCheck } from 'lucide-react'
 
-import { Button, Input, Label } from '@/shared/ui'
+import { ApiError } from '@/shared/api'
+import { Button, ErrorApi, Input, Label } from '@/shared/ui'
 import type { CampoRevelable } from '@/features/clientes/api/revelacion'
 import { usePuedeVerSensible, useRevelacion, type ControlRevelacion } from '@/features/clientes/hooks/useRevelacion'
 import { codigoValido, OCULTAR_TRAS_MS } from '@/features/clientes/lib/revelacion'
@@ -60,10 +60,12 @@ export function AvisoOcultamiento() {
 }
 
 /** Panel en línea (sin portal) para pedir el código de la app de autenticación */
-export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlRevelacion }) {
+type ControlPanelRevelacion = Omit<ControlRevelacion, 'estado'> & { estado: Omit<ControlRevelacion['estado'], 'datos'> }
+
+export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiqueta: string; control: ControlPanelRevelacion }) {
   const t = useTranslateKnown()
   const etiquetaVisible = t(etiqueta)
-  const { fase, idDesafio, codigo, error, causa } = control.estado
+  const { fase, idDesafio, codigo, error, traceId } = control.estado
   if (fase === 'cerrado' || fase === 'visible') return null
   const verificando = fase === 'verificando'
 
@@ -75,7 +77,7 @@ export function PanelRevelacion({ id, etiqueta, control }: { id: string; etiquet
         {t('Para ver {etiqueta} completo escribe el código de 6 dígitos de tu app de autenticación. La consulta queda registrada a tu nombre.').replace('{etiqueta}', etiquetaVisible)}
       </p>
       {fase === 'pidiendo' && <p role="status" className="text-muted-foreground">{t("Preparando la verificación…")}</p>}
-      {error && <p role="alert" className="text-destructive">{t(error)}<CodigoSoporte error={causa} /></p>}
+      {error && <ErrorApi error={new ApiError(error, null, 'revelacion', [], traceId)} mensaje={t(error)} />}
       {(fase === 'codigo' || verificando) && idDesafio && (
         <form className="flex flex-col gap-2" noValidate onSubmit={(event) => { event.preventDefault(); control.enviar() }}>
           <Label htmlFor={id}>{t("Código de verificación")}</Label>
