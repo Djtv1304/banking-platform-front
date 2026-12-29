@@ -97,7 +97,7 @@ export function AsientosPage() {
           </dl>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <p className="text-sm text-muted-foreground">{t("Sin los asientos anulados; incluye borradores y pendientes de aprobación.")}</p>
-            <ExportarLibro
+            <ExportarLibro recurso="libro-diario"
               exportar={(formato, signal) => exportarDiario(consultaAsientos, formato, signal)}
               nota={t('El archivo lleva sólo los asientos contabilizados y reversados.')}
             />

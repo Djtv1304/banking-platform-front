@@ -4,14 +4,16 @@ import { ApiError } from '@/shared/api/errors'
 
 export class AutorizacionPendiente extends Error {
   readonly idSolicitud: number
-  constructor(id: number) {
+  readonly estado: 'Pendiente' | 'Aprobada'
+  constructor(id: number, estado: 'Pendiente' | 'Aprobada') {
     super('SEG-EXPORTAR')
     this.idSolicitud = id
+    this.estado = estado
   }
 }
 
 const pendiente = z.object({
-  idSolicitud: z.number().int().positive(), estado: z.literal('Pendiente'), requiereAprobacion: z.literal(true),
+  idSolicitud: z.number().int().positive(), estado: z.enum(['Pendiente', 'Aprobada']), requiereAprobacion: z.literal(true),
 })
 
 export async function recibirArchivo<T>(respuesta: Promise<AxiosResponse<T>>, signal?: AbortSignal) {
@@ -27,5 +29,5 @@ export async function recibirArchivo<T>(respuesta: Promise<AxiosResponse<T>>, si
   }
   const solicitud = pendiente.safeParse(body)
   if (!solicitud.success) throw invalida
-  throw new AutorizacionPendiente(solicitud.data.idSolicitud)
+  throw new AutorizacionPendiente(solicitud.data.idSolicitud, solicitud.data.estado)
 }

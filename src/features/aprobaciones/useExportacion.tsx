@@ -1,33 +1,80 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
-import { obtenerSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
+import { leerExportacion, recuperarExportaciones, type Alcance } from '@/features/aprobaciones/api/seguimientoExportaciones'
+import { SeguimientoExportacion } from '@/features/aprobaciones/components/SeguimientoExportacion'
+import { ExportacionesRecuperadas } from '@/features/aprobaciones/components/ExportacionesRecuperadas'
 import { AutorizacionPendiente } from '@/shared/api/exportacion'
-import { toApiError } from '@/shared/api'
-import { Button, ErrorApi } from '@/shared/ui'
-import { useTranslateKnown } from '@/shared/i18n/use-translate'
+import { ApiError, toApiError } from '@/shared/api'
+import { ErrorApi } from '@/shared/ui'
+import { useTranslate } from '@/shared/i18n/use-translate'
 
 type Descarga = (signal: AbortSignal) => Promise<unknown>
-type Solicitud = { id: number; estado: string; descargar: Descarga; vence?: number }
+type Solicitud = { id: number; estado: string; formato: string; descargar?: Descarga; vence?: number; anterior?: number }
+interface Opciones<T> {
+  mensajeInvalido?: string
+  recurso?: string
+  formato?: (entrada: T) => string
+  mutationFn: (entrada: T, signal: AbortSignal) => Promise<unknown>
+}
 
-export function useExportacion<T>({ mutationFn }: { mutationFn: (entrada: T, signal: AbortSignal) => Promise<unknown> }) {
-  const t = useTranslateKnown()
+function useReloj(vencimientos: number[]) {
+  const [ahora, actualizar] = useState(Date.now)
+  const siguiente = Math.min(...vencimientos.filter(fecha => fecha > ahora))
+  useEffect(() => {
+    if (!Number.isFinite(siguiente)) return
+    const sincronizar = () => actualizar(Date.now())
+    const timer = setTimeout(sincronizar, Math.max(0, siguiente - Date.now()))
+    window.addEventListener('focus', sincronizar)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', sincronizar)
+    }
+  }, [siguiente, ahora])
+  return ahora
+}
+
+async function comprobar(s: Solicitud, alcance: Alcance, signal: AbortSignal): Promise<Solicitud> {
+  const detalle = await leerExportacion(s.id, alcance, signal)
+  if (detalle.recurso !== alcance.recurso || detalle.formato !== s.formato) {
+    throw new ApiError('', 409, 'EXPORTACION_INVALIDA')
+  }
+  return { ...s, estado: detalle.estado, vence: detalle.vence }
+}
+
+export function useExportacion<T>({ recurso, formato, mutationFn, mensajeInvalido }: Opciones<T>) {
+  const t = useTranslate()
   const usuario = useAuthStore(s => s.user)
+  const alcance = recurso && usuario?.permisos.includes('org-exportar')
+    ? { recurso, usuario: usuario.idUsuario, agencia: usuario.idAgencia } : undefined
   const [solicitud, guardar] = useState<Solicitud>()
-  const [error, informar] = useState<unknown>()
+  const [otra, prepararOtra] = useState(false)
+  const [error, informar] = useState<ApiError>()
+  const mensajeError = error?.code === 'respuesta_invalida' ? mensajeInvalido : undefined
   const [isSuccess, completar] = useState(false)
   const [ocupado, bloquear] = useState(false)
   const [variables, elegir] = useState<T>()
   const actual = useRef<AbortController | null>(null)
 
-  function reset() {
-    actual.current?.abort()
-    actual.current = null
+  const limpiar = useCallback(() => {
     guardar(undefined)
+    prepararOtra(false)
     completar(false)
     informar(undefined)
     elegir(undefined)
     bloquear(false)
-  }
+  }, [])
+
+  const reset = useCallback(() => {
+    actual.current?.abort()
+    actual.current = null
+    limpiar()
+  }, [limpiar])
+
+  useLayoutEffect(() => () => {
+    actual.current?.abort()
+    actual.current = null
+  }, [recurso])
 
   useEffect(() => {
     const cancelar = useAuthStore.subscribe((s, previo) => {
@@ -35,11 +82,30 @@ export function useExportacion<T>({ mutationFn }: { mutationFn: (entrada: T, sig
         || s.user?.permisos.join() !== previo.user?.permisos.join() || s.user?.roles.join() !== previo.user?.roles.join()
         || s.user?.idAgencia !== previo.user?.idAgencia || s.user?.autorizacion?.version !== previo.user?.autorizacion?.version) reset()
     })
-    return () => { cancelar(); actual.current?.abort() }
-  }, [])
+    return cancelar
+  }, [reset])
 
-  async function ejecutar(accion: Descarga, consulta = false) {
-    if (actual.current || !usuario) return
+  const [anterior, cambiar] = useState(recurso)
+  if (anterior !== recurso) {
+    cambiar(recurso)
+    limpiar()
+  }
+
+  const historial = useQuery({
+    queryKey: ['seguimiento-exportaciones', usuario?.idOrganizacion, alcance, usuario?.autorizacion?.version],
+    queryFn: ({ signal }) => alcance ? recuperarExportaciones(alcance, signal) : [],
+    enabled: !!alcance && !solicitud && !otra,
+    retry: false, gcTime: 0, refetchOnWindowFocus: false,
+  })
+  const recientes = alcance ? historial.data ?? [] : []
+  const ahora = useReloj([solicitud?.vence ?? 0, ...recientes.map(s => s.vence)])
+  const recuperadas = recientes.filter(s => s.estado === 'Pendiente' || s.estado === 'Aprobada'
+    || (s.estado === 'Ejecutada' && s.vence > ahora))
+  const seguir = !!alcance && !solicitud && !otra
+  const pendiente = ocupado || !!solicitud || (seguir && (historial.isFetching || historial.isPending || historial.isError || recuperadas.length > 0))
+
+  async function ejecutar(accion: Descarga) {
+    if (actual.current || !alcance) return
     const control = new AbortController()
     actual.current = control
     bloquear(true)
@@ -47,17 +113,11 @@ export function useExportacion<T>({ mutationFn }: { mutationFn: (entrada: T, sig
     informar(undefined)
     try {
       await accion(control.signal)
-      if (!consulta && !control.signal.aborted) completar(true)
     } catch (fallo) {
       if (control.signal.aborted) return
-      if (fallo instanceof AutorizacionPendiente) {
-        guardar({ id: fallo.idSolicitud, estado: 'Pendiente', descargar: accion })
-      } else {
-        const api = toApiError(fallo)
-        if (api.status === 403 || api.status === 404) guardar(undefined)
-        informar(api)
-        if (api.status === 429) await new Promise(resolve => setTimeout(resolve, 1000))
-      }
+      const api = toApiError(fallo)
+      informar(api)
+      if (api.status === 429) await new Promise(resolve => setTimeout(resolve, 1000))
     } finally {
       if (actual.current === control) {
         actual.current = null
@@ -66,40 +126,60 @@ export function useExportacion<T>({ mutationFn }: { mutationFn: (entrada: T, sig
     }
   }
 
+  async function pedir(descargar: Descarga, tipo: string, signal: AbortSignal, previa?: number) {
+    try {
+      await descargar(signal)
+      signal.throwIfAborted()
+      completar(true)
+      if (previa) guardar({ id: previa, estado: 'Archivo recibido', formato: tipo })
+    } catch (fallo) {
+      if (signal.aborted || !(fallo instanceof AutorizacionPendiente)) throw fallo
+      guardar({ id: fallo.idSolicitud, formato: tipo, estado: fallo.estado, descargar,
+        anterior: previa && previa !== fallo.idSolicitud ? previa : undefined })
+    }
+  }
+
   function mutate(entrada: T) {
-    if (solicitud || actual.current) return
+    if (!alcance || pendiente || actual.current) return
     elegir(entrada)
-    void ejecutar(signal => mutationFn(entrada, signal))
+    const tipo = formato?.(entrada).toUpperCase() ?? 'CSV'
+    void ejecutar(signal => pedir(s => mutationFn(entrada, s), tipo, signal))
   }
 
   function actualizar(s: Solicitud) {
-    void ejecutar(async signal => {
-      const detalle = await obtenerSolicitud(s.id)
-      signal.throwIfAborted()
-      if (detalle.codigoTransaccion !== 'SEG-EXPORTAR') throw new Error()
-      guardar({ ...s, estado: detalle.estado, vence: Date.parse(detalle.fechaResolucion ?? '') + 1800000 })
-    }, true)
+    if (!alcance) return
+    void ejecutar(async signal => guardar(await comprobar(s, alcance, signal)))
   }
 
   function descargar(s: Solicitud) {
-    if (actual.current || s.estado !== 'Ejecutada') return
-    if (!s.vence || s.vence <= Date.now()) {
-      guardar({ ...s, estado: 'Vencida' })
-      return
-    }
-    guardar(undefined)
-    void ejecutar(s.descargar)
+    if (!alcance || s.estado !== 'Ejecutada' || !s.descargar) return
+    const original = s.descargar
+    void ejecutar(async signal => {
+      const vigente = await comprobar(s, alcance, signal)
+      if (vigente.estado !== 'Ejecutada' || !vigente.vence || vigente.vence <= Date.now()) {
+        guardar(vigente)
+        return
+      }
+      // Una entrega interrumpida puede haber consumido el permiso. Nunca reintentarla automáticamente.
+      guardar({ id: s.id, estado: 'Entrega sin confirmar', formato: s.formato })
+      await pedir(original, s.formato, signal, s.id)
+    })
   }
 
-  const aviso = <>
-    {solicitud && <div className="flex flex-wrap items-center gap-2 text-sm">
-      <span role="status">{t('Aprobaciones')} #{solicitud.id} · {t(solicitud.estado)}</span>
-      {['Pendiente', 'Aprobada'].includes(solicitud.estado)
-        ? <Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={() => actualizar(solicitud)}>{t('Actualizar estado')}</Button>
-        : solicitud.estado === 'Ejecutada' && <Button type="button" size="sm" disabled={ocupado} onClick={() => descargar(solicitud)}>{t('Descargar archivo autorizado')}</Button>}
-      <Button type="button" variant="ghost" size="sm" disabled={ocupado} onClick={reset}>{t('Cerrar')}</Button>
-    </div>}
-    {!!error && <ErrorApi error={error} mensaje={toApiError(error).status === 429 ? t('Espera antes de volver a exportar.') : undefined} />}
+  const vencida = solicitud?.estado === 'Ejecutada' && (!solicitud.vence || solicitud.vence <= ahora)
+  const aviso = alcance && <>
+    {seguir && historial.isError && <ErrorApi error={historial.error} reintentar={() => void historial.refetch()} />}
+    {seguir && recuperadas.length > 0 && <ExportacionesRecuperadas solicitudes={recuperadas}
+      ocupado={historial.isFetching} actualizar={() => void historial.refetch()} otra={() => prepararOtra(true)} />}
+    {solicitud && <SeguimientoExportacion key={solicitud.id} id={solicitud.id} anterior={solicitud.anterior}
+      estado={vencida ? 'Vencida' : solicitud.estado} ocupado={ocupado}
+      actualizar={() => actualizar(solicitud)} descargar={() => descargar(solicitud)} cerrar={reset} />}
+    {error && <ErrorApi error={error} mensaje={error.status === 429 ? t('Espera antes de volver a exportar.') : mensajeError} />}
   </>
-  return { mutate, reset, isSuccess, variables, ocupado, isPending: ocupado || !!solicitud, aviso }
+
+  function limpiarResultado() {
+    if (!solicitud && !actual.current) reset()
+  }
+
+  return { mutate, reset: limpiarResultado, isSuccess, variables, ocupado, isPending: pendiente, aviso }
 }

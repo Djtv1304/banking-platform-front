@@ -20,9 +20,12 @@ import {
 const BASE = '/api/v1/aprobaciones'
 export async function obtenerAccesos() { return accesosSchema.parse((await apiClient.get(`${BASE}/accesos`)).data) }
 export async function obtenerNotificaciones() { return notificacionesSchema.parse((await apiClient.get(`${BASE}/notificaciones`)).data) }
-export async function obtenerBandeja(bandeja: BandejaNombre, page: number, estado?: EstadoResuelto) { return bandejaSchema.parse((await apiClient.get(BASE, { params: { bandeja, page, pageSize: 20, estado } })).data) }
-export async function obtenerSolicitud(id: number) {
-  const { data } = await apiClient.get(BASE + '/' + id)
+export async function obtenerBandeja(bandeja: BandejaNombre, page: number, estado?: EstadoResuelto, signal?: AbortSignal, pageSize = 20) {
+  const params = { bandeja, page, pageSize, estado }
+  return bandejaSchema.parse((await apiClient.get(BASE, { params, signal })).data)
+}
+export async function obtenerSolicitud(id: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get(BASE + '/' + id, { signal })
   const solicitud = detalleSchema.parse(data)
   if (solicitud.idSolicitud !== id) throw new ApiError('La respuesta corresponde a otra solicitud.', 200, 'RESPUESTA_APROBACION_INVALIDA')
   return solicitud
