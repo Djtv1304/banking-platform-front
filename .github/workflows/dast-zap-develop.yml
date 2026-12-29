@@ -50,7 +50,7 @@ jobs:
       - name: Bloquear hallazgos altos
         env:
           TARGET: ${{ vars.DAST_TARGET_URL }}
-        run: node .github/scripts/verificar-zap.mjs zap-out/zap-report.json "$TARGET"
+        run: node .github/scripts/verificar-zap.mjs "$TARGET" < zap-out/zap-report.json
 
       - name: Recuperar permisos del reporte
         if: always()

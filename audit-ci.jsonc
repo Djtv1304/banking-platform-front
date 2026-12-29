@@ -6,8 +6,8 @@
   "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
   // Falla con vulnerabilidades altas o críticas
   "high": true,
-  // Cada excepción lleva fecha límite e issue `seguridad`; .github/scripts/verificar-plazos.mjs falla si no los
-  // tiene o si ya venció. Formato:
-  //   { "GHSA-xxxx-xxxx-xxxx": { "active": true, "expiry": "AAAA-MM-DD", "notes": "#123 motivo" } }
+  // Cada excepción lleva issue `seguridad`, severidad y fecha límite según la tabla de la política (publicación del
+  // aviso + plazo); .github/scripts/plazos.py falla si falta algo, si la fecha excede el plazo o si ya venció.
+  //   { "GHSA-xxxx-xxxx-xxxx": { "active": true, "expiry": "AAAA-MM-DD", "notes": "#123 severidad=alta motivo" } }
   "allowlist": []
 }

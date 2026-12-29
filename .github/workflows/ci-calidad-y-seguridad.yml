@@ -68,11 +68,13 @@ jobs:
 
       # ASVS 15.2.3: ni pruebas, ni simulaciones, ni mapas de código, ni pantallas de desarrollo en lo que se publica
       - name: El build no lleva código de prueba ni funciones de desarrollo
-        run: node .github/scripts/verificar-artefacto.mjs dist
+        run: node .github/scripts/verificar-artefacto.mjs
 
       # DAST sobre el build de este cambio, con las cabeceras reales del Worker. Pasivo (no ataca) y sin backend:
       # BACKEND_URL apunta a un puerto cerrado, así /api/* nunca llega a Azure. Un hallazgo alto bloquea.
       - name: ZAP baseline sobre el build (bloquea hallazgos altos)
+        # Solo en el pull request: en el push a la rama ya integrada sería repetirlo
+        if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
           npx wrangler dev --ip 127.0.0.1 --port 8787 --var BACKEND_URL:http://127.0.0.1:9 > wrangler.log 2>&1 &
@@ -83,7 +85,7 @@ jobs:
           docker run --rm --network host -v "$PWD/zap-out:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af \
             zap-baseline.py -t http://localhost:8787 -J zap-report.json -I
-          node .github/scripts/verificar-zap.mjs zap-out/zap-report.json http://localhost:8787
+          node .github/scripts/verificar-zap.mjs http://localhost:8787 < zap-out/zap-report.json
 
       # Se reutiliza en el job de secretos para escanear el bundle exacto que se publicaría
       - name: Subir build
@@ -117,8 +119,9 @@ jobs:
         run: npm ci --ignore-scripts
 
       # Lo que llega al navegador del cliente: falla desde severidad moderada
+      # Con las mismas excepciones: un aviso sin parche se puede exceptuar dentro de su plazo
       - name: npm audit (producción)
-        run: npm audit --omit=dev --audit-level=moderate
+        run: npx --no-install audit-ci --config audit-ci.jsonc --skip-dev --moderate
 
       # Herramientas de desarrollo: solo bloquea vulnerabilidades altas o críticas, salvo las
       # excepciones revisadas de audit-ci.jsonc (avisos sin parche disponible). audit-ci es una
@@ -129,9 +132,7 @@ jobs:
       # Verifica firmas y procedencia de los paquetes descargados del registro npm
       # Plazos de la política: excepciones vencidas o sin fecha e issue, y avisos publicados hace más que su plazo
       - name: Plazos de corrección de dependencias
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: npm audit --json | node .github/scripts/verificar-plazos.mjs audit-ci.jsonc
+        run: npm audit --json | python3 .github/scripts/plazos.py --npm
 
       - name: npm audit signatures
         run: npm audit signatures
@@ -174,7 +175,7 @@ jobs:
           fi
 
       - name: Datos personales en lo que agrega el cambio
-        run: python3 .github/scripts/datos_personales.py origin/develop
+        run: python3 .github/scripts/datos_personales.py
 
       - name: Instalar Gitleaks (con verificación de checksum)
         run: |

@@ -1,10 +1,10 @@
 // El build de producción no lleva mapas de código, pruebas, simulaciones ni funciones de desarrollo (ASVS 15.2.3).
 // Toda pantalla que sea solo de desarrollo lleva el atributo data-funcion-desarrollo en su marcado.
-//   node .github/scripts/verificar-artefacto.mjs dist
+//   node .github/scripts/verificar-artefacto.mjs      # revisa ./dist
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const carpeta = process.argv[2] ?? 'dist'
+const carpeta = 'dist' // fija: la ruta no la decide quien llama
 const ARCHIVO = /\.map$|\.(test|spec)\.|(^|[\\/])(e2e|__tests__|mocks?)([\\/]|$)/i
 const CONTENIDO = /data-funcion-desarrollo|sourceMappingURL=|FUERA_DEL_CONTRATO|\bvi\.mock\(/
 
