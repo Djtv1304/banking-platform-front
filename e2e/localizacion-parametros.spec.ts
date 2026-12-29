@@ -153,7 +153,7 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
   await parametros(page)
   const envios: unknown[] = []
   await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
-    intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
+    intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
   } }))
   await page.route(url => url.pathname.startsWith('/api/v1/parametros/SEG_INTENTOS_MAX'), route => {
     if (route.request().method() === 'POST') {
@@ -162,7 +162,7 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
     }
     return route.fulfill({ json: {
       clave: 'SEG_INTENTOS_MAX', modulo: 'Seguridad', descripcion: 'Intentos', tipoDato: 'Entero',
-      unidad: null, minimo: '1', maximo: '6', puedeEditar: true, valoresPermitidos: null, esSensible: true,
+      unidad: null, minimo: '1', maximo: '3', puedeEditar: true, valoresPermitidos: null, esSensible: true,
       admiteAgencia: false, estado: 'A', valorActual: null, proximoValor: null, valoresProgramados: [],
       historial: [], agenciaConsultada: null, fechaConsulta: '2026-12-29',
     } })
@@ -170,17 +170,17 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
   await page.goto('/parametros')
   await page.getByRole('button', { name: 'Políticas de acceso' }).click()
   const valor = page.getByRole('spinbutton', { name: 'Nuevo valor' })
-  await expect(valor).toHaveValue('5')
+  await expect(valor).toHaveValue('3')
   const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
-  await valor.fill('7')
+  await valor.fill('4')
   await expect(enviar).toBeDisabled()
-  await valor.fill('6')
+  await valor.fill('2')
   await page.getByLabel('Vigencia desde', { exact: true }).fill('2099-01-01')
   await revisarAcceso(page, info, 'politica')
   await enviar.click()
   await expect(page.getByRole('link', { name: 'Ver solicitud' })).toHaveAttribute('href', '/aprobaciones/98')
-  await expect(page.getByRole('button', { name: /Intentos fallidos/ })).toContainText('5')
-  expect(envios).toEqual([{ valor: '6', vigenciaDesde: '2099-01-01' }])
+  await expect(page.getByRole('button', { name: /Intentos fallidos/ })).toContainText('3')
+  expect(envios).toEqual([{ valor: '2', vigenciaDesde: '2099-01-01' }])
   await switchLanguage(page, 'en')
   await expect(page.getByRole('heading', { name: 'Current policy' })).toBeVisible()
 })
