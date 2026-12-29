@@ -36,7 +36,7 @@ interface Escenario {
   permisoComprobante?: boolean
   sensible?: boolean
   limite?: 'valido' | 'permisos' | 'matriz' | 'funcion' | 'minimo' | 'pendiente'
-  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada' | 'sin-bitacora'
+  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'espera-confirmada' | 'espera-rechazada' | 'apagada' | 'sin-bitacora'
 }
 
 async function preparar(page: Page, escenario: Escenario = {}) {
@@ -138,6 +138,11 @@ async function preparar(page: Page, escenario: Escenario = {}) {
         escrituras.push(request.postDataJSON())
         if (escenario.transferencia === 'apagada') return route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE' } })
         if (escenario.transferencia === 'sin-bitacora') return route.fulfill({ status: 503, json: { code: 'AUDITORIA_OPERACION_NO_DISPONIBLE', detail: 'No se pudo registrar la auditoría de la operación.' } })
+        if (escenario.transferencia?.startsWith('espera')) {
+          if (escrituras.length === 2) return route.abort('failed')
+          if (escrituras.length < 4) return route.fulfill({ status: 202, json: { idOperacion: 12, estado: 'PendienteCliente', vence: '2026-12-13T10:15:00-05:00', requiereConfirmacionCliente: true } })
+          if (escenario.transferencia === 'espera-rechazada') return route.fulfill({ status: 409, json: { code: 'OPERACION_RECHAZADA_POR_CLIENTE' } })
+        }
         if (escrituras.length === 1 && escenario.transferencia === 'aprobacion') return route.fulfill({ status: 202, json: aprobacion(7) })
         if (escrituras.length === 1 && escenario.transferencia === 'incierta') return route.abort('failed')
         return route.fulfill({ status: escrituras.length === 1 ? 201 : 200, json: { idTransaccion: 90, numeroComprobante: 'VEN-001-0000090', monto: 20, comision: 0, estado: 'Completada' } })
@@ -402,6 +407,47 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
     expect(escenario.escrituras[0]).toMatchObject({ idCuenta: cuenta.idCuenta, monto: 20, numeroCuentaDestino: '0010000602', registroUnico: expect.stringMatching(/^[A-Za-z0-9]{12}$/) })
     expect(escenario.escrituras[0]).not.toHaveProperty('desglose')
     if (transferencia !== 'inmediata') expect(escenario.escrituras[1]).toEqual(escenario.escrituras[0])
+  })
+}
+
+for (const transferencia of ['espera-confirmada', 'espera-rechazada'] as const) {
+  test(`transferencia en ${transferencia} por el cliente`, async ({ page }) => {
+    const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia })
+    await revisarTransferencia(page)
+    await page.getByRole('button', { name: 'Confirmar transferencia' }).click()
+    const consultar = page.getByRole('button', { name: 'Consultar respuesta' })
+    await expect(page.getByRole('heading', { name: 'Transferencia en espera' })).toBeFocused()
+    await expect(page.getByText('Esperando la confirmación del cliente')).toBeVisible()
+    await expect(page.getByText('OPI-00000012')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Volver a editar' })).toHaveCount(0)
+
+    await consultar.click()
+    await expect(page.getByText(/No pudimos consultar la respuesta del cliente/)).toBeVisible()
+    await expect(page.getByText('OPI-00000012')).toBeVisible()
+    await consultar.click()
+    await expect(page.getByText(/No pudimos consultar la respuesta del cliente/)).toHaveCount(0)
+    await expect(page.getByRole('status').filter({ hasText: /todavía no ha respondido|El plazo terminó/ })).toBeVisible()
+    await expect(consultar).toBeFocused()
+
+    await page.getByRole('link', { name: 'Mi ventanilla' }).first().click()
+    await expect(page.getByRole('dialog')).toContainText('¿Salir de esta pantalla?')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+
+    await page.getByRole('button', { name: 'Nueva transferencia' }).click()
+    await expect(page.getByRole('dialog')).toContainText('La operación OPI-00000012 sigue pendiente')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+
+    await consultar.click()
+    if (transferencia === 'espera-confirmada') {
+      await expect(page.getByText('VEN-001-0000090')).toBeVisible()
+    } else {
+      await expect(page.getByRole('heading', { name: 'Transferencia no realizada' })).toBeVisible()
+      await expect(consultar).toHaveCount(0)
+      await page.getByRole('button', { name: 'Nueva transferencia' }).click()
+      await expect(page.getByRole('heading', { name: 'Cuenta de origen' })).toBeVisible()
+    }
+    expect(escenario.escrituras).toHaveLength(4)
+    for (const escritura of escenario.escrituras) expect(escritura).toEqual(escenario.escrituras[0])
   })
 }
 
