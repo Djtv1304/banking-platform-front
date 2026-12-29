@@ -10,6 +10,7 @@ export const parametrosLocalizationMessages = {
   "Diseño del comprobante guardado.": "Receipt layout saved.",
   "No se pudo consultar o guardar el diseño del comprobante.": "The receipt layout could not be loaded or saved.",
   "Políticas de acceso": "Access policies",
+  " · Predeterminado: 3": " · Default: 3",
   "Intentos fallidos": "Failed attempts",
   "Duración del bloqueo": "Lockout duration",
   "Inactivación por desuso": "Account inactivity",

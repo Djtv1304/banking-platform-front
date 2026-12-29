@@ -1,7 +1,8 @@
+import { useExportacion } from '@/features/aprobaciones/useExportacion'
 import type { Message } from '@/shared/i18n/catalog'
-import { useTranslate, useTranslateKnown, useLanguage } from '@/shared/i18n/use-translate'
+import { useTranslate, useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Download } from 'lucide-react'
@@ -58,7 +59,7 @@ export function BitacoraPage() {
     gcTime: 0,
     retry: false,
   })
-  const exportacion = useMutation({ mutationFn: (formato: 'csv' | 'pdf') => exportarEventos({ ...filtros!, formato }) })
+  const exportacion = useExportacion({ mutationFn: (formato: 'csv' | 'pdf', signal) => exportarEventos({ ...filtros!, formato }, signal) })
 
   const [desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo'] })
   const consulta = consultaOpciones(desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo)
@@ -188,7 +189,7 @@ export function BitacoraPage() {
       </form>
 
       {busqueda.isError && <ErrorApi error={busqueda.error} />}
-      {exportacion.isError && <ErrorApi error={exportacion.error} />}
+      {exportacion.aviso}
       {busqueda.isFetching && !busqueda.data && <p role="status">{t('Buscando eventos…')}</p>}
       {busqueda.data && (
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-5">
