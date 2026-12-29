@@ -316,4 +316,5 @@ export const registrationMessages = {
   "{cantidad}/250 caracteres. Incluye la fuente de la verificación.": "{cantidad}/250 characters. Include the source used for verification.",
   "Consultando…": "Searching…",
   "Documento sin vencimiento": "Document without expiration",
+  "Solo la agencia de registro del cliente puede subir o reemplazar archivos.": "Only the client's registration branch can upload or replace files.",
 } as const

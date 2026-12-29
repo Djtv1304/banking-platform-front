@@ -21,7 +21,7 @@ const ERRORES = {
   USUARIO_DUPLICADO: 'Ya existe un usuario con ese username, email o cédula.',
   USUARIO_NO_HABILITADO: 'El usuario no está activo ni invitado; revise su estado antes.',
   MEMBRESIA_INACTIVA: 'La membresía del usuario no está activa en el proveedor de identidad.',
-  SOLICITUD_DE_ROLES_EN_CURSO: 'La cooperativa tiene una solicitud pendiente sobre este usuario. Debe resolverse antes.',
+  SOLICITUD_DE_ROLES_EN_CURSO: 'Hay un cambio aprobado sobre este usuario que aún se está aplicando. Complételo o ciérrelo antes.',
   INVITACION_NO_APLICA: 'Ese usuario no es un administrador pendiente de ingresar.',
   SIN_PERMISO: 'No puede concederse el rol a sí mismo.',
   PRIMER_ADMIN_NO_DISPONIBLE: 'No se pudo crear el administrador. Intente de nuevo.',

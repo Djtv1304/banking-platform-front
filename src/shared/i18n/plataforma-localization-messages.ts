@@ -67,7 +67,7 @@ export const plataformaLocalizationMessages = {
   "Reintenta con los mismos datos de los administradores: lo ya creado no se duplica.": "Retry with the same administrator data: what was already created is not duplicated.",
   "El usuario no está activo ni invitado; revise su estado antes.": "The user is neither active nor invited; check their status first.",
   "La membresía del usuario no está activa en el proveedor de identidad.": "The user membership is not active in the identity provider.",
-  "La cooperativa tiene una solicitud pendiente sobre este usuario. Debe resolverse antes.": "The cooperative has a pending request about this user. It must be resolved first.",
+  "Hay un cambio aprobado sobre este usuario que aún se está aplicando. Complételo o ciérrelo antes.": "An approved change to this user is still being applied. Complete or close it first.",
   "Ese usuario no es un administrador pendiente de ingresar.": "That user is not an administrator awaiting first sign-in.",
   "La plataforma puede crear administradores en cualquier cooperativa.": "The platform can create administrators in any cooperative.",
   "Administradores registrados: {vigentes}. Mínimo requerido: {requeridos}.": "Registered administrators: {vigentes}. Minimum required: {requeridos}.",
