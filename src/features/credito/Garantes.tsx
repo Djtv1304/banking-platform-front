@@ -74,7 +74,7 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
           <label>{t("Apellidos")} <Input name="apellidos" maxLength={100} onChange={e => exigir(e.target, esNombre, MENSAJE_NOMBRE)} /></label>
           <label>{t("Fecha de nacimiento")} <Input name="fechaNacimiento" type="date" required /></label>
           <label>{t("Celular")} <Input name="telefonoCelular" type="tel" required maxLength={15} /></label>
-          <label>{t("Correo")} <Input name="email" type="email" maxLength={150} onChange={e => exigir(e.target, esCorreo, MENSAJE_CORREO)} /></label>
+          <label>{t("Correo")} <Input name="email" inputMode="email" maxLength={150} onChange={e => exigir(e.target, esCorreo, MENSAJE_CORREO)} /></label>
           <label><input name="consentimientoDatos" type="checkbox" required /> {t("El garante dio su consentimiento para el tratamiento de datos")}</label>
         </> : <SelectorPersona titular={idCliente} elegir={setPersona} etiqueta={t("Cliente garante")} />}
         <label>{t("Ingreso mensual")} <Input name="ingresoMensual" type="number" min="0" step="0.01" /></label>

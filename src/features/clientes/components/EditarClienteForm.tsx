@@ -38,7 +38,7 @@ const identidadJuridico: CampoTexto[] = [
 ]
 const identidadComun: CampoTexto[] = [
   { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: false },
-  { campo: 'email', label: 'Correo electrónico principal', type: 'email', min: 5, max: 150, requerido: false },
+  { campo: 'email', label: 'Correo electrónico principal', min: 5, max: 150, requerido: false },
 ]
 const selector = `${fieldClassName} w-full border text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark`
 
@@ -126,7 +126,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
 
   const textos = (lista: CampoTexto[]) => lista.map((campo) => (
     <Field key={campo.campo} id={`editar-${campo.campo}`} label={t(campo.label)} optional={!campo.requerido && !ENMASCARADOS.includes(campo.campo)}>
-      <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'}
+      <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'} inputMode={campo.campo === 'email' ? 'email' : undefined}
         minLength={campo.min} maxLength={campo.max} required={campo.requerido} value={valor(campo.campo)}
         placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo, t) : undefined}
         pattern={campo.requerido && !campo.type ? '.*\\S.*' : undefined}

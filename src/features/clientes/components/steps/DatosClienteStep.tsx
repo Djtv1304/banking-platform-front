@@ -420,7 +420,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
               id="email"
               type="email"
               autoComplete="email"
-              placeholder={t('nombre@correo.com')}
+              placeholder={t('nombre@example.com')}
               className={fieldClassName}
               {...a11y('email', errors.email?.message)}
               {...register('email')}

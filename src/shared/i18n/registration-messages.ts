@@ -130,7 +130,7 @@ export const registrationMessages = {
   "Obligatorio. Escribe solo los 9 dígitos, sin el 0 inicial, por ejemplo 99 123 4567: el prefijo +593 ya está incluido. La nacionalidad no lo cambia.": "Required. Enter only the 9 digits without the leading 0, for example 99 123 4567. The +593 country code is already included and does not change with nationality.",
   "Teléfono convencional": "Landline",
   "Correo electrónico": "Email",
-  "nombre@correo.com": "name@example.com",
+  "nombre@example.com": "name@example.com",
   "Direcciones del cliente": "Client addresses",
   "Registra la dirección principal. Las direcciones adicionales se gestionan desde la ficha del cliente después del alta.": "Enter the primary address. Manage additional addresses from the client record after registration.",
   "Agregar otra dirección": "Add another address",

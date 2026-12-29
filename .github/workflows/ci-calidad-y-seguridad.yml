@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # En la rama integrada no se cancela: cada commit publicado conserva su atestación
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   NODE_VERSION: '24'
@@ -140,9 +141,11 @@ jobs:
 
       # E0-11: lista de componentes en cada construcción (ASVS 15.1.2 · PCI E-003 a E-009, E-186 a E-191)
       - name: Lista de componentes (SBOM CycloneDX)
+        if: ${{ !cancelled() }}
         run: npm sbom --sbom-format cyclonedx --omit dev > sbom-frontend.cdx.json
 
       - name: Publicar SBOM
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: frontend-sbom
@@ -232,10 +235,12 @@ jobs:
   # ---------------------------------------------------------------------------
   # Atestación firmada del build y su SBOM (ASVS 15.1.2). Cloudflare reconstruye lo que publica: esto identifica
   # el build del CI del mismo commit. Verificar: gh attestation verify dist.tar --repo <dueño>/<repositorio>
+  #   --source-ref refs/heads/master --signer-workflow <dueño>/<repositorio>/.github/workflows/ci-calidad-y-seguridad.yml
   # ---------------------------------------------------------------------------
   atestacion:
     name: Atestación del build y SBOM
-    if: github.event_name == 'push'
+    # Aunque fallen las auditorías: se publica igual, así que sin artefactos debe quedar en rojo, no omitida
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     needs: [calidad, dependencias]
     timeout-minutes: 10

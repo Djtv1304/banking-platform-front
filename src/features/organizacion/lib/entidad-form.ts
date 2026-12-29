@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esRazonSocial, esRepresentante, pareceCorreo } from '@/shared/lib/validaciones'
 import { isMessage, translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
 
@@ -49,7 +49,7 @@ export const entidadFormSchema = z.object({
     'Ingresa un teléfono con dígitos y signos de formato.',
   ),
   email: opcional(150).refine(
-    (v) => !v || /^[^@\s]+@[^@\s.]+(?:\.[^@\s.]+)+$/.test(v),
+    (v) => !v || pareceCorreo(v),
     'Ingresa un correo válido.',
   ),
   sitioWeb: opcional(150).refine(
@@ -62,7 +62,8 @@ export type EntidadForm = z.infer<typeof entidadFormSchema>
 
 const REGLAS = [
   { campo: 'razonSocial', cumple: esRazonSocial, mensaje: MENSAJE_RAZON_SOCIAL },
-  { campo: 'representanteLegal', cumple: esNombre, mensaje: MENSAJE_NOMBRE },
+  { campo: 'representanteLegal', cumple: esRepresentante, mensaje: MENSAJE_NOMBRE },
+  { campo: 'nombreComercial', cumple: esRazonSocial, mensaje: MENSAJE_RAZON_SOCIAL },
   { campo: 'email', cumple: esCorreo, mensaje: MENSAJE_CORREO },
 ] as const
 
