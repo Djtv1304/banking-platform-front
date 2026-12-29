@@ -303,6 +303,19 @@ const originales: Record<string, Definicion> = {
       "descripcion": etiquetasComunes.descripcion
     }
   },
+  "instituciones-financieras": {
+    "nombre": ["Instituciones financieras", "Financial institutions"],
+    "descripcion": [
+      "Vigencia para nuevas órdenes. Las órdenes ya registradas conservan la institución asignada.",
+      "Effective dates apply to new orders. Existing orders keep their assigned institution.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": ["Institución", "Institution"],
+      "vigenciaDesde": ["Vigente desde", "Effective from"],
+      "vigenciaHasta": ["Vigente hasta", "Effective to"],
+    },
+  },
   "tipos-antecedente": {
     "nombre": [
       "Tipos de antecedente",
