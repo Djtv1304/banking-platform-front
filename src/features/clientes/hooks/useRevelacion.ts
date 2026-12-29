@@ -4,6 +4,11 @@ import { usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
 import { errorRevelacion, pedirDesafioRevelacion, revelarDatos, type CampoRevelable, type Desafio, type RevelacionBody } from '@/features/clientes/api/revelacion'
 import { accesoDatosSensibles } from '@/features/clientes/lib/gestion-clientes'
 import { OCULTAR_TRAS_MS, REVELACION_INICIAL, revelacionReducer } from '@/features/clientes/lib/revelacion'
+import { toApiError } from '@/shared/api'
+
+function falloDeRevelacion(error: unknown) {
+  return { tipo: 'fallo' as const, ...errorRevelacion(error), traceId: toApiError(error).traceId }
+}
 
 /**
  * E5-05 · Pide el desafío MFA, envía el código y guarda el valor completo SOLO en el estado del
@@ -49,7 +54,7 @@ export function useDesafioRevelacion<Datos>(
       const datos = await revelar({})
       if (intento.current === actual) despachar({ tipo: 'revelado', datos })
     } catch (error) {
-      if (intento.current === actual) despachar({ tipo: 'fallo', ...errorRevelacion(error) })
+      if (intento.current === actual) despachar(falloDeRevelacion(error))
     }
   }
 
@@ -62,7 +67,7 @@ export function useDesafioRevelacion<Datos>(
       const datos = await revelar({ idDesafio: estado.idDesafio, comprobante: estado.comprobante, codigo: estado.codigo })
       if (intento.current === actual) despachar({ tipo: 'revelado', datos })
     } catch (error) {
-      if (intento.current === actual) despachar({ tipo: 'fallo', ...errorRevelacion(error) })
+      if (intento.current === actual) despachar(falloDeRevelacion(error))
     }
   }
 
