@@ -21,6 +21,15 @@ export function ResumenOficina({ solicitud }: { solicitud: Solicitud }) {
   return solicitud.tipoObjetivo === 'MatrizOficina' ? <Matriz solicitud={solicitud} /> : <Oficina solicitud={solicitud} />
 }
 
+/** Constancia que respalda el cierre o la suspensión: solo llega en `despues` */
+const CONSTANCIA = {
+  fechaCierre: 'Fecha de cierre',
+  resolucionCierre: 'Resolución del Consejo (cierre)',
+  fechaAvisoCierre: 'Fecha del aviso a la Superintendencia y al público',
+  cierreDispuestoPorControl: 'Cierre o suspensión dispuesto por el organismo de control',
+  fechaInformeAsambleaCierre: 'Informe a la Asamblea (cierre)',
+} as const
+
 function Oficina({ solicitud: { antes, despues } }: { solicitud: Solicitud }) {
   const t = useTranslate()
   const tKnown = useTranslateKnown()
@@ -46,7 +55,7 @@ function Oficina({ solicitud: { antes, despues } }: { solicitud: Solicitud }) {
         </div>
       )}
       <ComparadorCambios antes={antes} despues={despues} presentacion={{
-        campo: (clave) => clave === 'idAgencia' ? tKnown('Oficina (ID)') : clave === 'tipoAgencia' ? tKnown('Tipo') : clave === 'estado' ? tKnown('Estado') : clave,
+        campo: (clave) => Object.hasOwn(CONSTANCIA, clave) ? t(CONSTANCIA[clave as keyof typeof CONSTANCIA]) : clave === 'idAgencia' ? tKnown('Oficina (ID)') : clave === 'tipoAgencia' ? tKnown('Tipo') : clave === 'estado' ? tKnown('Estado') : clave,
         valor: (clave, valor) => clave === 'tipoAgencia' && Object.hasOwn(ETIQUETA_TIPO, valor) ? tKnown(ETIQUETA_TIPO[valor as TipoAgencia])
           : clave === 'estado' ? ({ A: tKnown('Activa'), I: tKnown('Inactiva'), C: tKnown('Cerrada'), E: tKnown('Eliminada') } as Record<string, string>)[valor] : undefined,
       }} />

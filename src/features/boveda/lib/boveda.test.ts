@@ -104,8 +104,18 @@ describe('accesoBoveda', () => {
       solicitarMovimiento: false,
       solicitudes: true,
       resolverSolicitud: false,
+      aprobarSolicitud: false,
+      rechazarSolicitud: false,
       cancelarSolicitud: false,
     })
+  })
+
+  it('un encargo abre solo la decisión delegada y lo que hace falta para tomarla (PAR-I06)', () => {
+    expect(accesoBoveda(['ASESOR'], new Set(['boveda.movimiento.aprobar']))).toMatchObject({
+      listar: true, solicitudes: true, aprobarSolicitud: true,
+      rechazarSolicitud: false, resolverSolicitud: false, aprobarArqueo: false, registrarArqueo: false, solicitarMovimiento: false,
+    })
+    expect(Object.values(accesoBoveda(['ASESOR'], new Set(['caja.cuadre.autorizar']))).every((v) => !v)).toBe(true)
   })
 
   it('el cajero solicita y el jefe supervisa las confirmaciones y novedades', () => {

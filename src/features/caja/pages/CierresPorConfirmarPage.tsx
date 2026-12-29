@@ -4,6 +4,8 @@ import type { Language } from '@/shared/i18n/language-store'
 import { useState } from 'react'
 import { Check } from 'lucide-react'
 
+import { AvisoReemplazo, hasAnyRole, useAuthStore, useEncargosVigentes } from '@/features/auth'
+import { CAJA_ROLES } from '@/features/caja/lib/acceso'
 import { Aviso, Button, Cargando, DialogoConfirmacion, InsigniaEstado } from '@/shared/ui'
 import { mensajeErrorCierre } from '@/features/caja/api/caja.api'
 import type { Cuadre, SolicitudDevolucion } from '@/features/caja/api/caja.contract'
@@ -32,6 +34,11 @@ export function CierresPorConfirmarPage() {
   const known = useTranslateKnown()
   const ventanillas = useVentanillasAbiertas()
   const { jornadas, valores, nombreBoveda, ventanilla } = ventanillas
+  const roles = useAuthStore((s) => s.user?.roles)
+  const { acciones: delegadas } = useEncargosVigentes()
+  const propio = hasAnyRole(roles ?? [], CAJA_ROLES.confirmarCierre)
+  const puedeAutorizar = propio || delegadas.has('caja.cuadre.autorizar')
+  const puedeRecibir = propio || delegadas.has('caja.devolucion.confirmar')
   const cierres = useCierresPorJornada(jornadas)
   const autorizar = useAutorizarCuadre()
   const recibir = useConfirmarDevolucion()
@@ -88,10 +95,10 @@ export function CierresPorConfirmarPage() {
                 <Dato etiqueta={t("Contado")}>{formatearMonto(cuadre.saldoFinalFisico ?? 0, language)}</Dato>
               </dl>
               {cuadre.observaciones && <p className="text-sm text-muted-foreground">{t("Observación")}: {cuadre.observaciones}</p>}
-              <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'autorizar', idJornada, cuadre })} className="w-fit">
+              {puedeAutorizar && <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'autorizar', idJornada, cuadre })} className="w-fit">
                 <Check />
                 {t("Autorizar diferencia")}
-              </Button>
+              </Button>}
             </li>
           ))}
           {devoluciones.map(({ idJornada, solicitud }) => (
@@ -107,10 +114,10 @@ export function CierresPorConfirmarPage() {
               </div>
               <TablaPiezas titulo={t("Piezas devueltas")} desglose={solicitud.datos.desglose} valores={valores} />
               {solicitud.datos.observacion && <p className="text-sm text-muted-foreground">{t("Observación")}: {solicitud.datos.observacion}</p>}
-              <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'recibir', idJornada, solicitud })} className="w-fit">
+              {puedeRecibir && <Button size="sm" disabled={procesando} onClick={() => setAccion({ tipo: 'recibir', idJornada, solicitud })} className="w-fit">
                 <Check />
                 {t("Confirmar que lo recibí")}
-              </Button>
+              </Button>}
             </li>
           ))}
         </ul>
@@ -121,6 +128,7 @@ export function CierresPorConfirmarPage() {
   return (
     <div className="flex flex-col gap-8">
       <EncabezadoBandeja titulo={t("Cierres por confirmar")} resultado={resultado} onActualizar={() => setResultado(null)} />
+      {!propio && <AvisoReemplazo acciones={['caja.cuadre.autorizar', 'caja.devolucion.confirmar']} />}
       {contenido}
 
       <DialogoConfirmacion

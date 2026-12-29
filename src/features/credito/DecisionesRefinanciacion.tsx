@@ -3,6 +3,8 @@ import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useAuthStore } from '@/features/auth'
+import { RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -17,6 +19,8 @@ type Revision = {
   cuotaPropuesta: string
   interesCapitalizado: string
   motivo: string
+  /** PAR-I06 · Solo cubre la decisión, no la aplicación; ausente en un backend anterior */
+  puedeDecidir?: boolean
 }
 type Decision = {
   estado: Revision['estado'] | 'RECHAZADA'
@@ -34,6 +38,8 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
   const usd = new Intl.NumberFormat(locale, { style: 'currency', currency: 'USD' })
   const t = useTranslate()
   const cache = useQueryClient()
+  // Aplicar el plan no se delega: un reemplazo solo decide (PAR-I06)
+  const puedeAplicar = useAuthStore(s => Boolean(s.user?.permisos.includes('cre-solicitar:aprobar')))
   const [seleccion, seleccionar] = useState<number>()
   const [mensaje, informar] = useState<Mensaje | null>(null)
   const enCurso = useRef(false)
@@ -64,6 +70,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
     onSettled: () => { enCurso.current = false },
   })
   const revision = bandeja.data?.find(fila => fila.idRevision === seleccion)
+  const sinDecision = revision?.estado === 'PENDIENTE' && revision.puedeDecidir === false
   const errorAccion = accion.isError ? toApiError(accion.error) : null
   return <section className="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby="revision-condiciones">
     <h2 className="text-xl font-semibold" id="revision-condiciones">{t("Refinanciamientos y reestructuraciones")}</h2>
@@ -102,21 +109,22 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
         {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
         <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
       </dl>
-      <fieldset className="grid gap-3" disabled={accion.isPending}>
+      {sinDecision && <p role="note">{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</p>}
+      {!sinDecision && !RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid gap-3" disabled={accion.isPending}>
         {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
-        {revision.estado === 'PENDIENTE_APLICACION' && <>
+        {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
           <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
           <label className="flex items-center gap-2"><input type="checkbox" required /> {t("Confirmo la aplicación del nuevo plan.")}</label>
         </>}
         <div className="flex flex-wrap gap-2">
           {revision.estado === 'PENDIENTE_APLICACION'
-            ? <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
+            ? puedeAplicar && <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
             : <>
               <Button type="submit" value="APROBAR">{t("Aprobar revisión")}</Button>
               <Button type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>
             </>}
         </div>
-      </fieldset>
+      </fieldset>}
       {accion.isPending && <p role="status">{t("Registrando la operación…")}</p>}
       {errorAccion && <div className="grid gap-2">
         <p role="alert">{errorAccion.message}</p>

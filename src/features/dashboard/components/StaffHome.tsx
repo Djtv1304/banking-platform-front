@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 
 import { PendientesInicio } from '@/features/aprobaciones'
 import { AvisosEncargo } from '@/features/organizacion'
-import { formatRol, obtenerAtajos, useAuthStore, usePermisos } from '@/features/auth'
+import { formatRol, obtenerAtajos, useAuthStore, useEncargosVigentes, usePermisos } from '@/features/auth'
 import { PersonalizarAtajosDialog } from '@/features/dashboard/components/PersonalizarAtajosDialog'
 import { filtrarAtajosDisponibles, resolverAtajosVisibles } from '@/features/dashboard/lib/atajos'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -24,6 +24,7 @@ export function StaffHome() {
   const user = useAuthStore((state) => state.user)
   const permisos = usePermisos()
   const [personalizando, setPersonalizando] = useState(false)
+  const { acciones: delegadas } = useEncargosVigentes()
 
   const atajosQuery = useQuery({
     queryKey: ['auth', 'atajos', user?.idUsuario],
@@ -35,7 +36,7 @@ export function StaffHome() {
   if (!user) return null
 
   const firstName = user.nombre.split(' ')[0] || user.email
-  const accionesDisponibles = filtrarAtajosDisponibles(user, permisos)
+  const accionesDisponibles = filtrarAtajosDisponibles(user, permisos, delegadas)
   const acciones = resolverAtajosVisibles(accionesDisponibles, atajosQuery.data)
   const clavesIniciales = (atajosQuery.data?.length ? atajosQuery.data : acciones.map((accion) => accion.clave))
 

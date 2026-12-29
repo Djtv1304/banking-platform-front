@@ -4,9 +4,9 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
-import { useAuthStore } from '@/features/auth'
+import { useEncargosVigentes, useAuthStore } from '@/features/auth'
 import { DecisionCredito } from '@/features/credito/DecisionCredito'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
 
 type Importe = `${number}`
@@ -16,6 +16,7 @@ type SolicitudRevision = {
   numeroSolicitud: string
   monto: Importe
   plazoMeses: number
+  estado?: string
 }
 
 type Expediente = {
@@ -24,6 +25,8 @@ type Expediente = {
   cuotaReferencial: Importe
   capacidadEvaluada: Importe | null
   nivelRequerido: number
+  /** PAR-I06 · Falso si el servidor rechazaría la decisión; ausente en un backend anterior */
+  puedeDecidir?: boolean
   ingresoMensual: Importe | null
   gastoMensual: Importe | null
   cuotaDeudaExterna: Importe | null
@@ -42,7 +45,9 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
   const moneda = new Intl.NumberFormat(LOCALES[useLanguage()], { style: "currency", currency: "USD" })
   const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
   const t = useTranslate()
-  const autorizado = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
+  const propio = useAuthStore(estado => estado.user?.permisos.includes('cre-solicitar:aprobar'))
+  const { acciones: delegadas } = useEncargosVigentes()
+  const autorizado = propio || delegadas.has('creditos.solicitud.resolver')
   const [pagina, cambiarPagina] = useState(1)
   const [seleccion, seleccionar] = useState<number>()
   const solicitudes = useQuery({
@@ -72,14 +77,17 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
       {solicitudes.isError && <p role="alert">{t("No se pudo cargar la bandeja de revisión.")}</p>}
       {solicitudes.data?.length === 0 && <p>{t("No hay solicitudes en esta página.")}</p>}
       <ul className="grid gap-2">
-        {solicitudes.data?.map(solicitud =>
-          <li key={solicitud.idSolicitud}>
-            <Button variant="outline" aria-pressed={seleccion === solicitud.idSolicitud}
+        {solicitudes.data?.map(solicitud => {
+          // Quien reemplaza recibe además lo suyo; solo lo que está en revisión manual puede decidirse
+          const propia = !propio && solicitud.estado !== undefined && solicitud.estado !== 'REVISION_MANUAL'
+          return <li key={solicitud.idSolicitud}>
+            <Button variant="outline" aria-pressed={seleccion === solicitud.idSolicitud} disabled={propia}
               onClick={() => seleccionar(solicitud.idSolicitud)}>
               {solicitud.numeroSolicitud} · {importe(solicitud.monto)} · {solicitud.plazoMeses} {t("meses")}
+              {propia && <> · {t("No está en revisión: no se decide aquí")}</>}
             </Button>
-          </li>,
-        )}
+          </li>
+        })}
       </ul>
       <div className="flex gap-2">
         <Button variant="outline" disabled={pagina === 1} onClick={() => moverPagina(pagina - 1)}>{t("Anterior")}</Button>
@@ -88,10 +96,12 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
       {seleccion !== undefined && (
         <div className="grid gap-4 rounded-md border p-4">
           {expediente.isPending && <p role="status">{t("Cargando expediente...")}</p>}
-          {expediente.isError && <p role="alert">{t("El expediente no está disponible.")}</p>}
+          {expediente.isError && <p role="alert">{!propio && toApiError(expediente.error).status === 404
+            ? t("No puedes decidir esta solicitud: es tuya o ya no está en revisión.")
+            : t("El expediente no está disponible.")}</p>}
           {expediente.data && <>
             <DatosExpediente datos={expediente.data} />
-            {autorizado && <DecisionCredito key={seleccion} id={seleccion} />}
+            {autorizado && <DecisionCredito key={seleccion} id={seleccion} puedeDecidir={expediente.data.puedeDecidir} />}
           </>}
         </div>
       )}

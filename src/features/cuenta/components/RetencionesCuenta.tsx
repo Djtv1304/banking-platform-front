@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import { centavosDeTexto } from '@/shared/lib/monto'
-import { Button, Input, Label, MontoInput } from '@/shared/ui'
+import { Button, ErrorApi, Input, Label, MontoInput } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
 import {
   consultarRetenciones, RETENCIONES_TIPO, solicitarLiberacion, solicitarRetencion, type TipoRetencion,
@@ -134,7 +134,7 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
           {modo.tipo === 'liberar' && modo.judicial && <EvidenciaJudicial
             idCliente={idCliente} clase="LEVANTAMIENTO_JUDICIAL" seleccion={evidencia} elegir={setEvidencia} />}
           <div><Label htmlFor="ret-motivo">{t("Motivo")}</Label><Input id="ret-motivo" name="motivo" maxLength={250} required /></div>
-          {enviar.isError && <Aviso tono="error">{toApiError(enviar.error).message}</Aviso>}
+          {enviar.isError && <ErrorApi error={enviar.error} />}
           {porRevisar && <Link className="underline" to="/aprobaciones">{t("Consultar solicitudes antes de reintentar")}</Link>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" disabled={enviar.isPending || porRevisar || (modo.tipo === 'liberar' && modo.judicial && !evidencia)}>{t("Enviar a aprobación")}</Button>

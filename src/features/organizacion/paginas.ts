@@ -2,6 +2,7 @@
 export { ProgramacionSubProductoPage } from '@/features/organizacion/pages/ProgramacionSubProductoPage'
 export { AgenciasPage } from '@/features/organizacion/pages/AgenciasPage'
 export { ActividadesOficinaPage } from '@/features/organizacion/pages/ActividadesOficinaPage'
+export { AutorizacionesOperacionPage } from '@/features/organizacion/pages/AutorizacionesOperacionPage'
 export { OrganigramaPage } from '@/features/organizacion/pages/OrganigramaPage'
 export { DirectoriosAuditoriaPage } from '@/features/organizacion/pages/DirectoriosAuditoriaPage'
 export { DatosCooperativaPage } from '@/features/organizacion/pages/DatosCooperativaPage'

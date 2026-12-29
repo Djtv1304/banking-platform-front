@@ -7,7 +7,7 @@ import {
   PanelLeft,
 } from 'lucide-react'
 
-import { AvisoCambioAgencia, EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, hasAnyRole, useAccessProfile, useAuthStore, usePermisos } from '@/features/auth'
+import { AvisoCambioAgencia, EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, hasAnyRole, useAccessProfile, useEncargosVigentes, useAuthStore, usePermisos } from '@/features/auth'
 import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
@@ -51,6 +51,7 @@ export function DashboardLayout() {
   // Si la configuración no llega (error o tabla sin crear) se usa el menú por defecto
   const pestanas = usePestanas(Boolean(roles?.length) && !autorizacion?.activa).data
   const aprobaciones = useAccesosAprobaciones()
+  const { acciones: delegadas } = useEncargosVigentes()
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const esAdminMatriz = hasAnyRole(roles ?? [], ALERTAS_ROLES) && Boolean(contexto.data?.agenciaEsMatriz)
   const alertasNuevas = useQuery({
@@ -61,7 +62,7 @@ export function DashboardLayout() {
     refetchInterval: 60_000,
     retry: false,
   })
-  const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion, modulos)
+  const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion, modulos, delegadas)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
     .filter(({ to, end }) => (end ? pathname === to : pathname === to || pathname.startsWith(`${to}/`)))

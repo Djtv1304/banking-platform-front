@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, ArrowRightLeft, CircleCheck, ClipboardCheck, Cli
 
 import { cn } from '@/shared/lib'
 import { Aviso, Badge, Button, Cargando } from '@/shared/ui'
-import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
+import { AvisoReemplazo, useEncargosVigentes, obtenerContextoAgencias, useAuthStore } from '@/features/auth'
 import { useAgencias, useDenominaciones } from '@/features/catalogos'
 import { esBovedaInexistente, mensajeErrorBoveda } from '@/features/boveda/api/bovedas.api'
 import type { Arqueo, Boveda, SolicitudMovimiento } from '@/features/boveda/api/bovedas.contract'
@@ -58,7 +58,8 @@ export function DetalleBovedaPage() {
   const { idBoveda: param } = useParams()
   const idBoveda = leerIdBoveda(param)
   const roles = useAuthStore((state) => state.user?.roles)
-  const acceso = accesoBoveda(roles ?? [])
+  const { acciones: delegadas } = useEncargosVigentes()
+  const acceso = accesoBoveda(roles ?? [], delegadas)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
   const boveda = useBoveda(idBoveda, acceso.consultar)
   // Solo para nombrar la bóveda superior y las que dependen de esta; si falla, se muestran por ID
@@ -155,6 +156,8 @@ export function DetalleBovedaPage() {
               onAbrir={setDialogo}
             />
           </header>
+
+          {!accesoBoveda(roles ?? []).aprobarArqueo && <AvisoReemplazo acciones={['boveda.arqueo.aprobar', 'boveda.novedad.resolver']} />}
 
           {confirmacion && (
             <div role="status" className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">

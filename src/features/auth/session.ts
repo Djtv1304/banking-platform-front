@@ -1,3 +1,4 @@
+import { ENCARGOS_KEY, ENCARGOS_URL } from '@/features/auth/lib/encargos'
 import type { QueryClient } from '@tanstack/react-query'
 import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
@@ -244,7 +245,7 @@ export async function signOut() {
  * que la sesión terminó (la cookie ya viene borrada, no hace falta llamar a /logout). Su `code`
  * dice por qué, y /login lo explica.
  */
-export function registerAuthHandlers(queryClient: Pick<QueryClient, 'clear'>) {
+export function registerAuthHandlers(queryClient: Pick<QueryClient, 'clear'> & Partial<Pick<QueryClient, 'invalidateQueries'>>) {
   sessionCache = queryClient
   setUnauthorizedHandler((error) => {
     const motivo = esMotivoCierre(error.code) ? error.code : null
@@ -259,6 +260,8 @@ export function registerAuthHandlers(queryClient: Pick<QueryClient, 'clear'>) {
     cerrarSesionLocal(motivo)
   })
   setForbiddenHandler(async (url) => {
+    // El 403 puede ser un encargo revocado. La propia consulta se excluye para no repetirse sin fin.
+    if (url !== ENCARGOS_URL) void queryClient.invalidateQueries?.({ queryKey: ENCARGOS_KEY })
     // /me también puede rechazar un usuario desactivado: no volver a llamarse a sí mismo.
     if (url !== AUTH_ENDPOINTS.me) await refreshSession()
   })

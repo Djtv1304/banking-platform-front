@@ -1,4 +1,4 @@
-import { estadoCredito } from '@/features/credito/presentacion'
+import { estadoCredito, RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
-import { apiClient } from '@/shared/api'
+import { apiClient, toApiError } from '@/shared/api'
 import { Aviso, Button, Input } from '@/shared/ui'
 
 const base = '/api/v1/creditos/solicitudes'
@@ -24,7 +24,7 @@ type VersionPlan = {
   modoDescarga?: 'ARCHIVADO' | 'GENERADO' | 'NO_DISPONIBLE'
 }
 
-export function DecisionCredito({ id }: { id: number }) {
+export function DecisionCredito({ id, puedeDecidir }: { id: number; puedeDecidir?: boolean }) {
   const t = useTranslate()
   const cache = useQueryClient()
   const [decision, elegir] = useState<'APROBAR' | 'RECHAZAR'>('APROBAR')
@@ -41,6 +41,8 @@ export function DecisionCredito({ id }: { id: number }) {
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['creditos', 'revision'] }),
   })
+  // PAR-I06: lo del delegante solo se sabe cuando el servidor lo rechaza
+  const vetada = resolver.isError && RECHAZOS_DE_PERSONA.has(toApiError(resolver.error).code)
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     resolver.mutate(new FormData(evento.currentTarget))
@@ -48,7 +50,8 @@ export function DecisionCredito({ id }: { id: number }) {
   return (
     <section className="grid gap-3">
       <h3 className="font-semibold">{t("Decisión de crédito")}</h3>
-      {!resolver.data && <form className="grid gap-3" onSubmit={enviar}>
+      {!resolver.data && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</Aviso>}
+      {!resolver.data && puedeDecidir !== false && !vetada && <form className="grid gap-3" onSubmit={enviar}>
         <label>{t("Decisión")}
           <select className="block rounded border p-2" value={decision}
             onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>
