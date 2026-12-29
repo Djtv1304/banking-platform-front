@@ -30,7 +30,6 @@ export const notificacionesMessages = {
   'Remitente': 'Sender',
   'Versión de la plantilla': 'Template version',
   'Próximo intento': 'Next attempt',
-  'Terminado': 'Finished',
   'Texto enviado': 'Text sent',
   'Intentos por canal': 'Attempts by channel',
   Aplazamientos: 'Postponements',
