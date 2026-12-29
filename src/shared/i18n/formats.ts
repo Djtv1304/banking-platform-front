@@ -9,6 +9,17 @@ export function formatCurrency(language: Language, amount: number, currency: str
   }).format(amount)
 }
 
+/** «14 oct 2026, 17:15», siempre en hora de Ecuador; si no es una fecha válida se muestra tal cual */
+export function formatDateTime(language: Language, iso: string) {
+  const fecha = new Date(iso)
+  return Number.isNaN(fecha.getTime()) ? iso : new Intl.DateTimeFormat(LOCALES[language], {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    hourCycle: 'h23',
+    timeZone: 'America/Guayaquil',
+  }).format(fecha)
+}
+
 export function monthName(language: Language, index: number) {
   return new Intl.DateTimeFormat(LOCALES[language], { month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(2000, index, 1)))

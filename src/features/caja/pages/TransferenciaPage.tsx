@@ -1,17 +1,19 @@
 import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import type { Message } from '@/shared/i18n/catalog'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router'
 import { z } from 'zod'
 
 import { useAuthStore } from '@/features/auth'
-import { consultarCuentaDestino, mensajeErrorCaja, registrarTransferencia } from '@/features/caja/api/caja.api'
+import { consultarCuentaDestino, mensajeErrorCaja, operacionSinConfirmar, registrarTransferencia } from '@/features/caja/api/caja.api'
 import type { ComprobanteRetiro } from '@/features/caja/api/retiro.contract'
 import { PERMISO_TRANSFERIR, type Transferencia } from '@/features/caja/api/transferencia.contract'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
+import { EsperaCliente } from '@/features/caja/components/EsperaCliente'
 import { BusquedaCuenta, Campo, CamposDocumento, CierreConfirmacion, PaginaVentanilla, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
@@ -21,7 +23,7 @@ import { armarPresentantes } from '@/features/caja/lib/retiro'
 import { useAutorizadosCuenta, type Cuenta } from '@/features/cuenta'
 import { toApiError } from '@/shared/api'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
-import { Aviso, Button, Cargando, Input, MontoInput } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi, Input, MontoInput } from '@/shared/ui'
 
 const datosSchema = z.object({
   idPresentante: z.string().regex(/^\d+$/, 'Elige quién solicita la transferencia.'),
@@ -46,6 +48,13 @@ function mensajeTransferencia(error: unknown, accion: string, t: ReturnType<type
   if (code === 'PERSONA_NO_AUTORIZADA') return t('La transferencia debe solicitarla el titular o una persona autorizada.')
   if (code === 'DOCUMENTO_NO_VERIFICADO' || code === 'DOCUMENTO_NO_COINCIDE') return t('Revisa el tipo y el número de documento de la persona que solicita la transferencia.')
   return mensajeErrorCaja(error, accion, t('No pudimos confirmar el resultado. Reintenta este mismo envío para evitar duplicar la transferencia.'), language)
+}
+
+/** El cliente ya respondió o venció su plazo: la misma transferencia no se puede reintentar */
+const NO_REALIZADA: Record<string, Message> = {
+  OPERACION_RECHAZADA_POR_CLIENTE: 'El cliente rechazó la operación. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
+  OPERACION_EXPIRADA: 'Venció el plazo para que el cliente confirmara. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
+  OPERACION_NO_COMPLETADA: 'El cliente confirmó, pero la operación no se pudo completar. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
 }
 
 function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: (revision: Revision) => void }) {
@@ -129,7 +138,7 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
   </>
 }
 
-function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alCompletar }: {
+export function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alCompletar }: {
   idJornada: number
   revision: Revision
   alEditar: () => void
@@ -138,17 +147,31 @@ function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alComp
 }) {
   const t = useTranslate()
   const language = useLanguage()
-  const { envio, envioIncierto, solicitud } = useEnvioVentanilla(() => registrarTransferencia(idJornada, revision.datos), alCompletar)
-  const deshabilitada = !solicitud && envio.isError && toApiError(envio.error).code === 'FUNCION_NO_DISPONIBLE'
+  const { envio, envioIncierto, solicitud, espera } = useEnvioVentanilla(() => registrarTransferencia(idJornada, revision.datos), alCompletar)
+  const noRealizada = envio.isError ? NO_REALIZADA[toApiError(envio.error).code] : undefined
+  const situacion = noRealizada ? 'no-realizada' : espera ? 'espera' : null
+  const titulo = useRef<HTMLHeadingElement>(null)
+  // El botón pulsado desaparece al cambiar de situación
+  useEffect(() => { if (situacion) titulo.current?.focus() }, [situacion])
+  const deshabilitada = !solicitud && !espera && envio.isError && toApiError(envio.error).code === 'FUNCION_NO_DISPONIBLE'
   const consultar = () => {
     if (!envio.isPending) envio.mutate()
   }
 
   return <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
-    <h2 className="text-xl font-semibold text-heading">{solicitud ? t("Solicitud de transferencia") : t("Confirmar transferencia")}</h2>
+    <h2 ref={titulo} tabIndex={-1} className="text-xl font-semibold text-heading">
+      {noRealizada ? t("Transferencia no realizada") : espera ? t("Transferencia en espera") : solicitud ? t("Solicitud de transferencia") : t("Confirmar transferencia")}
+    </h2>
     <DatosResumen revision={revision} />
-    {deshabilitada ? <>
-      <Aviso tono="error">{mensajeTransferencia(envio.error, 'registrar la transferencia', t, language)}</Aviso>
+    {noRealizada ? <>
+      <ErrorApi error={envio.error} mensaje={t(noRealizada)} />
+      <Button className="justify-self-end" onClick={alNuevo}>{t("Nueva transferencia")}</Button>
+    </> : espera ? <EsperaCliente operacion={espera} pendiente={envio.isPending} alConsultar={consultar} alNuevo={alNuevo}
+      error={envio.error} mensajeError={operacionSinConfirmar(envio.error)
+        ? t('No pudimos consultar la respuesta del cliente. Vuelve a intentarlo: consultar no repite la transferencia.')
+        : mensajeTransferencia(envio.error, 'consultar la respuesta del cliente', t, language)} />
+    : deshabilitada ? <>
+      <ErrorApi error={envio.error} mensaje={mensajeTransferencia(envio.error, 'registrar la transferencia', t, language)} />
       <Button asChild variant="outline" className="w-fit"><Link to="/caja">{t("Volver a Mi ventanilla")}</Link></Button>
     </> : <CierreConfirmacion operacion="transferencia" articulo="la" solicitud={solicitud} envioIncierto={envioIncierto} pendiente={envio.isPending}
       error={envio.isError ? mensajeTransferencia(envio.error, solicitud ? 'consultar la aprobación' : 'registrar la transferencia', t, language) : null}
