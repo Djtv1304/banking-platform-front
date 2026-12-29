@@ -12,12 +12,21 @@ vi.mock('@/features/auth', async () => {
     hasPermission,
     PERMISOS,
     hasAnyRole: (roles: string[], permitidos: string[]) => roles.some(rol => permitidos.includes(rol)),
-    useAuthStore: (selector: (s: { user: { roles: string[]; administradorPlataforma: boolean } }) => unknown) => selector({ user: { roles: estado.roles, administradorPlataforma: estado.plataforma } }),
+    useAuthStore: (selector: (s: { user: { roles: string[]; administradorPlataforma: boolean } }) => unknown) =>
+      selector({ user: { roles: estado.roles, administradorPlataforma: estado.plataforma } }),
     usePermisos: () => (estado.roles.includes('ADMIN') ? ['catalogosEditar'] : []),
   }
 })
 vi.mock('react-router', () => ({ useSearchParams: () => [new URLSearchParams(estado.catalogo ? { catalogo: estado.catalogo } : {}), vi.fn()] }))
 vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
+  useActividadesEconomicas: () => ({
+    isPending: false,
+    isError: false,
+    data: [
+      { idActividadEconomica: 71, codigoCiiu: '71', descripcion: 'División vigente' },
+      { idActividadEconomica: 1, codigoCiiu: 'A', descripcion: 'Sección de catálogo' },
+    ],
+  }),
   useCatalogosAdministrables: () => ({
     isPending: false,
     isError: false,
@@ -58,6 +67,21 @@ vi.mock('@/features/catalogos/components/EditarRegistroDialog', () => ({ EditarR
 vi.mock('@/features/catalogos/components/NuevaTasaDialog', () => ({ NuevaTasaDialog: () => null }))
 vi.mock('@/features/catalogos/components/ConfirmacionDialog', () => ({ ConfirmacionDialog: () => null }))
 vi.mock('@/features/catalogos/components/ComisionDialog', () => ({ ComisionDialog: () => null }))
+vi.mock('@/features/catalogos/components/ImportarCiiu', () => ({
+  ImportarCiiu: () => <p>Importar divisiones CIIU</p>,
+}))
+vi.mock('@/features/catalogos/components/GeografiaEcuador', () => ({
+  GeografiaEcuador: () => <p>Parroquias vigentes</p>,
+}))
+vi.mock('@/features/catalogos/components/ImportarGeografia', () => ({
+  ImportarGeografia: () => <p>Importar cantones y parroquias</p>,
+}))
+vi.mock('@/features/catalogos/components/CatalogosPropios', () => ({
+  CatalogosPropios: ({ puedeEditar }: { puedeEditar: boolean }) => <p>propios editar={puedeEditar ? 'si' : 'no'}</p>,
+}))
+vi.mock('@/features/catalogos/components/CatalogosOficiales', () => ({
+  CatalogosOficiales: ({ puedePublicar }: { puedePublicar: boolean }) => <p>oficiales publicar={puedePublicar ? 'si' : 'no'}</p>,
+}))
 vi.mock('@/features/catalogos/components/TiposDocumentoCatalogo', () => ({
   TiposDocumentoCatalogo: ({ crear, editar }: { crear: boolean; editar: boolean }) => <p>documentos crear={crear ? 'si' : 'no'} editar={editar ? 'si' : 'no'}</p>,
 }))
@@ -78,6 +102,60 @@ beforeEach(() => {
 })
 
 describe('CatalogosPage', () => {
+  it('permite revisar ediciones y condiciona la carga a plataforma y rol efectivo', () => {
+    estado.catalogo = 'oficiales'
+    expect(html()).toContain('oficiales publicar=no')
+    estado.plataforma = true
+    expect(html()).toContain('oficiales publicar=si')
+    estado.roles = ['ASESOR']
+    expect(html()).toContain('oficiales publicar=no')
+    estado.roles = ['CONTADOR']
+    expect(html()).not.toContain('oficiales publicar=')
+  })
+  it('ofrece consulta de catálogos propios y exige permiso para editarlos', () => {
+    estado.catalogo = 'propios'
+    expect(html()).toContain('propios editar=si')
+    estado.roles = ['SUPERVISOR']
+    expect(html()).toContain('propios editar=no')
+    estado.roles = ['CONTADOR']
+    expect(html()).not.toContain('propios editar=')
+  })
+  it('permite publicar el catálogo común geográfico solo a quien tiene la concesión de plataforma', () => {
+    estado.catalogo = 'geografia-ecuador'
+    expect(html()).not.toContain('Importar cantones y parroquias')
+    estado.plataforma = true
+    expect(html()).toContain('Importar cantones y parroquias')
+    estado.roles = ['SUPERVISOR']
+    expect(html()).not.toContain('Importar cantones y parroquias')
+  })
+
+  it('habilita la consulta geográfica en el administrador para roles de catálogo', () => {
+    estado.roles = ['SUPERVISOR']
+    estado.catalogo = 'geografia-ecuador'
+    expect(html()).toContain('Cantones y parroquias')
+    expect(html()).toContain('Parroquias vigentes')
+    estado.roles = ['CONTADOR']
+    expect(html()).not.toContain('Parroquias vigentes')
+  })
+
+  it('permite al asesor seleccionar solo divisiones vigentes para consultar sus equivalencias', () => {
+    estado.roles = ['ASESOR']
+    estado.catalogo = 'actividades-economicas'
+    expect(html()).toContain('Equivalencias CIIU')
+    expect(html()).toContain('71 · División vigente')
+    expect(html()).not.toContain('Sección de catálogo')
+    expect(html()).not.toContain('Importar divisiones CIIU')
+  })
+
+  it('muestra la importación CIIU solo al administrador de plataforma en ese catálogo', () => {
+    estado.catalogo = 'actividades-economicas'
+    expect(html()).not.toContain('Importar divisiones CIIU')
+    estado.plataforma = true
+    expect(html()).toContain('Importar divisiones CIIU')
+    estado.catalogo = 'paises'
+    expect(html()).not.toContain('Importar divisiones CIIU')
+  })
+
   it('lista todos los catálogos y abre el primero', () => {
     const salida = html()
     expect(salida).toContain('Países')
