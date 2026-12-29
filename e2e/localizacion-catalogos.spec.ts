@@ -237,6 +237,41 @@ test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', as
   await expect(page.getByRole('button', { name: 'Registrar equivalencia' })).toHaveCount(0)
 })
 
+test('Plataforma programa la vigencia de una institución sin cambiar su código', async ({ page }) => {
+  const { escrituras } = await preparar(page)
+  const catalogo = {
+    clave: 'instituciones-financieras', nombre: 'Instituciones financieras',
+    descripcion: 'Vigencia para nuevas órdenes. Las órdenes ya registradas conservan la institución asignada.',
+    permiteCrear: false, soloPlataforma: true, ambito: 'general',
+    campos: [campo('codigo', 'Código', false), campo('nombre', 'Institución', false),
+      { ...campo('vigenciaDesde', 'Vigente desde'), tipo: 'fecha', nulo: true },
+      { ...campo('vigenciaHasta', 'Vigente hasta'), tipo: 'fecha', nulo: true }],
+  }
+  const original = { id: '2', estado: 'A', codigo: 'QA-2', nombre: 'Institución QA', vigenciaDesde: null, vigenciaHasta: null }
+  const inicio = '2026-12-30', fin = '2027-01-15'
+  let cambios: unknown
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [catalogo] }))
+  await page.route('**/api/v1/catalogos/administracion/instituciones-financieras', route => route.fulfill({ json: [
+    cambios ? { ...original, vigenciaDesde: inicio, vigenciaHasta: fin } : original,
+  ] }))
+  await page.route('**/api/v1/catalogos/administracion/instituciones-financieras/2', route => {
+    cambios = route.request().postDataJSON()
+    return route.fulfill({ json: { ...original, vigenciaDesde: inicio, vigenciaHasta: fin } })
+  })
+  await page.goto('/catalogos?catalogo=instituciones-financieras')
+  await page.getByRole('button', { name: 'Editar registro 2' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Vigente desde').fill(inicio)
+  await dialogo.getByLabel('Vigente hasta').fill(fin)
+  await switchLanguage(page, 'en')
+  await expect(dialogo.getByLabel('Effective from')).toHaveValue(inicio)
+  await dialogo.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByText('QA-2', { exact: true })).toBeVisible()
+  expect(cambios).toEqual({ vigenciaDesde: inicio, vigenciaHasta: fin })
+  expect(escrituras).toEqual([])
+})
+
 test('Canales conserva filtro, borrador y error al alternar sin recargar', async ({ page }, testInfo) => {
   const { escrituras, solicitudes } = await preparar(page)
   await page.goto('/catalogos?catalogo=canales')
