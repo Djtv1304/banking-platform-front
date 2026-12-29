@@ -21,7 +21,7 @@ it('rechaza otra ficha y conserva la decisión del servidor aunque persista el c
   const data = { idUsuario: 3, estado: 'Activo', vigenteDesde: null, vigenteHasta: '2026-12-01T00:00:00Z',
     baja: null, soporteTemporal: false, intentosFallidos: 5, bloqueoHasta: '2026-11-30T13:00:00Z',
     bloqueoTemporal: false, identidadVerificada: false, fueraDeVigencia: true, inactivoPorDesuso: true,
-    politica: { intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 } }
+    politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 } }
   vi.spyOn(apiClient, 'get').mockResolvedValue({ data })
   const signal = new AbortController().signal
   await expect(leerAcceso(4, signal)).rejects.toThrow()

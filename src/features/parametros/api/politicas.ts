@@ -4,7 +4,7 @@ import { hoyEcuador } from '@/features/parametros/lib/validacion'
 import type { Parametro } from '@/features/parametros/api/parametros.contract'
 
 export const controles = [
-  { campo: 'intentos', clave: 'SEG_INTENTOS_MAX', nombre: 'Intentos fallidos', min: 1, max: 6, unidad: 'intentos' },
+  { campo: 'intentos', clave: 'SEG_INTENTOS_MAX', nombre: 'Intentos fallidos', min: 1, max: 3, unidad: 'intentos' },
   { campo: 'minutosBloqueo', clave: 'SEG_BLOQUEO_MIN', nombre: 'Duración del bloqueo', min: 30, max: 32767, unidad: 'min' },
   { campo: 'diasSinUso', clave: 'SEG_DESUSO_DIAS', nombre: 'Inactivación por desuso', min: 1, max: 90, unidad: 'días' },
   { campo: 'minutosInactividad', clave: 'SES_INACTIVIDAD_MIN', nombre: 'Cierre por inactividad', min: 5, max: 15, unidad: 'min' },

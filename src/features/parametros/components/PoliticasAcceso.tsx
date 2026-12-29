@@ -9,7 +9,7 @@ import type { Parametro } from '@/features/parametros/api/parametros.contract'
 import { controles, leerPolitica, primeraFecha, propuesta, solicitarPolitica, type Control } from '@/features/parametros/api/politicas'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando, Input } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi, Input } from '@/shared/ui'
 
 const grupos = [
   { titulo: 'Intentos y bloqueo', icono: LockKeyhole, items: controles.slice(0, 2) },
@@ -60,7 +60,7 @@ export function PoliticasAcceso() {
       </div>
       <Button variant="outline" disabled={politica.isFetching || detalle.isFetching} onClick={actualizar}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
     </div>
-    {error && <Aviso tono="error">{t('No pudimos consultar la política. Actualiza para volver a intentarlo.')}</Aviso>}
+    {error && <ErrorApi error={politica.error ?? detalle.error} mensaje={t('No pudimos consultar la política. Actualiza para volver a intentarlo.')} /> }
     {politica.isPending && <Cargando texto={t('Cargando parámetros...')} />}
     {politica.isSuccess && <div className="grid items-start gap-5 lg:grid-cols-[1.1fr_1fr]">
       <div className="space-y-5 rounded-3xl border border-border bg-card p-4 sm:p-6">
@@ -123,16 +123,16 @@ function Editor({ control, parametro, actual, pendiente, aprobada, guardado }: {
       }}>
         <label className="grid gap-2 text-sm font-medium">{t('Nuevo valor')}
           <Input type="number" required min={control.min} max={control.max} step={1} value={valor} disabled={enviar.isPending}
-            onChange={e => cambiarValor(e.target.value)} aria-describedby="limite-politica" />
+            onChange={e => cambiarValor(e.target.value)} aria-invalid={!propuesta(control, valor, minima, minima).success} aria-describedby="limite-politica" />
         </label>
-        <p id="limite-politica" className="-mt-1 text-xs text-muted-foreground">{t('De {min} a {max}', { min: control.min, max: control.max })} {t(control.unidad)}</p>
+        <p id="limite-politica" className="-mt-1 text-xs text-muted-foreground">{t('De {min} a {max}', { min: control.min, max: control.max })} {t(control.unidad)}{control.campo === 'intentos' && t(' · Predeterminado: 3')}</p>
         <label className="grid min-w-0 gap-2 text-sm font-medium">{t('Vigencia desde')}
           <Input type="date" required min={minima} value={fecha} disabled={enviar.isPending} onChange={e => cambiarFecha(e.target.value)} />
         </label>
         {fecha < minima && <p role="alert">{t('Elige una fecha a partir del {fecha}.', { fecha: formato(minima) })}</p>}
         <p className="text-sm text-muted-foreground">{t('Otra persona debe aprobar el cambio. El valor vigente se conserva hasta la fecha aprobada.')}</p>
-        {enviar.isError && <Aviso tono="error">{error.status === 403 ? t('No tienes autorización para esta operación.') :
-          error.status === 422 || error.status === 409 ? t('Revisa el valor y la fecha de vigencia antes de volver a enviar.') : t('Consulta Aprobaciones antes de repetir la solicitud.')}</Aviso>}
+        {enviar.isError && <ErrorApi error={enviar.error} mensaje={error.status === 403 ? t('No tienes autorización para esta operación.') :
+          error.status === 422 || error.status === 409 ? t('Revisa el valor y la fecha de vigencia antes de volver a enviar.') : t('Consulta Aprobaciones antes de repetir la solicitud.')} /> }
         <Button className="min-h-11 w-full" disabled={enviar.isPending || !valido || sinCambio} type="submit"><Send aria-hidden />{t('Solicitar aprobación')}</Button>
       </form>}
   </div>
