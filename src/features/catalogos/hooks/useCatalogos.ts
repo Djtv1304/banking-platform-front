@@ -39,6 +39,7 @@ import type { Confirmacion, TipoProducto, TipoTarjeta, ValorCampo } from '@/feat
  */
 
 const POR_SESION = { staleTime: Infinity, gcTime: Infinity } as const
+const CON_VIGENCIA = { staleTime: 60_000, refetchInterval: 60_000, refetchOnMount: 'always' } as const
 
 const VACIO: never[] = []
 
@@ -47,11 +48,16 @@ function useCatalogo<T>(options: UseQueryOptions<T[]>) {
   return { ...query, data: query.data ?? (VACIO as T[]) }
 }
 
-export const usePaises = () => useCatalogo({ queryKey: ['catalogos', 'paises'], queryFn: getPaises })
+export const usePaises = () => useCatalogo({
+  ...CON_VIGENCIA,
+  queryKey: ['catalogos', 'paises'],
+  queryFn: getPaises,
+})
 
 /** Ciudades de un país (vacío hasta elegir el país) */
 export const useCiudades = (codigoPais: string | undefined) =>
   useCatalogo({
+    ...CON_VIGENCIA,
     queryKey: ['catalogos', 'ciudades', codigoPais],
     queryFn: () => getCiudades(codigoPais as string),
     enabled: !!codigoPais,
