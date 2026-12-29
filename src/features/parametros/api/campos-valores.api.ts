@@ -15,14 +15,18 @@ const campoSchema = z.object({
 export type CampoAdicional = z.infer<typeof campoSchema>
 export type ValoresCampos = Record<string, string | boolean | null>
 
-export type RecursoCampos = 'productos' | 'canales'
+export type RecursoCampos = 'productos' | 'canales' | 'oficinas'
 
-function endpoint(recurso: RecursoCampos, id: number) {
-  const base = recurso === 'productos' ? PRODUCTOS_ENDPOINTS.producto(id) : `/api/v1/catalogos/canales/${id}`
-  return `${base}/campos-adicionales`
+function endpoint(recurso: RecursoCampos, id: number | string) {
+  const bases = {
+    productos: () => PRODUCTOS_ENDPOINTS.producto(Number(id)),
+    canales: () => `/api/v1/catalogos/canales/${id}`,
+    oficinas: () => `/api/v1/organizacion/agencias/${encodeURIComponent(id)}`,
+  } satisfies Record<RecursoCampos, () => string>
+  return `${bases[recurso]()}/campos-adicionales`
 }
 
-export async function consultarCampos(recurso: RecursoCampos, id: number, signal?: AbortSignal) {
+export async function consultarCampos(recurso: RecursoCampos, id: number | string, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(endpoint(recurso, id), { signal })
   const campos = campoSchema.array().safeParse(data)
   if (!campos.success) {
@@ -31,7 +35,7 @@ export async function consultarCampos(recurso: RecursoCampos, id: number, signal
   return campos.data
 }
 
-export async function guardarCampos(recurso: RecursoCampos, id: number, valores: ValoresCampos) {
+export async function guardarCampos(recurso: RecursoCampos, id: number | string, valores: ValoresCampos) {
   await apiClient.put(endpoint(recurso, id), { valores })
 }
 

@@ -9,6 +9,7 @@ import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, Dial
 import { useCiudades, type Ciudad } from '@/features/catalogos'
 import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contract'
 import { CampoAgencia, inputClassName, selectClassName } from '@/features/organizacion/components/CampoAgencia'
+import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { useActualizarAgencia, useAgenciaDetalle, useAgenciasAdmin, useCrearAgencia } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import {
   campoDelError,
@@ -102,6 +103,9 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
           </DialogDescription>
         </DialogHeader>
         {contenido}
+        {modo?.tipo === 'editar' && detalle.data && (
+          <CamposAdicionales key={modo.agencia.idAgencia} recurso="oficinas" idRecurso={modo.agencia.idAgencia} />
+        )}
       </DialogContent>
     </Dialog>
   )
