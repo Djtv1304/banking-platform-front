@@ -10,6 +10,7 @@ vi.mock('@/features/auth', () => ({
   usePuedeFuncion: (_permiso: string, anterior: boolean) => anterior,
 }))
 vi.mock('@/shared/i18n/language-store', () => ({
+  LOCALES: { es: 'es-EC', en: 'en-US' },
   useLanguageStore: (selector: (s: { language: string }) => unknown) => selector({ language: 'es' }),
 }))
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
@@ -44,8 +45,10 @@ describe('PersonalizacionParametros', () => {
   it('ofrece edición solo a un administrador autorizado', () => {
     const cache = new QueryClient()
     expect(renderizar(cache)).toContain('Personalizar esta pantalla')
+    expect(renderizar(cache)).toContain('Personalizar la ficha del cliente')
     sesion.roles = ['ASESOR']
     expect(renderizar(cache)).not.toContain('Personalizar esta pantalla')
+    expect(renderizar(cache)).not.toContain('Personalizar la ficha del cliente')
   })
 
   it('muestra únicamente el manual de la versión vinculada a la entidad', () => {
