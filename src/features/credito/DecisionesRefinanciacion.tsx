@@ -4,6 +4,7 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
+import { RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
 
@@ -105,7 +106,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
         {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
         <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
       </dl>
-      {errorAccion?.code !== 'SEPARACION_FUNCIONES_ENCARGO' && <fieldset className="grid gap-3" disabled={accion.isPending}>
+      {!RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid gap-3" disabled={accion.isPending}>
         {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
         {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
           <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>

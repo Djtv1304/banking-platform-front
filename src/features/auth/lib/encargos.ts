@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 
+import { useActividadReciente } from '@/features/auth/inactividad'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { apiClient } from '@/shared/api'
 
@@ -37,19 +38,20 @@ export const puedeDelegarse = (ruta: string) => rutaDelegada(ruta, new Set([...O
 export const ENCARGOS_KEY = ['auth', 'encargos-vigentes'] as const
 export const ENCARGOS_URL = '/api/v1/organizacion/encargos/mios-vigentes'
 
-/** Si la consulta falla no hay nada delegado: la pantalla se comporta según el rol propio. */
+/** Si la primera consulta falla no hay nada delegado; un refresco fallido conserva lo último recibido. */
 export function useEncargosVigentes() {
   const idUsuario = useAuthStore((s) => s.user?.idUsuario)
   const idAgencia = useAuthStore((s) => s.user?.idAgencia)
+  const activo = useActividadReciente()
   const consulta = useQuery({
     queryKey: [...ENCARGOS_KEY, idUsuario, idAgencia],
     queryFn: async ({ signal }) => z.array(miEncargoSchema).parse((await apiClient.get<unknown>(ENCARGOS_URL, { signal })).data),
     enabled: Boolean(idUsuario),
     retry: false,
     staleTime: 60_000,
-    // Un encargo vence o se revoca sin que el navegador se entere
-    refetchInterval: 60_000,
+    // Un encargo vence o se revoca sin que el navegador se entere. Sin actividad no se consulta (DSO-001).
+    refetchInterval: activo ? 60_000 : false,
   })
-  const encargos = consulta.isError ? [] : consulta.data ?? []
+  const encargos = consulta.data ?? []
   return { encargos, acciones: new Set(encargos.flatMap((e) => e.acciones)), cargando: consulta.isLoading }
 }

@@ -142,6 +142,6 @@ export const oficinasMessages = {
   "Autorización de operación": "Operation authorization",
   "Segmento {segmento} · {transaccion}": "Segment {segmento} · {transaccion}",
   "Actúas por reemplazo de {delegante} hasta el {hasta}.": "You are acting as a stand-in for {delegante} until {hasta}.",
-  "Solicitud tuya: no se decide aquí": "Your own application: it is not decided here",
+  "No está en revisión: no se decide aquí": "Not under review: it is not decided here",
   "No puedes decidir esta solicitud: es tuya o ya no está en revisión.": "You cannot decide this application: it is yours or no longer under review.",
 } as const

@@ -208,11 +208,14 @@ test('PAR-I01: el detalle explica la restricción de certificados sin mostrar el
 
 // PAR-I06 · Reemplazo sin el rol: el servidor simulado solo atiende las rutas delegables; cualquier otra lectura da 403.
 const encargoDe = (accion: string) => ({ idEncargo: 3, idDelegante: 31, delegante: 'Ana QA', hasta: '2026-12-31', acciones: [accion] })
-async function reemplazo(page: Page, accion: string, respuestas: Record<string, unknown>, escritura: (ruta: string) => { status?: number; json: unknown }) {
+async function reemplazo(page: Page, accion: string, respuestas: Record<string, unknown>, escritura: (ruta: string) => { status?: number; json: unknown }, refrescoCaido = false) {
   await simular(page, ['ASESOR'])
   const rechazadas: string[] = []
   const escrituras: string[] = []
-  await page.route('**/api/v1/organizacion/encargos/mios-vigentes', (route) => route.fulfill({ json: [encargoDe(accion)] }))
+  const consultas = { encargos: 0 }
+  await page.route('**/api/v1/organizacion/encargos/mios-vigentes', (route) => ++consultas.encargos > 1 && refrescoCaido
+    ? route.fulfill({ status: 503, json: { code: 'SERVICIO_NO_DISPONIBLE' } })
+    : route.fulfill({ json: [encargoDe(accion)] }))
   await page.route(/\/api\/v1\/(caja|boveda|creditos)\//, async (route) => {
     const ruta = new URL(route.request().url()).pathname.replace('/api/v1', '')
     if (route.request().method() !== 'GET') {
@@ -224,7 +227,7 @@ async function reemplazo(page: Page, accion: string, respuestas: Record<string, 
     return route.fulfill({ status: 403, json: { code: 'SIN_PERMISO' } })
   })
   await page.route('**/api/v1/catalogos/denominaciones', (route) => route.fulfill({ json: [{ idDenominacion: 1, tipoPieza: 'Billete', valor: 100, descripcion: 'Cien' }] }))
-  return { rechazadas, escrituras }
+  return { rechazadas, escrituras, consultas }
 }
 
 test('PAR-I06: un reemplazo sin rol de caja confirma la dotación y ve los nombres sin lecturas rechazadas', async ({ page }) => {
@@ -251,16 +254,16 @@ test('PAR-I06: un reemplazo sin rol de caja confirma la dotación y ve los nombr
 test('PAR-I06: en créditos el reemplazo distingue lo propio y se retira el formulario en lo del delegante', async ({ page }) => {
   const fila = (idSolicitud: number, estado: string) => ({ idSolicitud, numeroSolicitud: `SOL-${idSolicitud}`, monto: '1000.00', plazoMeses: 12, estado })
   const expediente = { monto: '1000.00', plazoMeses: 12, cuotaReferencial: '90.00', capacidadEvaluada: null, nivelRequerido: 1, ingresoMensual: null, gastoMensual: null, cuotaDeudaExterna: null, fechaDeclaracion: null, score: null, diasMora: null, deudaSistema: null, fechaReporte: null, garantes: [], historial: [] }
-  const { rechazadas, escrituras } = await reemplazo(page, 'creditos.solicitud.resolver', {
+  const { rechazadas, escrituras, consultas } = await reemplazo(page, 'creditos.solicitud.resolver', {
     '/creditos/solicitudes': [fila(11, 'REVISION_MANUAL'), fila(12, 'REVISION_MANUAL'), fila(13, 'APROBADA')],
     '/creditos/solicitudes/11/expediente-aprobacion': expediente,
     '/creditos/solicitudes/12/expediente-aprobacion': expediente,
   }, (ruta) => ruta.includes('/12/')
     ? { status: 403, json: { code: 'SEPARACION_FUNCIONES_ENCARGO', detail: 'No puede decidir por encargo sobre algo del delegante.' } }
-    : { json: { estado: 'APROBADA', votos: 1, requeridos: 1, confirmacionPendiente: false, inicioVigencia: null } })
+    : { json: { estado: 'APROBADA', votos: 1, requeridos: 1, confirmacionPendiente: false, inicioVigencia: null } }, true)
   await page.goto('/creditos/aprobaciones')
   await expect(page.getByText(/Actúas por reemplazo de Ana QA/)).toBeVisible()
-  await expect(page.getByRole('button', { name: /SOL-13.*Solicitud tuya/ })).toBeDisabled()
+  await expect(page.getByRole('button', { name: /SOL-13.*No está en revisión/ })).toBeDisabled()
   const decidir = async (numero: string) => {
     await page.getByRole('button', { name: new RegExp(numero) }).click()
     await page.getByLabel('Observación').fill('Cumple')
@@ -269,6 +272,9 @@ test('PAR-I06: en créditos el reemplazo distingue lo propio y se retira el form
   await decidir('SOL-12')
   await expect(page.getByRole('alert')).toContainText('No puede decidir por encargo')
   await expect(page.getByRole('button', { name: 'Registrar decisión' })).toHaveCount(0)
+  // El 403 volvió a pedir los encargos y esa consulta falló: el reemplazo sigue donde estaba
+  await expect.poll(() => consultas.encargos).toBeGreaterThan(1)
+  await expect(page.getByText(/Actúas por reemplazo de Ana QA/)).toBeVisible()
   await decidir('SOL-11')
   await expect(page.getByRole('status').filter({ hasText: 'Votos' })).toBeVisible()
   expect(escrituras).toEqual(['/creditos/solicitudes/12/resolucion', '/creditos/solicitudes/11/resolucion'])

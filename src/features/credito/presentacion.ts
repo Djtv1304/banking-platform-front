@@ -40,3 +40,8 @@ export function relacionLaboralCredito(t: Translate, code: string | null) {
     default: return code
   }
 }
+
+/** Rechazos que dependen de quién decide: repetir el envío no sirve, así que se retira el formulario */
+export const RECHAZOS_DE_PERSONA: ReadonlySet<string> = new Set([
+  'SEPARACION_FUNCIONES_ENCARGO', 'APROBADOR_IGUAL_CREADOR', 'APROBADOR_ES_DEUDOR', 'APROBADOR_ES_GARANTE',
+])

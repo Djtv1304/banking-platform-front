@@ -1,4 +1,4 @@
-import { estadoCredito } from '@/features/credito/presentacion'
+import { estadoCredito, RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -41,8 +41,8 @@ export function DecisionCredito({ id }: { id: number }) {
     },
     onSuccess: () => cache.invalidateQueries({ queryKey: ['creditos', 'revision'] }),
   })
-  // PAR-I06: lo del delegante solo se sabe cuando el servidor lo rechaza; ahí se retira el formulario
-  const vetada = resolver.isError && toApiError(resolver.error).code === 'SEPARACION_FUNCIONES_ENCARGO'
+  // PAR-I06: lo del delegante solo se sabe cuando el servidor lo rechaza
+  const vetada = resolver.isError && RECHAZOS_DE_PERSONA.has(toApiError(resolver.error).code)
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     resolver.mutate(new FormData(evento.currentTarget))

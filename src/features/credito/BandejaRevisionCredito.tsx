@@ -82,7 +82,7 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
             <Button variant="outline" aria-pressed={seleccion === solicitud.idSolicitud} disabled={propia}
               onClick={() => seleccionar(solicitud.idSolicitud)}>
               {solicitud.numeroSolicitud} · {importe(solicitud.monto)} · {solicitud.plazoMeses} {t("meses")}
-              {propia && <> · {t("Solicitud tuya: no se decide aquí")}</>}
+              {propia && <> · {t("No está en revisión: no se decide aquí")}</>}
             </Button>
           </li>
         })}
