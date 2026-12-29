@@ -4,6 +4,7 @@ import { SlidersHorizontal } from 'lucide-react'
 import { Link } from 'react-router'
 
 import { PendientesInicio } from '@/features/aprobaciones'
+import { AvisosEncargo } from '@/features/organizacion'
 import { formatRol, obtenerAtajos, useAuthStore, usePermisos } from '@/features/auth'
 import { PersonalizarAtajosDialog } from '@/features/dashboard/components/PersonalizarAtajosDialog'
 import { filtrarAtajosDisponibles, resolverAtajosVisibles } from '@/features/dashboard/lib/atajos'
@@ -55,6 +56,8 @@ export function StaffHome() {
           ))}
         </div>
       </section>
+
+      <AvisosEncargo />
 
       {accionesDisponibles.length > 0 && (
         <section aria-labelledby="accesos-rapidos" className={cn(cardClassName, 'p-6')}>

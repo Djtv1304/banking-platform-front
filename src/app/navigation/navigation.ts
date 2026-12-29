@@ -1,4 +1,4 @@
-import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -42,6 +42,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/organizacion/entidad', label: 'Datos de la cooperativa', Icon: Building2, profiles: ROUTE_ACCESS.datosCooperativa, roles: ORGANIZACION_ROLES.entidad },
       { to: '/parametros', label: 'Parámetros', Icon: SlidersHorizontal, roles: PARAMETROS_ROLES },
       { to: '/organizacion/agencias', label: 'Agencias', Icon: Building2, profiles: ROUTE_ACCESS.agencias, roles: ORGANIZACION_ROLES.agencias },
+      { to: '/organizacion/organigrama', label: 'Organigrama', Icon: Network, profiles: ROUTE_ACCESS.organigrama, roles: ORGANIZACION_ROLES.organigrama },
       { to: '/organizacion/directorios', label: 'Directorios', Icon: UserSearch, roles: ROLES_MATRIZ_ORGANIZACION, permisoAlternativo: PERMISOS.organizacionExportar },
     ],
   },

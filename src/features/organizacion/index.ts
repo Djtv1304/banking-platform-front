@@ -4,3 +4,6 @@ export { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAud
 
 export { ResumenNumeracion } from '@/features/organizacion/components/ResumenNumeracion'
 export { listarAgencias } from '@/features/organizacion/api/agencias.api'
+
+export { ResumenEncargo } from '@/features/organizacion/components/ResumenEncargo'
+export { AvisosEncargo } from '@/features/organizacion/components/AvisosEncargo'

@@ -36,3 +36,9 @@ export function fechaDesdePartes(partes: PartesFecha): string {
 export function completarDia(partes: PartesFecha): PartesFecha {
   return /^\d$/.test(partes.dia) ? { ...partes, dia: partes.dia.padStart(2, '0') } : partes
 }
+
+/** Fecha de hoy (o desplazada en días) en el calendario de Ecuador, como YYYY-MM-DD. */
+export function fechaEcuador(dias = 0, ahora = new Date()): string {
+  const fecha = new Date(ahora.getTime() + dias * 86_400_000)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(fecha)
+}

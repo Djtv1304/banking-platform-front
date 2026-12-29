@@ -1,3 +1,4 @@
+import { fechaEcuador } from '@/shared/lib'
 import { z } from 'zod'
 
 import { hasAnyRole } from '@/features/auth'
@@ -83,7 +84,4 @@ export function resumenAntiguedad(item: Pick<HistorialAprobacionItem, 'antigueda
   }
 }
 
-export function fechaEcuador(dias = 0, ahora = new Date()): string {
-  const fecha = new Date(ahora.getTime() + dias * 86_400_000)
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Guayaquil' }).format(fecha)
-}
+export { fechaEcuador }
