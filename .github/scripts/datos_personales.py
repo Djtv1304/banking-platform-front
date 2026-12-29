@@ -6,6 +6,7 @@
 No marca lo que ya está en la base ni los números de prueba de las marcas de tarjeta. Un dato inventado que por
 casualidad valide se declara en la misma línea con `dato-sintetico`, a la vista del revisor. Nunca imprime el valor.
 """
+
 import re
 import subprocess
 import sys
@@ -14,9 +15,20 @@ MARCA = "dato-sintetico"
 OMITIDOS = re.compile(r"(^|/)(package-lock\.json|requirements[\w-]*\.txt)$")
 # Números de prueba publicados por las marcas y pasarelas: no son de nadie
 TARJETAS_DE_PRUEBA = {
-    "4111111111111111", "4012888888881881", "4242424242424242", "4000000000000002", "4222222222222",
-    "5555555555554444", "5105105105105100", "2223003122003222", "378282246310005", "371449635398431",
-    "6011111111111117", "6011000990139424", "30569309025904", "38520000023237",
+    "4111111111111111",
+    "4012888888881881",
+    "4242424242424242",
+    "4000000000000002",
+    "4222222222222",
+    "5555555555554444",
+    "5105105105105100",
+    "2223003122003222",
+    "378282246310005",
+    "371449635398431",
+    "6011111111111117",
+    "6011000990139424",
+    "30569309025904",
+    "38520000023237",
 }
 # Seguidos o agrupados como se imprimen (4-4-4-4, 4-6-5); nunca pegados a letras ni a decimales
 NUMERO = re.compile(
@@ -83,7 +95,11 @@ def agregadas(diff: str):
 
 def git(*args: str) -> subprocess.CompletedProcess:
     return subprocess.run(
-        ["git", "-c", "core.quotePath=false", *args], capture_output=True, encoding="utf-8", errors="replace"
+        ["git", "-c", "core.quotePath=false", *args],
+        check=False,
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
     )
 
 
@@ -98,9 +114,13 @@ def main() -> None:
             if git("grep", "-qF", "-e", valor, base).returncode == 0:
                 continue
             total += 1
-            print(f"::error file={archivo},line={n}::Posible {clase} real en {archivo}:{n}")
+            print(
+                f"::error file={archivo},line={n}::Posible {clase} real en {archivo}:{n}"
+            )
     if total:
-        sys.exit(f"{total} posible(s) dato(s) personal(es). Usa datos sintéticos o marca la línea con `{MARCA}`.")
+        sys.exit(
+            f"{total} posible(s) dato(s) personal(es). Usa datos sintéticos o marca la línea con `{MARCA}`."
+        )
     print("Datos personales: nada nuevo.")
 
 
