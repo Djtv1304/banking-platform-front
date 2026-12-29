@@ -17,7 +17,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
+  # Fuera de un PR, un grupo por commit: en grupo compartido, una ejecución en espera se cancela al llegar otra
+  group: ci-${{ github.ref }}-${{ github.event_name == 'pull_request' && 'pr' || github.sha }}
   # En la rama integrada no se cancela: cada commit publicado conserva su atestación
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 

@@ -39,7 +39,7 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
       esExterno: true, tipoDocumento: formulario.get('tipoDocumento'),
       identificacion: formulario.get('identificacion'), nombres: formulario.get('nombres'),
       apellidos: formulario.get('apellidos') || null, fechaNacimiento: formulario.get('fechaNacimiento'),
-      telefonoCelular: formulario.get('telefonoCelular'), email: formulario.get('email') || null,
+      telefonoCelular: formulario.get('telefonoCelular'), email: String(formulario.get('email') ?? '').trim() || null,
       codigoPaisEmision: formulario.get('codigoPaisEmision') || null,
       ingresoMensual: formulario.get('ingresoMensual') || null,
       consentimientoDatos: formulario.has('consentimientoDatos'),
