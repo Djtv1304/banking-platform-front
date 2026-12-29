@@ -180,3 +180,28 @@ test('PAR-I06: fuera del rango el reemplazo no tiene con qué decidir', async ({
   await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
   expect(decisiones).toEqual([])
 })
+
+// PAR-I01 · Una solicitud de dinero que choca con una restricción se explica, al verla y al aprobarla
+test('PAR-I01: el detalle explica la restricción de certificados sin mostrar el código', async ({ page }) => {
+  await simular(page, ['SUPERVISOR'])
+  const solicitud = (codigoError: string | null) => ({
+    idSolicitud: 8, codigoTransaccion: 'CAJ-TRANSFERENCIA', tipoObjetivo: 'Cuenta', idObjetivo: '5', idAgencia: '001',
+    estado: codigoError ? 'Fallida' : 'Pendiente', fechaSolicitud: '2026-12-02T10:00:00', solicitante: responsable('user_sol', 'Eva QA', 3),
+    resolutor: null, fechaResolucion: null, comentario: null, codigoError, puedeAprobar: !codigoError, puedeRechazar: false, puedeCancelar: false,
+    antes: {}, despues: {}, eventos: [],
+  })
+  let fallida = false
+  await page.route('**/api/v1/aprobaciones/8**', async (route) => {
+    if (route.request().method() === 'GET') return route.fulfill({ json: solicitud(fallida ? 'OPERACION_SOLO_SOCIOS' : null) })
+    return route.fulfill({ status: 409, json: { code: 'OPERACION_SOLO_SOCIOS', detail: 'Cooperativa cerrada: el cliente debe hacerse socio.' } })
+  })
+  await page.goto('/aprobaciones/8')
+  await page.getByRole('button', { name: 'Aprobar' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByRole('button', { name: 'Aprobar' }).click()
+  await expect(dialogo.getByText(/necesita su cuenta de certificados de aportación/)).toBeVisible()
+  fallida = true
+  await page.reload()
+  await expect(page.getByText(/necesita su cuenta de certificados de aportación/)).toBeVisible()
+  await expect(page.getByText(/SOCIOS|socio/)).toHaveCount(0)
+})

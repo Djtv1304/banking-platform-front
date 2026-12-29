@@ -8,9 +8,10 @@ import { hasAnyRole, useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { fechaEcuador } from '@/shared/lib/fecha-partes'
-import { etiquetaTipo, TIPOS_TRANSACCION } from '@/shared/lib/tipos-transaccion'
+import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, ErrorApi, Input, Label } from '@/shared/ui'
 import { useAutorizacionesOperacion, useRegistrarAutorizacion, useTransaccionesInterbancarias } from '@/features/organizacion/hooks/useAgenciasAdmin'
+import { TRANSACCIONES_MATRIZ } from '@/features/organizacion/lib/actividades'
 import { autorizacionSchema, mensajeAutorizacion, type AutorizacionForm } from '@/features/organizacion/lib/autorizaciones'
 
 const selectClass = 'block h-9 w-full rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring'
@@ -76,7 +77,8 @@ function Formulario() {
     resolver: zodResolver(autorizacionSchema(hoy)),
     defaultValues: { segmento: '', codigoTransaccion: '', vigenteDesde: hoy, motivo: '' },
   })
-  const codigos = [...new Set<string>([...TIPOS_TRANSACCION, ...(interbancarias.data ?? [])])]
+  // Solo las que el backend contrasta antes de operar: suspender otra no detendría nada
+  const codigos = [...new Set<string>([...TRANSACCIONES_MATRIZ, ...(interbancarias.data ?? [])])]
   const enviar = handleSubmit((v) => registrar.mutate({ ...v, segmento: Number(v.segmento), permitida: v.permitida === 'si' }))
   const a11y = (campo: keyof AutorizacionForm) => ({ 'aria-invalid': Boolean(errors[campo]), 'aria-describedby': errors[campo] ? `autorizacion-${campo}-error` : undefined })
   const error = (campo: keyof AutorizacionForm) => errors[campo]?.message && <p id={`autorizacion-${campo}-error`} role="alert" className="text-sm text-destructive">{tKnown(errors[campo].message)}</p>

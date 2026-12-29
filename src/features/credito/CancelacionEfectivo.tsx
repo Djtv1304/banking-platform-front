@@ -9,7 +9,8 @@ import {
   AvisoExcedente, excedenteLimiteEfectivoSchema, mensajeErrorSeries, revisarSeries, SeccionSeries, seriesRechazadas,
 } from '@/features/caja'
 import { useCuenta } from '@/features/cuenta'
-import { apiClient, toApiError } from '@/shared/api'
+import { errorCredito } from '@/features/credito/presentacion'
+import { apiClient } from '@/shared/api'
 import { Button } from '@/shared/ui'
 
 interface Revision {
@@ -118,7 +119,7 @@ export function CancelacionEfectivo({
     {cancelacion.isError && <p role="alert">{envioIncierto
       ? t("No pudimos confirmar el resultado. Reintenta el mismo envío para recuperar el comprobante.")
       : mensajeErrorSeries(cancelacion.error, cancelacion.variables?.piezas, 'Pulsa «Revisar efectivo» para revisarla de nuevo.', language)
-        ?? toApiError(cancelacion.error).message}</p>}
+        ?? errorCredito(t, cancelacion.error)}</p>}
     <Button type="button" disabled={cancelacion.isPending || !!errorRevision || !series.completas || series.repetidas}
       onClick={() => {
         alBloquearOperacion(true)

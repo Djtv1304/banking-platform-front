@@ -20,7 +20,7 @@ import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccio
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
-import { toApiError } from '@/shared/api'
+import { mensajePropio, mensajeRestriccion, toApiError } from '@/shared/api'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { LineaDeTiempo } from '@/shared/ui/linea-de-tiempo'
 import { mensajeAutorizacion, mensajeCodigoAutorizacion, mensajeCodigoOficina, mensajeCodigoOrganigrama, mensajeOficina, mensajeOrganigrama, ResumenAutorizacion, ResumenCambioProducto, ResumenEncargo, ResumenOficina, ResumenReglaCalendario } from '@/features/organizacion'
@@ -107,6 +107,9 @@ function DetalleAprobacion({ id }: { id: number }) {
   const esAutorizacion = s.codigoTransaccion === 'ORG-AGENCIA-EDITAR' && s.tipoObjetivo === 'AutorizacionOperacion'
   const falloAutorizacion = esAutorizacion ? mensajeCodigoAutorizacion(s.codigoError) : undefined
   const rechazoAutorizacion = esAutorizacion && resolver.error ? mensajeAutorizacion(resolver.error) : undefined
+  // PAR-I01: cualquier solicitud que mueva dinero puede fallar por una restricción de la cooperativa
+  const falloRestriccion = mensajeRestriccion(s.codigoError)
+  const rechazoPropio = resolver.error ? mensajePropio(toApiError(resolver.error)) : undefined
   const esLimiteCaja = s.codigoTransaccion === 'PAR-EDITAR' && s.tipoObjetivo === 'CajaFisica'
   const esReverso = esReversoTransaccion(s)
   const efectivoReverso = esReverso ? desgloseReverso(s.despues) : null
@@ -211,7 +214,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     {mensaje && (!esCorte || verificar !== 'recuperacion' || s.estado === 'Pendiente') && <Aviso>{typeof mensaje === 'string' ? mensaje : mensaje.tipo === 'cierre' ? translateKnown(erroresCierre[mensaje.codigo]) : mensaje.tipo === 'aplicado' ? t('Se aplicó el cambio.') : mensaje.tipo === 'recuperacion' ? t('La aprobación está en recuperación. Consulta el estado de esta misma solicitud.') : mensaje.tipo === 'rechazo' ? t('El rechazo quedó registrado. El sistema aplicará la anulación en segundo plano.') : t('Estado de la solicitud: {estado}.', { estado: mensaje.estado ? t(mensaje.estado) : '' })}</Aviso>}
     {esCorte && <Aviso tono={s.estado === 'Fallida' ? 'error' : undefined}>{translateKnown(estadosCorte[s.estado])}</Aviso>}
     {!esCorte && s.estado === 'Aprobada' && <Aviso>{t('El cambio está pendiente de aplicación.')}</Aviso>}
-    {s.codigoError && <Aviso tono="error">{falloOficina ? translateKnown(falloOficina) : falloAutorizacion ? translateKnown(falloAutorizacion) : falloEncargo ? t(falloEncargo) : esCorte && s.codigoError === 'CORTE_REVOCADO'
+    {s.codigoError && <Aviso tono="error">{falloOficina ? translateKnown(falloOficina) : falloAutorizacion ? translateKnown(falloAutorizacion) : falloEncargo ? t(falloEncargo) : falloRestriccion ? t(falloRestriccion) : esCorte && s.codigoError === 'CORTE_REVOCADO'
       ? t("El corte fue revocado (CORTE_REVOCADO).")
       : esCorte ? t('Código de la solicitud: {codigo}', { codigo: s.codigoError }) : t('No se pudo completar la solicitud ({codigo}).', { codigo: s.codigoError })}</Aviso>}
     {esCorte && puedeConsultarManifiesto && <>
@@ -230,6 +233,7 @@ function DetalleAprobacion({ id }: { id: number }) {
           : rechazoEncargo ? t(rechazoEncargo)
           : rechazoAutorizacion ? translateKnown(rechazoAutorizacion)
           : rechazoOficina ? [translateKnown(rechazoOficina), ...toApiError(resolver.error).bloqueos].join(' · ')
+          : rechazoPropio ? t(rechazoPropio)
           : toApiError(resolver.error).code === 'APROBADOR_ES_PARTE'
             ? t('Ni el titular ni el reemplazo pueden aprobar su encargo.')
           : toApiError(resolver.error).code === 'SOLICITUD_DESACTUALIZADA'

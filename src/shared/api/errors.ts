@@ -62,6 +62,11 @@ const MENSAJES_RESTRICCION = {
   OPERACION_NO_AUTORIZADA: 'La cooperativa no tiene autorizada esta operación.',
 } as const
 
+/** El texto de una restricción cuando solo llega el código (p. ej. el `codigoError` de una solicitud) */
+export function mensajeRestriccion(codigo: string | null) {
+  return codigo && Object.hasOwn(MENSAJES_RESTRICCION, codigo) ? MENSAJES_RESTRICCION[codigo as keyof typeof MENSAJES_RESTRICCION] : undefined
+}
+
 /** Códigos que pueden salir de cualquier módulo: el mismo texto en toda la aplicación */
 const MENSAJES_GLOBALES: Readonly<Record<string, string>> = {
   ...MENSAJES_RESTRICCION,
