@@ -6,10 +6,8 @@
   "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
   // Falla con vulnerabilidades altas o críticas
   "high": true,
-  "allowlist": [
-    // picomatch (ReDoS): ninguna versión tiene parche todavía. Solo lo usan herramientas de desarrollo
-    // (vite, vitest, shadcn CLI) y no llega al bundle. Quitar cuando picomatch publique el arreglo.
-    // Revisar: 2026-12-15
-    "GHSA-fc5q-39xc-vjpf"
-  ]
+  // Cada excepción lleva fecha límite e issue `seguridad`; .github/scripts/verificar-plazos.mjs falla si no los
+  // tiene o si ya venció. Formato:
+  //   { "GHSA-xxxx-xxxx-xxxx": { "active": true, "expiry": "AAAA-MM-DD", "notes": "#123 motivo" } }
+  "allowlist": []
 }
