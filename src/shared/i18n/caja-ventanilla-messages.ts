@@ -1,4 +1,6 @@
 export const cajaVentanillaMessages = {
+  "Motivo configurado": "Configured reason",
+  "Escribir otro motivo": "Enter a different reason",
   "Abierta": "Open",
   "Cerrada": "Closed",
   "Bloqueada": "Blocked",

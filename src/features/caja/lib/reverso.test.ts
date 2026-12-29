@@ -18,6 +18,18 @@ const valores = new Map([[2, 10], [3, 5]])
 const rutas = (schema: ReturnType<typeof formularioReversoSchema>, campos: Partial<typeof REVERSO_VACIO>) =>
   schema.safeParse({ ...REVERSO_VACIO, ...campos }).error?.issues.map(({ path }) => path.join('.'))
 
+it('envía el código del motivo seleccionado al solicitar un reverso supervisado', async () => {
+  post.mockResolvedValue({
+    status: 202,
+    data: { idSolicitud: 13, estado: 'Pendiente', requiereAprobacion: true },
+  })
+  await solicitarReverso(23, { motivo: 'Error de digitación', codigoMotivo: 'DIGITACION' })
+  expect(post).toHaveBeenCalledWith('/api/v1/transacciones/23/reverso', {
+    motivo: 'Error de digitación',
+    codigoMotivo: 'DIGITACION',
+  })
+})
+
 beforeEach(() => {
   post.mockReset()
   olvidarReversosSolicitados()

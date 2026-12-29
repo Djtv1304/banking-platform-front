@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { DENOMINACIONES_MAXIMAS, piezaDotacionSchema } from '@/features/caja/api/caja.contract'
+import { apiClient } from '@/shared/api'
 
 /*
  * E7-08 (#405) · TRX-03 POST /transacciones/{idTransaccion}/reverso { motivo, desglose? } → 202
@@ -25,9 +26,17 @@ export const MOTIVO_REVERSO_MAX = 300
 
 export const solicitudReversoSchema = z.object({
   motivo: z.string().trim().min(1).max(MOTIVO_REVERSO_MAX),
+  codigoMotivo: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/).optional(),
   desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS).optional(),
 })
 export type SolicitudReverso = z.infer<typeof solicitudReversoSchema>
+
+const motivosReversoSchema = z.array(z.object({ codigo: z.string(), nombre: z.string() }))
+
+export async function consultarMotivosReverso(signal: AbortSignal) {
+  const respuesta = await apiClient.get('/api/v1/transacciones/motivos-reverso', { signal })
+  return motivosReversoSchema.parse(respuesta.data)
+}
 
 /**
  * Qué piezas mueve el reverso en la ventanilla de quien lo pide: `entrega` cuando devuelve un ingreso,
