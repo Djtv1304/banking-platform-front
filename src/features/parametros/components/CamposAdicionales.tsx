@@ -3,16 +3,18 @@ import { useId, useState, type SubmitEvent } from 'react'
 
 import { useAuthStore } from '@/features/auth'
 import {
-  consultarCamposProducto,
-  guardarCamposProducto,
+  consultarCampos,
+  guardarCampos,
   valoresEditables,
-  type CampoProducto,
-} from '@/features/organizacion/api/campos-producto.api'
+  type CampoAdicional,
+  type RecursoCampos,
+  type ValoresCampos,
+} from '@/features/parametros/api/campos-valores.api'
 import { toApiError } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 
-export function CamposProducto({ idProducto }: { idProducto: number }) {
+export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCampos; idRecurso: number }) {
   const t = useTranslate()
   const usuario = useAuthStore((s) => s.user)
   const [abierto, setAbierto] = useState(false)
@@ -21,25 +23,26 @@ export function CamposProducto({ idProducto }: { idProducto: number }) {
   return (
     <details onToggle={(evento) => setAbierto(evento.currentTarget.open)} className="rounded-2xl border bg-card p-4">
       <summary className="cursor-pointer font-semibold text-heading">{t('Campos adicionales')}</summary>
-      {abierto && <EditorCampos key={`${usuario.idOrganizacion}:${usuario.idUsuario}:${idProducto}`}
-        idProducto={idProducto} organizacion={usuario.idOrganizacion} usuario={usuario.idUsuario} />}
+      {abierto && <EditorCampos key={`${usuario.idOrganizacion}:${usuario.idUsuario}:${recurso}:${idRecurso}`}
+        recurso={recurso} idRecurso={idRecurso} organizacion={usuario.idOrganizacion} usuario={usuario.idUsuario} />}
     </details>
   )
 }
 
-function EditorCampos({ idProducto, organizacion, usuario }: {
-  idProducto: number
+function EditorCampos({ recurso, idRecurso, organizacion, usuario }: {
+  recurso: RecursoCampos
+  idRecurso: number
   organizacion: string
   usuario: string
 }) {
   const t = useTranslate()
   const cliente = useQueryClient()
-  const clave = ['productos', 'campos-adicionales', organizacion, usuario, idProducto] as const
+  const clave = ['campos-adicionales', recurso, organizacion, usuario, idRecurso] as const
   const consulta = useQuery({
-    queryKey: clave, queryFn: ({ signal }) => consultarCamposProducto(idProducto, signal), retry: false, gcTime: 0,
+    queryKey: clave, queryFn: ({ signal }) => consultarCampos(recurso, idRecurso, signal), retry: false, gcTime: 0,
   })
   const guardar = useMutation({
-    mutationFn: guardarCamposProducto.bind(null, idProducto),
+    mutationFn: (valores: ValoresCampos) => guardarCampos(recurso, idRecurso, valores),
     onSuccess: () => cliente.invalidateQueries({ queryKey: clave, exact: true }),
   })
   if (consulta.isPending) return <Cargando texto={t('Cargando campos adicionales…')} />
@@ -65,7 +68,7 @@ function EditorCampos({ idProducto, organizacion, usuario }: {
   )
 }
 
-function ControlCampo({ campo, bloqueado }: { campo: CampoProducto; bloqueado: boolean }) {
+function ControlCampo({ campo, bloqueado }: { campo: CampoAdicional; bloqueado: boolean }) {
   const t = useTranslate()
   const id = useId()
   if (!campo.editable) {

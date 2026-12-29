@@ -3,6 +3,7 @@ import { useId, useState, type SubmitEvent } from 'react'
 import { z } from 'zod'
 
 import { useAuthStore } from '@/features/auth'
+import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { useCanales } from '@/features/catalogos/hooks/useCatalogos'
 import { apiClient } from '@/shared/api'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
@@ -50,7 +51,12 @@ function SelectorCanal({ sesion, puedeEditar }: { sesion: readonly [string, stri
             {data.map(c => <option key={c.idCanal} value={c.idCanal}>{c.nombreCanal}</option>)}
           </select>
         </label>}
-      {canal && <PanelHorario key={canal.idCanal} idCanal={canal.idCanal} sesion={sesion} puedeEditar={puedeEditar} />}
+      {canal && (
+        <>
+          <PanelHorario key={canal.idCanal} idCanal={canal.idCanal} sesion={sesion} puedeEditar={puedeEditar} />
+          <CamposAdicionales key={'campos-' + canal.idCanal} recurso="canales" idRecurso={canal.idCanal} />
+        </>
+      )}
     </section>
   )
 }

@@ -68,7 +68,7 @@ function EditorDefinicion({ sesion }: { sesion: readonly [string, string] }) {
           <label><input type="checkbox" name="esPersonal" checked={personal} onChange={e => setPersonal(e.target.checked)} /> {t('Contiene datos personales')}</label>
           {personal && <label className="grid gap-1 sm:col-span-2">{t('Finalidad del campo personal')}<Textarea name="finalidad" maxLength={300} required /></label>}
         </fieldset>
-        {ambito !== 'PRODUCTO' && <Aviso>{t('Puedes guardar la definición. La ficha de este ámbito aún no captura sus valores.')}</Aviso>}
+        {ambito !== 'PRODUCTO' && ambito !== 'CANAL' && <Aviso>{t('Puedes guardar la definición. La ficha de este ámbito aún no captura sus valores.')}</Aviso>}
         <fieldset disabled={guardar.isPending} className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-2 font-medium">{t('Visibilidad y edición por rol')}</legend>
           {ROLES_USUARIO.map(rol => <label key={rol} className="grid gap-1">
