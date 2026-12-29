@@ -124,4 +124,12 @@ describe('C-08 transporte', () => {
     vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta([{ idTipoAntecedente: 2, nombre: 'Prueba', categoria: 'Critico', puedeImpedirVinculacion: true }]))
     expect((await listarTiposAntecedente())[0].puedeImpedirVinculacion).toBe(true)
   })
+  it('solo pide antecedentes retirados desde una vista histórica', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue(respuesta([]))
+    const signal = new AbortController().signal
+    await listarTiposAntecedente(signal)
+    await listarTiposAntecedente(signal, true)
+    expect(get).toHaveBeenNthCalledWith(1, '/api/v1/catalogos/tipos-antecedente', { signal })
+    expect(get).toHaveBeenNthCalledWith(2, '/api/v1/catalogos/tipos-antecedente', { signal, params: { incluirHistoricos: true } })
+  })
 })
