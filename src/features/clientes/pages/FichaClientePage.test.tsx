@@ -8,13 +8,13 @@ import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { FichaClientePage } from '@/features/clientes/pages/FichaClientePage'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 
-const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[], modulos: undefined as string[] | undefined }))
+const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[], modulos: undefined as string[] | undefined, organizacion: 'org-a' }))
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/features/auth', async () => ({
   permiteModulo: (await import('@/features/auth/lib/modulos')).permiteModulo,
   usePuedeFuncion: (funcion: string) => h.funciones.includes(funcion),
-  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: h.roles, modulos: h.modulos } }),
+  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: h.roles, modulos: h.modulos, idOrganizacion: h.organizacion, idUsuario: 'asesor-qa' } }),
   usePermisos: () => [],
 }))
 vi.mock('@/features/catalogos', () => ({ useAgencias: () => ({ data: [{ idAgencia: '001', nombre: 'Matriz Quito' }] }) }))
@@ -44,9 +44,9 @@ vi.mock('@/features/clientes/hooks/useConsultaClientes', () => ({
   useCliente: () => ({ data: cliente, isPending: false, isError: false, error: null }),
 }))
 
-const render = (hash = '', idioma: 'es' | 'en' = 'es') => renderToStaticMarkup(
+const render = (hash = '', idioma: 'es' | 'en' = 'es', cache = new QueryClient()) => renderToStaticMarkup(
   <TranslationScope.Provider value={idioma}>
-  <QueryClientProvider client={new QueryClient()}>
+  <QueryClientProvider client={cache}>
   <MemoryRouter initialEntries={[`/clientes-busqueda/42${hash}`]}>
     <Routes><Route path="/clientes-busqueda/:idCliente" element={<FichaClientePage />} /></Routes>
   </MemoryRouter>
@@ -54,9 +54,23 @@ const render = (hash = '', idioma: 'es' | 'en' = 'es') => renderToStaticMarkup(
   </TranslationScope.Provider>,
 )
 
-beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR'] })
+beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR']; h.organizacion = 'org-a' })
 
 describe('E5-05 · ficha con datos enmascarados por sección', () => {
+  // REQ asvs 1.2.1 — React trata la etiqueta y la ayuda de la entidad como texto.
+  it('muestra la etiqueta y ayuda de la propia entidad, sin interpretar marcado', () => {
+    const cache = new QueryClient()
+    const ambito = ['personalizacion', 'org-a', 'asesor-qa', 'es-EC']
+    cache.setQueryData([...ambito, 'etiquetas'], [{ clave: 'cliente', texto: '<Socio>' }])
+    cache.setQueryData([...ambito, 'clientes.ficha', '1'], { texto: '<b>Ayuda de prueba</b>', manualClave: null })
+    const html = render('', 'es', cache)
+    expect(html).toContain('&lt;Socio&gt;')
+    expect(html).toContain('&lt;b&gt;Ayuda de prueba&lt;/b&gt;')
+    expect(html).not.toContain('<b>Ayuda de prueba</b>')
+    h.organizacion = 'org-b'
+    expect(render('', 'es', cache)).not.toContain('Ayuda de prueba')
+    expect(render('', 'es', cache)).not.toContain('&lt;Socio&gt;')
+  })
   it('usa CampoEnmascarado para documento, correo y celular y muestra la agencia de registro', () => {
     const html = render()
     expect(html).toContain('data-campo="identificacion"')

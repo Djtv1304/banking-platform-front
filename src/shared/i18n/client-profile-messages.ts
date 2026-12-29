@@ -86,4 +86,10 @@ export const clientProfileMessages = {
   "¿Descartar cambios?": "Discard changes?",
   "Los cambios sin guardar se perderán al cerrar.": "Unsaved changes will be lost when you close.",
   "Descartar cambios": "Discard changes",
+  "Personalizar la ficha del cliente": "Customize the client profile",
+  "Etiqueta del cliente": "Client label",
+  "Ayuda de la ficha": "Profile help",
+  "Guardar etiqueta": "Save label",
+  "Guardar ayuda": "Save help",
+  "Cambios guardados.": "Changes saved.",
 } as const
