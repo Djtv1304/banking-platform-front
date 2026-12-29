@@ -8,11 +8,12 @@ import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
 
 const estado = vi.hoisted(() => ({
   roles: ['CONTADOR'] as string[] | undefined,
+  administradorPlataforma: true,
   consulta: { isPending: false, isError: false, data: [] as Feriado[], error: null, refetch: () => undefined } as Record<string, unknown>,
 }))
 
 vi.mock('@/features/auth', () => ({
-  useAuthStore: (selector: (s: { user: { roles?: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
+  useAuthStore: (selector: (s: { user: Pick<typeof estado, 'roles' | 'administradorPlataforma'> }) => unknown) => selector({ user: estado }),
 }))
 
 vi.mock('@/features/catalogos', () => ({
@@ -52,6 +53,7 @@ const html = () => renderToStaticMarkup(<FeriadosAnio fechaVigente="2026-12-02" 
 describe('FeriadosAnio', () => {
   beforeEach(() => {
     estado.roles = ['CONTADOR']
+    estado.administradorPlataforma = true
     estado.consulta = { isPending: false, isError: false, data: [], error: null, refetch: () => undefined }
   })
 
@@ -88,6 +90,19 @@ describe('FeriadosAnio', () => {
     expect(salida).not.toContain('aria-label="Eliminar Primer Grito"')
     expect(salida).toContain('trasladado del')
     expect(salida).toContain('(Ley de feriados)')
+  })
+
+  it('deja los nacionales al administrador de plataforma', () => {
+    estado.administradorPlataforma = false
+    estado.consulta = {
+      ...estado.consulta,
+      data: [feriado(), feriado({ idFeriado: 2, nombre: 'Fundación de Quito', festivaNacional: false, idCiudad: 1, fechaDesde: '2026-12-07', fechaHasta: '2026-12-07' })],
+    }
+    const salida = html()
+    expect(salida).toContain('Navidad')
+    expect(salida).not.toMatch(/aria-label="(Editar|Eliminar) Navidad"/)
+    expect(salida.match(/aria-label="(Editar|Eliminar) Fundación de Quito"/g)).toHaveLength(2)
+    expect(salida).toContain('Los nacionales los registra el administrador de plataforma')
   })
 
   it('avisa si el año no tiene feriados y si la consulta falla', () => {
