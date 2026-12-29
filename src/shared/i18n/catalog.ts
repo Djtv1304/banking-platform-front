@@ -1,3 +1,4 @@
+import { oficinasMessages } from '@/shared/i18n/oficinas-messages'
 import { organigramaMessages } from '@/shared/i18n/organigrama-messages'
 import { cierreMessages } from '@/shared/i18n/cierre-messages'
 import { reportesMessages } from '@/shared/i18n/reportes-messages'
@@ -45,6 +46,7 @@ import type { Language } from '@/shared/i18n/language-store'
 
 export const messageCatalogs = [
   organigramaMessages,
+  oficinasMessages,
   cierreMessages,
   reportesMessages,
   tareasMessages,
@@ -81,6 +83,7 @@ export const messageCatalogs = [
 
 export const english = {
   ...organigramaMessages,
+  ...oficinasMessages,
   ...cierreMessages,
   ...reportesMessages,
   ...tareasMessages,

@@ -8,7 +8,7 @@ import {
   cambioEstadoAgenciaFormSchema,
   esquemaTipoAgencia,
   existeMatriz,
-  soloPermitirSucursal,
+  sinOpcionMatriz,
   mensajeErrorAgencia,
   motivoFormSchema,
   payloadCrear,
@@ -31,12 +31,12 @@ const agencia: AgenciaDetalle = {
 
 describe('confirmación al eliminar', () => {
   it.each(['', 'eliminar', 'ELIMINAR '])('rechaza la confirmación %j', (confirmacion) => {
-    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion }).success).toBe(false)
+    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion, fechaAviso: '', dispuestoPorControl: false }).success).toBe(false)
   })
 
   it('acepta ELIMINAR y restaura con solo un motivo', () => {
-    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion: 'ELIMINAR' }).success).toBe(true)
-    expect(cambioEstadoAgenciaFormSchema('restaurar').safeParse({ motivo: 'Recuperar', confirmacion: '' }).success).toBe(true)
+    expect(cambioEstadoAgenciaFormSchema('eliminar').safeParse({ motivo: 'Duplicada', confirmacion: 'ELIMINAR', fechaAviso: '', dispuestoPorControl: false }).success).toBe(true)
+    expect(cambioEstadoAgenciaFormSchema('restaurar').safeParse({ motivo: 'Recuperar', confirmacion: '', fechaAviso: '', dispuestoPorControl: false }).success).toBe(true)
   })
 })
 
@@ -76,22 +76,22 @@ describe('una sola Matriz en el formulario', () => {
 
   it('con Matriz restringe el alta y la edición de sucursales, pero no la propia Matriz', () => {
     const catalogo = [{ tipoAgencia: 'Matriz' as const }, { tipoAgencia: 'Sucursal' as const }]
-    expect(soloPermitirSucursal(catalogo)).toBe(true)
-    expect(soloPermitirSucursal(catalogo, 'Sucursal')).toBe(true)
-    expect(soloPermitirSucursal(catalogo, 'Matriz')).toBe(false)
-    expect(soloPermitirSucursal([{ tipoAgencia: 'Sucursal' }], 'Sucursal')).toBe(false)
+    expect(sinOpcionMatriz(catalogo)).toBe(true)
+    expect(sinOpcionMatriz(catalogo, 'Sucursal')).toBe(true)
+    expect(sinOpcionMatriz(catalogo, 'Matriz')).toBe(false)
+    expect(sinOpcionMatriz([{ tipoAgencia: 'Sucursal' }], 'Sucursal')).toBe(false)
   })
 
   it('al editar una Sucursal impide promoverla a Matriz y permite guardar sus otros datos', () => {
     const inicial = valoresEdicion(agencia)
-    const esquema = esquemaTipoAgencia(soloPermitirSucursal([{ tipoAgencia: 'Matriz' }], agencia.tipoAgencia))
+    const esquema = esquemaTipoAgencia(sinOpcionMatriz([{ tipoAgencia: 'Matriz' }], agencia.tipoAgencia))
     expect(esquema.safeParse({ ...inicial, tipoAgencia: 'Matriz' }).success).toBe(false)
     const datos = esquema.parse({ ...inicial, direccion: 'Nueva dirección' })
     expect(payloadEdicion(inicial, datos)).toEqual({ direccion: 'Nueva dirección' })
   })
 
   it('al editar la propia Matriz conserva las dos opciones del formulario', () => {
-    const esquema = esquemaTipoAgencia(soloPermitirSucursal([{ tipoAgencia: 'Matriz' }], 'Matriz'))
+    const esquema = esquemaTipoAgencia(sinOpcionMatriz([{ tipoAgencia: 'Matriz' }], 'Matriz'))
     for (const tipoAgencia of ['Matriz', 'Sucursal']) {
       expect(esquema.safeParse({ ...valores, tipoAgencia }).success).toBe(true)
     }
@@ -144,7 +144,7 @@ describe('edición (ORG-02)', () => {
   const inicial = valoresEdicion(agencia)
 
   it('precarga lo que devuelve el detalle; un opcional null queda vacío', () => {
-    expect(inicial).toEqual({ codigo: 'SUC-NORTE', tipoAgencia: 'Sucursal', idCiudad: '17', telefono: '022345678', direccion: '' })
+    expect(inicial).toEqual({ codigo: 'SUC-NORTE', tipoAgencia: 'Sucursal', idCiudad: '17', telefono: '022345678', direccion: '', codigoSeps: '', responsable: '', resolucionApertura: '', fechaInformeAsambleaApertura: '', permisoFuncionamiento: '', motivo: '' })
   })
 
   it('sin cambios no hay nada que enviar', () => {

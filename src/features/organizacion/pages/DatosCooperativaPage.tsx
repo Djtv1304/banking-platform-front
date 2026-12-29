@@ -19,6 +19,8 @@ import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { EncabezadoEntidad } from '@/features/organizacion/components/EncabezadoEntidad'
 import { EntidadForm } from '@/features/organizacion/components/EntidadForm'
 import { useActualizarEntidad, useEntidad } from '@/features/organizacion/hooks/useEntidad'
+import { segmentoVigente, useSegmentos } from '@/features/organizacion/hooks/useSegmentos'
+import { SegmentosEntidad } from '@/features/organizacion/components/SegmentosEntidad'
 import { useCrearEntidad } from '@/features/organizacion/hooks/useCrearEntidad'
 import { datosCrearEntidad, fechaEntidad, type EntidadForm as Valores } from '@/features/organizacion/lib/entidad-form'
 
@@ -35,6 +37,7 @@ export function DatosCooperativaPage() {
   const [creando, setCreando] = useState(false)
   const [aviso, setAviso] = useState<Message | null>(null)
   const consulta = useEntidad(acceso.consulta, editando || creando)
+  const segmentos = useSegmentos(acceso.consulta && !!consulta.data)
   const edicion = useActualizarEntidad()
   const alta = useCrearEntidad()
   const sinEntidad = !consulta.data && esEntidadAusente(consulta.error)
@@ -160,6 +163,7 @@ export function DatosCooperativaPage() {
               </h2>
               <EntidadForm
                 entidad={baseEdicion ?? consulta.data}
+                segmentoFijado={segmentoVigente(segmentos.data) !== undefined}
                 pendiente={edicion.isPending}
                 error={edicion.error}
                 guardar={guardar}
@@ -170,7 +174,10 @@ export function DatosCooperativaPage() {
               />
             </section>
           ) : (
-            <FichaEntidad entidad={consulta.data} />
+            <>
+              <FichaEntidad entidad={consulta.data} />
+              <SegmentosEntidad puedeRegistrar={acceso.edicion} />
+            </>
           )}
         </>
       )}
@@ -224,21 +231,30 @@ function FichaEntidad({ entidad: e }: { entidad: Entidad }) {
         <Dato label={t('Razón social')} valor={e.razonSocial} />
         <Dato label={t('Nombre comercial')} valor={e.nombreComercial} />
         <Dato label={t('Tipo de organización')} valor={e.tipoOrganizacion} />
+        <Dato label={t('Código interno')} valor={e.codigoInterno} />
       </Bloque>
       <Bloque titulo={t('Información institucional')}>
         <Dato label={t('Segmento')} valor={e.segmento} />
         <Dato label={t('Número de resolución SEPS')} valor={e.numeroResolucionSeps} />
         <Dato label={t('Fecha de constitución')} valor={fechaEntidad(e.fechaConstitucion, language)} />
+        <Dato label={t('Cooperativa abierta o cerrada')} valor={e.tipoCooperativa && t(e.tipoCooperativa)} />
+        <Dato label={t('Autorización para operar con terceros')} valor={e.referenciaAutorizacionTerceros} />
       </Bloque>
       <Bloque titulo={t('Representación legal')}>
         <Dato label={t('Representante legal')} valor={e.representanteLegal} />
         <Dato label={t('Identificación del representante')} valor={e.identificacionRepresentante} />
       </Bloque>
       <Bloque titulo={t('Contacto')}>
+        <Dato label={t('Dirección')} valor={e.direccion} />
         <Dato label={t('Teléfono')} valor={e.telefono} />
         <Dato label={t('Correo electrónico')} valor={e.email} />
         <Dato label={t('Sitio web')} valor={e.sitioWeb} />
       </Bloque>
+      {([['Códigos por ente de control', e.codigosControl], ['Datos adicionales', e.datosAdicionales]] as const).map(([titulo, datos]) => datos && Object.keys(datos).length > 0 && (
+        <Bloque key={titulo} titulo={t(titulo)}>
+          {Object.entries(datos).map(([clave, valor]) => <Dato key={clave} label={clave} valor={valor} />)}
+        </Bloque>
+      ))}
       <section
         aria-label={t('Información del registro')}
         className="rounded-2xl border border-border bg-card p-5 sm:p-6"

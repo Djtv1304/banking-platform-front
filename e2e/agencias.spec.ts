@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 
 const agencias = '/api/v1/organizacion/agencias'
 const catalogo = '/api/v1/catalogos/agencias'
@@ -7,10 +7,18 @@ async function ingresar(page: Page, usuario = 'solicitante', destino = '/organiz
   await page.goto(`/api/v1/auth/login?usuario=${usuario}&return_to=${encodeURIComponent(destino)}`)
 }
 
-async function solicitarBaja(page: Page, codigo: string) {
+async function solicitarBaja(page: Page, codigo: string, conAviso = false) {
   await page.getByRole('button', { name: `Desactivar ${codigo}` }).click()
   const dialogo = page.getByRole('dialog')
   await dialogo.getByLabel('Motivo').fill('Cierre temporal')
+  if (conAviso) {
+    const aviso = new Date(Date.now() - 10 * 86_400_000)
+    await dialogo.getByLabel('Día').fill(String(aviso.getUTCDate()).padStart(2, '0'))
+    await dialogo.getByLabel('Mes').selectOption(String(aviso.getUTCMonth() + 1).padStart(2, '0'))
+    await dialogo.getByLabel('Año').fill(String(aviso.getUTCFullYear()))
+  } else {
+    await dialogo.getByLabel('La suspensión la dispuso el organismo de control').check()
+  }
   await dialogo.getByRole('button', { name: 'Solicitar desactivación' }).click()
   return dialogo
 }
@@ -81,8 +89,12 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Enter')
   const dialogo = page.getByRole('dialog')
-  await expect(dialogo.getByLabel('Código')).toBeFocused()
+  await expect(dialogo.getByLabel('Código', { exact: true })).toBeFocused()
   await page.keyboard.type('SUC-SUR')
+  await page.keyboard.press('Tab')
+  await expect(dialogo.getByRole('combobox', { name: 'Tipo' })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await page.getByRole('option', { name: 'Sucursal' }).press('Enter')
   await page.keyboard.press('Tab')
   await expect(dialogo.getByRole('combobox', { name: 'Ciudad' })).toBeFocused()
   await page.keyboard.press('Enter')
@@ -90,17 +102,16 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await page.keyboard.press('Enter')
   await expect(dialogo.getByRole('combobox', { name: 'Ciudad' })).toHaveText('Quito (Pichincha)')
   await expect(dialogo.getByRole('combobox', { name: 'Ciudad' })).toBeFocused()
-  for (const etiqueta of ['Teléfono', 'Dirección', 'Cancelar', 'Crear agencia']) {
+  for (const etiqueta of ['Teléfono', 'Dirección', 'Código SEPS', 'Responsable', 'Resolución del Consejo (apertura)', 'Permiso de funcionamiento']) {
     await page.keyboard.press('Tab')
-    const control = etiqueta === 'Cancelar' || etiqueta === 'Crear agencia'
-      ? dialogo.getByRole('button', { name: etiqueta })
-      : dialogo.getByLabel(etiqueta)
-    await expect(control).toBeFocused()
+    await expect(dialogo.getByLabel(etiqueta)).toBeFocused()
   }
-  await page.keyboard.press('Enter')
+  await dialogo.getByLabel('Resolución del Consejo (apertura)').fill('RES-1')
+  await dialogo.getByLabel('Permiso de funcionamiento').fill('PER-1')
+  await dialogo.getByRole('button', { name: 'Crear agencia' }).press('Enter')
   await expect(dialogo.getByText('Ya existe una agencia con ese código.')).toBeVisible()
-  await expect(dialogo.getByLabel('Código')).toBeFocused()
-  await dialogo.getByLabel('Código').fill('SUC-NUEVA')
+  await expect(dialogo.getByLabel('Código', { exact: true })).toBeFocused()
+  await dialogo.getByLabel('Código', { exact: true }).fill('SUC-NUEVA')
   await dialogo.getByRole('button', { name: 'Crear agencia' }).click()
   await expect(nueva).toBeFocused()
   const fila = page.getByRole('row').filter({ hasText: 'SUC-NUEVA' })
@@ -145,7 +156,9 @@ test('alta inactiva por teclado, duplicado, edición y reactivación', async ({ 
   await page.keyboard.press('Escape')
   await fila.getByRole('button', { name: 'Activar SUC-NUEVA' }).click()
   await dialogo.getByLabel('Motivo').fill('Apertura')
+  const activacion = page.waitForRequest((r) => r.method() === 'PATCH')
   await dialogo.getByRole('button', { name: 'Activar', exact: true }).click()
+  expect((await activacion).postDataJSON()).toEqual({ estado: 'A', motivo: 'Apertura' })
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   expect(await (await page.request.get(catalogo)).json()).toContainEqual(expect.objectContaining({ codigo: 'SUC-NUEVA' }))
 })
@@ -156,7 +169,11 @@ test('bloqueos y baja pendiente hasta que otra sesión aprueba en E0-08', async 
   await expect(bloqueada.getByRole('alert').getByRole('listitem')).toHaveText(['jornadas de caja abiertas', 'bóvedas activas'])
   await page.keyboard.press('Escape')
 
-  await solicitarBaja(page, 'SUC-NORTE')
+  const suspension = page.waitForRequest((r) => r.method() === 'PATCH')
+  await solicitarBaja(page, 'SUC-NORTE', true)
+  const enviado = (await suspension).postDataJSON()
+  expect(enviado).toMatchObject({ estado: 'I', fechaAvisoCierre: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) })
+  expect(enviado).not.toHaveProperty('cierreDispuestoPorControl')
   const fila = page.getByRole('row').filter({ hasText: 'SUC-NORTE' })
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible()
   const enlace = page.getByRole('link', { name: 'Consultar solicitud' })
@@ -299,4 +316,79 @@ test('Parametros conserva Global y la agencia al abrir y volver del detalle', as
   await cobertura.getByRole('row', { name: /^Global / }).getByRole('link', { name: 'Ver' }).click()
   await expect(page).toHaveURL(/idAgencia=$/)
   await expect(vigente.getByText('6 meses', { exact: true })).toBeVisible()
+})
+
+async function aprobar(browser: Browser, id: string, comprobar: (aprobador: Page) => Promise<void>) {
+  const segunda = await browser.newContext()
+  try {
+    const aprobador = await segunda.newPage()
+    await ingresar(aprobador, 'aprobador', `/aprobaciones/${id}`)
+    await comprobar(aprobador)
+    await aprobador.getByRole('button', { name: 'Aprobar', exact: true }).click()
+    await aprobador.getByRole('dialog').getByRole('button', { name: 'Aprobar', exact: true }).click()
+    await expect(aprobador.getByText('Ejecutada', { exact: true }).first()).toBeVisible()
+  } finally {
+    await segunda.close()
+  }
+}
+
+const idSolicitud = async (page: Page) => (await page.getByRole('link', { name: 'Consultar solicitud' }).getAttribute('href'))!.split('/').at(-1)!
+
+test('PAR-I01: crea la ventanilla Agencia Norte sin desembolsos y la cierra reasignando sus cuentas', async ({ page, browser }) => {
+  await ingresar(page)
+  await page.getByRole('button', { name: 'Nueva agencia' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Código', { exact: true }).fill('agencia-norte')
+  await dialogo.getByRole('combobox', { name: 'Tipo' }).click()
+  await page.getByRole('option', { name: 'Ventanilla' }).click()
+  await dialogo.getByRole('combobox', { name: 'Ciudad' }).click()
+  await page.getByRole('option', { name: 'Quito (Pichincha)' }).click()
+  await dialogo.getByRole('button', { name: 'Crear agencia' }).click()
+  const fila = page.getByRole('row').filter({ hasText: 'AGENCIA-NORTE' })
+  await expect(fila).toContainText('Ventanilla')
+
+  await page.getByRole('link', { name: 'Actividades permitidas' }).click()
+  await page.getByLabel('Tipo de oficina').selectOption('Ventanilla')
+  await expect(page.getByText(/todo lo que no quede permitido se bloquea/)).toBeVisible()
+  await page.getByRole('checkbox', { name: 'Desembolso de crédito' }).uncheck()
+  // Las interbancarias usan el código que configuró la institución
+  await page.getByLabel('Otro código de transacción').fill('Transferencia_SPI')
+  await page.getByRole('button', { name: 'Agregar transacción' }).click()
+  await page.getByLabel('Motivo').fill('Ventanilla sin desembolsos')
+  const envio = page.waitForRequest((r) => r.method() === 'PUT')
+  await page.getByRole('button', { name: 'Solicitar aprobación de la matriz' }).click()
+  // La matriz viaja completa, con lo permitido y lo bloqueado
+  const { actividades } = (await envio).postDataJSON()
+  expect(actividades).toHaveLength(9)
+  expect(actividades).toContainEqual({ codigoTransaccion: 'Transferencia_SPI', idProducto: null, permitida: true })
+  expect(actividades).toContainEqual({ codigoTransaccion: 'Desembolso_Credito', idProducto: null, permitida: false })
+  await aprobar(browser, await idSolicitud(page), async (aprobador) => {
+    await expect(aprobador.getByRole('row', { name: /Desembolso de crédito/ })).toContainText('Bloqueada')
+  })
+
+  await page.goto('/organizacion/agencias')
+  const cerrar = () => fila.getByRole('button', { name: 'Cerrar oficina AGENCIA-NORTE' }).click()
+  await cerrar()
+  await dialogo.getByLabel('Oficina de destino').selectOption('001')
+  await dialogo.getByLabel('Motivo').fill('Traspaso por cierre')
+  await dialogo.getByRole('button', { name: 'Solicitar reasignación' }).click()
+  await aprobar(browser, await idSolicitud(page), async (aprobador) => {
+    await expect(aprobador.getByText('Cuentas por reasignar')).toBeVisible()
+    await expect(aprobador.getByText('Cuenta contable 2101: USD 15.50')).toBeVisible()
+  })
+
+  await cerrar()
+  await dialogo.getByLabel('Resolución del Consejo (cierre)').fill('RES-CIERRE-1')
+  await dialogo.getByLabel('El cierre lo dispuso el organismo de control').check()
+  await dialogo.getByLabel('Motivo').fill('Cierre de la oficina')
+  await dialogo.getByRole('button', { name: 'Solicitar cierre' }).click()
+  await aprobar(browser, await idSolicitud(page), async (aprobador) => {
+    await expect(aprobador.getByRole('row', { name: /Estado/ })).toContainText('Cerrada')
+  })
+
+  await page.reload()
+  await expect(fila).toHaveCount(0)
+  await page.getByLabel('Estado', { exact: true }).selectOption('C')
+  await expect(fila).toContainText('Cerrada')
+  await expect(fila.getByRole('button', { name: 'Informe a la Asamblea de AGENCIA-NORTE' })).toBeVisible()
 })

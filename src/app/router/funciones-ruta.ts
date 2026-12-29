@@ -11,7 +11,7 @@ export function funcionesDeRuta(ruta: string): readonly string[] | null {
   if (ruta === '/tarjetas') return ['tarjetas.consultar']
   if (/^\/tarjetas\/[^/]+$/.test(ruta)) return ['tarjetas.consultar', 'tarjetas.verHistorial']
   if (ruta === '/organizacion/entidad') return ['entidad.consultar']
-  if (ruta === '/organizacion/agencias') return ['agencias.consultar']
+  if (ruta === '/organizacion/agencias' || ruta === '/organizacion/agencias/actividades') return ['agencias.consultar']
   if (ruta === '/productos' || ruta.startsWith('/productos/')) return ['productos.consultar']
   if (ruta === '/catalogos') return ['catalogos.consultar']
   if (ruta === '/contabilidad/asientos/nuevo' || /^\/contabilidad\/asientos\/[^/]+\/editar$/.test(ruta)) return ['contabilidad.asientos.registrar']

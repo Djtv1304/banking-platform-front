@@ -1,5 +1,5 @@
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle } from 'lucide-react'
 
@@ -13,15 +13,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  FechaInput,
   Input,
 } from '@/shared/ui'
+import { fechaEcuador } from '@/shared/lib'
 import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contract'
 import { CampoAgencia, inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { useCambiarEstadoAgencia } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import {
   mensajeErrorAgenciaLocalizado,
   cambioEstadoAgenciaFormSchema,
-  type MotivoFormData,
   type MotivoFormInput,
 } from '@/features/organizacion/lib/agencia-form'
 import { a11yCampo, type AccionEstado } from '@/features/organizacion/lib/agencias'
@@ -31,6 +32,8 @@ export interface CambioEstado {
   agencia: Pick<AgenciaDetalle, 'idAgencia' | 'codigo'>
   accion: AccionEstado
 }
+
+type CamposEstado = MotivoFormInput & { confirmacion: string; fechaAviso: string; dispuestoPorControl: boolean }
 
 interface CambiarEstadoAgenciaDialogProps {
   /** null = cerrado */
@@ -105,16 +108,17 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
   const textos = TEXTOS[accion]
   const {
     register,
+    control,
     handleSubmit,
     formState: { errors },
-  } = useForm<MotivoFormInput & { confirmacion: string }, unknown, MotivoFormData & { confirmacion: string }>({
-    resolver: zodResolver(cambioEstadoAgenciaFormSchema(accion)),
-    defaultValues: { motivo: '', confirmacion: '' },
+  } = useForm<CamposEstado, unknown, CamposEstado>({
+    resolver: zodResolver(cambioEstadoAgenciaFormSchema(accion, fechaEcuador())),
+    defaultValues: { motivo: '', confirmacion: '', fechaAviso: '', dispuestoPorControl: false },
   })
 
-  const guardar = ({ motivo }: MotivoFormData) => {
+  const guardar = ({ motivo, fechaAviso, dispuestoPorControl }: CamposEstado) => {
     const cuerpos = {
-      desactivar: { estado: 'I', motivo },
+      desactivar: { estado: 'I', motivo, ...(dispuestoPorControl ? { cierreDispuestoPorControl: true } : { fechaAvisoCierre: fechaAviso }) },
       activar: { estado: 'A', motivo },
       eliminar: { estado: 'E', motivo, confirmacion: 'ELIMINAR' },
       restaurar: { restaurar: true, motivo },
@@ -141,6 +145,28 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
           {...register('motivo')}
         />
       </CampoAgencia>
+
+      {accion === 'desactivar' && (
+        <fieldset disabled={actualizar.isPending} className="flex flex-col gap-4">
+          <label className="flex items-start gap-2 text-sm text-heading">
+            <input type="checkbox" className="mt-1 size-4" {...register('dispuestoPorControl')} />
+            {t('La suspensión la dispuso el organismo de control')}
+          </label>
+          <Controller
+            control={control}
+            name="fechaAviso"
+            render={({ field }) => (
+              <FechaInput
+                id="agencia-fecha-aviso" label={t('Fecha del aviso a la Superintendencia y al público')} value={field.value}
+                onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref} inputClassName={inputClassName}
+                invalid={!!errors.fechaAviso} errorId={errors.fechaAviso ? 'agencia-fecha-aviso-error' : undefined}
+              />
+            )}
+          />
+          {errors.fechaAviso?.message && <p id="agencia-fecha-aviso-error" role="alert" className="text-sm text-destructive">{tKnown(errors.fechaAviso.message)}</p>}
+          <p className="text-xs text-muted-foreground">{t('Debe haberse publicado al menos 5 días antes. No se pide si la dispuso el organismo de control.')}</p>
+        </fieldset>
+      )}
 
       {accion === 'eliminar' && (
         <CampoAgencia id="agencia-confirmar-eliminacion" label={t('Escribe ELIMINAR para confirmar')} error={errors.confirmacion?.message ? tKnown(errors.confirmacion.message) : undefined}>

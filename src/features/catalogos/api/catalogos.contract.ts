@@ -102,7 +102,7 @@ export const agenciaSchema = z.object({
   idAgencia: z.string(),
   codigo: z.string(),
   nombre: z.string(),
-  tipoAgencia: z.enum(['Matriz', 'Sucursal']),
+  tipoAgencia: z.enum(['Matriz', 'Sucursal', 'Agencia', 'Ventanilla', 'Movil', 'CNB']),
   provincia: z.string(),
   ciudad: z.string(),
   estado: z.enum(['A', 'I', 'C']),

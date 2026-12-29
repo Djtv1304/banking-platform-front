@@ -5,7 +5,7 @@ describe('Borrador de configuración inicial de la cooperativa', () => {
   it('empieza vacío, sin asignar datos institucionales ni identificadores administrados por backend', () => {
     const borrador = valoresEntidadInicial()
     expect(borrador.tipoOrganizacion).toBe('Cooperativa de Ahorro y Credito')
-    expect(Object.entries(borrador).filter(([key]) => key !== 'tipoOrganizacion').every(([, valor]) => valor === '')).toBe(true)
+    expect(Object.entries(borrador).filter(([key]) => key !== 'tipoOrganizacion').every(([, valor]) => valor === '' || (Array.isArray(valor) && valor.length === 0))).toBe(true)
     expect(borrador).not.toHaveProperty('idEntidad')
     expect(borrador).not.toHaveProperty('modificadoPor')
     expect(borrador).not.toHaveProperty('estado')

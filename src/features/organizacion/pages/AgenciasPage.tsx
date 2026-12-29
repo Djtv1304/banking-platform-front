@@ -1,15 +1,16 @@
 import { hasAnyRole, hasPermission, permiteModulo, PERMISOS, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { useRef, useState } from 'react'
 import { Link } from 'react-router'
-import { Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { DoorClosed, FileText, Landmark, Pencil, Plus, Power, Trash2 } from 'lucide-react'
 
+import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, Input, Label, Paginacion } from '@/shared/ui'
 import { AvisoRequiereAprobacion } from '@/features/aprobaciones'
 import { useCiudades } from '@/features/catalogos'
 import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contract'
-import { useAgenciasAdmin } from '@/features/organizacion/hooks/useAgenciasAdmin'
+import { useAgenciasAdmin, useAgenciasCerradas } from '@/features/organizacion/hooks/useAgenciasAdmin'
 import { mensajeErrorAgenciaLocalizado } from '@/features/organizacion/lib/agencia-form'
 import { AgenciaFormDialog, type ModoAgencia } from '@/features/organizacion/components/AgenciaFormDialog'
 import { BovedasAgenciaDialog } from '@/features/organizacion/components/BovedasAgenciaDialog'
@@ -18,8 +19,9 @@ import { EstadoAgenciaBadge } from '@/features/organizacion/components/EstadoAge
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
+import { CierreAgenciaDialog, InformeCierreDialog } from '@/features/organizacion/components/CierreAgenciaDialog'
 import { presentarAvisoAgencia, type AvisoAgencia } from '@/features/organizacion/lib/aviso-agencia'
-import { accionEstado, ETIQUETA_ESTADO } from '@/features/organizacion/lib/agencias'
+import { accionEstado, ETIQUETA_ESTADO, ETIQUETA_TIPO } from '@/features/organizacion/lib/agencias'
 
 const TAMANO_PAGINA = 10
 export function AgenciasPage() {
@@ -35,9 +37,10 @@ export function AgenciasPage() {
   const puedeEditar = usePuedeFuncion('agencias.editar', esAdmin)
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', esAdmin)
   const agencias = useAgenciasAdmin()
+  const [estado, setEstado] = useState('')
+  const cerradas = useAgenciasCerradas(estado === 'C')
   const ciudades = useCiudades('ECU')
   const [filtro, setFiltro] = useState('')
-  const [estado, setEstado] = useState('')
   const [pagina, setPagina] = useState(1)
   const botonNueva = useRef<HTMLButtonElement>(null)
   const disparador = useRef<HTMLElement | null>(null)
@@ -48,6 +51,8 @@ export function AgenciasPage() {
   const [formulario, setFormulario] = useState<ModoAgencia | null>(null)
   const [agenciaBovedas, setAgenciaBovedas] = useState<AgenciaDetalle | null>(null)
   const [cambio, setCambio] = useState<CambioEstado | null>(null)
+  const [cierre, setCierre] = useState<AgenciaDetalle | null>(null)
+  const [informe, setInforme] = useState<AgenciaDetalle | null>(null)
   const [confirmacion, setConfirmacion] = useState<AvisoAgencia | number | null>(null)
 
   const abrirFormulario = (modo: ModoAgencia) => {
@@ -60,6 +65,11 @@ export function AgenciasPage() {
     disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
     setConfirmacion(null)
     setCambio(nuevo)
+  }
+
+  const recordarDisparador = () => {
+    disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setConfirmacion(null)
   }
 
   const alGuardar = (mensaje: AvisoAgencia | number) => {
@@ -79,8 +89,12 @@ export function AgenciasPage() {
     if (agencias.isPending) return <Cargando texto={t('Cargando agencias…')} />
     if (agencias.data.length === 0) return <Aviso>{t('Todavía no hay agencias registradas.')}</Aviso>
     const busqueda = filtro.trim().toUpperCase()
-    const filtradas = agencias.data.filter((agencia) =>
-      (agencia.estado === 'A' || agencia.estado === 'I') && (!estado || agencia.estado === estado) &&
+    if (estado === 'C' && cerradas.isError) {
+      return <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(cerradas.error), tKnown)}<Button variant="outline" onClick={() => void cerradas.refetch()}>{t('Reintentar')}</Button></Aviso>
+    }
+    if (estado === 'C' && cerradas.isPending) return <Cargando texto={t('Cargando agencias…')} />
+    const filtradas = (estado === 'C' ? cerradas.data ?? [] : agencias.data).filter((agencia) =>
+      (estado === 'C' || agencia.estado === 'A' || agencia.estado === 'I') && (!estado || agencia.estado === estado) &&
       (agencia.codigo.toUpperCase().includes(busqueda) || agencia.idAgencia.includes(busqueda)),
     )
     const totalPaginas = Math.max(1, Math.ceil(filtradas.length / TAMANO_PAGINA))
@@ -98,7 +112,7 @@ export function AgenciasPage() {
             <Label htmlFor="filtro-estado-agencia">{t('Estado')}</Label>
             <select id="filtro-estado-agencia" className="block h-9 rounded-md border border-input bg-field px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring" value={estado} onChange={(event) => { setEstado(event.target.value); setPagina(1) }}>
               <option value="">{t('Todos')}</option>
-              {(['A', 'I'] as const).map(valor => <option key={valor} value={valor}>{tKnown(ETIQUETA_ESTADO[valor])}</option>)}
+              {(['A', 'I', 'C'] as const).map(valor => <option key={valor} value={valor}>{tKnown(ETIQUETA_ESTADO[valor])}</option>)}
             </select>
           </div>
           <ExportarCsvButton ruta="/api/v1/organizacion/agencias" parametros={{ ...(estado ? { estado } : {}), ...(busqueda ? { q: busqueda } : {}) }} archivo="agencias.csv" />
@@ -112,6 +126,9 @@ export function AgenciasPage() {
               puedeEstado={puedeEstado}
               onEditar={(agencia) => abrirFormulario({ tipo: 'editar', agencia })}
               onCambiarEstado={abrirCambio}
+              puedeCerrar={puedeEstado || puedeEditar}
+              onCerrarOficina={(agencia) => { recordarDisparador(); setCierre(agencia) }}
+              onInforme={(agencia) => { recordarDisparador(); setInforme(agencia) }}
               onBovedas={(agencia) => {
                 disparador.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
                 setAgenciaBovedas(agencia)
@@ -136,11 +153,12 @@ export function AgenciasPage() {
         <div>
           <h1 className="text-[32px] leading-tight font-bold tracking-tight text-heading sm:text-[40px]">{t('Agencias')}</h1>
           <p className="mt-2 text-base text-muted-foreground">
-            {t('Matriz y sucursales de la cooperativa.')}{esAdmin && ` ${t('Crea agencias, corrige sus datos o cambia su estado.')}`}
+            {t('Matriz y demás oficinas de la cooperativa.')}{esAdmin && ` ${t('Crea agencias, corrige sus datos o cambia su estado.')}`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {hasAnyRole(roles, PARAMETROS_ROLES) && <Button asChild variant="outline"><Link to="/parametros">{t('Parámetros')}</Link></Button>}
+          <Button asChild variant="outline"><Link to="/organizacion/agencias/actividades">{t('Actividades permitidas')}</Link></Button>
           {verDirectorios && <Button asChild variant="outline"><Link to="/organizacion/directorios">{t('Directorios')}</Link></Button>}
           {puedeCrear && <Button ref={botonNueva} disabled={!agencias.isSuccess} size="lg" onClick={() => abrirFormulario({ tipo: 'crear' })} className="rounded-lg px-4 font-semibold">
           <Plus />
@@ -158,6 +176,16 @@ export function AgenciasPage() {
       <AgenciaFormDialog modo={formulario} onCerrar={() => setFormulario(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
       <BovedasAgenciaDialog agencia={agenciaBovedas} puedeEditar={puedeEditar} onCerrar={() => setAgenciaBovedas(null)} onRestaurarFoco={restaurarFoco} />
       <CambiarEstadoAgenciaDialog cambio={cambio} onCerrar={() => setCambio(null)} onGuardado={alGuardar} onRestaurarFoco={restaurarFoco} />
+      <CierreAgenciaDialog
+        agencia={cierre}
+        destinos={(agencias.data ?? []).filter((a) => a.estado === 'A' && a.idAgencia !== cierre?.idAgencia)}
+        puedeReasignar={puedeEditar}
+        puedeCerrar={puedeEstado}
+        onCerrar={() => setCierre(null)}
+        onGuardado={(id) => { setCierre(null); setConfirmacion(id) }}
+        onRestaurarFoco={restaurarFoco}
+      />
+      <InformeCierreDialog agencia={informe} onCerrar={() => setInforme(null)} onGuardado={(mensaje) => { setInforme(null); setConfirmacion(mensaje) }} onRestaurarFoco={restaurarFoco} />
     </div>
   )
 }
@@ -170,9 +198,12 @@ interface TablaAgenciasProps {
   onEditar: (agencia: AgenciaDetalle) => void
   onCambiarEstado: (cambio: CambioEstado) => void
   onBovedas: (agencia: AgenciaDetalle) => void
+  puedeCerrar: boolean
+  onCerrarOficina: (agencia: AgenciaDetalle) => void
+  onInforme: (agencia: AgenciaDetalle) => void
 }
 
-function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas }: TablaAgenciasProps) {
+function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar, onCambiarEstado, onBovedas, puedeCerrar, onCerrarOficina, onInforme }: TablaAgenciasProps) {
   const conBoveda = useAuthStore(state => permiteModulo('/bovedas', state.user?.modulos))
   const t = useTranslate()
   return (
@@ -208,7 +239,7 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                   <span className="block font-semibold text-heading">{agencia.codigo}</span>
                   <span className="text-xs text-muted-foreground">ID {agencia.idAgencia}</span>
                 </td>
-                <td className="px-3 py-3 text-heading">{agencia.tipoAgencia === 'Matriz' ? t('Matriz') : t('Sucursal')}</td>
+                <td className="px-3 py-3 text-heading">{t(ETIQUETA_TIPO[agencia.tipoAgencia] as Message)}</td>
                 <td className="px-3 py-3">
                   <span className="block text-heading">{ciudad?.nombre ?? t('Ciudad {id}', { id: agencia.idCiudad })}</span>
                   <span className="text-xs text-muted-foreground">{ciudad?.provincia}</span>
@@ -236,12 +267,26 @@ function TablaAgencias({ agencias, ciudades, puedeEditar, puedeEstado, onEditar,
                         <Power />
                         {accion === 'desactivar' ? t('Desactivar') : t('Activar')}
                       </Button>}
-                      {puedeEstado && agencia.estado === 'I' && agencia.tipoAgencia === 'Sucursal' && (
+                      {puedeCerrar && agencia.tipoAgencia !== 'Matriz' && (
+                        <Button variant="outline" size="sm" onClick={() => onCerrarOficina(agencia)} aria-label={t('Cerrar oficina {codigo}', { codigo: agencia.codigo })}>
+                          <DoorClosed />
+                          {t('Cerrar oficina')}
+                        </Button>
+                      )}
+                      {puedeEstado && agencia.estado === 'I' && agencia.tipoAgencia !== 'Matriz' && (
                         <Button variant="destructive" size="sm" onClick={() => onCambiarEstado({ agencia, accion: 'eliminar' })} aria-label={t('Eliminar {codigo}', { codigo: agencia.codigo })}>
                           <Trash2 />
                           {t('Eliminar')}
                         </Button>
                       )}
+                    </div>
+                  ) : agencia.estado === 'C' && puedeEditar ? (
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {agencia.fechaCierre && <span className="text-xs text-muted-foreground">{t('Cerrada el {fecha}', { fecha: agencia.fechaCierre })}</span>}
+                      <Button variant="ghost" size="sm" onClick={() => onInforme(agencia)} aria-label={t('Informe a la Asamblea de {codigo}', { codigo: agencia.codigo })}>
+                        <FileText />
+                        {t('Informe a la Asamblea')}
+                      </Button>
                     </div>
                   ) : (
                     <span className="block text-right text-xs text-muted-foreground">{t('Sin acciones')}</span>

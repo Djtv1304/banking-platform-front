@@ -1,11 +1,12 @@
+import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { useEffect, useState } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { useState } from 'react'
+import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, Save } from 'lucide-react'
 
 import { toApiError } from '@/shared/api'
-import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ErrorApi } from '@/shared/ui'
+import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FechaInput, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, ErrorApi } from '@/shared/ui'
 import { useCiudades, type Ciudad } from '@/features/catalogos'
 import type { AgenciaDetalle } from '@/features/organizacion/api/agencias.contract'
 import { CampoAgencia, inputClassName, selectClassName } from '@/features/organizacion/components/CampoAgencia'
@@ -15,7 +16,8 @@ import {
   campoDelError,
   esquemaTipoAgencia,
   MAX_LONGITUD_CODIGO_AGENCIA,
-  soloPermitirSucursal,
+  sinOpcionMatriz,
+  problemaOficinaActiva,
   mensajeErrorAgencia,
   mensajeErrorAgenciaLocalizado,
   payloadCrear,
@@ -26,7 +28,7 @@ import {
   type AgenciaFormInput,
 } from '@/features/organizacion/lib/agencia-form'
 import type { AvisoAgencia } from '@/features/organizacion/lib/aviso-agencia'
-import { a11yCampo } from '@/features/organizacion/lib/agencias'
+import { a11yCampo, ETIQUETA_TIPO, TIPOS_AGENCIA } from '@/features/organizacion/lib/agencias'
 
 const AYUDA_CODIGO = `Hasta ${MAX_LONGITUD_CODIGO_AGENCIA} letras, números o guiones.`
 
@@ -36,7 +38,8 @@ interface AgenciaFormDialogProps {
   /** null = cerrado */
   modo: ModoAgencia | null
   onCerrar: () => void
-  onGuardado: (mensaje: AvisoAgencia) => void
+  /** Un número es la solicitud que queda pendiente de una segunda persona */
+  onGuardado: (mensaje: AvisoAgencia | number) => void
   onRestaurarFoco: () => void
 }
 
@@ -82,7 +85,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
         actualizar={actualizar}
         detalle={detalle.data ?? null}
         ciudades={ciudades.data}
-        soloSucursal={soloPermitirSucursal(agencias.data, detalle.data?.tipoAgencia)}
+        sinMatriz={sinOpcionMatriz(agencias.data, detalle.data?.tipoAgencia)}
         onCancelar={cerrar}
         onGuardado={(mensaje) => { crear.reset(); actualizar.reset(); onGuardado(mensaje) }}
       />
@@ -91,7 +94,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
 
   return (
     <Dialog open={modo !== null} onOpenChange={(abierto) => !abierto && !guardando && cerrar()}>
-      <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="gap-5 p-6 sm:max-w-lg">
+      <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(event) => { event.preventDefault(); onRestaurarFoco() }} className="max-h-[90dvh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="text-lg font-semibold text-heading">
             {modo?.tipo === 'editar' ? t('Editar agencia {codigo}', { codigo: modo.agencia.codigo }) : t('Nueva agencia')}
@@ -118,21 +121,19 @@ interface FormularioAgenciaProps {
   /** Solo al editar: lo que devolvió GET /agencias/{id} */
   detalle: AgenciaDetalle | null
   ciudades: Ciudad[]
-  soloSucursal: boolean
+  sinMatriz: boolean
   onCancelar: () => void
-  onGuardado: (mensaje: AvisoAgencia) => void
+  onGuardado: (mensaje: AvisoAgencia | number) => void
 }
 
-function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSucursal, onCancelar, onGuardado }: FormularioAgenciaProps) {
+function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, sinMatriz, onCancelar, onGuardado }: FormularioAgenciaProps) {
   const t = useTranslate()
   const tKnown = useTranslateKnown()
   const editando = modo.tipo === 'editar'
   // Se calcula una vez al abrir: es la base para saber qué cambió
-  const [inicial] = useState(() => (detalle ? valoresEdicion(detalle) : {
-    ...VALORES_NUEVA,
-    tipoAgencia: soloSucursal ? 'Sucursal' : '',
-  }))
+  const [inicial] = useState(() => (detalle ? valoresEdicion(detalle) : { ...VALORES_NUEVA, tipoAgencia: sinMatriz ? 'Sucursal' : '' }))
   const [sinCambios, setSinCambios] = useState(false)
+  const [problema, setProblema] = useState<Message | null>(null)
   const mutacion = editando ? actualizar : crear
 
   const {
@@ -140,17 +141,14 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
     control,
     handleSubmit,
     setError,
-    setValue,
     formState: { errors },
   } = useForm<AgenciaFormInput, unknown, AgenciaFormData>({
-    resolver: zodResolver(esquemaTipoAgencia(soloSucursal)),
+    resolver: zodResolver(esquemaTipoAgencia(sinMatriz)),
     defaultValues: inicial,
   })
-
-  // Si el catálogo se actualiza, conserva el resto del borrador.
-  useEffect(() => {
-    if (soloSucursal) setValue('tipoAgencia', 'Sucursal', { shouldValidate: true })
-  }, [soloSucursal, setValue])
+  const tipoElegido = useWatch({ control, name: 'tipoAgencia' })
+  const activa = detalle?.estado === 'A'
+  const cambiaTipoActiva = activa && tipoElegido !== inicial.tipoAgencia
 
   // Si el error del backend corresponde a un campo, se muestra junto a él
   const errorApi = mutacion.error ? toApiError(mutacion.error) : null
@@ -163,6 +161,7 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
 
   const guardar = (datos: AgenciaFormData) => {
     setSinCambios(false)
+    setProblema(null)
     if (modo.tipo === 'crear') {
       crear.mutate(payloadCrear(datos), {
         onSuccess: (agencia) => onGuardado({ tipo: 'creada', codigo: agencia.codigo, id: agencia.idAgencia }),
@@ -175,13 +174,28 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
       setSinCambios(true)
       return
     }
+    const impedimento = activa ? problemaOficinaActiva(body, datos.motivo) : null
+    if (impedimento) {
+      setProblema(impedimento)
+      return
+    }
     actualizar.mutate(
-      { idAgencia: modo.agencia.idAgencia, body },
-      { onSuccess: (agencia) => onGuardado({ tipo: 'editada', codigo: agencia.codigo, id: agencia.idAgencia }), onError: alFallar },
+      { idAgencia: modo.agencia.idAgencia, body: cambiaTipoActiva ? { ...body, motivo: datos.motivo } : body },
+      { onSuccess: (resultado) => onGuardado('idSolicitud' in resultado ? resultado.idSolicitud : { tipo: 'editada', codigo: resultado.codigo, id: resultado.idAgencia }), onError: alFallar },
     )
   }
 
   const opcional = editando ? t('Opcional. Si lo vacías, se borra.') : t('Opcional.')
+  const paraActivar = t('Necesario para activar la oficina (salvo la Matriz).')
+
+  const campoTexto = (name: 'codigoSeps' | 'responsable' | 'resolucionApertura' | 'permisoFuncionamiento', id: string, etiqueta: string, max: number, ayuda: string) => {
+    const error = errors[name]?.message
+    return (
+      <CampoAgencia id={id} label={etiqueta} error={error ? tKnown(error) : undefined} ayuda={ayuda}>
+        <Input id={id} autoComplete="off" maxLength={max} className={inputClassName} {...a11yCampo(id, error, ayuda)} {...register(name)} />
+      </CampoAgencia>
+    )
+  }
 
   return (
     <form onSubmit={handleSubmit(guardar)} noValidate className="flex flex-col gap-5">
@@ -201,18 +215,19 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
             control={control}
             name="tipoAgencia"
             render={({ field }) => (
-              <Select value={field.value} onValueChange={field.onChange} disabled={soloSucursal}>
+              <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger id="agencia-tipo" ref={field.ref} onBlur={field.onBlur} className={selectClassName} {...a11yCampo('agencia-tipo', errors.tipoAgencia?.message)}>
                   <SelectValue placeholder={t('Elige el tipo')} />
                 </SelectTrigger>
                 <SelectContent>
-                  {!soloSucursal && <SelectItem value="Matriz">{t('Matriz')}</SelectItem>}
-                  <SelectItem value="Sucursal">{t('Sucursal')}</SelectItem>
+                  {TIPOS_AGENCIA.filter((tipo) => tipo !== 'Matriz' || !sinMatriz).map((tipo) => (
+                    <SelectItem key={tipo} value={tipo}>{t(ETIQUETA_TIPO[tipo] as Message)}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             )}
           />
-          {soloSucursal && <p className="text-sm text-muted-foreground">{t('Ya existe una Matriz. Esta agencia solo puede ser Sucursal.')}</p>}
+          {sinMatriz && <p className="text-sm text-muted-foreground">{t('Ya existe una Matriz: no puede haber otra.')}</p>}
         </CampoAgencia>
         <CampoAgencia id="agencia-ciudad" label={t('Ciudad')} error={errors.idCiudad?.type === 'server' && errorApi ? mensajeErrorAgenciaLocalizado(errorApi, tKnown) : errors.idCiudad?.message ? tKnown(errors.idCiudad.message) : undefined}>
           <Controller
@@ -262,7 +277,35 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, soloSuc
             />
           </CampoAgencia>
         </div>
+        {campoTexto('codigoSeps', 'agencia-codigo-seps', t('Código SEPS'), 20, opcional)}
+        {campoTexto('responsable', 'agencia-responsable', t('Responsable'), 150, opcional)}
+        {campoTexto('resolucionApertura', 'agencia-resolucion', t('Resolución del Consejo (apertura)'), 100, paraActivar)}
+        {campoTexto('permisoFuncionamiento', 'agencia-permiso', t('Permiso de funcionamiento'), 100, paraActivar)}
+        <div className="sm:col-span-2">
+          <Controller
+            control={control}
+            name="fechaInformeAsambleaApertura"
+            render={({ field }) => (
+              <FechaInput
+                id="agencia-informe-apertura" label={t('Informe a la Asamblea (apertura)')} value={field.value} onChange={field.onChange}
+                onBlur={field.onBlur} inputRef={field.ref} inputClassName={inputClassName}
+                invalid={!!errors.fechaInformeAsambleaApertura}
+                errorId={errors.fechaInformeAsambleaApertura ? 'agencia-informe-apertura-error' : undefined}
+              />
+            )}
+          />
+          {errors.fechaInformeAsambleaApertura?.message && <p id="agencia-informe-apertura-error" className="text-sm text-destructive">{tKnown(errors.fechaInformeAsambleaApertura.message)}</p>}
+        </div>
+        {cambiaTipoActiva && (
+          <div className="sm:col-span-2">
+            <CampoAgencia id="agencia-motivo-tipo" label={t('Motivo del cambio de tipo')} ayuda={t('El cambio queda pendiente hasta que otra persona lo apruebe.')}>
+              <Input id="agencia-motivo-tipo" autoComplete="off" maxLength={300} className={inputClassName} aria-describedby="agencia-motivo-tipo-ayuda" {...register('motivo')} />
+            </CampoAgencia>
+          </div>
+        )}
       </div>
+
+      {problema && <Aviso tono="error">{t(problema)}</Aviso>}
 
       {sinCambios && <Aviso>{t('No cambiaste ningún dato: no hay nada que guardar.')}</Aviso>}
       {errorGeneral && <Aviso tono="error">{errorGeneral}</Aviso>}

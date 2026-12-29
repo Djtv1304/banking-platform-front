@@ -98,3 +98,24 @@ test('muestra requisitos pendientes sin habilitar el desembolso y recupera el co
   await expect(page.getByRole('status').filter({ hasText: 'DES-QA-1' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Solicitar reverso' })).toBeVisible()
 })
+
+test('PAR-006: en una oficina que no permite desembolsos se rechaza con el motivo', async ({ page }) => {
+  const motivo = 'La oficina AGENCIA-NORTE (Ventanilla) no tiene permitida la transacción Desembolso_Credito.'
+  await page.route('**/api/v1/**', async route => {
+    const ruta = new URL(route.request().url()).pathname
+    if (ruta.endsWith('/desembolsos/pendientes')) return route.fulfill({ json: [solicitud] })
+    if (ruta.endsWith('/7/desembolso') && route.request().method() === 'GET') {
+      return route.fulfill({ json: { ...solicitud, estadoSolicitud: 'APROBADA', requisitos: [], solca: '12.50', neto: '2487.50', bloqueos: [], puedeDesembolsar: true, comprobante: null } })
+    }
+    if (ruta.endsWith('/7/desembolso')) {
+      return route.fulfill({ status: 409, json: { codigo: 'ACTIVIDAD_NO_PERMITIDA_EN_OFICINA', detail: motivo } })
+    }
+    return route.fulfill({ status: 404 })
+  })
+  await simularSesionCredito(page, supervisor, agencia)
+  await page.goto('/creditos/desembolsos')
+  await page.getByRole('button', { name: /SOL-QA-7/ }).click()
+  await page.getByLabel('Confirmo el desembolso', { exact: false }).check()
+  await page.getByRole('button', { name: 'Desembolsar', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: motivo })).toBeVisible()
+})
