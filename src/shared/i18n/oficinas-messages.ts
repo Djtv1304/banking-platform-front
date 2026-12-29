@@ -116,4 +116,7 @@ export const oficinasMessages = {
   "Agregar excepción": "Add exception",
   "No pudimos cargar los productos.": "We could not load the products.",
   "Solicitar aprobación de la matriz": "Request matrix approval",
+  "Cierre o suspensión dispuesto por el organismo de control": "Closure or suspension ordered by the supervisory body",
+  "Informe a la Asamblea (cierre)": "Report to the Assembly (closure)",
+  "Fecha de cierre": "Closing date",
 } as const
