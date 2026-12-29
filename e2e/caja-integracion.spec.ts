@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -24,6 +25,8 @@ const valorProgramado = {
 }
 const aprobacion = (idSolicitud: number) => ({ idSolicitud, estado: 'Pendiente', requiereAprobacion: true })
 const avisoAprobacion = 'La solicitud debe ser aprobada por otra persona'
+const codigoReciboQA = 'A'.repeat(32)
+const pdfReciboQA = Buffer.from('%PDF-1.4\n%%EOF')
 
 interface Escenario {
   matriz?: boolean
@@ -143,7 +146,20 @@ async function preparar(page: Page, escenario: Escenario = {}) {
         return route.fulfill({ json: { idSolicitud: 7, estado: consultasSolicitud > 1 ? 'Ejecutada' : 'Pendiente' } })
       case '/transacciones/90/comprobante':
         impresiones += 1
-        return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
+        return route.fulfill({ contentType: 'application/pdf', body: pdfReciboQA })
+      case '/transacciones/90/comprobante/envio-simulado':
+        expect(request.method()).toBe('POST')
+        expect(request.postData()).toBeNull()
+        return route.fulfill({ json: { estado: 'SIMULADO' } })
+      case '/transacciones/comprobantes/verificar': {
+        expect(request.method()).toBe('POST')
+        expect(url.search).toBe('')
+        const { codigo, sha256 } = request.postDataJSON()
+        expect(Object.keys(request.postDataJSON()).sort()).toEqual(['codigo', 'sha256'])
+        return route.fulfill({ json: {
+          valido: codigo === codigoReciboQA && sha256 === createHash('sha256').update(pdfReciboQA).digest('hex'),
+        } })
+      }
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
@@ -400,12 +416,30 @@ test('descarga el archivo original una sola vez si el navegador bloquea la pesta
   expect(archivo.suggestedFilename()).toBe('comprobante-90.pdf')
   expect(await readFile(await archivo.path())).toEqual(Buffer.from('%PDF-1.4\n%%EOF'))
   expect(escenario.impresiones()).toBe(1)
+  await page.getByRole('button', { name: 'Simular entrega digital' }).click()
+  await expect(page.getByText('Simulación registrada. No se envió ningún mensaje.')).toBeVisible()
+  expect(escenario.impresiones()).toBe(1)
+})
+
+test('verifica el PDF original y rechaza el alterado desde Mi ventanilla', async ({ page }) => {
+  await preparar(page, { roles: ['CAJERO'], permiso: true })
+  await page.goto('/caja')
+  await page.locator('summary').filter({ hasText: 'Verificar comprobante' }).click()
+  await page.getByLabel('Código de verificación').fill(codigoReciboQA)
+  const documento = { name: 'recibo.pdf', mimeType: 'application/pdf', buffer: pdfReciboQA }
+  await page.getByLabel('Comprobante PDF').setInputFiles(documento)
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText('El PDF coincide con el comprobante emitido.')).toBeVisible()
+  await page.getByLabel('Comprobante PDF').setInputFiles({ ...documento, buffer: Buffer.from('%PDF-1.4\n% alterado') })
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText('El PDF o el código no coinciden con un comprobante verificable de tu agencia.')).toBeVisible()
 })
 
 test('un cajero sin permiso no puede abrir transferencias ni consultar jornadas generales', async ({ page }) => {
   await preparar(page, { roles: ['CAJERO'] })
   await page.goto('/caja')
   await expect(page.getByRole('heading', { name: 'Mi ventanilla' })).toBeVisible()
+  await expect(page.getByText('Verificar comprobante', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Registrar transferencia' })).toHaveCount(0)
   await page.goto('/caja/transferencias')
   await expect(page.getByText('Tu perfil no permite registrar transferencias internas.')).toBeVisible()
