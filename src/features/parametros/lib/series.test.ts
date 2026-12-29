@@ -47,6 +47,13 @@ describe('lectura de los valores pegados', () => {
     ])
   })
 
+  it('una fecha seguida solo de separadores no trae valor, y un relleno largo de espacios no frena la lectura', () => {
+    expect(errores('31/10/2026 ;;')).toEqual([{ linea: 1, mensaje: 'Escribe la fecha y el valor.' }])
+    const inicio = performance.now()
+    expect(errores(`31/10/2026 1${' '.repeat(50_000)}x`)).toHaveLength(1)
+    expect(performance.now() - inicio).toBeLessThan(500)
+  })
+
   it('un índice es positivo y no lleva signo de porcentaje; una tasa puede ser cero o negativa', () => {
     expect(errores('01/12/2026 0', 'INDICE')).toEqual([{ linea: 1, mensaje: 'El índice debe ser mayor que cero.' }])
     expect(errores('01/12/2026 5%', 'INDICE')).toHaveLength(1)

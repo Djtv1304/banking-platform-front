@@ -34,7 +34,7 @@ export interface LecturaValores {
 }
 
 // La fecha va primero: así una coma después de ella separa, y dentro del valor es decimal
-const LINEA = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})[\s;,]+(.+)$/
+const LINEA = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{4})[\s;,]+([^\s;,].*)$/
 const VALOR = /^-?\d{1,10}(\.\d{1,8})?$/
 const fechaReal = z.iso.date()
 
@@ -50,7 +50,8 @@ function leerLinea(linea: string, unidad: UnidadSerie, hoy: string): ValorNuevo 
   const fecha = aIso(partes[1])
   if (!fecha) return 'Fecha inválida.'
   if (fecha > hoy) return 'La fecha no puede ser posterior a hoy.'
-  const numero = (unidad === 'PORCENTAJE' ? partes[2].replace(/\s*%$/, '') : partes[2]).trim()
+  const conSigno = unidad === 'PORCENTAJE' && partes[2].endsWith('%')
+  const numero = (conSigno ? partes[2].slice(0, -1) : partes[2]).trim()
   // Con los dos separadores no se sabe cuál es el decimal: se rechaza en vez de adivinar
   const valor = numero.includes('.') ? numero : numero.replace(',', '.')
   if (!VALOR.test(valor)) return 'Escribe el valor sin separador de miles y con hasta ocho decimales.'

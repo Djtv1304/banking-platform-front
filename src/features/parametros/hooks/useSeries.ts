@@ -38,7 +38,7 @@ export function useValoresSerie(codigo: string, filtro: FiltroValores) {
 
 /** Valores vigentes entre la primera y la última fecha de la carga; `null` si son demasiados para compararlos */
 export function useValoresVigentes(codigo: string, nuevos: readonly ValorNuevo[], activa: boolean) {
-  const fechas = nuevos.map((v) => v.fecha).sort()
+  const fechas = nuevos.map((v) => v.fecha).sort((a, b) => a.localeCompare(b))
   const desde = fechas[0]
   const hasta = fechas.at(-1)
   return useQuery({
