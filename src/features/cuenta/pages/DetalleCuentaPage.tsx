@@ -1,3 +1,4 @@
+import { NumeroCuenta } from '@/features/cuenta/components/NumeroCuenta'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -162,7 +163,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
             {t("Datos de la cuenta")}
           </h2>
           <dl className="grid gap-5 sm:grid-cols-2">
-            <Dato label={t("Número de cuenta")}>{cuenta.numeroCuenta}</Dato>
+            <Dato label={t("Número de cuenta")}><NumeroCuenta cuenta={cuenta} /></Dato>
             <Dato label={t("Tipo")}>{certificados ? t("Certificado de aportación") : cuenta.tipoCuenta === "CERTIFICADO_APORTACION" ? t("Certificados de aportación") : t(cuenta.tipoCuenta)}</Dato>
             <Dato label={t("Producto")}>{nombres.producto(cuenta.idProducto)}</Dato>
             <Dato label={t("Agencia")}>{nombres.agencia(cuenta.idAgencia)}</Dato>

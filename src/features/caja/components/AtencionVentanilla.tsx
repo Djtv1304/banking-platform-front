@@ -114,7 +114,7 @@ function Resumen({ ficha, revelar }: { ficha: Ficha; revelar: boolean }) {
       {ficha.cuentas.map((c, indice) => <article key={indice} className="space-y-3 rounded-xl border p-4">
         <div>
           <div className="flex flex-wrap justify-between gap-1"><strong>{c.tipoCuenta}</strong><span className="text-muted-foreground">{c.estado}</span></div>
-          <Identificador valor={c.numeroCuenta} campo={{ idAtencion, campo: 'numeroCuenta', indice }} revelar={revelar} />
+          <span>{c.numeroCuenta}</span>
         </div>
         <dl className="grid grid-cols-[auto_1fr] gap-2 tabular-nums">
           <dt>Saldo</dt><dd className="text-right">{formatearMonto(c.saldo)}</dd>

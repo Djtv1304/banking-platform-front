@@ -57,10 +57,10 @@ test('Cuentas: cinco pantallas ES/EN/ES, filtro y borrador de cupo', async ({ pa
   await switchLanguage(page, 'en')
   await expect(heading).toHaveText('Find accounts')
   await expect(page.getByLabel('Account number')).toHaveValue('1000000501')
-  await expect(page.getByRole('link', { name: account.numeroCuenta })).toBeVisible()
+  await expect(page.getByRole('link', { name: '****0501' })).toBeVisible()
   await switchLanguage(page, 'es')
   await expect(accountFilter).toHaveValue('1000000501')
-  await page.getByRole('link', { name: account.numeroCuenta }).click()
+  await page.getByRole('link', { name: '****0501' }).click()
   await expect(heading).toContainText('Cuenta')
   await switchLanguage(page, 'en')
   await expect(heading).toContainText('Account')
@@ -106,4 +106,36 @@ test('Cuentas: cinco pantallas ES/EN/ES, filtro y borrador de cupo', async ({ pa
   await switchLanguage(page, 'es')
   await expect(page.getByLabel('Identificación del cliente')).toBeVisible()
   expect(writes).toEqual([])
+})
+
+test('SEG-I07 · revela solo con MFA y vuelve a la máscara', async ({ page }) => {
+  await prepare(page)
+  await page.route('**/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'qa-cuentas', nombre: 'QA', email: 'qa@example.invalid', roles: ['SUPERVISOR'],
+    permisos: ['cuentas-ver-numero'], idOrganizacion: 'qa', idAgencia: '001',
+    autorizacion: { version: 'a'.repeat(64), activa: true, funciones: ['cuentas.consultar', 'cuentas.verNumero'], rutas: ['/cuentas', '/cuentas/:idCuenta'] },
+  } }))
+  await page.route('**/cuentas/501/revelacion/desafio', route => route.fulfill({ json: {
+    requiereCodigo: true, idDesafio: 'qa', comprobante: 'prueba', expiraEn: new Date(Date.now() + 60000).toISOString(),
+  } }))
+  let intentos = 0
+  await page.route('**/cuentas/501/revelacion', route => {
+    expect(route.request().postDataJSON()).toEqual({ idDesafio: 'qa', comprobante: 'prueba', codigo: '012345' })
+    if (++intentos === 1) return route.fulfill({ status: 403, contentType: 'application/problem+json', json: { code: 'MFA_INVALIDO', traceId: 'qa-traza-1083' } })
+    return route.fulfill({ json: { idCuenta: 501, numeroCuenta: account.numeroCuenta } })
+  })
+  await page.goto('/cuentas/501')
+  await page.getByRole('button', { name: 'Mostrar valor completo' }).click()
+  await expect(page.locator('body')).not.toContainText(account.numeroCuenta)
+  await page.getByLabel('Código de verificación').fill('012345')
+  await page.getByRole('button', { name: 'Ver valor completo' }).click()
+  await expect(page.getByText('qa-traza-1083')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copiar', exact: true })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText(account.numeroCuenta)
+  await page.getByRole('button', { name: 'Pedir un código nuevo' }).click()
+  await page.getByLabel('Código de verificación').fill('012345')
+  await page.getByRole('button', { name: 'Ver valor completo' }).click()
+  await expect(page.locator('body')).toContainText(account.numeroCuenta)
+  await page.getByRole('button', { name: 'Ocultar', exact: true }).click()
+  await expect(page.locator('body')).not.toContainText(account.numeroCuenta)
 })
