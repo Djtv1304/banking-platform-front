@@ -1,6 +1,6 @@
 import { recibirArchivo } from '@/shared/api/exportacion'
 import { ApiError, apiClient } from '@/shared/api'
-import { descargarCsv } from '@/shared/lib'
+import { descargarArchivo, descargarCsv } from '@/shared/lib'
 import {
   detalleEventoSchema,
   opcionesFiltrosSchema,
@@ -68,12 +68,7 @@ export async function exportarEventos(filtros: FiltrosExportacion, signal?: Abor
   if (data.type !== 'application/pdf') {
     throw new ApiError('La respuesta no contiene el archivo PDF.', status, 'RESPUESTA_AUDITORIA_INVALIDA')
   }
-  const url = URL.createObjectURL(data)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = `auditoria-${filtros.desde}-${filtros.hasta}.pdf`
-  enlace.click()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  descargarArchivo(`auditoria-${filtros.desde}-${filtros.hasta}.pdf`, data)
 }
 
 /** E8-02 · POST /verificaciones — el rango va en el cuerpo; 201 con Integra o Rota */
