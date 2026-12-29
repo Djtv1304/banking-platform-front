@@ -1,3 +1,4 @@
+import { revisarPanel } from './helpers/revision-seg'
 import { expect, test, type Page } from '@playwright/test'
 import { switchLanguage } from './helpers/idioma-simulado'
 
@@ -61,6 +62,7 @@ test('Reportes · catálogo, selección, filtro, validación y vista sin recarga
   await page.goto('/reportes', { timeout: 150_000 })
   await page.getByRole('link', { name: /Informe propio ñ/ }).click()
   await expect(page).toHaveURL(/[/]reportes[/]CTA-01$/)
+  await expect(page.getByRole('heading', { name: reporte.nombre, exact: true })).toBeVisible()
   const texto = page.locator('#rep-filtro-cuenta')
   const estado = page.locator('#rep-filtro-estado')
   await expect(estado.getByRole('option', { name: 'Todos QA', exact: true })).toHaveCount(1)
@@ -121,4 +123,88 @@ test('Historial de reportes conserva filtros, fechas y resultados al alternar id
   expect(control.documentos).toEqual(['/reportes/historial'])
   expect(control.escrituras).toEqual([])
   expect(control.vistas).toEqual([])
+})
+
+for (const accion of ['Aprobar', 'Rechazar']) test('SEG-I07 · decisión independiente · ' + accion, async ({ page, baseURL, browser }) => {
+  test.setTimeout(120000)
+  await instalar(page, baseURL)
+  const cuerpos: unknown[] = []
+  await page.route('**/reportes/CTA-01/exportacion**', route => {
+    cuerpos.push(route.request().postDataJSON())
+    if (cuerpos.length === 1) return route.fulfill({ status: 202, json: { idSolicitud: 31, estado: 'Pendiente', requiereAprobacion: true } })
+    return route.fulfill({ contentType: 'text/csv', headers: { 'Content-Disposition': 'attachment; filename="reporte.csv"' }, body: 'SEG-qa\n1' })
+  })
+  let estado = 'Pendiente'
+  const detalle = () => ({
+    idSolicitud: 31, estado, codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Reporte',
+    idObjetivo: 'CTA-01', idAgencia: '001', fechaSolicitud: new Date().toISOString(), fechaResolucion: new Date().toISOString(),
+    solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: { sujeto: 'otro', nombre: null, idInterno: 8 },
+    comentario: null, codigoError: null, puedeAprobar: estado === 'Pendiente', puedeRechazar: estado === 'Pendiente', puedeCancelar: false,
+    antes: {}, despues: {}, eventos: [],
+  })
+  await page.route('**/api/v1/aprobaciones/31', route => route.fulfill({ json: detalle() }))
+  await page.goto('/reportes/CTA-01')
+  await page.locator('#rep-filtro-cuenta').fill('501')
+  await page.getByRole('button', { name: 'Exportar CSV' }).click()
+  await expect(page.getByText(/#31.*Pendiente/)).toBeVisible()
+  await revisarPanel(page, 'reportes')
+  const revisor = await browser.newPage({ baseURL, viewport: page.viewportSize(), colorScheme: test.info().project.use.colorScheme })
+  try {
+    await instalar(revisor, baseURL)
+    let idUsuario = 'qa'
+    await revisor.route('**/aprobaciones/accesos', route => route.fulfill({ json: { puedeVer: true, puedeSolicitar: false, pendientesParaMi: 1, diasResaltar: 12 } }))
+    await revisor.route('**/auth/me', route => route.fulfill({ json: {
+      idUsuario, nombre: 'Revisor QA', email: 'qa@example.invalid', roles: ['ADMIN'],
+      permisos: ['seg-exportar-aprobar'], idOrganizacion: null, idAgencia: '001',
+    } }))
+    await revisor.route('**/api/v1/aprobaciones/31', route => route.fulfill({ json: detalle() }))
+    const resultado = accion === 'Aprobar' ? 'Ejecutada' : 'Rechazada'
+    await revisor.route('**/api/v1/aprobaciones/31/' + accion.toLowerCase(), route => {
+      expect(route.request().method()).toBe('POST')
+      if (accion === 'Rechazar') expect(route.request().postDataJSON()).toEqual({ comentario: 'Filtros incorrectos' })
+      estado = resultado
+      return route.fulfill({ json: { idSolicitud: 31, estado } })
+    })
+    await revisor.goto('/aprobaciones/31')
+    const main = revisor.getByRole('main')
+    await expect(main.locator('header').getByText('Pendiente')).toBeVisible()
+    await expect(main.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
+    idUsuario = 'otro'
+    await revisor.reload()
+    await main.getByRole('button', { name: accion, exact: true }).click()
+    const dialogo = revisor.getByRole('dialog')
+    if (accion === 'Rechazar') await dialogo.locator('#comentario-aprobacion').fill('Filtros incorrectos')
+    await dialogo.getByRole('button', { name: accion, exact: true }).click()
+    await expect(main.locator('header').getByText(resultado)).toBeVisible()
+  } finally {
+    await revisor.close()
+  }
+  await page.getByRole('button', { name: 'Actualizar estado' }).click()
+  if (accion === 'Rechazar') {
+    await expect(page.getByText(/#31.*Rechazada/)).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Descargar archivo autorizado' })).toHaveCount(0)
+    expect(cuerpos).toHaveLength(1)
+    return
+  }
+  const descarga = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Descargar archivo autorizado' }).click()
+  const archivo = await descarga
+  expect(await (await import('node:fs/promises')).readFile(await archivo.path(), 'utf8')).toBe('SEG-qa\n1')
+  expect(cuerpos).toEqual([cuerpos[0], cuerpos[0]])
+})
+
+test('SEG-I07 · una exportación limitada no se reenvía sola', async ({ page, baseURL }) => {
+  await instalar(page, baseURL)
+  let envios = 0
+  await page.route('**/reportes/CTA-01/exportacion**', route => {
+    envios++
+    return route.fulfill({ status: 429, contentType: 'application/problem+json', json: { code: 'EXPORTACION_FRECUENTE', traceId: 'qa-traza-1085' } })
+  })
+  await page.goto('/reportes/CTA-01')
+  await page.locator('#rep-filtro-cuenta').fill('501')
+  const exportar = page.getByRole('button', { name: 'Exportar CSV' })
+  await exportar.click()
+  await expect(page.getByText('qa-traza-1085')).toBeVisible()
+  await expect(exportar).toBeEnabled()
+  expect(envios).toBe(1)
 })

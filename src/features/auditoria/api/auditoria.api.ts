@@ -1,5 +1,6 @@
+import { recibirArchivo } from '@/shared/api/exportacion'
 import { ApiError, apiClient } from '@/shared/api'
-import { descargarCsv } from '@/shared/lib'
+import { descargarArchivo, descargarCsv } from '@/shared/lib'
 import {
   detalleEventoSchema,
   opcionesFiltrosSchema,
@@ -51,27 +52,23 @@ export async function obtenerEventosObjetivo(tipo: string, id: string | number, 
 }
 
 /** POST /eventos/exportacion — descarga CSV o PDF */
-export async function exportarEventos(filtros: FiltrosExportacion) {
+export async function exportarEventos(filtros: FiltrosExportacion, signal?: AbortSignal) {
   if (filtros.formato === 'csv') {
-    const { data } = await apiClient.post<string>(`${BASE}/eventos/exportacion`, filtros, {
+    const { data, headers, status } = await recibirArchivo(apiClient.post<string>(`${BASE}/eventos/exportacion`, filtros, {
       responseType: 'text',
-    })
+    }), signal)
+    if (!String(headers?.['content-type']).startsWith('text/csv') || typeof data !== 'string') throw new ApiError('', status, 'respuesta_invalida')
     descargarCsv(`auditoria-${filtros.desde}-${filtros.hasta}.csv`, data)
     return
   }
   // PDF
-  const { data, status } = await apiClient.post<Blob>(`${BASE}/eventos/exportacion`, filtros, {
+  const { data, status } = await recibirArchivo(apiClient.post<Blob>(`${BASE}/eventos/exportacion`, filtros, {
     responseType: 'blob',
-  })
+  }), signal)
   if (data.type !== 'application/pdf') {
     throw new ApiError('La respuesta no contiene el archivo PDF.', status, 'RESPUESTA_AUDITORIA_INVALIDA')
   }
-  const url = URL.createObjectURL(data)
-  const enlace = document.createElement('a')
-  enlace.href = url
-  enlace.download = `auditoria-${filtros.desde}-${filtros.hasta}.pdf`
-  enlace.click()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  descargarArchivo(`auditoria-${filtros.desde}-${filtros.hasta}.pdf`, data)
 }
 
 /** E8-02 · POST /verificaciones — el rango va en el cuerpo; 201 con Integra o Rota */

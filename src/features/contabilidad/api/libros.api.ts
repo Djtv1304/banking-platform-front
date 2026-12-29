@@ -1,3 +1,4 @@
+import { recibirArchivo } from '@/shared/api/exportacion'
 import { ApiError, apiClient } from '@/shared/api'
 import { descargarArchivo } from '@/shared/lib'
 import {
@@ -32,11 +33,11 @@ const DE_PAGINACION = new Set(['page', 'pageSize', 'sort'])
 const sinPaginacion = (params: Record<string, string>) =>
   Object.fromEntries(Object.entries(params).filter(([nombre]) => !DE_PAGINACION.has(nombre)))
 
-async function descargarLibro(url: string, params: Record<string, string>, formato: FormatoLibro, nombre: string) {
-  const { data, status, headers } = await apiClient.get<Blob>(url, {
+async function descargarLibro(url: string, params: Record<string, string>, formato: FormatoLibro, nombre: string, signal?: AbortSignal) {
+  const { data, status, headers } = await recibirArchivo(apiClient.get<Blob>(url, {
     params: { ...sinPaginacion(params), formato },
     responseType: 'blob',
-  })
+  }), signal)
   const tipo = (data instanceof Blob && data.type) || String(headers?.['content-type'] ?? '')
   if (!(data instanceof Blob) || tipo.split(';')[0].trim().toLowerCase() !== MIME_LIBRO[formato]) {
     throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
@@ -45,9 +46,9 @@ async function descargarLibro(url: string, params: Record<string, string>, forma
 }
 
 /** #455 · CON04Exportar · Libro diario con los filtros de la consulta (sólo contabilizados y reversados) */
-export const exportarDiario = (params: Record<string, string>, formato: FormatoLibro) =>
-  descargarLibro(LIBROS_ENDPOINTS.diarioExport, params, formato, 'libro-diario')
+export const exportarDiario = (params: Record<string, string>, formato: FormatoLibro, signal?: AbortSignal) =>
+  descargarLibro(LIBROS_ENDPOINTS.diarioExport, params, formato, 'libro-diario', signal)
 
 /** #455 · CON08MayorExportar · Libro mayor de la cuenta en el rango y la agencia de la consulta */
-export const exportarMayor = (cuenta: { idCuentaContable: number; codigoCuenta: string }, params: Record<string, string>, formato: FormatoLibro) =>
-  descargarLibro(LIBROS_ENDPOINTS.mayorExport(cuenta.idCuentaContable), params, formato, `libro-mayor-${cuenta.codigoCuenta}`)
+export const exportarMayor = (cuenta: { idCuentaContable: number; codigoCuenta: string }, params: Record<string, string>, formato: FormatoLibro, signal?: AbortSignal) =>
+  descargarLibro(LIBROS_ENDPOINTS.mayorExport(cuenta.idCuentaContable), params, formato, `libro-mayor-${cuenta.codigoCuenta}`, signal)

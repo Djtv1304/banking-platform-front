@@ -56,7 +56,14 @@ test('guarda un campo personal y revela su valor solo tras MFA', async ({ page }
   await expect(panel.getByText('Guardamos los campos personales.')).toBeVisible()
   expect(api.writes.at(-1)?.body).toEqual({ valores: { referencia: 'Valor nuevo QA' } })
   await expect(panel.getByLabel('Referencia privada QA', { exact: true })).toHaveValue('')
+  const traceId = '3a31454c-da47-4d91-86c2-f42ba73d02e4'
+  await page.route('**/api/v1/clientes/42/campos-adicionales/personales/revelacion/desafio', async route => {
+    await route.fulfill({ status: 503, json: { code: 'MFA_NO_DISPONIBLE', traceId } })
+  }, { times: 1 })
   await panel.getByRole('button', { name: 'Mostrar valor completo: Referencia privada QA' }).click()
+  await expect(panel.getByText(traceId, { exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'Pedir un código nuevo' }).click()
+  await expect(panel.getByText(traceId, { exact: true })).toBeHidden()
   await expect(panel.getByText('Valor sintético revelado')).toBeHidden()
   await panel.getByLabel('Código de verificación').fill('123456')
   await panel.getByRole('button', { name: 'Ver valor completo', exact: true }).click()
