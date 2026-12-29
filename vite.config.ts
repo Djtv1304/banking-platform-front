@@ -13,7 +13,12 @@ export default defineConfig(({ command, mode }) => {
   // E0-03 · respuestas generadas desde el contrato (sin activar: solo con `npm run dev:contrato`)
   const contrato = command === 'serve' && mode === 'contrato'
 
+  // Workers Builds informa la rama: las previews de develop y de PR llevan el simulador de ATM; master (producción)
+  // y cualquier otro build, no.
+  const conSimulador = env.WORKERS_CI_BRANCH ? env.WORKERS_CI_BRANCH !== 'master' : env.VITE_SIMULADOR_ATM === '1'
+
   return {
+    define: { 'import.meta.env.VITE_SIMULADOR_ATM': JSON.stringify(conSimulador ? '1' : '') },
     plugins: [react(), tailwindcss(), ...(simulado ? [agenciasSimuladas()] : []), ...(contrato ? [contratoSimulado()] : [])],
     resolve: {
       alias: {

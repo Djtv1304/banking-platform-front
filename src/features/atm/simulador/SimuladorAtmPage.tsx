@@ -179,6 +179,7 @@ export function SimuladorAtmPage() {
   const cuentas = sesion?.cuentas ?? []
   return (
     <Marco>
+      <span hidden data-funcion-desarrollo="simulador-atm" />
       {noDev && <Mensaje tipo="error">{tr('El servidor no permite el simulador: solo funciona con app_env=development y el HSM simulado configurado.')}</Mensaje>}
       {sesion && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-300">
