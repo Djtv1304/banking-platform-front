@@ -1,12 +1,12 @@
+import { useExportacion } from '@/features/aprobaciones/useExportacion'
 import { presentarReporte } from '@/features/reportes/lib/presentacion'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { History } from 'lucide-react'
 import { Link, useLocation, useParams } from 'react-router'
 
-import { ApiError } from '@/shared/api'
-import { Button, ErrorApi, EstadoPantalla } from '@/shared/ui'
+import { Button, EstadoPantalla } from '@/shared/ui'
 import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
 import type { FormatoExportacion, ValoresFiltros } from '@/features/reportes/api/reportes.contract'
 import { FiltrosReporte } from '@/features/reportes/components/FiltrosReporte'
@@ -66,9 +66,9 @@ export function ReportesPage() {
     retry: false,
   })
 
-  const exportacion = useMutation({
-    mutationFn: (entrada: { codigo: string; formato: FormatoExportacion; filtros: ValoresFiltros }) =>
-      exportarReporte(entrada),
+  const exportacion = useExportacion({
+    mutationFn: (entrada: { codigo: string; formato: FormatoExportacion; filtros: ValoresFiltros }, signal) =>
+      exportarReporte(entrada, signal),
   })
 
   function manejarConsultar(filtros: ValoresFiltros) {
@@ -143,14 +143,7 @@ export function ReportesPage() {
                   onExportar={manejarExportar}
                 />
 
-                {exportacion.isError && (
-                  <ErrorApi
-                    error={exportacion.error}
-                    mensaje={exportacion.error instanceof ApiError && exportacion.error.code === 'RESPUESTA_REPORTE_INVALIDA'
-                      ? t('No pudimos validar el archivo exportado.')
-                      : undefined}
-                  />
-                )}
+                {exportacion.aviso}
 
                 {consultaActiva && (
                   <VistaPreviaReporte

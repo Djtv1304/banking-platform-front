@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 
@@ -24,6 +25,8 @@ const valorProgramado = {
 }
 const aprobacion = (idSolicitud: number) => ({ idSolicitud, estado: 'Pendiente', requiereAprobacion: true })
 const avisoAprobacion = 'La solicitud debe ser aprobada por otra persona'
+const codigoReciboQA = 'A'.repeat(32)
+const pdfReciboQA = Buffer.from('%PDF-1.4\n%%EOF')
 
 interface Escenario {
   matriz?: boolean
@@ -33,7 +36,7 @@ interface Escenario {
   permisoComprobante?: boolean
   sensible?: boolean
   limite?: 'valido' | 'permisos' | 'matriz' | 'funcion' | 'minimo' | 'pendiente'
-  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'apagada' | 'sin-bitacora'
+  transferencia?: 'inmediata' | 'aprobacion' | 'incierta' | 'espera-confirmada' | 'espera-rechazada' | 'apagada' | 'sin-bitacora'
 }
 
 async function preparar(page: Page, escenario: Escenario = {}) {
@@ -135,6 +138,11 @@ async function preparar(page: Page, escenario: Escenario = {}) {
         escrituras.push(request.postDataJSON())
         if (escenario.transferencia === 'apagada') return route.fulfill({ status: 404, json: { code: 'FUNCION_NO_DISPONIBLE' } })
         if (escenario.transferencia === 'sin-bitacora') return route.fulfill({ status: 503, json: { code: 'AUDITORIA_OPERACION_NO_DISPONIBLE', detail: 'No se pudo registrar la auditoría de la operación.' } })
+        if (escenario.transferencia?.startsWith('espera')) {
+          if (escrituras.length === 2) return route.abort('failed')
+          if (escrituras.length < 4) return route.fulfill({ status: 202, json: { idOperacion: 12, estado: 'PendienteCliente', vence: '2026-12-13T10:15:00-05:00', requiereConfirmacionCliente: true } })
+          if (escenario.transferencia === 'espera-rechazada') return route.fulfill({ status: 409, json: { code: 'OPERACION_RECHAZADA_POR_CLIENTE' } })
+        }
         if (escrituras.length === 1 && escenario.transferencia === 'aprobacion') return route.fulfill({ status: 202, json: aprobacion(7) })
         if (escrituras.length === 1 && escenario.transferencia === 'incierta') return route.abort('failed')
         return route.fulfill({ status: escrituras.length === 1 ? 201 : 200, json: { idTransaccion: 90, numeroComprobante: 'VEN-001-0000090', monto: 20, comision: 0, estado: 'Completada' } })
@@ -143,7 +151,20 @@ async function preparar(page: Page, escenario: Escenario = {}) {
         return route.fulfill({ json: { idSolicitud: 7, estado: consultasSolicitud > 1 ? 'Ejecutada' : 'Pendiente' } })
       case '/transacciones/90/comprobante':
         impresiones += 1
-        return route.fulfill({ contentType: 'application/pdf', body: '%PDF-1.4\n%%EOF' })
+        return route.fulfill({ contentType: 'application/pdf', body: pdfReciboQA })
+      case '/transacciones/90/comprobante/envio-simulado':
+        expect(request.method()).toBe('POST')
+        expect(request.postData()).toBeNull()
+        return route.fulfill({ json: { estado: 'SIMULADO' } })
+      case '/transacciones/comprobantes/verificar': {
+        expect(request.method()).toBe('POST')
+        expect(url.search).toBe('')
+        const { codigo, sha256 } = request.postDataJSON()
+        expect(Object.keys(request.postDataJSON()).sort()).toEqual(['codigo', 'sha256'])
+        return route.fulfill({ json: {
+          valido: codigo === codigoReciboQA && sha256 === createHash('sha256').update(pdfReciboQA).digest('hex'),
+        } })
+      }
       default:
         return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
     }
@@ -389,6 +410,47 @@ for (const transferencia of ['inmediata', 'aprobacion', 'incierta', 'apagada'] a
   })
 }
 
+for (const transferencia of ['espera-confirmada', 'espera-rechazada'] as const) {
+  test(`transferencia en ${transferencia} por el cliente`, async ({ page }) => {
+    const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia })
+    await revisarTransferencia(page)
+    await page.getByRole('button', { name: 'Confirmar transferencia' }).click()
+    const consultar = page.getByRole('button', { name: 'Consultar respuesta' })
+    await expect(page.getByRole('heading', { name: 'Transferencia en espera' })).toBeFocused()
+    await expect(page.getByText('Esperando la confirmación del cliente')).toBeVisible()
+    await expect(page.getByText('OPI-00000012')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Volver a editar' })).toHaveCount(0)
+
+    await consultar.click()
+    await expect(page.getByText(/No pudimos consultar la respuesta del cliente/)).toBeVisible()
+    await expect(page.getByText('OPI-00000012')).toBeVisible()
+    await consultar.click()
+    await expect(page.getByText(/No pudimos consultar la respuesta del cliente/)).toHaveCount(0)
+    await expect(page.getByRole('status').filter({ hasText: /todavía no ha respondido|El plazo terminó/ })).toBeVisible()
+    await expect(consultar).toBeFocused()
+
+    await page.getByRole('link', { name: 'Mi ventanilla' }).first().click()
+    await expect(page.getByRole('dialog')).toContainText('¿Salir de esta pantalla?')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+
+    await page.getByRole('button', { name: 'Nueva transferencia' }).click()
+    await expect(page.getByRole('dialog')).toContainText('La operación OPI-00000012 sigue pendiente')
+    await page.getByRole('button', { name: 'Cancelar' }).click()
+
+    await consultar.click()
+    if (transferencia === 'espera-confirmada') {
+      await expect(page.getByText('VEN-001-0000090')).toBeVisible()
+    } else {
+      await expect(page.getByRole('heading', { name: 'Transferencia no realizada' })).toBeVisible()
+      await expect(consultar).toHaveCount(0)
+      await page.getByRole('button', { name: 'Nueva transferencia' }).click()
+      await expect(page.getByRole('heading', { name: 'Cuenta de origen' })).toBeVisible()
+    }
+    expect(escenario.escrituras).toHaveLength(4)
+    for (const escritura of escenario.escrituras) expect(escritura).toEqual(escenario.escrituras[0])
+  })
+}
+
 test('descarga el archivo original una sola vez si el navegador bloquea la pestaña', async ({ page }) => {
   const escenario = await preparar(page, { roles: ['CAJERO'], permiso: true, transferencia: 'inmediata' })
   await page.addInitScript(() => { window.open = () => null })
@@ -400,12 +462,36 @@ test('descarga el archivo original una sola vez si el navegador bloquea la pesta
   expect(archivo.suggestedFilename()).toBe('comprobante-90.pdf')
   expect(await readFile(await archivo.path())).toEqual(Buffer.from('%PDF-1.4\n%%EOF'))
   expect(escenario.impresiones()).toBe(1)
+  await page.getByRole('button', { name: 'Simular entrega digital' }).click()
+  await expect(page.getByText('Simulación registrada. No se envió ningún mensaje.')).toBeVisible()
+  expect(escenario.impresiones()).toBe(1)
+})
+
+test('verifica el PDF original y rechaza el alterado desde Mi ventanilla', async ({ page }) => {
+  await preparar(page, { roles: ['CAJERO'], permiso: true })
+  await page.goto('/caja')
+  await page.locator('summary').filter({ hasText: 'Verificar comprobante' }).click()
+  await page.getByLabel('Código de verificación').fill(codigoReciboQA)
+  const documento = { name: 'recibo.pdf', mimeType: 'application/pdf', buffer: pdfReciboQA }
+  await page.getByLabel('Comprobante PDF').setInputFiles(documento)
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText('El PDF coincide con el comprobante emitido.')).toBeVisible()
+  await page.getByLabel('Comprobante PDF').setInputFiles({ ...documento, buffer: Buffer.from('%PDF-1.4\n% alterado') })
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText('El PDF o el código no coinciden con un comprobante verificable de tu agencia.')).toBeVisible()
+  const traceId = '3a31454c-da47-4d91-86c2-f42ba73d02e4'
+  await page.route('**/api/v1/transacciones/comprobantes/verificar', async route => {
+    await route.fulfill({ status: 503, json: { title: 'Verificación no disponible', traceId } })
+  }, { times: 1 })
+  await page.getByRole('button', { name: 'Verificar comprobante' }).click()
+  await expect(page.getByText(traceId, { exact: true })).toBeVisible()
 })
 
 test('un cajero sin permiso no puede abrir transferencias ni consultar jornadas generales', async ({ page }) => {
   await preparar(page, { roles: ['CAJERO'] })
   await page.goto('/caja')
   await expect(page.getByRole('heading', { name: 'Mi ventanilla' })).toBeVisible()
+  await expect(page.getByText('Verificar comprobante', { exact: true })).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Registrar transferencia' })).toHaveCount(0)
   await page.goto('/caja/transferencias')
   await expect(page.getByText('Tu perfil no permite registrar transferencias internas.')).toBeVisible()

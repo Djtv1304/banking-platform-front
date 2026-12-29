@@ -41,6 +41,50 @@ export async function guardarCampos(recurso: RecursoCampos, id: number | string,
   await apiClient.put(endpoint(recurso, id), { valores })
 }
 
+function personales(id: number | string) {
+  return `${endpoint('clientes', id)}/personales`
+}
+
+export async function consultarCamposPersonales(id: number | string, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(personales(id), { signal })
+  const campos = campoSchema.extend({ valor: z.null() }).array().safeParse(data)
+  if (!campos.success) {
+    throw new ApiError('No se pudieron cargar los campos personales.', status, 'respuesta_invalida')
+  }
+  return campos.data
+}
+
+export async function guardarCamposPersonales(id: number | string, valores: ValoresCampos) {
+  await apiClient.put(personales(id), { valores })
+}
+
+export async function desafiarCampoPersonal(id: number | string, clave: string) {
+  const { data, status } = await apiClient.post<unknown>(`${personales(id)}/revelacion/desafio`, { clave })
+  const desafio = z.object({
+    idDesafio: z.string().min(1),
+    comprobante: z.string().min(1),
+    expiraEn: z.string(),
+    requiereCodigo: z.literal(true),
+  }).safeParse(data)
+  if (!desafio.success) {
+    throw new ApiError('No se pudo preparar la verificación.', status, 'respuesta_invalida')
+  }
+  return desafio.data
+}
+
+export async function revelarCampoPersonal(id: number | string, clave: string, prueba: {
+  idDesafio?: string
+  comprobante?: string
+  codigo?: string
+}) {
+  const { data, status } = await apiClient.post<unknown>(`${personales(id)}/revelacion`, { clave, ...prueba })
+  const respuesta = z.object({ valor: z.string().nullable() }).safeParse(data)
+  if (!respuesta.success) {
+    throw new ApiError('No se pudo mostrar el campo personal.', status, 'respuesta_invalida')
+  }
+  return respuesta.data
+}
+
 export function valoresEditables(campos: CampoAdicional[], formulario: FormData): ValoresCampos {
   const valores = new Map<string, ValoresCampos[string]>()
   for (const campo of campos) {

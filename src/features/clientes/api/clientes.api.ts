@@ -1,3 +1,4 @@
+import { recibirArchivo } from '@/shared/api/exportacion'
 import type { z } from 'zod'
 
 import { ApiError, apiClient } from '@/shared/api'
@@ -39,10 +40,10 @@ export async function buscarClientes(params: ParametrosBusqueda, signal?: AbortS
 }
 
 /** E5-05 · Descarga `clientes.csv` (ya enmascarado por el backend) con los mismos filtros de la búsqueda */
-export async function exportarClientes(params: ParametrosBusqueda) {
-  const { data, status, headers } = await apiClient.post<unknown>(CLIENTES_ENDPOINTS.exportar, cuerpoBusqueda(params), {
+export async function exportarClientes(params: ParametrosBusqueda, signal?: AbortSignal) {
+  const { data, status, headers } = await recibirArchivo(apiClient.post<unknown>(CLIENTES_ENDPOINTS.exportar, cuerpoBusqueda(params), {
     responseType: 'text',
-  })
+  }), signal)
   if (typeof data !== 'string' || !String(headers['content-type'] ?? '').startsWith('text/csv')) {
     throw new ApiError('El servidor no devolvió un archivo CSV.', status, 'respuesta_invalida')
   }

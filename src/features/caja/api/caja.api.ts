@@ -55,7 +55,7 @@ import {
   type SolicitudDevolucion,
 } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
-import { cuentaDestinoSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
+import { cuentaDestinoSchema, operacionPendienteSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
 import { reversoEndpoint, solicitudReversoSchema, type SolicitudReverso } from '@/features/caja/api/reverso.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -190,7 +190,11 @@ export async function consultarCuentaDestino(numeroCuentaDestino: string) {
 
 export async function registrarTransferencia(idJornada: number, transferencia: Transferencia) {
   const { data, status } = await apiClient.post<unknown>(CAJA_ENDPOINTS.transferencias(idJornada), transferencia)
-  if (status === 202) return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  if (status === 202) {
+    const espera = operacionPendienteSchema.safeParse(data)
+    if (espera.success) return { tipo: 'espera' as const, operacion: espera.data }
+    return { tipo: 'solicitud' as const, solicitud: validar(aceptadaSchema, data, status, SIN_CONFIRMAR) }
+  }
   if (status === 200 || status === 201) {
     return { tipo: 'comprobante' as const, comprobante: validar(comprobanteRetiroSchema, data, status, SIN_CONFIRMAR) }
   }
