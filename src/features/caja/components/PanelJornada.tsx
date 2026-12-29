@@ -10,6 +10,7 @@ import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { CuadreJornada } from '@/features/caja/components/CuadreJornada'
 import { SolicitudesDotacion } from '@/features/caja/components/SolicitudesDotacion'
 import { SolicitudReverso } from '@/features/caja/components/SolicitudReverso'
+import { VerificarComprobante } from '@/features/caja/components/VerificarComprobante'
 import { ULTIMAS_OPERACIONES, useDotaciones, useUltimosMovimientos } from '@/features/caja/hooks/useCaja'
 import {
   codigoMovimiento,
@@ -106,6 +107,9 @@ export function PanelJornada({ jornada, caja }: { jornada: Jornada; caja: CajaFi
       </Bloque>
 
       <Bloque id="jornada-operaciones" titulo={t("Operaciones de la jornada")}>
+        {usuario?.permisos.includes('trx-comprobante') && (
+          <VerificarComprobante key={JSON.stringify([usuario.idOrganizacion, usuario.idUsuario, usuario.idAgencia])} />
+        )}
         {movimientos.isPending ? (
           <Cargando texto={t("Cargando las operaciones…")} />
         ) : movimientos.isError ? (
