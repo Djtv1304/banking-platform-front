@@ -1,3 +1,4 @@
+import { solicitarMovimiento } from '@/features/usuarios/api/directorio'
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { ApiError, toApiError } from '@/shared/api'
@@ -33,13 +34,16 @@ export const useUsuarios = (params: Record<string, string>, habilitado: boolean)
   })
 
 /** AUT-06 · Al crear, el listado se vuelve a pedir para que aparezca el nuevo usuario */
-export function useCrearUsuario() {
+export function useCrearUsuario(directorio = false) {
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: crearUsuario,
+    mutationFn: (alta: Parameters<typeof crearUsuario>[0]): ReturnType<typeof crearUsuario> => directorio ? solicitarMovimiento({ accion: 'Alta', alta }) : crearUsuario(alta),
+    onError: error => {
+      if (directorio && toApiError(error).status === 409) return cache.invalidateQueries({ queryKey: USUARIOS_KEY })
+    },
     retry: false,
     onSuccess: (resultado) => {
-      if (resultado.tipo !== 'creado') return
+      if (resultado.tipo !== 'creado') return cache.invalidateQueries({ queryKey: ['aprobaciones'] })
       const { usuario } = resultado
       cache.setQueryData(detalleKey(usuario.idUsuario), usuario)
       return cache.invalidateQueries({ queryKey: LISTA_KEY })
