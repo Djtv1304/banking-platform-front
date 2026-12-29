@@ -25,6 +25,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/:clave` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/comisiones` | REDIRECCIÓN, sin interfaz propia | Router redirige a Productos; no es una pantalla adicional de este cierre |
+| `/parametros/series-indices` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): ADMIN en la Matriz crea la serie en español; SUPERVISOR la consulta en inglés; nombre, código y fuente propios sin traducir |
+| `/parametros/series-indices/:codigo` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): carga, reemplazo confirmado e historial en español; consulta en inglés; fechas y valores con el formato del idioma |
 | `/contabilidad/plantillas` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
 | `/aprobaciones` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
 | `/aprobaciones/:idSolicitud` | CERRADO funcional local (simulado), 2026-12-16 | [Informe Aprobaciones](localizacion-aprobaciones.md): filtros/página, solicitud y motivo preservados; aprobar/rechazar/cancelar e historial ES→EN→ES |
@@ -58,7 +60,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/productos` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Búsqueda, filtro, catálogo de tipos, borrador y validación. [Evidencia](localizacion-productos.md) |
 | `/productos/:idProducto` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Alta de modelo de aportaciones y parámetros del borrador. [Evidencia](localizacion-productos.md) |
 | `/productos/subproductos/:idSubProducto/ficha` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Elegibilidad, ficha y nombre propio. [Evidencia](localizacion-productos.md) |
-| `/productos/subproductos/:idSubProducto/condiciones` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Programación, configuración y acceso de solo lectura. [Evidencia](localizacion-productos.md) |
+| `/productos/subproductos/:idSubProducto/condiciones` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Programación, configuración y acceso de solo lectura. [Evidencia](localizacion-productos.md) Pestaña Calendario, 2026-12-29: [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts) |
 | `/productos/subproductos/:idSubProducto/numeracion` | VERIFICADO EN RECORRIDO (simulado) | Chrome ES/EN/ES, encabezado antes de abrir modales y simulación de estado abierto cuando aplica; base 331bf0d7. Prefijo y ejemplo simulado. [Evidencia](localizacion-productos.md) |
 | `/catalogos` | PENDIENTE | `src/app/router/router.tsx` |
 | `/contabilidad` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
@@ -365,7 +367,7 @@ Cinco rutas implementadas; Chrome: un escenario ES→EN→ES pasó por las cinco
 | --- | --- | --- |
 | `/creditos` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
 | `/creditos/configuracion` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
-| `/creditos/simulador` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
+| `/creditos/simulador` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) · Vencimiento movido ES→EN, 2026-12-29: [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts) |
 | `/creditos/solicitudes` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
 | `/creditos/solicitudes/:idCliente` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
 | `/creditos/aprobaciones` | Implementada y revisada; Chrome representativo | [Crédito: alcance y pruebas](localizacion-credito.md) |
