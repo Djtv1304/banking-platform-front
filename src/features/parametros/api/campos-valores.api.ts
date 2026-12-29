@@ -15,7 +15,7 @@ const campoSchema = z.object({
 export type CampoAdicional = z.infer<typeof campoSchema>
 export type ValoresCampos = Record<string, string | boolean | null>
 
-export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes'
+export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'garantias'
 
 function endpoint(recurso: RecursoCampos, id: number | string) {
   const bases = {
@@ -23,6 +23,7 @@ function endpoint(recurso: RecursoCampos, id: number | string) {
     canales: () => `/api/v1/catalogos/canales/${id}`,
     oficinas: () => `/api/v1/organizacion/agencias/${encodeURIComponent(id)}`,
     clientes: () => `/api/v1/clientes/${encodeURIComponent(id)}`,
+    garantias: () => `/api/v1/creditos/bienes-garantia/${encodeURIComponent(id)}`,
   } satisfies Record<RecursoCampos, () => string>
   return `${bases[recurso]()}/campos-adicionales`
 }
