@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { Controller, useForm } from 'react-hook-form'
 import type { z } from 'zod'
 
 import {
@@ -13,15 +13,21 @@ import { Campo, SELECT } from '@/features/parametros/components/Campo'
 import { useCrearSerie } from '@/features/parametros/hooks/useSeries'
 import { ETIQUETA_PERIODICIDAD, ETIQUETA_UNIDAD, mensajeErrorSerie } from '@/features/parametros/lib/series'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, Input } from '@/shared/ui'
+import { Button, Checkbox, Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input, Label } from '@/shared/ui'
+
+interface SerieDialogProps {
+  puedeOficial: boolean
+  onCerrar: () => void
+  onCreada: (serie: Serie) => void
+}
 
 /** PAR-I03 · Alta de una serie de tasas o índices; sus valores se cargan después */
-export function SerieDialog({ onCerrar, onCreada }: { onCerrar: () => void; onCreada: (serie: Serie) => void }) {
+export function SerieDialog({ puedeOficial, onCerrar, onCreada }: SerieDialogProps) {
   const t = useTranslate()
   const known = useTranslateKnown()
   const crear = useCrearSerie()
-  const { register, handleSubmit, formState: { errors } } = useForm<z.input<typeof serieNuevaSchema>, unknown, SerieNueva>({
-    defaultValues: { codigo: '', nombre: '', fuente: '' },
+  const { register, handleSubmit, control: controlador, formState: { errors } } = useForm<z.input<typeof serieNuevaSchema>, unknown, SerieNueva>({
+    defaultValues: { codigo: '', nombre: '', fuente: '', oficial: false },
     resolver: zodResolver(serieNuevaSchema),
   })
   const control = (campo: keyof SerieNueva) => ({
@@ -60,8 +66,20 @@ export function SerieDialog({ onCerrar, onCreada }: { onCerrar: () => void; onCr
             <Campo id="serie-fuente" etiqueta={t('Fuente')} error={errors.fuente?.message}>
               <Input {...control('fuente')} maxLength={200} autoComplete="off" className="h-10" />
             </Campo>
+            {puedeOficial && (
+              <div className="flex items-center gap-3">
+                <Controller
+                  control={controlador}
+                  name="oficial"
+                  render={({ field }) => (
+                    <Checkbox id="serie-oficial" ref={field.ref} checked={field.value} onBlur={field.onBlur} onCheckedChange={(marcado) => field.onChange(marcado === true)} />
+                  )}
+                />
+                <Label htmlFor="serie-oficial" className="text-sm font-medium text-heading">{t('Serie oficial, común a todas las cooperativas')}</Label>
+              </div>
+            )}
           </fieldset>
-          {crear.isError && <Aviso tono="error">{mensajeErrorSerie(crear.error, 'crear', known)}</Aviso>}
+          {crear.isError && <ErrorApi error={crear.error} mensaje={mensajeErrorSerie(crear.error, 'crear', known)} />}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={crear.isPending} onClick={onCerrar}>{t('Cancelar')}</Button>
             <Button type="submit" disabled={crear.isPending}>{crear.isPending ? t('Guardando…') : t('Crear serie')}</Button>

@@ -94,5 +94,10 @@ describe('mensajes de error', () => {
   it('separa no poder consultar de no estar en la Matriz', () => {
     expect(texto(new ApiError('x', 403, 'SIN_PERMISO'), 'consultar')).toContain('Tu rol')
     expect(texto(new ApiError('x', 403, 'ACCESO_EXCLUSIVO_MATRIZ'), 'cargar')).toContain('agencia Matriz')
+    expect(texto(new ApiError('x', 403, 'SIN_PERMISO'), 'crear')).toContain('administrador de plataforma')
+  })
+
+  it('muestra el mensaje del servidor cuando el código lo usa otra cooperativa', () => {
+    expect(texto(new ApiError('Cooperativa QA: ya lo usa', 409, 'OTRA_COOPERATIVA_LO_IMPIDE'), 'crear')).toBe('Cooperativa QA: ya lo usa')
   })
 })

@@ -54,6 +54,7 @@ type Opciones = {
   fechaContable?: boolean
   consultarCierres?: boolean
   feriados?: boolean
+  plataforma?: boolean
   conDiferencias?: boolean
 }
 
@@ -92,7 +93,7 @@ async function simular(page: Page, permisos: string[], opciones: Opciones = {}) 
     const path = url.pathname
     const matriz = idAgencia === '001'
     if (path.endsWith('/auth/me')) return route.fulfill({ json: {
-      idUsuario: 'user_e201', nombre: 'Contador QA', email: 'qa@example.invalid', idOrganizacion: 'org_qa',
+      idUsuario: 'user_e201', nombre: 'Contador QA', email: 'qa@example.invalid', idOrganizacion: 'org_qa', administradorPlataforma: opciones.plataforma ?? false,
       roles: opciones.roles ?? ['CONTADOR'], permisos, idAgencia, autorizacion: { activa: true, version: 'a'.repeat(64), funciones: opciones.fechaContable ? ['contabilidad.fecha.consultar', 'contabilidad.cierreMensual.solicitar',
         ...(opciones.consultarCierres ? ['contabilidad.cierre.consultar', 'contabilidad.cierreMensual.consultar', 'contabilidad.seguroDepositos.consultar'] : [])] : [], rutas: [] },
     } })
@@ -474,7 +475,7 @@ test('consulta las redenciones en su pestaña y refresca el estado aprobado', as
   expect(peticiones.find(p => p.ruta.endsWith('/aprobacion-estados'))?.datos).toEqual({ anioEjercicio: 2025, fechaAprobacion: '2026-05-12' })
 })
 
-test('registra un feriado local en su ciudad sin tocar el calendario contable', async ({ page }) => {
+test('sin el permiso de plataforma registra solo feriados de una ciudad, sin tocar el calendario contable', async ({ page }) => {
   const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true })
   await page.goto('/contabilidad/fecha-contable')
   await expect(page.getByText('Local: Guayaquil', { exact: true })).toBeVisible()
@@ -483,7 +484,8 @@ test('registra un feriado local en su ciudad sin tocar el calendario contable', 
   await dialogo.getByLabel('Nombre', { exact: true }).fill('Fundación de Quito')
   await dialogo.getByLabel('Primer día de descanso').fill('2026-12-01')
   await dialogo.getByLabel('Último día de descanso').fill('2026-12-01')
-  await dialogo.getByLabel('Rige solo en una ciudad').click()
+  // Sin el permiso de plataforma no hay alcance que elegir: siempre es de una ciudad
+  await expect(dialogo.getByLabel('Rige solo en una ciudad')).toHaveCount(0)
   await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
   await expect(dialogo.getByText('Elige la ciudad.', { exact: true })).toBeVisible()
   await dialogo.getByRole('combobox', { name: 'Ciudad' }).click()
@@ -504,8 +506,34 @@ test('registra un feriado local en su ciudad sin tocar el calendario contable', 
   ])
 })
 
-test('gestiona feriados nacionales futuros y refresca los próximos días', async ({ page }) => {
-  const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true })
+test('los errores de feriados dejan el código de soporte', async ({ page }) => {
+  await simular(page, [], { fechaContable: true, feriados: true, plataforma: true })
+  let consultaFalla = true
+  await page.route('**/api/v1/parametros/feriados**', (route) => {
+    const metodo = route.request().method()
+    if (metodo === 'GET' && !consultaFalla) return route.fallback()
+    const [status, code] = metodo === 'GET' ? [422, 'CONSULTA_QA'] : [409, 'OTRA_COOPERATIVA_LO_IMPIDE']
+    return route.fulfill({ status, json: { code, detail: `Rechazo ${metodo}`, traceId: `qa-feriado-${metodo}` } })
+  })
+  await page.goto('/contabilidad/fecha-contable')
+  await expect(page.getByText('qa-feriado-GET', { exact: true })).toBeVisible()
+  consultaFalla = false
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await page.getByRole('button', { name: 'Eliminar Feriado local' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByRole('button', { name: 'Eliminar', exact: true }).click()
+  await expect(page.getByText('qa-feriado-DELETE', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Registrar feriado' }).click()
+  await dialogo.getByLabel('Nombre', { exact: true }).fill('Feriado de prueba')
+  await dialogo.getByLabel('Primer día de descanso').fill('2026-12-01')
+  await dialogo.getByLabel('Último día de descanso').fill('2026-12-01')
+  await dialogo.getByRole('button', { name: 'Registrar', exact: true }).click()
+  await expect(dialogo.getByText('Rechazo POST')).toBeVisible()
+  await expect(dialogo.getByText('qa-feriado-POST', { exact: true })).toBeVisible()
+})
+
+test('el administrador de plataforma gestiona feriados nacionales futuros y refresca los próximos días', async ({ page }) => {
+  const { peticiones } = await simular(page, [], { fechaContable: true, feriados: true, plataforma: true })
   await page.goto('/contabilidad/fecha-contable')
   await expect(page.getByRole('tab', { name: 'Calendario y feriados' })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByText('Feriado anterior', { exact: true })).toBeVisible()
@@ -517,6 +545,7 @@ test('gestiona feriados nacionales futuros y refresca los próximos días', asyn
   await expect(dia.getByText('Hábil')).toBeVisible()
   await page.getByRole('button', { name: 'Registrar feriado' }).click()
   const dialogo = page.getByRole('dialog')
+  await expect(dialogo.getByLabel('Rige solo en una ciudad')).not.toBeChecked()
   await dialogo.getByLabel('Nombre', { exact: true }).fill('Feriado de prueba')
   await dialogo.getByLabel('Primer día de descanso').fill('2026-12-01')
   await dialogo.getByLabel('Último día de descanso').fill('2026-12-01')
@@ -526,6 +555,7 @@ test('gestiona feriados nacionales futuros y refresca los próximos días', asyn
   await dialogo.getByLabel('Nombre', { exact: true }).fill('Feriado actualizado')
   await dialogo.getByRole('button', { name: 'Guardar', exact: true }).click()
   await page.getByRole('button', { name: 'Eliminar Feriado actualizado' }).click()
+  await expect(page.getByRole('dialog')).toContainText('de todas las cooperativas')
   await page.getByRole('dialog').getByRole('button', { name: 'Eliminar', exact: true }).click()
   await expect(dia.getByText('Hábil')).toBeVisible()
   expect(peticiones.map(p => p.metodo)).toEqual(['POST', 'PATCH', 'DELETE'])
