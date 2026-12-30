@@ -43,6 +43,9 @@ function Editor({ p, base, actual }: { p: Parametro; base: NonNullable<ReturnTyp
     if (editable && valido) envio.mutate()
   }}>
     <Aviso>{t('Se exige passkey por defecto. Marca los perfiles que podrán ingresar con contraseña mediante una excepción aprobada. Hosted AuthKit mantiene el MFA obligatorio. El servidor verifica todos los roles y la habilitación institucional.')}</Aviso>
+    <strong>{base.config.activa ? t('Política de roles activa') : t('Política de roles desactivada. Esta propuesta no la activará.')}</strong>
+    {base.config.politica.excepcion_authkit === undefined && roles.length === 0 &&
+      <p>{t('Si envías la solicitud sin marcar perfiles, se añadirá una lista vacía de excepciones de AuthKit.')}</p>}
     <p>{t('Vigencia desde')} {p.valorActual?.vigenciaDesde}</p>
     <div className="grid gap-2 sm:grid-cols-2">{base.perfiles.map(r =>
       <label key={r} className="flex items-center gap-2 rounded-xl border border-border p-3">
