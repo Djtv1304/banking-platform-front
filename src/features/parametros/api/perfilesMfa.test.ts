@@ -17,8 +17,24 @@ it('mantiene passkey por defecto y conserva los campos institucionales', () => {
   expect(proponerPerfiles(valor!, ['CAJERO'])).toBeUndefined()
 })
 
+it('prepara la política histórica sin activarla ni duplicar una lista vacía', () => {
+  const historica = {
+    activa: false, recuperar_correo: false, permiso: 'usuarios:editar',
+    politica: {
+      niveles: { ADMIN: 5, ASESOR: 1, CAJERO: 1, SUPERVISOR: 2, APROBADOR_CREDITO: 2, CONTADOR: 3, AUDITOR: 3 },
+      privilegiados: ['AUDITOR'], incompatibles: [['CAJERO', 'AUDITOR']],
+    },
+  }
+  const original = JSON.stringify(historica)
+  expect(perfilesMfa(original)?.config).toEqual(historica)
+  const propuesta = proponerPerfiles(original, [])!
+  expect(JSON.parse(propuesta)).toEqual({ ...historica, politica: { ...historica.politica, excepcion_authkit: [] } })
+  expect(proponerPerfiles(propuesta, [])).toBeUndefined()
+  expect(perfilesMfa(proponerPerfiles(propuesta, ['CAJERO']))?.config.activa).toBe(false)
+})
+
 it('descarta políticas ambiguas, perfiles privilegiados y propuestas duplicadas', () => {
-  for (const dato of ['{', 'x'.repeat(501), JSON.stringify({ ...base, activa: false }),
+  for (const dato of ['{', 'x'.repeat(501), JSON.stringify({ ...base, activa: 'false' }),
     JSON.stringify({ ...base, politica: null }), JSON.stringify({ ...base, extra: true })]) {
     expect(perfilesMfa(dato)).toBeUndefined()
   }

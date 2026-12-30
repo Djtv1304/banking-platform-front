@@ -150,13 +150,14 @@ test('historial auditoría comparte idioma y conserva alcance sin acciones de es
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
 
-test('SEG009 · propone factores por perfil sin alterar los demás campos de la política', async ({ page }) => {
+for (const activa of [true, false]) {
+test(`SEG009 · propone factores sin alterar la política ${activa ? 'activa' : 'desactivada'}`, async ({ page }) => {
   await parametros(page)
   const politica = {
     niveles: { ADMIN: 5, ASESOR: 1, CAJERO: 1, SUPERVISOR: 2, APROBADOR_CREDITO: 2, CONTADOR: 3, AUDITOR: 3 },
     privilegiados: ['AUDITOR'], incompatibles: [['CAJERO', 'AUDITOR']],
   }
-  const config = { activa: true, recuperar_correo: false, permiso: 'usuarios:editar', politica }
+  const config = { activa, recuperar_correo: false, permiso: 'usuarios:editar', politica }
   const envios: unknown[] = []
   await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
     intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
@@ -181,12 +182,14 @@ test('SEG009 · propone factores por perfil sin alterar los demás campos de la 
   }
   await expect(page.getByRole('checkbox', { name: /Administrador/i })).toBeDisabled()
   await expect(page.getByRole('checkbox', { name: /Auditor/i })).toBeDisabled()
-  await page.getByRole('checkbox', { name: /Cajero/i }).check()
+  await expect(page.getByText(activa ? 'Política de roles activa' : /Política de roles desactivada/)).toBeVisible()
+  if (activa) await page.getByRole('checkbox', { name: /Cajero/i }).check()
   await page.getByLabel('Inicio de la política propuesta').fill('2099-01-02')
   await page.getByRole('button', { name: 'Solicitar cambio de factores' }).click()
   await expect(page.getByRole('link', { name: 'Ver solicitud #76' })).toHaveAttribute('href', '/aprobaciones/76')
-  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_authkit: ['CAJERO'] } }), vigenciaDesde: '2099-01-02' }])
+  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_authkit: activa ? ['CAJERO'] : [] } }), vigenciaDesde: '2099-01-02' }])
 })
+}
 
 test('Políticas de acceso · conserva el valor vigente y envía una propuesta global', async ({ page }, info) => {
   await parametros(page)
