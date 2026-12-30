@@ -44,5 +44,5 @@ export async function accionEjecutada(s: Seguimiento, sujeto: string, signal: Ab
 export async function objetivoAlta(email: string) {
   const bytes = new TextEncoder().encode(email.toLowerCase())
   const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
 }

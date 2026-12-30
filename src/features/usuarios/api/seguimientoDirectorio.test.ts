@@ -38,6 +38,7 @@ it('no mezcla una respuesta de otra persona con la ficha', async () => {
 })
 
 it('identifica altas pendientes del mismo correo y permite otras solicitudes', async () => {
+  expect(await objetivoAlta('qa@example.invalid')).toMatch(/^[\w-]{43}$/)
   expect(await objetivoAlta('QA@example.invalid')).toBe(await objetivoAlta('qa@example.invalid'))
   expect(await objetivoAlta('qa@example.invalid')).not.toBe(await objetivoAlta('otra@example.invalid'))
   expect(enCurso({ ...base, estado: 'Pendiente' })).toBe(true)
