@@ -32,7 +32,7 @@ export function CalendarioSubProducto() {
 
   if (!Number.isSafeInteger(id) || id < 1) return <Aviso tono="error">{t('El identificador del subproducto no es válido.')}</Aviso>
   if (ficha.isPending) return <Cargando texto={t('Cargando configuración del subproducto...')} />
-  if (ficha.isError) return <Aviso tono="error">{toApiError(ficha.error).message}</Aviso>
+  if (ficha.isError) return <Aviso tono="error" error={ficha.error}>{toApiError(ficha.error).message}</Aviso>
 
   const { producto, subproducto } = ficha.data
   const error = regla.isError ? toApiError(regla.error) : null
@@ -49,7 +49,7 @@ export function CalendarioSubProducto() {
       {regla.isPending && <Cargando texto={t('Cargando la regla de calendario…')} />}
       {error && (
         <div className="flex flex-col items-start gap-3">
-          <Aviso tono={reglasSinHabilitar(error) ? undefined : 'error'}>{mensajeErrorRegla(error, traducir)}</Aviso>
+          <Aviso tono={reglasSinHabilitar(error) ? undefined : 'error'} error={error}>{mensajeErrorRegla(error, traducir)}</Aviso>
           {!reglasSinHabilitar(error) && (
             <Button variant="outline" onClick={() => void regla.refetch()}>
               {t('Reintentar')}

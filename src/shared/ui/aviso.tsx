@@ -2,12 +2,15 @@ import type { ReactNode } from 'react'
 import { CircleAlert, Info, LoaderCircle } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 
 /** Estados vacío y de error de una consulta */
-export function Aviso({ tono = 'info', children, className }: {
+export function Aviso({ tono = 'info', children, className, error }: {
   tono?: 'info' | 'error'
   children: ReactNode
   className?: string
+  /** El error de la petición: añade su código de soporte */
+  error?: unknown
 }) {
   const Icono = tono === 'error' ? CircleAlert : Info
   return (
@@ -22,7 +25,7 @@ export function Aviso({ tono = 'info', children, className }: {
       )}
     >
       <Icono className="mt-0.5 size-4 shrink-0" />
-      <div className="flex flex-col gap-2">{children}</div>
+      <div className="flex flex-col gap-2">{children}<CodigoSoporte error={error} /></div>
     </div>
   )
 }

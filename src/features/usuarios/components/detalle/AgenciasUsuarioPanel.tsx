@@ -61,7 +61,7 @@ function EditorAsignaciones({ asignaciones, roles, esPropio, onGuardado }: { asi
   const opciones = [...catalogo.data.map((a) => ({ idAgencia: a.idAgencia, codigo: a.nombre, estado: a.estado })), ...asignaciones.agencias.filter((a) => !ids.has(a.idAgencia))]
   return <form className="flex flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (puedeEditar && !recuperacion && !consultar && !recargando && !edicion.isPending) edicion.mutate() }}>
     <p className="text-sm text-muted-foreground">{simple ? t('Este usuario puede tener una sola agencia según sus roles.') : t('Puede operar en las agencias asignadas según sus roles y permisos.')} {esCajero && t('El traslado se realiza con Cambiar agencia y exige no tener jornada abierta.')}</p>
-    {catalogo.isError && <Aviso tono="error">{t("No pudimos cargar el catálogo de agencias.")}</Aviso>}
+    {catalogo.isError && <Aviso tono="error" error={catalogo.error}>{t("No pudimos cargar el catálogo de agencias.")}</Aviso>}
     <fieldset disabled={!puedeEditar || edicion.isPending} className="space-y-2"><legend className="font-medium">{t("Asignaciones vigentes")}</legend>
       {opciones.map((a) => <label key={a.idAgencia} className="flex min-h-10 items-center gap-3"><input type="checkbox" checked={seleccion.includes(a.idAgencia)} disabled={a.estado !== 'A' && !seleccion.includes(a.idAgencia)} onChange={(e) => {
         const nuevas = e.target.checked ? (simple ? [a.idAgencia] : [...seleccion, a.idAgencia]) : seleccion.filter((id) => id !== a.idAgencia)
@@ -70,7 +70,7 @@ function EditorAsignaciones({ asignaciones, roles, esPropio, onGuardado }: { asi
       }} />{a.idAgencia} - {a.codigo}{a.estado !== 'A' ? ' (' + t('Inactiva') + ')' : ''}</label>)}
       <label className="flex flex-col gap-2">{t("Agencia principal")}<select aria-label={t("Agencia principal")} className="rounded-lg border border-border bg-card p-2" value={principal} onChange={(e) => setPrincipal(e.target.value)}><option value="">{t("Sin agencia principal")}</option>{opciones.filter((a) => seleccion.includes(a.idAgencia)).map((a) => <option key={a.idAgencia} value={a.idAgencia} disabled={a.estado !== 'A'}>{a.idAgencia} - {a.codigo}</option>)}</select></label>
     </fieldset>
-    {edicion.isError && <Aviso tono="error">{mensajeErrorCambio(edicion.error)}</Aviso>}
+    {edicion.isError && <Aviso tono="error" error={edicion.error}>{mensajeErrorCambio(edicion.error)}</Aviso>}
     {errorConsulta != null && <ErrorApi error={errorConsulta} />}
     {consultar && <Button type="button" variant="outline" disabled={recargando} onClick={async () => {
       setRecargando(true)

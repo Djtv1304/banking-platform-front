@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { AvisoProducto } from '@/features/organizacion/lib/producto-form'
 import { useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
@@ -266,7 +267,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
               opcionesCuenta.map(valor => ({ valor, texto: tKnown(valor === CODIGO_TIPO_CERTIFICADO ? etiquetaTipoCuenta(valor) : valor) })),
               { deshabilitado: editando },
             )}
-            {!editando && tipos.isError && <p role="alert">{esErrorProductoPropio(toApiError(tipos.error)) ? tKnown(mensajeErrorProducto(toApiError(tipos.error))) : toApiError(tipos.error).message}</p>}
+            {!editando && tipos.isError && <p role="alert">{esErrorProductoPropio(toApiError(tipos.error)) ? tKnown(mensajeErrorProducto(toApiError(tipos.error))) : toApiError(tipos.error).message}<CodigoSoporte error={tipos.error} /></p>}
             {!editando && tipos.isSuccess && !opcionesCuenta.length && <p role="alert">{t('No hay tipos disponibles para este grupo.')}</p>}
             <Campo id="producto-monto" label={t('Monto mínimo de apertura (USD)')} error={avisoCampo('montoAperturaMinimo')} ayuda={t('Vacío = 0. Cada modelo fija el suyo.')}>
               <Input
@@ -353,7 +354,7 @@ function FormularioProducto({ modo, naturaleza, onCancelar, onGuardado }: Formul
       </div>
 
       {sinCambios && <Aviso>{t('No cambiaste ningún dato: no hay nada que guardar.')}</Aviso>}
-      {errorGeneral && <Aviso tono="error">{errorApi && esErrorProductoPropio(errorApi) ? tKnown(errorGeneral) : errorGeneral}</Aviso>}
+      {errorGeneral ? <Aviso tono="error" error={errorApi}>{errorApi && esErrorProductoPropio(errorApi) ? tKnown(errorGeneral) : errorGeneral}</Aviso> : <CodigoSoporte error={errorApi} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">

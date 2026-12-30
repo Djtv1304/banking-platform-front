@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -133,7 +134,7 @@ export function DatosCooperativaPage() {
                 ? t('Todavía no se ha registrado la información institucional. Crea la cooperativa para consultar y actualizar sus datos.')
                 : t('Todavía no se ha registrado la cooperativa. Solicita a un administrador que complete la configuración inicial.'))
               : mensajeErrorEntidad(consulta.error, false, language)}
-          </p>
+          <CodigoSoporte error={sinEntidad ? null : consulta.error} /></p>
           {sinEntidad ? puedeCrear && (
             <Button
               className="min-h-11 rounded-xl"

@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -142,9 +143,9 @@ export function GestionRiesgo({
           ? t('Reevaluación solicitada. Un supervisor o administrador debe autorizarla antes de evaluar de nuevo.')
           : mensajeEvaluacionRegistrada(aviso, t)}</p>}
       {solicitud !== null && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
-      {turno.isError && <p role="alert" className="text-sm text-destructive">{mensajeErrorRiesgo(turno.error, t)}</p>}
+      {turno.isError && <p role="alert" className="text-sm text-destructive">{mensajeErrorRiesgo(turno.error, t)}<CodigoSoporte error={turno.error} /></p>}
       {consulta.isPending && <p role="status" className="text-sm text-muted-foreground">{t("Cargando evaluaciones…")}</p>}
-      {consulta.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4 text-sm"><p className="flex-1 text-destructive">{mensajeErrorRiesgo(consulta.error, t)}</p><Button type="button" variant="outline" disabled={consulta.isFetching} onClick={() => void consulta.refetch()}>{t("Reintentar historial")}</Button></div>}
+      {consulta.isError && <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/40 p-4 text-sm"><p className="flex-1 text-destructive">{mensajeErrorRiesgo(consulta.error, t)}<CodigoSoporte error={consulta.error} /></p><Button type="button" variant="outline" disabled={consulta.isFetching} onClick={() => void consulta.refetch()}>{t("Reintentar historial")}</Button></div>}
       {consulta.isSuccess && <div className="flex flex-wrap items-center gap-3 text-sm">
         {vigente ? (
           <>
@@ -235,7 +236,7 @@ function SolicitudReevaluacionForm({ ocupado, error, enviar, cancelar }: {
         className="w-full rounded-xl border border-border bg-field p-4 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring" />
       <p id="riesgo-reevaluacion-ayuda" className="text-sm text-muted-foreground">{t('{cantidad}/300 caracteres.', { cantidad: motivo.length })}</p>
       {falla && <p role="alert" className="text-sm text-destructive">{t(falla === 'too_small' ? 'Explica el motivo (10 caracteres o más).' : falla === 'too_big' ? 'Usa hasta 300 caracteres.' : 'Revisa el motivo.')}</p>}
-      {error && <p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive">{mensajeErrorRiesgo(error, t)}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive">{mensajeErrorRiesgo(error, t)}<CodigoSoporte error={error} /></p>}
       <div className="flex flex-wrap justify-end gap-3">
         <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{t('Cancelar')}</Button>
         <Button type="submit" size="form" disabled={ocupado}>{t(ocupado ? 'Enviando…' : 'Solicitar reevaluación')}</Button>

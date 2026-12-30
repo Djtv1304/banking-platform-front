@@ -20,7 +20,7 @@ function ErrorDirectorio({ error }: { error: unknown }) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const e = toApiError(error)
-  return <Aviso tono="error">
+  return <Aviso tono="error" error={error}>
     {e.status === 403 ? t('No tienes autorización para esta operación.')
       : e.status === 404 ? t('El usuario no está disponible.')
       : e.status === 409 ? t('Conflicto. Revisa los datos actualizados antes de reintentar.')

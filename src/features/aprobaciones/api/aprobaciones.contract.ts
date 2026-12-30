@@ -10,6 +10,8 @@ export const solicitudSchema = z.object({
   puedeAprobar: z.boolean(), puedeRechazar: z.boolean(), puedeCancelar: z.boolean(),
   // PAR-I06: solo llega cuando se decidió por un reemplazo temporal
   idEncargo: z.number().int().positive().nullish(),
+  // Alta de usuario: de quién es, solo para quien puede decidirla
+  persona: z.object({ nombre: z.string(), username: z.string(), email: z.string(), identificacion: z.string() }).nullish(),
 })
 export const detalleSchema = solicitudSchema.extend({
   delegante: responsableSchema.nullish(),

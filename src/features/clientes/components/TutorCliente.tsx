@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -123,7 +124,7 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
               </Field>
             </>
           )}
-          {mutacion.isError && <p role="alert">{mutacion.error.message}</p>}
+          {mutacion.isError && <p role="alert">{mutacion.error.message}<CodigoSoporte error={mutacion.error} /></p>}
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
             <Button type="submit" disabled={mutacion.isPending || (!confirmacion && (!persona || !valida || !tipo.trim() || !referencia.trim()))}>
               {confirmacion ? t('Confirmar guardado') : t('Revisar cambio')}
@@ -160,7 +161,7 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
 
   if (consulta.isPending) return <p role="status">{t('Consultando tutor…')}</p>
   if (consulta.isError) return (
-    <p role="alert">{t('No pudimos consultar el tutor.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p>
+    <p role="alert">{t('No pudimos consultar el tutor.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={consulta.error} /></p>
   )
   if (!datos || (!datos.admiteTutor && !datos.historial.length)) return null
 

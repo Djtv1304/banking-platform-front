@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { ChangeEvent, FormEvent, ReactNode } from 'react'
 import { codigoCatalogo, useTiposIdentidad } from '@/features/clientes/api/documentos-identidad'
 import { usePaises } from '@/features/catalogos/hooks/useCatalogos'
@@ -143,10 +144,10 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
               {...register('identificacion')}
             />
           </Field>
-          {tipos.isError && (
+          {tipos.isError && (<>
             <button type="button" className="text-link underline" onClick={() => void tipos.refetch()}>
               {t('Reintentar carga de tipos de documento')}
-            </button>
+            </button><CodigoSoporte error={tipos.error} /></>
           )}
           {regla?.requierePais && (
             <Controller control={control} name="codigoPaisEmision" render={({ field, fieldState }) => (

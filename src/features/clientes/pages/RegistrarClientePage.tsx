@@ -12,7 +12,7 @@ export function RegistrarClientePage() {
     <div className="relative mx-auto w-full max-w-4xl">
       <h1 className="text-[40px] leading-tight font-bold tracking-tight text-heading">{t('Registrar cliente')}</h1>
       <p className="mt-2 text-base text-muted-foreground">
-        {t('Completa los tres pasos para registrar una persona natural con su dirección principal. Los campos sin la marca «opcional» son obligatorios.')}
+        {t('Completa los cinco pasos para registrar un cliente con su dirección principal. Los campos sin la marca «opcional» son obligatorios.')}
       </p>
 
       <div className="mt-8">

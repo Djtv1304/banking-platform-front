@@ -188,7 +188,7 @@ function FormularioDatos({
         {t('El usuario ({usuario}) y la cédula identifican a la persona y no se pueden cambiar.', { usuario: usuario.username })}
       </p>
 
-        {edicion.isError && !edicion.bloqueado && <ErrorAccion>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
+        {edicion.isError && !edicion.bloqueado && <ErrorAccion error={edicion.error}>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
 
       <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" disabled={pendiente} onClick={onCancelar} className="min-h-11 rounded-xl px-6">

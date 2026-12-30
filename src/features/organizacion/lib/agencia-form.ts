@@ -6,6 +6,7 @@ import { toApiError, type ApiError } from '@/shared/api'
 import type { AgenciaCreate, AgenciaDetalle, AgenciaUpdate, TipoAgencia } from '@/features/organizacion/api/agencias.contract'
 import { TIPOS_AGENCIA, type AccionEstado } from '@/features/organizacion/lib/agencias'
 import { restarDias } from '@/features/organizacion/lib/cierre'
+import { detalleCampos } from '@/features/organizacion/lib/errores-campo'
 
 export const MAX_LONGITUD_CODIGO_AGENCIA = 20
 
@@ -251,6 +252,10 @@ export function mensajeErrorAgencia(error: ApiError) {
 }
 
 export function mensajeErrorAgenciaLocalizado(error: ApiError, traducir: (s: string) => string) {
+  // El servidor responde así cuando la oficina no está en el alcance de la sesión
+  if (error.code === 'SOLICITUD_NO_ENCONTRADA') return traducir('Tu usuario no tiene acceso a esta oficina. Cambia tu agencia de trabajo o pídelo a un administrador de toda la cooperativa.')
+  const campos = detalleCampos(error, traducir)
+  if (campos) return campos
   return error.status === 403 || Object.hasOwn(MENSAJES, error.code) ? traducir(mensajeErrorAgencia(error)) : error.message
 }
 

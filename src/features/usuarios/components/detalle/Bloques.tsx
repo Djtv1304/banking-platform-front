@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { ReactNode } from 'react'
 
 import { cn } from '@/shared/lib'
@@ -44,10 +45,11 @@ export const dialogoClassName =
   'max-h-[calc(100svh-2rem)] gap-6 overflow-y-auto rounded-3xl border border-border bg-card p-6 sm:max-w-lg sm:p-8'
 
 /** Error de una acción dentro de un diálogo o formulario */
-export function ErrorAccion({ children }: { children: ReactNode }) {
+export function ErrorAccion({ children, error }: { children: ReactNode; error?: unknown }) {
   return (
     <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
       {children}
+      <CodigoSoporte error={error} />
     </p>
   )
 }

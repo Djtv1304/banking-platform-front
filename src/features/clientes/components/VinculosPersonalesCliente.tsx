@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useId, useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -74,7 +75,7 @@ function FormularioVinculo({ id, edicion, admiteConyuge, disparador, cerrar, gua
         {listo && <p>{alta
           ? t('{name} figurará como {type} desde el {date}.', { name: persona?.nombre ?? '', type: t(ETIQUETAS[tipo]).toLowerCase(), date: fechaVisible(fecha) })
           : t('{name} dejará de figurar como {type} desde el {date}.', { name: edicion.nombre, type: t(ETIQUETAS[edicion.tipo]).toLowerCase(), date: fechaVisible(fecha) })}</p>}
-        {mutacion.isError && <p role="alert" className="text-destructive">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}</p>}
+        {mutacion.isError && <p role="alert" className="text-destructive">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}<CodigoSoporte error={mutacion.error} /></p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
           <Button type="button" variant="outline" onClick={cerrar}>{t('Cancelar')}</Button>
           <Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? t('Confirmar vínculo') : t('Confirmar fin')}</Button>
@@ -107,7 +108,7 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
     <h3 className="font-semibold">{admiteConyuge ? t('Cónyuge y referencias') : t('Referencias')}</h3>
     {consulta.isPending ? <p role="status">{t('Cargando vínculos…')}</p> : consulta.isError ? <p role="alert">
       {t('No pudimos consultar los vínculos.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button>
-    </p> : <>
+    <CodigoSoporte error={consulta.error} /></p> : <>
       {consulta.data.length === 0 && <p>{admiteConyuge ? t('No hay cónyuge ni referencias registrados.') : t('No hay referencias registradas.')}</p>}
       {consulta.data.map(vinculo => <article key={vinculo.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
         <strong>{vinculo.nombre} · {t(ETIQUETAS[vinculo.tipo])}</strong>

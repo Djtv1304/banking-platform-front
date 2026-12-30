@@ -77,7 +77,7 @@ function DatosBorrador({ producto, subproducto, soloLectura, onCerrar, onGuardad
   const [solicitud, setSolicitud] = useState<number | null>(null)
   const programar = useMutation({ mutationFn: ({ clase, datos }: { clase: ClaseConjunto; datos: Record<string, unknown> }) => programarConjunto(id, clase, datos), onSuccess: async r => { setSolicitud(r.idSolicitud); await Promise.all([cliente.invalidateQueries({ queryKey: ['productos'] }), cliente.invalidateQueries({ queryKey: ['aprobaciones'] })]) } })
   if (vigencias.isPending) return <Cargando texto={t("Cargando parámetros del borrador...")} />
-  if (vigencias.isError) return <Aviso tono="error">{toApiError(vigencias.error).message}</Aviso>
+  if (vigencias.isError) return <Aviso tono="error" error={vigencias.error}>{toApiError(vigencias.error).message}</Aviso>
   // Cada clase es una solicitud independiente: solo espera la clase que ya tiene una en curso
   const enCurso = new Set(vigencias.data.solicitudes.filter(s => s.estado === 'Pendiente' || s.estado === 'Aprobada').map(s => s.clase))
   const bloqueado = subproducto.estadoCatalogo !== 'Borrador'
@@ -88,8 +88,8 @@ function DatosBorrador({ producto, subproducto, soloLectura, onCerrar, onGuardad
     <SeccionElegibilidad subproducto={subproducto} soloLectura={bloqueado || !puedeEditar} onGuardado={onGuardado} />
     {clases.map(clase => <details key={clase} className="rounded-2xl border border-border p-4"><summary className="cursor-pointer font-semibold">{tConocido(nombres[clase])}</summary><div className="mt-4">
       {enCurso.has(clase) && <Aviso>{t('{tipo} tiene una solicitud en curso: espera su aprobación para cambiarla de nuevo. Puedes seguir con las demás secciones.', { tipo: tConocido(nombres[clase]) })}</Aviso>}
-      {clase === 'cupos' && canales.isError ? <Aviso tono="error">{toApiError(canales.error).message}</Aviso> : clase === 'cupos' && canales.isPending ? <Cargando texto={t("Cargando canales...")} /> : <fieldset disabled={bloqueado || enCurso.has(clase) || programar.isPending || !puedeProgramar}>
-        {programar.isError && <Aviso tono="error">{toApiError(programar.error).message}</Aviso>}
+      {clase === 'cupos' && canales.isError ? <Aviso tono="error" error={canales.error}>{toApiError(canales.error).message}</Aviso> : clase === 'cupos' && canales.isPending ? <Cargando texto={t("Cargando canales...")} /> : <fieldset disabled={bloqueado || enCurso.has(clase) || programar.isPending || !puedeProgramar}>
+        {programar.isError && <Aviso tono="error" error={programar.error}>{toApiError(programar.error).message}</Aviso>}
         <ProgramacionForm clase={clase} fecha={vigencias.data.fechaConsulta} vigencias={vigencias.data} canales={canales.data ?? []} ocupado={programar.isPending} onEnviar={datos => programar.mutate({ clase, datos })} onCerrar={onCerrar} />
       </fieldset>}
     </div></details>)}
