@@ -8,7 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Download } from 'lucide-react'
 
 import { Button, ErrorApi, Input, Label, Paginacion } from '@/shared/ui'
-import { hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
+import { obtenerContextoAgencias, hasAnyRole, hasPermission, PERMISOS, useAuthStore, usePermisos } from '@/features/auth'
 import { buscarEventos, exportarEventos, obtenerOpcionesFiltros } from '@/features/auditoria/api/auditoria.api'
 import { SelectorUsuario } from '@/features/auditoria/components/SelectorUsuario'
 import { TablaEventos } from '@/features/auditoria/components/TablaEventos'
@@ -41,7 +41,8 @@ export function BitacoraPage() {
   const idioma = useLanguage()
   const roles = useAuthStore((state) => state.user?.roles) ?? []
   const permisos = usePermisos()
-  const puedeExportar = hasAnyRole(roles, ROLES_EXPORTACION) && hasPermission(permisos, PERMISOS.organizacionExportar)
+  const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false })
+  const puedeExportar = contexto.data?.agenciaEsMatriz && hasAnyRole(roles, ROLES_EXPORTACION) && hasPermission(permisos, PERMISOS.organizacionExportar)
   const [filtros, setFiltros] = useState<Filtros | null>(null)
   const [page, setPage] = useState(1)
 
@@ -59,7 +60,10 @@ export function BitacoraPage() {
     gcTime: 0,
     retry: false,
   })
-  const exportacion = useExportacion({ mutationFn: (formato: 'csv' | 'pdf', signal) => exportarEventos({ ...filtros!, formato }, signal) })
+  const exportacion = useExportacion<'csv' | 'pdf'>({
+    recurso: puedeExportar ? 'bitacora-auditoria' : undefined, formato: f => f,
+    mutationFn: (formato, signal) => exportarEventos({ ...filtros!, formato }, signal),
+  })
 
   const [desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo] = useWatch({ control, name: ['desde', 'hasta', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo'] })
   const consulta = consultaOpciones(desde, hasta, modulo, codigoEvento, tipoObjetivo, idObjetivo)

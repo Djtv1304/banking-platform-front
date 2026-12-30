@@ -9,6 +9,7 @@ import { MENSAJE_FALTA_ORG_EXPORTAR } from '@/features/contabilidad/lib/libros'
 import { Button } from '@/shared/ui'
 
 interface ExportarLibroProps {
+  recurso: string
   /** Descarga el libro con los filtros de la consulta en pantalla */
   exportar: (formato: FormatoLibro, signal: AbortSignal) => Promise<void>
   /** Aclaración sobre qué entra en el archivo, si difiere de lo que se ve */
@@ -16,12 +17,14 @@ interface ExportarLibroProps {
 }
 
 /** #455 · Botones para bajar el libro en CSV o PDF; el backend exige además el permiso org-exportar */
-export function ExportarLibro({ exportar, nota }: ExportarLibroProps) {
+export function ExportarLibro({ recurso, exportar, nota }: ExportarLibroProps) {
   const t = useTranslate()
 
   const id = useId()
   const faltaPermiso = !usePermisos().includes('organizacionExportar')
-  const exportacion = useExportacion({ mutationFn: exportar })
+  const exportacion = useExportacion({
+    recurso: faltaPermiso ? undefined : recurso, formato: f => f,
+    mutationFn: exportar })
   const ayuda = faltaPermiso ? t(MENSAJE_FALTA_ORG_EXPORTAR) : nota
 
   return (

@@ -1,3 +1,5 @@
+import { toApiError } from '@/shared/api'
+import { detalleCampos } from '@/features/organizacion/lib/errores-campo'
 import { useEffect, useState, type ComponentProps, type FormEventHandler, type ReactNode, type Ref } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
@@ -67,6 +69,7 @@ export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, gua
   children: ReactNode
 }) {
   const t = useTranslate()
+  const tKnown = useTranslateKnown()
   // Se abre sin `DialogTrigger`: el foco vuelve a mano a lo que lo tenía
   const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
   const propio = error ? mensajeOrganigrama(error) : undefined
@@ -79,7 +82,7 @@ export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, gua
         </DialogHeader>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           {children}
-          {error !== null && <ErrorApi error={error} mensaje={propio && t(propio)} />}
+          {error !== null && <ErrorApi error={error} mensaje={detalleCampos(toApiError(error), tKnown) ?? (propio && t(propio))} />}
           <DialogFooter className="-mx-6 -mb-6 px-6">
             <Button type="button" variant="outline" size="lg" onClick={onCerrar} disabled={guardando}>{t('Cancelar')}</Button>
             <Button type="submit" size="lg" disabled={guardando} className="font-semibold">

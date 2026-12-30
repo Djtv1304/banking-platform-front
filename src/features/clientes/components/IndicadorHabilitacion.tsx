@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useQuery } from '@tanstack/react-query'
 import { CircleCheck, CircleX } from 'lucide-react'
@@ -18,7 +19,7 @@ export function IndicadorHabilitacion({ idCliente }: { idCliente: number }) {
   if (consulta.isError) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-        <p>{t("No pudimos verificar si el cliente puede recibir productos.")}</p>
+        <p>{t("No pudimos verificar si el cliente puede recibir productos.")}<CodigoSoporte error={consulta.error} /></p>
         <Button type="button" size="sm" variant="outline" onClick={() => void consulta.refetch()}>{t("Reintentar")}</Button>
       </div>
     )

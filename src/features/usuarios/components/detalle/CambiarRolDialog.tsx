@@ -94,7 +94,7 @@ export function CambiarRolDialog({ usuario, open, onOpenChange, onGuardado }: Ca
         </fieldset>
 
         <RecuperacionUsuario idUsuario={usuario.idUsuario} />
-        {cambio.isError && !cambio.bloqueado && <ErrorAccion>{mensajeErrorCambio(cambio.error)}</ErrorAccion>}
+        {cambio.isError && !cambio.bloqueado && <ErrorAccion error={cambio.error}>{mensajeErrorCambio(cambio.error)}</ErrorAccion>}
 
         <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
           <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">

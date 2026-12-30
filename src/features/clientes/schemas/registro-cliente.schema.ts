@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
+
 import { CELULAR_PREFIJO } from '@/features/clientes/lib/celular'
 import { esCedulaValida, esRucValido } from '@/features/clientes/lib/identificacion'
 
@@ -48,7 +50,6 @@ export const TIPOS_DIRECCION = [
 
 // ─── Utilidades ──────────────────────────────────────────────────────────────
 
-const NOMBRE_REGEX = /^[\p{L}' -]+$/u
 const EDAD_MAXIMA = 120
 
 function esFechaNacimientoValida(valor: string) {
@@ -102,12 +103,14 @@ export const datosClienteSchema = z
       if (!datos.usaCorreoTutor || datos.tipoCliente === 'JURIDICO') {
         if (!datos.email) error('email', 'Ingresa el correo electrónico')
         else if (datos.email.length > 150) error('email', 'El correo no puede superar 150 caracteres')
-        else if (!z.email().safeParse(datos.email).success) error('email', 'Ingresa un correo válido')
+        else if (!esCorreo(datos.email)) error('email', MENSAJE_CORREO)
       }
 
       if (datos.tipoCliente === 'JURIDICO') {
         if (!esRucValido(datos.identificacion)) error('identificacion', 'Ingresa un RUC válido de 13 dígitos')
         if (!datos.razonSocial) error('razonSocial', 'Ingresa la razón social')
+        else if (!esRazonSocial(datos.razonSocial)) error('razonSocial', MENSAJE_RAZON_SOCIAL)
+        if (datos.nombreComercial && !esRazonSocial(datos.nombreComercial)) error('nombreComercial', MENSAJE_RAZON_SOCIAL)
         return
       }
 
@@ -117,8 +120,8 @@ export const datosClienteSchema = z
       if (['CEDULA', 'CED'].includes(datos.tipoDocumento) && !esCedulaValida(datos.identificacion))
         error('identificacion', 'Ingresa una cédula válida de 10 dígitos')
       for (const campo of ['nombres', 'apellidos'] as const) {
-        if (datos[campo].length < 2) error(campo, `Ingresa los ${campo}`)
-        else if (!NOMBRE_REGEX.test(datos[campo])) error(campo, `Los ${campo} solo pueden contener letras y espacios`)
+        if (!datos[campo]) error(campo, `Ingresa los ${campo}`)
+        else if (!esNombre(datos[campo])) error(campo, MENSAJE_NOMBRE)
       }
       if (!datos.fechaNacimiento) error('fechaNacimiento', 'Ingresa la fecha de nacimiento')
       else if (!esFechaNacimientoValida(datos.fechaNacimiento))

@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -192,7 +193,7 @@ function FormularioEstado({ cambio, actualizar, onCancelar, onGuardado }: {
               </ul>
             </>
           ) : mensajeErrorAgenciaLocalizado(errorApi, tKnown)}
-        </Aviso>
+        <CodigoSoporte error={errorApi} /></Aviso>
       )}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">

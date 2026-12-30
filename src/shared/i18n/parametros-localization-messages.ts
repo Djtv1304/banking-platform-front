@@ -1,4 +1,6 @@
 export const parametrosLocalizationMessages = {
+  "Historial de valores": "Value history",
+  "Sin valor previo": "No previous value",
   "Diseño del comprobante de ventanilla": "Counter receipt layout",
   "Cargando diseño del comprobante…": "Loading receipt layout…",
   "Título del comprobante": "Receipt title",

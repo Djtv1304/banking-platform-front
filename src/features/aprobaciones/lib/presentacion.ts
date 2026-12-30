@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { formatCurrency } from '@/shared/i18n/formats'
 import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
+import { objetivoAutorizacion } from '@/shared/i18n/objetivo-autorizacion'
 import { nombreCampo } from '@/shared/ui/comparador-cambios'
 const tiposObjetivo = {
   PlantillaAsiento: 'Versión de plantilla contable',
@@ -16,10 +17,18 @@ const tiposObjetivo = {
   Encargo: 'Encargo temporal',
   MatrizOficina: 'Matriz de actividades',
   AutorizacionOperacion: 'Autorización de operación',
+  UsuarioRoles: 'Roles de usuario',
+  AltaUsuario: 'Alta de usuario',
 } as const satisfies Record<string, Message>
 
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
   return Object.hasOwn(tiposObjetivo, codigo) ? t(tiposObjetivo[codigo as keyof typeof tiposObjetivo]) : codigo
+}
+
+/** El identificador del objetivo en palabras del negocio cuando es un código interno */
+export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje: Message, valores?: MessageValues) => string, persona?: { nombre: string; username: string } | null) {
+  if (tipoObjetivo === 'AltaUsuario') return persona ? `${persona.nombre} (${persona.username})` : t('Usuario nuevo')
+  return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo
 }
 
 export function responsable(s: Solicitud['solicitante']) { return `${s.nombre ?? s.sujeto}${s.idInterno != null ? `(${s.idInterno})` : ''}` }

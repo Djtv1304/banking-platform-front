@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useBlocker } from 'react-router'
@@ -361,7 +362,7 @@ export function RegistroClienteWizard({
           <>
             <DatosClienteStep form={datosForm} soloDocumento verificar={verificarDocumento} onNext={() => irA(2)} />
             {consultaDocumento.isPending && <p role="status">{t('Comprobando documento…')}</p>}
-            {consultaDocumento.isError && <Aviso tono="error">{toApiError(consultaDocumento.error).message}</Aviso>}
+            {consultaDocumento.isError && <Aviso tono="error" error={consultaDocumento.error}>{toApiError(consultaDocumento.error).message}</Aviso>}
             {coincidencia && (
               <Aviso tono="info">
                 <p>{coincidencia.tipoCoincidencia === 'EQUIVALENCIA'
@@ -382,7 +383,7 @@ export function RegistroClienteWizard({
           <>
             {avisosDocumento.length > 0 && <Aviso tono="info">{avisosDocumento.join(' ')}</Aviso>}
             {requierePolitica && requisitos.isPending && <p role="status">{t('Consultando requisitos del registro…')}</p>}
-            {requierePolitica && requisitos.isError && <Aviso tono="error">
+            {requierePolitica && requisitos.isError && <Aviso tono="error" error={requisitos.error}>
               {t('No se pudo consultar la mayoría de edad.')}
               <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>{t('Reintentar')}</Button>
             </Aviso>}
@@ -423,7 +424,7 @@ export function RegistroClienteWizard({
             {mostrarAdjuntos && (
               <>
                 {catalogoAdjuntos.isPending && <p role="status">{t('Cargando clases de documento…')}</p>}
-                {catalogoAdjuntos.isError && <p role="alert">{mensajeErrorReincorporacion(catalogoAdjuntos.error, localize)}</p>}
+                {catalogoAdjuntos.isError && <p role="alert">{mensajeErrorReincorporacion(catalogoAdjuntos.error, localize)}<CodigoSoporte error={catalogoAdjuntos.error} /></p>}
                 {catalogoAdjuntos.data && (
                   <>
                     <label className="flex flex-col gap-1">
@@ -441,7 +442,7 @@ export function RegistroClienteWizard({
                       onClick={() => { if (archivoAdjunto) cargaAdjunto.mutate({ archivo: archivoAdjunto, clase: claseAdjunto }) }}>
                       {t(cargaAdjunto.isPending ? 'Analizando archivo…' : 'Cargar respaldo')}
                     </Button>
-                    {cargaAdjunto.isError && <p role="alert">{mensajeErrorReincorporacion(cargaAdjunto.error, localize)}</p>}
+                    {cargaAdjunto.isError && <p role="alert">{mensajeErrorReincorporacion(cargaAdjunto.error, localize)}<CodigoSoporte error={cargaAdjunto.error} /></p>}
                     {adjuntos.length > 0 && <ul aria-label={t('Respaldos cargados')}>{adjuntos.map((a) => <li key={a.id}>{a.nombre}</li>)}</ul>}
                     {datosTutor && adjuntos.some(a => a.clase === 'RESPALDO_TUTOR') &&
                       <label className="flex flex-col gap-1">
@@ -508,7 +509,7 @@ export function RegistroClienteWizard({
             </Aviso>
             {reincorporacion.isError && (
               <div className="mt-4">
-                <Aviso tono="error">{mensajeReincorporacion}</Aviso>
+                <Aviso tono="error" error={reincorporacion.error}>{mensajeReincorporacion}</Aviso>
               </div>
             )}
           </div>
@@ -516,7 +517,7 @@ export function RegistroClienteWizard({
 
         {Boolean(errorActivo) && !esClienteEliminado && !registro && (
           <div className="mt-6">
-            <Aviso tono="error">
+            <Aviso tono="error" error={errorActivo}>
               {mensajeErrorReincorporacion(errorActivo, localize)}
               <Link to="/clientes-busqueda" className="font-semibold underline">
                 {t('Consultar clientes')}

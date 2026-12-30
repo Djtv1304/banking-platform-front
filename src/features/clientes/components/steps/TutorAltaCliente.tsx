@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Button, FechaInput, Input } from '@/shared/ui'
@@ -32,6 +33,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
   const { tipo, numero, pais } = consulta
   const [aviso, setAviso] = useState('')
   const [errorConsulta, setErrorConsulta] = useState('')
+  const [causaConsulta, setCausaConsulta] = useState<unknown>(null)
   const paises = usePaises()
   const busqueda = useMutation({ mutationFn: comprobarDocumento, retry: false })
   const inFlight = useRef(false)
@@ -59,7 +61,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
           : 'No encontramos un tutor con ese documento.')
       }
     } catch (error) {
-      setErrorConsulta(toApiError(error).message)
+      setErrorConsulta(toApiError(error).message); setCausaConsulta(error)
     } finally {
       inFlight.current = false
     }
@@ -109,7 +111,7 @@ export function TutorAltaCliente({ datos, cambiar, fechaActual, invalidarCorreo 
                 {t('Tutor seleccionado · documento terminado en {documento}', { documento: datos.documento })}
               </p>
             )}
-            {(aviso || errorConsulta) && <p role="alert" className="text-sm text-destructive">{errorConsulta || localize(aviso)}</p>}
+            {(aviso || errorConsulta) && <p role="alert" className="text-sm text-destructive">{errorConsulta || localize(aviso)}<CodigoSoporte error={errorConsulta ? causaConsulta : null} /></p>}
           </div>
         </fieldset>
       </FormSection>

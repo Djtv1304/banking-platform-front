@@ -49,7 +49,7 @@ export function ProductosPage() {
     if (grupos.isError) {
       const error = toApiError(grupos.error)
       const mensaje = mensajeErrorProducto(error)
-      return <Aviso tono="error">{esErrorProductoPropio(error) ? tKnown(mensaje) : mensaje}</Aviso>
+      return <Aviso tono="error" error={error}>{esErrorProductoPropio(error) ? tKnown(mensaje) : mensaje}</Aviso>
     }
     if (grupos.isPending) return <Cargando texto={t('Cargando productos…')} />
     if (grupos.data.length === 0) return <Aviso>{t('Todavía no hay tipos de productos. Crea el primero en «Tipos de productos».')}</Aviso>
@@ -138,7 +138,7 @@ function PestanaGrupo({ grupo, esAdmin }: { grupo: GrupoProducto; esAdmin: boole
     if (productos.isError) {
       const error = toApiError(productos.error)
       const mensaje = mensajeErrorProducto(error)
-      return <Aviso tono="error">{esErrorProductoPropio(error) ? tKnown(mensaje) : mensaje}</Aviso>
+      return <Aviso tono="error" error={error}>{esErrorProductoPropio(error) ? tKnown(mensaje) : mensaje}</Aviso>
     }
     if (productos.isPending) return <Cargando texto={t('Cargando subproductos…')} />
     const delGrupo = subproductosDelGrupo(productos.data, grupo)

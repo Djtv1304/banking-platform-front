@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 import { Controller, useForm, useWatch, type FieldError } from 'react-hook-form'
@@ -15,11 +16,12 @@ interface Props {
   direccion?: DireccionGestion
   pendiente: boolean
   error: string | null
+  causa?: unknown
   onGuardar: (body: DireccionNueva) => Promise<void>
   onCancelar: () => void
 }
 
-export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancelar }: Props) {
+export function DireccionForm({ direccion, pendiente, error, causa, onGuardar, onCancelar }: Props) {
   const t = useTranslate()
   const traducirValidacion = useTranslateKnown()
   const mensajeValidacionTipo = (error?: FieldError) => {
@@ -125,7 +127,7 @@ export function DireccionForm({ direccion, pendiente, error, onGuardar, onCancel
         <p role="alert" className="text-sm text-destructive">{t("La ciudad guardada no está disponible en el catálogo actual. Selecciona una ubicación válida antes de guardar.")}</p>
       )}
       {direccion?.esPrincipal && <p className="text-sm text-muted-foreground">{t("Para sustituir esta principal, elige otra dirección desde la ficha.")}</p>}
-      {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}</p>}
+      {error && <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">{error}<CodigoSoporte error={causa} /></p>}
       <div className="flex flex-wrap justify-end gap-3 border-t border-border pt-4">
         <Button type="button" variant="outline" size="form" disabled={pendiente} onClick={onCancelar}>{t("Cancelar")}</Button>
         <Button type="submit" size="form" disabled={pendiente || !catalogosDisponibles}>

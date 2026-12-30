@@ -1,3 +1,5 @@
+import { toApiError } from '@/shared/api'
+import { detalleCampos } from '@/features/organizacion/lib/errores-campo'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -119,7 +121,7 @@ function Formulario() {
         <Input id="autorizacion-motivo" maxLength={300} autoComplete="off" {...a11y('motivo')} {...register('motivo')} />
         {error('motivo')}
       </div>
-      {registrar.isError && <div className="sm:col-span-2"><Aviso tono="error">{tKnown(mensajeAutorizacion(registrar.error))}</Aviso></div>}
+      {registrar.isError && <div className="sm:col-span-2"><Aviso tono="error" error={registrar.error}>{detalleCampos(toApiError(registrar.error), tKnown) ?? tKnown(mensajeAutorizacion(registrar.error))}</Aviso></div>}
       {registrar.isSuccess && <div className="sm:col-span-2"><AvisoRequiereAprobacion idSolicitud={registrar.data.idSolicitud} /></div>}
       <Button type="submit" className="w-fit justify-self-end sm:col-span-2" disabled={registrar.isPending}>
         {registrar.isPending ? <LoaderCircle className="animate-spin" /> : <Send />}
