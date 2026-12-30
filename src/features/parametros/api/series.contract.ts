@@ -3,12 +3,14 @@ import { z } from 'zod'
 /*
  * PAR-I03 (#867) · Series de tasas e índices (Backend/app/modules/parametros/series_api.py y series.py).
  * - GET  /parametros/series-indices → Serie[] por nombre, cada una con su último valor; [] si no hay ninguna.
- * - POST /parametros/series-indices SerieNueva → 201 Serie. 409 SERIE_DUPLICADA.
+ * - POST /parametros/series-indices SerieNueva → 201 Serie. 409 SERIE_DUPLICADA, u OTRA_COOPERATIVA_LO_IMPIDE si el código
+ *   de una oficial ya lo usa otra cooperativa (el mensaje la nombra).
  * - GET  /parametros/series-indices/{codigo}/valores[?desde&hasta&historial&page&pageSize] → página del valor más
  *   reciente al más antiguo. Con `historial` llegan también los que otro reemplazó (`vigente: false`).
  * - POST /parametros/series-indices/{codigo}/valores CargaValores → { registrados, corregidos, sinCambios }. Todo o
  *   nada. Un valor igual al vigente no se repite; uno distinto exige `corregir: true` (409 VALOR_YA_REGISTRADO).
  * - Leen ADMIN, SUPERVISOR y ASESOR. Escribe solo ADMIN desde la Matriz, sin segunda aprobación.
+ * - Una serie `oficial` es común a todas las cooperativas: crearla y cargarla exige además el permiso de plataforma.
  * - Un valor no se borra: se corrige, y el anterior queda en el historial. Fechas de 1900 a hoy; un índice es
  *   positivo; hasta 10 enteros y 8 decimales.
  */
@@ -37,6 +39,8 @@ export const serieSchema = z.object({
   unidad: z.enum(UNIDADES_SERIE),
   periodicidad: z.enum(PERIODICIDADES_SERIE),
   fuente: z.string(),
+  /** Ausente en un servidor sin series oficiales */
+  oficial: z.boolean().default(false),
   ultimaFecha: z.iso.date().nullish(),
   ultimoValor: decimal.nullish(),
 })
@@ -48,6 +52,7 @@ export const serieNuevaSchema = z.object({
   unidad: z.enum(UNIDADES_SERIE, 'Elige una opción.'),
   periodicidad: z.enum(PERIODICIDADES_SERIE, 'Elige una opción.'),
   fuente: z.string().trim().min(1, 'Completa este campo.').max(200, 'Usa hasta 200 caracteres.'),
+  oficial: z.boolean().default(false),
 })
 export type SerieNueva = z.infer<typeof serieNuevaSchema>
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { hasAnyRole } from '@/features/auth/lib/access'
-import { accesoUsuarios, ROLES_GESTION_USUARIOS } from '@/features/usuarios/lib/acceso'
+import { accesoUsuarios, esAdministradorGlobal, ROLES_GESTION_USUARIOS } from '@/features/usuarios/lib/acceso'
 
 describe('regla compartida para menú, rutas y pantalla de Usuarios', () => {
   it.each(['ADMIN', ' admin '])('%s puede consultar', (rol) => {
@@ -26,5 +26,19 @@ describe('regla compartida para menú, rutas y pantalla de Usuarios', () => {
     expect(accesoUsuarios(['ASESOR', 'SUPERVISOR']).consulta).toBe(false)
     expect(accesoUsuarios(['ASESOR', 'ADMIN']).consulta).toBe(true)
     expect(accesoUsuarios([]).consulta).toBe(false)
+  })
+})
+
+describe('SEG-I04 · alcance global de administración', () => {
+  it.each([
+    { roles: ['ADMIN'], global: true },
+    { roles: ['AUDITOR', 'ADMIN'], global: true },
+    { roles: ['ADMIN', 'SUPERVISOR'], global: true },
+    { roles: ['ADMIN', 'CAJERO'], global: false },
+    { roles: ['ASESOR', 'ADMIN', 'CONTADOR'], global: false },
+    { roles: ['SUPERVISOR'], global: false },
+    { roles: [], global: false },
+  ])('evalúa $roles', ({ roles, global }) => {
+    expect(esAdministradorGlobal(roles)).toBe(global)
   })
 })

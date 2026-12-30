@@ -80,12 +80,13 @@ interface CambiarEstadoDialogProps {
   usuario: UsuarioDetalle
   /** Estado al que se quiere llevar al usuario; null = cerrado */
   destino: EstadoUsuario | null
+  onBaja: (error: unknown) => void
   onCerrar: () => void
   onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** AUT-08 · `{ estado }` y, al bloquear, `motivo` y `observaciones`. Bloquear o desactivar corta sus sesiones */
-export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: CambiarEstadoDialogProps) {
+export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuardado }: CambiarEstadoDialogProps) {
   const traducir = useTranslate()
   const localize = useMensajeValidacion()
   const mensajeErrorCambio = useMensajeErrorCambio()
@@ -129,6 +130,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
         : 'Activamos a {nombre}. Ya puede volver a ingresar.'
       onGuardado({ mensaje, valores: { nombre } })
     } catch (error) {
+      if (toApiError(error).code === 'BAJA_PERSONAL_REGISTRADA') return onBaja(error)
       for (const { field, message } of toApiError(error).fields) {
         const campo = nombreCampo(field)
         if (campo === 'motivo' || campo === 'observaciones') setError(campo, { type: 'server', message }, { shouldFocus: true })
@@ -197,7 +199,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
             )}
 
             <RecuperacionUsuario idUsuario={usuario.idUsuario} />
-        {edicion.isError && !edicion.bloqueado && <ErrorAccion>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
+        {edicion.isError && !edicion.bloqueado && <ErrorAccion error={edicion.error}>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
 
             <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
               <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">

@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
@@ -64,7 +65,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
     if (!modo) return null
     if (agencias.isError) {
       return (
-        <Aviso tono="error">
+        <Aviso tono="error" error={agencias.error}>
           {t('No pudimos comprobar si ya existe una Matriz.')}
           <Button type="button" variant="outline" onClick={() => void agencias.refetch()} disabled={agencias.isFetching}>
             {t('Reintentar')}
@@ -74,7 +75,7 @@ export function AgenciaFormDialog({ modo, onCerrar, onGuardado, onRestaurarFoco 
     }
     if (agencias.isPending) return <Cargando texto={t('Comprobando agencias…')} />
     if (ciudades.isError) return <ErrorApi error={ciudades.error} />
-    if (editando && detalle.isError) return <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(detalle.error), tKnown)}</Aviso>
+    if (editando && detalle.isError) return <Aviso tono="error" error={detalle.error}>{mensajeErrorAgenciaLocalizado(toApiError(detalle.error), tKnown)}</Aviso>
     if (ciudades.isPending) return <Cargando texto={t('Cargando ciudades…')} />
     if (editando && detalle.isPending) return <Cargando texto={t('Cargando la agencia…')} />
     return (
@@ -308,7 +309,7 @@ function FormularioAgencia({ modo, crear, actualizar, detalle, ciudades, sinMatr
       {problema && <Aviso tono="error">{t(problema)}</Aviso>}
 
       {sinCambios && <Aviso>{t('No cambiaste ningún dato: no hay nada que guardar.')}</Aviso>}
-      {errorGeneral && <Aviso tono="error">{errorGeneral}</Aviso>}
+      {errorGeneral ? <Aviso tono="error" error={errorApi}>{errorGeneral}</Aviso> : <CodigoSoporte error={errorApi} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} disabled={mutacion.isPending} className="rounded-lg px-4">

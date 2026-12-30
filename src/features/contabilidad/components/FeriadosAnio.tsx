@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from 'lucide-react'
 
 import type { MensajeContable } from '@/features/contabilidad/lib/mensajes'
 import { toApiError } from '@/shared/api'
-import { Aviso, Badge, Button, Cargando, DialogoConfirmacion } from '@/shared/ui'
+import { Aviso, Badge, Button, Cargando, DialogoConfirmacion, ErrorApi } from '@/shared/ui'
 import { useAuthStore } from '@/features/auth'
 import { useCiudades } from '@/features/catalogos'
 import type { Feriado } from '@/features/contabilidad/api/feriados.contract'
@@ -16,7 +16,7 @@ import { ROLES_FERIADOS, esLocal, esModificable, mensajeErrorFeriados, rangoFeri
 const puedeGestionar = (roles: readonly string[] | undefined) =>
   !!roles?.some((rol) => (ROLES_FERIADOS as readonly string[]).includes(rol))
 
-/** E4-05 · Feriados del año: los ve y los cambia CONTADOR, ADMIN o SUPERVISOR (desde la Matriz) */
+/** E4-05 · Feriados del año: CONTADOR, ADMIN o SUPERVISOR los ven y cambian los locales (desde la Matriz). Los nacionales, el administrador de plataforma */
 export function FeriadosAnio({ fechaVigente }: { fechaVigente: string }) {
   const roles = useAuthStore((state) => state.user?.roles)
   if (!puedeGestionar(roles)) return null
@@ -27,6 +27,7 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
   const t = useTranslate()
   const traducir = useTranslateKnown()
   const language = useLanguage()
+  const esPlataforma = !!useAuthStore((state) => state.user?.administradorPlataforma)
   const [anio, setAnio] = useState(() => Number(fechaVigente.slice(0, 4)))
   const [enEdicion, setEnEdicion] = useState<FeriadoEnEdicion>(undefined)
   const [porEliminar, setPorEliminar] = useState<Feriado | null>(null)
@@ -68,11 +69,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
   const contenido = (() => {
     if (feriados.isError) {
       return (
-        <Aviso tono="error">
-          {mensajeErrorFeriados(toApiError(feriados.error), 'consulta', traducir)}
-          <Button variant="outline" size="sm" onClick={() => feriados.refetch()} className="w-fit">
-            {t("Reintentar")}</Button>
-        </Aviso>
+        <ErrorApi
+          error={feriados.error}
+          mensaje={mensajeErrorFeriados(toApiError(feriados.error), 'consulta', traducir)}
+          reintentar={() => void feriados.refetch()}
+        />
       )
     }
     if (feriados.isPending) return <Cargando texto={t("Consultando los feriados…")} />
@@ -90,7 +91,7 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
               </p>
             </div>
             {esLocal(feriado) && <Badge variant="outline">{alcance(feriado)}</Badge>}
-            {esModificable(feriado, fechaVigente) && (
+            {esModificable(feriado, fechaVigente, esPlataforma) && (
               <div className="flex gap-2">
                 <Button variant="outline" size="sm" onClick={() => setEnEdicion(feriado)} aria-label={t('Editar {nombre}', { nombre: feriado.nombre })}>
                   <Pencil />{t("Editar")}
@@ -117,7 +118,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id="feriados-titulo" className="text-lg font-semibold text-heading">{t('Feriados')}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t('Los nacionales quitan sus días del calendario contable. Los locales rigen en las agencias de su ciudad.')}</p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {esPlataforma
+              ? t('Los nacionales rigen en todas las cooperativas y quitan sus días del calendario contable. Los locales rigen en las agencias de su ciudad.')
+              : t('Los nacionales los registra el administrador de plataforma y quitan sus días del calendario contable. Los locales rigen en las agencias de su ciudad.')}
+          </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" size="icon" onClick={() => setAnio(anio - 1)} aria-label={t("Año anterior")}>
@@ -135,11 +140,11 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
 
       <div className="flex flex-col gap-3">
         {aviso && <Aviso>{t(aviso.clave, aviso.valores)}</Aviso>}
-        {errorEliminar && <Aviso tono="error">{mensajeErrorFeriados(errorEliminar, 'mantenimiento', traducir)}</Aviso>}
+        {errorEliminar && <ErrorApi error={errorEliminar} mensaje={mensajeErrorFeriados(errorEliminar, 'mantenimiento', traducir)} />}
         {contenido}
       </div>
 
-      <FeriadoDialog feriado={enEdicion} fechaVigente={fechaVigente} onCerrar={() => setEnEdicion(undefined)} onHecho={terminar} />
+      <FeriadoDialog feriado={enEdicion} fechaVigente={fechaVigente} soloLocal={!esPlataforma} onCerrar={() => setEnEdicion(undefined)} onHecho={terminar} />
       <DialogoConfirmacion
         abierto={porEliminar !== null}
         onAbiertoChange={(abierto) => !abierto && setPorEliminar(null)}
@@ -147,7 +152,7 @@ function Feriados({ fechaVigente }: { fechaVigente: string }) {
         descripcion={
           porEliminar && esLocal(porEliminar)
             ? t('Sus días vuelven a ser hábiles en las agencias de esa ciudad. No se puede deshacer: si te equivocas, regístralo de nuevo.')
-            : t('Sus días vuelven a ser hábiles en el calendario contable. No se puede deshacer: si te equivocas, regístralo de nuevo.')
+            : t('Sus días vuelven a ser hábiles en el calendario contable de todas las cooperativas. No se puede deshacer: si te equivocas, regístralo de nuevo.')
         }
         textoConfirmar={t('Eliminar')}
         destructiva

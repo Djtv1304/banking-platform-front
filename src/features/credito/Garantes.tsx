@@ -6,6 +6,7 @@ import { useTiposIdentidad } from '@/features/clientes/api/documentos-identidad'
 import { claveBienesGarantes, claveGarantes, rutaGarantes as ruta, useBienesGarante, useGarantes, type Garante } from '@/features/credito/garantes.api'
 import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { apiClient } from '@/shared/api'
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, esCorreo, esNombre } from '@/shared/lib/validaciones'
 import { Button, Input } from '@/shared/ui'
 
 export function OpcionesGarantes({ garantes }: { garantes: Garante[] }) {
@@ -20,6 +21,10 @@ export function OpcionesGarantes({ garantes }: { garantes: Garante[] }) {
 
 export function GestionGarantes({ idCliente }: { idCliente: number }) {
   const t = useTranslate()
+  const exigir = (campo: HTMLInputElement, cumple: (valor: string) => boolean, mensaje: typeof MENSAJE_NOMBRE | typeof MENSAJE_CORREO) => {
+    const valor = campo.value.trim()
+    campo.setCustomValidity(!valor || cumple(valor) ? '' : t(mensaje))
+  }
   const cache = useQueryClient()
   const tipos = useTiposIdentidad()
   const lista = useGarantes()
@@ -34,7 +39,7 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
       esExterno: true, tipoDocumento: formulario.get('tipoDocumento'),
       identificacion: formulario.get('identificacion'), nombres: formulario.get('nombres'),
       apellidos: formulario.get('apellidos') || null, fechaNacimiento: formulario.get('fechaNacimiento'),
-      telefonoCelular: formulario.get('telefonoCelular'), email: formulario.get('email') || null,
+      telefonoCelular: formulario.get('telefonoCelular'), email: String(formulario.get('email') ?? '').trim() || null,
       codigoPaisEmision: formulario.get('codigoPaisEmision') || null,
       ingresoMensual: formulario.get('ingresoMensual') || null,
       consentimientoDatos: formulario.has('consentimientoDatos'),
@@ -65,11 +70,11 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
           </select></label>
           <label>{t("Identificación")} <Input name="identificacion" required minLength={5} maxLength={13} /></label>
           <label>{t("País emisor (código de tres letras, cuando aplica)")} <Input name="codigoPaisEmision" pattern="[A-Z]{3}" /></label>
-          <label>{t("Nombres")} <Input name="nombres" required maxLength={100} /></label>
-          <label>{t("Apellidos")} <Input name="apellidos" maxLength={100} /></label>
+          <label>{t("Nombres")} <Input name="nombres" required maxLength={100} onChange={e => exigir(e.target, esNombre, MENSAJE_NOMBRE)} /></label>
+          <label>{t("Apellidos")} <Input name="apellidos" maxLength={100} onChange={e => exigir(e.target, esNombre, MENSAJE_NOMBRE)} /></label>
           <label>{t("Fecha de nacimiento")} <Input name="fechaNacimiento" type="date" required /></label>
           <label>{t("Celular")} <Input name="telefonoCelular" type="tel" required maxLength={15} /></label>
-          <label>{t("Correo")} <Input name="email" type="email" maxLength={150} /></label>
+          <label>{t("Correo")} <Input name="email" inputMode="email" maxLength={150} onChange={e => exigir(e.target, esCorreo, MENSAJE_CORREO)} /></label>
           <label><input name="consentimientoDatos" type="checkbox" required /> {t("El garante dio su consentimiento para el tratamiento de datos")}</label>
         </> : <SelectorPersona titular={idCliente} elegir={setPersona} etiqueta={t("Cliente garante")} />}
         <label>{t("Ingreso mensual")} <Input name="ingresoMensual" type="number" min="0" step="0.01" /></label>

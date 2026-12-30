@@ -42,6 +42,7 @@ const cliente: Cliente = {
 }
 vi.mock('@/features/clientes/hooks/useConsultaClientes', () => ({
   useCliente: () => ({ data: cliente, isPending: false, isError: false, error: null }),
+  useArchivosCliente: () => ({ data: undefined, isError: false, isSuccess: false }),
 }))
 
 const render = (hash = '', idioma: 'es' | 'en' = 'es', cache = new QueryClient()) => renderToStaticMarkup(
@@ -57,6 +58,23 @@ const render = (hash = '', idioma: 'es' | 'en' = 'es', cache = new QueryClient()
 beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR']; h.organizacion = 'org-a' })
 
 describe('E5-05 · ficha con datos enmascarados por sección', () => {
+  it('muestra el historial simulado solo a roles de ficha completa sin compartir caché entre organizaciones', () => {
+    const cache = new QueryClient()
+    cache.setQueryData(['clientes', 42, 'consultas-externas', 'org-a', 'asesor-qa', undefined, null], {
+      simulado: true, opciones: [], siguiente: null,
+      historial: [{ idConsulta: 15, idConsentimiento: 902, finalidad: 'CONSULTA_IDENTIDAD',
+        versionAviso: 1, fecha: '2026-12-29T18:00:00Z',
+        fechaConsentimiento: '2026-12-28T18:00:00Z', resultado: 'ENCONTRADO' }],
+    })
+    const hash = '#ficha-consultas-externas'
+    expect(render(hash, 'es', cache)).toContain('Historial de consultas')
+    expect(render(hash, 'es', cache)).toContain('#902')
+    expect(render(hash, 'es', cache)).toContain('Encontrado')
+    h.organizacion = 'org-b'
+    expect(render(hash, 'es', cache)).not.toContain('#902')
+    h.roles = ['CAJERO']
+    expect(render(hash, 'es', cache)).not.toContain('Consultas externas')
+  })
   // REQ asvs 1.2.1 — React trata la etiqueta y la ayuda de la entidad como texto.
   it('muestra la etiqueta y ayuda de la propia entidad, sin interpretar marcado', () => {
     const cache = new QueryClient()

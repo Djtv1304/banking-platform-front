@@ -31,6 +31,7 @@ const aprobaciones = () => import('@/features/aprobaciones/paginas')
 const atm = () => import('@/features/atm/paginas')
 const auditoria = () => import('@/features/auditoria/paginas')
 const notificaciones = () => import('@/features/notificaciones/paginas')
+const alertasGestion = () => import('@/features/alertas-gestion/paginas')
 const boveda = () => import('@/features/boveda/paginas')
 const caja = () => import('@/features/caja/paginas')
 const catalogos = () => import('@/features/catalogos/paginas')
@@ -142,6 +143,10 @@ export const router = createBrowserRouter([
           {
             element: <RequireRoles allowed={NOTIFICACIONES_ROLES} />,
             children: [{ element: <RequireMatriz />, children: [{ path: '/notificaciones', ...pagina(notificaciones, (m) => <m.HistorialAvisosPage />) }] }],
+          },
+          {
+            element: <RequireProfile allowed={ROUTE_ACCESS.alertasGestion} />,
+            children: [{ path: '/alertas-gestion', ...pagina(alertasGestion, (m) => <m.AlertasGestionPage />) }],
           },
           {
             element: <RequireRoles allowed={TAREAS_ROLES} />,

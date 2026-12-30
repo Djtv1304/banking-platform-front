@@ -16,6 +16,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  ErrorApi,
   Input,
   Label,
   Select,
@@ -50,12 +51,14 @@ export type FeriadoEnEdicion = Feriado | null | undefined
 interface FeriadoDialogProps {
   feriado: FeriadoEnEdicion
   fechaVigente: string
+  /** Sin el permiso de plataforma solo se registran feriados de una ciudad */
+  soloLocal: boolean
   onCerrar: () => void
   onHecho: (mensaje: MensajeContable) => void
 }
 
 /** Registrar o cambiar un feriado, nacional o de una ciudad. El rango es el descanso efectivo */
-export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: FeriadoDialogProps) {
+export function FeriadoDialog({ feriado, fechaVigente, soloLocal, onCerrar, onHecho }: FeriadoDialogProps) {
   const t = useTranslate()
   return (
     <Dialog open={feriado !== undefined} onOpenChange={(abierto) => !abierto && onCerrar()}>
@@ -67,7 +70,7 @@ export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: Feri
           <DialogDescription>{t('Solo se cambian días posteriores a la fecha contable vigente.')}</DialogDescription>
         </DialogHeader>
         {feriado !== undefined && (
-          <FormularioFeriado key={feriado?.idFeriado ?? 'nuevo'} feriado={feriado} fechaVigente={fechaVigente} onCancelar={onCerrar} onHecho={onHecho} />
+          <FormularioFeriado key={feriado?.idFeriado ?? 'nuevo'} feriado={feriado} fechaVigente={fechaVigente} soloLocal={soloLocal} onCancelar={onCerrar} onHecho={onHecho} />
         )}
       </DialogContent>
     </Dialog>
@@ -77,11 +80,13 @@ export function FeriadoDialog({ feriado, fechaVigente, onCerrar, onHecho }: Feri
 function FormularioFeriado({
   feriado,
   fechaVigente,
+  soloLocal,
   onCancelar,
   onHecho,
 }: {
   feriado: Feriado | null
   fechaVigente: string
+  soloLocal: boolean
   onCancelar: () => void
   onHecho: (mensaje: MensajeContable) => void
 }) {
@@ -98,7 +103,7 @@ function FormularioFeriado({
     formState: { errors },
   } = useForm<FeriadoFormInput, unknown, FeriadoFormData>({
     resolver: zodResolver(feriadoFormSchemaDesde(fechaVigente)),
-    defaultValues: valoresIniciales(feriado),
+    defaultValues: valoresIniciales(feriado, soloLocal),
   })
   const trasladado = useWatch({ control, name: 'trasladado' })
   const local = useWatch({ control, name: 'local' })
@@ -158,7 +163,7 @@ function FormularioFeriado({
       </div>
 
       {/* El alcance se elige al registrar: un feriado guardado no pasa de nacional a local */}
-      {!feriado && (
+      {!feriado && !soloLocal && (
         <div className="flex items-center gap-3">
           <Checkbox id="feriado-local" checked={local} onCheckedChange={(marcado) => setValue('local', marcado === true, { shouldValidate: false })} />
           <Label htmlFor="feriado-local" className="text-sm font-medium text-heading">{t('Rige solo en una ciudad')}</Label>
@@ -232,7 +237,8 @@ function FormularioFeriado({
         </div>
       )}
 
-      {errorGeneral && <Aviso tono="error">{errorGeneral === 'sin-cambio' ? t('No cambiaste nada.') : mensajeErrorFeriados(errorGeneral, 'mantenimiento', traducir)}</Aviso>}
+      {errorGeneral === 'sin-cambio' && <Aviso tono="error">{t('No cambiaste nada.')}</Aviso>}
+      {errorGeneral && errorGeneral !== 'sin-cambio' && <ErrorApi error={errorGeneral} mensaje={mensajeErrorFeriados(errorGeneral, 'mantenimiento', traducir)} />}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">

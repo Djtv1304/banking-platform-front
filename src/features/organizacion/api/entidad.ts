@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { isMessage, translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
-import { ApiError, apiClient, toApiError } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import { esCedulaValida, hasPermission, PERMISOS } from '@/shared/lib'
 import { esRucValido } from '@/features/clientes/lib/identificacion'
 
@@ -179,4 +179,18 @@ export async function registrarSegmento(body: SegmentoRegistro) {
   const result = segmentoVigenciaSchema.safeParse(data)
   if (!result.success) throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')
   return result.data
+}
+
+export type OperacionTerceros = {
+  tipoCooperativa: 'Abierta' | 'Cerrada' | null
+  referenciaAutorizacionTerceros: string | null
+  motivo: string
+}
+
+/** No los cambia: queda pendiente de otra persona (202, cola de aprobaciones) */
+export async function solicitarOperacionTerceros(body: OperacionTerceros) {
+  const { data, status } = await apiClient.post<unknown>(`${ENTIDAD_ENDPOINT}/operacion-terceros`, body)
+  const respuesta = aceptadaSchema.safeParse(data)
+  if (status !== 202 || !respuesta.success) throw new ApiError('La respuesta del servidor no es válida.', status, 'invalid_response')
+  return respuesta.data
 }

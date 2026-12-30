@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, esCorreo, esNombre } from '@/shared/lib/validaciones'
+
 import { esCedulaValida } from '@/shared/lib'
 
 /*
@@ -111,18 +113,20 @@ export const crearUsuarioSchema = z
       .string()
       .trim()
       .min(1, 'Ingresa los nombres.')
-      .max(USUARIO_LIMITES.nombres, `Usa hasta ${USUARIO_LIMITES.nombres} caracteres.`),
+      .max(USUARIO_LIMITES.nombres, `Usa hasta ${USUARIO_LIMITES.nombres} caracteres.`)
+      .refine(esNombre, MENSAJE_NOMBRE),
     apellidos: z
       .string()
       .trim()
       .min(1, 'Ingresa los apellidos.')
-      .max(USUARIO_LIMITES.apellidos, `Usa hasta ${USUARIO_LIMITES.apellidos} caracteres.`),
+      .max(USUARIO_LIMITES.apellidos, `Usa hasta ${USUARIO_LIMITES.apellidos} caracteres.`)
+      .refine(esNombre, MENSAJE_NOMBRE),
     email: z
       .string()
       .trim()
       .toLowerCase()
       .max(USUARIO_LIMITES.email, `Usa hasta ${USUARIO_LIMITES.email} caracteres.`)
-      .pipe(z.email('Ingresa un correo válido. A este correo llegará la invitación.')),
+      .refine(esCorreo, MENSAJE_CORREO),
     cedula: z
       .string()
       .trim()
@@ -141,10 +145,12 @@ export const crearUsuarioSchema = z
  */
 export const BLOQUEO_LIMITES = { motivo: 200, observaciones: 500 } as const
 
+// Los guardados se precargan: la forma de lo que cambia se revisa al guardar (`DatosPersonales`)
+const nombreGuardado = (max: number) => z.string().trim().min(1, 'Completa este campo.').max(max, `Usa hasta ${max} caracteres.`)
 export const editarDatosSchema = z.object({
-  nombres: crearUsuarioSchema.shape.nombres,
-  apellidos: crearUsuarioSchema.shape.apellidos,
-  email: crearUsuarioSchema.shape.email,
+  nombres: nombreGuardado(USUARIO_LIMITES.nombres),
+  apellidos: nombreGuardado(USUARIO_LIMITES.apellidos),
+  email: nombreGuardado(USUARIO_LIMITES.email).toLowerCase(),
 })
 
 export const cambiarAgenciaSchema = z.object({ idAgencia: crearUsuarioSchema.shape.idAgencia })

@@ -5,7 +5,7 @@ import { ArrowRight, FileClock, RefreshCw, Vault } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
-import { useEncargosVigentes, useAuthStore } from '@/features/auth'
+import { AvisoReemplazo, useEncargosVigentes, useAuthStore } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
 import { mensajeErrorBoveda } from '@/features/boveda/api/bovedas.api'
 import { TIPOS_BOVEDA, type Boveda } from '@/features/boveda/api/bovedas.contract'
@@ -142,6 +142,8 @@ export function BovedasPage() {
           </form>
         )}
       </header>
+
+      {!(accesoBoveda(roles ?? []).aprobarArqueo && accesoBoveda(roles ?? []).resolverSolicitud) && <AvisoReemplazo acciones={['boveda.arqueo.aprobar', 'boveda.novedad.resolver', 'boveda.movimiento.aprobar', 'boveda.movimiento.rechazar']} />}
 
       {acceso.solicitudes && <Pestanas id="vista-bovedas" etiqueta={t('Secciones de bóvedas')} pestanas={pestanas} activa={vista} onCambiar={cambiarVista} />}
 

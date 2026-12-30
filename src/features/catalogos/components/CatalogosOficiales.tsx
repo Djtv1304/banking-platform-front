@@ -103,16 +103,20 @@ function Consulta({ catalogo, versionInicial, ambito }: {
       : <div className="overflow-auto" tabIndex={0} aria-label="Valores oficiales">
         <table className="w-full text-left text-sm">
           <thead><tr><th>Código</th><th>Nombre</th><th>Padre</th>{catalogo === 'ciiu' && <th>Equivalencias</th>}</tr></thead>
-          <tbody>{registros.map(valor => <tr key={valor.codigo} className="border-t">
-            <td className="py-2 pr-4">{valor.codigo}</td><td>{valor.nombre}</td><td>{valor.padre ?? '—'}</td>
-            {catalogo === 'ciiu' && <td>{/^\d{2}$/.test(valor.codigo) ? (
-              <Link
-                className="font-medium text-primary underline"
-                to={{ search: `?${new URLSearchParams({ catalogo: 'actividades-economicas', division: valor.codigo })}` }}
-                aria-label={`Consultar equivalencias vigentes de la división ${valor.codigo}`}
-              >Consultar</Link>
-            ) : '—'}</td>}
-          </tr>)}</tbody>
+          <tbody>{registros.map(valor => {
+            // CIIU oficial antepone la sección. La división operativa usa los dos dígitos.
+            const division = /^(?:[A-U])?(\d{2})$/.exec(valor.codigo)?.[1]
+            return <tr key={valor.codigo} className="border-t">
+              <td className="py-2 pr-4">{valor.codigo}</td><td>{valor.nombre}</td><td>{valor.padre ?? '—'}</td>
+              {catalogo === 'ciiu' && <td>{division ? (
+                <Link
+                  className="font-medium text-primary underline"
+                  to={{ search: `?${new URLSearchParams({ catalogo: 'actividades-economicas', division })}` }}
+                  aria-label={`Consultar equivalencias vigentes de la división ${division}`}
+                >Consultar</Link>
+              ) : '—'}</td>}
+            </tr>
+          })}</tbody>
         </table>
       </div>}
     {valores.hasNextPage && <Button type="button" variant="outline" className="w-fit"

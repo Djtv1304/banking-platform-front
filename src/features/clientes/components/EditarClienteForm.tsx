@@ -6,6 +6,7 @@ import type { Cliente, ClienteUpdate } from '@/features/clientes/api/gestion-cli
 import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { useArchivosCliente } from '@/features/clientes/hooks/useConsultaClientes'
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
 import { Button, Input } from '@/shared/ui'
 
 type Campo = keyof ClienteUpdate
@@ -37,7 +38,7 @@ const identidadJuridico: CampoTexto[] = [
 ]
 const identidadComun: CampoTexto[] = [
   { campo: 'fechaNacimiento', label: 'Fecha de nacimiento o constitución', type: 'date', requerido: false },
-  { campo: 'email', label: 'Correo electrónico principal', type: 'email', min: 5, max: 150, requerido: false },
+  { campo: 'email', label: 'Correo electrónico principal', min: 5, max: 150, requerido: false },
 ]
 const selector = `${fieldClassName} w-full border text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 dark:scheme-dark`
 
@@ -61,6 +62,15 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
   const original = (campo: Campo) => ENMASCARADOS.includes(campo) ? '' : String(cliente[campo as keyof Cliente] ?? '')
   const valor = (campo: Campo) => borrador[campo] ?? original(campo)
   const cambiar = (campo: Campo, texto: string) => setBorrador((previo) => ({ ...previo, [campo]: texto }))
+  /** Solo se revisa lo que cambia; en una persona jurídica «nombres» guarda la razón social. */
+  const errorForma = (campo: Campo, texto: string) => {
+    const valorNuevo = texto.trim()
+    if (!valorNuevo || valorNuevo === original(campo)) return ''
+    if (campo === 'email') return esCorreo(valorNuevo) ? '' : t(MENSAJE_CORREO)
+    if (campo === 'apellidos' || (campo === 'nombres' && natural)) return esNombre(valorNuevo) ? '' : t(MENSAJE_NOMBRE)
+    if (CAMPOS_NOMBRE.includes(campo) || campo === 'nombreComercial') return esRazonSocial(valorNuevo) ? '' : t(MENSAJE_RAZON_SOCIAL)
+    return ''
+  }
   const valorActividad = valor('idActividadEconomica')
   const actividadEnLista = actividades.data?.some((opcion) => String(opcion.idActividadEconomica) === valorActividad)
   // Dos niveles CIIU: el grupo (sección) y luego sus actividades (divisiones)
@@ -116,11 +126,14 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
 
   const textos = (lista: CampoTexto[]) => lista.map((campo) => (
     <Field key={campo.campo} id={`editar-${campo.campo}`} label={t(campo.label)} optional={!campo.requerido && !ENMASCARADOS.includes(campo.campo)}>
-      <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'}
+      <Input id={`editar-${campo.campo}`} className={fieldClassName} type={campo.type ?? 'text'} inputMode={campo.campo === 'email' ? 'email' : undefined}
         minLength={campo.min} maxLength={campo.max} required={campo.requerido} value={valor(campo.campo)}
         placeholder={ENMASCARADOS.includes(campo.campo) ? placeholderEnmascarado(cliente[campo.campo as keyof Cliente], campo.campo, t) : undefined}
         pattern={campo.requerido && !campo.type ? '.*\\S.*' : undefined}
-        onChange={(event) => cambiar(campo.campo, event.target.value)} />
+        onChange={(event) => {
+          event.target.setCustomValidity(errorForma(campo.campo, event.target.value))
+          cambiar(campo.campo, event.target.value)
+        }} />
       {campo.campo === 'fechaNacimiento' && cliente.fechaNacimientoEnmascarada && (
         // Un campo de fecha no admite placeholder: la máscara va debajo.
         <p className="text-sm text-muted-foreground">{t('Registrada')}: {cliente.fechaNacimientoEnmascarada} · {t(AYUDA_ENMASCARADO)}</p>

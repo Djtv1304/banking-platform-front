@@ -43,7 +43,7 @@ export function reintentarTalCual(error: unknown) {
   return resultadoIncierto(error) || code === 'ORGANIZACION_PENDIENTE' || code.endsWith('_NO_DISPONIBLE')
 }
 
-/** Avance confirmado: entidad, organización, catálogos y primer administrador. */
+/** Avance confirmado: entidad, organización, catálogos y los dos administradores. */
 export function pasosAlta({ entidad, completada, enCurso, error }: {
   entidad: EntidadPlataforma | null
   completada: boolean
@@ -68,10 +68,10 @@ export function pasosAlta({ entidad, completada, enCurso, error }: {
  * Ejecuta solo lo que falta. `incierto` recuerda que un alta anterior pudo guardarse sin respuesta:
  * antes de repetirla se busca en la lista, para no duplicar ni adoptar una entidad ajena por su RUC.
  */
-export async function ejecutarAlta({ entidad, datosEntidad, administrador, incierto, onEntidad }: {
+export async function ejecutarAlta({ entidad, datosEntidad, administradores, incierto, onEntidad }: {
   entidad: EntidadPlataforma | null
   datosEntidad: { nombre: string; ruc: string }
-  administrador: PrimerAdministrador
+  administradores: PrimerAdministrador[]
   incierto: { current: boolean }
   onEntidad: (entidad: EntidadPlataforma) => void
 }) {
@@ -84,7 +84,7 @@ export async function ejecutarAlta({ entidad, datosEntidad, administrador, incie
     actual = await crearOrganizacionEntidad(actual.idEntidad)
     onEntidad(actual)
   }
-  return inicializarEntidad(actual.idEntidad, administrador)
+  return inicializarEntidad(actual.idEntidad, administradores)
 }
 
 async function registrarSinDuplicar({ nombre, ruc }: { nombre: string; ruc: string }, incierto: { current: boolean }) {

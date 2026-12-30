@@ -19,12 +19,13 @@ export function useSeries() {
   return useQuery({ queryKey: [...SERIES, 'lista'], queryFn: ({ signal }) => listarSeries(signal), retry: false })
 }
 
-/** ADMIN crea y carga, y solo desde la Matriz */
+/** ADMIN crea y carga, y solo desde la Matriz; las oficiales, además, con el permiso de plataforma */
 export function useEdicionSeries() {
   const esAdmin = useAuthStore((s) => hasAnyRole(s.user?.roles ?? [], SERIES_ROLES.editar))
+  const esPlataforma = !!useAuthStore((s) => s.user?.administradorPlataforma)
   const contexto = useQuery({ queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), enabled: esAdmin })
   const puedeEditar = esAdmin && contexto.data?.agenciaEsMatriz === true
-  return { puedeEditar, fueraDeMatriz: esAdmin && contexto.isSuccess && !puedeEditar }
+  return { puedeEditar, puedeEditarOficiales: puedeEditar && esPlataforma, fueraDeMatriz: esAdmin && contexto.isSuccess && !puedeEditar }
 }
 
 export function useValoresSerie(codigo: string, filtro: FiltroValores) {

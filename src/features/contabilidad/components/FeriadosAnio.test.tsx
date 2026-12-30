@@ -8,11 +8,12 @@ import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
 
 const estado = vi.hoisted(() => ({
   roles: ['CONTADOR'] as string[] | undefined,
+  administradorPlataforma: true,
   consulta: { isPending: false, isError: false, data: [] as Feriado[], error: null, refetch: () => undefined } as Record<string, unknown>,
 }))
 
 vi.mock('@/features/auth', () => ({
-  useAuthStore: (selector: (s: { user: { roles?: string[] } }) => unknown) => selector({ user: { roles: estado.roles } }),
+  useAuthStore: (selector: (s: { user: Pick<typeof estado, 'roles' | 'administradorPlataforma'> }) => unknown) => selector({ user: estado }),
 }))
 
 vi.mock('@/features/catalogos', () => ({
@@ -26,12 +27,13 @@ vi.mock('@/features/contabilidad/hooks/useFeriados', () => ({
 
 vi.mock('@/features/contabilidad/components/FeriadoDialog', () => ({ FeriadoDialog: () => null }))
 
-vi.mock('@/shared/ui', () => ({
+vi.mock('@/shared/ui', async () => ({
   Aviso: ({ tono = 'info', children }: { tono?: string; children: ReactNode }) => <div data-tono={tono}>{children}</div>,
   Badge: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
   Cargando: ({ texto }: { texto: string }) => <p>{texto}</p>,
   DialogoConfirmacion: () => null,
+  ErrorApi: (await import('@/shared/ui/error-api')).ErrorApi,
 }))
 
 const feriado = (cambios: Partial<Feriado> = {}): Feriado => ({
@@ -52,6 +54,7 @@ const html = () => renderToStaticMarkup(<FeriadosAnio fechaVigente="2026-12-02" 
 describe('FeriadosAnio', () => {
   beforeEach(() => {
     estado.roles = ['CONTADOR']
+    estado.administradorPlataforma = true
     estado.consulta = { isPending: false, isError: false, data: [], error: null, refetch: () => undefined }
   })
 
@@ -90,9 +93,24 @@ describe('FeriadosAnio', () => {
     expect(salida).toContain('(Ley de feriados)')
   })
 
+  it('deja los nacionales al administrador de plataforma', () => {
+    estado.administradorPlataforma = false
+    estado.consulta = {
+      ...estado.consulta,
+      data: [feriado(), feriado({ idFeriado: 2, nombre: 'Fundación de Quito', festivaNacional: false, idCiudad: 1, fechaDesde: '2026-12-07', fechaHasta: '2026-12-07' })],
+    }
+    const salida = html()
+    expect(salida).toContain('Navidad')
+    expect(salida).not.toMatch(/aria-label="(Editar|Eliminar) Navidad"/)
+    expect(salida.match(/aria-label="(Editar|Eliminar) Fundación de Quito"/g)).toHaveLength(2)
+    expect(salida).toContain('Los nacionales los registra el administrador de plataforma')
+  })
+
   it('avisa si el año no tiene feriados y si la consulta falla', () => {
     expect(html()).toContain('No hay feriados registrados en 2026.')
-    estado.consulta = { ...estado.consulta, isError: true, error: new ApiError('x', 403, 'SIN_PERMISO') }
+    estado.consulta = { ...estado.consulta, isError: true, error: new ApiError('x', 403, 'SIN_PERMISO', [], 'qa-feriados-0001') }
     expect(html()).toContain('Tu rol no tiene acceso a los feriados.')
+    expect(html()).toContain('qa-feriados-0001')
+    expect(html()).toContain('Reintentar')
   })
 })

@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
@@ -14,10 +15,12 @@ import {
   esEntidadAusente,
   type Entidad,
   type EntidadPatch,
+  type OperacionTerceros,
 } from '@/features/organizacion/api/entidad'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { EncabezadoEntidad } from '@/features/organizacion/components/EncabezadoEntidad'
 import { EntidadForm } from '@/features/organizacion/components/EntidadForm'
+import { SolicitudTerceros } from '@/features/organizacion/components/SolicitudTerceros'
 import { useActualizarEntidad, useEntidad } from '@/features/organizacion/hooks/useEntidad'
 import { segmentoVigente, useSegmentos } from '@/features/organizacion/hooks/useSegmentos'
 import { SegmentosEntidad } from '@/features/organizacion/components/SegmentosEntidad'
@@ -36,6 +39,7 @@ export function DatosCooperativaPage() {
   const editando = baseEdicion !== null
   const [creando, setCreando] = useState(false)
   const [aviso, setAviso] = useState<Message | null>(null)
+  const [terceros, setTerceros] = useState<Omit<OperacionTerceros, 'motivo'> | null>(null)
   const consulta = useEntidad(acceso.consulta, editando || creando)
   const segmentos = useSegmentos(acceso.consulta && !!consulta.data)
   const edicion = useActualizarEntidad()
@@ -57,9 +61,20 @@ export function DatosCooperativaPage() {
       return
     }
 
-    await edicion.mutateAsync(cambios)
+    const { tipoCooperativa, referenciaAutorizacionTerceros, ...directos } = cambios
+    if (Object.keys(directos).length) {
+      await edicion.mutateAsync(directos)
+      setAviso('Los datos de la cooperativa se guardaron correctamente.')
+    }
+    if (tipoCooperativa !== undefined || referenciaAutorizacionTerceros !== undefined) {
+      setTerceros({
+        tipoCooperativa: tipoCooperativa !== undefined ? tipoCooperativa : baseEdicion?.tipoCooperativa ?? null,
+        referenciaAutorizacionTerceros: referenciaAutorizacionTerceros !== undefined
+          ? referenciaAutorizacionTerceros
+          : baseEdicion?.referenciaAutorizacionTerceros ?? null,
+      })
+    }
     setBaseEdicion(null)
-    setAviso('Los datos de la cooperativa se guardaron correctamente.')
   }
 
   return (
@@ -83,6 +98,7 @@ export function DatosCooperativaPage() {
               void cache.cancelQueries({ queryKey: ENTIDAD_KEY })
               edicion.reset()
               setAviso(null)
+              setTerceros(null)
               setBaseEdicion(consulta.data!)
             }}
           >
@@ -91,6 +107,8 @@ export function DatosCooperativaPage() {
           </Button>
         )}
       </header>
+
+      {terceros && <SolicitudTerceros cambio={terceros} cerrar={() => setTerceros(null)} />}
 
       {!acceso.consulta ? (
         <p role="alert" className="rounded-2xl border border-border bg-card p-6">
@@ -133,7 +151,7 @@ export function DatosCooperativaPage() {
                 ? t('Todavía no se ha registrado la información institucional. Crea la cooperativa para consultar y actualizar sus datos.')
                 : t('Todavía no se ha registrado la cooperativa. Solicita a un administrador que complete la configuración inicial.'))
               : mensajeErrorEntidad(consulta.error, false, language)}
-          </p>
+          <CodigoSoporte error={sinEntidad ? null : consulta.error} /></p>
           {sinEntidad ? puedeCrear && (
             <Button
               className="min-h-11 rounded-xl"

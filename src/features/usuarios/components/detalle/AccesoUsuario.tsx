@@ -43,12 +43,14 @@ function notaPrimerIngreso(estadoInvitacion: string | null | undefined) {
 
 interface AccesoUsuarioProps {
   usuario: UsuarioDetalle
+  sinBaja: boolean
+  onBaja: (error: unknown) => void
   esPropio: boolean
   onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** Estado, primer ingreso, último acceso y los cambios de estado de AUT-08 */
-export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioProps) {
+export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }: AccesoUsuarioProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
@@ -128,7 +130,7 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
                 key={valor}
                 variant={peligro ? 'outline' : 'default'}
                 size="lg"
-                disabled={bloqueadaPorSerPropio}
+                disabled={bloqueadaPorSerPropio || (valor === 'Activo' && !sinBaja)}
                 onClick={() => setDestino(valor)}
                 className={cn('flex-1 rounded-lg px-3', peligro && 'text-destructive hover:bg-destructive/10 hover:text-destructive')}
               >
@@ -147,7 +149,8 @@ export function AccesoUsuario({ usuario, esPropio, onGuardado }: AccesoUsuarioPr
 
       <CambiarEstadoDialog
         usuario={usuario}
-        destino={puedeEditar ? destino : null}
+        destino={puedeEditar && (destino !== 'Activo' || sinBaja) ? destino : null}
+        onBaja={error => { setDestino(null); onBaja(error) }}
         onCerrar={() => setDestino(null)}
         onGuardado={(mensaje) => {
           setDestino(null)

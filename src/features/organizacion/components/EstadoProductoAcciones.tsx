@@ -70,9 +70,9 @@ export function EstadoProductoAcciones({ ruta, estado, puedeSolicitar }: {
       <Button size="sm" variant="ghost" disabled={solicitud.isPending} onClick={() => elegirDestino(null)}>{t('Cancelar')}</Button>
     </div>}
     {solicitud.isSuccess && !destino && <p role="status">{t('Solicitud {id} pendiente de aprobación.', { id: solicitud.data.idSolicitud })}</p>}
-    {solicitud.isError && <Aviso tono="error">{mensajeErrorProducto(toApiError(solicitud.error), tConocido)}</Aviso>}
+    {solicitud.isError && <Aviso tono="error" error={solicitud.error}>{mensajeErrorProducto(toApiError(solicitud.error), tConocido)}</Aviso>}
     {mostrarHistorial && (
-      historial.isError ? <Aviso tono="error">{mensajeErrorProducto(toApiError(historial.error), tConocido)}</Aviso>
+      historial.isError ? <Aviso tono="error" error={historial.error}>{mensajeErrorProducto(toApiError(historial.error), tConocido)}</Aviso>
         : historial.isPending ? <p role="status">{t('Cargando historial…')}</p>
           : historial.data.length ? (
             <ul className="space-y-2 text-sm">

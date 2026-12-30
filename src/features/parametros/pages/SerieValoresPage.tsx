@@ -9,9 +9,9 @@ import { useEdicionSeries, useSeries, useValoresSerie } from '@/features/paramet
 import { ETIQUETA_PERIODICIDAD, ETIQUETA_UNIDAD, mensajeErrorSerie } from '@/features/parametros/lib/series'
 import { hoyEcuador } from '@/features/parametros/lib/validacion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Cargando, Checkbox, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { Aviso, Badge, Button, Cargando, Checkbox, ErrorApi, Input, InsigniaEstado, Label, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 
-/** PAR-I03 (#869) · Valores de una serie con su fecha, del más reciente al más antiguo. ADMIN desde la Matriz los carga. */
+/** PAR-I03 (#869) · Valores de una serie con su fecha, del más reciente al más antiguo. ADMIN desde la Matriz los carga; los de una oficial, el administrador de plataforma. */
 export function SerieValoresPage() {
   const t = useTranslate()
   const known = useTranslateKnown()
@@ -39,7 +39,8 @@ function DetalleSerie({ serie }: { serie: Serie }) {
   const t = useTranslate()
   const ver = usePresentacionSerie()
   const hoy = hoyEcuador()
-  const { puedeEditar, fueraDeMatriz } = useEdicionSeries()
+  const { puedeEditar, puedeEditarOficiales, fueraDeMatriz } = useEdicionSeries()
+  const puedeCargar = serie.oficial ? puedeEditarOficiales : puedeEditar
   const [filtro, setFiltro] = useState<FiltroValores>({})
   const [page, setPage] = useState(1)
   const [cargando, setCargando] = useState(false)
@@ -69,8 +70,11 @@ function DetalleSerie({ serie }: { serie: Serie }) {
   return (
     <>
       <header className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="min-w-0 text-[40px] leading-tight font-bold tracking-tight break-words text-heading">{serie.nombre}</h1>
-        {puedeEditar && <Button onClick={() => { setResultado(null); setCargando(true) }}>{t('Cargar valores')}</Button>}
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h1 className="min-w-0 text-[40px] leading-tight font-bold tracking-tight break-words text-heading">{serie.nombre}</h1>
+          {serie.oficial && <Badge variant="outline">{t('Oficial')}</Badge>}
+        </div>
+        {puedeCargar && <Button onClick={() => { setResultado(null); setCargando(true) }}>{t('Cargar valores')}</Button>}
       </header>
       <dl className="flex flex-wrap gap-x-10 gap-y-3 text-sm">
         {ficha.map(([etiqueta, dato]) => (
@@ -81,6 +85,7 @@ function DetalleSerie({ serie }: { serie: Serie }) {
         ))}
       </dl>
       {fueraDeMatriz && <Aviso>{t('Las tasas e índices solo se cambian desde la agencia Matriz.')}</Aviso>}
+      {puedeEditar && !puedeCargar && <Aviso>{t('Es común a todas las cooperativas: solo el administrador de plataforma carga sus valores.')}</Aviso>}
       {resultado && <Aviso>{t('Valores nuevos: {registrados}. Reemplazados: {corregidos}. Sin cambios: {sinCambios}.', { ...resultado })}</Aviso>}
       <TablaPaginada
         etiqueta={t('Valores de la serie')}

@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -13,6 +14,7 @@ import { ApiError } from '@/shared/api'
 import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { ArchivosCliente } from '@/features/clientes/components/ArchivosCliente'
+import { ConsultasExternasCliente } from '@/features/clientes/components/ConsultasExternasCliente'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { RepresentacionCliente } from '@/features/clientes/components/RepresentacionCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
@@ -91,7 +93,7 @@ export function FichaClientePage() {
 
       <div className="mt-6">
         {noExiste ? (
-          <ClienteNoEncontrado />
+          <ClienteNoEncontrado error={consulta.error} />
         ) : !acceso.consulta ? (
           (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">{t('Historial del cliente #{id}').replace('{id}', String(id))}</h1><TranslationScope.Provider value={null}><div lang={idioma}>{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <TranslationScope.Provider value={null}><div lang={idioma}><GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={t('Ficha del cliente #{id}').replace('{id}', String(id))} /></div></TranslationScope.Provider>}</div></TranslationScope.Provider></div> : <p role="alert">{t("No tienes permiso para consultar este cliente.")}</p>
         ) : consulta.isError ? (
@@ -109,7 +111,7 @@ export function FichaClientePage() {
   )
 }
 
-function ClienteNoEncontrado() {
+function ClienteNoEncontrado({ error }: { error: unknown }) {
   const t = useTranslateKnown()
   return (
     <div
@@ -118,7 +120,7 @@ function ClienteNoEncontrado() {
     >
       <UserRoundX className="size-8 text-muted-foreground" />
       <p className="font-semibold text-heading">{t("No existe un cliente con ese ID")}</p>
-      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}</p>
+      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}<CodigoSoporte error={error} /></p>
       <Link to="/clientes-busqueda" className="text-sm font-semibold text-link underline-offset-4 hover:underline">
         {t('Buscar otro cliente')}
       </Link>
@@ -159,6 +161,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const editarSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol)) &&
     permisosFinancieros?.includes('cre-evaluacion') === true && !['Eliminado', 'Bloqueado'].includes(cliente.estado)
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
+  const consultarExternas = usePuedeFuncion('clientes.consultar', fichaCompleta) && fichaCompleta && cliente.estado !== 'Eliminado'
+  const editarExternas = usePuedeFuncion('clientes.editar', editarFirmantes) &&
+    (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol))
   const acciones = useRef<AccionesClienteHandle>(null)
   const permitidos = useAccionesCliente(cliente)
   const contactoTutor = fichaCompleta && cliente.email === null
@@ -177,6 +182,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
     ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: t('Archivos') }] : []),
+    ...(consultarExternas ? [{ id: 'ficha-consultas-externas', titulo: t('Consultas externas') }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: t('Riesgo') }] : []),
     ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: t('Situación financiera') }] : []),
     ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: t('Productos') }] : []),
@@ -308,6 +314,14 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         </Seccion>
       )}
 
+      {consultarExternas && (
+        <Seccion id="ficha-consultas-externas" titulo={t('Consultas externas')} conservar={false}>
+          <ConsultasExternasCliente key={id} id={id} editable={editarExternas}
+            verArchivos={verArchivos} juridico={cliente.tipoCliente !== 'Natural'}
+            bloqueado={cliente.estado === 'Bloqueado'} />
+        </Seccion>
+      )}
+
       {verHabilitacion && (
         <Seccion id="ficha-productos" titulo={t("Productos")}>
           <IndicadorHabilitacion idCliente={id} />
@@ -325,7 +339,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
-  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-consultas-externas', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
 
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}

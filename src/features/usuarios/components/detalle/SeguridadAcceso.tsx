@@ -1,37 +1,46 @@
+import type { UseQueryResult } from '@tanstack/react-query'
+import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
+import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LockKeyholeOpen, RefreshCw, ShieldCheck } from 'lucide-react'
-import { obtenerContextoAgencias, useAuthStore } from '@/features/auth'
-import { desbloquear, leerAcceso, referenciaSchema } from '@/features/usuarios/api/accesoPersonal'
+import { obtenerContextoAgencias } from '@/features/auth'
+import { desbloquear, type leerAcceso, referenciaSchema } from '@/features/usuarios/api/accesoPersonal'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { toApiError } from '@/shared/api'
 import { Button, Cargando, ErrorApi, Input } from '@/shared/ui'
 
-export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean }) {
+type Props = {
+  usuario: UsuarioDetalle
+  propio: boolean
+  acceso: UseQueryResult<Awaited<ReturnType<typeof leerAcceso>>>
+  baja: boolean
+  onBaja: (error: unknown) => void
+}
+
+export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props) {
+  const id = usuario.idUsuario
   const t = useTranslate()
   const localize = useTranslateKnown()
   const idioma = useLanguage()
   const cache = useQueryClient()
-  const actor = useAuthStore(s => s.user)
   const [referencia, cambiar] = useState('')
-  const autorizado = !propio && actor?.roles.includes('ADMIN') && actor.permisos.includes('seg:personal:desbloquear')
+  const directorio = useDirectorio()
+  const autorizado = !propio && !baja && directorio.desbloquear
   const contexto = useQuery({
     queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), enabled: !!autorizado,
-  })
-  const acceso = useQuery({
-    queryKey: ['usuarios', 'acceso', actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, id],
-    queryFn: ({ signal }) => leerAcceso(id, signal), retry: false, refetchInterval: 30000,
   })
   const liberar = useMutation({
     mutationFn: () => desbloquear(id, referencia), retry: false,
     onSuccess: () => { cambiar('') },
+    onError: error => { if (toApiError(error).code === 'BAJA_PERSONAL_REGISTRADA') onBaja(error) },
     onSettled: () => cache.invalidateQueries({ queryKey: ['usuarios'] }),
   })
   const fecha = (valor: string | null) => valor ? new Intl.DateTimeFormat(idioma === 'es' ? 'es-EC' : 'en-US', {
     timeZone: 'America/Guayaquil', dateStyle: 'medium', timeStyle: 'short',
   }).format(new Date(valor)) : t('Sin límite')
   const a = acceso.isSuccess ? acceso.data : undefined
-  const permite = autorizado && contexto.isSuccess && contexto.data.alcanceGlobal && a?.bloqueoTemporal && a.identidadVerificada
+  const permite = autorizado && contexto.isSuccess && contexto.data.alcanceGlobal && a?.estado === 'Activo' && a.bloqueoTemporal && a.identidadVerificada
   const valido = referenciaSchema.safeParse(referencia).success
   const error = toApiError(liberar.error)
   return <section aria-labelledby="seguridad-personal" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7">
@@ -84,7 +93,7 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
       </div>}
     </>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
-    {liberar.isError && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
+    {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }
   </section>
 }

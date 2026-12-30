@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Eye, Upload } from 'lucide-react'
@@ -129,7 +130,7 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
   if (consulta.isPending) return <p role="status">{t('Cargando archivos…')}</p>
   if (consulta.isError) return (
     <div className="flex flex-wrap items-center gap-2">
-      <p role="alert" className="text-destructive">{mensajeErrorArchivo(consulta.error, t)}</p>
+      <p role="alert" className="text-destructive">{mensajeErrorArchivo(consulta.error, t)}<CodigoSoporte error={consulta.error} /></p>
       <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button>
     </div>
   )
@@ -182,7 +183,7 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
           </div>
         </form>
       )}
-      {textoError && <p role="alert" className="text-sm text-destructive">{textoError}</p>}
+      {textoError && <p role="alert" className="text-sm text-destructive">{textoError}<CodigoSoporte error={error?.tipo === 'api' ? error.causa : null} /></p>}
       {confirmacion && <p role="status" className="text-sm">{t('El archivo quedó guardado.')}</p>}
       {leyendo && puedeVer && <p role="status">{t('Abriendo el archivo…')}</p>}
 
