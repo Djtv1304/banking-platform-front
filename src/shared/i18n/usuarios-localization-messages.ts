@@ -1,4 +1,10 @@
 export const usuariosLocalizationMessages = {
+  "Campos sin cambios": "Unchanged fields",
+  "Solicitudes activas": "Active requests",
+  "Información histórica no disponible": "Historical information unavailable",
+  "Hora de Ecuador continental (America/Guayaquil)": "Mainland Ecuador time (America/Guayaquil)",
+  "La comparación está incompleta. El guion indica que no hay información histórica disponible.": "The comparison is incomplete. A dash indicates unavailable historical information.",
+  "La comparación está incompleta. No se puede aprobar. Si el cambio sigue siendo necesario, presenta otra solicitud después de cerrar esta.": "The comparison is incomplete. Approval is blocked. If the change is still needed, submit another request after closing this one.",
   "La baja corta el acceso al aprobarse. Las altas y los cambios requieren sincronización.": "Offboarding revokes access upon approval. Onboarding and changes require synchronization.",
   "Gestionar vigencia y baja": "Manage access dates and offboarding",
   "La baja requiere aprobación independiente.": "Offboarding requires independent approval.",
