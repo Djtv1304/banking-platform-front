@@ -185,7 +185,7 @@ test('SEG009 · propone factores por perfil sin alterar los demás campos de la 
   await page.getByLabel('Inicio de la política propuesta').fill('2099-01-02')
   await page.getByRole('button', { name: 'Solicitar cambio de factores' }).click()
   await expect(page.getByRole('link', { name: 'Ver solicitud #76' })).toHaveAttribute('href', '/aprobaciones/76')
-  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_passkey: ['CAJERO'] } }), vigenciaDesde: '2099-01-02' }])
+  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_totp: ['CAJERO'] } }), vigenciaDesde: '2099-01-02' }])
 })
 
 test('Políticas de acceso · conserva el valor vigente y envía una propuesta global', async ({ page }, info) => {

@@ -9,13 +9,13 @@ import { Aviso, Button, ErrorApi, Input, Textarea } from '@/shared/ui'
 export function ResumenExcepcion({ datos }: { datos: Excepcion }) {
   const t = useTranslate()
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-    <h2 className="font-semibold">{t('Excepción temporal de hardware')}</h2>
+    <h2 className="font-semibold">{t('Excepción temporal para usar TOTP')}</h2>
     <dl className="space-y-2 [overflow-wrap:anywhere]">
       <dt>{t('Duración solicitada desde la ejecución (horas)')}</dt><dd>{datos.horas}</dd>
       <dt>{t('Motivo')}</dt><dd className="whitespace-pre-wrap">{datos.motivo}</dd>
       <dt>{t('Controles compensatorios')}</dt><dd className="whitespace-pre-wrap">{datos.controles}</dd>
     </dl>
-    <Aviso>{t('La excepción mantiene el segundo factor. El plazo comienza al ejecutarse la aprobación.')}</Aviso>
+    <Aviso>{t('La excepción exige contraseña y TOTP. El plazo comienza al ejecutarse la aprobación.')}</Aviso>
   </section>
 }
 
@@ -58,12 +58,12 @@ export function ExcepcionMfa({ id, solicitar, alcance }: { id: number; solicitar
     {solicitar && (envio.isSuccess ? <Link className="text-link underline" to={'/aprobaciones/' + envio.data.idSolicitud}>
       {t('Ver solicitud')} #{envio.data.idSolicitud}
     </Link> : <details className="rounded-2xl border border-border p-4">
-      <summary className="cursor-pointer font-semibold">{t('Excepción temporal de hardware')}</summary>
+      <summary className="cursor-pointer font-semibold">{t('Excepción temporal para usar TOTP')}</summary>
     <form className="mt-3 grid gap-3" onSubmit={e => {
       e.preventDefault()
       if (envio.isIdle && datos.success && !contexto.isFetching) envio.mutate(datos.data)
     }}>
-      <Aviso>{t('La excepción mantiene el segundo factor. El plazo comienza al ejecutarse la aprobación.')}</Aviso>
+      <Aviso>{t('La excepción exige contraseña y TOTP. El plazo comienza al ejecutarse la aprobación.')}</Aviso>
       <label>{t('Duración desde la ejecución (1 a 24 horas)')}
         <Input type="number" min={1} max={24} required value={horas} onChange={e => cambiar(e.target.value)} /></label>
       <label>{t('Motivo (10 a 300 caracteres)')}
