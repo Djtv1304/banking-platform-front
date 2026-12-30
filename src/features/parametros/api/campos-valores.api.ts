@@ -16,7 +16,6 @@ export type CampoAdicional = z.infer<typeof campoSchema>
 export type ValoresCampos = Record<string, string | boolean | null>
 
 export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'garantias'
-export type RecursoCamposPersonales = Extract<RecursoCampos, 'clientes' | 'garantias'>
 
 function endpoint(recurso: RecursoCampos, id: number | string) {
   const bases = {
@@ -42,11 +41,11 @@ export async function guardarCampos(recurso: RecursoCampos, id: number | string,
   await apiClient.put(endpoint(recurso, id), { valores })
 }
 
-function personales(recurso: RecursoCamposPersonales, id: number | string) {
+function personales(recurso: RecursoCampos, id: number | string) {
   return `${endpoint(recurso, id)}/personales`
 }
 
-export async function consultarCamposPersonales(recurso: RecursoCamposPersonales, id: number | string, signal?: AbortSignal) {
+export async function consultarCamposPersonales(recurso: RecursoCampos, id: number | string, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(personales(recurso, id), { signal })
   const campos = campoSchema.extend({ valor: z.null() }).array().safeParse(data)
   if (!campos.success) {
@@ -55,11 +54,11 @@ export async function consultarCamposPersonales(recurso: RecursoCamposPersonales
   return campos.data
 }
 
-export async function guardarCamposPersonales(recurso: RecursoCamposPersonales, id: number | string, valores: ValoresCampos) {
+export async function guardarCamposPersonales(recurso: RecursoCampos, id: number | string, valores: ValoresCampos) {
   await apiClient.put(personales(recurso, id), { valores })
 }
 
-export async function desafiarCampoPersonal(recurso: RecursoCamposPersonales, id: number | string, clave: string) {
+export async function desafiarCampoPersonal(recurso: RecursoCampos, id: number | string, clave: string) {
   const { data, status } = await apiClient.post<unknown>(`${personales(recurso, id)}/revelacion/desafio`, { clave })
   const desafio = z.object({
     idDesafio: z.string().min(1),
@@ -73,7 +72,7 @@ export async function desafiarCampoPersonal(recurso: RecursoCamposPersonales, id
   return desafio.data
 }
 
-export async function revelarCampoPersonal(recurso: RecursoCamposPersonales, id: number | string, clave: string, prueba: {
+export async function revelarCampoPersonal(recurso: RecursoCampos, id: number | string, clave: string, prueba: {
   idDesafio?: string
   comprobante?: string
   codigo?: string

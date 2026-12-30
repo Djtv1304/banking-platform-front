@@ -56,15 +56,18 @@ describe('valores de campos adicionales', () => {
 })
 
 describe.each([
-  ['clientes', '/api/v1/clientes/15/campos-adicionales/personales'],
-  ['garantias', '/api/v1/creditos/bienes-garantia/15/campos-adicionales/personales'],
-] as const)('campos personales de %s', (recurso, ruta) => {
+  ['clientes', 15, '/api/v1/clientes/15/campos-adicionales/personales'],
+  ['garantias', 15, '/api/v1/creditos/bienes-garantia/15/campos-adicionales/personales'],
+  ['productos', 15, '/api/v1/productos/15/campos-adicionales/personales'],
+  ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales/personales'],
+  ['oficinas', '001', '/api/v1/organizacion/agencias/001/campos-adicionales/personales'],
+] as const)('campos personales de %s', (recurso, id, ruta) => {
   it('admite metadatos sin valor y rechaza un valor en la consulta de campos', async () => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [campo], status: 200 })
-    await expect(consultarCamposPersonales(recurso, 15)).resolves.toEqual([campo])
+    await expect(consultarCamposPersonales(recurso, id)).resolves.toEqual([campo])
     expect(get).toHaveBeenCalledWith(ruta, { signal: undefined })
     get.mockResolvedValue({ data: [{ ...campo, valor: 'sintético' }], status: 200 })
-    await expect(consultarCamposPersonales(recurso, 15)).rejects.toMatchObject({ code: 'respuesta_invalida' })
+    await expect(consultarCamposPersonales(recurso, id)).rejects.toMatchObject({ code: 'respuesta_invalida' })
   })
 
   it('envía el valor y la prueba MFA en el cuerpo de las operaciones del recurso', async () => {
@@ -74,9 +77,9 @@ describe.each([
       .mockResolvedValueOnce({ data: desafio, status: 200 })
       .mockResolvedValueOnce({ data: { valor: 'privado' }, status: 200 })
     const put = vi.spyOn(apiClient, 'put').mockResolvedValue({ status: 204 })
-    await guardarCamposPersonales(recurso, 15, { referencia: 'privado' })
-    await expect(desafiarCampoPersonal(recurso, 15, 'referencia')).resolves.toEqual(desafio)
-    await expect(revelarCampoPersonal(recurso, 15, 'referencia', prueba)).resolves.toEqual({ valor: 'privado' })
+    await guardarCamposPersonales(recurso, id, { referencia: 'privado' })
+    await expect(desafiarCampoPersonal(recurso, id, 'referencia')).resolves.toEqual(desafio)
+    await expect(revelarCampoPersonal(recurso, id, 'referencia', prueba)).resolves.toEqual({ valor: 'privado' })
     expect(put).toHaveBeenCalledWith(ruta, { valores: { referencia: 'privado' } })
     expect(post).toHaveBeenNthCalledWith(1, `${ruta}/revelacion/desafio`, { clave: 'referencia' })
     expect(post).toHaveBeenNthCalledWith(2, `${ruta}/revelacion`, { clave: 'referencia', ...prueba })
@@ -86,6 +89,6 @@ describe.each([
     vi.spyOn(apiClient, 'post').mockResolvedValue({
       data: { idDesafio: null, comprobante: null, expiraEn: null, requiereCodigo: false }, status: 200,
     })
-    await expect(desafiarCampoPersonal(recurso, 15, 'referencia')).rejects.toMatchObject({ code: 'respuesta_invalida' })
+    await expect(desafiarCampoPersonal(recurso, id, 'referencia')).rejects.toMatchObject({ code: 'respuesta_invalida' })
   })
 })
