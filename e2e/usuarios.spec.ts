@@ -388,7 +388,7 @@ test('E0-08 consulta la misma aprobacion al recuperar un cambio de roles', async
   expect(aprobaciones).toBe(1)
 })
 
-test('SEG009 · excepción para ingresar con contraseña en Hosted AuthKit y revisión independiente con datos simulados', async ({ page }) => {
+test('SEG009 · excepción para usar contraseña y segundo factor y revisión independiente con datos simulados', async ({ page }) => {
   const propuesta = { horas: 2, motivo: 'Reposición de equipo', controles: 'Supervisión presencial de operaciones' }
   let actor = 'qa1'
   let escrituras = 0
@@ -423,20 +423,20 @@ test('SEG009 · excepción para ingresar con contraseña en Hosted AuthKit y rev
   })
   await seleccionarPersonal(page)
   if (process.env.VITE_SEG009_QA !== '1') {
-    await expect(page.getByText(/excepciones temporales para ingresar con contraseña en Hosted AuthKit/)).toBeVisible()
+    await expect(page.getByText(/excepciones temporales para usar contraseña y segundo factor/)).toBeVisible()
     expect(escrituras).toBe(0)
     return
   }
   async function solicitar() {
     await expect(page.getByText(error ? 'Revocada por corte de acceso' : 'Fuera del plazo')).toBeVisible()
     await expect(page.getByText('Dentro del plazo', { exact: true })).toHaveCount(0)
-    await page.getByText('Excepción temporal para ingresar con contraseña en Hosted AuthKit', { exact: true }).click()
+    await page.getByText('Excepción temporal para usar contraseña y segundo factor', { exact: true }).click()
     await page.getByLabel('Motivo (10').fill(propuesta.motivo)
-    await page.getByLabel('Controles compensatorios (20').fill(propuesta.controles)
+    await page.getByLabel('Medidas de seguridad adicionales (20').fill(propuesta.controles)
     const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
-    await page.getByLabel('Duración desde').fill('25')
+    await page.getByLabel('Duración (1 a 24 horas)').fill('25')
     await expect(enviar).toBeDisabled()
-    await page.getByLabel('Duración desde').fill('2')
+    await page.getByLabel('Duración (1 a 24 horas)').fill('2')
     await enviar.click()
   }
   await solicitar()
@@ -445,6 +445,8 @@ test('SEG009 · excepción para ingresar con contraseña en Hosted AuthKit y rev
   await seleccionarPersonal(page)
   await solicitar()
   await page.getByRole('link', { name: 'Ver solicitud #75' }).click()
+  await expect(page.getByRole('heading', { name: 'Excepción temporal para usar contraseña y segundo factor' })).toBeVisible()
+  await expect(page.getByText('Medidas de seguridad adicionales', { exact: true })).toBeVisible()
   await expect(page.getByText(propuesta.controles)).toBeVisible()
   const aprobar = page.getByRole('button', { name: 'Aprobar', exact: true })
   await expect(aprobar).toHaveCount(0)
