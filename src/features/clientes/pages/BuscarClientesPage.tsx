@@ -73,7 +73,9 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
   const puedeExportar = usePuedeFuncion('clientes.exportar', accesoDatosSensibles(roles ?? [], permisos).exportar)
   // El backend exige además el permiso org-exportar de WorkOS, aunque la función esté concedida.
   const faltaPermisoExportar = !permisos.includes('organizacionExportar')
-  const exportacion = useExportacion({ mutationFn: (params: ParametrosBusqueda, signal) => exportarClientes(params, signal) })
+  const exportacion = useExportacion({
+    recurso: puedeExportar && !faltaPermisoExportar ? 'clientes' : undefined,
+    mutationFn: (params: ParametrosBusqueda, signal) => exportarClientes(params, signal) })
   const esperandoTexto = FILTROS_TEXTO.some((campo) => filtros[campo].trim() !== busqueda.filtros[campo].trim())
   const actualizando = aplicada.params !== null && (esperandoTexto || consulta.isFetching)
   const texto = (campo: FiltroTexto) => ({

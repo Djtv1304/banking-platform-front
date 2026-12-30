@@ -87,7 +87,7 @@ export function LibroMayorPage() {
     const params = armarParametrosMayor(consulta, page, MAYOR_PAGE_SIZE)
     return (
       <div className="flex flex-col gap-4">
-        <ExportarLibro exportar={(formato, signal) => exportarMayor(cuenta, params, formato, signal)} />
+        <ExportarLibro recurso={`libro-mayor-${cuenta.codigoCuenta}`} exportar={(formato, signal) => exportarMayor(cuenta, params, formato, signal)} />
         <ResultadoMayor
           mayor={mayor.data}
           page={page}
