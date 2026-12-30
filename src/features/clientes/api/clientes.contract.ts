@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import { pareceCorreo } from '@/shared/lib/validaciones'
+
 /*
  * Contrato de la consulta de clientes (C-03 / E5-05) en camelCase.
  *
@@ -115,7 +117,7 @@ const FILTROS_SUFICIENTES = ['identificacion', 'nombre', 'email', 'estado', 'idA
 export const busquedaClientesSchema = z.strictObject({
   identificacion: z.string().trim().min(1).max(13).optional(),
   nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.').max(100).optional(),
-  email: z.string().trim().max(150).pipe(z.email('Escribe el correo completo: la búsqueda por correo es exacta.')).optional(),
+  email: z.string().trim().max(150).refine(pareceCorreo, 'Escribe el correo completo: la búsqueda por correo es exacta.').optional(),
   estado: z.enum(ESTADOS_CLIENTE).optional(),
   idAgenciaRegistro: z.string().regex(/^\d{3}$/, 'La agencia de registro tiene 3 dígitos.').optional(),
   tipoCliente: tipoClienteSchema.optional(),

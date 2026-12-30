@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { ApiError, apiClient } from '@/shared/api'
 
+import { MENSAJE_CORREO, esCorreo } from '@/shared/lib/validaciones'
+
 export const clienteEmailSchema = z.object({
   idClienteEmail: z.number(), email: z.string(), etiqueta: z.string(), verificado: z.boolean(),
   fechaVerificacion: z.string().nullable(), fechaCreacion: z.string(),
@@ -8,7 +10,7 @@ export const clienteEmailSchema = z.object({
 export type ClienteEmail = z.infer<typeof clienteEmailSchema>
 
 export const clienteEmailNuevoSchema = z.strictObject({
-  email: z.string().trim().toLowerCase().pipe(z.email().min(5).max(150)),
+  email: z.string().trim().toLowerCase().max(150).refine(esCorreo, MENSAJE_CORREO),
   etiqueta: z.string().trim().min(1).max(30).regex(/^\P{Cc}+$/u),
 })
 export type ClienteEmailNuevo = z.input<typeof clienteEmailNuevoSchema>

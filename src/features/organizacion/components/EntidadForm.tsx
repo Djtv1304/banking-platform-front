@@ -22,7 +22,7 @@ import type { Entidad, EntidadPatch } from '@/features/organizacion/api/entidad'
 import { mensajeErrorEntidad } from '@/features/organizacion/api/entidad'
 import {
   cambiosEntidad,
-  entidadFormSchema,
+  esquemaEntidad,
   mensajeValidacionEntidad,
   valoresEntidad,
   valoresEntidadInicial,
@@ -113,7 +113,7 @@ export function EntidadForm(props: Props) {
     reset,
     formState: { errors, isDirty },
   } = useForm<Valores>({
-    resolver: zodResolver(entidadFormSchema),
+    resolver: zodResolver(esquemaEntidad(props.modo === 'creacion' ? undefined : valoresIniciales)),
     defaultValues: valoresIniciales,
     shouldFocusError: true,
   })

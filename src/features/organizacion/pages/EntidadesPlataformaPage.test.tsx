@@ -64,7 +64,7 @@ describe('Entidades de la plataforma', () => {
   })
 
   it('valida el RUC y envía solo lo necesario', async () => {
-    const valida = (ruc: string, registrado?: string) => entidadPlataformaFormSchema(registrado).safeParse({ nombre: 'x', ruc, estado: 'I' }).success
+    const valida = (ruc: string, registrado?: string) => entidadPlataformaFormSchema(registrado).safeParse({ nombre: 'Xy', ruc, estado: 'I' }).success
     expect(valida('1790000000002')).toBe(false)
     // Dígito verificador de persona natural incorrecto: se rechaza al registrarlo, no al conservarlo
     expect(valida('1711111111001')).toBe(false)
