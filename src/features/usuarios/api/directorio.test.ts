@@ -45,8 +45,8 @@ describe('SEG-I04.4 · directorio', () => {
 
   it('sincroniza sin cuerpo y conserva errores parciales', async () => {
     const data = { procesados: 3, modificados: 2, errores: 1 }
-    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 200, data })
-    expect(await sincronizarDirectorio()).toEqual(data)
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 200, data, headers: { 'x-request-id': 'trace-sync-1070' } })
+    expect(await sincronizarDirectorio()).toMatchObject({ conteo: data, parcial: { traceId: 'trace-sync-1070' } })
     expect(post).toHaveBeenCalledWith('/api/v1/usuarios/directorio/sincronizar')
   })
 })

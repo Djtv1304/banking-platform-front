@@ -23,7 +23,9 @@ function ErrorDirectorio({ error }: { error: unknown }) {
   const localize = useTranslateKnown()
   const e = toApiError(error)
   return <Aviso tono="error" error={error}>
-    {e.status === 403 ? t('No tienes autorización para esta operación.')
+    {e.code === 'BAJA_PERSONAL_REGISTRADA' ? t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')
+      : e.code === 'VINCULO_CAMBIO' ? t('El vínculo cambió. Revisa la identidad del solicitante.')
+      : e.status === 403 ? t('No tienes autorización para esta operación.')
       : e.status === 404 ? t('El usuario no está disponible.')
       : e.status === 409 ? t('Conflicto. Revisa los datos actualizados antes de reintentar.')
       : localize(e.message)}
@@ -51,7 +53,7 @@ export function Sincronizar() {
     },
   })
   return <div className="space-y-3">
-    {!confirmar ? <Button variant="outline" onClick={() => { sync.reset(); setConfirmar(true) }}>
+    {!confirmar ? <Button variant="outline" onClick={() => setConfirmar(true)}>
       {t('Sincronizar directorio')}
     </Button> : <>
       <p>{t('Se procesarán todos los movimientos aprobados de esta entidad.')}</p>
@@ -61,8 +63,8 @@ export function Sincronizar() {
       </div>
     </>}
     {sync.data && <div role="status">
-      {t('Procesados {procesados} · Modificados {modificados} · Errores {errores}', sync.data)}
-      {sync.data.errores > 0 && <Aviso tono="error">{t('Procesamiento parcial. No repitas la solicitud original.')}</Aviso>}
+      {t('Procesados {procesados} · Modificados {modificados} · Errores {errores}', sync.data.conteo)}
+      {sync.data.conteo.errores > 0 && <Aviso tono="error" error={sync.data.parcial}>{t('Procesamiento parcial. Revisa la ficha y la solicitud en Aprobaciones. No repitas la solicitud original.')}</Aviso>}
     </div>}
     {sync.isError && <ErrorDirectorio error={sync.error} />}
   </div>

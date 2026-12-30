@@ -1,3 +1,4 @@
+import { esAdministradorGlobal } from '@/features/usuarios/lib/acceso'
 import { compararPolitica } from '@/features/aprobaciones/lib/comparacionPolitica'
 import { ResumenPolitica } from '@/features/aprobaciones/components/ResumenPolitica'
 import { controlPersonal } from '@/features/parametros/api/politicas'
@@ -86,11 +87,10 @@ function DetalleAprobacion({ id }: { id: number }) {
   const directorio = s.codigoTransaccion === 'SEG-DIRECTORIO'
   const politica = s.codigoTransaccion === 'PAR-EDITAR' ? controlPersonal(s.idObjetivo) : undefined
   const cambioPolitica = compararPolitica(politica, s)
-  const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario &&
-    String(s.solicitante.idInterno) !== usuario.idUsuario
+  const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario
   const independiente = s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
     politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
-    !directorio || (distinto && usuario.roles.includes('ADMIN') && usuario.permisos.includes('seg:directorio:aprobar'))
+    !directorio || (distinto && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:directorio:aprobar'))
   const puedeAprobar = independiente && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
@@ -236,7 +236,9 @@ function DetalleAprobacion({ id }: { id: number }) {
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? t("Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.") : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? t("Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.") : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
       <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">{accion && comentarioObligatorio(accion, esCorte) ? t('Comentario obligatorio') : t('Comentario opcional')}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{translateKnown(form.formState.errors.comentario.message ?? '')}</p>}</div>
-        {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
+        {resolver.isError && <ErrorApi error={resolver.error} mensaje={directorio && toApiError(resolver.error).code === 'VINCULO_CAMBIO'
+          ? t('El vínculo cambió. Revisa la identidad del solicitante.')
+          : verificar
           ? t('Consulta la solicitud para confirmar el resultado.')
           : rechazoEncargo ? t(rechazoEncargo)
           : rechazoAutorizacion ? translateKnown(rechazoAutorizacion)
