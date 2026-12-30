@@ -119,6 +119,18 @@ describe('presentación', () => {
     for (const texto of ['Aplazamientos', 'Cobranza fuera de horario', fechaHora('2026-12-29T02:00:00Z', 'es')]) expect(html).toContain(texto)
   })
 
+  it('el detalle muestra el texto por canal y por qué no se usó una plantilla', () => {
+    const client = new QueryClient()
+    client.setQueryData(['notificaciones', 'envio', 6], detalleEnvioSchema.parse({
+      ...DETALLE,
+      contenidos: [{ canal: 'SMS', asunto: 'Retiro', texto: 'Se debitó 20,00 dólares.', version: 3 }],
+      motivoSinPlantilla: 'PLANTILLA_SIN_APROBAR',
+    }))
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}><DetalleAviso idEnvio={6} destinatario={() => 'Ana'} /></QueryClientProvider>)
+    client.clear()
+    for (const texto of ['Texto por SMS · versión 3', 'Se debitó 20,00 dólares.', 'Texto del sistema', 'ninguna versión aprobada']) expect(html).toContain(texto)
+  })
+
   it('el detalle muestra cada intento con su motivo y el contacto enmascarado', () => {
     const html = pintar('es', <DetalleAviso idEnvio={5} destinatario={() => 'Ana Prueba'} />)
     for (const texto of ['******4567', 'El canal no respondió.', 'a***@example.com', 'Se realizó un retiro.']) expect(html).toContain(texto)

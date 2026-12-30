@@ -36,6 +36,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/integridad` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Rango, validación y resultados. [Pruebas y límites](localizacion-auditoria.md) |
 | `/auditoria/alertas` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Bandeja, detalle y reglas. [Pruebas y límites](localizacion-auditoria.md) |
 | `/sistema/tareas` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Monitor, horario e historial. |
+| `/notificaciones/plantillas` | IMPLEMENTADO, 2026-12-29 | Pruebas unitarias ES/EN y recorrido simulado en navegador |
+| `/notificaciones/preferencias` | IMPLEMENTADO, 2026-12-29 | Pruebas unitarias ES/EN y recorrido simulado en navegador |
 | `/notificaciones` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias ES/EN; pendiente la verificación en navegador |
 | `/alertas-gestion` | VERIFICADO EN RECORRIDO (simulado, Firefox), 2026-12-29 | [`localizacion-alertas-gestion.spec.ts`](../e2e/localizacion-alertas-gestion.spec.ts): bandeja, detalle, tomar, atender, reasignar y reglas en español; bandeja y reglas en inglés. La descripción del objeto (cuenta, bóveda, caja) y los nombres llegan del servidor en español |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
