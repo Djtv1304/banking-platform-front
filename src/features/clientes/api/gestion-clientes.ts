@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { MENSAJE_CORREO, esCorreo } from '@/shared/lib/validaciones'
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import { clienteSchema } from '@/features/clientes/api/clientes.contract'
 
@@ -19,7 +21,7 @@ export const clienteUpdateSchema = z.strictObject({
   estadoCivil: z.enum(['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre']).nullable().optional(),
   telefonoConvencional: z.string().max(15).nullable().optional(),
   telefonoCelular: z.string().trim().min(7).max(15).optional(),
-  email: z.string().trim().min(5).max(150).pipe(z.email()).transform((correo) => correo.toLowerCase()).optional(),
+  email: z.string().trim().max(150).refine(esCorreo, MENSAJE_CORREO).transform((correo) => correo.toLowerCase()).optional(),
   fechaNacimiento: z.iso.date().optional(),
   tipoDocumento: z.enum(['C', 'R', 'P']).optional(),
   identificacion: z.string().trim().min(1).max(13).optional(),

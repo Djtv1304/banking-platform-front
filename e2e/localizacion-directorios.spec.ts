@@ -27,6 +27,7 @@ async function directorios(page: Page, modo: 'normal' | 'auditor' | 'vacio' = 'n
       const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
       return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: true, agenciaEsMatriz: true } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
     if (path === '/api/v1/seguridad/directorio-agencias' && req.method() === 'GET') return route.fulfill({ json: modo === 'vacio' ? [] : agenciasQA.filter(a => !url.searchParams.get('q') || a.codigo.includes(url.searchParams.get('q')!)) })
     if (path === '/api/v1/seguridad/directorio-usuarios/busqueda' && req.method() === 'POST') {
       const body = req.postDataJSON()

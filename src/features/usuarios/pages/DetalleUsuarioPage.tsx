@@ -47,7 +47,7 @@ export function DetalleUsuarioPage() {
     if (usuario.isPending) return <Cargando texto={t('Cargando la ficha del usuario…')} />
     if (usuario.isError && !usuario.data) {
       return (
-        <Aviso tono="error">
+        <Aviso tono="error" error={usuario.error}>
           {[403, 404, 429, 503].includes(toApiError(usuario.error).status ?? 0) ? localize(mensajeErrorDetalle(usuario.error)) : toApiError(usuario.error).message}
           <Button variant="outline" size="sm" disabled={usuario.isFetching} onClick={() => void usuario.refetch()} className="w-fit">
             <RefreshCw className={cn(usuario.isFetching && 'animate-spin')} />

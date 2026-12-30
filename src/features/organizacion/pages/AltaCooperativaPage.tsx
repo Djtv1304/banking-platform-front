@@ -15,21 +15,22 @@ import {
   PLATAFORMA_ENTIDADES_KEY,
   entidadPlataformaFormSchema,
   listarEntidades,
-  primerAdministradorSchema,
+  administradoresSchema,
   type EntidadPlataforma,
 } from '@/features/organizacion/api/plataforma-entidades'
+import { CamposAdministrador } from '@/features/organizacion/components/CamposAdministrador'
 import { ejecutarAlta, pasosAlta, protegerBorrador, reintentarTalCual, type EstadoPaso } from '@/features/organizacion/lib/alta-cooperativa'
 
 const ERRORES = {
   RUC_DUPLICADO: 'Ya existe una entidad con ese RUC.',
   ORGANIZACION_PENDIENTE: 'No se pudo crear la organización en WorkOS. Intente de nuevo.',
   SIEMBRA_NO_DISPONIBLE: 'No se pudieron sembrar los datos iniciales. Intente de nuevo.',
-  PRIMER_ADMIN_NO_DISPONIBLE: 'No se pudo crear el primer administrador. Intente de nuevo.',
+  PRIMER_ADMIN_NO_DISPONIBLE: 'No se pudo crear el administrador. Intente de nuevo.',
   PRIMER_ADMIN_YA_EXISTE: 'La entidad ya tiene un administrador registrado.',
   USUARIO_DUPLICADO: 'Ya existe un usuario con ese username, email o cédula.',
 } as const satisfies Record<string, Message>
 
-const PASOS = ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'Primer administrador'] as const satisfies readonly Message[]
+const PASOS = ['Entidad registrada', 'Organización en WorkOS', 'Catálogos iniciales', 'Administradores'] as const satisfies readonly Message[]
 
 const ESTADOS = {
   pendiente: { texto: 'Pendiente', tono: 'neutro' },
@@ -40,18 +41,13 @@ const ESTADOS = {
 } as const satisfies Record<EstadoPaso, { texto: Message; tono: string }>
 
 const CAMPOS_ENTIDAD = [['nombre', 'Nombre'], ['ruc', 'RUC']] as const
-const CAMPOS_ADMINISTRADOR = [
-  ['username', 'Nombre de usuario'],
-  ['nombres', 'Nombres'],
-  ['apellidos', 'Apellidos'],
-  ['email', 'Correo electrónico'],
-  ['cedula', 'Cédula'],
-] as const
+const TITULOS = ['Primer administrador', 'Segundo administrador'] as const satisfies readonly Message[]
+const VACIO = { username: '', nombres: '', apellidos: '', email: '', cedula: '' }
 
 /** Retomando una entidad ya registrada, sus datos no se vuelven a pedir ni a validar. */
 function esquemaAlta(registrada: boolean) {
   const { nombre, ruc } = entidadPlataformaFormSchema().shape
-  return primerAdministradorSchema.extend(registrada ? { nombre: z.string(), ruc: z.string() } : { nombre, ruc })
+  return z.object({ ...(registrada ? { nombre: z.string(), ruc: z.string() } : { nombre, ruc }), administradores: administradoresSchema })
 }
 type Formulario = z.infer<ReturnType<typeof esquemaAlta>>
 
@@ -74,7 +70,7 @@ export function AltaCooperativaPage() {
       <header>
         <Link to="/plataforma/entidades" className="text-sm text-link hover:underline">{t('Volver a entidades')}</Link>
         <h1 className="mt-2 text-[32px] leading-tight font-bold tracking-tight text-heading">{t('Alta de cooperativa')}</h1>
-        <p className="mt-2 text-base text-muted-foreground">{t('Registra la cooperativa, sus catálogos iniciales y su primer administrador.')}</p>
+        <p className="mt-2 text-base text-muted-foreground">{t('Registra la cooperativa, sus catálogos iniciales y sus dos administradores.')}</p>
       </header>
       {idInicial === ID_ENTIDAD_PRINCIPAL ? (
         <Aviso>{t('La cooperativa principal ya opera y no necesita alta.')}</Aviso>
@@ -100,13 +96,13 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
   const incierto = useRef(false)
   const { register, handleSubmit, formState: { errors, isDirty } } = useForm<Formulario>({
     resolver: zodResolver(esquemaAlta(entidad !== null)),
-    defaultValues: { nombre: inicial?.nombre ?? '', ruc: inicial?.ruc ?? '', username: '', nombres: '', apellidos: '', email: '', cedula: '' },
+    defaultValues: { nombre: inicial?.nombre ?? '', ruc: inicial?.ruc ?? '', administradores: [VACIO, VACIO] },
   })
   const alta = useMutation({
-    mutationFn: ({ nombre, ruc, ...administrador }: Formulario) => ejecutarAlta({
+    mutationFn: ({ nombre, ruc, administradores }: Formulario) => ejecutarAlta({
       entidad,
       datosEntidad: { nombre, ruc },
-      administrador,
+      administradores,
       incierto,
       onEntidad: (guardada) => {
         setEntidad(guardada)
@@ -126,14 +122,14 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
     }
   })
 
-  const campo = (nombre: keyof Formulario, etiqueta: string, fijo = false) => (
+  const campo = (nombre: 'nombre' | 'ruc', etiqueta: string, fijo = false) => (
     <div key={nombre} className="flex flex-col gap-2">
       <Label htmlFor={`alta-${nombre}`}>{etiqueta}</Label>
       <Input
         id={`alta-${nombre}`}
         autoComplete="off"
         readOnly={fijo || alta.isPending}
-        inputMode={nombre === 'ruc' || nombre === 'cedula' ? 'numeric' : nombre === 'email' ? 'email' : undefined}
+        inputMode={nombre === 'ruc' ? 'numeric' : undefined}
         aria-invalid={errors[nombre] ? true : undefined}
         aria-describedby={errors[nombre] ? `alta-${nombre}-error` : undefined}
         {...register(nombre)}
@@ -156,9 +152,9 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
       </section>
       {alta.isSuccess ? (
         <Aviso>
-          {t('Cooperativa inicializada. Administrador: {usuario}.', { usuario: alta.data.administrador.username })}{' '}
-          {alta.data.administrador.estadoInvitacion === 'pending' && t('Se envió una invitación a {email}.', { email: alta.data.administrador.email })}{' '}
-          {alta.data.entidad.estado === 'I' && t('La entidad sigue inactiva hasta que se habilite su activación; hasta entonces su administrador no puede entrar.')}
+          {t('Cooperativa inicializada. Administradores: {usuarios}.', { usuarios: alta.data.administradores.map((persona) => persona.username).join(', ') })}{' '}
+          {alta.data.administradores.filter((persona) => persona.estadoInvitacion === 'pending').map((persona) => <span key={persona.email}>{t('Se envió una invitación a {email}.', { email: persona.email })}{' '}</span>)}
+          {alta.data.entidad.estado === 'I' && t('La entidad sigue inactiva hasta que se habilite su activación; hasta entonces sus administradores no pueden entrar.')}
         </Aviso>
       ) : (
         <form noValidate className="flex flex-col gap-6" onSubmit={(event) => void handleSubmit((datos) => alta.mutate(datos))(event)}>
@@ -166,15 +162,21 @@ function FormularioAlta({ inicial }: { inicial: EntidadPlataforma | null }) {
             <legend className="mb-3 font-semibold text-heading">{t('Datos de la entidad')}</legend>
             {CAMPOS_ENTIDAD.map(([nombre, etiqueta]) => campo(nombre, etiqueta === 'RUC' ? etiqueta : t(etiqueta), entidad !== null))}
           </fieldset>
-          <fieldset className="grid gap-4 sm:grid-cols-2">
-            <legend className="mb-3 font-semibold text-heading">{t('Primer administrador')}</legend>
-            {CAMPOS_ADMINISTRADOR.map(([nombre, etiqueta]) => campo(nombre, t(etiqueta)))}
-          </fieldset>
+          {TITULOS.map((titulo, indice) => (
+            <CamposAdministrador
+              key={titulo}
+              titulo={t(titulo)}
+              prefijo={`alta-${indice}`}
+              registrar={(nombre) => register(`administradores.${indice}.${nombre}`)}
+              errores={errors.administradores?.[indice]}
+              soloLectura={alta.isPending}
+            />
+          ))}
           {alta.isError && (
             <>
               <ErrorApi error={alta.error} mensaje={codigo && codigo in ERRORES ? t(ERRORES[codigo as keyof typeof ERRORES]) : undefined} />
               {reintentarTalCual(alta.error) && (
-                <p className="text-sm text-muted-foreground">{t('Reintenta con los mismos datos del administrador: lo ya creado no se duplica.')}</p>
+                <p className="text-sm text-muted-foreground">{t('Reintenta con los mismos datos de los administradores: lo ya creado no se duplica.')}</p>
               )}
             </>
           )}

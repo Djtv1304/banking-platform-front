@@ -330,6 +330,10 @@ export const router = createBrowserRouter([
             ],
           },
           {
+            element: <RequireRoles allowed={ROLES_USUARIO} />,
+            children: [{ path: '/seguridad/certificaciones', ...pagina(seguridad, (m) => <m.CertificacionAccesosPage />) }],
+          },
+          {
             // Caja · tipos de movimiento (antes en Catálogos)
             element: <RequireRoles allowed={CATALOGOS_ROLES.consultar} />,
             children: [{ path: '/caja/tipos-movimiento', ...pagina(caja, (m) => <m.TiposMovimientoCajaPage />) }],

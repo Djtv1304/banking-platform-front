@@ -8,7 +8,7 @@ import { Link, useLocation, useParams } from 'react-router'
 
 import { Button, EstadoPantalla } from '@/shared/ui'
 import { exportarReporte, listarReportes, obtenerVistaReporte } from '@/features/reportes/api/reportes.api'
-import type { FormatoExportacion, ValoresFiltros } from '@/features/reportes/api/reportes.contract'
+import type { EntradaExportacion, FormatoExportacion, ValoresFiltros } from '@/features/reportes/api/reportes.contract'
 import { FiltrosReporte } from '@/features/reportes/components/FiltrosReporte'
 import { ListaReportes } from '@/features/reportes/components/ListaReportes'
 import { VistaPreviaReporte } from '@/features/reportes/components/VistaPreviaReporte'
@@ -66,9 +66,9 @@ export function ReportesPage() {
     retry: false,
   })
 
-  const exportacion = useExportacion({
-    mutationFn: (entrada: { codigo: string; formato: FormatoExportacion; filtros: ValoresFiltros }, signal) =>
-      exportarReporte(entrada, signal),
+  const exportacion = useExportacion<EntradaExportacion>({
+    recurso: reporteActivo?.codigo, formato: entrada => entrada.formato,
+    mutationFn: exportarReporte,
   })
 
   function manejarConsultar(filtros: ValoresFiltros) {

@@ -135,6 +135,9 @@ export function mensajeErrorCambio(error: unknown) {
 }
 
 const mensajesCambio: Record<string, string> = {
+  ADMIN_POR_SEPARADO: 'Solicita el rol Administrador por separado de otros roles privilegiados.',
+  CORREO_DE_ADMINISTRADOR: 'Quita el rol Administrador, cambia el correo y solicítalo de nuevo.',
+  REACTIVACION_DE_ADMINISTRADOR: 'Quita el rol Administrador, reactiva al usuario y solicítalo de nuevo.',
   SIN_PERMISO: 'No tienes permiso para ejecutar este cambio.',
   APROBADOR_ES_SOLICITANTE: 'La solicitud debe resolverla otro aprobador autorizado.',
   USUARIO_CON_JORNADA_ABIERTA: 'El usuario tiene una jornada abierta.',

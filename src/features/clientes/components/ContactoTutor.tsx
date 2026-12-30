@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useId, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Mail, UserRoundCheck } from 'lucide-react'
@@ -78,7 +79,7 @@ export function ConfirmacionCorreoTutor({ tutor, titular, revision, cambiar }: {
   if (consulta.isPending) return <p role="status">{t('Consultando correo del tutor…')}</p>
   if (consulta.isError) return <p role="alert">{consulta.error.message}{' '}
     <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button>
-  </p>
+  <CodigoSoporte error={consulta.error} /></p>
 
   return <div className="grid gap-2">
     <RevisionCorreo correo={consulta.data.correo} confirmado={revision === consulta.data.revision}
@@ -110,7 +111,7 @@ export function ContactoTutorFicha({ id, editable }: { id: number; editable: boo
 
   if (consulta.isPending) return <p role="status">{t('Consultando contacto…')}</p>
   if (consulta.isError) return <p role="alert">{t('No pudimos consultar el contacto.')}{' '}
-    <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p>
+    <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={consulta.error} /></p>
   if (consulta.data.estado === 'Propio') return null
   if (consulta.data.estado === 'Tutor') return <div className="flex flex-wrap items-center gap-2">
     <span className="break-all font-medium text-heading">{consulta.data.correo}</span>
@@ -123,7 +124,7 @@ export function ContactoTutorFicha({ id, editable }: { id: number; editable: boo
     {editable && consulta.data.admiteTutor && !revisar && <Button type="button" variant="outline" className="w-fit"
       onClick={() => setRevisar(true)}>{t('Revisar correo del tutor')}</Button>}
     {revisar && candidato.isPending && <p role="status">{t('Consultando tutor vigente…')}</p>}
-    {revisar && candidato.isError && <p role="alert">{candidato.error.message}</p>}
+    {revisar && candidato.isError && <p role="alert">{candidato.error.message}<CodigoSoporte error={candidato.error} /></p>}
     {revisar && candidato.data && !candidato.isError && <>
       <RevisionCorreo correo={candidato.data.correo} confirmado={revision === candidato.data.revision}
         cambiar={confirmado => setRevision(confirmado ? candidato.data.revision : undefined)} />
@@ -135,7 +136,7 @@ export function ContactoTutorFicha({ id, editable }: { id: number; editable: boo
     {mutacion.isError && <p role="alert">{mutacion.error.message}{' '}
       <Button type="button" variant="outline" onClick={() => {
         setRevision(undefined); mutacion.reset(); void candidato.refetch()
-      }}>{t('Volver a consultar el correo')}</Button></p>}
+      }}>{t('Volver a consultar el correo')}</Button><CodigoSoporte error={mutacion.error} /></p>}
     {revisar && <Button type="button" variant="outline" className="w-fit" disabled={mutacion.isPending}
       onClick={cerrar}>{t('Cancelar')}</Button>}
   </div>

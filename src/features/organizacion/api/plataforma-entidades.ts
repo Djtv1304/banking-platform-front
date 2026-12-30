@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
 import { apiClient } from '@/shared/api'
 import { esRucValido } from '@/features/clientes/lib/identificacion'
 import { esCedulaValida } from '@/shared/lib'
@@ -22,9 +24,10 @@ const rucNuevo = z.string()
   .refine(esRucValido, 'El RUC no es válido.')
 
 /** Como «Datos de la cooperativa» al guardar: el RUC ya registrado no viaja ni se vuelve a validar. */
-export function entidadPlataformaFormSchema(rucRegistrado?: string | null) {
+export function entidadPlataformaFormSchema(rucRegistrado?: string | null, nombreRegistrado?: string | null) {
   return z.object({
-    nombre: z.string().trim().min(1, 'Completa este campo.').max(250, 'Usa hasta 250 caracteres.'),
+    nombre: z.string().trim().min(1, 'Completa este campo.').max(250, 'Usa hasta 250 caracteres.')
+      .refine((nombre) => nombre === nombreRegistrado || esRazonSocial(nombre), MENSAJE_RAZON_SOCIAL),
     ruc: z.string().trim().superRefine((ruc, contexto) => {
       if (ruc === rucRegistrado) return
       const resultado = rucNuevo.safeParse(ruc)
@@ -116,29 +119,70 @@ export const primerAdministradorSchema = z.object({
     .min(3, 'Usa al menos 3 caracteres.')
     .max(50, 'Usa hasta 50 caracteres.')
     .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras sin tildes, números, punto, guion o guion bajo, sin espacios.'),
-  nombres: obligatorio(100, 'Usa hasta 100 caracteres.'),
-  apellidos: obligatorio(100, 'Usa hasta 100 caracteres.'),
-  email: obligatorio(100, 'Usa hasta 100 caracteres.').regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Ingresa un correo válido.'),
+  nombres: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esNombre, MENSAJE_NOMBRE),
+  apellidos: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esNombre, MENSAJE_NOMBRE),
+  email: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esCorreo, MENSAJE_CORREO),
   cedula: z.string().trim().refine(esCedulaValida, 'Ingresa una cédula ecuatoriana válida de 10 dígitos.'),
 })
 export type PrimerAdministrador = z.infer<typeof primerAdministradorSchema>
 
+/** La cooperativa arranca con dos personas distintas: la segunda aprueba lo que pide la primera */
+export const administradoresSchema = z.array(primerAdministradorSchema).length(2).superRefine((personas, contexto) => {
+  const [primera, segunda] = personas
+  for (const campo of ['username', 'email', 'cedula'] as const) {
+    if (primera?.[campo] && primera[campo].toLowerCase() === segunda?.[campo]?.toLowerCase()) {
+      contexto.addIssue({ code: 'custom', path: [1, campo], message: 'Los dos administradores deben ser personas distintas.' })
+    }
+  }
+})
+
+const administradorInvitadoSchema = z.object({
+  username: z.string(),
+  email: z.string(),
+  estadoInvitacion: z.string().nullish(),
+})
+
 const entidadInicializadaSchema = z.object({
   entidad: entidadPlataformaSchema,
   sembrada: z.literal(true),
-  administrador: z.object({
-    username: z.string(),
-    email: z.string(),
-    estadoInvitacion: z.string().nullish(),
-  }),
+  administradores: z.array(administradorInvitadoSchema),
 })
 export type EntidadInicializada = z.infer<typeof entidadInicializadaSchema>
 
-/** Siembra los catálogos iniciales e invita al primer administrador. Repetible con los mismos datos. */
-export async function inicializarEntidad(id: number, { username, nombres, apellidos, email, cedula }: PrimerAdministrador) {
+const soloDatos = ({ username, nombres, apellidos, email, cedula }: PrimerAdministrador) => ({ username, nombres, apellidos, email, cedula })
+
+/** Siembra los catálogos iniciales e invita a los dos administradores. Repetible con los mismos datos. */
+export async function inicializarEntidad(id: number, administradores: PrimerAdministrador[]) {
   const { data } = await apiClient.post<unknown>(
     `${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/inicializacion`,
-    { username, nombres, apellidos, email, cedula },
+    { administradores: administradores.map(soloDatos) },
   )
   return entidadInicializadaSchema.parse(data)
+}
+
+const conteoAdministradoresSchema = z.object({ vigentes: z.number().int().nonnegative(), requeridos: z.number().int().positive() })
+const administradoresEntidadSchema = conteoAdministradoresSchema.extend({
+  sinIngresar: z.array(z.object({
+    idUsuario: z.number().int().positive(),
+    username: z.string(),
+    email: z.string(),
+    invitacionVigente: z.boolean(),
+  })),
+})
+const administradorAgregadoSchema = conteoAdministradoresSchema.extend({ administrador: administradorInvitadoSchema })
+
+export async function obtenerAdministradoresEntidad(id: number, signal?: AbortSignal) {
+  const { data } = await apiClient.get<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, { signal })
+  return administradoresEntidadSchema.parse(data)
+}
+
+export async function agregarAdministradorEntidad(id: number, datos: PrimerAdministrador) {
+  const { data } = await apiClient.post<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores`, soloDatos(datos))
+  return administradorAgregadoSchema.parse(data)
+}
+
+/** Para quien tiene el rol y aún no ingresa: falló o venció su invitación */
+export async function reenviarInvitacionAdministrador(id: number, idUsuario: number) {
+  const { data } = await apiClient.post<unknown>(`${PLATAFORMA_ENTIDADES_ENDPOINT}/${id}/administradores/${idUsuario}/invitacion`)
+  return administradorAgregadoSchema.parse(data)
 }

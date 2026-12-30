@@ -79,7 +79,7 @@ export function UsuariosPage() {
   }
 
   const resultado = (() => {
-    if (usuarios.isError && !usuarios.data) return <Aviso tono="error">{errorListado(usuarios.error)}</Aviso>
+    if (usuarios.isError && !usuarios.data) return <Aviso tono="error" error={usuarios.error}>{errorListado(usuarios.error)}</Aviso>
     if (usuarios.isPending) return <Cargando texto={t('Cargando usuarios…')} />
     if (usuarios.data.items.length === 0) {
       return (
@@ -94,7 +94,7 @@ export function UsuariosPage() {
     const { items, total, pageSize } = usuarios.data
     return (
       <div className="flex flex-col gap-4">
-        {usuarios.isError && <Aviso tono="error">{errorListado(usuarios.error)}</Aviso>}
+        {usuarios.isError && <Aviso tono="error" error={usuarios.error}>{errorListado(usuarios.error)}</Aviso>}
         <div className="self-end"><ExportarCsvButton ruta={USUARIOS_ENDPOINTS.listar} metodo="POST" parametros={filtrosUsuariosEnCuerpo(armarParametros(filtros, orden, page))} archivo="usuarios.csv" etiqueta={t('Exportar página CSV')} /></div>
         <TablaUsuarios usuarios={items} orden={orden} ocupado={usuarios.isFetching} onOrdenar={ordenar} />
         <Paginacion
