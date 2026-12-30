@@ -29,3 +29,9 @@ describe('presentación de archivos del cliente', () => {
     expect(nombreEstadoAnalisis('Activo', ingles)).toBe('Activo')
   })
 })
+
+it('explica que solo la agencia de registro sube archivos', () => {
+  const rechazo = new ApiError('No se encontró el cliente.', 404, 'CLIENTE_NO_ENCONTRADO')
+  expect(mensajeErrorArchivo(rechazo, (mensaje) => translate('es', mensaje))).toContain('subir o reemplazar')
+  expect(mensajeErrorArchivo(rechazo, (mensaje) => translate('en', mensaje))).toContain('upload or replace')
+})

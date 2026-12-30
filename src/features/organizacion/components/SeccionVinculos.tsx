@@ -51,7 +51,7 @@ export function SeccionVinculos(props: SeccionVinculosProps) {
         </p>
       </div>
       {vinculos.isError ? (
-        <Aviso tono="error">{mensajeVinculos(vinculos.error, tConocido)}</Aviso>
+        <Aviso tono="error" error={vinculos.error}>{mensajeVinculos(vinculos.error, tConocido)}</Aviso>
       ) : vinculos.isPending ? (
         <Cargando texto={t("Cargando vínculos…")} />
       ) : (
@@ -123,7 +123,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
   const segurosDelProducto = segurosPermitidos(producto, seguros.data)
 
   const fallos = [tasas, comisiones, seguros, ...(esCredito ? [sistemas] : [])].filter(q => q.isError)
-  if (fallos.length) return <div className="space-y-3"><Aviso tono="error">{t("No se cargaron todos los catálogos.")} {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>{t("Reintentar catálogos")}</Button></div>
+  if (fallos.length) return <div className="space-y-3"><Aviso tono="error" error={fallos[0].error}>{t("No se cargaron todos los catálogos.")} {toApiError(fallos[0].error).message}</Aviso><Button type="button" variant="outline" onClick={() => { for (const q of fallos) void q.refetch() }}>{t("Reintentar catálogos")}</Button></div>
   if (tasas.isPending || comisiones.isPending || seguros.isPending || (esCredito && sistemas.isPending)) return <Cargando texto={t('Cargando catálogos…')} />
 
   const traducirRango = (min: Parameters<typeof dinero>[0], max: Parameters<typeof dinero>[0], meses?: number | null) =>
@@ -277,7 +277,7 @@ function Formulario({ producto, destino, soloLectura, onGuardado, inicial }: Sec
         </Grupo>
       )}
 
-      {guardar.error && <Aviso tono="error">{mensajeVinculos(guardar.error, tConocido)}</Aviso>}
+      {guardar.error && <Aviso tono="error" error={guardar.error}>{mensajeVinculos(guardar.error, tConocido)}</Aviso>}
       {!soloLectura && (
         <div className="flex justify-end">
           <Button type="button" onClick={enviar} disabled={guardar.isPending} className="rounded-lg px-4 font-semibold">

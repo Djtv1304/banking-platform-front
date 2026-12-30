@@ -47,14 +47,14 @@ export function SesionesUsuarioPanel({ idUsuario, onCerrada }: {
     <Bloque id="sesiones-usuario" titulo="Sesiones abiertas">
       {sesiones.isPending && <Cargando texto="Consultando las sesiones…" />}
       {sesiones.isError && (
-        <Aviso tono="error">
+        <Aviso tono="error" error={sesiones.error}>
           No pudimos consultar las sesiones.
           <Button size="sm" variant="outline" onClick={() => void sesiones.refetch()}>
             Reintentar
           </Button>
         </Aviso>
       )}
-      {cierre.isError && <Aviso tono="error">No pudimos cerrar la sesión. Revisa el listado y vuelve a intentarlo.</Aviso>}
+      {cierre.isError && <Aviso tono="error" error={cierre.error}>No pudimos cerrar la sesión. Revisa el listado y vuelve a intentarlo.</Aviso>}
       {sesiones.isSuccess && sesiones.data.length === 0 && <Aviso>Este usuario no tiene sesiones abiertas.</Aviso>}
       {sesiones.isSuccess && sesiones.data.length > 0 && (
         <ul className="divide-y divide-border">

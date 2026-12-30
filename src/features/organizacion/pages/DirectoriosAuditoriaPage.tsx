@@ -1,3 +1,5 @@
+import { useAlcanceOficina } from '@/features/organizacion/hooks/useAlcanceOficina'
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
@@ -42,6 +44,7 @@ export function DirectoriosAuditoriaPage() {
   const roles = useAuthStore(state => state.user?.roles) ?? []
   const puedeEstado = usePuedeFuncion('agencias.cambiarEstado', true)
   const puedeRestaurar = hasAnyRole(roles, ['ADMIN']) && puedeEstado
+  const fueraDeAlcance = useAlcanceOficina()
   const [directorio, setDirectorio] = useState<keyof typeof rutas>('agencias')
   const [texto, setTexto] = useState('')
   const [filtro, setFiltro] = useState('')
@@ -140,7 +143,7 @@ export function DirectoriosAuditoriaPage() {
               <option value="">{t('Todas')}</option>
               {agenciasDisponibles.data?.map(agencia => <option key={agencia.idAgencia} value={agencia.idAgencia}>{agencia.idAgencia} · {agencia.codigo}</option>)}
             </select>
-            {agenciasDisponibles.isError && <span role="status" className="text-sm text-muted-foreground">{t('No se pudieron cargar las agencias.')}</span>}
+            {agenciasDisponibles.isError && <span role="status" className="text-sm text-muted-foreground">{t('No se pudieron cargar las agencias.')}<CodigoSoporte error={agenciasDisponibles.error} /></span>}
           </div>
           <Button type="submit" variant="outline">{t('Aplicar filtros')}</Button>
           {Object.values(campos).some(Boolean) || Object.values(filtrosUsuarios).some(Boolean) ? (
@@ -179,7 +182,7 @@ export function DirectoriosAuditoriaPage() {
               {fila.map((valor, indice) => <td key={columnas[indice]} className="p-3">{directorio === 'usuarios' && columnasUsuarios[indice]?.campo === 'idAgencia' && codigosAgencia.has(String(valor))
                 ? `${valor} – ${codigosAgencia.get(String(valor))}`
                 : valor}</td>)}
-              {mostrarAcciones && <td className="p-3 text-right">{agencia && <Button variant="outline" size="sm" aria-label={t('Restaurar {codigo}', { codigo: agencia.codigo })} onClick={(event) => {
+              {mostrarAcciones && <td className="p-3 text-right">{agencia && fueraDeAlcance(agencia.idAgencia) && <span className="text-xs text-muted-foreground">{t('Tu usuario no tiene acceso a esta oficina')}</span>}{agencia && !fueraDeAlcance(agencia.idAgencia) && <Button variant="outline" size="sm" aria-label={t('Restaurar {codigo}', { codigo: agencia.codigo })} onClick={(event) => {
                 disparador.current = event.currentTarget
                 setConfirmacion(null)
                 setRestauracion({ agencia, accion: 'restaurar' })

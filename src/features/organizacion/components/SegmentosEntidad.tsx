@@ -1,7 +1,8 @@
+import { detalleCampos } from '@/features/organizacion/lib/errores-campo'
 import { useState } from 'react'
 
 import { toApiError } from '@/shared/api'
-import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
+import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { formatCurrency } from '@/shared/i18n/formats'
 import { centavosDeTexto } from '@/shared/lib/monto'
 import { fechaEcuador } from '@/shared/lib'
@@ -55,6 +56,7 @@ export function SegmentosEntidad({ puedeRegistrar }: { puedeRegistrar: boolean }
 
 function Registro() {
   const t = useTranslate()
+  const tKnown = useTranslateKnown()
   const registrar = useRegistrarSegmento()
   const anioActual = Number(fechaEcuador().slice(0, 4))
   const [anio, setAnio] = useState(String(anioActual))
@@ -93,7 +95,7 @@ function Registro() {
       </div>
       <FechaInput id="segmento-corte" label={t('Fecha de corte')} value={fechaCorte} onChange={setFechaCorte} onBlur={() => undefined} />
       {invalido && <Aviso tono="error">{t('Revisa el año, los activos y la fecha de corte: no puede pasar del 31 de diciembre anterior.')}</Aviso>}
-      {registrar.isError && <ErrorApi error={registrar.error} mensaje={Object.hasOwn(MENSAJES, codigo) ? t(MENSAJES[codigo as keyof typeof MENSAJES]) : undefined} />}
+      {registrar.isError && <ErrorApi error={registrar.error} mensaje={detalleCampos(toApiError(registrar.error), tKnown) ?? (Object.hasOwn(MENSAJES, codigo) ? t(MENSAJES[codigo as keyof typeof MENSAJES]) : undefined)} />}
       {registrar.isSuccess && <Aviso>{t('Registramos el segmento {segmento}.', { segmento: registrar.data.segmento })}</Aviso>}
       <Button type="submit" variant="outline" className="w-fit" disabled={registrar.isPending}>{t('Registrar segmento')}</Button>
       <DialogoConfirmacion

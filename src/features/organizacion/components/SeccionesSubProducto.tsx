@@ -108,7 +108,7 @@ export function SeccionElegibilidad({ subproducto, soloLectura, onGuardado }: Se
           {campo('eleg-max', t('Edad máxima (años)'), maxima, setMaxima, t('Menores: 17.'))}
         </div>
         {error && <Aviso tono="error">{tConocido(error)}</Aviso>}
-        {actualizar.error && <Aviso tono="error">{mensajeErrorProducto(toApiError(actualizar.error), tConocido)}</Aviso>}
+        {actualizar.error && <Aviso tono="error" error={actualizar.error}>{mensajeErrorProducto(toApiError(actualizar.error), tConocido)}</Aviso>}
         {!soloLectura && <Guardar ocupado={actualizar.isPending} />}
       </form>
     </Seccion>

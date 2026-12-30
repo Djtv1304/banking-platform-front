@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiClient, toApiError } from '@/shared/api'
@@ -42,7 +43,7 @@ export function RepresentacionCliente({ id, editable, verArchivos }: { id: numbe
   return <section className="grid gap-4">
     <h3 className="text-lg font-semibold">{t('Representación legal')}</h3>
     {historial.isPending && <p role="status">{t('Consultando representación.')}</p>}
-    {historial.isError && <p role="alert">{t('No se pudo consultar la representación.')} <Button type="button" onClick={() => void historial.refetch()}>{t('Reintentar')}</Button></p>}
+    {historial.isError && <p role="alert">{t('No se pudo consultar la representación.')} <Button type="button" onClick={() => void historial.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={historial.error} /></p>}
     {historial.isSuccess && !historial.data.length && <p>{t('Sin representación empresarial registrada.')}</p>}
     {historial.data?.map(v => <article key={v.idVersion} className="grid gap-2 rounded-xl border p-4">
       <h4 className="font-semibold">{v.fechaFin ? t('Versión anterior') : t('Vigente')} · {v.fechaFin
@@ -66,14 +67,14 @@ export function RepresentacionCliente({ id, editable, verArchivos }: { id: numbe
     {editable && vigente && <Button ref={disparador} type="button" variant="outline" onClick={() => { cambiar.reset(); setEditar(true) }}>{t('Cambiar representación')}</Button>}
     {editar && vigente && <DialogoFicha titulo={t('Cambiar representación')} descripcion={t('Registra la nueva regla y sus representantes; la versión anterior se conserva en el historial.')} disparador={disparador} cerrar={() => setEditar(false)} ocupado={cambiar.isPending}>
       <fieldset disabled={cambiar.isPending}>
-        {puedeVincular && archivos.isError && <p role="alert">{t('No se pudieron consultar los archivos de respaldo.')}</p>}
+        {puedeVincular && archivos.isError && <p role="alert">{t('No se pudieron consultar los archivos de respaldo.')}<CodigoSoporte error={archivos.error} /></p>}
         <ConsentimientoEmpresa cambio respaldos={puedeVincular ? respaldos : undefined} volver={() => setEditar(false)} guardar={async ({ representacion }) => {
         try {
           await cambiar.mutateAsync({ ...representacion, idVersionAnterior: vigente.idVersion })
           return true
         } catch { return false }
       }} />
-      {cambiar.isError && <p role="alert">{toApiError(cambiar.error).message}</p>}
+      {cambiar.isError && <p role="alert">{toApiError(cambiar.error).message}<CodigoSoporte error={cambiar.error} /></p>}
       </fieldset>
     </DialogoFicha>}
   </section>
