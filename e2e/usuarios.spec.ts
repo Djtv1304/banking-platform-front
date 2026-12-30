@@ -542,6 +542,7 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await page.getByLabel('Hasta (exclusivo)').fill('2026-01-11T08:00')
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   await enviar.click()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await page.getByRole('link', { name: 'Ver solicitud #71' }).click()
   expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO', 'ASESOR'], soporte: true,
     desde: accesoDirectorio.vigenteDesde, hasta: '2026-01-11T08:00:00-05:00' }])
@@ -602,6 +603,7 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
   }
   await proponer()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
   await page.getByRole('button', { name: 'Solicitar alta' }).click()
   await proponer()
@@ -616,7 +618,9 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
   await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
   await confirmarBaja.click()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
   expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
   await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
   await page.getByRole('button', { name: 'Volver al listado de personal' }).click()
@@ -909,26 +913,39 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
         return route.fulfill({ json: { items: [solicitud(), { ...solicitud(), idObjetivo: '33', idSolicitud: 92 }],
           total: 2, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
       }
-      if (path === '/api/v1/aprobaciones/91') return route.fulfill({ json: {
-        ...solicitud(), antes: {}, despues: { accion: 'Cambio', roles: ['CAJERO'] }, eventos: [],
+      if (path === '/api/v1/aprobaciones/91' || path === '/api/v1/aprobaciones/92') return route.fulfill({ json: {
+        ...solicitud(), ...(path.endsWith('/92') ? { idSolicitud: 92, idObjetivo: '33' } : {}), antes: {}, despues: { accion: 'Cambio', roles: ['CAJERO'] }, eventos: [],
       } })
       if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
       return responderBase(route)
     })
     await seleccionarPersonal(p)
+    await p.getByRole('tab', { name: /^Solicitudes/ }).click()
     return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
   }
   const panel = await iniciar(page)
   await expect(panel.getByRole('link', { name: 'Ver solicitud #91' })).toHaveAttribute('href', '/aprobaciones/91')
-  await expect(panel.getByText('Solicitud #92')).toHaveCount(0)
+  await expect(panel.getByText('Solicitud #92')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Solicitudes 2' })).toBeVisible()
+  await expect(page.getByLabel('Buscar', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(panel).toHaveCount(0)
+
   const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
   await expect(gestionar).toBeDisabled()
   await seleccionarPersonal(page)
-  await expect(panel.getByText('Pendiente', { exact: true })).toBeVisible()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+
+  await expect(panel.getByText('Pendiente', { exact: true })).toHaveCount(2)
   estado = 'Aprobada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
-  await expect(panel.getByText('Aprobada', { exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Solicitudes', exact: true })).toBeVisible()
+  await expect(panel.getByText('Aprobada', { exact: true })).toHaveCount(2)
+  await page.getByRole('tab', { name: /^Personal/ }).click()
   await expect(gestionar).toBeDisabled()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+
   const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-EC' })
   try {
     estado = 'Ejecutada'
@@ -936,8 +953,8 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
     await nueva.setViewportSize({ width: 375, height: 812 })
     const nuevo = await iniciar(nueva)
     await nuevo.getByText(/Historial de solicitudes/).click()
-    await expect(nuevo.getByText('Ejecutada', { exact: true })).toBeVisible()
-    await expect(nuevo.getByText(/pendiente de sincronización/)).toBeVisible()
+    await expect(nuevo.getByText('Ejecutada', { exact: true })).toHaveCount(2)
+    await expect(nuevo.getByText(/pendiente de sincronizaci.n/)).toHaveCount(2)
     expect(await nuevo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await nuevo.getByRole('link', { name: 'Ver solicitud #91' }).click()
     await expect(nueva.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
@@ -954,11 +971,14 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
   estado = 'Rechazada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
   await panel.getByText(/Historial de solicitudes/).click()
-  await expect(panel.getByText('Rechazada', { exact: true })).toBeVisible()
+  await expect(panel.getByText('Rechazada', { exact: true })).toHaveCount(2)
+  await page.getByRole('tab', { name: /^Personal/ }).click()
   await expect(gestionar).toBeEnabled()
   error = true
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
   await expect(page.getByText('qa-traza-directorio')).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
   await expect(gestionar).toBeDisabled()
   expect(escrituras).toBe(0)
 })
