@@ -195,7 +195,7 @@ export function EditarClienteForm({ cliente, guardar, ocupado, error, onBorrador
               <option value="">{t("Sin documento de respaldo")}</option>
               {archivosLimpios.map((archivo) => (
                 <option key={archivo.idArchivo} value={archivo.idArchivo}>
-                  {`${nombreClase(archivo.claseDocumento)} · ${archivo.nombreOriginal} · ${t('Versión')} ${archivo.version}`}
+                  {`${archivo.nombreClaseDocumento ?? nombreClase(archivo.claseDocumento)} · ${archivo.nombreOriginal} · ${t('Versión')} ${archivo.version}`}
                 </option>
               ))}
             </select>
