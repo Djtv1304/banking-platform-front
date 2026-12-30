@@ -2,7 +2,6 @@ export const usuariosLocalizationMessages = {
   "No puedes gestionar tu propia cuenta desde el directorio.": "You cannot manage your own account from the directory.",
   "Volver al listado de personal": "Back to staff list",
   "Personal": "Staff",
-  "Solicitudes": "Requests",
   "Consultando solicitudes...": "Loading requests...",
   "No tienes solicitudes de directorio.": "You have no directory requests.",
   "Personal del directorio": "Directory staff",
