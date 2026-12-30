@@ -101,13 +101,15 @@ export const preferenciasSchema = z.object({
   horaDesde: z.string().nullable(),
   horaHasta: z.string().nullable(),
   montoMinimo: z.number().nullable(),
+  // Opaca. Se devuelve al guardar; un servidor anterior no la envía
+  version: z.string().optional(),
   suscripciones: z.array(z.object({ tipo: tipoEnvio, activa: z.boolean(), ultimaAccion: accion.nullable(), acciones: z.array(accion) })),
   historial: z.array(z.object({ tipo: tipoEnvio, accion, medio: z.enum(MEDIOS), referencia: z.string().nullable(), versionTexto: z.string().nullable(), otorgante: z.enum(OTORGANTES).nullable(), registradoUtc: z.string() })),
   obligatorios: z.array(z.object({ evento: z.string(), nombre: z.string() })),
 })
 export type Preferencias = z.infer<typeof preferenciasSchema>
 
-export interface EdicionPreferencias { canales: (typeof CANALES)[number][]; horaDesde: string | null; horaHasta: string | null; montoMinimo: number | null }
+export interface EdicionPreferencias { canales: (typeof CANALES)[number][]; horaDesde: string | null; horaHasta: string | null; montoMinimo: number | null; version?: string }
 export interface NuevaSuscripcion { tipo: TipoEnvio; accion: AccionSuscripcion; medio: Medio; referencia: string | null; versionTexto: string | null; otorgante: Otorgante | null }
 
 export const simulacionSchema = z.object({

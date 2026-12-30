@@ -1,4 +1,5 @@
 import type { Message } from '@/shared/i18n/catalog'
+import { toApiError } from '@/shared/api'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
 import type { TonoInsignia } from '@/shared/ui'
 import type { Canal } from '@/features/notificaciones/api/notificaciones.contract'
@@ -58,11 +59,17 @@ export function leerMonto(texto: string): number | null | undefined {
   return centavos ? dolaresDeCentavos(centavos) : undefined
 }
 
-export function validarPreferencias(f: FormularioPreferencias): { error: Message } | { datos: EdicionPreferencias } {
+/** Otra persona guardó estas preferencias después de que se cargaron. */
+export function cambiadasPorOtra(error: unknown): boolean {
+  return toApiError(error).code === 'PREFERENCIAS_CAMBIADAS'
+}
+
+/** `version` es la que se leyó junto con el formulario, no la última recibida: así se nota un cambio ajeno. */
+export function validarPreferencias(f: FormularioPreferencias, version?: string): { error: Message } | { datos: EdicionPreferencias } {
   if (!f.canales.length) return { error: 'Elige al menos un canal. Para no recibir nada, registra la baja.' }
   if (!f.horaDesde !== !f.horaHasta) return { error: 'Indica las dos horas o ninguna.' }
   if (f.horaDesde && f.horaDesde === f.horaHasta) return { error: 'Las horas no pueden ser iguales.' }
   const montoMinimo = leerMonto(f.montoMinimo)
   if (montoMinimo === undefined) return { error: 'Escribe un monto mayor que cero o deja el campo vacío.' }
-  return { datos: { canales: f.canales, horaDesde: f.horaDesde || null, horaHasta: f.horaHasta || null, montoMinimo } }
+  return { datos: { canales: f.canales, horaDesde: f.horaDesde || null, horaHasta: f.horaHasta || null, montoMinimo, ...(version ? { version } : {}) } }
 }
