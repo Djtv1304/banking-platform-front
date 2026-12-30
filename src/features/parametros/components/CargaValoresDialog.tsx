@@ -8,7 +8,7 @@ import { useCargarValores, useValoresVigentes } from '@/features/parametros/hook
 import { leerValores, mensajeErrorSerie, reemplazos, VALOR_YA_REGISTRADO, type ErrorLinea, type Reemplazo } from '@/features/parametros/lib/series'
 import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Textarea } from '@/shared/ui'
+import { Aviso, Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Textarea } from '@/shared/ui'
 
 /** Filas que se listan en un aviso antes de resumir el resto */
 const MAX_LISTADOS = 8
@@ -98,7 +98,7 @@ export function CargaValoresDialog({ serie, hoy, onCerrar, onCargada }: Props) {
               </table>
             </div>
           )}
-          {cargar.isError && !conflicto && <Aviso tono="error">{mensajeErrorSerie(cargar.error, 'cargar', known)}</Aviso>}
+          {cargar.isError && !conflicto && <ErrorApi error={cargar.error} mensaje={mensajeErrorSerie(cargar.error, 'cargar', known)} />}
           {conflicto && !comparando && (
             <ConfirmarReemplazo cambios={vigentes.data ? reemplazos(valores, vigentes.data) : []} serie={serie} />
           )}

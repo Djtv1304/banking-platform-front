@@ -79,11 +79,11 @@ export const feriadoFormSchemaDesde = (fechaVigente: string) =>
 export type FeriadoFormInput = z.input<typeof feriadoFormSchema>
 export type FeriadoFormData = z.output<typeof feriadoFormSchema>
 
-export const valoresIniciales = (feriado: Feriado | null): FeriadoFormInput => ({
+export const valoresIniciales = (feriado: Feriado | null, soloLocal = false): FeriadoFormInput => ({
   nombre: feriado?.nombre ?? '',
   fechaDesde: feriado?.fechaDesde ?? '',
   fechaHasta: feriado?.fechaHasta ?? '',
-  local: feriado ? esLocal(feriado) : false,
+  local: feriado ? esLocal(feriado) : soloLocal,
   idCiudad: feriado?.idCiudad ? String(feriado.idCiudad) : '',
   trasladado: feriado?.esTrasladado ?? false,
   fechaOriginal: feriado?.fechaOriginal ?? '',
@@ -123,8 +123,9 @@ export function aParche(feriado: Feriado, datos: FeriadoFormData): FeriadoParche
 /** Rige solo en una ciudad y no cambia el calendario contable */
 export const esLocal = (feriado: Pick<Feriado, 'festivaNacional'>) => !feriado.festivaNacional
 
-/** Se cambia o se borra solo si aún no empieza: lo ya vivido no se toca */
-export const esModificable = (feriado: Pick<Feriado, 'fechaDesde'>, fechaVigente: string) => feriado.fechaDesde > fechaVigente
+/** Se cambia o se borra solo si aún no empieza; uno nacional, además, solo con el permiso de plataforma */
+export const esModificable = (feriado: Pick<Feriado, 'fechaDesde' | 'festivaNacional'>, fechaVigente: string, esPlataforma: boolean) =>
+  feriado.fechaDesde > fechaVigente && (esPlataforma || esLocal(feriado))
 
 const MENSAJES: Record<string, string> = {
   FERIADO_LOCAL_NO_SOPORTADO: 'Los feriados locales todavía no se pueden cambiar desde aquí.',

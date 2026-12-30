@@ -8,18 +8,18 @@ import { usePresentacionSerie } from '@/features/parametros/hooks/usePresentacio
 import { useEdicionSeries, useSeries } from '@/features/parametros/hooks/useSeries'
 import { ETIQUETA_PERIODICIDAD, ETIQUETA_UNIDAD, mensajeErrorSerie } from '@/features/parametros/lib/series'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, ErrorApi, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
+import { Aviso, Badge, Button, ErrorApi, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 
 const rutaSerie = (codigo: string) => `/parametros/series-indices/${encodeURIComponent(codigo)}`
 
-/** PAR-I03 (#869) · Tasas e índices de la institución con su último valor. ADMIN desde la Matriz crea series. */
+/** PAR-I03 (#869) · Tasas e índices de la institución con su último valor. ADMIN desde la Matriz crea series; las oficiales, el administrador de plataforma. */
 export function SeriesIndicesPage() {
   const t = useTranslate()
   const known = useTranslateKnown()
   const ver = usePresentacionSerie()
   const navigate = useNavigate()
   const series = useSeries()
-  const { puedeEditar, fueraDeMatriz } = useEdicionSeries()
+  const { puedeEditar, puedeEditarOficiales, fueraDeMatriz } = useEdicionSeries()
   const [creando, setCreando] = useState(false)
 
   const columnas: ColumnaTabla<Serie>[] = [
@@ -29,6 +29,7 @@ export function SeriesIndicesPage() {
       celda: (s) => (
         <>
           <Link to={rutaSerie(s.codigo)} className="font-medium text-link underline-offset-4 hover:underline">{s.nombre}</Link>
+          {s.oficial && <Badge variant="outline" className="ml-2">{t('Oficial')}</Badge>}
           <span className="block text-xs text-muted-foreground">{s.codigo}</span>
         </>
       ),
@@ -59,7 +60,7 @@ export function SeriesIndicesPage() {
           estado={{ cargando: series.isPending, vacio: { titulo: t('No hay series registradas') } }}
         />
       )}
-      {creando && <SerieDialog onCerrar={() => setCreando(false)} onCreada={(serie) => void navigate(rutaSerie(serie.codigo))} />}
+      {creando && <SerieDialog puedeOficial={puedeEditarOficiales} onCerrar={() => setCreando(false)} onCreada={(serie) => void navigate(rutaSerie(serie.codigo))} />}
     </div>
   )
 }
