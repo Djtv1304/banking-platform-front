@@ -7,23 +7,21 @@ const valor = z.object({
   vigenciaDesde: z.iso.date(),
   vigenciaHasta: z.iso.date().nullish(),
 })
-const historial = z.array(valor)
+const registro = valor.extend({ vigenciaHasta: z.iso.date().nullable() }).refine(
+  v => !v.vigenciaHasta || v.vigenciaHasta >= v.vigenciaDesde,
+)
 
 type Datos = Pick<DetalleSolicitud, 'tipoObjetivo' | 'antes' | 'despues'>
 
 export function compararPolitica(control: Control | undefined, s: Datos) {
   if (!control || s.tipoObjetivo !== 'Parametro') return
-  const registros = historial.safeParse(s.antes.valores)
-  const propuesta = valor.safeParse(s.despues)
-  if (!registros.success || !propuesta.success) return
-
-  // La fecha final es inclusiva. Se compara con la víspera, no con la fecha de consulta.
-  const inicio = new Date(propuesta.data.vigenciaDesde + 'T00:00:00Z')
-  inicio.setUTCDate(inicio.getUTCDate() - 1)
-  const vispera = inicio.toISOString().slice(0, 10)
-  const valores = registros.data.sort((a, b) => b.vigenciaDesde.localeCompare(a.vigenciaDesde))
-  const anterior = valores.find(v => v.vigenciaDesde <= vispera && (!v.vigenciaHasta || v.vigenciaHasta >= vispera))
-  return { control, anterior, propuesta: propuesta.data, valores }
+  const filas: unknown[] = Array.isArray(s.antes.valores) ? s.antes.valores : []
+  const valores = filas.map(fila => registro.safeParse(fila).data)
+  const propuesta = valor.safeParse(s.despues).data
+  const fecha = propuesta?.vigenciaDesde
+  const aplicables = valores.filter(v => v && fecha && v.vigenciaDesde <= fecha && (!v.vigenciaHasta || fecha <= v.vigenciaHasta))
+  const incierto = !fecha || !Array.isArray(s.antes.valores) || valores.includes(undefined) || aplicables.length > 1
+  return { control, anterior: incierto ? undefined : aplicables[0], propuesta, valores, incierto }
 }
 
 export type ComparacionPolitica = NonNullable<ReturnType<typeof compararPolitica>>

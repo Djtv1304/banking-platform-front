@@ -260,7 +260,7 @@ for (const caso of [
   const api = await aprobaciones(page)
   const historica = caso.fecha.startsWith('2021')
   const valores = caso.previo ? [
-    { valor: caso.previo, vigenciaDesde: caso.inicio, vigenciaHasta: historica ? '2021-02-28' : null },
+    { valor: caso.previo, vigenciaDesde: caso.inicio, vigenciaHasta: historica ? '2021-03-01' : null },
     { valor: '1', vigenciaDesde: '2020-01-01', vigenciaHasta: '2020-12-31' },
   ] : []
   await page.route('**/api/v1/aprobaciones/77', route => route.fulfill({ json: {
@@ -275,7 +275,7 @@ for (const caso of [
   const cambios = page.getByRole('region', { name: 'Cambio propuesto' })
   const panel = cambios.locator('dl')
   await expect(panel.locator('dt')).toHaveText(['Antes', 'Después'])
-  await expect(panel.locator('dd').first()).toContainText(caso.previo || 'Sin valor previo')
+  await expect(panel.locator('dd').first()).toContainText(caso.previo || 'Sin valor anterior vigente')
   await expect(panel.locator('div').last().locator('dd').first()).toContainText(caso.nuevo)
   await expect(panel.locator('time').last()).toHaveAttribute('datetime', caso.fecha)
   await expect(cambios.locator('table')).toHaveCount(0)
