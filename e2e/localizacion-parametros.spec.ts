@@ -17,7 +17,7 @@ async function parametros(page: Page, auditoria = false) {
   page.on('request', req => { if (req.isNavigationRequest() && req.resourceType() === 'document' && req.frame() === page.mainFrame()) documents.push(req.url()) })
   await page.route('**/*', route => {
     const req = route.request()
-    if (new URL(req.url()).origin === 'http://127.0.0.1:5176' && ['GET', 'HEAD'].includes(req.method())) return route.continue()
+    if (new URL(req.url()).origin === test.info().project.use.baseURL && ['GET', 'HEAD'].includes(req.method())) return route.continue()
     blocked.push(req.method() + ' ' + req.url()); return route.abort()
   })
   await page.route('**/api/v1/**', async route => {
@@ -185,4 +185,53 @@ test('Políticas de acceso · conserva el valor vigente y envía una propuesta g
   expect(envios).toEqual([{ valor: '2', vigenciaDesde: '2099-01-01' }])
   await switchLanguage(page, 'en')
   await expect(page.getByRole('heading', { name: 'Current policy' })).toBeVisible()
+})
+
+test('Altura del panel con el menú expandido', async ({ page }) => {
+  await parametros(page)
+  await page.addInitScript(() => localStorage.setItem('enquocoop-sidebar-collapsed', 'false'))
+  await page.route('**/api/v1/auditoria/alertas**', route => route.fulfill({ json: { items: [], nuevas: 2, total: 2, page: 1, pageSize: 1 } }))
+  await page.route('**/api/v1/aprobaciones/accesos', route => route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 1, diasResaltar: 12 } }))
+  await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
+    intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
+  } }))
+  await page.goto('/parametros')
+  await page.getByRole('button', { name: 'Políticas de acceso' }).click()
+  await expect(page.getByRole('heading', { name: 'Política vigente' })).toBeVisible()
+  const menu = page.locator('aside nav')
+  const principal = page.getByRole('main')
+  const alerta = menu.locator('a[href="/auditoria/alertas"]')
+  async function verificarAltura() {
+    await expect(alerta.locator('.sr-only')).toHaveText('2 nuevas')
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
+    expect(await page.locator('aside').evaluate(el => el.getBoundingClientRect().bottom)).toBe(page.viewportSize()!.height)
+    expect(await principal.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(page.viewportSize()!.height)
+  }
+  await verificarAltura()
+  const ancho = page.viewportSize()!.width
+  for (const height of [460, 768, 1080]) {
+    await page.setViewportSize({ width: ancho, height })
+    await verificarAltura()
+  }
+  await page.setViewportSize({ width: ancho, height: 460 })
+  await alerta.scrollIntoViewIfNeeded()
+  await expect(alerta).toBeInViewport()
+  expect(await menu.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  await principal.evaluate(el => { el.scrollTop = el.scrollHeight })
+  expect(await principal.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => window.scrollY)).toBe(0)
+  await page.getByRole('button', { name: 'Contraer menú' }).click()
+  await expect(alerta.locator('.sr-only')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBe(0)
+  await page.getByRole('button', { name: 'Expandir menú' }).click()
+  await verificarAltura()
+  await page.goto('/parametros')
+  await expect(page.getByRole('button', { name: 'Políticas de acceso' })).toBeVisible()
+  await verificarAltura()
+  await page.route('**/api/v1/aprobaciones?**', route => route.fulfill({ json: {
+    items: [], total: 0, page: 1, pageSize: 20, pendientesParaMi: 0, diasResaltar: 12,
+  } }))
+  await page.goto('/aprobaciones')
+  await expect(principal.getByRole('heading', { name: 'Aprobaciones', exact: true })).toBeVisible()
+  await verificarAltura()
 })

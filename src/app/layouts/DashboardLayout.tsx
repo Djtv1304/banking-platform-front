@@ -117,7 +117,7 @@ export function DashboardLayout() {
           </Button>
         </div>
 
-        <nav aria-label={t('Secciones')} className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+        <nav aria-label={t('Secciones')} className="relative flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
           {sections.map((section, index) => (
             <div key={section.title ?? index} className="flex flex-col gap-0.5">
               {section.title &&
