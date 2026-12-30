@@ -1,3 +1,4 @@
+import { AntesDespues } from '@/features/aprobaciones/components/AntesDespues'
 import type { ComparacionPolitica } from '@/features/aprobaciones/lib/comparacionPolitica'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
@@ -20,11 +21,10 @@ export function ResumenPolitica({ cambio }: { cambio: ComparacionPolitica }) {
   }
 
   return <>
-    <dl aria-label={t('Comparación del estado anterior y el cambio propuesto')}
-      className="grid divide-y divide-border rounded-xl border border-border bg-card text-card-foreground sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+    <AntesDespues>
       {resumen(t('Antes'), anterior, incierto ? t('No se puede determinar el valor anterior.') : t('Sin valor anterior vigente'))}
       {resumen(t('Después'), propuesta, t('Propuesta incompleta'))}
-    </dl>
+    </AntesDespues>
     {valores.length > 0 && <details className="rounded-xl border border-border text-sm">
       <summary className="cursor-pointer rounded-xl p-3 font-medium focus-visible:ring-2 focus-visible:ring-ring">
         {t('Historial de valores')} ({valores.length})

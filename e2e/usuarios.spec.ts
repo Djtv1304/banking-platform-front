@@ -457,6 +457,11 @@ test('directorios envia filtros personales en el cuerpo para buscar y exportar',
   }
 })
 
+const fotoDirectorio = {
+  estado: 'Activo', roles: ['ASESOR', 'CAJERO'], agencia: '001',
+  desde: '2026-01-10T13:00:17.123456Z', hasta: null, soporte: false,
+}
+
 const accesoDirectorio = {
   idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-01-10T13:00:17.123456Z', vigenteHasta: '2026-01-12T13:00:00Z',
   baja: null, soporteTemporal: true, intentosFallidos: 0, bloqueoHasta: null,
@@ -492,12 +497,12 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
       return route.fulfill({ json: { idSolicitud: 71, estado: 'Ejecutada' } })
     }
     if (path === '/api/v1/aprobaciones/71') return route.fulfill({ json: {
-      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Usuario', idObjetivo: '32',
+      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
       estado: aprobada ? 'Ejecutada' : 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
       solicitante: { sujeto: 'qa1', nombre: 'Admin QA', idInterno: 29 },
       resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
       puedeAprobar: !aprobada, puedeRechazar: !aprobada, puedeCancelar: false,
-      antes: {}, despues: movimientos[0], eventos: [],
+      antes: fotoDirectorio, despues: { ...fotoDirectorio, ...movimientos[0] as object }, eventos: [],
     } })
     if (path === '/api/v1/usuarios/directorio/sincronizar') {
       expect(req.postData()).toBeNull()
@@ -766,6 +771,8 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   test.setTimeout(120000)
   let roles = ['ADMIN', 'CAJERO']
   let permisos = ['seg:directorio:aprobar', 'seg:directorio:solicitar', 'seg:directorio:sincronizar', 'seg:personal:desbloquear']
+  let intentos = 0
+  let lecturas = 0
   let acciones = { puedeAprobar: true, puedeRechazar: true, puedeCancelar: false }
   await page.route('**/api/v1/**', async route => {
     const path = new URL(route.request().url()).pathname
@@ -774,12 +781,19 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
     } })
     if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
     if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: { ...accesoDirectorio, bloqueoTemporal: true, identidadVerificada: true } })
+    if (path === '/api/v1/aprobaciones/71/aprobar') {
+      intentos++
+      return route.fulfill({ status: 409, contentType: 'application/problem+json',
+        json: { code: 'COMPARACION_INCOMPLETA', traceId: 'qa-foto-1070' } })
+    }
+    if (path === '/api/v1/aprobaciones/71') lecturas++
     if (path === '/api/v1/aprobaciones/71') return route.fulfill({ json: {
-      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Usuario', idObjetivo: '32',
+      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
       estado: 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
       solicitante: { sujeto: 'user_otra', nombre: 'Otra persona', idInterno: 29 },
       resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
-      ...acciones, antes: {}, despues: { accion: 'Baja', usuario: 32 }, eventos: [],
+      ...acciones, antes: fotoDirectorio, despues: { ...fotoDirectorio, accion: 'Baja', estado: 'Inactivo',
+        roles: [], finInmediato: true, revocarAgencias: true }, eventos: [],
     } })
     return responderBase(route)
   })
@@ -806,6 +820,20 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   roles = ['ADMIN', 'ASESOR']
   await decisiones(0, 0, 0)
   roles = ['ADMIN', 'SUPERVISOR']
+  await decisiones(1, 1, 0)
+  await expect(page.getByText('Al ejecutar la baja')).toBeVisible()
+  await expect(page.getByText('Se revocan todas las agencias')).toBeVisible()
+  const previas = lecturas
+  const aprobar = page.getByRole('button', { name: 'Aprobar', exact: true })
+  await aprobar.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Aprobar', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByText('qa-foto-1070')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Copiar', exact: true })).toBeVisible()
+  await expect(aprobar).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rechazar' })).toBeVisible()
+  expect(lecturas).toBeGreaterThan(previas)
+  expect(intentos).toBe(1)
   acciones = { puedeAprobar: false, puedeRechazar: true, puedeCancelar: false }
   await decisiones(0, 1, 0)
   permisos = ['seg:directorio:sincronizar']
