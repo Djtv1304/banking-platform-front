@@ -155,7 +155,7 @@ function Matriz({ tipo, actividades, interbancarias, puedeEditar }: { tipo: Tipo
           </div>
         )}
       </fieldset>
-      {guardar.isError && <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(guardar.error), tKnown)}</Aviso>}
+      {guardar.isError && <Aviso tono="error" error={guardar.error}>{mensajeErrorAgenciaLocalizado(toApiError(guardar.error), tKnown)}</Aviso>}
       {guardar.isSuccess && <AvisoRequiereAprobacion idSolicitud={guardar.data.idSolicitud} />}
       {puedeEditar && (
         <Button type="submit" size="lg" className="w-fit self-end" disabled={guardar.isPending}>

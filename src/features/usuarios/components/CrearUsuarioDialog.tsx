@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
@@ -259,7 +260,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
           {creacion.isError && (
             <p role="alert" className="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
               {errorCreacion()}
-            </p>
+            <CodigoSoporte error={creacion.error} /></p>
           )}
 
           <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">

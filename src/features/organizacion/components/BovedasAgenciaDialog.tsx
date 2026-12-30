@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, ErrorApi, Input, Label } from '@/shared/ui'
 import { mensajeErrorAgenciaLocalizado } from '@/features/organizacion/lib/agencia-form'
+import { erroresBoveda } from '@/features/organizacion/lib/errores-campo'
 import { tipoBovedaAgencia, type AgenciaDetalle, type AltaBovedaAgencia } from '@/features/organizacion/api/agencias.contract'
 import { cambiarEstadoBovedaAgencia, claveBovedasAgencia, consultarBovedasAgencia, crearBovedaAgencia, nombreTipoBoveda, type BajaBoveda, type BovedaAgencia } from '@/features/organizacion/api/bovedas-agencia'
 
@@ -77,8 +78,10 @@ function Configuracion({ agencia, puedeEditar }: { agencia: AgenciaDetalle; pued
     ? tipoBovedaAgencia.options
     : ['Mayor', 'Menor']
   const tipoSeleccionado = opcionesTipo.includes(tipo) ? tipo : 'Mayor'
+  const errores = erroresBoveda(codigo, minimo, maximo)
   const crear = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    if (errores.codigo || errores.minimo || errores.maximo) return
     guardar.mutate({
       tipoBoveda: tipoSeleccionado,
       codigoBoveda: codigo.trim().toUpperCase(),
@@ -128,7 +131,7 @@ function Configuracion({ agencia, puedeEditar }: { agencia: AgenciaDetalle; pued
               <p>{confirmacion.estado === 'I'
                 ? t('¿Desactivar la bóveda {codigo}?', { codigo: boveda.codigoBoveda })
                 : t('¿Eliminar la bóveda {codigo}? Se conservará su historial.', { codigo: boveda.codigoBoveda })}</p>
-              {baja.isError && <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(baja.error), tKnown)}</Aviso>}
+              {baja.isError && <Aviso tono="error" error={baja.error}>{mensajeErrorAgenciaLocalizado(toApiError(baja.error), tKnown)}</Aviso>}
               <div className="flex flex-wrap gap-2">
                 <Button size="sm" variant={confirmacion.estado === 'E' ? 'destructive' : 'default'} disabled={baja.isPending} onClick={() => baja.mutate(confirmacion)}>
                   {baja.isPending ? t('Guardando…') : confirmacion.estado === 'E' ? t('Confirmar eliminación') : t('Confirmar desactivación')}
@@ -158,19 +161,22 @@ function Configuracion({ agencia, puedeEditar }: { agencia: AgenciaDetalle; pued
         </div>}
         <div className="grid gap-1">
           <Label htmlFor="codigo-boveda-agencia">{t('Código')}</Label>
-          <Input id="codigo-boveda-agencia" value={codigo} required maxLength={10} pattern="[A-Za-z0-9_\-]+" readOnly={guardar.isPending} onChange={event => setCodigo(event.target.value)} />
+          <Input id="codigo-boveda-agencia" value={codigo} required autoComplete="off" readOnly={guardar.isPending} onChange={event => setCodigo(event.target.value)} aria-invalid={Boolean(errores.codigo)} aria-describedby="codigo-boveda-agencia-regla" />
+          <p id="codigo-boveda-agencia-regla" role={errores.codigo ? 'alert' : undefined} className={errores.codigo ? 'text-sm text-destructive' : 'text-xs text-muted-foreground'}>{t(errores.codigo ?? 'Máximo 10 caracteres: letras sin tilde, números, guion (-) y guion bajo (_).')}</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div className="grid gap-1">
             <Label htmlFor="minimo-boveda-agencia">{t('Límite mínimo (USD)')}</Label>
-            <Input id="minimo-boveda-agencia" inputMode="decimal" required pattern="[0-9]{1,16}([.,][0-9]{1,2})?" value={minimo} readOnly={guardar.isPending} onChange={event => setMinimo(event.target.value)} />
+            <Input id="minimo-boveda-agencia" inputMode="decimal" required value={minimo} readOnly={guardar.isPending} onChange={event => setMinimo(event.target.value)} aria-invalid={Boolean(errores.minimo)} />
+            {errores.minimo && <p role="alert" className="text-sm text-destructive">{t(errores.minimo)}</p>}
           </div>
           <div className="grid gap-1">
             <Label htmlFor="maximo-boveda-agencia">{t('Límite máximo (USD)')}</Label>
-            <Input id="maximo-boveda-agencia" inputMode="decimal" required pattern="[0-9]{1,16}([.,][0-9]{1,2})?" value={maximo} readOnly={guardar.isPending} onChange={event => setMaximo(event.target.value)} />
+            <Input id="maximo-boveda-agencia" inputMode="decimal" required value={maximo} readOnly={guardar.isPending} onChange={event => setMaximo(event.target.value)} aria-invalid={Boolean(errores.maximo)} />
+            {errores.maximo && <p role="alert" className="text-sm text-destructive">{t(errores.maximo)}</p>}
           </div>
         </div>
-        {guardar.isError && <Aviso tono="error">{mensajeErrorAgenciaLocalizado(toApiError(guardar.error), tKnown)}</Aviso>}
+        {guardar.isError && <Aviso tono="error" error={guardar.error}>{mensajeErrorAgenciaLocalizado(toApiError(guardar.error), tKnown)}</Aviso>}
         {guardar.isSuccess && <Aviso>{t('Bóveda {codigo} registrada.', { codigo: guardar.data.codigoBoveda })}</Aviso>}
         <Button type="submit" disabled={guardar.isPending || confirmacion !== undefined || baja.isPending || (tipoSeleccionado !== 'General' && !superior)}>{t('Registrar bóveda')}</Button>
       </form>}

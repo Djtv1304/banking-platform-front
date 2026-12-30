@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { MENSAJE_CORREO, esCorreo } from '@/shared/lib/validaciones'
 import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 import { CLIENTES_ENDPOINTS, clienteSchema } from '@/features/clientes/api/clientes.contract'
 import type { RegistroClienteData } from '@/features/clientes/schemas/registro-cliente.schema'
@@ -16,7 +18,7 @@ export const clienteCreateSchema = z.object({
   razonSocial: z.null(), nombreComercial: z.null(), fechaNacimiento: z.iso.date(),
   genero: z.enum(['M', 'F']), estadoCivil: z.enum(['Soltero', 'Casado', 'Divorciado', 'Viudo', 'Union Libre']),
   codigoPaisNacionalidad: z.string().length(3), telefonoCelular: z.string().min(7).max(15),
-  telefonoConvencional: z.string().max(15).nullable(), email: z.email().max(150).nullable(),
+  telefonoConvencional: z.string().max(15).nullable(), email: z.string().max(150).refine(esCorreo, MENSAJE_CORREO).nullable(),
   idActividadEconomica: z.number().int().positive(), consentimientoDatos: z.literal(true),
   tutor: z.object({
     idClienteRelacionado: z.number().int().positive(), fechaEfectiva: z.iso.date(),

@@ -101,7 +101,7 @@ export function useResolverAprobacion(id: number, operacion?: string) {
     if (operacion === 'PAR-EDITAR') {
       await Promise.all(['parametros', 'usuarios'].map(key => client.invalidateQueries({ queryKey: [key] })))
     }
-    if (operacion === 'SEG-DIRECTORIO' || (operacion === 'SEG-USUARIO-ROLES' && resultado?.estado === 'Ejecutada')) {
+    if (operacion === 'SEG-DIRECTORIO' || (['SEG-USUARIO-ROLES', 'SEG-ADMIN-ROL', 'SEG-ADMIN-ALTA'].includes(operacion ?? '') && resultado?.estado === 'Ejecutada')) {
       await client.invalidateQueries({ queryKey: ['usuarios'] })
     }
     if (operacion === 'ORG-ENCARGO') {

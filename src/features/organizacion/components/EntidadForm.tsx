@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useState } from 'react'
 import { Controller, useFieldArray, useForm, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -21,7 +22,7 @@ import type { Entidad, EntidadPatch } from '@/features/organizacion/api/entidad'
 import { mensajeErrorEntidad } from '@/features/organizacion/api/entidad'
 import {
   cambiosEntidad,
-  entidadFormSchema,
+  esquemaEntidad,
   mensajeValidacionEntidad,
   valoresEntidad,
   valoresEntidadInicial,
@@ -112,7 +113,7 @@ export function EntidadForm(props: Props) {
     reset,
     formState: { errors, isDirty },
   } = useForm<Valores>({
-    resolver: zodResolver(entidadFormSchema),
+    resolver: zodResolver(esquemaEntidad(props.modo === 'creacion' ? undefined : valoresIniciales)),
     defaultValues: valoresIniciales,
     shouldFocusError: true,
   })
@@ -257,7 +258,7 @@ export function EntidadForm(props: Props) {
             className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
           >
             {mensajeErrorEntidad(error, true, language)}
-          </p>
+          <CodigoSoporte error={error} /></p>
         )}
         <div className="flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-end">
           <Button

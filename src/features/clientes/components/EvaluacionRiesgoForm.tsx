@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Button, Checkbox, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Label } from '@/shared/ui'
@@ -125,7 +126,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             {catalogo.isPending && <p role="status" className="text-sm text-muted-foreground">{t('Cargando el catálogo de antecedentes…')}</p>}
             {catalogo.isError && (
               <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
-                <p>{mensajeErrorRiesgo(catalogo.error, t)}</p>
+                <p>{mensajeErrorRiesgo(catalogo.error, t)}<CodigoSoporte error={catalogo.error} /></p>
                 <Button type="button" variant="outline" onClick={() => void catalogo.refetch()}>{t('Reintentar catálogo')}</Button>
               </div>
             )}
@@ -168,7 +169,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
             </p>
           </Field>
         </fieldset>
-        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{mensajeErrorRiesgo(error, t, true)}</p></div>}
+        {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm text-destructive"><p>{mensajeErrorRiesgo(error, t, true)}<CodigoSoporte error={error} /></p></div>}
         <div className="flex flex-wrap justify-end gap-3">
           <Button type="button" variant="outline" size="form" disabled={ocupado} onClick={cancelar}>{t(alta ? 'Anterior' : 'Cancelar')}</Button>
           <Button type="submit" size="form" disabled={bloqueado}>{ocupado ? t('Enviando…') : t('Revisar y enviar')}</Button>

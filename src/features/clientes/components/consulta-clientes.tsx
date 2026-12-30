@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useMensajeErrorCliente } from '@/features/clientes/hooks/useMensajeErrorCliente'
 import { ApiError } from '@/shared/api'
 import { LOCALES } from '@/shared/i18n/language-store'
@@ -9,7 +10,7 @@ export function ErrorClientes({ error, reintentar }: { error: Error; reintentar?
   const t = useTranslate()
   return (
     <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
-      <p>{error instanceof ApiError ? mensaje(error) : error.message}</p>
+      <p>{error instanceof ApiError ? mensaje(error) : error.message}</p><CodigoSoporte error={error} />
       {reintentar && <Button type="button" size="sm" variant="outline" onClick={reintentar}>{t('Reintentar')}</Button>}
     </div>
   )

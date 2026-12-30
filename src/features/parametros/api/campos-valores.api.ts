@@ -16,6 +16,7 @@ export type CampoAdicional = z.infer<typeof campoSchema>
 export type ValoresCampos = Record<string, string | boolean | null>
 
 export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'garantias'
+export type RecursoCamposPersonales = Extract<RecursoCampos, 'clientes' | 'garantias'>
 
 function endpoint(recurso: RecursoCampos, id: number | string) {
   const bases = {
@@ -41,12 +42,12 @@ export async function guardarCampos(recurso: RecursoCampos, id: number | string,
   await apiClient.put(endpoint(recurso, id), { valores })
 }
 
-function personales(id: number | string) {
-  return `${endpoint('clientes', id)}/personales`
+function personales(recurso: RecursoCamposPersonales, id: number | string) {
+  return `${endpoint(recurso, id)}/personales`
 }
 
-export async function consultarCamposPersonales(id: number | string, signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(personales(id), { signal })
+export async function consultarCamposPersonales(recurso: RecursoCamposPersonales, id: number | string, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(personales(recurso, id), { signal })
   const campos = campoSchema.extend({ valor: z.null() }).array().safeParse(data)
   if (!campos.success) {
     throw new ApiError('No se pudieron cargar los campos personales.', status, 'respuesta_invalida')
@@ -54,12 +55,12 @@ export async function consultarCamposPersonales(id: number | string, signal?: Ab
   return campos.data
 }
 
-export async function guardarCamposPersonales(id: number | string, valores: ValoresCampos) {
-  await apiClient.put(personales(id), { valores })
+export async function guardarCamposPersonales(recurso: RecursoCamposPersonales, id: number | string, valores: ValoresCampos) {
+  await apiClient.put(personales(recurso, id), { valores })
 }
 
-export async function desafiarCampoPersonal(id: number | string, clave: string) {
-  const { data, status } = await apiClient.post<unknown>(`${personales(id)}/revelacion/desafio`, { clave })
+export async function desafiarCampoPersonal(recurso: RecursoCamposPersonales, id: number | string, clave: string) {
+  const { data, status } = await apiClient.post<unknown>(`${personales(recurso, id)}/revelacion/desafio`, { clave })
   const desafio = z.object({
     idDesafio: z.string().min(1),
     comprobante: z.string().min(1),
@@ -72,12 +73,12 @@ export async function desafiarCampoPersonal(id: number | string, clave: string) 
   return desafio.data
 }
 
-export async function revelarCampoPersonal(id: number | string, clave: string, prueba: {
+export async function revelarCampoPersonal(recurso: RecursoCamposPersonales, id: number | string, clave: string, prueba: {
   idDesafio?: string
   comprobante?: string
   codigo?: string
 }) {
-  const { data, status } = await apiClient.post<unknown>(`${personales(id)}/revelacion`, { clave, ...prueba })
+  const { data, status } = await apiClient.post<unknown>(`${personales(recurso, id)}/revelacion`, { clave, ...prueba })
   const respuesta = z.object({ valor: z.string().nullable() }).safeParse(data)
   if (!respuesta.success) {
     throw new ApiError('No se pudo mostrar el campo personal.', status, 'respuesta_invalida')

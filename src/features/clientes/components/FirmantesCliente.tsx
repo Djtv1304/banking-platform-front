@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
@@ -38,7 +39,7 @@ export function SelectorPersona({ titular, elegir, etiqueta }: {
         onChange={e => { setTexto(e.target.value); elegir(null) }} placeholder={t('Al menos tres caracteres')} />
     </Field>
     {mostrar && consulta.isPending && <p role="status">{t('Buscando personas…')}</p>}
-    {mostrar && consulta.isError && <p role="alert">{t('No se pudo buscar.')} <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p>}
+    {mostrar && consulta.isError && <p role="alert">{t('No se pudo buscar.')} <Button type="button" variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={consulta.error} /></p>}
     {mostrar && consulta.isSuccess && (personas.length ? <Field id={`${campo}-resultado`} label={etiqueta ?? t('Persona firmante')}>
       <select id={`${campo}-resultado`} defaultValue="" key={nombre} className={`${fieldClassName} w-full border dark:scheme-dark`} onChange={e => {
         const persona = personas.find(p => p.idCliente === Number(e.target.value))
@@ -91,7 +92,7 @@ function Formulario({ id, edicion, disparador, cerrar, guardado }: {
         {listo && <p>{alta
           ? t('{name} podrá firmar desde el {date}.', { name: persona?.nombre ?? '', date: fechaVisible(fecha) })
           : t('{name} dejará de firmar desde el {date}.', { name: edicion.nombre, date: fechaVisible(fecha) })}</p>}
-        {mutacion.isError && <p role="alert">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}</p>}
+        {mutacion.isError && <p role="alert">{mutacion.error === personaRequerida ? t('Selecciona una persona') : mutacion.error.message}<CodigoSoporte error={mutacion.error} /></p>}
         <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4"><Button type="button" variant="outline" onClick={cerrar}>{t('Cancelar')}</Button><Button type="submit" disabled={!listo || mutacion.isPending}>{alta ? t('Confirmar vínculo') : t('Confirmar fin')}</Button></div>
       </fieldset>
     </form>
@@ -114,7 +115,7 @@ export function FirmantesCliente({ id, editable }: { id: number; editable: boole
     setEdicion(valor)
   }
   return <div className="grid gap-3">
-    {consulta.isPending ? <p role="status">{t('Cargando firmantes…')}</p> : consulta.isError ? <p role="alert">{t('No pudimos consultar los firmantes.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button></p> : <>
+    {consulta.isPending ? <p role="status">{t('Cargando firmantes…')}</p> : consulta.isError ? <p role="alert">{t('No pudimos consultar los firmantes.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={consulta.error} /></p> : <>
       <h3 className="font-semibold">{t('Historial de firmantes')}</h3>
       {consulta.data.length === 0 && <p>{t('No hay firmantes registrados.')}</p>}
       {consulta.data.map(f => <article key={f.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">

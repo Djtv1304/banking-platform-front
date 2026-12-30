@@ -121,7 +121,7 @@ function FormularioRegla({
         </CampoAgencia>
       ))}
 
-      {solicitar.isError && <Aviso tono="error">{mensajeErrorRegla(toApiError(solicitar.error), traducir)}</Aviso>}
+      {solicitar.isError && <Aviso tono="error" error={solicitar.error}>{mensajeErrorRegla(toApiError(solicitar.error), traducir)}</Aviso>}
 
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <Button type="button" variant="outline" size="lg" onClick={onCancelar} className="rounded-lg px-4">

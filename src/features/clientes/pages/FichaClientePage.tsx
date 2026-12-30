@@ -1,3 +1,4 @@
+import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -91,7 +92,7 @@ export function FichaClientePage() {
 
       <div className="mt-6">
         {noExiste ? (
-          <ClienteNoEncontrado />
+          <ClienteNoEncontrado error={consulta.error} />
         ) : !acceso.consulta ? (
           (acceso.historial || verRiesgo) ? <div className="flex flex-col gap-6"><h1 className="text-3xl font-bold text-heading">{t('Historial del cliente #{id}').replace('{id}', String(id))}</h1><TranslationScope.Provider value={null}><div lang={idioma}>{acceso.historial && <HistorialCliente key={id} id={id!} />}<PestanaHistorial key={`auditoria-${id}`} tipo="Clientes.Cliente" id={id!} />{verRiesgo && <TranslationScope.Provider value={null}><div lang={idioma}><GestionRiesgo key={`riesgo-${id}`} id={id!} nombre={t('Ficha del cliente #{id}').replace('{id}', String(id))} /></div></TranslationScope.Provider>}</div></TranslationScope.Provider></div> : <p role="alert">{t("No tienes permiso para consultar este cliente.")}</p>
         ) : consulta.isError ? (
@@ -109,7 +110,7 @@ export function FichaClientePage() {
   )
 }
 
-function ClienteNoEncontrado() {
+function ClienteNoEncontrado({ error }: { error: unknown }) {
   const t = useTranslateKnown()
   return (
     <div
@@ -118,7 +119,7 @@ function ClienteNoEncontrado() {
     >
       <UserRoundX className="size-8 text-muted-foreground" />
       <p className="font-semibold text-heading">{t("No existe un cliente con ese ID")}</p>
-      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}</p>
+      <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}<CodigoSoporte error={error} /></p>
       <Link to="/clientes-busqueda" className="text-sm font-semibold text-link underline-offset-4 hover:underline">
         {t('Buscar otro cliente')}
       </Link>

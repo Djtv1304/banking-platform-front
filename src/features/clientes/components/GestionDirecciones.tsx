@@ -105,7 +105,7 @@ export function GestionDirecciones({ idCliente, soloLectura = false }: Props) {
             <DialogDescription>{t("Completa los datos de ubicación del cliente. Los campos marcados como opcionales pueden quedar vacíos.")}</DialogDescription>
           </DialogHeader>
           {formulario && <DireccionForm key={formulario === 'nueva' ? 'nueva' : formulario.idDireccion} direccion={formulario === 'nueva' ? undefined : formulario}
-            pendiente={pendiente} error={error ? mensajeError(error.causa, error.mensajeAlternativo) : null} onGuardar={guardar} onCancelar={() => setFormulario(null)} />}
+            pendiente={pendiente} error={error ? mensajeError(error.causa, error.mensajeAlternativo) : null} causa={error?.causa} onGuardar={guardar} onCancelar={() => setFormulario(null)} />}
         </DialogContent>
       </Dialog>
       <Dialog open={confirmacion !== null} onOpenChange={(open) => { if (!open && !pendiente) setConfirmacion(null) }}>

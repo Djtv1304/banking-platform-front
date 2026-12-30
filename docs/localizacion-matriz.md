@@ -37,6 +37,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/auditoria/alertas` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Bandeja, detalle y reglas. [Pruebas y límites](localizacion-auditoria.md) |
 | `/sistema/tareas` | ES/EN local · 26 pruebas focales · Chrome 1 escenario aprobado | [Tareas](localizacion-tareas.md) · Monitor, horario e historial. |
 | `/notificaciones` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias ES/EN; pendiente la verificación en navegador |
+| `/alertas-gestion` | VERIFICADO EN RECORRIDO (simulado, Firefox), 2026-12-29 | [`localizacion-alertas-gestion.spec.ts`](../e2e/localizacion-alertas-gestion.spec.ts): bandeja, detalle, tomar, atender, reasignar y reglas en español; bandeja y reglas en inglés. La descripción del objeto (cuenta, bóveda, caja) y los nombres llegan del servidor en español |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/plataforma/entidades` | IMPLEMENTADO, 2026-12-25 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
 | `/plataforma/entidades/alta` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
@@ -98,6 +99,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | Archivo | Estado | Evidencia y pendiente |
 |---|---|---|
 | `src/features/aprobaciones/pages/DetalleAprobacionPage.tsx` | CERRADO funcional local (simulado) | Tres diálogos de decisión y validación exacta ES/EN, flags conservados; ver informe Aprobaciones |
+| `src/features/alertas-gestion/components/BandejaAlertas.tsx` | ES/EN en catálogo · recorrido simulado en español | Detalle de la alerta con historial, atender y reasignar. |
+| `src/features/alertas-gestion/components/DialogoRegla.tsx` | ES/EN en catálogo · recorrido simulado en español | Edición de una regla, validaciones y regla sin fuente de datos. |
 | `src/features/auditoria/pages/AlertasPage.tsx` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Revisión de alertas y edición de regla. [Pruebas y límites](localizacion-auditoria.md) |
 | `src/features/auth/components/AvisoInactividad.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/auth/components/SignupCard.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
