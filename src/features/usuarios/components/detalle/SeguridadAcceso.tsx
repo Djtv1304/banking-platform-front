@@ -1,6 +1,5 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
-import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -92,7 +91,6 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
           <p id="ayuda-referencia" className="w-full text-xs text-muted-foreground">{t('Usa de 4 a 60 letras sin tildes, números o guiones (-, _). Empieza con letra o número. Evita datos personales y secretos.')}</p>
         </form>}
       </div>}
-      {!propio && (!baja || a.baja) && <MovimientoDirectorio ficha={usuario} acceso={a} />}
     </>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :

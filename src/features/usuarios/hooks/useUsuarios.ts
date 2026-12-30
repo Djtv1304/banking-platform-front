@@ -1,10 +1,11 @@
+import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso, objetivoAlta } from '@/features/usuarios/api/seguimientoDirectorio'
 import { solicitarMovimiento } from '@/features/usuarios/api/directorio'
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { ApiError, toApiError } from '@/shared/api'
-import { refreshSession } from '@/features/auth'
+import { refreshSession, useAuthStore } from '@/features/auth'
 import {
   cambiarRolUsuario,
   cambioSinConfirmar,
@@ -62,6 +63,20 @@ export function useCrearUsuario(directorio?: SeguimientoDirectorio) {
       cache.setQueryData(detalleKey(usuario.idUsuario), usuario)
       return cache.invalidateQueries({ queryKey: LISTA_KEY })
     },
+  })
+}
+
+export function useCuentaPropia(email?: string) {
+  const correo = useAuthStore(s => s.user?.email?.trim().toLowerCase())
+  return !correo || correo === email?.trim().toLowerCase()
+}
+
+export function useAccesoPersonal(id: number, habilitado: boolean) {
+  const actor = useAuthStore(s => s.user)
+  return useQuery({
+    queryKey: ['usuarios', 'acceso', actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, id],
+    queryFn: ({ signal }) => leerAcceso(id, signal),
+    enabled: habilitado, retry: false, refetchInterval: 30000, gcTime: 0,
   })
 }
 

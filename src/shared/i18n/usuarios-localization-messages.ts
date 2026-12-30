@@ -1,4 +1,8 @@
 export const usuariosLocalizationMessages = {
+  "No puedes gestionar tu propia cuenta desde el directorio.": "You cannot manage your own account from the directory.",
+  "Volver al listado de personal": "Back to staff list",
+  "Personal del directorio": "Directory staff",
+  "Seleccionar a {nombre}": "Select {nombre}",
   "Campos sin cambios": "Unchanged fields",
   "Solicitudes activas": "Active requests",
   "Información histórica no disponible": "Historical information unavailable",
