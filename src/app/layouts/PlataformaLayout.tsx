@@ -1,3 +1,4 @@
+import { UltimoCodigoSoporte } from '@/shared/ui/ultimo-codigo-soporte'
 import { useRef } from 'react'
 import { Landmark } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router'
@@ -52,6 +53,7 @@ export function PlataformaLayout() {
       <BajandoPantalla />
       <main ref={contenido} id="contenido" tabIndex={-1} className="relative flex-1 overflow-y-auto px-4 py-6 sm:px-8">
         <Outlet />
+            <UltimoCodigoSoporte />
       </main>
       <AvisoInactividad />
     </div>

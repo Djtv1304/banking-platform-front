@@ -417,7 +417,6 @@ export const productLocalizationMessages = {
   "Revisa la definición y los accesos del campo.": "Check the field definition and access.",
   "Campo adicional creado.": "Additional field created.",
   "Puedes guardar la definición. La ficha de este ámbito aún no captura sus valores.": "You can save the definition. Records in this scope do not capture its values yet.",
-  "La ficha de garantías todavía no captura valores de campos personales.": "Collateral records do not capture personal field values yet.",
   "Crear campo adicional": "Create additional field",
   "Calendario": "Calendar",
   "Regla vigente": "Current rule",

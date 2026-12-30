@@ -22,6 +22,7 @@ import { Bloque, Dato, ErrorAccion } from '@/features/usuarios/components/detall
 import { useEditarUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { ariaCampo, campoClassName } from '@/features/usuarios/lib/campos'
 import { nombreCampo } from '@/features/usuarios/lib/formato'
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, esCorreo, esNombre } from '@/shared/lib/validaciones'
 
 const valores = (usuario: UsuarioDetalle): EditarDatosInput => ({
   nombres: usuario.nombres,
@@ -29,12 +30,19 @@ const valores = (usuario: UsuarioDetalle): EditarDatosInput => ({
   email: usuario.email,
 })
 
+const REGLAS = {
+  nombres: { cumple: esNombre, mensaje: MENSAJE_NOMBRE },
+  apellidos: { cumple: esNombre, mensaje: MENSAJE_NOMBRE },
+  email: { cumple: esCorreo, mensaje: MENSAJE_CORREO },
+}
+
 /** Solo los campos que cambiaron (AUT-08 es un PATCH parcial) */
 function cambios(usuario: UsuarioDetalle, datos: EditarDatos) {
   const anteriores = valores(usuario)
   return Object.fromEntries(
     (Object.keys(datos) as (keyof EditarDatos)[])
-      .filter((campo) => datos[campo] !== anteriores[campo].trim())
+      // El esquema pasa el correo a minúsculas: uno guardado con mayúsculas no es un cambio
+      .filter((campo) => datos[campo] !== (campo === 'email' ? anteriores.email.trim().toLowerCase() : anteriores[campo].trim()))
       .map((campo) => [campo, datos[campo]]),
   ) as Partial<EditarDatos>
 }
@@ -121,6 +129,11 @@ function FormularioDatos({
     const patch = cambios(usuario, datos)
     if (Object.keys(patch).length === 0) {
       onCancelar()
+      return
+    }
+    const invalidos = (Object.keys(patch) as (keyof typeof REGLAS)[]).filter((campo) => !REGLAS[campo].cumple(patch[campo] ?? ''))
+    if (invalidos.length) {
+      for (const campo of invalidos) setError(campo, { message: REGLAS[campo].mensaje }, { shouldFocus: campo === invalidos[0] })
       return
     }
     try {

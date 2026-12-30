@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { MENSAJE_CORREO, MENSAJE_NOMBRE, MENSAJE_RAZON_SOCIAL, esCorreo, esNombre, esRazonSocial } from '@/shared/lib/validaciones'
 import { apiClient } from '@/shared/api'
 import { esRucValido } from '@/features/clientes/lib/identificacion'
 import { esCedulaValida } from '@/shared/lib'
@@ -22,9 +24,10 @@ const rucNuevo = z.string()
   .refine(esRucValido, 'El RUC no es válido.')
 
 /** Como «Datos de la cooperativa» al guardar: el RUC ya registrado no viaja ni se vuelve a validar. */
-export function entidadPlataformaFormSchema(rucRegistrado?: string | null) {
+export function entidadPlataformaFormSchema(rucRegistrado?: string | null, nombreRegistrado?: string | null) {
   return z.object({
-    nombre: z.string().trim().min(1, 'Completa este campo.').max(250, 'Usa hasta 250 caracteres.'),
+    nombre: z.string().trim().min(1, 'Completa este campo.').max(250, 'Usa hasta 250 caracteres.')
+      .refine((nombre) => nombre === nombreRegistrado || esRazonSocial(nombre), MENSAJE_RAZON_SOCIAL),
     ruc: z.string().trim().superRefine((ruc, contexto) => {
       if (ruc === rucRegistrado) return
       const resultado = rucNuevo.safeParse(ruc)
@@ -116,9 +119,9 @@ export const primerAdministradorSchema = z.object({
     .min(3, 'Usa al menos 3 caracteres.')
     .max(50, 'Usa hasta 50 caracteres.')
     .regex(/^[A-Za-z0-9._-]+$/, 'Usa solo letras sin tildes, números, punto, guion o guion bajo, sin espacios.'),
-  nombres: obligatorio(100, 'Usa hasta 100 caracteres.'),
-  apellidos: obligatorio(100, 'Usa hasta 100 caracteres.'),
-  email: obligatorio(100, 'Usa hasta 100 caracteres.').regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Ingresa un correo válido.'),
+  nombres: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esNombre, MENSAJE_NOMBRE),
+  apellidos: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esNombre, MENSAJE_NOMBRE),
+  email: obligatorio(100, 'Usa hasta 100 caracteres.').refine(esCorreo, MENSAJE_CORREO),
   cedula: z.string().trim().refine(esCedulaValida, 'Ingresa una cédula ecuatoriana válida de 10 dígitos.'),
 })
 export type PrimerAdministrador = z.infer<typeof primerAdministradorSchema>

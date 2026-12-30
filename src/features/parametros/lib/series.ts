@@ -122,6 +122,7 @@ export function mensajeErrorSerie(error: unknown, accion: AccionSerie, traducir:
   if (accion !== 'consultar' && (e.code === SIN_CONFIRMAR_SERIE || e.status === null || e.status >= 500)) return traducir(SIN_CONFIRMAR[accion])
   // Un servidor sin PAR-I03 no conoce la ruta
   if (e.status === 404) return traducir(MENSAJES.SERIES_NO_DISPONIBLES)
+  if (accion !== 'consultar' && e.code === 'SIN_PERMISO') return traducir('No tienes permiso para este cambio. Las series oficiales las cambia el administrador de plataforma.')
   if (e.status === 403) return traducir(accion === 'consultar' ? 'Tu rol no puede consultar las tasas e índices.' : 'Las tasas e índices solo se cambian desde la agencia Matriz.')
   return traducir(e.message)
 }

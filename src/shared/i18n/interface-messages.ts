@@ -168,4 +168,7 @@ export const interfaceMessages = {
   "Si estabas registrando una operación, comprueba que quedó guardada antes de repetirla.": "If you were recording an operation, check that it was saved before repeating it.",
   "Se cortó la conexión o hay una versión nueva del sistema.": "The connection was lost or there is a new version of the system.",
   "Esta página no existe": "This page doesn't exist",
+  "La operación no se completó.": "The operation was not completed.",
+  "Operación con terceros": "Operations with third parties",
+  "Este cambio necesita otra aprobación": "This change needs another approval",
 } as const

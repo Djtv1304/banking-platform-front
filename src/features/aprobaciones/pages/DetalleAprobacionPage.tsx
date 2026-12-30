@@ -1,3 +1,7 @@
+import { esAdministradorGlobal } from '@/features/usuarios/lib/acceso'
+import { compararDirectorio } from '@/features/aprobaciones/lib/comparacionDirectorio'
+import { compararPolitica } from '@/features/aprobaciones/lib/comparacionPolitica'
+import { ResumenDirectorio, ResumenPolitica } from '@/features/aprobaciones/components/ResumenAcceso'
 import { controlPersonal } from '@/features/parametros/api/politicas'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { formatCurrency } from '@/shared/i18n/formats'
@@ -65,6 +69,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     gcTime: 0,
   })
   const resolver = useResolverAprobacion(id, detalle.data?.codigoTransaccion)
+  const [conflicto, setConflicto] = useState<ReturnType<typeof toApiError> | null>(null)
   const [accion, setAccion] = useState<Accion | null>(null)
   const [mensaje, setMensaje] = useState<string | { tipo: 'cierre'; codigo: string } | { tipo: 'aplicado' | 'estado' | 'recuperacion' | 'rechazo'; estado?: import('@/features/aprobaciones/api/aprobaciones.contract').Solicitud['estado'] } | null>(null)
   const [verificar, setVerificar] = useState<'estado' | 'recuperacion' | null>(null)
@@ -83,12 +88,14 @@ function DetalleAprobacion({ id }: { id: number }) {
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const directorio = s.codigoTransaccion === 'SEG-DIRECTORIO'
   const politica = s.codigoTransaccion === 'PAR-EDITAR' ? controlPersonal(s.idObjetivo) : undefined
-  const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario &&
-    String(s.solicitante.idInterno) !== usuario.idUsuario
+  const cambioDirectorio = directorio ? compararDirectorio(s) : null
+  const incompleta = cambioDirectorio && (!cambioDirectorio.completa || conflicto !== null || (s.puedeAprobar && cambioDirectorio.nueva && !s.persona))
+  const cambioPolitica = compararPolitica(politica, s)
+  const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario
   const independiente = s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
     politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
-    !directorio || (distinto && usuario.roles.includes('ADMIN') && usuario.permisos.includes('seg:directorio:aprobar'))
-  const puedeAprobar = independiente && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
+    !directorio || (distinto && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:directorio:aprobar'))
+  const puedeAprobar = independiente && !incompleta && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
   const puedeRevocar = esCorte && puedeRevisarCorte && s.estado === 'Aprobada' && Boolean(usuario?.idUsuario) && s.solicitante.sujeto !== usuario?.idUsuario
@@ -171,7 +178,12 @@ function DetalleAprobacion({ id }: { id: number }) {
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)
-      if (code === 'APROBACION_PENDIENTE_RECUPERACION') {
+      if (directorio && status === 409 && code === 'COMPARACION_INCOMPLETA') {
+        // onSettled ya actualizó el detalle. No se reenvía la decisión.
+        setConflicto(toApiError(error))
+        resolver.reset()
+        setAccion(null)
+      } else if (code === 'APROBACION_PENDIENTE_RECUPERACION') {
         setVerificar('recuperacion')
         setMensaje({ tipo: 'recuperacion' })
         setAccion(null)
@@ -196,10 +208,15 @@ function DetalleAprobacion({ id }: { id: number }) {
         : <Link to={state?.desdeHistorial ? '/aprobaciones?bandeja=historial' : '/aprobaciones'}><ArrowLeft aria-hidden /> {t('Volver a aprobaciones')}</Link>}
     </Button>
     {politica && <Aviso>{t('El valor aprobado entra en vigor en la fecha indicada.')}</Aviso>}
-    {directorio && <Aviso>{t('La baja corta el acceso al aprobarse. Las altas y los cambios requieren sincronización.')}</Aviso>}
-    <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}{s.delegante && <p className="text-sm">{t('Decidió como reemplazo de {nombre}', { nombre: responsable(s.delegante) })}</p>}</header>
-    {s.persona && <dl aria-label={t('Persona que se daría de alta')} className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
-      {([['Nombre', s.persona.nombre], ['Usuario', s.persona.username], ['Correo', s.persona.email], ['Documento', s.persona.identificacion]] as const).map(([etiqueta, valor]) =>
+    {directorio && <Aviso>La baja corta el acceso al ejecutarse. Las altas y los cambios requieren sincronización.</Aviso>}
+    {incompleta && <Aviso tono="error" error={conflicto ?? undefined}>
+      {s.estado === 'Pendiente'
+        ? t('La comparación está incompleta. No se puede aprobar. Si el cambio sigue siendo necesario, presenta otra solicitud después de cerrar esta.')
+        : t('La comparación está incompleta. El guion indica que no hay información histórica disponible.')}
+    </Aviso>}
+    <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{cambioDirectorio?.nueva ? t('Usuario nuevo') : objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}{s.delegante && <p className="text-sm">{t('Decidió como reemplazo de {nombre}', { nombre: responsable(s.delegante) })}</p>}</header>
+    {s.persona && (!directorio || (cambioDirectorio?.nueva && independiente)) && <dl aria-label={t('Persona que se daría de alta')} className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
+      {([['Nombre', s.persona.nombre], ['Usuario', s.persona.username], ['Correo', s.persona.email], ['Documento', directorio ? '••••' + s.persona.identificacion.slice(-4) : s.persona.identificacion]] as const).map(([etiqueta, valor]) =>
         <div key={etiqueta} className="min-w-0"><dt className="text-sm text-muted-foreground">{t(etiqueta)}</dt><dd className="break-words font-medium">{valor}</dd></div>)}
     </dl>}
     {valorCancelacion && <dl className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-3">
@@ -231,12 +248,14 @@ function DetalleAprobacion({ id }: { id: number }) {
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : s.tipoObjetivo === 'SubProductoCalendario' ? <ResumenReglaCalendario solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : esOficina ? <ResumenOficina solicitud={s} /> : esAutorizacion ? <ResumenAutorizacion solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}<ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : s.tipoObjetivo === 'SubProductoCalendario' ? <ResumenReglaCalendario solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : esOficina ? <ResumenOficina solicitud={s} /> : esAutorizacion ? <ResumenAutorizacion solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}{cambioDirectorio ? <ResumenDirectorio cambio={cambioDirectorio} /> : cambioPolitica ? <ResumenPolitica cambio={cambioPolitica} /> : <ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />}{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}{!verificar && puedeCerrarFallida && <Button variant="outline" onClick={() => abrir('cerrar-fallida')}>{t('Cerrar sin aplicar')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? t("Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.") : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? t("Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.") : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>
       <form onSubmit={enviar} className="space-y-4"><div className="space-y-2"><Label htmlFor="comentario-aprobacion">{accion && comentarioObligatorio(accion, esCorte) ? t('Comentario obligatorio') : t('Comentario opcional')}</Label><textarea id="comentario-aprobacion" maxLength={300} rows={3} {...form.register('comentario')} aria-invalid={Boolean(form.formState.errors.comentario)} aria-describedby={form.formState.errors.comentario ? 'comentario-error' : undefined} className="w-full rounded-lg border border-input bg-field p-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring" />{form.formState.errors.comentario && <p id="comentario-error" role="alert" className="text-sm text-destructive">{translateKnown(form.formState.errors.comentario.message ?? '')}</p>}</div>
-        {resolver.isError && <ErrorApi error={resolver.error} mensaje={verificar
+        {resolver.isError && <ErrorApi error={resolver.error} mensaje={directorio && toApiError(resolver.error).code === 'VINCULO_CAMBIO'
+          ? t('El vínculo cambió. Revisa la identidad del solicitante.')
+          : verificar
           ? t('Consulta la solicitud para confirmar el resultado.')
           : rechazoEncargo ? t(rechazoEncargo)
           : rechazoAutorizacion ? translateKnown(rechazoAutorizacion)

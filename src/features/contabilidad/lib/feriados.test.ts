@@ -149,9 +149,17 @@ describe('utilidades', () => {
     expect(esLocal(feriado())).toBe(false)
     expect(esLocal(local)).toBe(true)
     for (const uno of [feriado(), local]) {
-      expect(esModificable(uno, '2026-12-02')).toBe(true)
-      expect(esModificable(uno, uno.fechaDesde)).toBe(false)
+      expect(esModificable(uno, '2026-12-02', true)).toBe(true)
+      expect(esModificable(uno, uno.fechaDesde, true)).toBe(false)
     }
+  })
+
+  it('sin el permiso de plataforma solo se tocan los locales y el alta nace local', () => {
+    const local = feriado({ festivaNacional: false, idCiudad: 3 })
+    expect(esModificable(feriado(), '2026-12-02', false)).toBe(false)
+    expect(esModificable(local, '2026-12-02', false)).toBe(true)
+    expect(valoresIniciales(null)).toMatchObject({ local: false })
+    expect(valoresIniciales(null, true)).toMatchObject({ local: true, idCiudad: '' })
   })
 
   it('muestra un día o un rango', () => {
@@ -175,6 +183,8 @@ describe('mensajeErrorFeriados', () => {
     expect(mensaje(403, 'SIN_PERMISO', 'consulta')).toBe('Tu rol no tiene acceso a los feriados.')
     expect(mensaje(403, 'SIN_PERMISO')).toBe('Tu rol no puede cambiar los feriados.')
     expect(mensaje(500, 'ERROR_INTERNO')).toBe('del servidor')
+    // El servidor nombra a la cooperativa que lo impide: su mensaje se muestra tal cual
+    expect(mensaje(409, 'OTRA_COOPERATIVA_LO_IMPIDE')).toBe('del servidor')
     expect(mensaje(404, 'HTTP_404', 'consulta')).toBe(MENSAJE_NO_DISPONIBLE)
   })
 })

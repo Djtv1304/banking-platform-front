@@ -14,7 +14,7 @@ async function aprobaciones(page: Page, modo: 'bandeja' | 'rechazar' | 'aprobar'
   page.on('request', req => { if (req.isNavigationRequest() && req.resourceType() === 'document' && req.frame() === page.mainFrame()) documents.push(req.url()) })
   await page.route('**/*', route => {
     const req = route.request()
-    if (new URL(req.url()).origin === 'http://127.0.0.1:5176' && ['GET', 'HEAD'].includes(req.method())) return route.continue()
+    if (new URL(req.url()).origin === test.info().project.use.baseURL && ['GET', 'HEAD'].includes(req.method())) return route.continue()
     blocked.push(req.method() + ' ' + req.url()); return route.abort()
   })
   await page.route('**/api/v1/**', async route => {
@@ -249,4 +249,43 @@ test('Política de acceso · solo otra persona con permiso puede aprobar', async
   await page.getByRole('dialog').getByRole('button', { name: 'Aprobar', exact: true }).click()
   await expect(main.locator('header').getByText('Ejecutada')).toBeVisible()
   expect(api.writes).toHaveLength(1)
+})
+
+for (const caso of [
+  { clave: 'SEG_INTENTOS_MAX', fecha: '2021-03-01', previo: '2', nuevo: '3', inicio: '2021-01-01' },
+  { clave: 'SEG_BLOQUEO_MIN', fecha: '2099-04-01', previo: '45', nuevo: '60', inicio: '2099-01-01' },
+  { clave: 'SEG_DESUSO_DIAS', fecha: '2099-05-01', previo: '', nuevo: '80', inicio: '' },
+  { clave: 'SES_INACTIVIDAD_MIN', fecha: '2099-06-01', previo: '10', nuevo: '15', inicio: '2098-12-01' },
+]) test('SEG-I04 · comparación de ' + caso.clave, async ({ page }) => {
+  const api = await aprobaciones(page)
+  const historica = caso.fecha.startsWith('2021')
+  const valores = caso.previo ? [
+    { valor: caso.previo, vigenciaDesde: caso.inicio, vigenciaHasta: historica ? '2021-03-01' : null },
+    { valor: '1', vigenciaDesde: '2020-01-01', vigenciaHasta: '2020-12-31' },
+  ] : []
+  await page.route('**/api/v1/aprobaciones/77', route => route.fulfill({ json: {
+    idSolicitud: 77, codigoTransaccion: 'PAR-EDITAR', tipoObjetivo: 'Parametro', idObjetivo: caso.clave,
+    idAgencia: null, estado: historica ? 'Ejecutada' : 'Pendiente',
+    fechaSolicitud: historica ? '2021-02-15T10:00:00Z' : '2026-12-16T10:00:00Z',
+    solicitante: { sujeto: 'qa', nombre: null, idInterno: 7 }, resolutor: null, fechaResolucion: null,
+    comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+    antes: { clave: caso.clave, valores }, despues: { clave: caso.clave, valor: caso.nuevo, vigenciaDesde: caso.fecha }, eventos: [],
+  } }))
+  await page.goto('/aprobaciones/77')
+  const cambios = page.getByRole('region', { name: 'Cambio propuesto' })
+  const panel = cambios.locator('dl')
+  await expect(panel.locator('dt')).toHaveText(['Antes', 'Después'])
+  await expect(panel.locator('dd').first()).toContainText(caso.previo || 'Sin valor anterior vigente')
+  await expect(panel.locator('div').last().locator('dd').first()).toContainText(caso.nuevo)
+  await expect(panel.locator('time').last()).toHaveAttribute('datetime', caso.fecha)
+  await expect(cambios.locator('table')).toHaveCount(0)
+  if (caso.previo) {
+    await expect(panel.locator('time').first()).toHaveAttribute('datetime', caso.inicio)
+    await cambios.locator('summary').click()
+    await expect(cambios.locator('li')).toHaveCount(2)
+  } else {
+    await expect(cambios.locator('details')).toHaveCount(0)
+  }
+  expect(await cambios.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  expect(api.writes).toEqual([])
 })

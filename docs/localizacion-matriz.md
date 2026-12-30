@@ -25,7 +25,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/parametros` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/:clave` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Parámetros](localizacion-parametros.md): agencia, filtros y borrador preservados ES→EN→ES; historial de solo lectura |
 | `/parametros/comisiones` | REDIRECCIÓN, sin interfaz propia | Router redirige a Productos; no es una pantalla adicional de este cierre |
-| `/parametros/series-indices` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): ADMIN en la Matriz crea la serie en español; SUPERVISOR la consulta en inglés; nombre, código y fuente propios sin traducir |
+| `/parametros/series-indices` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): ADMIN en la Matriz crea la serie en español; SUPERVISOR la consulta en inglés; nombre, código y fuente propios sin traducir. La serie oficial (alta, insignia y aviso) se recorre en español |
 | `/parametros/series-indices/:codigo` | VERIFICADO EN RECORRIDO (simulado), 2026-12-29 | [`calendario-series.spec.ts`](../e2e/calendario-series.spec.ts): carga, reemplazo confirmado e historial en español; consulta en inglés; fechas y valores con el formato del idioma |
 | `/contabilidad/plantillas` | Implementada y revisada; Chrome representativo aprobado | [Contabilidad: alcance y evidencia](localizacion-contabilidad.md) |
 | `/organizacion/agencias/autorizaciones` | Textos propios en catálogo ES/EN, 2026-12-29 | Escenario simulado de alta en `e2e/agencias.spec.ts`; sin recorrido ES→EN→ES en navegador |
@@ -39,6 +39,7 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | `/notificaciones/plantillas` | IMPLEMENTADO, 2026-12-29 | Pruebas unitarias ES/EN y recorrido simulado en navegador |
 | `/notificaciones/preferencias` | IMPLEMENTADO, 2026-12-29 | Pruebas unitarias ES/EN y recorrido simulado en navegador |
 | `/notificaciones` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias ES/EN; pendiente la verificación en navegador |
+| `/alertas-gestion` | VERIFICADO EN RECORRIDO (simulado, Firefox), 2026-12-29 | [`localizacion-alertas-gestion.spec.ts`](../e2e/localizacion-alertas-gestion.spec.ts): bandeja, detalle, tomar, atender, reasignar y reglas en español; bandeja y reglas en inglés. La descripción del objeto (cuenta, bóveda, caja) y los nombres llegan del servidor en español |
 | `/organizacion/entidad` | CERRADO funcional local (simulado), 2026-12-15 | [Informe Entidad](localizacion-entidad.md): ficha, alta/edición y confirmación de descarte ES→EN→ES; datos y borrador preservados |
 | `/plataforma/entidades` | IMPLEMENTADO, 2026-12-25 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
 | `/plataforma/entidades/alta` | IMPLEMENTADO, 2026-12-28 | Pruebas unitarias; pendiente la verificación ES→EN→ES en navegador |
@@ -100,6 +101,8 @@ Estados: IMPLEMENTADO = intervención hecha, pendiente de verificación funciona
 | Archivo | Estado | Evidencia y pendiente |
 |---|---|---|
 | `src/features/aprobaciones/pages/DetalleAprobacionPage.tsx` | CERRADO funcional local (simulado) | Tres diálogos de decisión y validación exacta ES/EN, flags conservados; ver informe Aprobaciones |
+| `src/features/alertas-gestion/components/BandejaAlertas.tsx` | ES/EN en catálogo · recorrido simulado en español | Detalle de la alerta con historial, atender y reasignar. |
+| `src/features/alertas-gestion/components/DialogoRegla.tsx` | ES/EN en catálogo · recorrido simulado en español | Edición de una regla, validaciones y regla sin fuente de datos. |
 | `src/features/auditoria/pages/AlertasPage.tsx` | ES/EN local · 46 pruebas focales · Chrome 3 escenarios aprobados | Revisión de alertas y edición de regla. [Pruebas y límites](localizacion-auditoria.md) |
 | `src/features/auth/components/AvisoInactividad.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |
 | `src/features/auth/components/SignupCard.tsx` | PENDIENTE | Identificar títulos, acciones y escenarios; sin prueba registrada |

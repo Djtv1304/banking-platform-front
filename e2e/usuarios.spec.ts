@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { revisarAcceso } from './helpers/revision-acceso'
 
 test('SEG-I05 abre una campaña, confirma dos accesos y retira el tercero', async ({ page }) => {
@@ -388,6 +388,15 @@ test('E0-08 consulta la misma aprobacion al recuperar un cambio de roles', async
   expect(aprobaciones).toBe(1)
 })
 
+async function seleccionarPersonal(page: import('@playwright/test').Page) {
+  await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
+  const busqueda = page.waitForRequest(req => req.url().endsWith('/usuarios/busqueda') && req.postDataJSON().q === 'Ana')
+  await page.getByLabel('Buscar', { exact: true }).fill('Ana')
+  await busqueda
+  await page.getByRole('button', { name: 'Seleccionar a cajero.e104' }).click()
+}
+
 function responderBase(route: import('@playwright/test').Route) {
   const path = new URL(route.request().url()).pathname
   if (path === '/api/v1/auth/me') return route.fulfill({ json: {
@@ -401,6 +410,8 @@ function responderBase(route: import('@playwright/test').Route) {
   } })
   if (path === '/api/v1/catalogos/agencias') return route.fulfill({ json: [agenciaSeguridad] })
   if (path === '/api/v1/usuarios/32/agencias') return route.fulfill({ json: { idUsuario: 32, idAgenciaPrincipal: '001', agencias: [agenciaSeguridad], version: 1 } })
+  if (path === '/api/v1/usuarios/busqueda') return route.fulfill({ json: { items: [usuarioSeguridad], total: 1, page: 1, pageSize: 20 } })
+  if (path === '/api/v1/aprobaciones') return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
   if (path === '/api/v1/aprobaciones/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 0, diasResaltar: 3 } })
   if (path === '/api/v1/aprobaciones/notificaciones') return route.fulfill({ json: { items: [], total: 0 } })
   return route.fulfill({ status: 404 })
@@ -456,6 +467,18 @@ test('directorios envia filtros personales en el cuerpo para buscar y exportar',
   }
 })
 
+const fotoDirectorio = {
+  estado: 'Activo', roles: ['ASESOR', 'CAJERO'], agencia: '001',
+  desde: '2026-01-10T13:00:17.123456Z', hasta: null, soporte: false,
+}
+
+const accesoDirectorio = {
+  idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-01-10T13:00:17.123456Z', vigenteHasta: '2026-01-12T13:00:00Z',
+  baja: null, soporteTemporal: true, intentosFallidos: 0, bloqueoHasta: null,
+  bloqueoTemporal: false, identidadVerificada: false, fueraDeVigencia: false, inactivoPorDesuso: false,
+  politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
+}
+
 test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -471,7 +494,8 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
       permisos: ['seg:directorio:solicitar', 'seg:directorio:aprobar', 'seg:directorio:sincronizar'],
       idOrganizacion: null, idAgencia: '001',
     } })
-    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] } })
     if (path === '/api/v1/usuarios/directorio/movimientos') {
       movimientos.push(req.postDataJSON())
       return route.fulfill({ status: 202, json: { idSolicitud: 71, estado: 'Pendiente', requiereAprobacion: true } })
@@ -483,34 +507,45 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
       return route.fulfill({ json: { idSolicitud: 71, estado: 'Ejecutada' } })
     }
     if (path === '/api/v1/aprobaciones/71') return route.fulfill({ json: {
-      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Usuario', idObjetivo: '32',
+      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
       estado: aprobada ? 'Ejecutada' : 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
       solicitante: { sujeto: 'qa1', nombre: 'Admin QA', idInterno: 29 },
       resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
       puedeAprobar: !aprobada, puedeRechazar: !aprobada, puedeCancelar: false,
-      antes: {}, despues: movimientos[0], eventos: [],
+      antes: fotoDirectorio, despues: { ...fotoDirectorio, ...movimientos[0] as object }, eventos: [],
     } })
     if (path === '/api/v1/usuarios/directorio/sincronizar') {
       expect(req.postData()).toBeNull()
       sincronizaciones++
-      return route.fulfill({ json: { procesados: 2, modificados: 1, errores: 1 } })
+      return route.fulfill({ headers: { 'X-Request-Id': 'qa-sync-1070' }, json: { procesados: 2, modificados: 1, errores: 1 } })
     }
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  await page.getByText('Directorio corporativo').click()
-  await page.getByRole('checkbox', { name: 'Cajero', exact: true }).check()
-  await page.getByLabel('Soporte temporal', { exact: false }).check()
-  await page.getByLabel('Desde (inclusive)').fill('2026-01-10T08:00')
+  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
+  await expect(page.getByText('Gestionar vigencia y baja')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mis solicitudes de directorio' })).toHaveCount(0)
+  await seleccionarPersonal(page)
+  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
+  const dialogo = page.getByRole('dialog')
+  await expect(dialogo.getByRole('checkbox', { checked: true })).toHaveCount(3)
+  await expect(dialogo.getByRole('checkbox', { name: 'Cajero', exact: true })).toBeChecked()
+  await expect(dialogo.getByLabel('Soporte temporal', { exact: false })).toBeChecked()
+  await expect(dialogo.getByLabel('Desde (inclusive)')).toHaveValue('2026-01-10T08:00')
+  await expect(dialogo.getByLabel('Hasta (exclusivo)')).toHaveValue('2026-01-12T08:00')
+  await dialogo.getByLabel('Confirmo el reemplazo', { exact: false }).check()
+  await expect(dialogo.getByRole('button', { name: 'Enviar a aprobación' })).toBeDisabled()
+  await dialogo.getByLabel('Hasta (exclusivo)').fill('')
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   const enviar = page.getByRole('button', { name: 'Enviar a aprobación' })
   await expect(enviar).toBeDisabled()
   await page.getByLabel('Hasta (exclusivo)').fill('2026-01-11T08:00')
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   await enviar.click()
-  await page.getByRole('link', { name: 'Solicitud #71' }).click()
-  expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO'], soporte: true,
-    desde: '2026-01-10T08:00:00-05:00', hasta: '2026-01-11T08:00:00-05:00' }])
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+  await page.getByRole('link', { name: 'Ver solicitud #71' }).click()
+  expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO', 'ASESOR'], soporte: true,
+    desde: accesoDirectorio.vigenteDesde, hasta: '2026-01-11T08:00:00-05:00' }])
   await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible({ timeout: 25000 })
   await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
   sujeto = 'qa2'
@@ -522,9 +557,12 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await expect(page.getByRole('main').locator('header').getByText('Ejecutada')).toBeVisible()
   await expect(page.getByText('Se aplicó el cambio.')).toHaveCount(0)
   await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Usuarios', exact: true }).press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Sincronizar directorio' }).click()
   await page.getByRole('button', { name: 'Confirmar sincronización' }).click()
   await expect(page.getByText(/Procesamiento parcial/)).toBeVisible()
+  await expect(page.getByText('qa-sync-1070')).toBeVisible()
   expect(sincronizaciones).toBe(1)
   expect(movimientos).toHaveLength(1)
 })
@@ -542,7 +580,8 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
       roles: ['ADMIN'], permisos: permiso ? ['seg:directorio:solicitar'] : [],
       idOrganizacion: null, idAgencia: '001',
     } })
-    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] } })
     if (path === '/api/v1/usuarios/directorio/movimientos') {
       movimientos.push(req.postDataJSON())
       return route.fulfill({ status: 202, json: {
@@ -552,28 +591,50 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     return responderBase(route)
   })
   await page.goto('/usuarios')
+  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
   await page.getByRole('button', { name: 'Solicitar alta' }).click()
   await expect(page.getByText('Sincronizar directorio')).toHaveCount(0)
   const persona = { nombres: 'Ana', apellidos: 'QA', email: 'alta@example.org', username: 'alta.qa', cedula: '1724016660' }
-  for (const [campo, valor] of Object.entries(persona)) await page.locator('#usuario-' + campo).fill(valor)
-  await page.locator('#usuario-rol').selectOption('CAJERO')
-  await page.locator('#usuario-agencia').selectOption('001')
-  await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
-  await expect(page.getByRole('link', { name: 'Solicitud #81' })).toBeVisible()
+  async function proponer() {
+    for (const [campo, valor] of Object.entries(persona)) await page.locator('#usuario-' + campo).fill(valor)
+    await page.locator('#usuario-rol').selectOption('CAJERO')
+    await page.locator('#usuario-agencia').selectOption('001')
+    await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
+  }
+  await proponer()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
+  await page.getByRole('button', { name: 'Solicitar alta' }).click()
+  await proponer()
+  await expect(page.getByText(/Ya tienes una solicitud de alta/)).toBeVisible()
+  await page.keyboard.press('Escape')
   expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
-  await page.goto('/usuarios/32')
-  await page.getByText('Directorio corporativo').click()
+  await seleccionarPersonal(page)
+  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
+  const confirmarBaja = page.getByRole('button', { name: 'Enviar baja a aprobación' })
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('todas sus agencias')
+  await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
-  await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
-  await expect(page.getByRole('link', { name: 'Solicitud #82' })).toBeVisible()
+  await confirmarBaja.click()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
   expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
+  await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Volver al listado de personal' }).click()
+  await expect(page.getByLabel('Buscar', { exact: true })).toHaveValue('Ana')
+  propia = true
+  await seleccionarPersonal(page)
+  await expect(page.getByText('No puedes gestionar tu propia cuenta desde el directorio.')).toBeVisible()
   for (const esPropia of [true, false]) {
     propia = esPropia
     permiso = esPropia
-    await page.reload()
+    await page.goto('/usuarios/32')
     await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
-    await expect(page.getByText('Directorio corporativo')).toHaveCount(0)
+    await expect(page.getByText('Sin bloqueo', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
   }
 })
 
@@ -637,4 +698,287 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
   await expect(panel.getByText('Sin bloqueo', { exact: true })).toBeVisible()
   await expect(boton).toHaveCount(0)
   expect(enviados).toEqual([{ referencia: 'CASO-123' }, { referencia: 'CASO-456' }])
+})
+
+test('SEG-I04 · autorización efectiva, cancelación y código de soporte de baja', async ({ page }) => {
+  let administrar = false
+  let envios = 0
+  await page.route('**/api/v1/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa-admin', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:directorio:solicitar'], idOrganizacion: null, idAgencia: '001',
+      autorizacion: { activa: true, version: 'a'.repeat(64), rutas: ['/usuarios'],
+        funciones: administrar ? ['usuarios.consultar', 'usuarios.administrar'] : ['usuarios.consultar'] },
+    } })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/directorio/movimientos') {
+      envios++
+      expect(req.headers()['x-request-id']).toBeTruthy()
+      expect(req.postDataJSON()).toEqual({ accion: 'Baja', usuario: 32 })
+      return route.fulfill({ status: 409, contentType: 'application/problem+json', json: { code: 'BAJA_INVALIDA', traceId: 'qa-directorio-1070' } })
+    }
+    return responderBase(route)
+  })
+  await page.goto('/usuarios/32')
+  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
+  await expect(gestionar).toHaveCount(0)
+  administrar = true
+  await seleccionarPersonal(page)
+  const dialogo = page.getByRole('dialog')
+  for (const cancelar of [true, false]) {
+    await gestionar.click()
+    expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await dialogo.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
+    const confirmar = dialogo.getByLabel('Confirmo la solicitud de baja', { exact: false })
+    await expect(confirmar).not.toBeChecked()
+    await confirmar.check()
+    if (cancelar) {
+      await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).click()
+      await expect(dialogo).toHaveCount(0)
+      expect(envios).toBe(0)
+    } else {
+      await dialogo.getByRole('button', { name: 'Enviar baja a aprobación' }).click()
+      await expect(dialogo.getByText('qa-directorio-1070')).toBeVisible()
+      await expect(dialogo.getByRole('button', { name: /Copiar/ })).toBeVisible()
+      await expect(confirmar).not.toBeChecked()
+    }
+  }
+  expect(envios).toBe(1)
+})
+
+test('SEG-I04 · bloquea la reactivación ante baja registrada o ficha inaccesible y conserva la traza del 409', async ({ page }) => {
+  let caso = 'baja'
+  let cambios = 0
+  await page.route('**/api/v1/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa-admin', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN', 'SUPERVISOR'],
+      permisos: ['seg:personal:desbloquear', 'seg:directorio:solicitar'], idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/usuarios/32/acceso') {
+      if (caso === 'error') return route.fulfill({ status: 503, json: { code: 'FALLO_CONSULTA' } })
+      return route.fulfill({ json: { ...accesoDirectorio, estado: 'Inactivo', bloqueoTemporal: true, identidadVerificada: true,
+        baja: caso === 'baja' ? '2026-01-01T12:00:00Z' : null } })
+    }
+    if (path === '/api/v1/usuarios/32' && req.method() === 'PATCH') {
+      cambios++
+      expect(req.postDataJSON()).toEqual({ estado: 'Activo' })
+      return route.fulfill({ status: 409, contentType: 'application/problem+json',
+        json: { code: 'BAJA_PERSONAL_REGISTRADA', traceId: 'qa-baja-1070' } })
+    }
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: { ...usuarioSeguridad, estado: 'Inactivo' } })
+    return responderBase(route)
+  })
+  await page.goto('/usuarios/32')
+  const activar = page.getByRole('button', { name: 'Activar', exact: true })
+  const aviso = page.getByText(/La baja laboral está registrada/)
+  await expect(aviso).toBeVisible()
+  await expect(activar).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Desbloquear acceso' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
+  caso = 'error'
+  await page.reload()
+  await expect(page.getByText(/No pudimos consultar el acceso/)).toBeVisible()
+  await expect(activar).toBeDisabled()
+  caso = 'administrativa'
+  await page.reload()
+  await activar.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Activar usuario' }).click()
+  await expect(aviso).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'La baja laboral está registrada' }).getByRole('code')).toHaveText('qa-baja-1070')
+  await expect(activar).toBeDisabled()
+  expect(cambios).toBe(1)
+})
+
+test('SEG-I04 · roles combinados, permisos directos y decisiones independientes del detalle', async ({ page }) => {
+  test.setTimeout(120000)
+  let roles = ['ADMIN', 'CAJERO']
+  let permisos = ['seg:directorio:aprobar', 'seg:directorio:solicitar', 'seg:directorio:sincronizar', 'seg:personal:desbloquear']
+  let intentos = 0
+  let lecturas = 0
+  let acciones = { puedeAprobar: true, puedeRechazar: true, puedeCancelar: false }
+  await page.route('**/api/v1/**', async route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'user_admin', nombre: 'Admin QA', email: 'admin@e104.invalid', roles, permisos, idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: { ...accesoDirectorio, bloqueoTemporal: true, identidadVerificada: true } })
+    if (path === '/api/v1/aprobaciones/71/aprobar') {
+      intentos++
+      return route.fulfill({ status: 409, contentType: 'application/problem+json',
+        json: { code: 'COMPARACION_INCOMPLETA', traceId: 'qa-foto-1070' } })
+    }
+    if (path === '/api/v1/aprobaciones/71') lecturas++
+    if (path === '/api/v1/aprobaciones/71') return route.fulfill({ json: {
+      idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
+      estado: 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
+      solicitante: { sujeto: 'user_otra', nombre: 'Otra persona', idInterno: 29 },
+      resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
+      ...acciones, antes: fotoDirectorio, despues: { ...fotoDirectorio, accion: 'Baja', estado: 'Inactivo',
+        roles: [], finInmediato: true, revocarAgencias: true }, eventos: [],
+    } })
+    return responderBase(route)
+  })
+  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  const desbloquear = page.getByRole('button', { name: 'Desbloquear acceso' })
+  await page.goto('/usuarios/32')
+  await expect(page.getByText('Identidad verificada', { exact: true })).toBeVisible()
+  await expect(gestionar).toHaveCount(0)
+  await expect(desbloquear).toHaveCount(0)
+  await page.goto('/usuarios')
+  await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
+  roles = ['ADMIN', 'SUPERVISOR']
+  await page.goto('/usuarios/32')
+  await expect(gestionar).toHaveCount(0)
+  await expect(desbloquear).toBeVisible()
+  await seleccionarPersonal(page)
+  await expect(gestionar).toBeVisible()
+  async function decisiones(aprobar: number, rechazar: number, cancelar: number) {
+    await page.goto('/aprobaciones/71')
+    await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible()
+    for (const [nombre, cantidad] of [['Aprobar', aprobar], ['Rechazar', rechazar], ['Cancelar solicitud', cancelar]] as const) {
+      await expect(page.getByRole('button', { name: nombre, exact: true })).toHaveCount(cantidad)
+    }
+  }
+  roles = ['ADMIN', 'ASESOR']
+  await decisiones(0, 0, 0)
+  roles = ['ADMIN', 'SUPERVISOR']
+  await decisiones(1, 1, 0)
+  await expect(page.getByText('Al ejecutar la baja')).toBeVisible()
+  await expect(page.getByText('Se revocan todas las agencias')).toBeVisible()
+  const comparador = page.getByRole('region', { name: 'Cambio propuesto' })
+  await expect(comparador.getByRole('columnheader')).toHaveText(['Campo', 'Antes', 'Después'])
+  await expect(comparador.locator('mark').filter({ hasText: 'Inactivo' })).toBeVisible()
+  await expect(comparador.getByText('Agencia principal')).toBeHidden()
+  await comparador.getByText(/Campos sin cambios/).click()
+  await expect(comparador.getByText('Agencia principal')).toBeVisible()
+  await expect(comparador.locator('details mark')).toHaveCount(0)
+  const previas = lecturas
+  const aprobar = page.getByRole('button', { name: 'Aprobar', exact: true })
+  await aprobar.click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Aprobar', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const conflicto = page.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })
+  await expect(conflicto.getByRole('code')).toHaveText('qa-foto-1070')
+  await conflicto.getByRole('button', { name: 'Copiar', exact: true }).click()
+  await expect(conflicto.getByRole('button', { name: 'Copiado' })).toBeVisible()
+  await expect(aprobar).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Rechazar' })).toBeVisible()
+  expect(lecturas).toBeGreaterThan(previas)
+  expect(intentos).toBe(1)
+  acciones = { puedeAprobar: false, puedeRechazar: true, puedeCancelar: false }
+  await decisiones(0, 1, 0)
+  permisos = ['seg:directorio:sincronizar']
+  await decisiones(0, 0, 0)
+  acciones = { puedeAprobar: false, puedeRechazar: false, puedeCancelar: true }
+  await decisiones(0, 0, 1)
+  await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
+  await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
+})
+
+test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin duplicados', async ({ page, browser, baseURL }) => {
+  let estado = 'Pendiente'
+  let error = false
+  let escrituras = 0
+  const solicitud = () => ({
+    idSolicitud: 91, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
+    estado, idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z', solicitante: { sujeto: 'qa1', nombre: null, idInterno: 29 },
+    resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
+    puedeAprobar: false, puedeRechazar: false, puedeCancelar: estado === 'Pendiente',
+  })
+  async function iniciar(p: Page) {
+    await p.route('**/api/v1/**', async route => {
+      const req = route.request()
+      const url = new URL(req.url())
+      const path = url.pathname
+      if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+        idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+        permisos: ['seg:directorio:solicitar'], idOrganizacion: 'org_qa', idAgencia: '001',
+      } })
+      if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+      if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+      if (path === '/api/v1/aprobaciones') {
+        expect(url.searchParams.get('bandeja')).toBe('mias')
+        if (error) return route.fulfill({ status: 503, json: { code: 'ERROR', traceId: 'qa-traza-directorio' } })
+        return route.fulfill({ json: { items: [solicitud(), { ...solicitud(), idObjetivo: '33', idSolicitud: 92 }],
+          total: 2, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
+      }
+      if (path === '/api/v1/aprobaciones/91' || path === '/api/v1/aprobaciones/92') return route.fulfill({ json: {
+        ...solicitud(), ...(path.endsWith('/92') ? { idSolicitud: 92, idObjetivo: '33' } : {}), antes: {}, despues: { accion: 'Cambio', roles: ['CAJERO'] }, eventos: [],
+      } })
+      if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
+      return responderBase(route)
+    })
+    await seleccionarPersonal(p)
+    await p.getByRole('tab', { name: /^Solicitudes/ }).click()
+    return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
+  }
+  const panel = await iniciar(page)
+  await expect(panel.getByRole('link', { name: 'Ver solicitud #91' })).toHaveAttribute('href', '/aprobaciones/91')
+  await expect(panel.getByText('Solicitud #92')).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Solicitudes 2' })).toBeVisible()
+  await expect(page.getByLabel('Buscar', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(panel).toHaveCount(0)
+
+  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  await expect(gestionar).toBeDisabled()
+  await seleccionarPersonal(page)
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+
+  await expect(panel.getByText('Pendiente', { exact: true })).toHaveCount(2)
+  estado = 'Aprobada'
+  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
+  await expect(page.getByRole('tab', { name: 'Solicitudes', exact: true })).toBeVisible()
+  await expect(panel.getByText('Aprobada', { exact: true })).toHaveCount(2)
+  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(gestionar).toBeDisabled()
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+
+  const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-EC' })
+  try {
+    estado = 'Ejecutada'
+    await nueva.emulateMedia({ colorScheme: 'dark' })
+    await nueva.setViewportSize({ width: 375, height: 812 })
+    const nuevo = await iniciar(nueva)
+    await nuevo.getByText(/Historial de solicitudes/).click()
+    await expect(nuevo.getByText('Ejecutada', { exact: true })).toHaveCount(2)
+    await expect(nuevo.getByText(/pendiente de sincronizaci.n/)).toHaveCount(2)
+    expect(await nuevo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await nuevo.getByRole('link', { name: 'Ver solicitud #91' }).click()
+    await expect(nueva.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
+    await expect(nueva.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
+    const tabla = nueva.getByRole('table', { name: 'Comparación del estado anterior y el cambio propuesto' })
+    await expect(tabla.getByRole('rowheader')).toHaveCount(6)
+    await expect(tabla.getByText('CAJERO')).toBeVisible()
+    await expect(tabla.locator('mark')).toHaveCount(0)
+    await expect(tabla).not.toContainText('Información histórica no disponible')
+    expect(await tabla.evaluate(el => el.scrollWidth <= el.parentElement!.clientWidth + 1)).toBe(true)
+  } finally {
+    await nueva.close()
+  }
+  estado = 'Rechazada'
+  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
+  await panel.getByText(/Historial de solicitudes/).click()
+  await expect(panel.getByText('Rechazada', { exact: true })).toHaveCount(2)
+  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(gestionar).toBeEnabled()
+  error = true
+  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
+  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
+  await expect(page.getByText('qa-traza-directorio')).toBeVisible()
+  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(gestionar).toBeDisabled()
+  expect(escrituras).toBe(0)
 })

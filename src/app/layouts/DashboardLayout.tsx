@@ -1,3 +1,4 @@
+import { UltimoCodigoSoporte } from '@/shared/ui/ultimo-codigo-soporte'
 import { NotificacionesAprobaciones, useAccesosAprobaciones } from '@/features/aprobaciones'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react'
 
 import { AvisoCambioAgencia, EstadoActualizacionAccesos, AvisoInactividad, obtenerContextoAgencias, SelectorAgencia, hasAnyRole, useAccessProfile, useEncargosVigentes, useAuthStore, usePermisos } from '@/features/auth'
+import { useAlertasPendientes } from '@/features/alertas-gestion'
 import { ALERTAS_ROLES, listarAlertas } from '@/features/auditoria'
 import { getVisibleSections, type NavItem } from '@/app/navigation/navigation'
 import { usePestanas } from '@/features/seguridad'
@@ -62,6 +64,7 @@ export function DashboardLayout() {
     refetchInterval: 60_000,
     retry: false,
   })
+  const alertasPendientes = useAlertasPendientes()
   const sections = getVisibleSections(useAccessProfile(), roles ?? [], permisos, pestanas && Object.fromEntries(pestanas.map((p) => [p.pestana, p.roles])), accesos, { aprobaciones: aprobaciones.data?.puedeVer ?? false, matriz: contexto.data?.agenciaEsMatriz ?? false }, autorizacion, modulos, delegadas)
   const currentPage = sections
     .flatMap((section) => section.items.map((item) => ({ ...item, sectionTitle: section.title })))
@@ -117,7 +120,7 @@ export function DashboardLayout() {
           </Button>
         </div>
 
-        <nav aria-label={t('Secciones')} className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
+        <nav aria-label={t('Secciones')} className="relative flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-2">
           {sections.map((section, index) => (
             <div key={section.title ?? index} className="flex flex-col gap-0.5">
               {section.title &&
@@ -136,7 +139,9 @@ export function DashboardLayout() {
                       ? t('Aprobaciones: {v1} pendientes para mí', { v1: aprobaciones.data?.pendientesParaMi ?? 0 })
                       : to === '/auditoria/alertas' && alertasNuevas.data
                         ? t('Alertas de seguridad: {v1} nuevas', { v1: alertasNuevas.data.nuevas })
-                        : undefined
+                        : to === '/alertas-gestion' && alertasPendientes !== undefined
+                          ? t('Alertas de gestión: {v1} pendientes', { v1: alertasPendientes })
+                          : undefined
                   }
                   end={end}
                   title={collapsed ? (enPreparacion ? t('{v1} (en preparación)', { v1: localize(label) }) : localize(label)) : undefined}
@@ -159,6 +164,9 @@ export function DashboardLayout() {
                       )}
                       {!collapsed && to === '/auditoria/alertas' && alertasNuevas.data && (
                         <Conteo numero={alertasNuevas.data.nuevas} texto={t('{v1} nuevas', { v1: alertasNuevas.data.nuevas })} />
+                      )}
+                      {!collapsed && to === '/alertas-gestion' && alertasPendientes !== undefined && (
+                        <Conteo numero={alertasPendientes} texto={t('{v1} alertas pendientes', { v1: alertasPendientes })} />
                       )}
                       {!collapsed && enPreparacion && (
                         <span className="ml-auto shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
@@ -204,6 +212,7 @@ export function DashboardLayout() {
         <main ref={contenido} id="contenido" tabIndex={-1} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
             {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tienes acceso a esta sección.')}</Aviso>}
             <Outlet />
+            <UltimoCodigoSoporte />
         </main>
       </div>
       <AvisoInactividad />

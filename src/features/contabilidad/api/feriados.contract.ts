@@ -8,8 +8,9 @@ import { z } from 'zod'
  * - PATCH  /parametros/feriados/{id}      → 200 Feriado: solo los campos que cambian.
  * - DELETE /parametros/feriados/{id}      → 204: desmarca sus días y borra el feriado.
  *
- * Roles CONTADOR, ADMIN y SUPERVISOR; las escrituras exigen además la agencia Matriz. Solo un feriado
- * nacional mueve el calendario contable (EsDiaContable): uno local cuenta para los vencimientos y la caja
+ * Roles CONTADOR, ADMIN y SUPERVISOR; las escrituras exigen además la agencia Matriz. Uno nacional es común a
+ * todas las cooperativas: lo escribe un administrador de plataforma y queda en todas o en ninguna (409
+ * OTRA_COOPERATIVA_LO_IMPIDE, con el nombre de la que lo impide en el mensaje). Solo un feriado nacional mueve el calendario contable (EsDiaContable): uno local cuenta para los vencimientos y la caja
  * de las agencias de su ciudad. Un feriado no pasa de nacional a local ni al revés.
  */
 

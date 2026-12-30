@@ -62,8 +62,13 @@ export function ComparadorCambios({ antes, despues, presentacion }: { antes: Rec
   const a = filas(antes), b = filas(despues)
   const claves = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(clave => !valoresIguales(a[clave], b[clave], clave)).sort((a, b) => a.localeCompare(b, 'es'))
   if (!claves.length) return <p className="text-sm text-muted-foreground">{t("No hay valores modificados en este conjunto.")}</p>
+  return <TablaCambios>{claves.map((clave) => <tr key={clave} className="border-t border-border"><th scope="row" className="p-3 font-medium">{clave.split('.').map(segmento => presentacion?.campo?.(segmento) ?? (Object.hasOwn(ETIQUETAS, segmento) ? localize(nombreCampo(segmento)) : nombreCampo(segmento))).join(' / ')}<span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-950">{t("Cambio")}</span></th><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(a[clave], clave.split('.').at(-1) ?? clave, a, presentacion, localize, locale)}</td><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(b[clave], clave.split('.').at(-1) ?? clave, b, presentacion, localize, locale)}</td></tr>)}</TablaCambios>
+}
+
+export function TablaCambios({ children }: { children: ReactNode }) {
+  const t = useTranslate()
   return <div className="overflow-x-auto rounded-xl border border-border"><table className="w-full text-left text-sm"><caption className="sr-only">{t("Comparación del estado anterior y el cambio propuesto")}</caption>
     <thead className="bg-muted/50"><tr><th scope="col" className="p-3">{t("Campo")}</th><th scope="col" className="p-3">{t("Antes")}</th><th scope="col" className="p-3">{t("Después")}</th></tr></thead>
-    <tbody>{claves.map((clave) => <tr key={clave} className="border-t border-border"><th scope="row" className="p-3 font-medium">{clave.split('.').map(segmento => presentacion?.campo?.(segmento) ?? (Object.hasOwn(ETIQUETAS, segmento) ? localize(nombreCampo(segmento)) : nombreCampo(segmento))).join(' / ')}<span className="ml-2 rounded bg-amber-100 px-1 text-xs text-amber-950">{t("Cambio")}</span></th><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(a[clave], clave.split('.').at(-1) ?? clave, a, presentacion, localize, locale)}</td><td className="max-w-md break-words whitespace-pre-wrap p-3">{presentarValor(b[clave], clave.split('.').at(-1) ?? clave, b, presentacion, localize, locale)}</td></tr>)}</tbody>
+    <tbody>{children}</tbody>
   </table></div>
 }

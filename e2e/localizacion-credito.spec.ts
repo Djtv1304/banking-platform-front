@@ -115,6 +115,53 @@ test('Crédito solicitud por cliente conserva borrador ES/EN/ES', async ({ page 
   expect(writes).toEqual([])
 })
 
+test('Garantías oculta el valor personal al cambiar de bien', async ({ page }) => {
+  const writes = await prepare(page)
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'qa-garantias', nombre: 'Asesor QA', email: 'qa@example.invalid', roles: ['ASESOR'],
+    permisos: [], idOrganizacion: 'org-qa-garantias', idAgencia: '001',
+  } }))
+  await page.route('**/api/v1/creditos/garantes', route => route.fulfill({ json: [
+    { idGarante: 42, nombres: 'Garante QA', apellidos: null, esExterno: false },
+  ] }))
+  await page.route('**/api/v1/creditos/garantes/42/bienes', route => route.fulfill({ json: [
+    { idGaranteBien: 15, tipoBien: 'Vehiculo' }, { idGaranteBien: 16, tipoBien: 'Otro' },
+  ] }))
+  await page.route('**/api/v1/creditos/bienes-garantia/*/campos-adicionales', route => route.fulfill({ json: [] }))
+  const personales = '**/api/v1/creditos/bienes-garantia/*/campos-adicionales/personales'
+  await page.route(personales, route => route.fulfill({ json: [
+    { clave: 'referencia', etiqueta: 'Referencia privada QA', valor: null, obligatorio: true, editable: true, tipo: 'TEXTO' },
+  ] }))
+  await page.route(`${personales}/revelacion/desafio`, route => route.fulfill({ json: {
+    requiereCodigo: true, idDesafio: 'reto-qa', comprobante: 'firma-qa', expiraEn: '2027-01-01T00:00:00Z',
+  } }))
+  await page.route(`${personales}/revelacion`, route => {
+    expect(route.request().url()).toContain('/bienes-garantia/15/')
+    expect(route.request().postDataJSON()).toEqual({ clave: 'referencia', idDesafio: 'reto-qa', comprobante: 'firma-qa', codigo: '123456' })
+    return route.fulfill({ json: { valor: 'Referencia sintética del primer bien' } })
+  })
+
+  await page.goto('/creditos/solicitudes/42')
+  await page.getByText('Registrar garantes y bienes', { exact: true }).click()
+  await page.getByLabel('Garante propietario').selectOption('42')
+  const bien = page.getByLabel('Bien de garantía')
+  await bien.selectOption('15')
+  await page.getByText('Campos adicionales', { exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Campos personales adicionales' })
+  const valor = page.getByText('Referencia sintética del primer bien', { exact: true })
+  await expect(valor).toBeHidden()
+  await panel.getByRole('button', { name: 'Mostrar valor completo: Referencia privada QA' }).click()
+  await panel.getByLabel('Código de verificación').fill('123456')
+  await panel.getByRole('button', { name: 'Ver valor completo', exact: true }).click()
+  await expect(valor).toBeVisible()
+  await bien.selectOption('16')
+  await expect(valor).toBeHidden()
+  await page.getByText('Campos adicionales', { exact: true }).click()
+  await expect(panel.getByRole('button', { name: 'Mostrar valor completo: Referencia privada QA' })).toBeVisible()
+  await expect(valor).toBeHidden()
+  expect(writes).toEqual([])
+})
+
 test('Crédito operativo conserva decisión sin enviar, selección y datos propios ES/EN/ES', async ({ page }) => {
   test.setTimeout(90_000)
   const writes = await prepare(page)

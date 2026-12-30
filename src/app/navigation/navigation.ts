@@ -1,4 +1,4 @@
-import { Activity, BellOff, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, MailCheck, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, BellDot, BellOff, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, MailCheck, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -36,7 +36,7 @@ export interface NavItem {
 }
 
 export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
-  { items: [{ to: '/', label: 'Inicio', Icon: House, end: true }, { to: '/aprobaciones', label: 'Aprobaciones', Icon: ClipboardCheck, capacidad: 'aprobaciones' }] },
+  { items: [{ to: '/', label: 'Inicio', Icon: House, end: true }, { to: '/aprobaciones', label: 'Aprobaciones', Icon: ClipboardCheck, capacidad: 'aprobaciones' }, { to: '/alertas-gestion', label: 'Alertas de gestión', Icon: BellDot, profiles: ROUTE_ACCESS.alertasGestion }] },
   {
     title: 'Organización',
     items: [
