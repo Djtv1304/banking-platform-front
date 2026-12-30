@@ -1,6 +1,7 @@
 import axios, { isAxiosError } from 'axios'
 
 import { CONTEXTO_AGENCIA_DESACTUALIZADO, esLectura, toApiError, type ApiError } from '@/shared/api/errors'
+import { fijarUltimoError } from '@/shared/api/ultimo-error'
 
 /**
  * `shared` no conoce la feature de autenticación: ella registra aquí qué hacer cuando la API
@@ -61,7 +62,10 @@ apiClient.interceptors.request.use((config) => {
 })
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (!esLectura(response.config?.method)) fijarUltimoError(null)
+    return response
+  },
   async (error) => {
     if (isAxiosError(error) && error.response?.data instanceof Blob) {
       try {
@@ -72,6 +76,9 @@ apiClient.interceptors.response.use(
       }
     }
     const apiError = toApiError(error)
+    if (isAxiosError(error) && !esLectura(error.config?.method) && apiError.traceId && apiError.status !== 401) {
+      fijarUltimoError(apiError)
+    }
     // No hay refresh en el cliente: el backend renueva la sesión sellada por su cuenta.
     // Si aun así responde 401, la sesión terminó; el motivo viene en `code`.
     if (apiError.status === 401) onUnauthorized?.(apiError)

@@ -17,6 +17,7 @@ const tiposObjetivo = {
   Encargo: 'Encargo temporal',
   MatrizOficina: 'Matriz de actividades',
   AutorizacionOperacion: 'Autorización de operación',
+  OperacionTerceros: 'Operación con terceros',
   UsuarioRoles: 'Roles de usuario',
   AltaUsuario: 'Alta de usuario',
 } as const satisfies Record<string, Message>
