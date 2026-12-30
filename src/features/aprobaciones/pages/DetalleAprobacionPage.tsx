@@ -8,6 +8,9 @@ import { formatCurrency } from '@/shared/i18n/formats'
 import { CUENTAS_ROLES, PERMISOS, hasAnyRole, useAuthStore, usePuedeFuncion, usePermisos } from '@/features/auth'
 import { presentacionSolicitudPlantilla } from '@/features/contabilidad/lib/etiquetas'
 import { useState } from 'react'
+import { ResumenExcepcion } from '@/features/usuarios/components/ExcepcionMfa'
+import { excepcionSchema, mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
+import { obtenerContextoAgencias } from '@/features/auth'
 import { useQuery } from '@tanstack/react-query'
 import { consultarCorte, errorCorte, mensajeMatrizCorte } from '@/features/contabilidad/api/corte.api'
 import { CODIGO_CORTE, diferencias, estadosCorte } from '@/features/contabilidad/api/corte.contract'
@@ -52,6 +55,11 @@ function DetalleAprobacion({ id }: { id: number }) {
   const permisos = usePermisos()
   const puedeConsultarPlantilla = usePuedeFuncion('contabilidad.plantillas.consultar', permisos.includes(PERMISOS.plantillasEditar))
   const detalle = useDetalleAprobacion(id)
+  const mfa = detalle.data?.codigoTransaccion === 'SEG-MFA-EXCEPCION'
+  const alcanceMfa = useQuery({
+    queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal),
+    enabled: mfa && mfaDisponible, retry: false,
+  })
   const esCorte = detalle.data?.codigoTransaccion === CODIGO_CORTE
   const contextoCorte = useContextoCorte(esCorte)
   const usuario = useAuthStore(s => s.user)
@@ -92,15 +100,19 @@ function DetalleAprobacion({ id }: { id: number }) {
   const incompleta = cambioDirectorio && (!cambioDirectorio.completa || conflicto !== null || (s.puedeAprobar && cambioDirectorio.nueva && !s.persona))
   const cambioPolitica = compararPolitica(politica, s)
   const distinto = !!usuario?.idUsuario && s.solicitante.sujeto !== usuario.idUsuario
-  const independiente = s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
+  const propuestaMfa = mfa && s.tipoObjetivo === 'Personal' && /^[1-9]\d*$/.test(s.idObjetivo)
+    ? excepcionSchema.safeParse(s.despues).data : undefined
+  const independiente = mfa ? mfaDisponible && distinto && !!s.solicitante.sujeto && !s.idEncargo && !s.delegante &&
+    alcanceMfa.isSuccess && alcanceMfa.data.alcanceGlobal && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:mfa:aprobar') :
+    s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
     politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
     !directorio || (distinto && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:directorio:aprobar'))
-  const puedeAprobar = independiente && !incompleta && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
+  const puedeAprobar = independiente && (!mfa || !!propuestaMfa) && !incompleta && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
   const puedeCancelar = s.puedeCancelar && (!esCorte || permisos.includes(PERMISOS.cortePreparar))
   const puedeRevocar = esCorte && puedeRevisarCorte && s.estado === 'Aprobada' && Boolean(usuario?.idUsuario) && s.solicitante.sujeto !== usuario?.idUsuario
   // El detalle no trae los intentos, pero cada intento fallido guarda su código. El permiso sobre la operación lo decide el backend.
-  const puedeCerrarFallida = !directorio && !esCorte && s.estado === 'Aprobada' && s.codigoError !== null && Boolean(usuario?.idUsuario)
+  const puedeCerrarFallida = !mfa && !directorio && !esCorte && s.estado === 'Aprobada' && s.codigoError !== null && Boolean(usuario?.idUsuario)
     && s.solicitante.sujeto !== usuario?.idUsuario && (usuario?.roles.some(rol => rol !== 'AUDITOR') ?? false)
   const esPlantilla = s.codigoTransaccion === 'CON-PLANTILLA' || s.tipoObjetivo === 'PlantillaAsiento'
   const esPlantillaAviso = s.codigoTransaccion === 'NOT-PLANTILLA' && s.tipoObjetivo === 'PlantillaAviso'
@@ -174,7 +186,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!accion || !permitido || bloqueado || resolver.isPending) return
     try {
       const resultado = await resolver.mutateAsync({ accion, comentario, hashPlan: esCorte && accion === 'aprobar' ? manifiesto?.hashPlan : undefined })
-      setMensaje(esCorte ? null : !politica && !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
+      setMensaje(esCorte ? null : !mfa && !politica && !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)
@@ -248,7 +260,8 @@ function DetalleAprobacion({ id }: { id: number }) {
       {manifiesto && <><IdentificacionPlan plan={manifiesto} /><ManifiestoCorte datos={manifiesto.manifiesto} /></>}
       {diferenciasPlan.length > 0 && <Aviso tono="error">{diferenciasPlan.join(' ')}</Aviso>}
     </>}
-    {(!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : s.tipoObjetivo === 'SubProductoCalendario' ? <ResumenReglaCalendario solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : esOficina ? <ResumenOficina solicitud={s} /> : esAutorizacion ? <ResumenAutorizacion solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}{cambioDirectorio ? <ResumenDirectorio cambio={cambioDirectorio} /> : cambioPolitica ? <ResumenPolitica cambio={cambioPolitica} /> : <ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />}{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
+    {mfa && (propuestaMfa ? <ResumenExcepcion datos={propuestaMfa} /> : <Aviso tono="error">{t('No se puede verificar la excepción de hardware.')}</Aviso>)}
+    {!mfa && (!esCorte || !puedeConsultarManifiesto) && (s.codigoTransaccion === 'PRD-NUMERACION' && s.tipoObjetivo === 'SubProducto' ? <ResumenNumeracion solicitud={s} /> : s.codigoTransaccion === 'PRD-CONDICION' && s.tipoObjetivo === 'SubProducto' ? <ResumenCambioProducto solicitud={s} /> : s.tipoObjetivo === 'SubProductoCalendario' ? <ResumenReglaCalendario solicitud={s} /> : esEncargo ? <ResumenEncargo datos={s.despues} /> : esOficina ? <ResumenOficina solicitud={s} /> : esAutorizacion ? <ResumenAutorizacion solicitud={s} /> : <section className="space-y-3" aria-label={t('Cambio propuesto')}><h2 className="text-lg font-semibold">{t('Cambios solicitados')}</h2>{esReverso && reversoSinDetalle(s.despues) && <Aviso>{t("Esta solicitud es anterior al detalle del reverso: no trae el motivo ni el desglose.")}</Aviso>}{cambioDirectorio ? <ResumenDirectorio cambio={cambioDirectorio} /> : cambioPolitica ? <ResumenPolitica cambio={cambioPolitica} /> : <ComparadorCambios antes={s.antes} despues={efectivoReverso?.resto ?? s.despues} presentacion={presentacion} />}{efectivoReverso && <EfectivoReverso {...efectivoReverso} />}</section>)}
     <div className="flex flex-wrap gap-3">{!bloqueado && puedeAprobar && <Button onClick={() => abrir('aprobar')}>{t('Aprobar')}</Button>}{!bloqueado && puedeRechazar && <Button variant="outline" onClick={() => abrir('rechazar')}>{t('Rechazar')}</Button>}{!bloqueado && puedeCancelar && <Button variant="outline" onClick={() => abrir('cancelar')}>{t('Cancelar solicitud')}</Button>}{!verificar && puedeRevocar && <Button variant="outline" onClick={() => abrir('revocar')}>{translateKnown('Revocar corte')}</Button>}{!verificar && puedeCerrarFallida && <Button variant="outline" onClick={() => abrir('cerrar-fallida')}>{t('Cerrar sin aplicar')}</Button>}<Button variant="outline" disabled={detalle.isFetching} onClick={() => void actualizar()}>{t('Actualizar estado')}</Button></div>
     <section className="space-y-4"><h2 className="text-lg font-semibold">{t('Historial')}</h2><LineaDeTiempo eventos={s.eventos.map((e, i) => ({ clave: `${i}-${e.fechaEvento}`, etiqueta: t(e.estadoNuevo), fecha: e.fechaEvento, responsable: e.responsable ? responsable(e.responsable) : t('Sistema'), comentario: e.comentario }))} /></section>
     <Dialog open={accion !== null} onOpenChange={(open) => { if (!open && !resolver.isPending) setAccion(null) }}><DialogContent><DialogHeader><DialogTitle>{accion ? translateKnown(etiquetas[accion]) : t('Resolver solicitud')}</DialogTitle><DialogDescription>{accion === 'aprobar' ? (esCorte ? t("Confirma que revisaste el manifiesto. La aprobación inicia la ejecución del corte.") : pagoJudicial || levantamientoJudicial ? revisarOrden : t('Revisa los cambios antes de aprobar.')) : accion === 'revocar' ? t("Indica el motivo. El corte solo se revoca si el sistema confirma que sigue sin efecto contable.") : accion === 'cerrar-fallida' ? t('Indica el motivo. La solicitud quedará como Fallida y el cambio no se aplicará.') : accion === 'rechazar' ? (esTarjeta ? t('Indica el motivo. Se anulará la solicitud de tarjeta.') : t('Indica el motivo del rechazo.')) : t('El cambio solicitado quedará sin efecto.')}</DialogDescription></DialogHeader>

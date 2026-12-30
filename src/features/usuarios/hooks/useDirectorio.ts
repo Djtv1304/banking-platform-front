@@ -8,6 +8,7 @@ export function useDirectorio() {
   const global = acceso.consulta && administrar && esAdministradorGlobal(user?.roles ?? [])
   return {
     solicitar: global && user?.permisos.includes('seg:directorio:solicitar'),
+    excepcion: global && user?.permisos.includes('seg:mfa:solicitar'),
     desbloquear: global && user?.permisos.includes('seg:personal:desbloquear'),
     sincronizar: global && user?.permisos.includes('seg:directorio:sincronizar'),
   }

@@ -1,3 +1,5 @@
+import { ExcepcionMfa } from './ExcepcionMfa'
+import { mfaDisponible } from '../api/excepcionMfa'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
 import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
@@ -71,8 +73,9 @@ type DatosDirectorio = {
 
 export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimiento: SeguimientoDirectorio }) {
   const t = useTranslate()
-  const { solicitar } = useDirectorio()
+  const { solicitar, excepcion } = useDirectorio()
   const ficha = useUsuario(id, !!solicitar)
+  const rolesActuales = ficha.data && rolesDirectorio(ficha.data)
   const propio = useCuentaPropia(ficha.data?.email)
   const acceso = useAccesoPersonal(id, !!solicitar && ficha.isSuccess && ficha.data.idUsuario === id && !propio)
   if (!solicitar) return null
@@ -88,7 +91,12 @@ export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimie
       : acceso.isPending ? <Cargando texto={t('Cargando la ficha del usuario…')} />
       : acceso.data.idUsuario !== id ? <Aviso tono="error">{t('El usuario no está disponible.')}</Aviso>
       : acceso.data.baja ? <Aviso>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>
-      : <MovimientoDirectorio ficha={ficha.data} acceso={acceso.data} seguimiento={seguimiento} />}
+      : <>
+        <MovimientoDirectorio ficha={ficha.data} acceso={acceso.data} seguimiento={seguimiento} />
+        {excepcion && acceso.data.estado === 'Activo' && !!rolesActuales?.length && !rolesActuales.includes('ADMIN') &&
+          (mfaDisponible ? <ExcepcionMfa key={JSON.stringify([seguimiento.alcance, id])} id={id} />
+            : <Aviso>{t('Las excepciones temporales de hardware aún no están habilitadas.')}</Aviso>)}
+      </>}
   </div>
 }
 
