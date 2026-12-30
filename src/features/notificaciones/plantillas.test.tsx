@@ -10,13 +10,13 @@ vi.mock('@/features/auth', () => ({
   useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: sesion }),
 }))
 
-import { apiClient } from '@/shared/api'
+import { ApiError, apiClient } from '@/shared/api'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { crearVersion, descargarAdjunto, guardarPreferencias, simularAviso, subirAdjunto } from '@/features/notificaciones/api/plantillas.api'
 import { plantillaDetalleSchema, preferenciasSchema, textoSchema } from '@/features/notificaciones/api/plantillas.contract'
-import { exigeRespaldo, leerMonto, validarPreferencias } from '@/features/notificaciones/lib/plantillas'
+import { cambiadasPorOtra, exigeRespaldo, leerMonto, validarPreferencias } from '@/features/notificaciones/lib/plantillas'
 import { PlantillasAvisosPage } from '@/features/notificaciones/pages/PlantillasAvisosPage'
-import { PreferenciasCliente } from '@/features/notificaciones/pages/PreferenciasAvisosPage'
+import { ErrorAlGuardar, PreferenciasCliente } from '@/features/notificaciones/pages/PreferenciasAvisosPage'
 
 const RESUMEN = { idPlantilla: 5, evento: 'CUOTA_POR_VENCER', canal: 'SMS', tipoCliente: 'TODOS', versionVigente: 1, versionAbierta: 2, estadoAbierta: 'Borrador' } as const
 const VERSION = {
@@ -102,6 +102,13 @@ describe('reglas del formulario', () => {
     expect('error' in resultado && resultado.error).toContain(mensaje)
   })
 
+  it('envía la versión que se leyó, y nada si el servidor aún no la da', () => {
+    expect(validarPreferencias(FORM, 'v1')).toMatchObject({ datos: { version: 'v1' } })
+    const sinVersion = validarPreferencias(FORM, preferenciasSchema.parse(PREFERENCIAS).version)
+    expect('datos' in sinVersion && 'version' in sinVersion.datos).toBe(false)
+    expect(preferenciasSchema.parse({ ...PREFERENCIAS, version: 'v2' }).version).toBe('v2')
+  })
+
   it('una baja nunca exige respaldo', () => {
     expect(validarPreferencias(FORM)).toEqual({ datos: { canales: ['SMS'], horaDesde: null, horaHasta: null, montoMinimo: null } })
     expect([exigeRespaldo('COMERCIAL', 'ALTA'), exigeRespaldo('COMERCIAL', 'BAJA'), exigeRespaldo('INFORMATIVO', 'ALTA')]).toEqual([true, false, false])
@@ -135,6 +142,26 @@ describe('pantallas', () => {
     sesion.roles = ['AUDITOR']
     const consulta = pintar('es', <PlantillasAvisosPage />)
     for (const texto of ['Enviar a aprobar', 'Descartar versión']) expect(consulta).not.toContain(texto)
+  })
+
+  it.each([['es', 'Otra persona cambió estas preferencias', 'Cargar las actuales'], ['en', 'Someone else changed these preferences', 'Load the current ones']] as const)('un cambio ajeno se explica y ofrece cargar lo actual en %s', (idioma, mensaje, boton) => {
+    const ajeno = new ApiError('Texto del servidor', 409, 'PREFERENCIAS_CAMBIADAS', [], 'traza-2183-abcdef')
+    expect([cambiadasPorOtra(ajeno), cambiadasPorOtra(new ApiError('Otro', 409, 'OTRO'))]).toEqual([true, false])
+    const html = pintar(idioma, <ErrorAlGuardar error={ajeno} cargando={false} onCargar={() => undefined} />)
+    for (const texto of [mensaje, boton, 'traza-2183-abcdef']) expect(html).toContain(texto)
+    const otro = pintar(idioma, <ErrorAlGuardar error={new ApiError('Texto del servidor', 500, 'OTRO', [], 'traza-2183-abcdef')} cargando={false} onCargar={() => undefined} />)
+    for (const texto of ['Texto del servidor', 'traza-2183-abcdef']) expect(otro).toContain(texto)
+    expect(otro).not.toContain(boton)
+  })
+
+  it('ningún texto recibido se interpreta como HTML', () => {
+    const malo = (campo: string) => `<img src=x onerror="${campo}">`
+    const html = pintar('es', <PlantillasAvisosPage />, { ...DETALLE, versiones: [{ ...VERSION, asunto: malo('asunto'), cuerpo: malo('cuerpo'), motivoRechazo: malo('motivo'), creadoPor: malo('autor') }] })
+    for (const campo of ['asunto', 'cuerpo', 'motivo', 'autor']) expect(html).toContain(`&lt;img src=x onerror=&quot;${campo}&quot;&gt;`)
+    expect(html).not.toContain('<img')
+    const fuentes = import.meta.glob<string>(['./**/*.tsx', '!./**/*.test.tsx'], { query: '?raw', import: 'default', eager: true })
+    expect(Object.keys(fuentes).length).toBeGreaterThan(4)
+    for (const fuente of Object.values(fuentes)) expect(fuente).not.toMatch(/dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML/)
   })
 
   it.each([['es', 'Avisos que siempre se envían', 'Débito o retiro', 'El propio cliente'], ['en', 'Notices that are always sent', 'Debit or withdrawal', 'The client']] as const)('preferencias en %s', (idioma, titulo, evento, autoriza) => {
