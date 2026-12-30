@@ -14,6 +14,7 @@ import { ApiError } from '@/shared/api'
 import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
 import { GestionDirecciones } from '@/features/clientes/components/GestionDirecciones'
 import { ArchivosCliente } from '@/features/clientes/components/ArchivosCliente'
+import { ConsultasExternasCliente } from '@/features/clientes/components/ConsultasExternasCliente'
 import { FirmantesCliente } from '@/features/clientes/components/FirmantesCliente'
 import { RepresentacionCliente } from '@/features/clientes/components/RepresentacionCliente'
 import { TutorCliente } from '@/features/clientes/components/TutorCliente'
@@ -160,6 +161,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   const editarSituacion = (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol)) &&
     permisosFinancieros?.includes('cre-evaluacion') === true && !['Eliminado', 'Bloqueado'].includes(cliente.estado)
   const fichaCompleta = (roles ?? []).some(rol => ['ASESOR', 'SUPERVISOR', 'ADMIN'].includes(rol))
+  const consultarExternas = usePuedeFuncion('clientes.consultar', fichaCompleta) && fichaCompleta && cliente.estado !== 'Eliminado'
+  const editarExternas = usePuedeFuncion('clientes.editar', editarFirmantes) &&
+    (roles ?? []).some(rol => ['ASESOR', 'ADMIN'].includes(rol))
   const acciones = useRef<AccionesClienteHandle>(null)
   const permitidos = useAccionesCliente(cliente)
   const contactoTutor = fichaCompleta && cliente.email === null
@@ -178,6 +182,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
     ...(fichaCompleta ? [{ id: 'ficha-relacionados', titulo: t('Relacionados') }] : []),
     ...(verDirecciones ? [{ id: 'ficha-direcciones', titulo: t('Direcciones') }] : []),
     ...(mostrarArchivos ? [{ id: 'ficha-archivos', titulo: t('Archivos') }] : []),
+    ...(consultarExternas ? [{ id: 'ficha-consultas-externas', titulo: t('Consultas externas') }] : []),
     ...(verRiesgo ? [{ id: 'riesgo-titulo', titulo: t('Riesgo') }] : []),
     ...(verSituacion ? [{ id: 'ficha-situacion-financiera', titulo: t('Situación financiera') }] : []),
     ...(verHabilitacion ? [{ id: 'ficha-productos', titulo: t('Productos') }] : []),
@@ -309,6 +314,14 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         </Seccion>
       )}
 
+      {consultarExternas && (
+        <Seccion id="ficha-consultas-externas" titulo={t('Consultas externas')} conservar={false}>
+          <ConsultasExternasCliente key={id} id={id} editable={editarExternas}
+            verArchivos={verArchivos} juridico={cliente.tipoCliente !== 'Natural'}
+            bloqueado={cliente.estado === 'Bloqueado'} />
+        </Seccion>
+      )}
+
       {verHabilitacion && (
         <Seccion id="ficha-productos" titulo={t("Productos")}>
           <IndicadorHabilitacion idCliente={id} />
@@ -326,7 +339,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
-  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-consultas-externas', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
 
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}
