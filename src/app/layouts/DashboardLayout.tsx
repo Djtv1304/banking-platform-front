@@ -1,3 +1,4 @@
+import { UltimoCodigoSoporte } from '@/shared/ui/ultimo-codigo-soporte'
 import { NotificacionesAprobaciones, useAccesosAprobaciones } from '@/features/aprobaciones'
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -211,6 +212,7 @@ export function DashboardLayout() {
         <main ref={contenido} id="contenido" tabIndex={-1} className="relative outline-none print:overflow-visible print:p-0 flex-1 overflow-y-auto px-4 py-6 sm:px-8">
             {(state as { sinAcceso?: boolean } | null)?.sinAcceso && <Aviso tono="error" className="mb-4">{t('No tienes acceso a esta sección.')}</Aviso>}
             <Outlet />
+            <UltimoCodigoSoporte />
         </main>
       </div>
       <AvisoInactividad />
