@@ -64,6 +64,7 @@ export function RolesAccesosPage({ roles, seccionesParaRol }: RolesAccesosPagePr
           {t('{total} roles del sistema', { total: roles.length })}
         </Badge>
       </header>
+      <a className="text-link underline" href="/seguridad/pestanas">Matriz de funciones y políticas de segregación</a>
 
       {porFunciones && (
         <Aviso>

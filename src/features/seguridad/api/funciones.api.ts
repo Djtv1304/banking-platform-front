@@ -21,7 +21,7 @@ export const configuracionFuncionesSchema = z.object({
   }
 })
 const guardadoSchema = configuracionFuncionesSchema.safeExtend({
-  estado: z.literal('GUARDADO'), cambiosAplicados: z.number().int().nonnegative(),
+  estado: z.enum(['GUARDADO','PENDIENTE']), revisionId: z.number().nullish(), cambiosAplicados: z.number().int().nonnegative(),
 })
 
 export type ConfiguracionFunciones = z.infer<typeof configuracionFuncionesSchema>
