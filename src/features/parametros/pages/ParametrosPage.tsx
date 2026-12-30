@@ -1,3 +1,5 @@
+import { PerfilesMfa } from '@/features/parametros/components/PerfilesMfa'
+import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import { controlPersonal } from '@/features/parametros/api/politicas'
 import { PoliticasAcceso } from '@/features/parametros/components/PoliticasAcceso'
 import { usePuedeFuncion } from '@/features/auth'
@@ -28,14 +30,16 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
   const administrar = usePuedeFuncion('usuarios.administrar', usuario?.roles.includes('ADMIN') ?? false)
   const mostrarPoliticas = !auditoria && administrar && usuario?.roles.includes('ADMIN')
   const [alcance, setAlcance] = useSearchParams()
-  const seguridad = alcance.get('seccion') === 'acceso'
-  const elegirSeguridad = (abrir: boolean) => {
+  const seccion = alcance.get('seccion')
+  const pestana = mostrarPoliticas && (seccion === 'acceso' || seccion === 'mfa') ? seccion : 'general'
+  const elegirSeccion = (valor: 'general' | 'acceso' | 'mfa') => {
     const params = new URLSearchParams(alcance)
-    if (abrir) params.set('seccion', 'acceso')
+    if (valor !== 'general') params.set('seccion', valor)
     else params.delete('seccion')
     setAlcance(params, { replace: true })
   }
-  const enPoliticas = mostrarPoliticas && seguridad
+  const enPoliticas = pestana !== 'general'
+  const contextoSeguridad = JSON.stringify([usuario?.idOrganizacion, usuario?.idUsuario, usuario?.idAgencia])
   const [buscar, setBuscar] = useState('')
   const [buscarConsulta, setBuscarConsulta] = useState('')
   useEffect(() => { const id = setTimeout(() => setBuscarConsulta(buscar), 300); return () => clearTimeout(id) }, [buscar])
@@ -56,12 +60,17 @@ export function ParametrosPage({ auditoria = false }: { auditoria?: boolean }) {
       <Button asChild variant="outline"><Link to="/parametros/limites-operacion"><Gauge aria-hidden />{tKnown('Límites operativos por transacción y canal')}</Link></Button>
       <Button asChild variant="outline"><Link to="/parametros/series-indices"><ChartLine aria-hidden />{t('Tasas e índices')}</Link></Button>
     </div>}</header>
-    {mostrarPoliticas && <nav aria-label={t('Parámetros')} className="flex max-w-full gap-1 self-start rounded-2xl bg-muted p-1">
-      {([['General', false], ['Políticas de acceso', true]] as const).map(([titulo, valor]) =>
-        <button key={titulo} type="button" aria-pressed={seguridad === valor} onClick={() => elegirSeguridad(valor)}
+    {mostrarPoliticas && <nav aria-label={t('Parámetros')} className="flex flex-wrap max-w-full gap-1 self-start rounded-2xl bg-muted p-1">
+      {([['General', 'general'], ['Políticas de acceso', 'acceso'], ['Autenticación MFA', 'mfa']] as const).map(([titulo, valor]) =>
+        <button key={titulo} type="button" aria-pressed={pestana === valor} onClick={() => elegirSeccion(valor)}
           className="min-h-11 rounded-xl px-3 sm:px-4 text-sm font-semibold text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-card aria-pressed:text-link aria-pressed:shadow-sm">{t(titulo)}</button>)}
     </nav>}
-    {enPoliticas ? <PoliticasAcceso key={JSON.stringify([usuario?.idOrganizacion, usuario?.idUsuario, usuario?.idAgencia])} /> : <>
+    {pestana === 'acceso' && <PoliticasAcceso key={contextoSeguridad} />}
+    {pestana === 'mfa' && <section key={contextoSeguridad} aria-label={t('Autenticación MFA')} className="space-y-2 rounded-2xl border border-border bg-card p-5">
+      <h2 className="font-semibold">{t('Factores admitidos por perfil')}</h2>
+      {mfaDisponible ? <PerfilesMfa /> : <Aviso>{t('La consulta y edición de factores por perfil aún no están disponibles.')}</Aviso>}
+    </section>}
+    {!enPoliticas && <>
     {!auditoria && hasAnyRole(usuario?.roles ?? [], ['ADMIN']) && <SelectorColorTema />}
     {!auditoria && <DefinirCamposAdicionales />}
     <section className="rounded-3xl border border-border bg-card p-6">
