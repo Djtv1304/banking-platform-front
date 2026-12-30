@@ -98,7 +98,7 @@ export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimie
         <MovimientoDirectorio ficha={ficha.data} acceso={acceso.data} seguimiento={seguimiento} />
         {consultarMfa &&
           (mfaDisponible ? <ExcepcionMfa solicitar={permiteExcepcion && acceso.data.estado === 'Activo'} alcance={seguimiento.alcance} key={JSON.stringify([seguimiento.alcance, id])} id={id} />
-            : <Aviso>{t('Las excepciones temporales para ingresar con contraseña en Hosted AuthKit aún no están habilitadas.')}</Aviso>)}
+            : <Aviso>{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</Aviso>)}
       </>}
   </div>
 }

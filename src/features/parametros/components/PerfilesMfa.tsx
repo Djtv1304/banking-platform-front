@@ -50,7 +50,7 @@ function Editor({ p, base, actual }: { p: Parametro; base: NonNullable<ReturnTyp
   })
   const editable = p.puedeEditar && p.esSensible && envio.isIdle
   const valido = !!proponerPerfiles(actual, roles) && fechaValida
-  const metodo = (excepcion: boolean) => excepcion ? t('Excepción · Contraseña + MFA') : 'Passkey'
+  const metodo = (excepcion: boolean) => excepcion ? t('Contraseña y segundo factor') : t('Passkey')
   return <form className="grid min-w-0 gap-4 text-sm" onSubmit={e => {
     e.preventDefault()
     if (editable && valido) envio.mutate()
@@ -65,8 +65,8 @@ function Editor({ p, base, actual }: { p: Parametro; base: NonNullable<ReturnTyp
       </details>
     </div>
     <p className="text-muted-foreground">
-      {t('Marca los perfiles que podrán usar contraseña con MFA en AuthKit si cuentan con una excepción individual aprobada.')}
-      {!base.config.activa && ' ' + t('Esta propuesta no activará la política.')}
+      {t('Selecciona los perfiles que podrán utilizar contraseña y segundo factor mediante una excepción temporal aprobada.')}
+      {!base.config.activa && ' ' + t('Los cambios se aplicarán cuando se habilite la política por perfil.')}
     </p>
     <TablaParametros titulo={t('Factores admitidos por perfil')} className="table-fixed wrap-anywhere"
       columnas={['Perfil de usuario', 'Método vigente', 'Método propuesto']}>
@@ -76,12 +76,12 @@ function Editor({ p, base, actual }: { p: Parametro; base: NonNullable<ReturnTyp
         return <tr key={r} className="border-t border-border">
           <th scope="row" className="p-3 font-semibold">{perfil}</th>
           <td className="p-3">
-            {base.config.activa ? metodo(base.seleccion.includes(r)) : t('MFA de WorkOS · Sin política por perfil')}
+            {base.config.activa ? metodo(base.seleccion.includes(r)) : t('MFA obligatorio')}
           </td>
           <td className="px-3">
             <label className="flex min-h-11 items-center gap-2 py-1 has-disabled:text-muted-foreground">
               <input type="checkbox" className="size-4 shrink-0 accent-link" checked={propuesta}
-                aria-label={t('Permitir contraseña con MFA para {perfil}', { perfil })}
+                aria-label={t('Permitir contraseña y segundo factor para {perfil}', { perfil })}
                 disabled={!editable || !base.elegibles.some(e => e === r)}
                 onChange={e => elegir(e.target.checked ? [...roles, r] : roles.filter(x => x !== r))} />
               <span className={propuesta ? 'font-semibold text-link' : undefined}>{metodo(propuesta)}</span>
