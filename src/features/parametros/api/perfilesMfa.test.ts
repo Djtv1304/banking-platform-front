@@ -22,6 +22,8 @@ it('descarta políticas ambiguas, perfiles privilegiados y propuestas duplicadas
     JSON.stringify({ ...base, politica: null }), JSON.stringify({ ...base, extra: true })]) {
     expect(perfilesMfa(dato)).toBeUndefined()
   }
+  const repetidos = { ...politica, incompatibles: [...politica.incompatibles, ['CAJERO', 'ASESOR']] }
+  expect(perfilesMfa(JSON.stringify({ ...base, politica: repetidos }))).toBeUndefined()
   expect(proponerPerfiles(actual, ['ADMIN'])).toBeUndefined()
   expect(proponerPerfiles(actual, ['AUDITOR'])).toBeUndefined()
   expect(proponerPerfiles(actual, ['ASESOR', 'ASESOR'])).toBeUndefined()

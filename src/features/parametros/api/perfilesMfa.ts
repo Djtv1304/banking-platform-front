@@ -24,7 +24,7 @@ export function perfilesMfa(valor: unknown) {
     if (privilegiados.some(r => !niveles[r])) return
     const pares = config.politica.incompatibles
     if (pares.some(([a, b]) => a === b || !niveles[a] || !niveles[b]) ||
-      new Set(pares.map(par => [...par].sort().join(':'))).size !== pares.length) return
+      new Set(pares.map(par => [...par].sort((a, b) => a.localeCompare(b, 'en')).join(':'))).size !== pares.length) return
     const elegibles = perfiles.filter(r => r !== 'ADMIN' && !privilegiados.includes(r))
     if (!perfiles.length || excepcion_passkey.some(r => !elegibles.some(e => e === r))) return
     return { config, perfiles, elegibles, seleccion: excepcion_passkey }
