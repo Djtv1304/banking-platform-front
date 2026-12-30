@@ -1,3 +1,4 @@
+import { Pestanas } from '@/features/boveda/components/Pestanas'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { Sincronizar } from '@/features/usuarios/components/Directorio'
@@ -50,6 +51,9 @@ export function UsuariosPage() {
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
   const { solicitar, sincronizar } = useDirectorio()
+  const conDirectorio = !!(solicitar || sincronizar)
+  const [vista, setVista] = useState<'usuarios' | 'directorio'>('usuarios')
+  const directorio = conDirectorio && vista === 'directorio'
   const [creando, setCreando] = useState<'directorio' | 'normal' | null>(null)
   const seguimiento = useSeguimientoDirectorio(!!solicitar)
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
@@ -122,7 +126,7 @@ export function UsuariosPage() {
             {t('Crea los usuarios del personal y asígnales el rol y la agencia con los que operarán.')}
           </p>
         </div>
-        {acceso.creacion && (
+        {!directorio && acceso.creacion && (
           <Button onClick={() => setCreando('normal')} className="h-[52px] rounded-xl px-6 text-base font-semibold">
             <UserPlus />
             {t('Nuevo usuario')}
@@ -130,54 +134,66 @@ export function UsuariosPage() {
         )}
       </header>
 
-      {(solicitar || sincronizar) && (
-        <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
-          <h2 className="text-xl font-semibold text-heading">{t('Directorio corporativo')}</h2>
+      {conDirectorio && <Pestanas<'usuarios' | 'directorio'>
+        id="usuarios" etiqueta={t('Usuarios del sistema')} activa={vista} onCambiar={setVista}
+        pestanas={[
+          { id: 'usuarios', texto: t('Usuarios') },
+          { id: 'directorio', texto: t('Directorio corporativo') },
+        ]}
+      />}
+
+      {conDirectorio && <div id="usuarios-panel-directorio" role="tabpanel" aria-labelledby="usuarios-tab-directorio" hidden={!directorio} tabIndex={0}>
+        <section className="min-w-0 space-y-4">
+          <h2 className="sr-only">{t('Directorio corporativo')}</h2>
           <div className="flex flex-wrap gap-3">
             {solicitar && <Button disabled={seguimiento.bloqueado} onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
             {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version])} />}
           </div>
           {solicitar && <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} />}
         </section>
-      )}
+      </div>}
 
-      {alta?.tipo === 'solicitud' && (
-        <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
-          {t('Solicitud {id} pendiente de aprobación. La invitación se enviará cuando se apruebe.', { id: alta.solicitud.idSolicitud })}
-        </div>
-      )}
-      {creado && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground"
-        >
-          <CircleCheck className="mt-0.5 size-5 shrink-0 text-link" />
-          <p className="flex-1">
-            <span className="font-semibold text-heading">{nombreCompleto(creado)}</span>{' '}{t('ya tiene usuario')}{' '}
-            <span className="font-semibold text-heading">{creado.username}</span>. {t('Enviamos la invitación a')}{' '}
-            <span className="font-semibold text-heading">{creado.email}</span>; {t('podrá ingresar cuando la acepte y defina su contraseña.')}{' '}
-            <Link to={`/usuarios/${creado.idUsuario}`} className="font-semibold text-link underline-offset-4 hover:underline">
-              {t('Ver su ficha')}
-            </Link>
-          </p>
-          <button
-            type="button"
-            onClick={() => setAlta(null)}
-            aria-label={t('Cerrar aviso')}
-            className="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      <div role={conDirectorio ? 'tabpanel' : undefined} id="usuarios-panel-usuarios"
+        aria-labelledby={conDirectorio ? 'usuarios-tab-usuarios' : undefined} hidden={directorio}
+        tabIndex={conDirectorio ? 0 : undefined} className="space-y-6">
+        {alta?.tipo === 'solicitud' && (
+          <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
+            {t('Solicitud {id} pendiente de aprobación. La invitación se enviará cuando se apruebe.', { id: alta.solicitud.idSolicitud })}
+          </div>
+        )}
+        {creado && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground"
           >
-            <X className="size-4" />
-          </button>
-        </div>
-      )}
+            <CircleCheck className="mt-0.5 size-5 shrink-0 text-link" />
+            <p className="flex-1">
+              <span className="font-semibold text-heading">{nombreCompleto(creado)}</span>{' '}{t('ya tiene usuario')}{' '}
+              <span className="font-semibold text-heading">{creado.username}</span>. {t('Enviamos la invitación a')}{' '}
+              <span className="font-semibold text-heading">{creado.email}</span>; {t('podrá ingresar cuando la acepte y defina su contraseña.')}{' '}
+              <Link to={`/usuarios/${creado.idUsuario}`} className="font-semibold text-link underline-offset-4 hover:underline">
+                {t('Ver su ficha')}
+              </Link>
+            </p>
+            <button
+              type="button"
+              onClick={() => setAlta(null)}
+              aria-label={t('Cerrar aviso')}
+              className="rounded-md p-0.5 text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
 
-      <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
-        <FiltrosUsuarios buscando={usuarios.isFetching} aplicados={aplicados} onBuscar={buscar} iniciales={filtros} />
-      </section>
+        <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
+          <FiltrosUsuarios buscando={usuarios.isFetching} aplicados={aplicados} onBuscar={buscar} iniciales={filtros} />
+        </section>
 
-      <section aria-label={t('Usuarios')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-        {resultado}
-      </section>
+        <section aria-label={t('Usuarios')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+          {resultado}
+        </section>
+      </div>
 
       {creando && (creando === 'directorio' ? solicitar : acceso.creacion) && (
         <CrearUsuarioDialog

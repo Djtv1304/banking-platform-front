@@ -23,7 +23,7 @@ const etiquetas = {
 }
 type Campo = keyof typeof etiquetas
 type Foto = Record<string, unknown>
-const ausente = 'Información histórica no disponible'
+export const ausente = 'Información histórica no disponible'
 
 function completa(antes: Foto, despues: Foto) {
   if (despues.accion === 'Alta') return antes.existe === false && alta.safeParse(despues).success

@@ -542,6 +542,8 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await expect(page.getByRole('main').locator('header').getByText('Ejecutada')).toBeVisible()
   await expect(page.getByText('Se aplicó el cambio.')).toHaveCount(0)
   await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Usuarios', exact: true }).press('ArrowRight')
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Sincronizar directorio' }).click()
   await page.getByRole('button', { name: 'Confirmar sincronización' }).click()
   await expect(page.getByText(/Procesamiento parcial/)).toBeVisible()
@@ -574,6 +576,8 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     return responderBase(route)
   })
   await page.goto('/usuarios')
+  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
   await page.getByRole('button', { name: 'Solicitar alta' }).click()
   await expect(page.getByText('Sincronizar directorio')).toHaveCount(0)
   const persona = { nombres: 'Ana', apellidos: 'QA', email: 'alta@example.org', username: 'alta.qa', cedula: '1724016660' }
@@ -805,6 +809,7 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   await expect(desbloquear).toHaveCount(0)
   await page.goto('/usuarios')
   await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
   roles = ['ADMIN', 'SUPERVISOR']
   await page.goto('/usuarios/32')
@@ -823,6 +828,13 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   await decisiones(1, 1, 0)
   await expect(page.getByText('Al ejecutar la baja')).toBeVisible()
   await expect(page.getByText('Se revocan todas las agencias')).toBeVisible()
+  const comparador = page.getByRole('region', { name: 'Cambio propuesto' })
+  await expect(comparador.getByRole('columnheader')).toHaveText(['Campo', 'Antes', 'Después'])
+  await expect(comparador.locator('mark').filter({ hasText: 'Inactivo' })).toBeVisible()
+  await expect(comparador.getByText('Agencia principal')).toBeHidden()
+  await comparador.getByText(/Campos sin cambios/).click()
+  await expect(comparador.getByText('Agencia principal')).toBeVisible()
+  await expect(comparador.locator('details mark')).toHaveCount(0)
   const previas = lecturas
   const aprobar = page.getByRole('button', { name: 'Aprobar', exact: true })
   await aprobar.click()
@@ -843,6 +855,7 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   acciones = { puedeAprobar: false, puedeRechazar: false, puedeCancelar: true }
   await decisiones(0, 0, 1)
   await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
   await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
 })
@@ -897,15 +910,28 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
   const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-EC' })
   try {
     estado = 'Ejecutada'
+    await nueva.emulateMedia({ colorScheme: 'dark' })
+    await nueva.setViewportSize({ width: 375, height: 812 })
     const nuevo = await iniciar(nueva)
+    await nuevo.getByText(/Historial de solicitudes/).click()
     await expect(nuevo.getByText('Ejecutada', { exact: true })).toBeVisible()
     await expect(nuevo.getByText(/pendiente de sincronización/)).toBeVisible()
     expect(await nuevo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await nuevo.getByRole('link', { name: 'Ver solicitud #91' }).click()
+    await expect(nueva.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
+    await expect(nueva.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
+    const tabla = nueva.getByRole('table', { name: 'Comparación del estado anterior y el cambio propuesto' })
+    await expect(tabla.getByRole('rowheader')).toHaveCount(6)
+    await expect(tabla.getByText('CAJERO')).toBeVisible()
+    await expect(tabla.locator('mark')).toHaveCount(0)
+    await expect(tabla).not.toContainText('Información histórica no disponible')
+    expect(await tabla.evaluate(el => el.scrollWidth <= el.parentElement!.clientWidth + 1)).toBe(true)
   } finally {
     await nueva.close()
   }
   estado = 'Rechazada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
+  await panel.getByText(/Historial de solicitudes/).click()
   await expect(panel.getByText('Rechazada', { exact: true })).toBeVisible()
   await expect(gestionar).toBeEnabled()
   error = true

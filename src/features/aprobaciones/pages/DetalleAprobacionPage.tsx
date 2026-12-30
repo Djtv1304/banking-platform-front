@@ -208,8 +208,10 @@ function DetalleAprobacion({ id }: { id: number }) {
     </Button>
     {politica && <Aviso>{t('El valor aprobado entra en vigor en la fecha indicada.')}</Aviso>}
     {directorio && <Aviso>La baja corta el acceso al ejecutarse. Las altas y los cambios requieren sincronización.</Aviso>}
-    {incompleta && s.estado === 'Pendiente' && <Aviso tono="error" error={conflicto ?? undefined}>
-      La comparación está incompleta. No se puede aprobar. Si el cambio sigue siendo necesario, presenta otra solicitud después de cerrar esta.
+    {incompleta && <Aviso tono="error" error={conflicto ?? undefined}>
+      {s.estado === 'Pendiente'
+        ? t('La comparación está incompleta. No se puede aprobar. Si el cambio sigue siendo necesario, presenta otra solicitud después de cerrar esta.')
+        : t('La comparación está incompleta. El guion indica que no hay información histórica disponible.')}
     </Aviso>}
     <header><div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold text-heading">{t('Solicitud #{id}', { id: s.idSolicitud })}</h1><Badge variant="outline">{t(s.estado)}</Badge></div><p className="mt-2 text-muted-foreground">{cambioDirectorio?.nueva ? t('Usuario nuevo') : objetivo} · {s.idAgencia ? t('Agencia {id}', { id: s.idAgencia }) : t('Alcance institucional')}</p><p className="mt-1 text-sm">{t('Solicitante: {nombre}', { nombre: responsable(s.solicitante) })}</p>{s.resolutor && <p className="text-sm">{t('Responsable de la decisión: {nombre}', { nombre: responsable(s.resolutor) })}</p>}{s.delegante && <p className="text-sm">{t('Decidió como reemplazo de {nombre}', { nombre: responsable(s.delegante) })}</p>}</header>
     {s.persona && (!directorio || (cambioDirectorio?.nueva && independiente)) && <dl aria-label={t('Persona que se daría de alta')} className="grid gap-4 rounded-2xl border border-border bg-card p-4 sm:grid-cols-2">
