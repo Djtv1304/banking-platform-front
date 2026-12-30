@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 
 // SEG009 · OpenAPI 1.7.0. Solo para entornos de integración.
-export const mfaDisponible = import.meta.env.VITE_SEG009_QA === '1'
+export const mfaDisponible = import.meta.env.VITE_SEG009_QA === 'true' || import.meta.env.VITE_SEG009_QA === '1'
 export const excepcionSchema = z.strictObject({
   horas: z.number().int().min(1).max(24),
   motivo: z.string().trim().min(10).max(300),
