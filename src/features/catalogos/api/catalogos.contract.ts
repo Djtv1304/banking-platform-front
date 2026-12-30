@@ -296,6 +296,7 @@ export const catalogoAdministrableSchema = z.object({
   ambito: z.enum(['general', 'productos', 'cajas']).default('general'),
   /** Común a todas las cooperativas: solo lo escribe el administrador de plataforma */
   soloPlataforma: z.boolean().default(false),
+  estadoEditable: z.boolean().optional(),
 })
 
 /** Una fila: `id` y `estado` (A/I) siempre; el resto según los campos del catálogo */
