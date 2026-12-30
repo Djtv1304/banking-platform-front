@@ -215,7 +215,6 @@ export function DetalleAviso({ idEnvio, destinatario }: { idEnvio: number; desti
           ['Destinatario', destinatario(envio)],
           ['Remitente', envio.remitente],
           ['Evento', envio.evento],
-          ['Versión de la plantilla', envio.versionPlantilla ?? '—'],
           ['Creado', fechaHora(envio.creadoUtc, idioma)],
           [envio.proximoUtc ? 'Próximo intento' : 'Terminado', fechaHora(envio.proximoUtc ?? envio.finUtc, idioma)],
         ] satisfies [Message, string][]).map(([titulo, valor]) => (
@@ -225,9 +224,21 @@ export function DetalleAviso({ idEnvio, destinatario }: { idEnvio: number; desti
           </div>
         ))}
         <div className="sm:col-span-2">
-          <dt className="text-xs text-muted-foreground">{t('Texto enviado')}</dt>
+          <dt className="text-xs text-muted-foreground">{envio.contenidos.length ? t('Texto del sistema') : t('Texto enviado')}</dt>
           <dd className="wrap-break-word whitespace-pre-wrap"><strong>{envio.asunto}</strong>{'\n'}{envio.texto}</dd>
         </div>
+        {envio.contenidos.map((c) => (
+          <div key={c.canal} className="sm:col-span-2">
+            <dt className="text-xs text-muted-foreground">{t('Texto por {canal} · versión {version}', { canal: t(NOMBRE_CANAL[c.canal]), version: c.version ?? '—' })}</dt>
+            <dd className="wrap-break-word whitespace-pre-wrap"><strong>{c.asunto}</strong>{'\n'}{c.texto}</dd>
+          </div>
+        ))}
+        {envio.motivoSinPlantilla && (
+          <div className="sm:col-span-2">
+            <dt className="text-xs text-muted-foreground">{t('Por qué se usó el texto del sistema')}</dt>
+            <dd>{textoMotivo(envio.motivoSinPlantilla, t)}</dd>
+          </div>
+        )}
       </dl>
       <h3 className="text-base font-semibold text-heading">{t('Intentos por canal')}</h3>
       {envio.intentos.length === 0 ? (

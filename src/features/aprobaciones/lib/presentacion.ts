@@ -16,6 +16,7 @@ const tiposObjetivo = {
   Usuario: 'Usuario',
   Encargo: 'Encargo temporal',
   MatrizOficina: 'Matriz de actividades',
+  PlantillaAviso: 'Versión de plantilla de aviso',
   AutorizacionOperacion: 'Autorización de operación',
   OperacionTerceros: 'Operación con terceros',
   UsuarioRoles: 'Roles de usuario',
@@ -45,6 +46,29 @@ const camposParametro: Record<string, string> = {
 export const presentacionCancelacionParametro = {
   campo: (clave: string) => camposParametro[clave] ?? nombreCampo(clave),
   valor: (clave: string, valor: string) => clave === 'estado' ? ({ A: 'Activo', C: 'Cancelado' }[valor]) : undefined,
+}
+
+const camposAviso = {
+  evento: 'Evento',
+  canal: 'Canal',
+  tipoCliente: 'Tipo de cliente',
+  version: 'Versión',
+  asunto: 'Asunto del aviso',
+  cuerpo: 'Texto del aviso',
+  adjuntos: 'Archivos adjuntos',
+  vigenciaDesde: 'Vigencia desde',
+  vigenciaHasta: 'Vigencia hasta',
+} as const satisfies Record<string, Message>
+
+/** NOT-I02 · Quien aprueba compara el texto vigente con el propuesto. */
+export const presentacionPlantillaAviso = (t: (mensaje: Message) => string) => ({
+  campo: (clave: string) => Object.hasOwn(camposAviso, clave) ? t(camposAviso[clave as keyof typeof camposAviso]) : nombreCampo(clave),
+})
+
+/** Abre la plantilla de la solicitud, con sus adjuntos y su historial. */
+export function rutaPlantillaAviso(datos: Record<string, unknown>): string {
+  const elegidos = ['evento', 'canal', 'tipoCliente'].flatMap((k) => typeof datos[k] === 'string' ? [[k, datos[k]]] : [])
+  return `/notificaciones/plantillas?${new URLSearchParams(elegidos as string[][])}`
 }
 
 export const presentacionLimiteEfectivo = {

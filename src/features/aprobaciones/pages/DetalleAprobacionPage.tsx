@@ -20,7 +20,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionReverso, responsable, reversoSinDetalle, valorProgramadoCancelacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionPlantillaAviso, presentacionReverso, responsable, reversoSinDetalle, rutaPlantillaAviso, valorProgramadoCancelacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -103,6 +103,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const puedeCerrarFallida = !directorio && !esCorte && s.estado === 'Aprobada' && s.codigoError !== null && Boolean(usuario?.idUsuario)
     && s.solicitante.sujeto !== usuario?.idUsuario && (usuario?.roles.some(rol => rol !== 'AUDITOR') ?? false)
   const esPlantilla = s.codigoTransaccion === 'CON-PLANTILLA' || s.tipoObjetivo === 'PlantillaAsiento'
+  const esPlantillaAviso = s.codigoTransaccion === 'NOT-PLANTILLA' && s.tipoObjetivo === 'PlantillaAviso'
   const esCancelacionParametro = s.codigoTransaccion === 'PAR-CANCELAR' && s.tipoObjetivo === 'Parametro'
   const valorCancelacion = esCancelacionParametro ? valorProgramadoCancelacion(s.antes) : null
   const esEncargo = s.codigoTransaccion === 'ORG-ENCARGO'
@@ -146,7 +147,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     campo: (clave: string) => presentacionSolicitudPlantilla.campo(clave, language),
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
-    : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
+    : esPlantillaAviso ? presentacionPlantillaAviso(t) : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = politica ? t(politica.nombre) : esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
     : esEncargo ? t('Encargo temporal')
     : esAutorizacion ? t('Autorización de operación')
@@ -227,6 +228,8 @@ function DetalleAprobacion({ id }: { id: number }) {
       <Button asChild variant="outline"><Link to={'/usuarios/' + s.idObjetivo}>{t("Consultar ficha del usuario")}</Link></Button>}
     {esPlantilla && puedeConsultarPlantilla && /^[1-9]\d*$/.test(s.idObjetivo) &&
       <Button asChild variant="outline"><Link to={'/contabilidad/plantillas?version=' + s.idObjetivo}>{t('Consultar movimientos de la versión')}</Link></Button>}
+    {esPlantillaAviso && hasAnyRole(usuario?.roles ?? [], ['ADMIN', 'SUPERVISOR', 'AUDITOR']) &&
+      <Button asChild variant="outline"><Link to={rutaPlantillaAviso(s.despues)}>{t('Consultar la plantilla y sus adjuntos')}</Link></Button>}
     {esTarjeta && <Button asChild variant="outline"><Link to={`/tarjetas/${s.idObjetivo}`}>{t('Consultar tarjeta {id}', { id: s.idObjetivo })}</Link></Button>}
     {cuentaJudicial && mismaAgencia && hasAnyRole(usuario?.roles ?? [], CUENTAS_ROLES.consultar) &&
       <Button asChild variant="outline"><Link to={'/cuentas/' + cuentaJudicial}>{t("Consultar cuenta de origen")}</Link></Button>}

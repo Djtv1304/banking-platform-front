@@ -55,6 +55,9 @@ export const detalleEnvioSchema = envioSchema.extend({
   proximoUtc: z.string().nullable(),
   intentos: z.array(intentoSchema),
   /** Cada vez que el aviso no salió en su momento; se conserva aunque después se entregue. */
+  /** NOT-I02 · Texto por canal cuando se usó una plantilla aprobada; si no, sale `texto`. */
+  contenidos: z.array(z.object({ canal: z.enum(CANALES), asunto: z.string(), texto: z.string(), version: z.number().int().nullable() })).default([]),
+  motivoSinPlantilla: z.string().nullable().default(null),
   aplazamientos: z.array(z.object({ motivo: z.string(), registradoUtc: z.string(), hastaUtc: z.string() })),
 })
 
