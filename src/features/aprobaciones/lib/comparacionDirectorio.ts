@@ -34,7 +34,7 @@ function completa(antes: Foto, despues: Foto) {
 
 function lista(valor: unknown, vacia: string) {
   const datos = z.array(texto).safeParse(valor)
-  return datos.success ? [...new Set(datos.data)].sort().join(', ') || vacia : ausente
+  return datos.success ? [...new Set(datos.data)].sort((a, b) => a.localeCompare(b, 'es')).join(', ') || vacia : ausente
 }
 
 function valor(foto: Foto, campo: Campo, fin: boolean) {
