@@ -34,6 +34,11 @@ export async function consultarRetenciones(cuenta: number) {
   return esquemaRetencion.array().parse(data)
 }
 
+export async function consultarTiposRetencion() {
+  const { data } = await apiClient.get<unknown>('/api/v1/catalogos/tipos-retencion')
+  return z.array(z.object({ codigo: z.enum(tiposRetencion), nombre: z.string() })).parse(data)
+}
+
 export async function solicitarRetencion(cuenta: number, body: {
   tipoRetencion: TipoRetencion
   monto: string
