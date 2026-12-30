@@ -38,7 +38,6 @@ export function SeguimientoSolicitudes({ seguimiento }: { seguimiento: Seguimien
   const historial = seguimiento.solicitudes.filter(fila => !enCurso(fila))
   const { solicitudes, error, ocupado, actualizar } = seguimiento
   if (error) return <ErrorApi error={error} mensaje={t('No se pudieron consultar tus solicitudes de directorio.')} reintentar={actualizar} />
-  if (!solicitudes.length) return null
   return <section aria-label={t('Mis solicitudes de directorio')} className="min-w-0 space-y-2 text-sm">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h3 className="flex items-center gap-2 font-semibold text-heading"><ClipboardList aria-hidden className="size-4 shrink-0 text-link" />{t('Mis solicitudes de directorio')}</h3>
@@ -46,6 +45,9 @@ export function SeguimientoSolicitudes({ seguimiento }: { seguimiento: Seguimien
         <RefreshCw aria-hidden className={ocupado ? 'motion-safe:animate-spin' : undefined} />{t('Actualizar estado')}
       </Button>
     </div>
+    {!solicitudes.length && <p role="status" className="text-muted-foreground">
+      {t(ocupado ? 'Consultando solicitudes...' : 'No tienes solicitudes de directorio.')}
+    </p>}
     {activas.length > 0 && <div>
       <h4 className="font-medium text-muted-foreground">{t('Solicitudes activas')} ({activas.length})</h4>
       <Lista solicitudes={activas} seguimiento={seguimiento} />

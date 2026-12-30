@@ -1,4 +1,4 @@
-import { Pestanas } from '@/features/boveda/components/Pestanas'
+import { PanelPestana, Pestanas } from '@/features/boveda/components/Pestanas'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { PersonalSeleccionado, Sincronizar } from '@/features/usuarios/components/Directorio'
@@ -58,7 +58,9 @@ export function UsuariosPage() {
   const seguimiento = useSeguimientoDirectorio(directorio && !!solicitar && acceso.consulta)
   const [seleccion, seleccionar] = useState<{ alcance: string; id: number } | null>(null)
   const personal = solicitar && seleccion?.alcance === seguimiento.alcance ? seleccion.id : null
-  const seguimientoVisible = personal === null ? seguimiento : {
+  const [seccion, setSeccion] = useState<'personal' | 'solicitudes'>('personal')
+  const pendientes = seguimiento.solicitudes.filter(s => s.estado === 'Pendiente').length
+  const seguimientoPersonal = personal === null ? seguimiento : {
     ...seguimiento,
     solicitudes: seguimiento.solicitudes.filter(s => s.idObjetivo === String(personal)),
   }
@@ -175,15 +177,29 @@ export function UsuariosPage() {
       {conDirectorio && <div id="usuarios-panel-directorio" role="tabpanel" aria-labelledby="usuarios-tab-directorio" hidden={!directorio} tabIndex={0}>
         <section className="min-w-0 space-y-4">
           <h2 className="sr-only">{t('Directorio corporativo')}</h2>
-          {personal !== null ? <>
-            <Button variant="outline" onClick={() => seleccionar(null)}>{t('Volver al listado de personal')}</Button>
-            {directorio && <PersonalSeleccionado key={personal} id={personal} seguimiento={seguimientoVisible} />}
-          </> : <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-3">
             {solicitar && <Button disabled={seguimiento.bloqueado} onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
             {sincronizar && <Sincronizar key={seguimiento.alcance} />}
-          </div>}
-          {directorio && solicitar && <SeguimientoSolicitudes key={JSON.stringify([seguimiento.alcance, personal])} seguimiento={seguimientoVisible} />}
-          {directorio && solicitar && personal === null && listado}
+          </div>
+          {directorio && solicitar && <>
+            <Pestanas<'personal' | 'solicitudes'>
+              id="directorio" etiqueta={t('Directorio corporativo')} activa={seccion} onCambiar={setSeccion}
+              pestanas={[
+                { id: 'personal', texto: t('Personal') },
+                { id: 'solicitudes', texto: t('Solicitudes'), contador: pendientes },
+              ]}
+            />
+            <PanelPestana id="directorio" valor={seccion}>
+              {seccion === 'solicitudes' ? (
+                <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} />
+              ) : personal === null ? listado : (
+                <div className="space-y-4">
+                  <Button variant="outline" onClick={() => seleccionar(null)}>{t('Volver al listado de personal')}</Button>
+                  <PersonalSeleccionado key={personal} id={personal} seguimiento={seguimientoPersonal} />
+                </div>
+              )}
+            </PanelPestana>
+          </>}
         </section>
       </div>}
 
