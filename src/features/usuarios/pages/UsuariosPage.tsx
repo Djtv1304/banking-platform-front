@@ -1,4 +1,6 @@
-import { Sincronizar, Pendiente } from '@/features/usuarios/components/Directorio'
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
+import { Sincronizar } from '@/features/usuarios/components/Directorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
 import { useState } from 'react'
@@ -49,7 +51,7 @@ export function UsuariosPage() {
   const [page, setPage] = useState(1)
   const { solicitar, sincronizar } = useDirectorio()
   const [creando, setCreando] = useState<'directorio' | 'normal' | null>(null)
-  const [solicitud, setSolicitud] = useState<number>()
+  const seguimiento = useSeguimientoDirectorio(!!solicitar)
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
   const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
@@ -132,10 +134,10 @@ export function UsuariosPage() {
         <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <h2 className="text-xl font-semibold text-heading">{t('Directorio corporativo')}</h2>
           <div className="flex flex-wrap gap-3">
-            {solicitar && <Button onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
+            {solicitar && <Button disabled={seguimiento.bloqueado} onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
             {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version])} />}
           </div>
-          {solicitud && <Pendiente id={solicitud} />}
+          {solicitar && <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} />}
         </section>
       )}
 
@@ -179,12 +181,11 @@ export function UsuariosPage() {
 
       {creando && (creando === 'directorio' ? solicitar : acceso.creacion) && (
         <CrearUsuarioDialog
-          open directorio={creando === 'directorio'}
+          key={seguimiento.alcance} open directorio={creando === 'directorio' ? seguimiento : undefined}
           onOpenChange={() => setCreando(null)}
           onConfirmado={(resultadoAlta) => {
             setCreando(null)
-            if (creando === 'directorio' && resultadoAlta.tipo === 'solicitud') setSolicitud(resultadoAlta.solicitud.idSolicitud)
-            else setAlta(resultadoAlta)
+            if (creando !== 'directorio') setAlta(resultadoAlta)
           }}
         />
       )}

@@ -1,5 +1,6 @@
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { useState } from 'react'
-import { Link } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatRol } from '@/features/auth'
 import { toApiError } from '@/shared/api'
@@ -31,14 +32,6 @@ function ErrorDirectorio({ error }: { error: unknown }) {
       : localize(e.message)}
     {e.fields.map(({ field, message }) => <p key={field + message}>{field} · {localize(message)}</p>)}
   </Aviso>
-}
-
-export function Pendiente({ id }: { id: number }) {
-  const t = useTranslate()
-  return <p role="status">
-    {t('Solicitud pendiente de aprobación independiente.')} {' '}
-    <Link className="text-link underline" to={`/aprobaciones/${id}`}>{t('Solicitud #{id}', { id })}</Link>
-  </p>
 }
 
 export function Sincronizar() {
@@ -77,12 +70,14 @@ type DatosDirectorio = {
 
 export function MovimientoDirectorio({ ficha, acceso }: DatosDirectorio) {
   const { solicitar } = useDirectorio()
+  const seguimiento = useSeguimientoDirectorio(!!solicitar, ficha.idUsuario)
   const t = useTranslate()
   const actualizar = useActualizar()
   const [abierto, abrir] = useState(false)
   const solicitud = useMutation({
     mutationFn: solicitarMovimiento, retry: false,
-    onSuccess: async () => {
+    onSuccess: async resultado => {
+      seguimiento.registrar(resultado.solicitud.idSolicitud)
       abrir(false)
       await actualizar()
     },
@@ -91,28 +86,30 @@ export function MovimientoDirectorio({ ficha, acceso }: DatosDirectorio) {
     },
   })
   if (!solicitar || ficha.idUsuario !== acceso.idUsuario) return null
-  if (solicitud.data) return <Pendiente id={solicitud.data.solicitud.idSolicitud} />
   const roles = rolesDirectorio(ficha)
-  return <Dialog open={abierto} onOpenChange={valor => {
-    if (solicitud.isPending) return
-    solicitud.reset()
-    abrir(valor)
-  }}>
-    <DialogTrigger asChild>
-      <Button type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal" disabled={solicitud.isPending}>
-        {t('Gestionar vigencia y baja')}
-      </Button>
-    </DialogTrigger>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
-      <DialogHeader>
-        <DialogTitle>{t('Directorio corporativo')}</DialogTitle>
-        <DialogDescription className="break-words">{ficha.nombres} {ficha.apellidos} · {ficha.username}</DialogDescription>
-      </DialogHeader>
-      <FormularioMovimiento key={JSON.stringify([roles, acceso.vigenteDesde, acceso.vigenteHasta, acceso.soporteTemporal])}
-        acceso={acceso} iniciales={roles} pendiente={solicitud.isPending} error={solicitud.error}
-        enviar={solicitud.mutate} limpiar={solicitud.reset} />
-    </DialogContent>
-  </Dialog>
+  return <>
+    <SeguimientoSolicitudes seguimiento={seguimiento} />
+    {!acceso.baja && <Dialog open={abierto && !seguimiento.bloqueado} onOpenChange={valor => {
+      if (solicitud.isPending) return
+      solicitud.reset()
+      abrir(valor)
+    }}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal" disabled={solicitud.isPending || seguimiento.bloqueado}>
+          {t('Gestionar vigencia y baja')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{t('Directorio corporativo')}</DialogTitle>
+          <DialogDescription className="break-words">{ficha.nombres} {ficha.apellidos} · {ficha.username}</DialogDescription>
+        </DialogHeader>
+        <FormularioMovimiento key={JSON.stringify([roles, acceso.vigenteDesde, acceso.vigenteHasta, acceso.soporteTemporal])}
+          acceso={acceso} iniciales={roles} pendiente={solicitud.isPending} error={solicitud.error}
+          enviar={solicitud.mutate} limpiar={solicitud.reset} />
+      </DialogContent>
+    </Dialog>}
+  </>
 }
 
 type FormularioProps = {
