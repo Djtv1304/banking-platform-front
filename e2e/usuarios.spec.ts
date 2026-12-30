@@ -388,6 +388,15 @@ test('E0-08 consulta la misma aprobacion al recuperar un cambio de roles', async
   expect(aprobaciones).toBe(1)
 })
 
+async function seleccionarPersonal(page: import('@playwright/test').Page) {
+  await page.goto('/usuarios')
+  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
+  const busqueda = page.waitForRequest(req => req.url().endsWith('/usuarios/busqueda') && req.postDataJSON().q === 'Ana')
+  await page.getByLabel('Buscar', { exact: true }).fill('Ana')
+  await busqueda
+  await page.getByRole('button', { name: 'Seleccionar a cajero.e104' }).click()
+}
+
 function responderBase(route: import('@playwright/test').Route) {
   const path = new URL(route.request().url()).pathname
   if (path === '/api/v1/auth/me') return route.fulfill({ json: {
@@ -401,6 +410,7 @@ function responderBase(route: import('@playwright/test').Route) {
   } })
   if (path === '/api/v1/catalogos/agencias') return route.fulfill({ json: [agenciaSeguridad] })
   if (path === '/api/v1/usuarios/32/agencias') return route.fulfill({ json: { idUsuario: 32, idAgenciaPrincipal: '001', agencias: [agenciaSeguridad], version: 1 } })
+  if (path === '/api/v1/usuarios/busqueda') return route.fulfill({ json: { items: [usuarioSeguridad], total: 1, page: 1, pageSize: 20 } })
   if (path === '/api/v1/aprobaciones') return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
   if (path === '/api/v1/aprobaciones/accesos') return route.fulfill({ json: { puedeVer: true, puedeSolicitar: true, pendientesParaMi: 0, diasResaltar: 3 } })
   if (path === '/api/v1/aprobaciones/notificaciones') return route.fulfill({ json: { items: [], total: 0 } })
@@ -512,7 +522,11 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  await page.getByRole('region', { name: 'Seguridad y acceso' }).getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
+  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
+  await expect(page.getByText('Gestionar vigencia y baja')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mis solicitudes de directorio' })).toHaveCount(0)
+  await seleccionarPersonal(page)
+  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   const dialogo = page.getByRole('dialog')
   await expect(dialogo.getByRole('checkbox', { checked: true })).toHaveCount(3)
   await expect(dialogo.getByRole('checkbox', { name: 'Cajero', exact: true })).toBeChecked()
@@ -594,8 +608,8 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
   await expect(page.getByText(/Ya tienes una solicitud de alta/)).toBeVisible()
   await page.keyboard.press('Escape')
   expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
-  await page.goto('/usuarios/32')
-  await page.getByRole('region', { name: 'Seguridad y acceso' }).getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
+  await seleccionarPersonal(page)
+  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
   const confirmarBaja = page.getByRole('button', { name: 'Enviar baja a aprobación' })
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('todas sus agencias')
@@ -604,10 +618,16 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
   await confirmarBaja.click()
   await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
   expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
+  await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
+  await page.getByRole('button', { name: 'Volver al listado de personal' }).click()
+  await expect(page.getByLabel('Buscar', { exact: true })).toHaveValue('Ana')
+  propia = true
+  await seleccionarPersonal(page)
+  await expect(page.getByText('No puedes gestionar tu propia cuenta desde el directorio.')).toBeVisible()
   for (const esPropia of [true, false]) {
     propia = esPropia
     permiso = esPropia
-    await page.reload()
+    await page.goto('/usuarios/32')
     await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
     await expect(page.getByText('Sin bloqueo', { exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
@@ -703,7 +723,7 @@ test('SEG-I04 · autorización efectiva, cancelación y código de soporte de ba
   await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
   await expect(gestionar).toHaveCount(0)
   administrar = true
-  await page.reload()
+  await seleccionarPersonal(page)
   const dialogo = page.getByRole('dialog')
   for (const cancelar of [true, false]) {
     await gestionar.click()
@@ -813,8 +833,10 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
   roles = ['ADMIN', 'SUPERVISOR']
   await page.goto('/usuarios/32')
-  await expect(gestionar).toBeVisible()
+  await expect(gestionar).toHaveCount(0)
   await expect(desbloquear).toBeVisible()
+  await seleccionarPersonal(page)
+  await expect(gestionar).toBeVisible()
   async function decisiones(aprobar: number, rechazar: number, cancelar: number) {
     await page.goto('/aprobaciones/71')
     await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible()
@@ -893,7 +915,7 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
       if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
       return responderBase(route)
     })
-    await p.goto('/usuarios/32')
+    await seleccionarPersonal(p)
     return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
   }
   const panel = await iniciar(page)
@@ -901,7 +923,7 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
   await expect(panel.getByText('Solicitud #92')).toHaveCount(0)
   const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
   await expect(gestionar).toBeDisabled()
-  await page.reload()
+  await seleccionarPersonal(page)
   await expect(panel.getByText('Pendiente', { exact: true })).toBeVisible()
   estado = 'Aprobada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()

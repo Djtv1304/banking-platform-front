@@ -1,5 +1,6 @@
-import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
-import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
+import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatRol } from '@/features/auth'
@@ -7,7 +8,7 @@ import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { fechaDirectorio, horaQuito, rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 import type { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
-import { Aviso, Button, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi, Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/shared/ui'
 import { movimientoSchema, sincronizarDirectorio, solicitarMovimiento } from '@/features/usuarios/api/directorio'
 import { ROLES_USUARIO, type UsuarioDetalle, type RolUsuario } from '@/features/usuarios/api/usuarios.contract'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
@@ -68,16 +69,38 @@ type DatosDirectorio = {
   acceso: Awaited<ReturnType<typeof leerAcceso>>
 }
 
-export function MovimientoDirectorio({ ficha, acceso }: DatosDirectorio) {
+export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimiento: SeguimientoDirectorio }) {
+  const t = useTranslate()
   const { solicitar } = useDirectorio()
-  const seguimiento = useSeguimientoDirectorio(!!solicitar, ficha.idUsuario)
+  const ficha = useUsuario(id, !!solicitar)
+  const propio = useCuentaPropia(ficha.data?.email)
+  const acceso = useAccesoPersonal(id, !!solicitar && ficha.isSuccess && ficha.data.idUsuario === id && !propio)
+  if (!solicitar) return null
+  if (ficha.isError) return <ErrorApi error={ficha.error} reintentar={() => void ficha.refetch()} />
+  if (ficha.isPending) return <Cargando texto={t('Cargando la ficha del usuario…')} />
+  if (ficha.data.idUsuario !== id) return <Aviso tono="error">{t('El usuario no está disponible.')}</Aviso>
+  return <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <h3 className="font-semibold text-heading [overflow-wrap:anywhere]">
+      {ficha.data.nombres} {ficha.data.apellidos} · {ficha.data.username}
+    </h3>
+    {propio ? <Aviso>{t('No puedes gestionar tu propia cuenta desde el directorio.')}</Aviso>
+      : acceso.isError ? <ErrorApi error={acceso.error} reintentar={() => void acceso.refetch()} />
+      : acceso.isPending ? <Cargando texto={t('Cargando la ficha del usuario…')} />
+      : acceso.data.idUsuario !== id ? <Aviso tono="error">{t('El usuario no está disponible.')}</Aviso>
+      : acceso.data.baja ? <Aviso>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>
+      : <MovimientoDirectorio ficha={ficha.data} acceso={acceso.data} seguimiento={seguimiento} />}
+  </div>
+}
+
+function MovimientoDirectorio({ ficha, acceso, seguimiento }: DatosDirectorio & { seguimiento: SeguimientoDirectorio }) {
+  const bloqueado = seguimiento.bloqueado || seguimiento.solicitudes.some(enCurso)
   const t = useTranslate()
   const actualizar = useActualizar()
   const [abierto, abrir] = useState(false)
   const solicitud = useMutation({
     mutationFn: solicitarMovimiento, retry: false,
     onSuccess: async resultado => {
-      seguimiento.registrar(resultado.solicitud.idSolicitud)
+      seguimiento.registrar(resultado.solicitud.idSolicitud, String(ficha.idUsuario))
       abrir(false)
       await actualizar()
     },
@@ -85,17 +108,14 @@ export function MovimientoDirectorio({ ficha, acceso }: DatosDirectorio) {
       if (toApiError(error).status === 409) await actualizar()
     },
   })
-  if (!solicitar || ficha.idUsuario !== acceso.idUsuario) return null
   const roles = rolesDirectorio(ficha)
-  return <>
-    <SeguimientoSolicitudes seguimiento={seguimiento} />
-    {!acceso.baja && <Dialog open={abierto && !seguimiento.bloqueado} onOpenChange={valor => {
+  return <Dialog open={abierto && !bloqueado} onOpenChange={valor => {
       if (solicitud.isPending) return
       solicitud.reset()
       abrir(valor)
     }}>
       <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal" disabled={solicitud.isPending || seguimiento.bloqueado}>
+        <Button type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal" disabled={solicitud.isPending || bloqueado}>
           {t('Gestionar vigencia y baja')}
         </Button>
       </DialogTrigger>
@@ -108,8 +128,7 @@ export function MovimientoDirectorio({ ficha, acceso }: DatosDirectorio) {
           acceso={acceso} iniciales={roles} pendiente={solicitud.isPending} error={solicitud.error}
           enviar={solicitud.mutate} limpiar={solicitud.reset} />
       </DialogContent>
-    </Dialog>}
-  </>
+    </Dialog>
 }
 
 type FormularioProps = {

@@ -1,5 +1,3 @@
-import { useQuery } from '@tanstack/react-query'
-import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
@@ -20,7 +18,7 @@ import { RolYAgencia } from '@/features/usuarios/components/detalle/RolYAgencia'
 import { SesionesUsuarioPanel } from '@/features/usuarios/components/detalle/SesionesUsuarioPanel'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import { SeguimientoCambioUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
-import { useUsuario } from '@/features/usuarios/hooks/useUsuarios'
+import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
 import { leerIdUsuario } from '@/features/usuarios/lib/filtros'
 import { iniciales, nombreCompleto, tonoEstado } from '@/features/usuarios/lib/formato'
@@ -35,11 +33,11 @@ export function DetalleUsuarioPage() {
   const idUsuario = leerIdUsuario(param)
   const roles = useAuthStore((state) => state.user?.roles)
   const sesion = useAuthStore((state) => state.user)
-  const emailSesion = sesion?.email?.trim().toLowerCase()
   const anterior = accesoUsuarios(roles ?? [], usePermisos())
   const acceso = { consulta: usePuedeFuncion('usuarios.consultar', anterior.consulta), creacion: usePuedeFuncion('usuarios.administrar', anterior.creacion) }
   const usuario = useUsuario(idUsuario, acceso.consulta)
 
+  const esPropio = useCuentaPropia(usuario.data?.email)
   const contenido = (() => {
     if (!acceso.consulta) {
       return <Aviso tono="error">{t("No tienes permiso para gestionar usuarios. Se requiere el rol ADMIN.")}</Aviso>
@@ -58,7 +56,6 @@ export function DetalleUsuarioPage() {
       )
     }
     if (!usuario.data) return null
-    const esPropio = !emailSesion || emailSesion === usuario.data.email.trim().toLowerCase()
     return <FichaUsuario key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version, usuario.data.idUsuario])} usuario={usuario.data} esPropio={esPropio} verAcceso={anterior.consulta && acceso.creacion} actualizando={usuario.isFetching} />
   })()
 
@@ -77,13 +74,8 @@ export function DetalleUsuarioPage() {
 }
 
 function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcceso: boolean; usuario: UsuarioDetalle; esPropio: boolean; actualizando: boolean }) {
-  const actor = useAuthStore(s => s.user)
   const [errorBaja, registrarBaja] = useState<unknown>()
-  const accesoPersonal = useQuery({
-    queryKey: ['usuarios', 'acceso', actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, usuario.idUsuario],
-    queryFn: ({ signal }) => leerAcceso(usuario.idUsuario, signal),
-    enabled: verAcceso, retry: false, refetchInterval: 30000, gcTime: 0,
-  })
+  const accesoPersonal = useAccesoPersonal(usuario.idUsuario, verAcceso)
   const baja = !!errorBaja || !!accesoPersonal.data?.baja
   const notificarBaja = (error: unknown) => {
     registrarBaja(error)

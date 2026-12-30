@@ -1,7 +1,7 @@
 import { Pestanas } from '@/features/boveda/components/Pestanas'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
-import { Sincronizar } from '@/features/usuarios/components/Directorio'
+import { PersonalSeleccionado, Sincronizar } from '@/features/usuarios/components/Directorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
 import { useState } from 'react'
@@ -55,7 +55,13 @@ export function UsuariosPage() {
   const [vista, setVista] = useState<'usuarios' | 'directorio'>('usuarios')
   const directorio = conDirectorio && vista === 'directorio'
   const [creando, setCreando] = useState<'directorio' | 'normal' | null>(null)
-  const seguimiento = useSeguimientoDirectorio(!!solicitar)
+  const seguimiento = useSeguimientoDirectorio(directorio && !!solicitar && acceso.consulta)
+  const [seleccion, seleccionar] = useState<{ alcance: string; id: number } | null>(null)
+  const personal = solicitar && seleccion?.alcance === seguimiento.alcance ? seleccion.id : null
+  const seguimientoVisible = personal === null ? seguimiento : {
+    ...seguimiento,
+    solicitudes: seguimiento.solicitudes.filter(s => s.idObjetivo === String(personal)),
+  }
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
   const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
@@ -102,8 +108,22 @@ export function UsuariosPage() {
     return (
       <div className="flex flex-col gap-4">
         {usuarios.isError && <Aviso tono="error" error={usuarios.error}>{errorListado(usuarios.error)}</Aviso>}
+        {directorio ? <ul className="divide-y divide-border">
+          {items.map(persona => <li key={persona.idUsuario} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
+              <p className="font-medium text-heading">{nombreCompleto(persona)}</p>
+              <p className="text-sm text-muted-foreground">{persona.username} · #{persona.idUsuario}</p>
+            </div>
+            <Button variant="outline" size="sm" disabled={usuarios.isFetching || usuarios.isError}
+              aria-label={t('Seleccionar a {nombre}', { nombre: persona.username })}
+              onClick={() => seleccionar({ alcance: seguimiento.alcance, id: persona.idUsuario })}>
+              {t('Seleccionar')}
+            </Button>
+          </li>)}
+        </ul> : <>
         <div className="self-end"><ExportarCsvButton ruta={USUARIOS_ENDPOINTS.listar} metodo="POST" parametros={filtrosUsuariosEnCuerpo(armarParametros(filtros, orden, page))} archivo="usuarios.csv" etiqueta={t('Exportar página CSV')} /></div>
         <TablaUsuarios usuarios={items} orden={orden} ocupado={usuarios.isFetching} onOrdenar={ordenar} />
+        </>}
         <Paginacion
           resumen={t(total === 1 ? 'Página {pagina} de {paginas} · {total} usuario' : 'Página {pagina} de {paginas} · {total} usuarios', { pagina: page, paginas: totalPaginas(total, pageSize), total })}
           page={page}
@@ -114,6 +134,16 @@ export function UsuariosPage() {
       </div>
     )
   })()
+
+  const listado = <>
+    <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
+      <FiltrosUsuarios buscando={usuarios.isFetching} aplicados={aplicados} onBuscar={buscar} iniciales={filtros} />
+    </section>
+
+    <section aria-label={t(directorio ? 'Personal del directorio' : 'Usuarios')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+      {resultado}
+    </section>
+  </>
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
@@ -145,11 +175,15 @@ export function UsuariosPage() {
       {conDirectorio && <div id="usuarios-panel-directorio" role="tabpanel" aria-labelledby="usuarios-tab-directorio" hidden={!directorio} tabIndex={0}>
         <section className="min-w-0 space-y-4">
           <h2 className="sr-only">{t('Directorio corporativo')}</h2>
-          <div className="flex flex-wrap gap-3">
+          {personal !== null ? <>
+            <Button variant="outline" onClick={() => seleccionar(null)}>{t('Volver al listado de personal')}</Button>
+            {directorio && <PersonalSeleccionado key={personal} id={personal} seguimiento={seguimientoVisible} />}
+          </> : <div className="flex flex-wrap gap-3">
             {solicitar && <Button disabled={seguimiento.bloqueado} onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
-            {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version])} />}
-          </div>
-          {solicitar && <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} />}
+            {sincronizar && <Sincronizar key={seguimiento.alcance} />}
+          </div>}
+          {directorio && solicitar && <SeguimientoSolicitudes key={JSON.stringify([seguimiento.alcance, personal])} seguimiento={seguimientoVisible} />}
+          {directorio && solicitar && personal === null && listado}
         </section>
       </div>}
 
@@ -186,13 +220,7 @@ export function UsuariosPage() {
           </div>
         )}
 
-        <section className="rounded-3xl border border-border bg-card p-6 not-dark:shadow-xl not-dark:shadow-brand-ink/5 sm:p-8">
-          <FiltrosUsuarios buscando={usuarios.isFetching} aplicados={aplicados} onBuscar={buscar} iniciales={filtros} />
-        </section>
-
-        <section aria-label={t('Usuarios')} className="rounded-3xl border border-border bg-card p-6 sm:p-8">
-          {resultado}
-        </section>
+        {!directorio && listado}
       </div>
 
       {creando && (creando === 'directorio' ? solicitar : acceso.creacion) && (
