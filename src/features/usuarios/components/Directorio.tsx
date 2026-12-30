@@ -1,5 +1,5 @@
-import { ExcepcionMfa } from './ExcepcionMfa'
-import { mfaDisponible } from '../api/excepcionMfa'
+import { ExcepcionMfa } from '@/features/usuarios/components/ExcepcionMfa'
+import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
 import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'

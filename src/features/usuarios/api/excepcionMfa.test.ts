@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { excepcionSchema } from './excepcionMfa'
+import { excepcionSchema } from '@/features/usuarios/api/excepcionMfa'
 
 const datos = { horas: 2, motivo: 'Reposición de dispositivo', controles: 'Supervisión del responsable' }
 
