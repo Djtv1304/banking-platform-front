@@ -1,6 +1,10 @@
 export const parametrosLocalizationMessages = {
   "Historial de valores": "Value history",
-  "Sin valor previo": "No previous value",
+  "Sin valor anterior vigente": "No previous value in effect",
+  "No se puede determinar el valor anterior.": "The previous value cannot be determined.",
+  "Sin fecha límite": "No end date",
+  "Propuesta incompleta": "Incomplete proposal",
+  "Registro incompleto": "Incomplete record",
   "Diseño del comprobante de ventanilla": "Counter receipt layout",
   "Cargando diseño del comprobante…": "Loading receipt layout…",
   "Título del comprobante": "Receipt title",

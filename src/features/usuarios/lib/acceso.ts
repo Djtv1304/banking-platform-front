@@ -12,3 +12,8 @@ export function accesoUsuarios(roles: readonly string[], permisos: readonly stri
   const consulta = lista.some((rol) => (ROLES_GESTION_USUARIOS as readonly string[]).includes(rol))
   return { consulta, creacion: hasPermission(permisos, PERMISOS.usuariosEditar) }
 }
+
+/** Mismo alcance de entidad que Actor.global_admin en SEG-I04. */
+export function esAdministradorGlobal(roles: readonly string[]) {
+  return roles.includes('ADMIN') && !roles.includes('CAJERO') && !roles.includes('ASESOR')
+}

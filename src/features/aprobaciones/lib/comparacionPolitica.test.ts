@@ -13,28 +13,33 @@ const datos = {
   despues: { valor: '2', vigenciaDesde: '2024-03-01' },
 }
 
-it('usa el intervalo inclusivo de la víspera y preserva los valores históricos sin aplicar los límites actuales', () => {
+it('usa el intervalo inclusivo de la fecha propuesta y preserva los valores históricos sin aplicar los límites actuales', () => {
   const copia = structuredClone(datos)
   const resultado = compararPolitica(controles[0], datos)
-  expect(resultado?.anterior).toEqual(anterior)
+  expect(resultado?.anterior).toEqual(datos.antes.valores[0])
   expect(resultado?.valores).toHaveLength(3)
   expect(datos).toEqual(copia)
 })
 
-it('elige el último inicio aplicable aunque el historial esté desordenado y la propuesta sea futura', () => {
-  const antes = { valores: [{ ...anterior, vigenciaHasta: null }, { valor: 2, vigenciaDesde: '2098-12-31' }] }
-  const despues = { valor: '3', vigenciaDesde: '2099-01-01' }
-  expect(compararPolitica(controles[0], { ...datos, antes, despues })?.anterior?.valor).toBe(2)
+it('incluye el día final y no anticipa el cierre de una fila', () => {
+  const antes = { valores: [anterior] }
+  const despues = { valor: '2', vigenciaDesde: '2024-02-29' }
+  expect(compararPolitica(controles[0], { ...datos, antes, despues })?.anterior).toEqual(anterior)
+  expect(compararPolitica(controles[0], { ...datos, antes })).toMatchObject({ anterior: undefined, incierto: false })
 })
 
-it('no inventa un valor si la vigencia terminó antes de la víspera', () => {
-  const antes = { valores: [{ ...anterior, vigenciaHasta: '2024-02-28' }] }
-  expect(compararPolitica(controles[0], { ...datos, antes })?.anterior).toBeUndefined()
+it('no elige arbitrariamente una fila solapada o incompleta', () => {
+  const abiertas = datos.antes.valores[0]
+  for (const valores of [[abiertas, { ...anterior, vigenciaHasta: null }], [abiertas, { valor: '2' }]]) {
+    const resultado = compararPolitica(controles[0], { ...datos, antes: { valores } })
+    expect(resultado).toMatchObject({ anterior: undefined, incierto: true })
+    expect(resultado?.valores).toHaveLength(2)
+  }
 })
 
-it('delega al comparador general las demás operaciones y los formatos no reconocidos', () => {
+it('limita la presentación especial a las políticas y señala datos ausentes', () => {
   expect(compararPolitica(undefined, datos)).toBeUndefined()
   expect(compararPolitica(controles[0], { ...datos, tipoObjetivo: 'SubProducto' })).toBeUndefined()
-  expect(compararPolitica(controles[0], { ...datos, antes: { valor: '5' } })).toBeUndefined()
-  expect(compararPolitica(controles[0], { ...datos, despues: { valor: '3' } })).toBeUndefined()
+  expect(compararPolitica(controles[0], { ...datos, antes: {} })?.incierto).toBe(true)
+  expect(compararPolitica(controles[0], { ...datos, despues: {} })?.incierto).toBe(true)
 })
