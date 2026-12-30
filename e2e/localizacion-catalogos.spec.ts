@@ -238,7 +238,7 @@ test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', as
   await page.route('**/api/v1/catalogos/oficiales', route => route.fulfill({ json: ['ciiu'] }))
   await page.route('**/api/v1/catalogos/oficiales/ciiu/ediciones', route => route.fulfill({ json: [] }))
   await page.route('**/api/v1/catalogos/oficiales/ciiu/valores', route => route.fulfill({ json: {
-    valores: [{ codigo: '02', nombre: 'Silvicultura', padre: 'A' }, { codigo: 'A0210', nombre: 'Detalle', padre: 'A021' }],
+    valores: [{ codigo: 'A02', nombre: 'Silvicultura', padre: 'A' }, { codigo: 'A0210', nombre: 'Detalle', padre: 'A021' }],
     siguiente: null,
   } }))
   await page.route('**/api/v1/catalogos/actividades-economicas', route => route.fulfill({ json: [
@@ -249,6 +249,7 @@ test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', as
   ] }))
 
   await page.goto('/catalogos?catalogo=oficiales')
+  await expect(page.getByRole('row', { name: /A02 Silvicultura/ })).toBeVisible()
   await expect(page.getByRole('row', { name: /A0210/ }).getByRole('link')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Revisar archivo' })).toHaveCount(0)
   await page.getByRole('link', { name: 'Consultar equivalencias vigentes de la división 02' }).click()
