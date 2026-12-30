@@ -1,3 +1,5 @@
+import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
+import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { LockKeyholeOpen, RefreshCw, ShieldCheck } from 'lucide-react'
@@ -7,7 +9,8 @@ import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-
 import { toApiError } from '@/shared/api'
 import { Button, Cargando, ErrorApi, Input } from '@/shared/ui'
 
-export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean }) {
+export function SeguridadAcceso({ usuario, propio }: { usuario: UsuarioDetalle; propio: boolean }) {
+  const id = usuario.idUsuario
   const t = useTranslate()
   const localize = useTranslateKnown()
   const idioma = useLanguage()
@@ -82,6 +85,9 @@ export function SeguridadAcceso({ id, propio }: { id: number; propio: boolean })
           <p id="ayuda-referencia" className="w-full text-xs text-muted-foreground">{t('Usa de 4 a 60 letras sin tildes, números o guiones (-, _). Empieza con letra o número. Evita datos personales y secretos.')}</p>
         </form>}
       </div>}
+      {!propio && !a.baja && <MovimientoDirectorio
+        key={JSON.stringify([actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, actor?.autorizacion?.version, id])}
+        ficha={usuario} acceso={a} />}
     </>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :

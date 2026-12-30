@@ -456,6 +456,13 @@ test('directorios envia filtros personales en el cuerpo para buscar y exportar',
   }
 })
 
+const accesoDirectorio = {
+  idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-01-10T13:00:17.123456Z', vigenteHasta: '2026-01-12T13:00:00Z',
+  baja: null, soporteTemporal: true, intentosFallidos: 0, bloqueoHasta: null,
+  bloqueoTemporal: false, identidadVerificada: false, fueraDeVigencia: false, inactivoPorDesuso: false,
+  politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
+}
+
 test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 390, height: 844 })
@@ -471,7 +478,8 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
       permisos: ['seg:directorio:solicitar', 'seg:directorio:aprobar', 'seg:directorio:sincronizar'],
       idOrganizacion: null, idAgencia: '001',
     } })
-    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] } })
     if (path === '/api/v1/usuarios/directorio/movimientos') {
       movimientos.push(req.postDataJSON())
       return route.fulfill({ status: 202, json: { idSolicitud: 71, estado: 'Pendiente', requiereAprobacion: true } })
@@ -498,10 +506,16 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  await page.getByText('Directorio corporativo').click()
-  await page.getByRole('checkbox', { name: 'Cajero', exact: true }).check()
-  await page.getByLabel('Soporte temporal', { exact: false }).check()
-  await page.getByLabel('Desde (inclusive)').fill('2026-01-10T08:00')
+  await page.getByRole('region', { name: 'Seguridad y acceso' }).getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
+  const dialogo = page.getByRole('dialog')
+  await expect(dialogo.getByRole('checkbox', { checked: true })).toHaveCount(3)
+  await expect(dialogo.getByRole('checkbox', { name: 'Cajero', exact: true })).toBeChecked()
+  await expect(dialogo.getByLabel('Soporte temporal', { exact: false })).toBeChecked()
+  await expect(dialogo.getByLabel('Desde (inclusive)')).toHaveValue('2026-01-10T08:00')
+  await expect(dialogo.getByLabel('Hasta (exclusivo)')).toHaveValue('2026-01-12T08:00')
+  await dialogo.getByLabel('Confirmo el reemplazo', { exact: false }).check()
+  await expect(dialogo.getByRole('button', { name: 'Enviar a aprobación' })).toBeDisabled()
+  await dialogo.getByLabel('Hasta (exclusivo)').fill('')
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   const enviar = page.getByRole('button', { name: 'Enviar a aprobación' })
   await expect(enviar).toBeDisabled()
@@ -509,8 +523,8 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   await enviar.click()
   await page.getByRole('link', { name: 'Solicitud #71' }).click()
-  expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO'], soporte: true,
-    desde: '2026-01-10T08:00:00-05:00', hasta: '2026-01-11T08:00:00-05:00' }])
+  expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO', 'ASESOR'], soporte: true,
+    desde: accesoDirectorio.vigenteDesde, hasta: '2026-01-11T08:00:00-05:00' }])
   await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible({ timeout: 25000 })
   await expect(page.getByRole('button', { name: /^(Aprobar|Rechazar)$/ })).toHaveCount(0)
   sujeto = 'qa2'
@@ -542,7 +556,8 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
       roles: ['ADMIN'], permisos: permiso ? ['seg:directorio:solicitar'] : [],
       idOrganizacion: null, idAgencia: '001',
     } })
-    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] } })
     if (path === '/api/v1/usuarios/directorio/movimientos') {
       movimientos.push(req.postDataJSON())
       return route.fulfill({ status: 202, json: {
@@ -562,10 +577,13 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
   await expect(page.getByRole('link', { name: 'Solicitud #81' })).toBeVisible()
   expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
   await page.goto('/usuarios/32')
-  await page.getByText('Directorio corporativo').click()
+  await page.getByRole('region', { name: 'Seguridad y acceso' }).getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
+  const confirmarBaja = page.getByRole('button', { name: 'Enviar baja a aprobación' })
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('todas sus agencias')
+  await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
-  await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+  await confirmarBaja.click()
   await expect(page.getByRole('link', { name: 'Solicitud #82' })).toBeVisible()
   expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
   for (const esPropia of [true, false]) {
@@ -573,7 +591,8 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     permiso = esPropia
     await page.reload()
     await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
-    await expect(page.getByText('Directorio corporativo')).toHaveCount(0)
+    await expect(page.getByText('Sin bloqueo', { exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
   }
 })
 
@@ -637,4 +656,54 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
   await expect(panel.getByText('Sin bloqueo', { exact: true })).toBeVisible()
   await expect(boton).toHaveCount(0)
   expect(enviados).toEqual([{ referencia: 'CASO-123' }, { referencia: 'CASO-456' }])
+})
+
+test('SEG-I04 · autorización efectiva, cancelación y código de soporte de baja', async ({ page }) => {
+  let administrar = false
+  let envios = 0
+  await page.route('**/api/v1/**', async route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa-admin', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:directorio:solicitar'], idOrganizacion: null, idAgencia: '001',
+      autorizacion: { activa: true, version: 'a'.repeat(64), rutas: ['/usuarios'],
+        funciones: administrar ? ['usuarios.consultar', 'usuarios.administrar'] : ['usuarios.consultar'] },
+    } })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/directorio/movimientos') {
+      envios++
+      expect(req.headers()['x-request-id']).toBeTruthy()
+      expect(req.postDataJSON()).toEqual({ accion: 'Baja', usuario: 32 })
+      return route.fulfill({ status: 409, contentType: 'application/problem+json', json: { code: 'BAJA_INVALIDA', traceId: 'qa-directorio-1070' } })
+    }
+    return responderBase(route)
+  })
+  await page.goto('/usuarios/32')
+  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
+  await expect(gestionar).toHaveCount(0)
+  administrar = true
+  await page.reload()
+  const dialogo = page.getByRole('dialog')
+  for (const cancelar of [true, false]) {
+    await gestionar.click()
+    expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
+    await dialogo.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
+    const confirmar = dialogo.getByLabel('Confirmo la solicitud de baja', { exact: false })
+    await expect(confirmar).not.toBeChecked()
+    await confirmar.check()
+    if (cancelar) {
+      await dialogo.getByRole('button', { name: 'Cancelar', exact: true }).click()
+      await expect(dialogo).toHaveCount(0)
+      expect(envios).toBe(0)
+    } else {
+      await dialogo.getByRole('button', { name: 'Enviar baja a aprobación' }).click()
+      await expect(dialogo.getByText('qa-directorio-1070')).toBeVisible()
+      await expect(dialogo.getByRole('button', { name: /Copiar/ })).toBeVisible()
+      await expect(confirmar).not.toBeChecked()
+    }
+  }
+  expect(envios).toBe(1)
 })

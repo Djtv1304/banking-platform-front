@@ -1,5 +1,4 @@
 import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
-import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
 import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -134,11 +133,10 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso id={usuario.idUsuario} propio={esPropio} />}
+      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
-          {!esPropio && <MovimientoDirectorio usuario={usuario.idUsuario} />}
           <RolYAgencia usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
