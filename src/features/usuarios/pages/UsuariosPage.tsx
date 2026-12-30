@@ -37,7 +37,8 @@ export function UsuariosPage() {
     const normalizado = toApiError(error)
     return [403, 429, 503].includes(normalizado.status ?? 0) ? tKnown(mensajeErrorListado(normalizado)) : normalizado.message
   }
-  const roles = useAuthStore((state) => state.user?.roles)
+  const sesion = useAuthStore((state) => state.user)
+  const roles = sesion?.roles
   const anterior = accesoUsuarios(roles ?? [], usePermisos())
   const acceso = { consulta: usePuedeFuncion('usuarios.consultar', anterior.consulta), creacion: usePuedeFuncion('usuarios.administrar', anterior.creacion) }
   const [searchParams, setSearchParams] = useSearchParams()
@@ -132,7 +133,7 @@ export function UsuariosPage() {
           <h2 className="text-xl font-semibold text-heading">{t('Directorio corporativo')}</h2>
           <div className="flex flex-wrap gap-3">
             {solicitar && <Button onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
-            {sincronizar && <Sincronizar />}
+            {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version])} />}
           </div>
           {solicitud && <Pendiente id={solicitud} />}
         </section>

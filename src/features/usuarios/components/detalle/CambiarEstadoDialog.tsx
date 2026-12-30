@@ -80,12 +80,13 @@ interface CambiarEstadoDialogProps {
   usuario: UsuarioDetalle
   /** Estado al que se quiere llevar al usuario; null = cerrado */
   destino: EstadoUsuario | null
+  onBaja: (error: unknown) => void
   onCerrar: () => void
   onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** AUT-08 · `{ estado }` y, al bloquear, `motivo` y `observaciones`. Bloquear o desactivar corta sus sesiones */
-export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: CambiarEstadoDialogProps) {
+export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuardado }: CambiarEstadoDialogProps) {
   const traducir = useTranslate()
   const localize = useMensajeValidacion()
   const mensajeErrorCambio = useMensajeErrorCambio()
@@ -129,6 +130,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onGuardado }: 
         : 'Activamos a {nombre}. Ya puede volver a ingresar.'
       onGuardado({ mensaje, valores: { nombre } })
     } catch (error) {
+      if (toApiError(error).code === 'BAJA_PERSONAL_REGISTRADA') return onBaja(error)
       for (const { field, message } of toApiError(error).fields) {
         const campo = nombreCampo(field)
         if (campo === 'motivo' || campo === 'observaciones') setError(campo, { type: 'server', message }, { shouldFocus: true })

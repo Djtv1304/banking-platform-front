@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query'
+import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
-import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
 import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -33,8 +34,8 @@ export function DetalleUsuarioPage() {
   const { idUsuario: param } = useParams()
   const idUsuario = leerIdUsuario(param)
   const roles = useAuthStore((state) => state.user?.roles)
-  const idSesion = useAuthStore((state) => state.user?.idUsuario)
-  const emailSesion = useAuthStore((state) => state.user?.email)
+  const sesion = useAuthStore((state) => state.user)
+  const emailSesion = sesion?.email?.trim().toLowerCase()
   const anterior = accesoUsuarios(roles ?? [], usePermisos())
   const acceso = { consulta: usePuedeFuncion('usuarios.consultar', anterior.consulta), creacion: usePuedeFuncion('usuarios.administrar', anterior.creacion) }
   const usuario = useUsuario(idUsuario, acceso.consulta)
@@ -57,8 +58,8 @@ export function DetalleUsuarioPage() {
       )
     }
     if (!usuario.data) return null
-    const esPropio = idSesion === String(usuario.data.idUsuario) || (!!emailSesion && emailSesion.trim().toLowerCase() === usuario.data.email.trim().toLowerCase())
-    return <FichaUsuario key={usuario.data.idUsuario} usuario={usuario.data} esPropio={esPropio} verAcceso={anterior.consulta && acceso.creacion} actualizando={usuario.isFetching} />
+    const esPropio = !emailSesion || emailSesion === usuario.data.email.trim().toLowerCase()
+    return <FichaUsuario key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario, sesion?.idAgencia, sesion?.autorizacion?.version, usuario.data.idUsuario])} usuario={usuario.data} esPropio={esPropio} verAcceso={anterior.consulta && acceso.creacion} actualizando={usuario.isFetching} />
   })()
 
   return (
@@ -76,6 +77,18 @@ export function DetalleUsuarioPage() {
 }
 
 function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcceso: boolean; usuario: UsuarioDetalle; esPropio: boolean; actualizando: boolean }) {
+  const actor = useAuthStore(s => s.user)
+  const [errorBaja, registrarBaja] = useState<unknown>()
+  const accesoPersonal = useQuery({
+    queryKey: ['usuarios', 'acceso', actor?.idOrganizacion, actor?.idUsuario, actor?.idAgencia, usuario.idUsuario],
+    queryFn: ({ signal }) => leerAcceso(usuario.idUsuario, signal),
+    enabled: verAcceso, retry: false, refetchInterval: 30000, gcTime: 0,
+  })
+  const baja = !!errorBaja || !!accesoPersonal.data?.baja
+  const notificarBaja = (error: unknown) => {
+    registrarBaja(error)
+    void accesoPersonal.refetch()
+  }
   const puedeCerrarSesiones = useAuthStore((state) => state.user?.roles.includes('ADMIN')
     && state.user.permisos.includes('seg-sesion-cerrar'))
   const t = useTranslate()
@@ -134,16 +147,16 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso id={usuario.idUsuario} propio={esPropio} />}
+      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
+      {baja && <Aviso tono="error" error={errorBaja}>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
-          {!esPropio && <MovimientoDirectorio usuario={usuario.idUsuario} />}
           <RolYAgencia usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
         <div className="lg:sticky lg:top-0">
-          <AccesoUsuario usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
+          <AccesoUsuario usuario={usuario} esPropio={esPropio} sinBaja={verAcceso && accesoPersonal.isSuccess && !baja} onBaja={notificarBaja} onGuardado={setAviso} />
         </div>
       </div>
     </>

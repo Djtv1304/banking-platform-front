@@ -29,8 +29,12 @@ export async function solicitarMovimiento(m: z.input<typeof movimientoSchema>) {
 }
 
 export async function sincronizarDirectorio() {
-  const { data, status } = await apiClient.post<unknown>(base + '/sincronizar')
+  const { data, status, headers } = await apiClient.post<unknown>(base + '/sincronizar')
   const respuesta = resumen.safeParse(data)
   if (status !== 200 || !respuesta.success) throw new ApiError('No se pudo confirmar la sincronización.', status, 'respuesta_invalida')
-  return respuesta.data
+  const conteo = respuesta.data
+  const traza = headers?.['x-request-id']
+  const parcial = conteo.errores && typeof traza === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(traza)
+    ? new ApiError('', status, 'SINCRONIZACION_PARCIAL', [], traza) : undefined
+  return { conteo, parcial }
 }

@@ -1,12 +1,14 @@
 import { useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
-import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
+import { accesoUsuarios, esAdministradorGlobal } from '@/features/usuarios/lib/acceso'
 
 export function useDirectorio() {
   const user = useAuthStore(s => s.user)
   const acceso = accesoUsuarios(user?.roles ?? [], usePermisos())
   const administrar = usePuedeFuncion('usuarios.administrar', acceso.creacion)
+  const global = acceso.consulta && administrar && esAdministradorGlobal(user?.roles ?? [])
   return {
-    solicitar: acceso.consulta && administrar && user?.permisos.includes('seg:directorio:solicitar'),
-    sincronizar: acceso.consulta && user?.permisos.includes('seg:directorio:sincronizar'),
+    solicitar: global && user?.permisos.includes('seg:directorio:solicitar'),
+    desbloquear: global && user?.permisos.includes('seg:personal:desbloquear'),
+    sincronizar: global && user?.permisos.includes('seg:directorio:sincronizar'),
   }
 }
