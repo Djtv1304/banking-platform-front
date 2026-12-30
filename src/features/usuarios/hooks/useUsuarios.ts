@@ -1,3 +1,5 @@
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { enCurso, objetivoAlta } from '@/features/usuarios/api/seguimientoDirectorio'
 import { solicitarMovimiento } from '@/features/usuarios/api/directorio'
 import { keepPreviousData, skipToken, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -34,12 +36,24 @@ export const useUsuarios = (params: Record<string, string>, habilitado: boolean)
   })
 
 /** AUT-06 · Al crear, el listado se vuelve a pedir para que aparezca el nuevo usuario */
-export function useCrearUsuario(directorio = false) {
+export function useCrearUsuario(directorio?: SeguimientoDirectorio) {
   const cache = useQueryClient()
   return useMutation({
-    mutationFn: (alta: Parameters<typeof crearUsuario>[0]): ReturnType<typeof crearUsuario> => directorio ? solicitarMovimiento({ accion: 'Alta', alta }) : crearUsuario(alta),
+    mutationFn: async (alta: Parameters<typeof crearUsuario>[0]): ReturnType<typeof crearUsuario> => {
+      if (!directorio) return crearUsuario(alta)
+      const objetivo = await objetivoAlta(alta.email)
+      if (directorio.solicitudes.some(s => s.idObjetivo === objetivo && enCurso(s))) {
+        throw new ApiError('', 409, 'ALTA_EN_CURSO')
+      }
+      const resultado = await solicitarMovimiento({ accion: 'Alta', alta })
+      directorio.registrar(resultado.solicitud.idSolicitud, objetivo)
+      return resultado
+    },
     onError: error => {
-      if (directorio && toApiError(error).status === 409) return cache.invalidateQueries({ queryKey: USUARIOS_KEY })
+      if (directorio && toApiError(error).status === 409) {
+        directorio.actualizar()
+        if (toApiError(error).code !== 'ALTA_EN_CURSO') return cache.invalidateQueries({ queryKey: USUARIOS_KEY })
+      }
     },
     retry: false,
     onSuccess: (resultado) => {

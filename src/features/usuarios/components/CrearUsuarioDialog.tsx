@@ -1,3 +1,4 @@
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -35,7 +36,7 @@ const VACIO: CrearUsuarioInput = { username: '', nombres: '', apellidos: '', ema
 const CAMPOS = new Set<string>(Object.keys(VACIO))
 
 interface CrearUsuarioDialogProps {
-  directorio?: boolean
+  directorio?: SeguimientoDirectorio
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirmado: (resultado: ResultadoAltaUsuario) => void
@@ -78,6 +79,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
   }
 
   const enviar = handleSubmit(async (datos) => {
+    if (pendiente || directorio?.bloqueado) return
     try {
       const idAgencias = [...new Set([datos.idAgencia, ...(varias && agregarMas ? adicionales.filter((id) => id !== datos.idAgencia) : [])])]
       const resultado = await creacion.mutateAsync({ ...datos, idAgencias })
@@ -98,6 +100,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
 
   const errorCreacion = () => {
     const e = toApiError(creacion.error)
+    if (directorio && e.code === 'ALTA_EN_CURSO') return t('Ya tienes una solicitud de alta para este correo. Revisa Mis solicitudes de directorio.')
     if (directorio && e.status === 409) return t('Conflicto. Revisa los datos actualizados antes de reintentar.')
     if (directorio && e.status === 403) return t('No tienes autorización para esta operación.')
     if (directorio && e.status === 404) return t('El usuario no está disponible.')
@@ -267,7 +270,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
             <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
               {t('Cancelar')}
             </Button>
-            <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
+            <Button type="submit" disabled={pendiente || directorio?.bloqueado} className="min-h-11 rounded-xl px-6 font-semibold">
               {pendiente ? <LoaderCircle className="animate-spin" /> : <MailPlus />}
               {pendiente ? localize('Enviando…') : directorio ? t('Solicitar alta') : localize('Registrar usuario')}
             </Button>
