@@ -80,6 +80,7 @@ export function TablaCatalogo({
   // Tolerante: un descriptor guardado antes de esta versión (o de un backend anterior) no trae camposAlta
   const permiteAlta = (catalogo.camposAlta ?? []).length > 0
   const campos = catalogo.campos.filter((c) => !ocultos.includes(c.nombre))
+  const tieneCamposEditables = campos.some((c) => c.editable)
 
   // Catálogos sensibles: primero el código de confirmación
   const [pidiendoCodigo, setPidiendoCodigo] = useState<RegistroCatalogo | null>(null)
@@ -164,13 +165,14 @@ export function TablaCatalogo({
                 </td>
                 {mostrarAcciones && (
                   <td className="px-3 py-2 text-right whitespace-nowrap">
-                    {(esComision || puedeEditar) && (
+                    {(esComision || (puedeEditar && r.vigenciaProtegida !== true &&
+                      (catalogo.estadoEditable !== false || tieneCamposEditables))) && (
                       <Button variant="ghost" size="sm" onClick={() => setEditando(r)} aria-label={t(esComision && !editaComision ? 'Consultar registro {id}' : 'Editar registro {id}', { id: r.id })}>
                         {esComision && !editaComision ? <Eye /> : <Pencil />}
                         {t(esComision && !editaComision ? 'Consultar' : 'Editar')}
                       </Button>
                     )}
-                    {!esComision && puedeEliminar && (
+                    {!esComision && puedeEliminar && catalogo.estadoEditable !== false && (
                       <Button
                         variant="ghost"
                         size="sm"
