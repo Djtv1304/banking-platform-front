@@ -24,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Escaneo ZAP baseline
         env:
           TARGET: ${{ vars.DAST_TARGET_URL }}
@@ -38,10 +42,15 @@ jobs:
             zopts="-config replacer.full_list(0).description=cf-id -config replacer.full_list(0).enabled=true -config replacer.full_list(0).matchtype=REQ_HEADER -config replacer.full_list(0).matchstr=CF-Access-Client-Id -config replacer.full_list(0).regex=false -config replacer.full_list(0).replacement=${CF_ID} -config replacer.full_list(1).description=cf-secret -config replacer.full_list(1).enabled=true -config replacer.full_list(1).matchtype=REQ_HEADER -config replacer.full_list(1).matchstr=CF-Access-Client-Secret -config replacer.full_list(1).regex=false -config replacer.full_list(1).replacement=${CF_SECRET}"
             zargs=(-z "$zopts")
           fi
-          # -I: los avisos no rompen el job (endurecer luego con un archivo de reglas -c)
+          # -I: los avisos no rompen el job; un hallazgo alto lo falla el paso siguiente
           docker run --rm -v "$PWD/zap-out:/zap/wrk:rw" \
-            ghcr.io/zaproxy/zaproxy:2.17.0 \
+            ghcr.io/zaproxy/zaproxy:2.17.0@sha256:9624669db72f54d86c4b46a7064518bd9bf79d8c61a4c31befa9923489f328af \
             zap-baseline.py -t "$TARGET" -r zap-report.html -J zap-report.json -I "${zargs[@]}"
+
+      - name: Bloquear hallazgos altos
+        env:
+          TARGET: ${{ vars.DAST_TARGET_URL }}
+        run: node .github/scripts/verificar-zap.mjs "$TARGET" < zap-out/zap-report.json
 
       - name: Recuperar permisos del reporte
         if: always()

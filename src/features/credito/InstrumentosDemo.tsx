@@ -39,7 +39,7 @@ function GenerarBorrador({ raiz, tipo }: { raiz: string; tipo: Tipo }) {
 
 export function InstrumentosDemo({ raiz }: { raiz: string }) {
   const t = useTranslate()
-  return <fieldset className="grid gap-2">
+  return <fieldset className="grid gap-2" data-funcion-desarrollo="instrumentos-demo">
     <legend>{t("Instrumentos de prueba · sin validez institucional")}</legend>
     <GenerarBorrador raiz={raiz} tipo="PAGARE" />
     <GenerarBorrador raiz={raiz} tipo="CONTRATO" />

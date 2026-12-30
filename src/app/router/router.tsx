@@ -47,6 +47,15 @@ const transacciones = () => import('@/features/transacciones/paginas')
 const usuarios = () => import('@/features/usuarios/paginas')
 
 export const router = createBrowserRouter([
+  // Pantalla del cliente sin conectar (NOT-I03.3): solo en desarrollo, sin sesión ni backend, con datos de ejemplo.
+  ...(import.meta.env.DEV
+    ? [{
+        path: '/vista-previa/confirmacion-operacion',
+        errorElement: <ErrorDePantalla completa />,
+        hydrateFallbackElement: <SessionRestoring />,
+        ...pagina(() => import('@/features/confirmaciones/vista-previa/VistaPreviaConfirmacionPage'), (m) => <m.VistaPreviaConfirmacionPage />),
+      }]
+    : []),
   {
     element: <GuestOnly />,
     errorElement: <ErrorDePantalla completa />,
@@ -59,10 +68,13 @@ export const router = createBrowserRouter([
     children: [
       // Simulador de ATM (HSM simulado): el permiso atm-simular lo acota a quien deba probarlo; el servidor
       // además rechaza estas rutas fuera de app_env=development (ver noDev en SimuladorAtmPage).
-      {
-        element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
-        children: [{ path: '/atm-simulador', ...pagina(atm, (m) => <m.SimuladorAtmPage />) }],
-      },
+      // No entra en el build de producción: se descarga con su propio import, no desde paginas.ts.
+      ...(import.meta.env.DEV || import.meta.env.VITE_SIMULADOR_ATM === '1'
+        ? [{
+            element: <RequirePermiso permiso={PERMISOS.atmSimular} />,
+            children: [{ path: '/atm-simulador', ...pagina(() => import('@/features/atm/simulador/SimuladorAtmPage'), (m) => <m.SimuladorAtmPage />) }],
+          }]
+        : []),
       // Destino del login: quien no administra la plataforma pasa directo al core
       { path: RUTA_ELEGIR_ESPACIO, element: <ElegirEspacioPage /> },
       // Consola de administración SaaS: rutas y layout propios, fuera del core
@@ -319,6 +331,10 @@ export const router = createBrowserRouter([
               { path: '/seguridad/roles', ...pagina(seguridad, (m) => <m.RolesAccesosPage roles={ROLES_USUARIO} seccionesParaRol={getRoleNavigation} />) },
               { path: '/seguridad/pestanas', ...pagina(seguridad, (m) => <m.FuncionesRolPage />) },
             ],
+          },
+          {
+            element: <RequireRoles allowed={ROLES_USUARIO} />,
+            children: [{ path: '/seguridad/certificaciones', ...pagina(seguridad, (m) => <m.CertificacionAccesosPage />) }],
           },
           {
             // Caja · tipos de movimiento (antes en Catálogos)

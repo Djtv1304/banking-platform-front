@@ -1,7 +1,7 @@
+import { useExportacion } from '@/features/aprobaciones/useExportacion'
 import { Link, useLocation } from 'react-router'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { condicionesDesdeNavegacion, type CondicionesSimulacion } from '@/features/credito/simulacion'
-import { useMutation } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, Download, Info, LoaderCircle, RotateCcw, Search, SearchX } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -73,7 +73,9 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
   const puedeExportar = usePuedeFuncion('clientes.exportar', accesoDatosSensibles(roles ?? [], permisos).exportar)
   // El backend exige además el permiso org-exportar de WorkOS, aunque la función esté concedida.
   const faltaPermisoExportar = !permisos.includes('organizacionExportar')
-  const exportacion = useMutation({ mutationFn: (params: ParametrosBusqueda) => exportarClientes(params) })
+  const exportacion = useExportacion({
+    recurso: puedeExportar && !faltaPermisoExportar ? 'clientes' : undefined,
+    mutationFn: (params: ParametrosBusqueda, signal) => exportarClientes(params, signal) })
   const esperandoTexto = FILTROS_TEXTO.some((campo) => filtros[campo].trim() !== busqueda.filtros[campo].trim())
   const actualizando = aplicada.params !== null && (esperandoTexto || consulta.isFetching)
   const texto = (campo: FiltroTexto) => ({
@@ -188,7 +190,7 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
               aria-describedby={faltaPermisoExportar ? 'clientes-exportar-ayuda' : undefined}
               onClick={() => { if (aplicada.params) exportacion.mutate(aplicada.params) }}>
               <Download aria-hidden />
-              {exportacion.isPending ? t('Preparando CSV…') : t('Exportar CSV')}
+              {exportacion.ocupado ? t('Preparando CSV…') : t('Exportar CSV')}
             </Button>
           )}
           <Button type="button" variant="outline" onClick={limpiar} className="h-[52px] rounded-xl px-6 text-base">
@@ -208,9 +210,7 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
         {exportacion.isSuccess && (
           <p role="status" className="text-sm text-link sm:col-span-2 lg:col-span-3">{t("Se descargó clientes.csv con los datos enmascarados.")}</p>
         )}
-        {exportacion.isError && (
-          <div className="sm:col-span-2 lg:col-span-3"><p>{t('No se pudo exportar clientes.')}</p><ErrorCliente error={exportacion.error} /></div>
-        )}
+        {exportacion.aviso}
       </form>
 
       <section aria-label={t("Resultados")} className="mt-8" aria-busy={actualizando}>

@@ -138,6 +138,27 @@ async function preparar(page: Page) {
   return { escrituras, solicitudes }
 }
 
+test('el alta de ciudad renueva los países vigentes sin recargar la pantalla', async ({ page }) => {
+  await preparar(page)
+  await page.clock.install()
+  let paises = ['AAA', 'BBB']
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [{
+    clave: 'ciudades', nombre: 'Ciudades', descripcion: 'Ciudades de prueba',
+    permiteCrear: true, soloPlataforma: true, ambito: 'general', campos: [campo('nombre', 'Nombre')],
+    camposAlta: [{ ...campo('codigoPais', 'País'), tipo: 'opcion', opciones: paises }],
+  }] }))
+  await page.route('**/api/v1/catalogos/administracion/ciudades', route => route.fulfill({ json: [] }))
+  await page.goto('/catalogos?catalogo=ciudades')
+  await page.getByRole('button', { name: 'Nuevo', exact: true }).click()
+  const pais = page.getByRole('dialog').getByLabel('País')
+  await expect(pais.locator('option[value=BBB]')).toHaveCount(1)
+
+  paises = ['AAA', 'CCC']
+  await page.clock.fastForward(61_000)
+  await expect(pais.locator('option[value=BBB]')).toHaveCount(0)
+  await expect(pais.locator('option[value=CCC]')).toHaveCount(1)
+})
+
 test('la revisión de una edición oficial muestra filas y bloquea la publicación con errores', async ({ page }) => {
   await preparar(page)
   await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
@@ -146,9 +167,11 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
     permisos: [], administradorPlataforma: true,
   } }))
   let sePublico = false
+  const edicion = { catalogo: 'profesiones', version: 'ces-qa', fuente: 'https://gaceta.ces.gob.ec/', vigenciaDesde: '2026-12-16', vigenciaHasta: null }
   await page.route('**/api/v1/catalogos/oficiales/**', async route => {
     const req = route.request()
-    const ruta = new URL(req.url()).pathname
+    const url = new URL(req.url())
+    const ruta = url.pathname
     if (ruta.endsWith('/importaciones/7/aplicar')) {
       sePublico = true
       return route.fulfill({ json: { filasAplicadas: 16 } })
@@ -157,12 +180,16 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
       const invalido = req.postData()?.includes('ARCHIVO-INVALIDO') ?? false
       return route.fulfill({ status: 201, json: {
         idImportacion: 7,
-        edicion: { catalogo: 'profesiones', version: 'ces-qa', fuente: 'https://gaceta.ces.gob.ec/', vigenciaDesde: '2026-12-16', vigenciaHasta: null },
+        edicion,
         filas: Array.from({ length: 16 }, (_, i) => ({
           fila: i + 2, codigo: `QA-${i + 1}`, nombre: `Profesión QA ${i + 1}`, padre: null,
           error: invalido && i === 15 ? 'CODIGO_DUPLICADO' : null,
         })),
       } })
+    }
+    if (sePublico && ruta.endsWith('/profesiones/ediciones')) return route.fulfill({ json: [edicion] })
+    if (sePublico && ruta.endsWith('/profesiones/valores') && url.searchParams.get('version') === edicion.version) {
+      return route.fulfill({ json: { valores: [{ codigo: 'QA-1', nombre: 'Profesión publicada', padre: null }], siguiente: null } })
     }
     return route.fulfill({ json: ruta.endsWith('/ediciones') ? [] : { valores: [], siguiente: null } })
   })
@@ -194,6 +221,111 @@ test('la revisión de una edición oficial muestra filas y bloquea la publicaci�
   await publicar.click()
   await expect(page.getByText('16 valores en la edición publicada.')).toBeVisible()
   expect(sePublico).toBe(true)
+  await expect(page.getByLabel('Catálogo oficial')).toHaveValue('ciiu')
+  await page.getByRole('button', { name: 'Ver edición publicada' }).click()
+  await expect(page.getByLabel('Catálogo oficial')).toHaveValue(edicion.catalogo)
+  await expect(page.getByRole('combobox', { name: 'Edición', exact: true })).toHaveValue(edicion.version)
+  await expect(page.getByRole('row', { name: /Profesión publicada/ })).toBeVisible()
+})
+
+test('consulta la equivalencia SEPS de la división elegida en CIIU oficial', async ({ page }) => {
+  await preparar(page)
+  await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
+    idUsuario: 'lector-qa', nombre: 'Lector QA', email: 'qa@example.invalid',
+    idOrganizacion: 'org_qa', idAgencia: '001', roles: ['ASESOR'], permisos: [],
+    administradorPlataforma: false,
+  } }))
+  await page.route('**/api/v1/catalogos/oficiales', route => route.fulfill({ json: ['ciiu'] }))
+  await page.route('**/api/v1/catalogos/oficiales/ciiu/ediciones', route => route.fulfill({ json: [] }))
+  await page.route('**/api/v1/catalogos/oficiales/ciiu/valores', route => route.fulfill({ json: {
+    valores: [{ codigo: '02', nombre: 'Silvicultura', padre: 'A' }, { codigo: 'A0210', nombre: 'Detalle', padre: 'A021' }],
+    siguiente: null,
+  } }))
+  await page.route('**/api/v1/catalogos/actividades-economicas', route => route.fulfill({ json: [
+    { idActividadEconomica: 42, codigoCiiu: '02', descripcion: 'Silvicultura', areaActividad: 'Agricultura' },
+  ] }))
+  await page.route('**/api/v1/catalogos/ciiu/homologaciones/42', route => route.fulfill({ json: [
+    { idHomologacion: 17, sistema: 'SEPS', codigoExterno: 'SEPS-02-ENTIDAD-QA', vigenciaDesde: '2026-12-01', vigenciaHasta: null },
+  ] }))
+
+  await page.goto('/catalogos?catalogo=oficiales')
+  await expect(page.getByRole('row', { name: /A0210/ }).getByRole('link')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Revisar archivo' })).toHaveCount(0)
+  await page.getByRole('link', { name: 'Consultar equivalencias vigentes de la división 02' }).click()
+  await expect(page).toHaveURL(/catalogo=actividades-economicas&division=02$/)
+  await expect(page.getByRole('combobox', { name: 'Equivalencias CIIU', exact: true })).toHaveValue('42')
+  await expect(page.getByRole('row', { name: /SEPS-02-ENTIDAD-QA/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Registrar equivalencia' })).toHaveCount(0)
+})
+
+test('Plataforma programa un motivo de bloqueo conservando el código oficial', async ({ page }) => {
+  const { escrituras } = await preparar(page)
+  const clave = 'motivos-bloqueo-cuenta'
+  const descriptor = {
+    clave, nombre: 'Motivos de bloqueo de cuenta',
+    descripcion: 'Motivos disponibles al bloquear una cuenta. El historial conserva el motivo registrado.',
+    permiteCrear: false, soloPlataforma: true, ambito: 'general',
+    campos: [campo('codigo', 'Código', false), campo('nombre', 'Nombre', false),
+      { ...campo('vigenciaDesde', 'Vigente desde'), tipo: 'fecha', nulo: true },
+      { ...campo('vigenciaHasta', 'Vigente hasta'), tipo: 'fecha', nulo: true }],
+  }
+  const original = { id: 'QA', codigo: 'QA', estado: 'A', nombre: 'Motivo oficial QA', vigenciaDesde: null, vigenciaHasta: null }
+  const inicio = '2026-12-30'
+  let cambios: unknown
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [descriptor] }))
+  await page.route(`**/api/v1/catalogos/administracion/${clave}`, route => route.fulfill({
+    json: [cambios ? { ...original, vigenciaDesde: inicio } : original],
+  }))
+  await page.route(`**/api/v1/catalogos/administracion/${clave}/QA`, route => {
+    cambios = route.request().postDataJSON()
+    return route.fulfill({ json: { ...original, vigenciaDesde: inicio } })
+  })
+  await page.goto(`/catalogos?catalogo=${clave}`)
+  await page.getByRole('button', { name: 'Editar registro QA' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Vigente desde').fill(inicio)
+  await switchLanguage(page, 'en')
+  await expect(dialogo.getByLabel('Effective from')).toHaveValue(inicio)
+  await dialogo.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByText('Motivo oficial QA', { exact: true })).toBeVisible()
+  expect(cambios).toEqual({ vigenciaDesde: inicio })
+  expect(escrituras).toEqual([])
+})
+
+test('Plataforma programa la vigencia de una institución sin cambiar su código', async ({ page }) => {
+  const { escrituras } = await preparar(page)
+  const catalogo = {
+    clave: 'instituciones-financieras', nombre: 'Instituciones financieras',
+    descripcion: 'Vigencia para nuevas órdenes. Las órdenes ya registradas conservan la institución asignada.',
+    permiteCrear: false, soloPlataforma: true, ambito: 'general',
+    campos: [campo('codigo', 'Código', false), campo('nombre', 'Institución', false),
+      { ...campo('vigenciaDesde', 'Vigente desde'), tipo: 'fecha', nulo: true },
+      { ...campo('vigenciaHasta', 'Vigente hasta'), tipo: 'fecha', nulo: true }],
+  }
+  const original = { id: '2', estado: 'A', codigo: 'QA-2', nombre: 'Institución QA', vigenciaDesde: null, vigenciaHasta: null }
+  const inicio = '2026-12-30', fin = '2027-01-15'
+  let cambios: unknown
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [catalogo] }))
+  await page.route('**/api/v1/catalogos/administracion/instituciones-financieras', route => route.fulfill({ json: [
+    cambios ? { ...original, vigenciaDesde: inicio, vigenciaHasta: fin } : original,
+  ] }))
+  await page.route('**/api/v1/catalogos/administracion/instituciones-financieras/2', route => {
+    cambios = route.request().postDataJSON()
+    return route.fulfill({ json: { ...original, vigenciaDesde: inicio, vigenciaHasta: fin } })
+  })
+  await page.goto('/catalogos?catalogo=instituciones-financieras')
+  await page.getByRole('button', { name: 'Editar registro 2' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Vigente desde').fill(inicio)
+  await dialogo.getByLabel('Vigente hasta').fill(fin)
+  await switchLanguage(page, 'en')
+  await expect(dialogo.getByLabel('Effective from')).toHaveValue(inicio)
+  await dialogo.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialogo).toBeHidden()
+  await expect(page.getByText('QA-2', { exact: true })).toBeVisible()
+  expect(cambios).toEqual({ vigenciaDesde: inicio, vigenciaHasta: fin })
+  expect(escrituras).toEqual([])
 })
 
 test('Canales conserva filtro, borrador y error al alternar sin recargar', async ({ page }, testInfo) => {

@@ -49,6 +49,7 @@ export function CatalogosPage() {
   const catalogos = { ...todos, data: todos.data.filter((c) => c.ambito !== 'productos' && c.ambito !== 'cajas') }
   const [parametros, setParametros] = useSearchParams()
   const clave = parametros.get('catalogo') ?? catalogos.data[0]?.clave ?? null
+  const division = parametros.get('division') ?? ''
   const catalogo = catalogos.data.find((c) => c.clave === clave) ?? null
   const [confirmacion, setConfirmacion] = useState<ConfirmacionCatalogo | null>(null)
 
@@ -109,7 +110,9 @@ export function CatalogosPage() {
             {clave === 'oficiales' && consultar && <CatalogosOficiales puedePublicar={crear && esPlataforma} />}
             {clave === 'geografia-ecuador' && crear && publicadorCiiu && <ImportarGeografia key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}
-            {clave === 'actividades-economicas' && consultar && <SelectorHomologacionesCiiu puedeCrear={crear} />}
+            {clave === 'actividades-economicas' && consultar && (
+              <SelectorHomologacionesCiiu key={division} division={division} puedeCrear={crear} />
+            )}
             {clave === 'canales' && consultar && <HorariosCanal puedeEditar={editar} />}
             {catalogo && (
               <TablaCatalogo
@@ -126,16 +129,18 @@ export function CatalogosPage() {
   )
 }
 
-function SelectorHomologacionesCiiu({ puedeCrear }: { puedeCrear: boolean }) {
+function SelectorHomologacionesCiiu({ division, puedeCrear }: { division: string; puedeCrear: boolean }) {
   const t = useTranslate()
   const idSelector = useId()
-  const [idActividad, setIdActividad] = useState('')
+  const [idActividad, setIdActividad] = useState<string>()
   const actividades = useActividadesEconomicas()
   if (actividades.isPending) return <Cargando texto={t('Cargando actividades…')} />
   if (actividades.isError) return <Aviso tono="error">{t('No se pudieron cargar las divisiones CIIU.')}</Aviso>
 
   const divisiones = actividades.data.filter((actividad) => /^\d{2}$/.test(actividad.codigoCiiu ?? ''))
-  const seleccionada = divisiones.find((actividad) => String(actividad.idActividadEconomica) === idActividad)
+  const seleccionada = idActividad === undefined
+    ? divisiones.find((actividad) => actividad.codigoCiiu === division)
+    : divisiones.find((actividad) => String(actividad.idActividadEconomica) === idActividad)
   return (
     <section className="grid gap-3 rounded-xl border bg-card p-4">
       <label htmlFor={idSelector} className="font-semibold text-heading">{t('Equivalencias CIIU')}</label>

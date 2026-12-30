@@ -1,3 +1,4 @@
+import { mascaraCuenta } from '@/shared/lib/mascara-cuenta'
 import { z } from 'zod'
 import { tipoCuentaSchema } from '@/features/organizacion/api/productos.contract'
 
@@ -42,7 +43,7 @@ export const clienteSchema = z.object({ idCliente: z.number() })
  */
 export const cuentaSchema = z.object({
   idCuenta: z.number(),
-  numeroCuenta: z.string(),
+  numeroCuenta: z.string().transform(mascaraCuenta),
   idCliente: z.number(),
   idProducto: z.number(),
   idAgencia: z.string(),

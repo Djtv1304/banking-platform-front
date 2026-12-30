@@ -36,13 +36,16 @@ const estado = vi.hoisted(() => ({
 
 vi.mock('@/features/auth', () => ({
   hasAnyRole: () => false,
-  useAuthStore: () => [],
+  useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: {
+    idUsuario: 'qa', idAgencia: estado.contexto.idAgencia, idOrganizacion: null, roles: [],
+    permisos: estado.permisos.includes('organizacionExportar') ? ['org-exportar'] : [],
+  } }),
   usePuedeFuncion: () => estado.puedeRegistrar,
   usePermisos: () => estado.permisos,
 }))
 
 vi.mock('@tanstack/react-query', () => ({
-  useQuery: () => ({ data: estado.contexto }),
+  useQuery: ({ queryKey }: { queryKey: string[] }) => ({ data: queryKey[0] === 'seguimiento-exportaciones' ? [] : estado.contexto }),
   useMutation: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
 }))
 

@@ -52,7 +52,7 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
   const catalogo = useQuery({
     queryKey: ['catalogos', 'tipos-antecedente'],
     queryFn: ({ signal }) => listarTiposAntecedente(signal),
-    staleTime: Infinity, gcTime: Infinity, retry: false,
+    staleTime: 60_000, refetchInterval: 60_000, refetchOnMount: 'always', retry: false,
   })
   const tipos = catalogo.data ?? []
   const bloqueado = ocupado || catalogo.isPending || catalogo.isError
@@ -69,6 +69,10 @@ export function EvaluacionRiesgoForm({ nombre, ocupado, error, guardar, cancelar
     const campos: Record<string, Message | ''> = {}
     if (!pep) campos.esPEP = 'Indica si es una persona expuesta políticamente.'
     if (!ninguno && marcados.length === 0) campos.antecedentes = 'Marca cada antecedente encontrado o "Ninguno".'
+    if (!ninguno && marcados.some(id => !tipos.some(tipo => tipo.idTipoAntecedente === id))) {
+      campos.antecedentes = 'Revisa los antecedentes seleccionados.'
+      setMarcados(actual => actual.filter(id => tipos.some(tipo => tipo.idTipoAntecedente === id)))
+    }
     const entrada = riesgoCreateSchema.safeParse({ esPEP: pep === 'si', antecedentes: ninguno ? [] : marcados, observaciones: observaciones.trim() || null })
     if (!entrada.success) {
       for (const issue of entrada.error.issues) {

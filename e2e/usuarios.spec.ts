@@ -1,6 +1,96 @@
 import { expect, test } from '@playwright/test'
 import { revisarAcceso } from './helpers/revision-acceso'
 
+test('SEG-I05 abre una campaña, confirma dos accesos y retira el tercero', async ({ page }) => {
+  const base = '/seguridad/certificaciones/campanas'
+  const fin = new Date(Date.now() + 7 * 86400_000).toISOString()
+  const agencia = { idAgencia: '002', codigo: 'SUR', nombre: 'Sucursal Sur', tipoAgencia: 'Sucursal', provincia: 'Guayas', ciudad: 'Guayaquil', estado: 'A', principal: true }
+  const personas = ['Cajera QA', 'Asesora QA', 'Auditor QA'].map((nombre, i) => ({
+    idUsuario: i + 30, nombres: nombre.split(' ')[0], apellidos: 'QA',
+    username: `perfil-${i}`, email: `perfil-${i}@example.invalid`, rol: ['CAJERO', 'ASESOR', 'AUDITOR'][i],
+    estado: 'Activo', idAgencia: '002', vinculado: true, fechaCreacion: fin,
+  }))
+  const decisiones = new Map<number, { decision: 'Confirmar' | 'Retirar'; comentario: string }>()
+  let rol = 'ADMIN'
+  let abierta = false
+  const resumen = () => ({
+    idCampana: 5, periodoDesde: '2026-10-01', periodoHasta: '2026-12-31',
+    venceUtc: fin, cerradaUtc: decisiones.size === 3 ? fin : null, total: 3, decididos: decisiones.size,
+  })
+  await page.route('**/api/v1/**', async (route) => {
+    const path = new URL(route.request().url()).pathname.replace('/api/v1', '')
+    if (path === '/auth/me') return route.fulfill({
+      json: { idUsuario: `user_${rol.toLowerCase()}`, nombre: 'Operador QA', email: 'operador@example.invalid', idOrganizacion: null, idAgencia: '002', roles: [rol], permisos: [] },
+    })
+    if (path === '/auth/agencias') return route.fulfill({
+      json: { idAgencia: '002', idAgenciaPrincipal: '002', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, accesoTodasAgencias: false },
+    })
+    if (path === '/usuarios/busqueda' || path === '/usuarios') {
+      const q = path.endsWith('busqueda') ? route.request().postDataJSON().q : new URL(route.request().url()).searchParams.get('q')
+      return route.fulfill({ json: { items: personas.filter((persona) => persona.nombres.toLowerCase().includes(String(q).toLowerCase())), page: 1, pageSize: 15, total: 1 } })
+    }
+    if (path === base && route.request().method() === 'POST') {
+      expect(route.request().postDataJSON()).toMatchObject({ personas: [{ usuarioId: 30 }, { usuarioId: 31 }, { usuarioId: 32 }] })
+      abierta = true
+      return route.fulfill({ status: 201, json: { idCampana: 5, totalAccesos: 3 } })
+    }
+    if (path === base) return route.fulfill({ json: abierta && rol === 'SUPERVISOR' ? [resumen()] : [] })
+    if (path === `${base}/5/accesos`) return route.fulfill({
+      json: {
+        ...resumen(),
+        accesos: personas.map((persona) => {
+          const decision = decisiones.get(persona.idUsuario)
+          return {
+            idAcceso: persona.idUsuario, usuarioId: persona.idUsuario, nombre: `${persona.nombres} QA`,
+            codigoAcceso: persona.rol, ultimoAcceso: null, agencias: ['002'],
+            decision: decision?.decision ?? null, comentario: decision?.comentario ?? null,
+            decididoPor: decision ? 10 : null, fechaDecisionUtc: decision ? fin : null,
+          }
+        }),
+      },
+    })
+    const resolucion = path.match(/\/accesos\/(\d+)\/(confirmacion|retiro)$/)
+    if (resolucion) {
+      expect(rol).toBe('SUPERVISOR')
+      const acceso = Number(resolucion[1])
+      const decision = resolucion[2] === 'retiro' ? 'Retirar' : 'Confirmar'
+      const { comentario } = route.request().postDataJSON() as { comentario: string }
+      expect(comentario).toBe('Revisado en campaña QA')
+      decisiones.set(acceso, { decision, comentario })
+      return route.fulfill({ json: { idAcceso: acceso, decididoPor: 10, fechaDecisionUtc: fin } })
+    }
+    return route.fulfill({ status: 404, json: { detail: 'Ruta fuera del escenario' } })
+  })
+
+  await page.goto('/seguridad/certificaciones')
+  await page.getByLabel('Desde', { exact: true }).fill('2026-10-01')
+  await page.getByLabel('Hasta', { exact: true }).fill('2026-12-31')
+  await page.getByLabel('Plazo de revisión').fill(fin.slice(0, 16))
+  for (const persona of personas) {
+    await page.getByLabel('Buscar personal').fill(persona.nombres)
+    await page.getByRole('button', { name: new RegExp(`${persona.nombres} QA`) }).click()
+  }
+  await page.getByRole('button', { name: 'Abrir campaña' }).click()
+  await expect(page.getByText('Campaña creada con 3 accesos.')).toBeVisible()
+
+  rol = 'SUPERVISOR'
+  await page.reload()
+  await expect(page.getByText('0 de 3 revisados')).toBeVisible()
+  for (const [index, persona] of personas.entries()) {
+    const accion = index === 2 ? 'Retirar' : 'Confirmar'
+    await page.getByRole('row', { name: new RegExp(`${persona.nombres} QA`) }).getByRole('button', { name: accion }).click()
+    const dialogo = page.getByRole('dialog')
+    await expect(dialogo.getByRole('button', { name: accion })).toBeDisabled()
+    await dialogo.getByLabel('Comentario de la decisión').fill('Revisado en campaña QA')
+    await dialogo.getByRole('button', { name: accion }).click()
+    await expect(dialogo).toBeHidden()
+  }
+  await expect(page.getByText('3 de 3 revisados')).toBeVisible()
+  await expect(page.getByText('Cerrada', { exact: true })).toBeVisible()
+  await expect(page.getByRole('row', { name: /Auditor QA/ })).toContainText('Acceso retirado')
+  expect(decisiones.get(32)?.decision).toBe('Retirar')
+})
+
 test('E1-04 protege la edición propia y permite asignar varios roles a otro usuario', async ({ page }) => {
   test.setTimeout(90_000)
   const email = 'admin@e104.invalid'
@@ -326,6 +416,7 @@ test('directorios envia filtros personales en el cuerpo para buscar y exportar',
         roles: ['ADMIN'], permisos: ['org-exportar'], idOrganizacion: null, idAgencia: '001',
       } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
     if (path === '/api/v1/seguridad/directorio-agencias') {
       return route.fulfill({ json: [{
         idAgencia: '001', codigo: 'MTZ-UIO', tipoAgencia: 'Matriz',
@@ -506,7 +597,7 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
       idUsuario: 32, estado: 'Activo', vigenteDesde: '2026-10-10T13:00:00Z', vigenteHasta: null,
       baja: null, soporteTemporal: false, intentosFallidos: 5, bloqueoHasta: '2026-12-29T17:30:00Z',
       bloqueoTemporal: bloqueado, identidadVerificada: verificada, fueraDeVigencia: false, inactivoPorDesuso: false,
-      politica: { intentos: 5, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
+      politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
     } })
     if (path === '/api/v1/usuarios/32/acceso/desbloquear') {
       enviados.push(route.request().postDataJSON())

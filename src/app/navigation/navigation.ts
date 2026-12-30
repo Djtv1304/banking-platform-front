@@ -195,6 +195,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       },
       { to: '/seguridad/pestanas', label: 'Accesos por función', Icon: ShieldCheck, roles: ROLES_CONSULTA_ROLES },
       { to: '/seguridad/roles', label: 'Roles y accesos', Icon: ShieldCheck, roles: ROLES_CONSULTA_ROLES },
+      { to: '/seguridad/certificaciones', label: 'Certificación de accesos', Icon: ClipboardCheck, roles: ['ADMIN', 'SUPERVISOR'] },
     ],
   },
   {

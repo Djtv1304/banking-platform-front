@@ -1,17 +1,20 @@
+import { mascaraCuenta } from '@/shared/lib/mascara-cuenta'
 import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
+import type { Message } from '@/shared/i18n/catalog'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Link } from 'react-router'
 import { z } from 'zod'
 
 import { useAuthStore } from '@/features/auth'
-import { consultarCuentaDestino, mensajeErrorCaja, registrarTransferencia } from '@/features/caja/api/caja.api'
+import { consultarCuentaDestino, mensajeErrorCaja, operacionSinConfirmar, registrarTransferencia } from '@/features/caja/api/caja.api'
 import type { ComprobanteRetiro } from '@/features/caja/api/retiro.contract'
 import { PERMISO_TRANSFERIR, type Transferencia } from '@/features/caja/api/transferencia.contract'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
+import { EsperaCliente } from '@/features/caja/components/EsperaCliente'
 import { BusquedaCuenta, Campo, CamposDocumento, CierreConfirmacion, PaginaVentanilla, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { CAJA_KEY } from '@/features/caja/hooks/useCaja'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
@@ -21,7 +24,7 @@ import { armarPresentantes } from '@/features/caja/lib/retiro'
 import { useAutorizadosCuenta, type Cuenta } from '@/features/cuenta'
 import { toApiError } from '@/shared/api'
 import { centavosDeTexto, dolaresDeCentavos } from '@/shared/lib/monto'
-import { Aviso, Button, Cargando, Input, MontoInput } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi, Input, MontoInput } from '@/shared/ui'
 
 const datosSchema = z.object({
   idPresentante: z.string().regex(/^\d+$/, 'Elige quién solicita la transferencia.'),
@@ -48,6 +51,13 @@ function mensajeTransferencia(error: unknown, accion: string, t: ReturnType<type
   return mensajeErrorCaja(error, accion, t('No pudimos confirmar el resultado. Reintenta este mismo envío para evitar duplicar la transferencia.'), language)
 }
 
+/** El cliente ya respondió o venció su plazo: la misma transferencia no se puede reintentar */
+const NO_REALIZADA: Record<string, Message> = {
+  OPERACION_RECHAZADA_POR_CLIENTE: 'El cliente rechazó la operación. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
+  OPERACION_EXPIRADA: 'Venció el plazo para que el cliente confirmara. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
+  OPERACION_NO_COMPLETADA: 'El cliente confirmó, pero la operación no se pudo completar. La transferencia no se hizo y el saldo reservado volvió a estar disponible.',
+}
+
 function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: (revision: Revision) => void }) {
   const language = useLanguage()
   const t = useTranslate()
@@ -57,8 +67,8 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
   const destino = useMutation({
     mutationFn: async (numeroCuenta: string) => ({ numeroCuenta, ...await consultarCuentaDestino(numeroCuenta) }),
   })
-  const coincideConOrigen = numero.trim().toUpperCase() === cuenta.numeroCuenta.toUpperCase()
-  const verificado = !coincideConOrigen && destino.data?.numeroCuenta === numero.trim() ? destino.data : undefined
+  const destinoEnmascarado = /[*•]/.test(numero)
+  const verificado = !destinoEnmascarado && destino.data?.numeroCuenta === numero.trim() ? destino.data : undefined
   const { register, control, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(datosSchema),
     defaultValues: { idPresentante: '', tipoDocumento: '', numeroDocumento: '', monto: '' },
@@ -66,7 +76,7 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
 
   function consultar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
-    if (numero.trim() && !coincideConOrigen && !destino.isPending) destino.mutate(numero.trim())
+    if (numero.trim() && !destinoEnmascarado && !destino.isPending) destino.mutate(numero.trim())
   }
 
   const revisar = handleSubmit(campos => {
@@ -93,18 +103,18 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
       <h2 className="text-lg font-semibold text-heading">{t("Cuenta de destino")}</h2>
       <form className="flex flex-wrap items-end gap-3" onSubmit={consultar}>
         <div className="min-w-0 flex-1 sm:max-w-sm">
-          <Campo id="transferencia-destino" etiqueta={t("Número de cuenta de destino")} error={coincideConOrigen ? t("Elige una cuenta diferente de la cuenta de origen.") : undefined}>
-            <Input id="transferencia-destino" autoComplete="off" maxLength={20} value={numero} disabled={destino.isPending} aria-invalid={coincideConOrigen}
+          <Campo id="transferencia-destino" etiqueta={t("Número de cuenta de destino")} error={destinoEnmascarado ? t("Ingresa el número completo de la cuenta de destino.") : undefined}>
+            <Input id="transferencia-destino" autoComplete="off" maxLength={20} value={numero} disabled={destino.isPending} aria-invalid={destinoEnmascarado}
               onChange={evento => { setNumero(evento.target.value); destino.reset() }} />
           </Campo>
         </div>
-        <Button type="submit" size="lg" disabled={!numero.trim() || coincideConOrigen || destino.isPending}>
+        <Button type="submit" size="lg" disabled={!numero.trim() || destinoEnmascarado || destino.isPending}>
           {destino.isPending ? t("Consultando…") : t("Consultar cuenta")}
         </Button>
       </form>
       {destino.isError && <Aviso tono="error">{toApiError(destino.error).code === 'CUENTA_DESTINO_INVALIDA'
         ? mensajeTransferencia(destino.error, 'consultar la cuenta de destino', t, language) : mensajeErrorCaja(destino.error, 'consultar la cuenta de destino', false, language)}</Aviso>}
-      {verificado && <div className="rounded-xl bg-muted/50 px-4 py-3"><p className="font-semibold text-heading">{verificado.titularEnmascarado}</p><p className="text-sm text-muted-foreground">{verificado.numeroCuenta}</p></div>}
+      {verificado && <div className="rounded-xl bg-muted/50 px-4 py-3"><p className="font-semibold text-heading">{verificado.titularEnmascarado}</p><p className="text-sm text-muted-foreground">{mascaraCuenta(verificado.numeroCuenta)}</p></div>}
     </section>
     {verificado && (autorizados.isPending ? <Cargando texto={t("Consultando quién puede transferir…")} /> : (
       <form className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" onSubmit={revisar}>
@@ -129,7 +139,7 @@ function DatosTransferencia({ cuenta, alRevisar }: { cuenta: Cuenta; alRevisar: 
   </>
 }
 
-function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alCompletar }: {
+export function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alCompletar }: {
   idJornada: number
   revision: Revision
   alEditar: () => void
@@ -138,17 +148,31 @@ function ConfirmarTransferencia({ idJornada, revision, alEditar, alNuevo, alComp
 }) {
   const t = useTranslate()
   const language = useLanguage()
-  const { envio, envioIncierto, solicitud } = useEnvioVentanilla(() => registrarTransferencia(idJornada, revision.datos), alCompletar)
-  const deshabilitada = !solicitud && envio.isError && toApiError(envio.error).code === 'FUNCION_NO_DISPONIBLE'
+  const { envio, envioIncierto, solicitud, espera } = useEnvioVentanilla(() => registrarTransferencia(idJornada, revision.datos), alCompletar)
+  const noRealizada = envio.isError ? NO_REALIZADA[toApiError(envio.error).code] : undefined
+  const situacion = noRealizada ? 'no-realizada' : espera ? 'espera' : null
+  const titulo = useRef<HTMLHeadingElement>(null)
+  // El botón pulsado desaparece al cambiar de situación
+  useEffect(() => { if (situacion) titulo.current?.focus() }, [situacion])
+  const deshabilitada = !solicitud && !espera && envio.isError && toApiError(envio.error).code === 'FUNCION_NO_DISPONIBLE'
   const consultar = () => {
     if (!envio.isPending) envio.mutate()
   }
 
   return <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6">
-    <h2 className="text-xl font-semibold text-heading">{solicitud ? t("Solicitud de transferencia") : t("Confirmar transferencia")}</h2>
+    <h2 ref={titulo} tabIndex={-1} className="text-xl font-semibold text-heading">
+      {noRealizada ? t("Transferencia no realizada") : espera ? t("Transferencia en espera") : solicitud ? t("Solicitud de transferencia") : t("Confirmar transferencia")}
+    </h2>
     <DatosResumen revision={revision} />
-    {deshabilitada ? <>
-      <Aviso tono="error">{mensajeTransferencia(envio.error, 'registrar la transferencia', t, language)}</Aviso>
+    {noRealizada ? <>
+      <ErrorApi error={envio.error} mensaje={t(noRealizada)} />
+      <Button className="justify-self-end" onClick={alNuevo}>{t("Nueva transferencia")}</Button>
+    </> : espera ? <EsperaCliente operacion={espera} pendiente={envio.isPending} alConsultar={consultar} alNuevo={alNuevo}
+      error={envio.error} mensajeError={operacionSinConfirmar(envio.error)
+        ? t('No pudimos consultar la respuesta del cliente. Vuelve a intentarlo: consultar no repite la transferencia.')
+        : mensajeTransferencia(envio.error, 'consultar la respuesta del cliente', t, language)} />
+    : deshabilitada ? <>
+      <ErrorApi error={envio.error} mensaje={mensajeTransferencia(envio.error, 'registrar la transferencia', t, language)} />
       <Button asChild variant="outline" className="w-fit"><Link to="/caja">{t("Volver a Mi ventanilla")}</Link></Button>
     </> : <CierreConfirmacion operacion="transferencia" articulo="la" solicitud={solicitud} envioIncierto={envioIncierto} pendiente={envio.isPending}
       error={envio.isError ? mensajeTransferencia(envio.error, solicitud ? 'consultar la aprobación' : 'registrar la transferencia', t, language) : null}
@@ -161,7 +185,7 @@ function DatosResumen({ revision, comprobante }: { revision: Revision; comproban
   const t = useTranslate()
   const datos = [
     [t('Cuenta de origen'), revision.origen],
-    [t('Cuenta de destino'), `${revision.datos.numeroCuentaDestino} · ${revision.titularDestino}`],
+    [t('Cuenta de destino'), `${mascaraCuenta(revision.datos.numeroCuentaDestino)} · ${revision.titularDestino}`],
     [t('Solicitante'), revision.presentante],
     [t('Monto'), formatearMonto(comprobante?.monto ?? revision.datos.monto, language)],
     ...(comprobante ? [
