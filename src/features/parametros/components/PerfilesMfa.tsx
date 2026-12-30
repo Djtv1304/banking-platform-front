@@ -42,13 +42,13 @@ function Editor({ p, base, actual }: { p: Parametro; base: NonNullable<ReturnTyp
     e.preventDefault()
     if (editable && valido) envio.mutate()
   }}>
-    <Aviso>{t('Se exige passkey. Marca solo los perfiles que podrán usar contraseña y TOTP con una excepción aprobada. El servidor verifica todos los roles y la habilitación institucional.')}</Aviso>
+    <Aviso>{t('Se exige passkey por defecto. Marca los perfiles que podrán ingresar con contraseña mediante una excepción aprobada. Hosted AuthKit mantiene el MFA obligatorio. El servidor verifica todos los roles y la habilitación institucional.')}</Aviso>
     <p>{t('Vigencia desde')} {p.valorActual?.vigenciaDesde}</p>
     <div className="grid gap-2 sm:grid-cols-2">{base.perfiles.map(r =>
       <label key={r} className="flex items-center gap-2 rounded-xl border border-border p-3">
         <input type="checkbox" checked={roles.includes(r)} disabled={!editable || !base.elegibles.some(e => e === r)}
           onChange={e => elegir(e.target.checked ? [...roles, r] : roles.filter(x => x !== r))} />
-        <span>{traducir(formatRol(r))}<small className="block">{base.seleccion.includes(r) ? t('Contraseña y TOTP con excepción aprobada') : t('Passkey obligatoria')}</small></span>
+        <span>{traducir(formatRol(r))}<small className="block">{base.seleccion.includes(r) ? t('Contraseña en Hosted AuthKit con MFA y excepción aprobada') : t('Passkey obligatoria')}</small></span>
       </label>)}</div>
     {editable && <>
       <label>{t('Inicio de la política propuesta')}<Input type="date" min={minimo} value={fecha} required onChange={e => cambiar(e.target.value)} /></label>

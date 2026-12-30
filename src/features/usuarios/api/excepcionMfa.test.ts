@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { excepcionSchema } from '@/features/usuarios/api/excepcionMfa'
+import { estadoExcepcionSchema, excepcionSchema } from '@/features/usuarios/api/excepcionMfa'
+
+it('SEG009Consulta exige los dos indicadores de OpenAPI 1.7.0 sin inferir el acceso por las fechas', () => {
+  const base = { idSolicitud: 74, desdeUtc: '2026-11-24T10:00:00Z', hastaUtc: '2026-11-24T12:00:00Z',
+    controles: 'Revisión diaria de movimientos' }
+  for (const dentroDePlazo of [true, false]) {
+    expect(estadoExcepcionSchema.safeParse({ ...base, dentroDePlazo }).success).toBe(false)
+    for (const revocadaPorCorte of [true, false]) {
+      const estado = { ...base, dentroDePlazo, revocadaPorCorte }
+      expect(estadoExcepcionSchema.parse(estado)).toEqual(estado)
+    }
+  }
+  expect(estadoExcepcionSchema.safeParse({ ...base, revocadaPorCorte: false }).success).toBe(false)
+})
 
 const datos = { horas: 2, motivo: 'Reposición de dispositivo', controles: 'Supervisión del responsable' }
 

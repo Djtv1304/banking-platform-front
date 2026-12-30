@@ -10,7 +10,7 @@ const configuracion = z.strictObject({
   activa: z.literal(true), recuperar_correo: z.boolean(), permiso: z.string().max(128).regex(/^[a-zA-Z0-9_:.-]*$/),
   politica: z.strictObject({
     niveles: z.partialRecord(rol, z.number().int().positive()),
-    privilegiados: unicos, incompatibles: z.array(z.tuple([rol, rol])), excepcion_totp: unicos.optional(),
+    privilegiados: unicos, incompatibles: z.array(z.tuple([rol, rol])), excepcion_authkit: unicos.optional(),
   }),
 })
 
@@ -18,7 +18,7 @@ export function perfilesMfa(valor: unknown) {
   if (typeof valor !== 'string' || valor.length > 500) return
   try {
     const config = configuracion.parse(JSON.parse(valor))
-    const { niveles, privilegiados, excepcion_totp = [] } = config.politica
+    const { niveles, privilegiados, excepcion_authkit = [] } = config.politica
     const perfiles = rol.options.filter(r => niveles[r] !== undefined)
     if (rol.options.some(r => r !== 'CUMPLIMIENTO' && niveles[r] === undefined)) return
     if (privilegiados.some(r => !niveles[r])) return
@@ -26,8 +26,8 @@ export function perfilesMfa(valor: unknown) {
     if (pares.some(([a, b]) => a === b || !niveles[a] || !niveles[b]) ||
       new Set(pares.map(par => [...par].sort((a, b) => a.localeCompare(b, 'en')).join(':'))).size !== pares.length) return
     const elegibles = perfiles.filter(r => r !== 'ADMIN' && !privilegiados.includes(r))
-    if (!perfiles.length || excepcion_totp.some(r => !elegibles.some(e => e === r))) return
-    return { config, perfiles, elegibles, seleccion: excepcion_totp }
+    if (!perfiles.length || excepcion_authkit.some(r => !elegibles.some(e => e === r))) return
+    return { config, perfiles, elegibles, seleccion: excepcion_authkit }
   } catch { return }
 }
 
@@ -35,7 +35,7 @@ export function proponerPerfiles(actual: string, seleccion: RolUsuario[]) {
   const base = perfilesMfa(actual)
   if (!base || !unicos.safeParse(seleccion).success || seleccion.some(r => !base.elegibles.some(e => e === r))) return
   if (base.seleccion.length === seleccion.length && seleccion.every(r => base.seleccion.includes(r))) return
-  const valor = JSON.stringify({ ...base.config, politica: { ...base.config.politica, excepcion_totp: seleccion } })
+  const valor = JSON.stringify({ ...base.config, politica: { ...base.config.politica, excepcion_authkit: seleccion } })
   return valor.length <= 500 ? valor : undefined
 }
 

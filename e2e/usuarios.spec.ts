@@ -388,7 +388,7 @@ test('E0-08 consulta la misma aprobacion al recuperar un cambio de roles', async
   expect(aprobaciones).toBe(1)
 })
 
-test('SEG009 · excepción para usar TOTP y revisión independiente con datos simulados', async ({ page }) => {
+test('SEG009 · excepción para ingresar con contraseña en Hosted AuthKit y revisión independiente con datos simulados', async ({ page }) => {
   const propuesta = { horas: 2, motivo: 'Reposición de equipo', controles: 'Supervisión presencial de operaciones' }
   let actor = 'qa1'
   let escrituras = 0
@@ -404,7 +404,7 @@ test('SEG009 · excepción para usar TOTP y revisión independiente con datos si
     if (path === '/api/v1/usuarios/32/excepcion-mfa') {
       if (route.request().method() === 'GET') return route.fulfill({ json: {
         idSolicitud: 74, desdeUtc: '2026-11-24T10:00:00Z', hastaUtc: '2026-11-24T12:00:00Z',
-        controles: 'Revisión diaria de movimientos', dentroDePlazo: false,
+        controles: 'Revisión diaria de movimientos', dentroDePlazo: error, revocadaPorCorte: error,
       } })
       escrituras++
       expect(route.request().method()).toBe('POST')
@@ -423,13 +423,14 @@ test('SEG009 · excepción para usar TOTP y revisión independiente con datos si
   })
   await seleccionarPersonal(page)
   if (process.env.VITE_SEG009_QA !== '1') {
-    await expect(page.getByText(/excepciones temporales para usar TOTP/)).toBeVisible()
+    await expect(page.getByText(/excepciones temporales para ingresar con contraseña en Hosted AuthKit/)).toBeVisible()
     expect(escrituras).toBe(0)
     return
   }
   async function solicitar() {
-    await expect(page.getByText('Fuera del plazo')).toBeVisible()
-    await page.getByText('Excepción temporal para usar TOTP', { exact: true }).click()
+    await expect(page.getByText(error ? 'Revocada por corte de acceso' : 'Fuera del plazo')).toBeVisible()
+    await expect(page.getByText('Dentro del plazo', { exact: true })).toHaveCount(0)
+    await page.getByText('Excepción temporal para ingresar con contraseña en Hosted AuthKit', { exact: true }).click()
     await page.getByLabel('Motivo (10').fill(propuesta.motivo)
     await page.getByLabel('Controles compensatorios (20').fill(propuesta.controles)
     const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })

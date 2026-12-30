@@ -12,7 +12,7 @@ const actual = JSON.stringify(base)
 it('mantiene passkey por defecto y conserva los campos institucionales', () => {
   expect(perfilesMfa(actual)?.seleccion).toEqual([])
   const valor = proponerPerfiles(actual, ['CAJERO'])
-  expect(JSON.parse(valor!)).toEqual({ ...base, politica: { ...politica, excepcion_totp: ['CAJERO'] } })
+  expect(JSON.parse(valor!)).toEqual({ ...base, politica: { ...politica, excepcion_authkit: ['CAJERO'] } })
   expect(perfilesMfa(proponerPerfiles(valor!, []))?.seleccion).toEqual([])
   expect(proponerPerfiles(valor!, ['CAJERO'])).toBeUndefined()
 })
