@@ -138,6 +138,27 @@ async function preparar(page: Page) {
   return { escrituras, solicitudes }
 }
 
+test('el alta de ciudad renueva los países vigentes sin recargar la pantalla', async ({ page }) => {
+  await preparar(page)
+  await page.clock.install()
+  let paises = ['AAA', 'BBB']
+  await page.route('**/api/v1/catalogos/administracion', route => route.fulfill({ json: [{
+    clave: 'ciudades', nombre: 'Ciudades', descripcion: 'Ciudades de prueba',
+    permiteCrear: true, soloPlataforma: true, ambito: 'general', campos: [campo('nombre', 'Nombre')],
+    camposAlta: [{ ...campo('codigoPais', 'País'), tipo: 'opcion', opciones: paises }],
+  }] }))
+  await page.route('**/api/v1/catalogos/administracion/ciudades', route => route.fulfill({ json: [] }))
+  await page.goto('/catalogos?catalogo=ciudades')
+  await page.getByRole('button', { name: 'Nuevo', exact: true }).click()
+  const pais = page.getByRole('dialog').getByLabel('País')
+  await expect(pais.locator('option[value=BBB]')).toHaveCount(1)
+
+  paises = ['AAA', 'CCC']
+  await page.clock.fastForward(61_000)
+  await expect(pais.locator('option[value=BBB]')).toHaveCount(0)
+  await expect(pais.locator('option[value=CCC]')).toHaveCount(1)
+})
+
 test('la revisión de una edición oficial muestra filas y bloquea la publicación con errores', async ({ page }) => {
   await preparar(page)
   await page.route('**/api/v1/auth/me', route => route.fulfill({ json: {
