@@ -98,7 +98,7 @@ export const useTiposMovimientoCaja = () =>
   useCatalogo({ queryKey: ['catalogos', 'tipos-movimiento-caja'], queryFn: getTiposMovimientoCaja })
 
 export const useSistemasAmortizacion = () =>
-  useCatalogo({ queryKey: ['catalogos', 'sistemas-amortizacion'], queryFn: getSistemasAmortizacion })
+  useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'sistemas-amortizacion'], queryFn: getSistemasAmortizacion })
 
 const CLAVE_TASAS = ['catalogos', 'tasas-interes'] as const
 
