@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
+import { aceptadaSchema, ApiError, apiClient, toApiError } from '@/shared/api'
 
 // SEG009 del borrador backend #2372. Solo para entornos de integración.
 export const mfaDisponible = import.meta.env.VITE_SEG009_QA === '1'
@@ -15,11 +15,30 @@ const respuesta = aceptadaSchema.extend({
   requiereAprobacion: aceptadaSchema.shape.requiereAprobacion.default(true),
 })
 
-export async function solicitarExcepcion(id: number, propuesta: Excepcion) {
+const estado = z.object({
+  idSolicitud: z.number().int().positive(), desdeUtc: z.iso.datetime({ offset: true }),
+  hastaUtc: z.iso.datetime({ offset: true }), controles: z.string().trim().min(20).max(500), dentroDePlazo: z.boolean(),
+}).refine(v => Date.parse(v.desdeUtc) < Date.parse(v.hastaUtc))
+
+function ruta(id: number) {
   if (!mfaDisponible) throw new ApiError('SEG009', null, 'no_disponible')
-  const usuario = z.number().int().positive().parse(id)
+  return '/api/v1/usuarios/' + z.number().int().positive().parse(id) + '/excepcion-mfa'
+}
+
+export async function consultarExcepcion(id: number, signal: AbortSignal) {
+  try {
+    const { data } = await apiClient.get<unknown>(ruta(id), { signal, headers: { 'Cache-Control': 'no-store' } })
+    return estado.parse(data)
+  } catch (error) {
+    const e = toApiError(error)
+    if (e.status === 404 && e.code === 'EXCEPCION_NO_DISPONIBLE') return null
+    throw error
+  }
+}
+
+export async function solicitarExcepcion(id: number, propuesta: Excepcion) {
   const { data, status, headers } = await apiClient.post<unknown>(
-    '/api/v1/usuarios/' + usuario + '/excepcion-mfa', excepcionSchema.parse(propuesta),
+    ruta(id), excepcionSchema.parse(propuesta),
   )
   const resultado = respuesta.safeParse(data)
   if (status !== 202 || !resultado.success) {

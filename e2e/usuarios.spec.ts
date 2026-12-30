@@ -402,6 +402,10 @@ test('SEG009 · excepción de hardware y revisión independiente con datos simul
     if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
     if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
     if (path === '/api/v1/usuarios/32/excepcion-mfa') {
+      if (route.request().method() === 'GET') return route.fulfill({ json: {
+        idSolicitud: 74, desdeUtc: '2026-11-24T10:00:00Z', hastaUtc: '2026-11-24T12:00:00Z',
+        controles: 'Revisión diaria de movimientos', dentroDePlazo: false,
+      } })
       escrituras++
       expect(route.request().method()).toBe('POST')
       expect(route.request().postDataJSON()).toEqual(propuesta)
@@ -424,6 +428,7 @@ test('SEG009 · excepción de hardware y revisión independiente con datos simul
     return
   }
   async function solicitar() {
+    await expect(page.getByText('Fuera del plazo')).toBeVisible()
     await page.getByText('Excepción temporal de hardware', { exact: true }).click()
     await page.getByLabel('Motivo (10').fill(propuesta.motivo)
     await page.getByLabel('Controles compensatorios (20').fill(propuesta.controles)

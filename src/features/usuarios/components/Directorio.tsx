@@ -73,12 +73,14 @@ type DatosDirectorio = {
 
 export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimiento: SeguimientoDirectorio }) {
   const t = useTranslate()
-  const { solicitar, excepcion } = useDirectorio()
-  const ficha = useUsuario(id, !!solicitar)
+  const { solicitar, excepcion, consultarMfa } = useDirectorio()
+  const permitido = !!solicitar || (mfaDisponible && !!consultarMfa)
+  const ficha = useUsuario(id, permitido)
   const rolesActuales = ficha.data && rolesDirectorio(ficha.data)
+  const permiteExcepcion = !!excepcion && ficha.data?.estado === 'Activo' && !!rolesActuales?.length && !rolesActuales.includes('ADMIN')
   const propio = useCuentaPropia(ficha.data?.email)
-  const acceso = useAccesoPersonal(id, !!solicitar && ficha.isSuccess && ficha.data.idUsuario === id && !propio)
-  if (!solicitar) return null
+  const acceso = useAccesoPersonal(id, permitido && !!solicitar && ficha.isSuccess && ficha.data.idUsuario === id && !propio)
+  if (!permitido) return null
   if (ficha.isError) return <ErrorApi error={ficha.error} reintentar={() => void ficha.refetch()} />
   if (ficha.isPending) return <Cargando texto={t('Cargando la ficha del usuario…')} />
   if (ficha.data.idUsuario !== id) return <Aviso tono="error">{t('El usuario no está disponible.')}</Aviso>
@@ -87,14 +89,15 @@ export function PersonalSeleccionado({ id, seguimiento }: { id: number; seguimie
       {ficha.data.nombres} {ficha.data.apellidos} · {ficha.data.username}
     </h3>
     {propio ? <Aviso>{t('No puedes gestionar tu propia cuenta desde el directorio.')}</Aviso>
+      : !solicitar ? <ExcepcionMfa id={id} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
       : acceso.isError ? <ErrorApi error={acceso.error} reintentar={() => void acceso.refetch()} />
       : acceso.isPending ? <Cargando texto={t('Cargando la ficha del usuario…')} />
       : acceso.data.idUsuario !== id ? <Aviso tono="error">{t('El usuario no está disponible.')}</Aviso>
       : acceso.data.baja ? <Aviso>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>
       : <>
         <MovimientoDirectorio ficha={ficha.data} acceso={acceso.data} seguimiento={seguimiento} />
-        {excepcion && acceso.data.estado === 'Activo' && !!rolesActuales?.length && !rolesActuales.includes('ADMIN') &&
-          (mfaDisponible ? <ExcepcionMfa key={JSON.stringify([seguimiento.alcance, id])} id={id} />
+        {consultarMfa &&
+          (mfaDisponible ? <ExcepcionMfa solicitar={permiteExcepcion && acceso.data.estado === 'Activo'} alcance={seguimiento.alcance} key={JSON.stringify([seguimiento.alcance, id])} id={id} />
             : <Aviso>{t('Las excepciones temporales de hardware aún no están habilitadas.')}</Aviso>)}
       </>}
   </div>

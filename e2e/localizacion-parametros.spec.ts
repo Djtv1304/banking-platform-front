@@ -150,6 +150,44 @@ test('historial auditoría comparte idioma y conserva alcance sin acciones de es
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
 
+test('SEG009 · propone factores por perfil sin alterar los demás campos de la política', async ({ page }) => {
+  await parametros(page)
+  const politica = {
+    niveles: { ADMIN: 5, ASESOR: 1, CAJERO: 1, SUPERVISOR: 2, APROBADOR_CREDITO: 2, CONTADOR: 3, AUDITOR: 3 },
+    privilegiados: ['AUDITOR'], incompatibles: [['CAJERO', 'AUDITOR']],
+  }
+  const config = { activa: true, recuperar_correo: false, permiso: 'usuarios:editar', politica }
+  const envios: unknown[] = []
+  await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
+    intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
+  } }))
+  await page.route('**/api/v1/parametros/SEG_*', route => route.fulfill({ json: {
+    clave: new URL(route.request().url()).pathname.split('/').pop(), modulo: 'Seguridad', descripcion: 'Roles', tipoDato: 'Texto',
+    unidad: null, minimo: null, maximo: null, puedeEditar: true, valoresPermitidos: null, esSensible: true,
+    admiteAgencia: false, estado: 'A', valorActual: {
+      idParametroValor: 1, idAgencia: null, valor: JSON.stringify(config), vigenciaDesde: '2025-01-01',
+      vigenciaHasta: null, estado: 'A', creadoPor: null, responsable: 'QA', fechaCreacion: '2025-01-01',
+    }, proximoValor: null, valoresProgramados: [], historial: [], agenciaConsultada: null, fechaConsulta: '2026-12-29',
+  } }))
+  await page.route('**/api/v1/parametros/SEG_POLITICA_ROLES/valores', route => {
+    envios.push(route.request().postDataJSON())
+    return route.fulfill({ status: 202, json: { idSolicitud: 76, estado: 'Pendiente', requiereAprobacion: true } })
+  })
+  await page.goto('/parametros')
+  await page.getByRole('button', { name: 'Políticas de acceso' }).click()
+  if (process.env.VITE_SEG009_QA !== '1') {
+    await expect(page.getByText(/La consulta y edición de factores/)).toBeVisible()
+    return
+  }
+  await expect(page.getByRole('checkbox', { name: /Administrador/i })).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: /Auditor/i })).toBeDisabled()
+  await page.getByRole('checkbox', { name: /Cajero/i }).check()
+  await page.getByLabel('Inicio de la política propuesta').fill('2099-01-02')
+  await page.getByRole('button', { name: 'Solicitar cambio de factores' }).click()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #76' })).toHaveAttribute('href', '/aprobaciones/76')
+  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_passkey: ['CAJERO'] } }), vigenciaDesde: '2099-01-02' }])
+})
+
 test('Políticas de acceso · conserva el valor vigente y envía una propuesta global', async ({ page }, info) => {
   await parametros(page)
   const envios: unknown[] = []

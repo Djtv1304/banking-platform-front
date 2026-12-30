@@ -1,5 +1,6 @@
 import { esAdministradorGlobal } from '@/features/usuarios/lib/acceso'
 import { compararDirectorio } from '@/features/aprobaciones/lib/comparacionDirectorio'
+import { claveRoles } from '@/features/parametros/api/perfilesMfa'
 import { compararPolitica } from '@/features/aprobaciones/lib/comparacionPolitica'
 import { ResumenDirectorio, ResumenPolitica } from '@/features/aprobaciones/components/ResumenAcceso'
 import { controlPersonal } from '@/features/parametros/api/politicas'
@@ -95,6 +96,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const manifiesto = plan.isSuccess ? plan.data : undefined
   const diferenciasPlan = manifiesto && !manifiesto.manifiesto.ContextoSistema ? diferencias(manifiesto.manifiesto) : []
   const directorio = s.codigoTransaccion === 'SEG-DIRECTORIO'
+  const perfiles = s.codigoTransaccion === 'PAR-EDITAR' && s.idObjetivo === claveRoles
   const politica = s.codigoTransaccion === 'PAR-EDITAR' ? controlPersonal(s.idObjetivo) : undefined
   const cambioDirectorio = directorio ? compararDirectorio(s) : null
   const incompleta = cambioDirectorio && (!cambioDirectorio.completa || conflicto !== null || (s.puedeAprobar && cambioDirectorio.nueva && !s.persona))
@@ -105,7 +107,7 @@ function DetalleAprobacion({ id }: { id: number }) {
   const independiente = mfa ? mfaDisponible && distinto && !!s.solicitante.sujeto && !s.idEncargo && !s.delegante &&
     alcanceMfa.isSuccess && alcanceMfa.data.alcanceGlobal && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:mfa:aprobar') :
     s.codigoTransaccion === 'SEG-EXPORTAR' ? distinto && usuario.permisos.includes('seg-exportar-aprobar') :
-    politica ? distinto && usuario.permisos.includes('parametros:aprobar') :
+    (politica || perfiles) ? distinto && usuario.permisos.includes('parametros:aprobar') :
     !directorio || (distinto && esAdministradorGlobal(usuario.roles) && usuario.permisos.includes('seg:directorio:aprobar'))
   const puedeAprobar = independiente && (!mfa || !!propuestaMfa) && !incompleta && s.puedeAprobar && (!esCorte || (puedeRevisarCorte && manifiesto && diferenciasPlan.length === 0))
   const puedeRechazar = independiente && s.puedeRechazar && (!esCorte || puedeRevisarCorte)
@@ -186,7 +188,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     if (!accion || !permitido || bloqueado || resolver.isPending) return
     try {
       const resultado = await resolver.mutateAsync({ accion, comentario, hashPlan: esCorte && accion === 'aprobar' ? manifiesto?.hashPlan : undefined })
-      setMensaje(esCorte ? null : !mfa && !politica && !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
+      setMensaje(esCorte ? null : !mfa && !perfiles && !politica && !directorio && resultado.estado === 'Ejecutada' ? { tipo: 'aplicado' } : { tipo: 'estado', estado: resultado.estado })
       setAccion(null)
     } catch (error) {
       const { code, status } = toApiError(error)

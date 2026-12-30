@@ -1,3 +1,5 @@
+import { PerfilesMfa } from '@/features/parametros/components/PerfilesMfa'
+import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import { useState } from 'react'
 import { obtenerSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
 import { skipToken, useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -82,7 +84,7 @@ export function PoliticasAcceso() {
     </div>}
     <section className="space-y-2 rounded-2xl border border-border bg-card p-5">
       <h3 className="font-semibold">{t('Factores admitidos por perfil')}</h3>
-      <Aviso>{t('La consulta y edición de factores por perfil aún no están disponibles.')}</Aviso>
+      {mfaDisponible ? <PerfilesMfa /> : <Aviso>{t('La consulta y edición de factores por perfil aún no están disponibles.')}</Aviso>}
     </section>
   </section>
 }
