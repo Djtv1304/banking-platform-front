@@ -63,7 +63,11 @@ const versionSchema = z.object({
   adjuntos: z.array(z.object({ idAdjunto: z.number().int(), nombre: z.string(), tamano: z.number().int() })),
 })
 export type Version = z.infer<typeof versionSchema>
-export const plantillaDetalleSchema = plantillaSchema.extend({ versiones: z.array(versionSchema) })
+export const plantillaDetalleSchema = plantillaSchema.extend({
+  versiones: z.array(versionSchema),
+  /** Con qué número pedir las versiones anteriores. Falta si el servidor aún no pagina. */
+  antesDe: z.number().int().nullish(),
+})
 export type PlantillaDetalle = z.infer<typeof plantillaDetalleSchema>
 
 export const vistaPreviaSchema = z.object({ asunto: z.string(), cuerpo: z.string(), observaciones: z.array(z.string()) })

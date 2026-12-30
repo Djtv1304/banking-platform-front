@@ -38,6 +38,8 @@ export const notificacionesMessages = {
   'Usa solo mayúsculas, números y guion bajo.': 'Use only uppercase letters, numbers and underscores.',
   'Consulta como máximo un año.': 'Search one year at most.',
   // NOT-I02 · Plantillas y preferencias
+  'Ver versiones anteriores': 'View earlier versions',
+  'Cargando versiones anteriores…': 'Loading earlier versions…',
   'Esperando aprobación': 'Awaiting approval',
   'Versión descartada': 'Discarded version',
   'Recordatorios e informativos': 'Reminders and informational notices',

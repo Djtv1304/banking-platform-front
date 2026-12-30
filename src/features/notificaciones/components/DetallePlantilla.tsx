@@ -5,9 +5,9 @@ import { Download, Trash2 } from 'lucide-react'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { AvisoRequiereAprobacion, Aviso, Button, ErrorApi, InsigniaEstado, Label } from '@/shared/ui'
 import { DialogoConfirmacion } from '@/shared/ui/dialogo-confirmacion'
-import { descargarAdjunto, descartarVersion, enviarAprobacion, quitarAdjunto, subirAdjunto } from '@/features/notificaciones/api/plantillas.api'
+import { descargarAdjunto, descartarVersion, enviarAprobacion, obtenerVersionesAnteriores, quitarAdjunto, subirAdjunto } from '@/features/notificaciones/api/plantillas.api'
 import type { PlantillaDetalle, Version } from '@/features/notificaciones/api/plantillas.contract'
-import { NOMBRE_VERSION, TONO_VERSION, versionAbierta } from '@/features/notificaciones/lib/plantillas'
+import { NOMBRE_VERSION, TONO_VERSION, unirVersiones, versionAbierta } from '@/features/notificaciones/lib/plantillas'
 import { fechaHora } from '@/features/notificaciones/lib/presentacion'
 
 interface Props {
@@ -38,6 +38,16 @@ export function DetallePlantilla({ plantilla, puedeEditar, maxAdjuntos, onCambio
   const abierta = versionAbierta(plantilla.versiones)
   const editable = puedeEditar && abierta?.estado === 'Borrador' && abierta.esPropia
 
+  // Solo valen para la plantilla con la que se pidieron: tras un cambio, el historial empieza de nuevo
+  const [leidas, setLeidas] = useState<{ de: PlantillaDetalle; versiones: Version[]; antesDe?: number | null }>()
+  const anteriores = leidas?.de === plantilla ? leidas : undefined
+  const versiones = unirVersiones(plantilla.versiones, anteriores?.versiones ?? [])
+  const antesDe = anteriores ? anteriores.antesDe : plantilla.antesDe
+  const masVersiones = useMutation({
+    mutationFn: (desde: number) => obtenerVersionesAnteriores(plantilla.idPlantilla, desde),
+    onSuccess: (parte) => setLeidas({ de: plantilla, versiones: [...(anteriores?.versiones ?? []), ...parte.versiones], antesDe: parte.antesDe }),
+  })
+
   const cambio = useMutation({ mutationFn: (accion: () => Promise<PlantillaDetalle>) => accion(), onSuccess: onCambio })
   const envio = useMutation({ mutationFn: enviarAprobacion, onSuccess: onEnviada })
   const descarga = useMutation({
@@ -67,7 +77,7 @@ export function DetallePlantilla({ plantilla, puedeEditar, maxAdjuntos, onCambio
 
       <h3 className="text-base font-semibold text-heading">{t('Historial de versiones')}</h3>
       <ol className="flex flex-col gap-3">
-        {plantilla.versiones.map((v) => (
+        {versiones.map((v) => (
           <li key={v.idVersion} className="flex flex-col gap-3 rounded-xl border border-border p-4">
             <div className="flex flex-wrap items-center gap-2">
               <h4 className="font-semibold text-heading">{t('Versión {numero}', { numero: v.numero })}</h4>
@@ -118,6 +128,12 @@ export function DetallePlantilla({ plantilla, puedeEditar, maxAdjuntos, onCambio
           </li>
         ))}
       </ol>
+      {masVersiones.isError && <ErrorApi error={masVersiones.error} />}
+      {antesDe != null && (
+        <Button type="button" variant="outline" className="self-start" disabled={masVersiones.isPending} onClick={() => masVersiones.mutate(antesDe)}>
+          {masVersiones.isPending ? t('Cargando versiones anteriores…') : t('Ver versiones anteriores')}
+        </Button>
+      )}
       {abierta && (
         <DialogoConfirmacion
           abierto={descartar}

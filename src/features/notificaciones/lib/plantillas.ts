@@ -45,6 +45,9 @@ export const NOMBRE_OTORGANTE: Record<Otorgante, Message> = { TITULAR: 'El propi
 export const mismaCombinacion = (p: Plantilla, c: Combinacion) => p.evento === c.evento && p.canal === c.canal && p.tipoCliente === c.tipoCliente
 
 /** La versión que se está preparando, si hay una. */
+/** Sin repetir: la vigente viene siempre en la primera parte, aunque sea más antigua. */
+export const unirVersiones = (recientes: Version[], anteriores: Version[]) =>
+  [...new Map([...anteriores, ...recientes].map((v) => [v.idVersion, v])).values()].sort((a, b) => b.numero - a.numero)
 export const versionAbierta = (versiones: Version[]) => versiones.find((v) => v.estado === 'Borrador' || v.estado === 'EnAprobacion')
 
 /** Una autorización comercial necesita el respaldo y quién la dio; una baja nunca lo exige. */
