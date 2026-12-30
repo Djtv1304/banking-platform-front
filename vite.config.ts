@@ -18,7 +18,12 @@ export default defineConfig(({ command, mode }) => {
   const conSimulador = env.WORKERS_CI_BRANCH ? env.WORKERS_CI_BRANCH !== 'master' : env.VITE_SIMULADOR_ATM === '1'
 
   return {
-    define: { 'import.meta.env.VITE_SIMULADOR_ATM': JSON.stringify(conSimulador ? '1' : '') },
+    define: {
+      'import.meta.env.VITE_SIMULADOR_ATM': JSON.stringify(conSimulador ? '1' : ''),
+      ...(command === 'build' && {
+        'import.meta.env.VITE_SEG009_QA': JSON.stringify(env.WORKERS_CI_BRANCH === 'develop' ? 'true' : 'false'),
+      }),
+    },
     plugins: [react(), tailwindcss(), ...(simulado ? [agenciasSimuladas()] : []), ...(contrato ? [contratoSimulado()] : [])],
     resolve: {
       alias: {
