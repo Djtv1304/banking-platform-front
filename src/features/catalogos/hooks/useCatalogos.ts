@@ -65,10 +65,10 @@ export const useCiudades = (codigoPais: string | undefined) =>
 
 /** Solo activas (las filtra el backend) */
 export const useActividadesEconomicas = () =>
-  useCatalogo({ queryKey: ['catalogos', 'actividades-economicas'], queryFn: getActividadesEconomicas })
+  useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'actividades-economicas'], queryFn: getActividadesEconomicas })
 
 export const useTiposAntecedente = () =>
-  useCatalogo({ queryKey: ['catalogos', 'tipos-antecedente'], queryFn: getTiposAntecedente })
+  useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'tipos-antecedente'], queryFn: getTiposAntecedente })
 
 export const useDenominaciones = () =>
   useCatalogo({ queryKey: ['catalogos', 'denominaciones'], queryFn: getDenominaciones })
@@ -122,7 +122,7 @@ export function useCrearTasaInteres() {
 }
 
 export const useCatalogosAdministrables = () =>
-  useCatalogo({ queryKey: ['catalogos', 'administracion', 'descriptores-v3'], queryFn: getCatalogosAdministrables })
+  useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'administracion', 'descriptores-v3'], queryFn: getCatalogosAdministrables })
 
 /** Sin caché por sesión: el ADMIN los cambia */
 export function useRegistrosCatalogo(clave: string | null) {
