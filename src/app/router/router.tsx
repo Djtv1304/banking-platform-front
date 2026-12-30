@@ -45,6 +45,7 @@ const seguridad = () => import('@/features/seguridad/paginas')
 const tarjetas = () => import('@/features/tarjetas/paginas')
 const transacciones = () => import('@/features/transacciones/paginas')
 const usuarios = () => import('@/features/usuarios/paginas')
+const verificacion = () => import('@/features/verificacion/paginas')
 
 export const router = createBrowserRouter([
   // Pantalla del cliente sin conectar (NOT-I03.3): solo en desarrollo, sin sesión ni backend, con datos de ejemplo.
@@ -60,6 +61,13 @@ export const router = createBrowserRouter([
     element: <GuestOnly />,
     errorElement: <ErrorDePantalla completa />,
     children: [{ path: '/login', element: <LoginPage /> }],
+  },
+  // Pública a propósito (GOB-I02): con o sin sesión, quien recibe un documento comprueba su código
+  {
+    path: '/verificar',
+    errorElement: <ErrorDePantalla completa />,
+    hydrateFallbackElement: <SessionRestoring />,
+    ...pagina(verificacion, (m) => <m.VerificarDocumentoPage />),
   },
   {
     element: <RequireAuth />,

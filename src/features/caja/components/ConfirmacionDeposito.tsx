@@ -8,7 +8,7 @@ import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/fea
 import { SeccionSeries } from '@/features/caja/components/CampoSeriesBilletes'
 import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
-import { esDeCertificados } from '@/features/caja/lib/certificados'
+import { esDeCertificados, MOTIVOS_APORTE } from '@/features/caja/lib/certificados'
 import { revisarSeries } from '@/features/caja/lib/deposito'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
@@ -75,6 +75,12 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previ
           <dt className="text-sm text-muted-foreground">{aporte ? t("Monto del aporte") : t("Monto del depósito")}</dt>
           <dd className="font-semibold text-heading tabular-nums">{formatearMonto(previsto.total, language)}</dd>
         </div>
+        {deposito.motivo && (
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("Motivo")}</dt>
+            <dd className="font-semibold text-heading">{t(MOTIVOS_APORTE[deposito.motivo])}</dd>
+          </div>
+        )}
         {(!aporte || previsto.comision > 0) && (
           <div>
             <dt className="text-sm text-muted-foreground">{t("Comisión")}</dt>

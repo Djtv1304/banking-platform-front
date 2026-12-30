@@ -1,8 +1,11 @@
 import { translate } from '@/shared/i18n/catalog'
 import type { Language } from '@/shared/i18n/language-store'
-import type { CertificadosVentanilla } from '@/features/caja/api/certificados.contract'
+import type { CertificadosVentanilla, MotivoAporte } from '@/features/caja/api/certificados.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 export { esDeCertificados } from '@/features/cuenta/lib/formato'
+
+/** Texto propio: el nombre oficial de la SEPS no usa el vocabulario de la aplicación */
+export const MOTIVOS_APORTE = { NS: 'Cliente nuevo', CA: 'Aumento de aportes' } as const satisfies Record<MotivoAporte, string>
 
 export interface LimitesAporte {
   /** Solo en el primer aporte */
@@ -23,9 +26,9 @@ export function impedimentoAporte(certificados: CertificadosVentanilla, language
     return translate(language, 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.')
   }
   const { minimo, maximo } = limitesAporte(certificados)
-  if (maximo === 0) return translate(language, 'Esta cuenta no admite más aportes.')
+  if (maximo === 0) return translate(language, 'El cliente ya alcanzó su tope de aportes.')
   if (minimo !== null && minimo > maximo) {
-    return translate(language, 'El primer aporte exige {minimo} y la cuenta solo admite {maximo}.', { minimo: formatearMonto(minimo, language), maximo: formatearMonto(maximo, language) })
+    return translate(language, 'El primer aporte exige {minimo} y el cliente solo puede aportar {maximo}.', { minimo: formatearMonto(minimo, language), maximo: formatearMonto(maximo, language) })
   }
   return null
 }

@@ -40,7 +40,7 @@ describe('localización de ventanilla', () => {
 
   it('localiza el aviso de certificado disponible sin alterar las condiciones de aporte', () => {
     const certificado = { estado: 'PendienteDeposito', minimoPrimerAporte: 100, montoAdicionalPermitido: 50, redencionPorPagar: null }
-    expect(impedimentoAporte(certificado, 'en')).toBe('The first contribution requires $100.00, and the account only accepts $50.00.')
+    expect(impedimentoAporte(certificado, 'en')).toBe('The first contribution requires $100.00, and the client can only contribute $50.00.')
     expect(impedimentoAporte({ ...certificado, montoAdicionalPermitido: 150 }, 'en')).toBeNull()
   })
 })

@@ -2,8 +2,8 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useState } from 'react'
 
 import { mensajeErrorCaja, obtenerComprobante } from '@/features/caja/api/caja.api'
-import { mostrarPdf } from '@/features/caja/lib/comprobante'
 import { simularEntregaComprobante } from '@/features/caja/lib/verificacion-comprobante'
+import { mostrarPdf } from '@/shared/lib'
 import { Button, ErrorApi } from '@/shared/ui'
 
 /** E7-07 · Abre el comprobante en otra pestaña para imprimirlo; desde la segunda vez es una reimpresión */

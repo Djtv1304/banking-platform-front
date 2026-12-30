@@ -33,7 +33,7 @@ describe('límites del aporte a certificados', () => {
     expect(impedimentoAporte(activa)).toBeNull()
     expect(impedimentoAporte({ ...activa, montoAdicionalPermitido: 0, redencionPorPagar: { idRedencion: 1, montoAutorizado: 50 } })).toMatch(/redención por pagar/)
     expect(impedimentoAporte({ ...activa, montoAdicionalPermitido: null })).toMatch(/capital social/)
-    expect(impedimentoAporte({ ...activa, montoAdicionalPermitido: 0 })).toBe('Esta cuenta no admite más aportes.')
+    expect(impedimentoAporte({ ...activa, montoAdicionalPermitido: 0 })).toBe('El cliente ya alcanzó su tope de aportes.')
     expect(impedimentoAporte({ ...primerAporte, montoAdicionalPermitido: 10 })).toMatch(/primer aporte exige/)
   })
 })

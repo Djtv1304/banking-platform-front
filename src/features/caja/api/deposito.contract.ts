@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
+import type { MotivoAporte } from '@/features/caja/api/certificados.contract'
 
 /** Documento que el cajero revisó; con el del titular o el autorizado el comprobante impreso muestra el saldo (E7-07) */
 interface DocumentoRevisado {
@@ -27,6 +28,8 @@ export interface DatosDeposito {
 
 export interface Deposito extends DatosDeposito {
   registroUnico: string
+  /** GOB-I02 · Solo en el aporte: el que vio el cajero. Si ya no corresponde, el backend lo rechaza */
+  motivo?: MotivoAporte
   /** CAJ-10 · Series de los billetes que las exigen, en el mismo envío. Nunca en la prevalidación */
   piezas?: SeriesDeposito[]
 }
@@ -65,6 +68,8 @@ export const comprobanteDepositoSchema = z.object({
   fechaHoraSistema: z.string().nullish(),
   denominacionesConSerie: z.array(z.number().int().positive()).nullish(),
   excedenteLimiteEfectivo: excedenteLimiteEfectivoSchema,
+  /** GOB-I02 · Certificado emitido con el aporte */
+  certificado: z.object({ idCertificado: z.number().int().positive(), numero: z.string().min(1) }).nullish(),
   /** CAJ-10 · Series registradas en el mismo acto, por denominación */
   seriesRegistradas: z.array(z.object({
     idDenominacion: z.number().int().positive(),
