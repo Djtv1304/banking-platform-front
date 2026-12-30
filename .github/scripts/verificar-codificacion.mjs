@@ -3,6 +3,7 @@
 // Recibe la lista de archivos por stdin (sin lanzar procesos desde el script):
 //   git ls-files -z | node .github/scripts/verificar-codificacion.mjs   (o: npm run check:codificacion)
 import { readFileSync } from 'node:fs';
+import { buffer } from 'node:stream/consumers';
 
 // Este archivo contiene los propios patrones: se excluye para que no se marque a sí mismo
 const ESTE_ARCHIVO = '.github/scripts/verificar-codificacion.mjs';
@@ -26,7 +27,13 @@ if (process.stdin.isTTY) {
 }
 
 const decoder = new TextDecoder('utf-8', { fatal: true });
-const archivos = readFileSync(0, 'utf8').split('\0').filter((a) => a && a !== ESTE_ARCHIVO);
+// Esperar al EOF de git, incluso si una ruta UTF-8 llega en varios bloques.
+const lista = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await buffer(process.stdin));
+if (lista && !lista.endsWith('\0')) {
+  console.error('::error::Lista de archivos incompleta (falta el NUL final).');
+  process.exit(1);
+}
+const archivos = lista.split('\0').filter((a) => a && a !== ESTE_ARCHIVO);
 // Una lista vacía significa que git falló en la tubería: no dar el chequeo por bueno
 if (archivos.length === 0) {
   console.error('::error::No se recibió ningún archivo por stdin (¿falló git ls-files?).');
@@ -39,8 +46,10 @@ for (const archivo of archivos) {
   let bytes;
   try {
     bytes = readFileSync(archivo);
-  } catch {
-    continue; // borrado en el árbol de trabajo o enlace roto
+  } catch (error) {
+    problemas.push({ archivo, detalle: error.message });
+    console.error('::error file=' + archivo + '::' + error.message);
+    continue;
   }
   if (bytes.includes(0)) continue; // binario (imágenes, fuentes…)
   revisados++;
