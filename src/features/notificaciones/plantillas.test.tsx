@@ -12,9 +12,9 @@ vi.mock('@/features/auth', () => ({
 
 import { ApiError, apiClient } from '@/shared/api'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
-import { crearVersion, descargarAdjunto, guardarPreferencias, simularAviso, subirAdjunto } from '@/features/notificaciones/api/plantillas.api'
+import { crearVersion, descargarAdjunto, guardarPreferencias, obtenerVersionesAnteriores, simularAviso, subirAdjunto } from '@/features/notificaciones/api/plantillas.api'
 import { plantillaDetalleSchema, preferenciasSchema, textoSchema } from '@/features/notificaciones/api/plantillas.contract'
-import { cambiadasPorOtra, exigeRespaldo, leerMonto, validarPreferencias } from '@/features/notificaciones/lib/plantillas'
+import { cambiadasPorOtra, exigeRespaldo, leerMonto, unirVersiones, validarPreferencias } from '@/features/notificaciones/lib/plantillas'
 import { PlantillasAvisosPage } from '@/features/notificaciones/pages/PlantillasAvisosPage'
 import { ErrorAlGuardar, PreferenciasCliente } from '@/features/notificaciones/pages/PreferenciasAvisosPage'
 
@@ -56,6 +56,12 @@ describe('peticiones', () => {
     expect(post).toHaveBeenCalledWith('/api/v1/notificaciones/plantillas/versiones', {
       evento: 'CUOTA_POR_VENCER', canal: 'SMS', tipoCliente: 'TODOS', asunto: 'A', cuerpo: 'B', vigenciaDesde: null, vigenciaHasta: null,
     })
+  })
+
+  it('pide las versiones anteriores a un número', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { ...DETALLE, antesDe: null } })
+    expect((await obtenerVersionesAnteriores(5, 26)).antesDe).toBeNull()
+    expect(get).toHaveBeenCalledWith('/api/v1/notificaciones/plantillas/5', { params: { antesDe: 26 } })
   })
 
   it('guarda y simula las preferencias del cliente', async () => {
@@ -109,6 +115,16 @@ describe('reglas del formulario', () => {
     expect(preferenciasSchema.parse({ ...PREFERENCIAS, version: 'v2' }).version).toBe('v2')
   })
 
+  it('une las versiones en orden y sin repetir la vigente', () => {
+    const { versiones } = plantillaDetalleSchema.parse(DETALLE)
+    const [abierta, vigente] = versiones
+    const reciente = { ...abierta, idVersion: 9, numero: 9 }
+    const media = { ...abierta, idVersion: 4, numero: 4 }
+    expect(unirVersiones([reciente, vigente], [media, abierta, { ...vigente }]).map((v) => v.numero)).toEqual([9, 4, 2, 1])
+    // Se conserva el mismo objeto: la pantalla reconoce así la versión abierta
+    expect(unirVersiones([reciente, vigente], [{ ...vigente }])[1]).toBe(vigente)
+  })
+
   it('una baja nunca exige respaldo', () => {
     expect(validarPreferencias(FORM)).toEqual({ datos: { canales: ['SMS'], horaDesde: null, horaHasta: null, montoMinimo: null } })
     expect([exigeRespaldo('COMERCIAL', 'ALTA'), exigeRespaldo('COMERCIAL', 'BAJA'), exigeRespaldo('INFORMATIVO', 'ALTA')]).toEqual([true, false, false])
@@ -152,6 +168,15 @@ describe('pantallas', () => {
     const otro = pintar(idioma, <ErrorAlGuardar error={new ApiError('Texto del servidor', 500, 'OTRO', [], 'traza-2183-abcdef')} cargando={false} onCargar={() => undefined} />)
     for (const texto of ['Texto del servidor', 'traza-2183-abcdef']) expect(otro).toContain(texto)
     expect(otro).not.toContain(boton)
+  })
+
+  it('ofrece las versiones anteriores solo si las hay', () => {
+    const boton = (detalle: unknown, idioma: 'es' | 'en' = 'es') => pintar(idioma, <PlantillasAvisosPage />, detalle)
+    expect(boton({ ...DETALLE, antesDe: 2 })).toContain('Ver versiones anteriores')
+    expect(boton({ ...DETALLE, antesDe: 2 }, 'en')).toContain('View earlier versions')
+    expect(boton({ ...DETALLE, antesDe: null })).not.toContain('Ver versiones anteriores')
+    // Un servidor que aún no pagina no manda el dato
+    expect(boton(DETALLE)).not.toContain('Ver versiones anteriores')
   })
 
   it('ningún texto recibido se interpreta como HTML', () => {

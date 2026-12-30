@@ -36,6 +36,10 @@ export async function listarPlantillas() {
 export async function obtenerPlantilla(id: number) {
   return plantillaDetalleSchema.parse((await apiClient.get(`${PLANTILLAS}/${id}`)).data)
 }
+/** Las versiones de número menor que `antesDe`, que es el que dio la consulta previa. */
+export async function obtenerVersionesAnteriores(id: number, antesDe: number) {
+  return plantillaDetalleSchema.parse((await apiClient.get(`${PLANTILLAS}/${id}`, { params: { antesDe } })).data)
+}
 export async function verVistaPrevia(datos: { evento: string; canal: string; asunto: string; cuerpo: string }) {
   return vistaPreviaSchema.parse((await apiClient.post(`${PLANTILLAS}/vista-previa`, datos)).data)
 }
