@@ -3,6 +3,7 @@ import { ArrowRight, LoaderCircle } from 'lucide-react'
 
 import { Button } from '@/shared/ui'
 import { buildLoginUrl } from '@/features/auth/api/auth.api'
+import { crearIntentoIngreso } from '@/features/auth/lib/intento-ingreso'
 import { useTranslate } from '@/shared/i18n/use-translate'
 
 interface SignInButtonProps {
@@ -33,7 +34,15 @@ export function SignInButton({ returnTo }: SignInButtonProps) {
       asChild
       className="h-[52px] w-full rounded-xl text-base font-semibold hover:bg-primary/90 aria-disabled:pointer-events-none aria-disabled:opacity-80"
     >
-      <a href={buildLoginUrl(returnTo)} onClick={() => setRedirecting(true)} aria-disabled={redirecting || undefined}>
+      <a
+        href={buildLoginUrl(returnTo)}
+        onClick={(event) => {
+          // El navegador sigue el href después de este manejador
+          event.currentTarget.href = buildLoginUrl(returnTo, crearIntentoIngreso())
+          setRedirecting(true)
+        }}
+        aria-disabled={redirecting || undefined}
+      >
         {redirecting ? (
           <>
             <LoaderCircle className="size-5 animate-spin" />
