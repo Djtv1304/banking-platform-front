@@ -69,10 +69,10 @@ export function Pestanas<T extends string>({ id, etiqueta, pestanas, activa, onC
   )
 }
 
-/** Panel de una pestaña; solo se monta el activo */
-export function PanelPestana({ id, valor, children }: { id: string; valor: string; children: ReactNode }) {
+/** Panel de una pestaña. Se monta solo el activo, o se deja `oculto` si debe conservar lo que se estaba editando */
+export function PanelPestana({ id, valor, oculto, children }: { id: string; valor: string; oculto?: boolean; children: ReactNode }) {
   return (
-    <div role="tabpanel" id={`${id}-panel-${valor}`} aria-labelledby={`${id}-tab-${valor}`} tabIndex={0} className="outline-none">
+    <div role="tabpanel" id={`${id}-panel-${valor}`} aria-labelledby={`${id}-tab-${valor}`} tabIndex={0} hidden={oculto} className="outline-none">
       {children}
     </div>
   )

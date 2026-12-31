@@ -1,4 +1,4 @@
-import { PanelPestana, Pestanas } from '@/features/boveda/components/Pestanas'
+import { PanelPestana, Pestanas } from '@/shared/ui'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { PersonalSeleccionado, Sincronizar } from '@/features/usuarios/components/Directorio'

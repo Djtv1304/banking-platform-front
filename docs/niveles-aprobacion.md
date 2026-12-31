@@ -1,9 +1,24 @@
 # Niveles de aprobación de crédito (BPM-I01.3)
 
-Pantalla: **Créditos › Configuración de créditos**, grupo **Aprobación**. Issue: #1101 (parte de #1098). Depende del
+Pantalla: **Créditos › Configuración de créditos**, pestaña **Aprobación**. Issue: #1101 (parte de #1098). Depende del
 backend de #1099 y #1100; el contrato está en `Backend/docs/BPM-I01-niveles.openapi.json` de `Banking-Platform`.
 
 El frontend no decide autorizaciones. Revisa el formato antes de enviar y muestra lo que resuelve el backend.
+
+## Organización de la pantalla
+
+| Pestaña | Contenido |
+|---|---|
+| Configuración vigente | Niveles y criterios del tipo de crédito elegido. **Programar nueva versión** abre el formulario |
+| Aprobadores | Tabla de personas. Añadir, editar y quitar forman un borrador que se envía completo a aprobación |
+| Historial | Versiones de niveles, criterios o aprobadores, con enlace a la solicitud |
+| Simulación | Consulta al backend con la configuración aprobada; requiere `prd-consultar` |
+
+- Cambiar entre estas cuatro pestañas conserva lo que no se ha enviado. Cambiar de categoría o de tipo de crédito lo descarta.
+- **Persona** es un solo campo: se escribe para buscar y se elige un resultado. Una persona de la lista no se puede repetir.
+- **Monto máximo** y **Sustento** aparecen siempre con el órgano Gerencia. Para las demás personas, solo al marcar
+  **Limitar el monto que puede aprobar**, porque el contrato también admite ese tope.
+- Las fechas se muestran como DD/MM/AAAA y se escriben en ese orden (día, mes y año). Al backend viajan en formato ISO.
 
 ## Límites de negocio
 
@@ -72,11 +87,11 @@ pasos 11 a 14 usa otro tipo de crédito en cada propuesta, o una vigencia poster
 
 | # | Pasos | Resultado esperado |
 |---|---|---|
-| 1 | A propone **Aprobadores**: N1 nivel 1; N2 nivel 2; C1 y C2 nivel 3 con órgano Consejo; ponderación 1. B aprueba | La versión aparece con fecha, estado Vigente y enlace a la solicitud |
-| 2 | En **Niveles**, tipo Consumo: fila 1 de 0 a 5000, nivel 1; fila 2 desde 5000 | Aviso de solape; no se puede enviar |
+| 1 | En **Aprobadores**, A añade con el diálogo a N1 nivel 1; N2 nivel 2; C1 y C2 nivel 3 con órgano Consejo; ponderación 1. Envía el borrador y B aprueba | La tabla muestra a las cuatro personas; en **Historial** consta la versión con fecha y enlace a la solicitud |
+| 2 | En **Configuración vigente**, tipo Consumo, programar una versión de **Niveles**: fila 1 de 0 a 5000, nivel 1; fila 2 desde 5000 | Aviso de solape; no se puede enviar |
 | 3 | Cambiar la fila 2 a 5000.02 | Aviso de montos sin cubrir; no se puede enviar |
 | 4 | Fila 2 desde 5000.01, nivel 2, sin tope. Enviar; B aprueba | Versión vigente con su fecha |
-| 5 | **Simular** 8000 en Consumo | Nivel 2, motivo Rango de monto |
+| 5 | En **Simulación**, 8000 en Consumo | Nivel 2, motivo Rango de monto |
 | 6 | Simular 5000 y 5000.01 | Nivel 1 y nivel 2 |
 | 7 | Crear un crédito de consumo de 8000 en revisión manual; decide N1 | El backend lo rechaza por nivel insuficiente |
 | 8 | Decide N2 | Queda aprobado |
@@ -86,7 +101,7 @@ pasos 11 a 14 usa otro tipo de crédito en cada propuesta, o una vigencia poster
 | 12 | Con 2 firmas y ponderación requerida 3, firman dos personas de peso 1 | Votos 2 de 2, ponderación 2 de 3; sigue en revisión |
 | 13 | Con 2 firmas y ponderación requerida 2, firma una sola persona de peso 2 | Votos 1 de 2, ponderación 2 de 2; sigue en revisión |
 | 14 | Poner tope de 20000 al último rango y simular 20000.01 | Consejo de Administración, motivo Supera el límite de la administración |
-| 15 | En **Aprobadores**, órgano Gerencia sin tope o sin sustento | No se puede enviar |
+| 15 | En el diálogo de **Aprobadores**, elegir el órgano Gerencia y dejar vacío el monto o el sustento | Ambos campos aparecen al elegir Gerencia; el diálogo indica qué falta y no añade a la persona |
 | 16 | En **Criterios**, repetir Oficina con la misma agencia | Aviso de criterio repetido; no se puede enviar |
 | 17 | Entrar con un rol de consulta | Ve versiones y simulador, sin formulario de propuesta |
 | 18 | Con una sesión de otra cooperativa, abrir las tres categorías y simular 8000 | No aparecen versiones, personas ni resultados de la primera |

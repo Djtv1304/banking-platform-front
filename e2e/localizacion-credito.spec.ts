@@ -12,8 +12,8 @@ const client = {
 }
 const product = {
   idProducto: 9, codigoProducto: 'CRE-QA', nombreProducto: 'Crédito propio ñ', tipoProducto: 'Credito',
-  idTipoCredito: 1, montoAperturaMinimo: null, idRed: null, tipoCuenta: null, permiteOperacionesPresenciales: true,
-  subproductos: [{ idSubProducto: 41, codigoSubProducto: 'CRE-QA', nombreSubProducto: 'Consumo propio ñ', tipoTarjeta: null, estadoCatalogo: 'Activo' }],
+  idTipoCredito: 1, montoAperturaMinimo: null, idRed: null, tipoCuenta: null, permiteOperacionesPresenciales: true, estado: 'A',
+  subproductos: [{ idSubProducto: 41, idProducto: 9, estado: 'A', fechaRegistro: '2026-01-01T00:00:00', codigoSubProducto: 'CRE-QA', nombreSubProducto: 'Consumo propio ñ', tipoTarjeta: null, estadoCatalogo: 'Activo' }],
 }
 const application = { idSolicitud: 7, numeroSolicitud: 'QA-0007', estado: 'APROBADA', cuotaReferencial: '100.00', idCliente: 42, nombreCliente: 'Ana QA Prueba', producto: 'Crédito propio ñ', monto: '1000.00', montoAprobado: '1000.00', tasaNominalAnual: '0.12', plazoMeses: 12, idCuentaDestino: 9 }
 
@@ -89,16 +89,33 @@ for (const editar of [true, false]) {
       } })
     })
     await page.goto('/creditos/configuracion')
-    await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('niveles')
+    await expect(page.getByRole('link', { name: 'Parámetros institucionales' })).toHaveAttribute('href', '/parametros')
+    await page.getByRole('tab', { name: 'Aprobación', exact: true }).click()
     await page.getByRole('combobox', { name: 'Tipo de crédito', exact: true }).selectOption('7')
+    await expect(page.getByText('Versión 31 · Desde el 01/11/2026')).toBeVisible()
+    await expect(page.getByRole('table', { name: 'Niveles de aprobación' }).getByRole('row')).toHaveCount(2)
+    await page.getByRole('tab', { name: 'Historial', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Niveles de aprobación · Versión 31' })).toBeVisible()
     await expect(page.getByText('01/11/2026', { exact: true })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Ver quién la solicitó y el motivo' })).toHaveAttribute('href', '/aprobaciones/27')
+    await page.getByRole('tab', { name: 'Configuración vigente', exact: true }).click()
     const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
+    const programar = page.getByRole('button', { name: 'Programar nueva versión' })
     if (!editar) {
       await expect(enviar).toHaveCount(0)
+      await expect(programar).toHaveCount(0)
       expect(propuestas).toEqual([])
       return
     }
+    await programar.first().click()
+    // La fecha se escribe en orden día, mes y año, sin depender del navegador
+    await expect(page.getByRole('textbox', { name: 'Día' })).toHaveValue('31')
+    await expect(page.getByRole('combobox', { name: 'Mes', exact: true })).toHaveValue('12')
+    await page.getByRole('textbox', { name: 'Día' }).fill('30')
+    await page.getByRole('textbox', { name: 'Día' }).blur()
+    await expect(page.getByText('Escribe una fecha válida en formato dd/mm/aaaa desde el 31/12/2026.')).toBeVisible()
+    await expect(enviar).toBeDisabled()
+    await page.getByRole('textbox', { name: 'Día' }).fill('31')
     await page.getByLabel('Motivo', { exact: true }).fill('Ajuste por monto')
     await page.getByLabel('Monto hasta (inclusive)').fill('5000')
     await page.getByRole('button', { name: 'Añadir fila' }).click()
@@ -299,9 +316,10 @@ test('BPM-I01.3 · criterios, aprobadores y simulación con el contrato de #1099
       : { nivelRequerido: 2, aprobacionesRequeridas: 1, ponderacionRequerida: 1, organosRequeridos: [], motivos: ['MONTO'] } })
   })
   await page.goto('/creditos/configuracion')
-  const categoria = page.getByRole('combobox', { name: 'Categoría', exact: true })
-  await categoria.selectOption('niveles')
+  const pestana = (name: string) => page.getByRole('tab', { name, exact: true })
+  await pestana('Aprobación').click()
   await page.getByRole('combobox', { name: 'Tipo de crédito', exact: true }).selectOption('7')
+  await pestana('Simulación').click()
 
   const resultado = page.getByRole('group', { name: 'Resultado de la simulación' })
   await page.getByLabel('Monto del crédito (USD)').fill('8000')
@@ -316,7 +334,8 @@ test('BPM-I01.3 · criterios, aprobadores y simulación con el contrato de #1099
   expect(consultas.map(c => [c.get('monto'), c.get('idTipoCredito'), c.getAll('criterio')])).toEqual([['8000.00', '7', []], ['8000.00', '7', ['SUJETO_CUPO']]])
 
   const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
-  await categoria.selectOption('escalamientos')
+  await pestana('Configuración vigente').click()
+  await page.getByRole('button', { name: 'Programar nueva versión' }).last().click()
   await expect(page.locator('form').getByRole('alert')).toHaveCount(0)
   await page.getByLabel('Motivo', { exact: true }).fill('Oficina nueva')
   await page.getByRole('combobox', { name: 'Criterio', exact: true }).selectOption('OFICINA')
@@ -328,30 +347,72 @@ test('BPM-I01.3 · criterios, aprobadores y simulación con el contrato de #1099
   await expect(page.getByText(/Este criterio ya está en otra fila/)).toBeVisible()
   await expect(enviar).toBeDisabled()
   await page.getByRole('button', { name: 'Quitar fila' }).last().click()
+  // Consultar otra vista conserva el borrador
+  await pestana('Historial').click()
+  await pestana('Configuración vigente').click()
+  await expect(page.getByLabel('Motivo', { exact: true })).toHaveValue('Oficina nueva')
   await enviar.click()
   await expect(page.getByRole('link', { name: 'Consultar solicitud' })).toBeVisible()
 
-  await categoria.selectOption('aprobadores')
+  await pestana('Aprobadores').click()
   await expect(page.getByRole('combobox', { name: 'Tipo de crédito', exact: true })).toHaveCount(0)
+  const anadir = page.getByRole('button', { name: 'Añadir aprobador' })
+  await anadir.click()
+  const dialogo = page.getByRole('dialog')
+  const aceptar = dialogo.getByRole('button', { name: 'Añadir a la lista' })
+  await expect(dialogo.getByLabel('Monto máximo que puede aprobar (USD)')).toHaveCount(0)
+  await expect(dialogo.getByLabel(/^Sustento del monto máximo/)).toHaveCount(0)
+  // Un solo campo busca y elige; Escape cierra los resultados sin cerrar el diálogo
+  const buscador = dialogo.getByRole('combobox', { name: 'Persona', exact: true })
+  await buscador.fill('gem')
+  await expect(dialogo.getByRole('option', { name: /Gema Gerente/ })).toBeVisible()
+  await buscador.press('Escape')
+  await expect(dialogo.getByRole('listbox')).toHaveCount(0)
+  await buscador.fill('gema')
+  await expect(dialogo.getByRole('option', { name: /Gema Gerente/ })).toBeVisible()
+  await buscador.press('ArrowDown')
+  await buscador.press('Enter')
+  await expect(buscador).toHaveValue('Gema Gerente')
+  await dialogo.getByLabel('Nivel del aprobador').fill('2')
+  await dialogo.getByLabel('Ponderación de su firma').fill('2')
+  await dialogo.getByLabel('Órgano que integra').selectOption('Gerencia')
+  await aceptar.click()
+  await expect(dialogo.getByText('La Gerencia requiere monto máximo y sustento.', { exact: true })).toBeVisible()
+  await dialogo.getByLabel('Monto máximo que puede aprobar (USD)').fill('20000')
+  await dialogo.getByLabel(/^Sustento del monto máximo/).fill('Estatuto, art. 12')
+  await aceptar.click()
+  await expect(dialogo).toHaveCount(0)
+  const tabla = page.getByRole('table', { name: 'Borrador de aprobadores' })
+  await expect(tabla).toContainText('Gema Gerente')
+  await expect(tabla).toContainText('Estatuto, art. 12')
+
+  // La misma persona no se repite; al editar sin órgano desaparecen monto y sustento
+  await anadir.click()
+  await dialogo.getByRole('combobox', { name: 'Persona', exact: true }).click()
+  await expect(dialogo.getByRole('option', { name: /Gema Gerente/ })).toHaveAttribute('aria-disabled', 'true')
+  await dialogo.getByRole('button', { name: 'Cancelar' }).click()
+  const editar = page.getByRole('button', { name: 'Editar a Gema Gerente' })
+  await editar.click()
+  await dialogo.getByLabel('Ponderación de su firma').fill('3')
+  await dialogo.getByLabel('Órgano que integra').selectOption('ConsejoAdministracion')
+  await dialogo.getByLabel('Órgano que integra').selectOption('Gerencia')
+  await expect(dialogo.getByLabel(/^Sustento del monto máximo/)).toHaveValue('Estatuto, art. 12')
+  await dialogo.getByRole('button', { name: 'Guardar en el borrador' }).click()
+  await expect(editar).toBeFocused()
   await page.getByLabel('Motivo', { exact: true }).fill('Tope de gerencia')
-  await page.getByRole('combobox', { name: 'Persona', exact: true }).selectOption({ label: 'Gema Gerente' })
-  await page.getByLabel('Nivel del aprobador').fill('2')
-  await page.getByLabel('Ponderación de su firma').fill('2')
-  await page.getByLabel('Órgano que integra').selectOption('Gerencia')
-  await expect(page.getByText(/La Gerencia requiere monto máximo y sustento/)).toBeVisible()
-  await expect(enviar).toBeDisabled()
-  await page.getByLabel('Monto máximo que puede aprobar (USD)').fill('20000')
-  await page.getByLabel(/^Sustento del monto máximo/).fill('Estatuto, art. 12')
   await switchLanguage(page, 'en')
-  await expect(page.getByLabel('Governing body')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Add approver' })).toBeVisible()
   await switchLanguage(page, 'es')
   await page.setViewportSize({ width: 375, height: 812 })
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  // La tabla se desplaza dentro de su tarjeta; el resto cabe en la pantalla
+  await expect.poll(() => tabla.evaluate(el => el.parentElement!.getBoundingClientRect().right)).toBeLessThanOrEqual(375)
+  await expect.poll(() => anadir.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(375)
   await enviar.click()
-  await expect(page.getByRole('link', { name: 'Consultar solicitud' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Consultar solicitud' }).last()).toBeVisible()
   expect(propuestas).toEqual([
     { clase: 'escalamientos', alcance: '7', filas: [{ criterio: 'OFICINA', idAgencia: '001', montoDesde: null, nivelJerarquiaMinimo: 3, aprobacionesRequeridas: 1 }] },
-    { clase: 'aprobadores', alcance: '0', filas: [{ idUsuario: 4, nivelJerarquia: 2, ponderacion: 2, organo: 'Gerencia', montoMaximo: '20000', sustento: 'Estatuto, art. 12' }] },
+    { clase: 'aprobadores', alcance: '0', filas: [{ idUsuario: 4, nivelJerarquia: 2, ponderacion: 3, organo: 'Gerencia', montoMaximo: '20000.00', sustento: 'Estatuto, art. 12' }] },
   ])
   expect(escrituras).toEqual([])
 })

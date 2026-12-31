@@ -70,25 +70,17 @@ export function revisarEscalamientos(filas: Fila[]): Revision {
   return { fila: 0 }
 }
 
-/** Una fila por persona; un tope siempre lleva su sustento y la Gerencia requiere ambos. */
-export function revisarAprobadores(filas: Fila[]): Revision {
-  const vistos = new Set<string>()
-  for (const [i, datos] of filas.entries()) {
-    const fila = i + 1
-    if (vacio(datos.idUsuario)) return { error: 'Fila {fila}. Elige a la persona.', fila }
-    if (vistos.has(String(datos.idUsuario))) return { error: 'Fila {fila}. Esta persona ya está en otra fila.', fila }
-    vistos.add(String(datos.idUsuario))
-    const error = errorFila(fila, datos.montoMaximo, datos.nivelJerarquia, 1)
-    if (error) return error
-    if (entero(datos.ponderacion, 255) === null) return { error: 'Fila {fila}. La ponderación de la firma debe estar entre 1 y 255.', fila }
-    if (!vacio(datos.montoMaximo) && centavos(datos.montoMaximo) === 0n) return { error: 'Fila {fila}. El monto máximo debe ser mayor que cero.', fila }
-    if (datos.organo === 'Gerencia' && (vacio(datos.montoMaximo) || vacio(datos.sustento))) {
-      return { error: 'Fila {fila}. La Gerencia requiere monto máximo y sustento.', fila }
-    }
-    if (vacio(datos.montoMaximo) !== vacio(datos.sustento)) return { error: 'Fila {fila}. Registra juntos el monto máximo y su sustento.', fila }
-    if (!vacio(datos.sustento) && String(datos.sustento).trim().length < 3) return { error: 'Fila {fila}. Describe el sustento con al menos 3 caracteres.', fila }
+/** Primer problema de una persona frente a las demás de la lista. El tope lleva sustento y la Gerencia requiere ambos. */
+export function revisarAprobador(datos: Fila, otras: Fila[]): Message | undefined {
+  if (vacio(datos.idUsuario)) return 'Elige a la persona en la lista de resultados.'
+  if (otras.some(o => String(o.idUsuario) === String(datos.idUsuario))) return 'Esta persona ya está en la lista de aprobadores.'
+  if (entero(datos.nivelJerarquia, 32767) === null) return 'El nivel debe estar entre 1 y 32767.'
+  if (entero(datos.ponderacion, 255) === null) return 'La ponderación de la firma debe estar entre 1 y 255.'
+  if (vacio(datos.montoMaximo) && vacio(datos.sustento)) {
+    return datos.organo === 'Gerencia' ? 'La Gerencia requiere monto máximo y sustento.' : undefined
   }
-  return { fila: 0 }
+  if (!centavos(datos.montoMaximo)) return 'El monto máximo debe ser mayor que cero.'
+  if (String(datos.sustento ?? '').trim().length < 3) return 'Describe el sustento con al menos 3 caracteres.'
 }
 
 /**

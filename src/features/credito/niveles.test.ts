@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { filasInalcanzables, rangoPorMonto, revisarAprobadores, revisarEscalamientos, revisarNiveles, siguienteDesde, superaUltimoRango } from '@/features/credito/niveles'
+import { filasParaEnviar } from '@/features/credito/configuracion.campos'
+import { filasInalcanzables, rangoPorMonto, revisarAprobador, revisarEscalamientos, revisarNiveles, siguienteDesde, superaUltimoRango } from '@/features/credito/niveles'
 
 const nivel = (montoDesde: string, montoHasta: string | null, nivelJerarquiaMinimo: unknown = 1, aprobacionesRequeridas: unknown = 1) =>
   ({ montoDesde, montoHasta, nivelJerarquiaMinimo, aprobacionesRequeridas })
@@ -57,21 +58,31 @@ describe('Niveles de aprobación', () => {
   it.each([
     [{}, undefined],
     [{ organo: 'ConsejoAdministracion' }, undefined],
-    [{ organo: 'Gerencia', montoMaximo: '20000', sustento: 'Estatuto, art. 12' }, undefined],
-    [{ organo: 'Gerencia' }, 'Fila {fila}. La Gerencia requiere monto máximo y sustento.'],
-    [{ montoMaximo: '20000' }, 'Fila {fila}. Registra juntos el monto máximo y su sustento.'],
-    [{ sustento: 'Asamblea' }, 'Fila {fila}. Registra juntos el monto máximo y su sustento.'],
-    [{ montoMaximo: '0', sustento: 'Asamblea' }, 'Fila {fila}. El monto máximo debe ser mayor que cero.'],
-    [{ montoMaximo: '10', sustento: ' ab ' }, 'Fila {fila}. Describe el sustento con al menos 3 caracteres.'],
-    [{ ponderacion: 0 }, 'Fila {fila}. La ponderación de la firma debe estar entre 1 y 255.'],
-    [{ idUsuario: '' }, 'Fila {fila}. Elige a la persona.'],
+    [{ organo: 'Gerencia', montoMaximo: '20000.00', sustento: 'Estatuto, art. 12' }, undefined],
+    [{ montoMaximo: '20000.00', sustento: 'Asamblea' }, undefined],
+    [{ organo: 'Gerencia' }, 'La Gerencia requiere monto máximo y sustento.'],
+    [{ montoMaximo: '20000' }, 'Describe el sustento con al menos 3 caracteres.'],
+    [{ sustento: 'Asamblea' }, 'El monto máximo debe ser mayor que cero.'],
+    [{ montoMaximo: '0', sustento: 'Asamblea' }, 'El monto máximo debe ser mayor que cero.'],
+    [{ montoMaximo: '10', sustento: ' ab ' }, 'Describe el sustento con al menos 3 caracteres.'],
+    [{ nivelJerarquia: '' }, 'El nivel debe estar entre 1 y 32767.'],
+    [{ ponderacion: 0 }, 'La ponderación de la firma debe estar entre 1 y 255.'],
+    [{ idUsuario: '' }, 'Elige a la persona en la lista de resultados.'],
   ])('revisa al aprobador %j', (datos, error) => {
-    expect(revisarAprobadores([{ idUsuario: 4, nivelJerarquia: 2, ponderacion: 1, organo: null, montoMaximo: null, sustento: null, ...datos }]).error).toBe(error)
+    expect(revisarAprobador({ idUsuario: 4, nivelJerarquia: 2, ponderacion: 1, organo: null, montoMaximo: null, sustento: null, ...datos }, [])).toBe(error)
   })
 
   it('no repite personas aunque una llegue como texto', () => {
     const persona = (idUsuario: unknown) => ({ idUsuario, nivelJerarquia: 2, ponderacion: 1 })
-    expect(revisarAprobadores([persona(4), persona('4')])).toEqual({ error: 'Fila {fila}. Esta persona ya está en otra fila.', fila: 2 })
+    expect(revisarAprobador(persona('4'), [persona(4)])).toBe('Esta persona ya está en la lista de aprobadores.')
+    expect(revisarAprobador(persona('4'), [persona(5)])).toBeUndefined()
+  })
+
+  it('envía los tipos del contrato y vacía lo que no aplica', () => {
+    expect(filasParaEnviar('aprobadores', [{ idUsuario: '4', nivelJerarquia: '2', ponderacion: '1', organo: '', montoMaximo: '', sustento: '' }]))
+      .toEqual([{ idUsuario: 4, nivelJerarquia: 2, ponderacion: 1, organo: null, montoMaximo: null, sustento: null }])
+    expect(filasParaEnviar('escalamientos', [{ criterio: 'PEP', idAgencia: '001', montoDesde: '10,5', nivelJerarquiaMinimo: '2', aprobacionesRequeridas: '1', ponderacionRequerida: '' }]))
+      .toEqual([{ criterio: 'PEP', idAgencia: null, montoDesde: '10.5', nivelJerarquiaMinimo: 2, aprobacionesRequeridas: 1 }])
   })
 
   it('avisa cuando los aprobadores no reúnen firmas o ponderación', () => {
