@@ -50,6 +50,7 @@ import { AnularDialog, CeseDialog, CeseSecretarioDialog, DesignarDialog, Miembro
 import { AvisosGobierno, ConsejosPage, RechazoAnulacion } from '@/features/organizacion/pages/ConsejosPage'
 import { ApiError, apiClient } from '@/shared/api'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
+import { SelectorCliente } from '@/features/notificaciones'
 import { fechaEcuador } from '@/shared/lib'
 
 const HOY = fechaEcuador()
@@ -323,4 +324,14 @@ describe('formularios', () => {
     await escribir().catch(() => {})
     expect(releer).toHaveBeenCalledExactlyOnceWith({ queryKey: ['organizacion', 'gobierno'] })
   })
+})
+
+it('todos los campos de una línea miden lo mismo, también el buscador de clientes', () => {
+  const cierre = { onCerrar: () => {}, onGuardado: () => {} }
+  const html = pintar(<><OrganoDialog {...cierre} /><MiembroDialog gobierno={GOBIERNO} {...cierre} /></>)
+  const campos = (html.match(/<(?:input|select)\b[^>]*>/g) ?? []).filter((c) => !c.includes('type="checkbox"'))
+  expect(campos.some((c) => c.includes('id="miembro-cliente"'))).toBe(true)
+  for (const c of campos) expect(c).toMatch(/class="[^"]*\bh-11\b[^"]*\brounded-xl\b[^"]*\btext-base\b/)
+  // Las pantallas de Avisos conservan su tamaño
+  expect(pintar(<SelectorCliente id="aviso" onChange={() => {}} />)).toMatch(/class="h-8 /)
 })
