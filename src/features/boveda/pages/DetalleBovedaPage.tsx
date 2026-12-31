@@ -19,7 +19,7 @@ import { AprobarArqueoDialog } from '@/features/boveda/components/operaciones/Ap
 import { RegistrarArqueoDialog } from '@/features/boveda/components/operaciones/RegistrarArqueoDialog'
 import { ResolverNovedadDialog } from '@/features/boveda/components/operaciones/ResolverNovedadDialog'
 import { SolicitarMovimientoDialog } from '@/features/boveda/components/operaciones/SolicitarMovimientoDialog'
-import { PanelPestana, Pestanas, type Pestana } from '@/features/boveda/components/Pestanas'
+import { PanelPestana, Pestanas, type Pestana } from '@/shared/ui'
 import { useBoveda, useBovedas } from '@/features/boveda/hooks/useBovedas'
 import { accesoBoveda } from '@/features/boveda/lib/acceso'
 import { leerIdBoveda } from '@/features/boveda/lib/filtros'

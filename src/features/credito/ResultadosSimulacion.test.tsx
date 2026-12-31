@@ -16,7 +16,7 @@ describe('plan simulado (PAR-I03, #869)', () => {
         { ...cuota, numero: 2, vencimiento: '2027-06-01' },
       ],
     }} />)
-    const filas = html.split('<tr>')
+    const filas = html.split('<tr')
     expect(filas.find((fila) => fila.includes('2027-05-03'))).toContain('Movido desde el 2027-05-01')
     expect(filas.find((fila) => fila.includes('2027-06-01'))).not.toContain('Movido')
   })

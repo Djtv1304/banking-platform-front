@@ -4,3 +4,6 @@
 export { RetornoBusquedaClientes } from '@/features/clientes/components/RetornoBusquedaClientes';
 export type { RegistroClienteData } from '@/features/clientes/schemas/registro-cliente.schema';
 export { useTiposIdentidad } from '@/features/clientes/api/documentos-identidad';
+
+export { useBuscarClientes } from '@/features/clientes/hooks/useConsultaClientes';
+export { nombreVisible } from '@/features/clientes/lib/consulta';

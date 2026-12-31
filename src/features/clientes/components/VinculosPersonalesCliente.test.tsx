@@ -39,6 +39,7 @@ it('muestra el vínculo regulado, restringe su fin y aísla su caché por organi
   }])
   const asesor = render(cache)
   expect(asesor).toContain('Sujeto a cupo')
+  expect(asesor).toContain('Los créditos de ambas personas los aprueba el Consejo de Administración')
   expect(asesor).not.toContain('Finalizar vínculo')
   sesion.roles = ['ADMIN']
   expect(render(cache)).toContain('Finalizar vínculo')

@@ -1,13 +1,17 @@
 import { estadoCredito } from '@/features/credito/presentacion'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { useEncargosVigentes, useAuthStore } from '@/features/auth'
-import { DecisionCredito } from '@/features/credito/DecisionCredito'
+import { SECCION } from '@/features/credito/configuracion.campos'
+import { DecisionCredito, type Resultado } from '@/features/credito/DecisionCredito'
+import { ExigenciasAprobacion } from '@/features/credito/ExigenciasAprobacion'
+import { useFechaCorta } from '@/features/credito/fechas'
+import { DatoCredito, DetalleRevision, FilaRevision } from '@/features/credito/FilaRevision'
 import { apiClient, toApiError } from '@/shared/api'
-import { Button } from '@/shared/ui'
+import { Aviso, Button, Cargando, EstadoPantalla } from '@/shared/ui'
 
 type Importe = `${number}`
 
@@ -19,12 +23,17 @@ type SolicitudRevision = {
   estado?: string
 }
 
-type Expediente = {
+type DatosDelExpediente = {
   monto: Importe
   plazoMeses: number
   cuotaReferencial: Importe
   capacidadEvaluada: Importe | null
   nivelRequerido: number
+  /** BPM-I01 · Ausentes en un backend anterior */
+  aprobacionesRequeridas?: number
+  ponderacionRequerida?: number
+  organosRequeridos?: string[]
+  motivos?: string[]
   /** PAR-I06 · Falso si el servidor rechazaría la decisión; ausente en un backend anterior */
   puedeDecidir?: boolean
   ingresoMensual: Importe | null
@@ -59,7 +68,7 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
   })
   const expediente = useQuery({
     queryKey: ['creditos', 'expediente', agencia, seleccion],
-    queryFn: async ({ signal }) => (await apiClient.get<Expediente>(
+    queryFn: async ({ signal }) => (await apiClient.get<DatosDelExpediente>(
       base + '/' + seleccion + '/expediente-aprobacion', { signal },
     )).data,
     enabled: seleccion !== undefined,
@@ -70,82 +79,101 @@ export function BandejaRevisionCredito({ agencia }: { agencia: string }) {
     cambiarPagina(nuevaPagina)
   }
 
+  const elegida = solicitudes.data?.find(s => s.idSolicitud === seleccion)
   return (
-    <section aria-labelledby="revision-credito" className="grid gap-4">
-      <h2 id="revision-credito" className="text-xl font-semibold">{t("Solicitudes para revisión")}</h2>
-      {solicitudes.isPending && <p role="status">{t("Cargando solicitudes...")}</p>}
-      {solicitudes.isError && <p role="alert">{t("No se pudo cargar la bandeja de revisión.")}</p>}
-      {solicitudes.data?.length === 0 && <p>{t("No hay solicitudes en esta página.")}</p>}
-      <ul className="grid gap-2">
-        {solicitudes.data?.map(solicitud => {
-          // Quien reemplaza recibe además lo suyo; solo lo que está en revisión manual puede decidirse
-          const propia = !propio && solicitud.estado !== undefined && solicitud.estado !== 'REVISION_MANUAL'
-          return <li key={solicitud.idSolicitud}>
-            <Button variant="outline" aria-pressed={seleccion === solicitud.idSolicitud} disabled={propia}
-              onClick={() => seleccionar(solicitud.idSolicitud)}>
-              {solicitud.numeroSolicitud} · {importe(solicitud.monto)} · {solicitud.plazoMeses} {t("meses")}
-              {propia && <> · {t("No está en revisión: no se decide aquí")}</>}
-            </Button>
-          </li>
-        })}
-      </ul>
-      <div className="flex gap-2">
-        <Button variant="outline" disabled={pagina === 1} onClick={() => moverPagina(pagina - 1)}>{t("Anterior")}</Button>
-        <Button variant="outline" disabled={solicitudes.data?.length !== 25} onClick={() => moverPagina(pagina + 1)}>{t("Siguiente")}</Button>
-      </div>
-      {seleccion !== undefined && (
-        <div className="grid gap-4 rounded-md border p-4">
-          {expediente.isPending && <p role="status">{t("Cargando expediente...")}</p>}
-          {expediente.isError && <p role="alert">{!propio && toApiError(expediente.error).status === 404
+    <section aria-labelledby="revision-credito" className={SECCION}>
+      <h2 id="revision-credito" className="text-xl font-semibold text-heading">{t("Solicitudes para revisión")}</h2>
+      {solicitudes.isPending && <Cargando texto={t("Cargando solicitudes...")} />}
+      {solicitudes.isError && <EstadoPantalla estado="error" titulo={t("No se pudo cargar la bandeja de revisión.")} error={solicitudes.error} reintentar={() => void solicitudes.refetch()} />}
+      {solicitudes.data?.length === 0 && <EstadoPantalla estado="vacio" titulo={t("No hay solicitudes en esta página.")} descripcion={t("Aquí aparecen las solicitudes que esperan una decisión.")} />}
+      <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+        {!!solicitudes.data?.length && <ul className="grid gap-2">
+          {solicitudes.data.map(solicitud => {
+            // Quien reemplaza recibe además lo suyo; solo lo que está en revisión manual puede decidirse
+            const propia = !propio && solicitud.estado !== undefined && solicitud.estado !== 'REVISION_MANUAL'
+            return <FilaRevision key={solicitud.idSolicitud} titulo={solicitud.numeroSolicitud} disabled={propia}
+              detalle={`${importe(solicitud.monto)} · ${solicitud.plazoMeses} ${t("meses")}`}
+              estado={propia ? t("No está en revisión: no se decide aquí") : estadoCredito(t, solicitud.estado)}
+              elegida={seleccion === solicitud.idSolicitud} abrir={() => seleccionar(solicitud.idSolicitud)} />
+          })}
+        </ul>}
+        {seleccion !== undefined ? <DetalleRevision key={seleccion} etiqueta={elegida ? `${t("Solicitud")} ${elegida.numeroSolicitud}` : t("Solicitud")}>
+          {elegida && <h3 className="text-xl font-bold break-words text-heading">{elegida.numeroSolicitud}</h3>}
+          {expediente.isPending && <Cargando texto={t("Cargando expediente...")} />}
+          {expediente.isError && <Aviso tono="error" error={expediente.error}>{!propio && toApiError(expediente.error).status === 404
             ? t("No puedes decidir esta solicitud: es tuya o ya no está en revisión.")
-            : t("El expediente no está disponible.")}</p>}
-          {expediente.data && <>
-            <DatosExpediente datos={expediente.data} />
-            {autorizado && <DecisionCredito key={seleccion} id={seleccion} puedeDecidir={expediente.data.puedeDecidir} />}
-          </>}
-        </div>
-      )}
+            : t("El expediente no está disponible.")}</Aviso>}
+          {expediente.data && <Expediente id={seleccion} datos={expediente.data} autorizado={Boolean(autorizado)} />}
+        </DetalleRevision> : !!solicitudes.data?.length && <p className="hidden rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground lg:block">{t("Elige una solicitud para ver su expediente.")}</p>}
+      </div>
+      {(pagina > 1 || solicitudes.data?.length === 25) && <div className="flex gap-2">
+        <Button variant="outline" size="lg" className="px-4" disabled={pagina === 1} onClick={() => moverPagina(pagina - 1)}>{t("Anterior")}</Button>
+        <Button variant="outline" size="lg" className="px-4" disabled={solicitudes.data?.length !== 25} onClick={() => moverPagina(pagina + 1)}>{t("Siguiente")}</Button>
+      </div>}
     </section>
   )
 }
 
-function DatosExpediente({ datos }: { datos: Expediente }) {
-  const moneda = new Intl.NumberFormat(LOCALES[useLanguage()], { style: "currency", currency: "USD" })
-  const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
+function Expediente({ id, datos, autorizado }: { id: number; datos: DatosDelExpediente; autorizado: boolean }) {
   const t = useTranslate()
+  const [resultado, decidir] = useState<Resultado>()
+  return <>
+    <ExigenciasAprobacion etiqueta={t("Aprobación requerida")} nivel={datos.nivelRequerido}
+      firmas={resultado?.requeridos ?? datos.aprobacionesRequeridas}
+      ponderacion={resultado?.ponderacionRequerida ?? datos.ponderacionRequerida}
+      organos={resultado?.organosRequeridos ?? datos.organosRequeridos} motivos={resultado?.motivos ?? datos.motivos}
+      reunido={resultado && { firmas: resultado.votos, ponderacion: resultado.ponderacion }} />
+    <DatosExpediente datos={datos} />
+    {autorizado && <DecisionCredito id={id} puedeDecidir={datos.puedeDecidir} resultado={resultado} alDecidir={decidir} />}
+  </>
+}
+
+function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return <section className="grid gap-3"><h4 className="font-semibold text-heading">{titulo}</h4>{children}</section>
+}
+const DATOS = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4'
+
+function DatosExpediente({ datos }: { datos: DatosDelExpediente }) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  const corta = useFechaCorta()
+  const moneda = new Intl.NumberFormat(locale, { style: "currency", currency: "USD" })
+  const momento = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
+  const importe = (valor: Importe | null) => valor === null ? t("Sin dato") : moneda.format(valor)
+  const fecha = (valor: string | null) => valor ? corta(valor.slice(0, 10)) : t("Sin dato")
   return (
     <>
-      <h3 className="font-semibold">{t("Evaluación")}</h3>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>{t("Monto")}</dt><dd>{importe(datos.monto)}</dd></div>
-        <div><dt>{t("Plazo")}</dt><dd>{datos.plazoMeses} {t("meses")}</dd></div>
-        <div><dt>{t("Cuota")}</dt><dd>{importe(datos.cuotaReferencial)}</dd></div>
-        <div><dt>{t("Capacidad evaluada")}</dt><dd>{importe(datos.capacidadEvaluada)}</dd></div>
-        <div><dt>{t("Nivel requerido")}</dt><dd>{datos.nivelRequerido}</dd></div>
-      </dl>
-      <h3 className="font-semibold">{t("Situación financiera vinculada")}</h3>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>{t("Fecha de declaración")}</dt><dd>{datos.fechaDeclaracion ?? t("Sin dato")}</dd></div>
-        <div><dt>{t("Ingreso mensual")}</dt><dd>{importe(datos.ingresoMensual)}</dd></div>
-        <div><dt>{t("Gasto mensual")}</dt><dd>{importe(datos.gastoMensual)}</dd></div>
-        <div><dt>{t("Cuota de deuda externa")}</dt><dd>{importe(datos.cuotaDeudaExterna)}</dd></div>
-      </dl>
-      <h3 className="font-semibold">{t("Buró vinculado")}</h3>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        <div><dt>{t("Fecha del reporte")}</dt><dd>{datos.fechaReporte ?? t("Sin dato")}</dd></div>
-        <div><dt>{t("Puntaje")}</dt><dd>{datos.score ?? t("Sin dato")}</dd></div>
-        <div><dt>{t("Días en mora")}</dt><dd>{datos.diasMora ?? t("Sin dato")}</dd></div>
-        <div><dt>{t("Deuda en el sistema")}</dt><dd>{importe(datos.deudaSistema)}</dd></div>
-      </dl>
-      <h3 className="font-semibold">{t("Garantes")}</h3>
-      {datos.garantes.length === 0 && <p>{t("Sin garantes vinculados.")}</p>}
-      <ul>{datos.garantes.map(garante =>
-        <li key={garante.idGarante}>{t("Garante")} {garante.idGarante} · {garante.esExterno ? t("Externo") : t("Interno")} · {importe(garante.ingresoMensual)}</li>,
-      )}</ul>
-      <h3 className="font-semibold">{t("Historial de la solicitud")}</h3>
-      <ul>{datos.historial.map((cambio, posicion) =>
-        <li key={cambio.fechaHora + '-' + posicion}>{cambio.fechaHora} · {estadoCredito(t, cambio.estadoNuevo)} {cambio.codigoMotivo}</li>,
-      )}</ul>
+      <Bloque titulo={t("Evaluación")}><dl className={DATOS}>
+        <DatoCredito titulo={t("Monto")}>{importe(datos.monto)}</DatoCredito>
+        <DatoCredito titulo={t("Plazo")}>{datos.plazoMeses} {t("meses")}</DatoCredito>
+        <DatoCredito titulo={t("Cuota")}>{importe(datos.cuotaReferencial)}</DatoCredito>
+        <DatoCredito titulo={t("Capacidad evaluada")}>{importe(datos.capacidadEvaluada)}</DatoCredito>
+      </dl></Bloque>
+      <Bloque titulo={t("Situación financiera vinculada")}><dl className={DATOS}>
+        <DatoCredito titulo={t("Fecha de declaración")}>{fecha(datos.fechaDeclaracion)}</DatoCredito>
+        <DatoCredito titulo={t("Ingreso mensual")}>{importe(datos.ingresoMensual)}</DatoCredito>
+        <DatoCredito titulo={t("Gasto mensual")}>{importe(datos.gastoMensual)}</DatoCredito>
+        <DatoCredito titulo={t("Cuota de deuda externa")}>{importe(datos.cuotaDeudaExterna)}</DatoCredito>
+      </dl></Bloque>
+      <Bloque titulo={t("Buró vinculado")}><dl className={DATOS}>
+        <DatoCredito titulo={t("Fecha del reporte")}>{fecha(datos.fechaReporte)}</DatoCredito>
+        <DatoCredito titulo={t("Puntaje")}>{datos.score ?? t("Sin dato")}</DatoCredito>
+        <DatoCredito titulo={t("Días en mora")}>{datos.diasMora ?? t("Sin dato")}</DatoCredito>
+        <DatoCredito titulo={t("Deuda en el sistema")}>{importe(datos.deudaSistema)}</DatoCredito>
+      </dl></Bloque>
+      <Bloque titulo={t("Garantes")}>
+        {datos.garantes.length === 0 ? <p className="text-sm text-muted-foreground">{t("Sin garantes vinculados.")}</p>
+          : <ul className="grid gap-2">{datos.garantes.map(garante => <li key={garante.idGarante} className="flex flex-wrap justify-between gap-x-4 rounded-xl border border-border px-4 py-3 text-sm">
+            <span className="font-medium text-heading">{t("Garante")} {garante.idGarante} · {garante.esExterno ? t("Externo") : t("Interno")}</span>
+            <span className="text-muted-foreground tabular-nums">{t("Ingreso mensual")}: {importe(garante.ingresoMensual)}</span>
+          </li>)}</ul>}
+      </Bloque>
+      {datos.historial.length > 0 && <Bloque titulo={t("Historial de la solicitud")}>
+        <ol className="grid gap-4 border-l border-border pl-5">{datos.historial.map((cambio, posicion) => <li key={cambio.fechaHora + '-' + posicion} className="grid gap-1 text-sm">
+          <span className="font-medium text-heading">{estadoCredito(t, cambio.estadoNuevo)}</span>
+          <span className="break-words text-muted-foreground"><time dateTime={cambio.fechaHora}>{momento.format(new Date(cambio.fechaHora))}</time>{cambio.codigoMotivo && ` · ${cambio.codigoMotivo}`}</span>
+        </li>)}</ol>
+      </Bloque>}
     </>
   )
 }

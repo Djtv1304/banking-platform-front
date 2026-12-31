@@ -21,8 +21,9 @@ export function MontoInput({ value, onChange, onBlur, className, validacionEstri
   const t = useTranslate()
   const [rechazado, setRechazado] = useState(false)
   return (
-    <div className="relative">
-      <span aria-hidden className="pointer-events-none absolute top-1 left-3 flex items-center text-muted-foreground">
+    <div>
+      <div className="relative">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
         $
       </span>
       <Input
@@ -56,6 +57,7 @@ export function MontoInput({ value, onChange, onBlur, className, validacionEstri
           onBlur?.(event)
         }}
       />
+      </div>
       {rechazado && <p role="status" className="text-xs text-destructive">{t('Ingresa un monto válido, por ejemplo 25.000,00.')}</p>}
     </div>
   )

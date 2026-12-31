@@ -143,7 +143,7 @@ export const oficinasMessages = {
   "Segmento {segmento} · {transaccion}": "Segment {segmento} · {transaccion}",
   "Actúas por reemplazo de {delegante} hasta el {hasta}.": "You are acting as a stand-in for {delegante} until {hasta}.",
   "No está en revisión: no se decide aquí": "Not under review: it is not decided here",
-  "No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.": "You cannot decide this: you take part as creator, debtor or guarantor, it involves the person you stand in for or whoever set up the assignment, a vote is already on record, or your level is not enough.",
+  "No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto, tu nivel no alcanza o no integras el órgano que aprueba.": "You cannot decide this: you take part as creator, debtor or guarantor, it involves the person you stand in for or whoever set up the assignment, a vote is already on record, your level is not enough, or you are not part of the approving body.",
   "No puedes decidir esta solicitud: es tuya o ya no está en revisión.": "You cannot decide this application: it is yours or no longer under review.",
   "Roles de usuario": "User roles",
   "Alta de usuario": "User creation",

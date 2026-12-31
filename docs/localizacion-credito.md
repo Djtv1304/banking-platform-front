@@ -5,7 +5,7 @@ Rama local `feat/frontend-credito-idioma-local`, base `dda690c567f31083630929e11
 | Superficie | Implementación | Prueba representativa |
 | --- | --- | --- |
 | Inicio | Redirección por permisos y texto sin operaciones | E104 consulta |
-| Configuración | Ámbitos, vigencias, campos y opciones cerradas | Chrome: título ES→EN→ES; formularios revisados en código |
+| Configuración | Ámbitos, vigencias, campos y opciones cerradas; [niveles, criterios y aprobadores](niveles-aprobacion.md) | Chrome: título ES→EN→ES; formularios revisados en código |
 | Simulador | Condiciones, resultados y tabla | Chrome: subproducto, monto y plazo preservados; resultados revisados en código |
 | Solicitudes (búsqueda) | Encabezado, ayuda y búsqueda compartida | E104 consulta y filtro |
 | Solicitudes (cliente) | Solicitud, garantes, buró, condiciones, evaluación, firmas y documentos | E104 consulta y borrador; componentes restantes revisados estáticamente |

@@ -1,6 +1,7 @@
 import { mensajePropio, toApiError } from '@/shared/api'
 import type { Language } from '@/shared/i18n/language-store'
 import type { Message } from '@/shared/i18n/catalog'
+import { CRITERIOS, ORGANOS } from '@/features/credito/configuracion.campos'
 import type { useTranslate } from '@/shared/i18n/use-translate'
 
 type Translate = ReturnType<typeof useTranslate>
@@ -27,6 +28,23 @@ export function errorCredito(t: Translate, error: unknown) {
   const propio = mensajePropio(api)
   return propio ? t(propio) : api.message
 }
+
+const MOTIVOS_NIVEL: Record<string, string> = {
+  ...CRITERIOS,
+  MONTO: 'Rango de monto',
+  SOBRE_LIMITE_ADMINISTRACION: 'Supera el límite de la administración',
+  RIESGO_SIN_EVALUAR: 'Riesgo sin evaluación vigente',
+  NOVACION: 'Novación',
+  REFINANCIAMIENTO: 'Refinanciamiento',
+  REESTRUCTURACION: 'Reestructuración',
+  ORIGINAL_CONSEJO: 'El Consejo de Administración aprobó el crédito original',
+}
+const conocido = (t: Translate, textos: Record<string, string>, codigo: string) =>
+  Object.hasOwn(textos, codigo) ? t(textos[codigo] as Message) : codigo
+
+/** Un código que esta versión no conoce se muestra tal cual, para no ocultar el motivo. */
+export const motivoNivel = (t: Translate, codigo: string) => conocido(t, MOTIVOS_NIVEL, codigo)
+export const organoCredito = (t: Translate, codigo: string) => conocido(t, ORGANOS, codigo)
 
 export function dineroCreditoExacto(language: Language, value: string) {
   return `USD ${language === 'es' ? value.replace('.', ',') : value}`
