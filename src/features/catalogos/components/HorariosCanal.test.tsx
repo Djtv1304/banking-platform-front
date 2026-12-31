@@ -4,10 +4,11 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 import { HorariosCanal } from '@/features/catalogos/components/HorariosCanal'
 
-const sesion = vi.hoisted(() => ({ idOrganizacion: 'org_a', idUsuario: 'user_a' }))
+const sesion = vi.hoisted(() => ({ idOrganizacion: 'org_a', idUsuario: 'user_a', permisos: [] }))
 
 vi.mock('@/features/auth', () => ({
   useAuthStore: (selector: (store: { user: typeof sesion }) => unknown) => selector({ user: sesion }),
+  usePuedeFuncion: (_funcion: string, anterior: boolean) => anterior,
 }))
 vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
   useCanales: () => ({ data: [{ idCanal: 17, nombreCanal: 'Ventanilla' }] }),
