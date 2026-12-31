@@ -81,5 +81,6 @@ export const catalogLocalizationMessages = {
   "Vigencia al": "Effective on",
   "No hay subproductos en esta página.": "There are no subproducts on this page.",
   "Cupo vigente": "Active limit",
-  "Sin cupo vigente": "No active limit"
+  "Sin cupo vigente": "No active limit",
+  "Configurar motivos de cierre": "Configure closure reasons"
 } as const
