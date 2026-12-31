@@ -3,6 +3,7 @@ import { useState, type SubmitEvent } from 'react'
 
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { ambitosCampo, crearDefinicionCampo, leerDefinicionCampo, tiposCampo } from '@/features/parametros/api/campos-adicionales.api'
+import { prefijoCampos, type RecursoCampos } from '@/features/parametros/api/campos-valores.api'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
@@ -11,6 +12,9 @@ import { Aviso, Button, Input, Textarea } from '@/shared/ui'
 const claseSelect = 'rounded-lg border border-border bg-field px-3 py-2'
 const etiquetasAmbito = { PRODUCTO: 'Producto', CLIENTE: 'Cliente', GARANTIA: 'Garantía', OFICINA: 'Oficina', CANAL: 'Canal' } as const
 const etiquetasTipo = { TEXTO: 'Texto', ENTERO: 'Número entero', DECIMAL: 'Número decimal', FECHA: 'Fecha', BOOLEANO: 'Sí o no' } as const
+const recursoPorAmbito: Record<(typeof ambitosCampo)[number], RecursoCampos> = {
+  PRODUCTO: 'productos', CLIENTE: 'clientes', GARANTIA: 'garantias', OFICINA: 'oficinas', CANAL: 'canales',
+}
 
 export function DefinirCamposAdicionales() {
   const usuario = useAuthStore(s => s.user)
@@ -30,7 +34,9 @@ function EditorDefinicion({ sesion }: { sesion: readonly [string, string] }) {
   const [invalido, setInvalido] = useState(false)
   const guardar = useMutation({
     mutationFn: crearDefinicionCampo,
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['productos', 'campos-adicionales', ...sesion] }),
+    onSuccess: (_, campo) => cache.invalidateQueries({
+      queryKey: prefijoCampos(recursoPorAmbito[campo.ambito], sesion, campo.esPersonal),
+    }),
   })
 
   function enviar(evento: SubmitEvent<HTMLFormElement>) {

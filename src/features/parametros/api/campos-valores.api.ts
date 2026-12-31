@@ -17,6 +17,10 @@ export type ValoresCampos = Record<string, string | boolean | null>
 
 export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'garantias'
 
+export function prefijoCampos(recurso: RecursoCampos, sesion: readonly [string, string], personal = false) {
+  return [personal ? 'campos-adicionales-personales' : 'campos-adicionales', recurso, ...sesion] as const
+}
+
 function endpoint(recurso: RecursoCampos, id: number | string) {
   const bases = {
     productos: () => PRODUCTOS_ENDPOINTS.producto(Number(id)),
