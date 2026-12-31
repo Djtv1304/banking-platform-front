@@ -12,6 +12,7 @@ const ALMACENAMIENTO = /\b(localStorage|sessionStorage|indexedDB|document\.cooki
 const PERMITIDOS: Record<string, string> = {
   'src/app/layouts/DashboardLayout.tsx': 'preferencia visual: menú lateral colapsado ("true"/"false")',
   'src/features/auth/lib/cierre-pendiente.ts': 'motivo del cierre y ruta sin query ni hash (ver cierre-pendiente.test.ts)',
+  'src/features/auth/lib/intento-ingreso.ts': 'valor aleatorio de un solo uso que liga el aviso de bloqueo al ingreso de la pestaña; no concede acceso (ver intento-ingreso.test.ts)',
   'src/features/aprobaciones/components/NotificacionesAprobaciones.tsx': 'ids de aprobación leídos ("<idSolicitud>:<estado>"), por id de usuario',
   'src/features/caja/lib/cuadre.ts': 'borrador del conteo de la ventanilla: piezas por denominación ("d<id>": "<cantidad>"), por id de jornada, y si la devolución de un cuadre se envió ("enviada"), solo en la pestaña',
   'src/shared/i18n/language-store.ts': 'preferencia de idioma del navegador ("system", "es" o "en"), sin identificador de usuario',
@@ -36,7 +37,7 @@ describe('almacenamiento del navegador (ASVS 14.3.3)', () => {
     const escrituras = usan.flatMap((f) =>
       readFileSync(f, 'utf8').split('\n').filter((l) => /\.setItem\(/.test(l)).map((l) => `${f}: ${l.trim()}`),
     )
-    expect(escrituras).toHaveLength(6)
+    expect(escrituras).toHaveLength(7)
     for (const linea of escrituras) {
       expect(linea).not.toMatch(/token|bearer|jwt|refresh|cedula|identificacion|email|correo|nombre|telefono|password/i)
     }

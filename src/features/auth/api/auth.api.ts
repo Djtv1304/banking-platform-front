@@ -5,10 +5,11 @@ import { AUTH_ENDPOINTS, atajosEntradaSchema, atajosResponseSchema, contextoAgen
 /**
  * URL para iniciar sesión. Se usa como `href` (navegación completa): el backend responde con un 302
  * hacia el dominio de WorkOS, algo que un fetch/XHR no puede seguir.
+ * `intento` (crearIntentoIngreso) vuelve solo con el aviso de bloqueo temporal.
  */
-export function buildLoginUrl(returnTo?: string) {
+export function buildLoginUrl(returnTo?: string, intento?: string) {
   const destino = returnTo && returnTo !== '/' ? returnTo : RUTA_ELEGIR_ESPACIO
-  return `${AUTH_ENDPOINTS.login}?${new URLSearchParams({ return_to: destino })}`
+  return `${AUTH_ENDPOINTS.login}?${new URLSearchParams({ return_to: destino, ...(intento && { intento }) })}`
 }
 
 /**

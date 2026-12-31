@@ -6,6 +6,7 @@ import { SignInButton } from '@/features/auth/components/SignInButton'
 import { SignupCard } from '@/features/auth/components/SignupCard'
 import { PromoSlider } from '@/features/auth/components/promo-slider/PromoSlider'
 import { borrarCierrePendiente, leerCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
+import { borrarIntentoIngreso, esIntentoPropio } from '@/features/auth/lib/intento-ingreso'
 import { getLoginErrorMessage, getMotivoCierreMessage, type AvisoLogin } from '@/features/auth/lib/login-errors'
 import { sanitizeReturnTo } from '@/features/auth/lib/return-to'
 import { useAuthStatus, useAuthStore } from '@/features/auth/store/auth.store'
@@ -21,10 +22,12 @@ export function LoginPage() {
   const [pendiente] = useState(leerCierrePendiente)
   const returnTo = sanitizeReturnTo(searchParams.get('return_to')) ?? pendiente?.returnTo
   // El callback del backend devuelve aquí con ?error=... si algo falló. Se lee una sola vez
-  // y se quita de la URL para que no reaparezca al recargar.
+  // y se quita de la URL para que no reaparezca al recargar. La hora de desbloqueo solo se acepta si
+  // el aviso trae el intento de esta pestaña: un enlace fabricado muestra el mensaje genérico.
   const [error, setError] = useState(() => getLoginErrorMessage(
     searchParams.get('error'),
-    searchParams.getAll('error').length === 1 && searchParams.getAll('bloqueoHasta').length === 1
+    ['error', 'bloqueoHasta', 'intento'].every((clave) => searchParams.getAll(clave).length === 1) &&
+      esIntentoPropio(searchParams.get('intento'))
       ? searchParams.get('bloqueoHasta') : null,
   ))
   useEffect(() => {
@@ -51,14 +54,16 @@ export function LoginPage() {
   useEffect(() => {
     if (useAuthStore.getState().motivoCierre) useAuthStore.getState().consumirMotivoCierre()
     borrarCierrePendiente()
+    borrarIntentoIngreso()
   }, [])
 
   useEffect(() => {
-    if (!searchParams.has('error') && !searchParams.has('bloqueoHasta')) return
+    if (!['error', 'bloqueoHasta', 'intento'].some((clave) => searchParams.has(clave))) return
     setSearchParams(
       (params) => {
         params.delete('error')
         params.delete('bloqueoHasta')
+        params.delete('intento')
         return params
       },
       { replace: true },

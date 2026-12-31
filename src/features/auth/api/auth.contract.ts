@@ -27,6 +27,7 @@ export const AUTH_ENDPOINTS = {
    * GET · Navegación completa (no fetch). Guarda `state` y `return_to` en la cookie `__Host-oauth_state`
    * (10 min) y redirige (302) al Hosted UI de AuthKit. También es el "Initiate login URI" de WorkOS.
    * Query opcional: `return_to` (ruta interna; un valor externo como `//evil.com` se reemplaza por `/`).
+   * Query opcional: `intento` (22 a 64 caracteres A-Z a-z 0-9 _ -). Vuelve solo con BLOQUEO_TEMPORAL.
    */
   login: '/api/v1/auth/login',
   /**
@@ -88,7 +89,10 @@ export type LoginErrorCode =
   | 'LOGIN_CANCELADO'
   | 'SOLICITUD_INVALIDA'
   | 'CREDENCIALES_INVALIDAS'
-  /** Solo el callback con identidad verificada incluye bloqueoHasta en ISO 8601 con zona. */
+  /**
+   * Identidad verificada y bloqueo por intentos como única causa. Incluye `bloqueoHasta` (ISO 8601 con
+   * zona) y el `intento` enviado a /auth/login: si no coincide con el de la pestaña, no es auténtico.
+   */
   | 'BLOQUEO_TEMPORAL'
   | 'AUTENTICACION_NO_DISPONIBLE'
   | 'USUARIO_NO_HABILITADO'

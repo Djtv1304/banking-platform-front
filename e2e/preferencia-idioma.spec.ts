@@ -200,8 +200,22 @@ test('1069 · bloqueo temporal en hora de Ecuador y aviso genérico sin vencimie
   await page.setViewportSize({ width: 320, height: 720 })
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['es-EC'] }))
-  await page.goto('/login?error=BLOQUEO_TEMPORAL&bloqueoHasta=2099-01-02T02:15:32%2B00:00&return_to=%2Finicio')
+  const enlace = '/login?error=BLOQUEO_TEMPORAL&bloqueoHasta=2099-01-02T02:15:32%2B00:00&return_to=%2Finicio'
   const aviso = page.getByRole('alert')
+  // Un enlace fabricado no muestra ninguna hora, con o sin un intento inventado
+  for (const falso of [enlace, `${enlace}&intento=3f0c2a52-7d5e-4c0c-9b0e-1f2a3b4c5d6e`]) {
+    await page.goto(falso)
+    await expect(aviso).toContainText('No pudimos verificar tus credenciales.')
+    await expect(aviso).not.toContainText('2099')
+    await expect(page).toHaveURL(/\/login\?return_to=%2Finicio$/)
+  }
+  // El callback real devuelve el intento que envió el botón de esta pestaña
+  let intento = ''
+  await page.route('**/api/v1/auth/login?*', route => {
+    intento = new URL(route.request().url()).searchParams.get('intento') ?? ''
+    return route.fulfill({ status: 302, headers: { location: `${enlace}&intento=${intento}` } })
+  })
+  await page.locator('a[href^="/api/v1/auth/login"]').click()
   await expect(aviso).toContainText('Acceso bloqueado temporalmente')
   await expect(aviso).toContainText('21:15:32 del 1 de enero de 2099')
   await expect(page).toHaveURL(/\/login\?return_to=%2Finicio$/)
@@ -211,6 +225,10 @@ test('1069 · bloqueo temporal en hora de Ecuador y aviso genérico sin vencimie
   await expect(aviso).toContainText('21:15:32 on January 1, 2099')
   await page.getByRole('button', { name: 'Switch to light mode' }).click()
   await expect(aviso).toBeVisible()
+  // De un solo uso: repetir la misma URL ya no muestra la hora
+  expect(intento).toMatch(/^[0-9a-f-]{36}$/)
+  await page.goto(`${enlace}&intento=${intento}`)
+  await expect(aviso).toContainText("We couldn't verify your credentials.")
   await page.goto('/login?error=BLOQUEO_TEMPORAL')
   await expect(aviso).toContainText("We couldn't verify your credentials.")
 })
