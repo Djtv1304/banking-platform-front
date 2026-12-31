@@ -8,6 +8,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore, usePuedeFuncion } from '@/features/auth'
 import { toApiError } from '@/shared/api'
 import { Aviso, AvisoRequiereAprobacion, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input } from '@/shared/ui'
+import { RESTRICCIONES_CREDITO } from '@/features/organizacion/lib/cambios-producto'
 import { consultarVigencias, programarConjunto, cancelarConjunto, finalizarRestriccion } from '@/features/organizacion/api/programacion.api'
 import { obtenerFicha, obtenerCupos } from '@/features/organizacion/api/productos.api'
 import type { ClaseConjunto, VigenciasProducto } from '@/features/organizacion/api/programacion.contract'
@@ -40,7 +41,7 @@ function ProgramacionConVigencias() {
   const canales = useQuery({ queryKey: ['productos', 'cupos', id], queryFn: () => obtenerCupos(id), enabled: valido && ficha.data !== undefined && ficha.data.producto.tipoProducto !== 'Credito' })
   const [busqueda, setBusqueda] = useSearchParams()
   const elegida = busqueda.get('tab')
-  const tab: ClaseConjunto = elegida === 'cupos' && ficha.data?.producto.tipoProducto !== 'Credito' ? 'cupos' : elegida === 'restricciones' && ficha.data?.producto.tipoProducto === 'Cuenta' ? 'restricciones' : 'condiciones'
+  const tab: ClaseConjunto = elegida === 'cupos' && ficha.data?.producto.tipoProducto !== 'Credito' ? 'cupos' : elegida === 'restricciones' && ['Cuenta', 'Credito'].includes(ficha.data?.producto.tipoProducto ?? '') ? 'restricciones' : 'condiciones'
   const setTab = (t: ClaseConjunto) => setBusqueda({ tab: t }, { replace: true })
   const [formulario, setFormulario] = useState(false), [solicitud, setSolicitud] = useState<number | null>(null)
   const [confirmacion, setConfirmacion] = useState<Confirmacion | null>(null), [fechaFinal, setFechaFinal] = useState('')
@@ -51,7 +52,10 @@ function ProgramacionConVigencias() {
   if (!valido) return <Aviso tono="error">{t("El identificador del subproducto no es válido.")}</Aviso>
   if (ficha.isPending || vigencias.isPending) return <Cargando texto={t("Cargando condiciones del subproducto...")} />
   if (ficha.isError || vigencias.isError) return <Aviso tono="error" error={ficha.error ?? vigencias.error}>{toApiError(ficha.error ?? vigencias.error).message}</Aviso>
-  const data = vigencias.data, tipo = ficha.data.producto.tipoProducto
+  const tipo = ficha.data.producto.tipoProducto
+  const data = tipo === 'Credito'
+    ? { ...vigencias.data, tiposRestriccion: vigencias.data.tiposRestriccion.filter(r => RESTRICCIONES_CREDITO.includes(r.codigo)) }
+    : vigencias.data
   const pendientes = data.solicitudes.filter(s => s.estado === 'Pendiente' || s.estado === 'Aprobada')
   const puede = puedeProgramar && ficha.data.subproducto.estadoCatalogo !== 'Retirado'
   const filas = filasDeVigencia(data, tab, canales.data ?? [], t, traducir)

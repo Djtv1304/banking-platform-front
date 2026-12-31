@@ -38,6 +38,11 @@ describe('solicitudes legibles para el usuario', () => {
     expect(html).toContain('Dos cuentas por cliente')
     expect(html).not.toContain('MAXIMO_CUENTAS_CLIENTE')
   })
+  it('nombra los requisitos de aportes (GOB-I03)', () => {
+    const html = render({ clase: 'restricciones', accion: 'programar', datos: { tipoRestriccion: 'APORTE_MINIMO', monto: '50.00', descripcion: 'Aportes para pedir crédito', vigenciaDesde: '2027-01-01' } })
+    expect(html).toContain('aportes mínimos del cliente')
+    expect(html).not.toContain('APORTE_MINIMO')
+  })
   it('el comparador compartido presenta estructuras como datos, sin JSON', () => {
     const html = renderToStaticMarkup(<ComparadorCambios antes={{ valor: [] }} despues={{ valor: [{ nombre: 'Agencia QA', habilitada: true }], _previos: ['privado'] }} />)
     expect(html).toContain('Agencia QA')

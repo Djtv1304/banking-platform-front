@@ -30,6 +30,7 @@ vi.mock('@/features/clientes/components/ArchivosCliente', () => ({
 vi.mock('@/features/clientes/components/FirmantesCliente', () => ({ FirmantesCliente: () => <p>historial-firmantes</p> }))
 vi.mock('@/features/clientes/components/HistorialCliente', () => ({ HistorialCliente: () => null }))
 vi.mock('@/features/clientes/components/IndicadorHabilitacion', () => ({ IndicadorHabilitacion: () => <p>habilitacion</p> }))
+vi.mock('@/features/clientes/components/ProductosRestringidos', () => ({ ProductosRestringidos: () => null }))
 vi.mock('@/features/clientes/components/CampoEnmascarado', () => ({
   CampoEnmascarado: ({ campo, valor }: { campo: string; valor: string }) => <span data-campo={campo}>{valor}</span>,
 }))
