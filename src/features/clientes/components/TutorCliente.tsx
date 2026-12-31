@@ -8,6 +8,7 @@ import { Button, FechaInput, Input } from '@/shared/ui'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { consultarTutor, guardarTutor, type AltaTutor, type Tutor } from '@/features/clientes/api/tutores'
+import { useTiposRelacion } from '@/features/clientes/api/tipos-relacion'
 import { SelectorPersona, type PersonaRelacionada } from '@/features/clientes/components/FirmantesCliente'
 import { formatearFecha } from '@/features/clientes/lib/consulta'
 import { LOCALES } from '@/shared/i18n/language-store'
@@ -153,6 +154,7 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
   const cache = useQueryClient()
   const key = ['clientes', id, 'tutor']
   const consulta = useQuery({ queryKey: key, queryFn: ({ signal }) => consultarTutor(id, signal) })
+  const tiposRelacion = useTiposRelacion(editable)
   const [edicion, setEdicion] = useState<Tutor | 'alta' | null>(null)
   const disparador = useRef<HTMLButtonElement>(null)
   const [aviso, setAviso] = useState<'' | 'Tutor registrado.' | 'Relevo guardado.'>('')
@@ -182,7 +184,8 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
         </article>
       ))}
       {aviso && <p role="status">{t(aviso)}</p>}
-      {editable && datos.admiteTutor && (
+      {editable && datos.admiteTutor && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
+      {editable && datos.admiteTutor && tiposRelacion.data?.includes('Tutor') && (
         <Button ref={disparador} className="justify-self-start" disabled={consulta.isFetching}
           onClick={() => { setAviso(''); setEdicion(vigente ?? 'alta') }}>
           {vigente ? t('Cambiar tutor') : t('Registrar tutor')}

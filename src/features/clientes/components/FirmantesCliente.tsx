@@ -6,6 +6,7 @@ import { Button, FechaInput, Input } from '@/shared/ui'
 import { useBuscarClientes } from '@/features/clientes/hooks/useConsultaClientes'
 import { formatearFecha, nombreVisible } from '@/features/clientes/lib/consulta'
 import { agregarFirmante, finalizarFirmante, listarFirmantes, type Firmante } from '@/features/clientes/api/firmantes'
+import { useTiposRelacion } from '@/features/clientes/api/tipos-relacion'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { LOCALES } from '@/shared/i18n/language-store'
@@ -106,6 +107,7 @@ export function FirmantesCliente({ id, editable }: { id: number; editable: boole
   const cache = useQueryClient()
   const key = ['clientes', id, 'firmantes']
   const consulta = useQuery({ queryKey: key, queryFn: ({ signal }) => listarFirmantes(id, signal) })
+  const tiposRelacion = useTiposRelacion(editable)
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const disparador = useRef<HTMLButtonElement>(null)
   const [aviso, setAviso] = useState<'' | 'Firmante agregado.' | 'Vínculo finalizado.'>('')
@@ -124,7 +126,8 @@ export function FirmantesCliente({ id, editable }: { id: number; editable: boole
         {f.fechaFin && <p>{t('Dejó de firmar el {date} · {document}', { date: fechaVisible(f.fechaFin), document: f.respaldoFin ?? t('Sin referencia registrada') })}</p>}
         {editable && !f.fechaFin && <Button className="justify-self-start" variant="outline" onClick={e => abrir(f, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
-      {editable && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar firmante')}</Button>}
+      {editable && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
+      {editable && tiposRelacion.data?.includes('Firmante') && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar firmante')}</Button>}
     </>}
     {aviso && <p role="status">{t(aviso)}</p>}
     {editable && edicion && <Formulario id={id} edicion={edicion} disparador={disparador} cerrar={() => setEdicion(null)} guardado={() => {
