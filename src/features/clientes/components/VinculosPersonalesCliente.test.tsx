@@ -1,44 +1,48 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, vi } from 'vitest'
 
-import { apiClient } from '@/shared/api'
-import { listarVinculosPersonales } from '@/features/clientes/api/vinculos-personales'
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
+import { TranslationScope } from '@/shared/i18n/translation-scope'
 
-const sesion = vi.hoisted(() => ({ roles: ['ASESOR'] }))
-vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
-vi.mock('@/features/auth', async (original) => ({
-  ...await original<typeof import('@/features/auth')>(),
-  useAuthStore: (elegir: (estado: unknown) => unknown) => elegir({ user: { roles: sesion.roles, permisos: [] } }),
+const sesion = vi.hoisted(() => ({
+  idOrganizacion: 'organizacion-a', idUsuario: 'asesor-a', roles: ['ASESOR'],
 }))
 
-const vinculo = (idRelacion: number, tipo: string) =>
-  ({ idRelacion, idClienteRelacionado: 9, tipo, nombre: `Persona ${idRelacion}`, fechaInicio: '2026-12-01', fechaFin: null })
+vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
+vi.mock('@/features/auth', () => ({
+  useAuthStore: (selector: (estado: { user: typeof sesion }) => unknown) => selector({ user: sesion }),
+}))
+vi.mock('@/features/clientes/api/tipos-relacion', () => ({ useTiposRelacion: () => ({ data: [] }) }))
+vi.mock('@/features/clientes/components/FirmantesCliente', () => ({ SelectorPersona: () => null }))
 
-function render(vinculos: unknown[]) {
-  const cache = new QueryClient()
-  cache.setQueryData(['clientes', 42, 'vinculos-personales'], vinculos)
-  return renderToStaticMarkup(<QueryClientProvider client={cache}><VinculosPersonalesCliente id={42} editable admiteConyuge /></QueryClientProvider>)
+beforeEach(() => {
+  sesion.idOrganizacion = 'organizacion-a'
+  sesion.roles = ['ASESOR']
+})
+
+function render(cache: QueryClient) {
+  return renderToStaticMarkup(
+    <TranslationScope.Provider value="es">
+      <QueryClientProvider client={cache}>
+        <VinculosPersonalesCliente id={45} editable admiteConyuge />
+      </QueryClientProvider>
+    </TranslationScope.Provider>,
+  )
 }
 
-afterEach(() => vi.restoreAllMocks())
-
-describe('Vínculos que llevan el crédito al Consejo', () => {
-  it('lee los tipos que añade BPM-I01.2', async () => {
-    const datos = [vinculo(1, 'SujetoCupo'), vinculo(2, 'Vinculado'), vinculo(3, 'Conyuge')]
-    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: datos })
-    await expect(listarVinculosPersonales(42)).resolves.toEqual(datos)
-  })
-
-  it('solo ofrece terminarlos a ADMIN; los demás vínculos siguen igual', () => {
-    const datos = [vinculo(1, 'SujetoCupo'), vinculo(2, 'Vinculado'), vinculo(3, 'Referencia')]
-    sesion.roles = ['ASESOR']
-    const asesor = render(datos)
-    expect(asesor).toMatch(/Persona 1<\/p><p[^>]*>Sujeto a cupo<\/p>/)
-    expect(asesor.match(/Sus créditos los aprueba el Consejo de Administración/g)).toHaveLength(2)
-    expect(asesor.match(/Finalizar vínculo/g)).toHaveLength(1)
-    sesion.roles = ['ADMIN']
-    expect(render(datos).match(/Finalizar vínculo/g)).toHaveLength(3)
-  })
+it('muestra el vínculo regulado, restringe su fin y aísla su caché por organización', () => {
+  const cache = new QueryClient()
+  cache.setQueryData(['clientes', 45, 'vinculos-personales', 'organizacion-a', 'asesor-a'], [{
+    idRelacion: 99, idClienteRelacionado: 123, tipo: 'SujetoCupo', nombre: 'Persona QA',
+    fechaInicio: '2026-12-20', fechaFin: null,
+  }])
+  const asesor = render(cache)
+  expect(asesor).toContain('Sujeto a cupo')
+  expect(asesor).toContain('Los créditos de ambas personas los aprueba el Consejo de Administración')
+  expect(asesor).not.toContain('Finalizar vínculo')
+  sesion.roles = ['ADMIN']
+  expect(render(cache)).toContain('Finalizar vínculo')
+  sesion.idOrganizacion = 'organizacion-b'
+  expect(render(cache)).not.toContain('Persona QA')
 })

@@ -82,7 +82,7 @@ export function CampoBusqueda({ etiqueta, marcador, ayuda, textoBuscando, valor,
         } else if (e.key === 'Escape' && abierta) cerrar()
       }} />
     {/* Flota: si ocupara sitio, al cerrarse movería el botón que se está pulsando */}
-    {abierta && <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-md" onMouseDown={e => e.preventDefault()}>
+    {abierta && <div role="presentation" className="absolute inset-x-0 top-full z-10 mt-1 max-h-56 overflow-y-auto rounded-xl border border-border bg-popover p-1 shadow-md" onMouseDown={e => e.preventDefault()}>
       <ul id={`${id}-lista`} role="listbox" aria-label={etiqueta}>
         {visibles.map((opcion, i) => <li key={opcion.valor} id={`${id}-${opcion.valor}`} role="option"
           aria-selected={opcion.valor === valor} aria-disabled={opcion.deshabilitada || undefined}

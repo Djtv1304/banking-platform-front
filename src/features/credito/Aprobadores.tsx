@@ -173,7 +173,7 @@ export function Aprobadores({ datos, puedeEditar }: { datos: Configuracion; pued
         quitar: (indice: number) => setBorrador(filas.filter((_, i) => i !== indice)),
       })} />
     </section>
-    {borrador && <SolicitudConfiguracion titulo={t('Enviar cambios a aprobación')} clase="aprobadores" alcance={0} fecha={datos.fechaConsulta} filas={borrador}
+    {borrador && <SolicitudConfiguracion titulo={t('Enviar cambios a aprobación')} clase="aprobadores" alcance={0} fecha={datos.fechaConsulta} ultima={datos.versiones[0]?.vigenciaDesde} filas={borrador}
       enviada={idSolicitud => { setSolicitud(idSolicitud); setBorrador(null) }} descartar={() => setBorrador(null)}>
       {!borrador.length && <Aviso>{t('La versión dejará este conjunto vacío desde su vigencia.')}</Aviso>}
     </SolicitudConfiguracion>}

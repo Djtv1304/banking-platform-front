@@ -131,7 +131,7 @@ function Requisitos({ tipo, cliente }: { tipo: TipoRevision; cliente?: number })
     <ul className="grid gap-3 text-sm">{requisitos.map(texto => <li key={texto} className="flex items-start gap-2">
       <ClipboardCheck aria-hidden className="mt-0.5 size-4 shrink-0 text-link" /><span>{texto}</span>
     </li>)}</ul>
-    <Button asChild variant="outline" size="lg" className="h-auto min-h-9 w-fit px-4 whitespace-normal">
+    <Button asChild variant="outline" size="lg" className="h-auto min-h-9 w-fit px-4 py-2 whitespace-normal">
       <Link to={cliente ? `/clientes-busqueda/${cliente}#ficha-situacion-financiera` : '/clientes-busqueda'}>
         {cliente ? t("Ver situación financiera del cliente") : t("Buscar la ficha del cliente")}
       </Link>

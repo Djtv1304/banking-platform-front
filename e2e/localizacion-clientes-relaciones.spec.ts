@@ -32,7 +32,7 @@ async function preparar(page: Page, modo: string, juridico = false, area = 'rela
   await page.route('**/api/v1/**', async route => {
     const req = route.request(), path = new URL(req.url()).pathname, method = req.method()
     if (path === '/api/v1/auth/refresh' && method === 'POST') return route.fulfill({ status: 204 })
-    if (path === '/api/v1/auth/me') return route.fulfill({ json: { idUsuario: 'qa-relaciones', nombre: 'Personal QA', email: 'qa@example.invalid', roles: ['ASESOR'], permisos: [], autorizacion: { activa: true, version: 'a'.repeat(64), funciones: ['clientes.consultar', ...(modo === 'lectura' ? [] : ['clientes.editar', 'clientes.archivos.consultar'])], rutas: [] }, idOrganizacion: null, idAgencia: '001' } })
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: { idUsuario: 'qa-relaciones', nombre: 'Personal QA', email: 'qa@example.invalid', roles: ['ASESOR'], permisos: [], autorizacion: { activa: true, version: 'a'.repeat(64), funciones: ['clientes.consultar', ...(modo === 'lectura' ? [] : ['clientes.editar', 'clientes.archivos.consultar'])], rutas: [] }, idOrganizacion: 'org-qa-relaciones', idAgencia: '001' } })
     if (path === '/api/v1/auth/agencias') { const agencia = { idAgencia: '001', codigo: 'QA', nombre: 'Matriz QA', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }; return route.fulfill({ json: { idAgencia: '001', idAgenciaPrincipal: '001', agenciasAsignadas: [agencia], agenciasPermitidas: [agencia], requiereSeleccionAgencia: false, alcanceGlobal: false, agenciaEsMatriz: true } }) }
     if (path === '/api/v1/clientes/busqueda' && method === 'POST') return route.fulfill({ json: { items: [candidata], page: 1, pageSize: 20, total: 1 } })
     if (method !== 'GET') {

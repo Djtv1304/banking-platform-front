@@ -76,7 +76,7 @@ export function DecisionCredito({ id, puedeDecidir, resultado, alDecidir }: {
   return (
     <section className="grid gap-4 border-t border-border pt-5" aria-labelledby="decision-credito">
       <h3 id="decision-credito" className="text-lg font-semibold text-heading">{t("Decisión de crédito")}</h3>
-      {!resultado && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</Aviso>}
+      {!resultado && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto, tu nivel no alcanza o no integras el órgano que aprueba.")}</Aviso>}
       {!resultado && puedeDecidir !== false && !vetada && <form onSubmit={enviar}>
         <fieldset className="grid min-w-0 gap-4" disabled={resolver.isPending}>
           <fieldset className="grid gap-3 sm:grid-cols-2">

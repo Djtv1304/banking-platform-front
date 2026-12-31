@@ -99,10 +99,11 @@ function CampoFila({ campo, valor, cambiar }: {
   </label>
 }
 
-function Propuesta({ clase, alcance, fecha, inicial, enviada, descartar }: {
+function Propuesta({ clase, alcance, fecha, ultima, inicial, enviada, descartar }: {
   clase: Clase
   alcance: number
   fecha: string
+  ultima?: string
   inicial: Fila[]
   enviada: (idSolicitud: number) => void
   descartar: () => void
@@ -123,7 +124,7 @@ function Propuesta({ clase, alcance, fecha, inicial, enviada, descartar }: {
   }
 
   return <SolicitudConfiguracion titulo={`${t("Programar versión de")} ${localize(CLASES[clase]).toLowerCase()}`}
-    clase={clase} alcance={alcance} fecha={fecha} filas={filas} invalida={tocado && !!revision?.error}
+    clase={clase} alcance={alcance} fecha={fecha} ultima={ultima} filas={filas} invalida={tocado && !!revision?.error}
     alIntentar={() => { setTocado(true); return !revision?.error }} enviada={enviada} descartar={descartar}
     acciones={clase !== 'condiciones' && <Button type="button" variant="outline" size="lg" className="px-4" disabled={filas.length >= 100} onClick={agregarFila}>{t("Añadir fila")}</Button>}>
     {clase === 'niveles' && <p className="text-sm text-muted-foreground">{t('Empieza en USD 0. Cada rango incluye ambos extremos y el siguiente empieza un centavo después. Si el último rango tiene tope, los montos superiores pasan al Consejo de Administración.')}</p>}
@@ -179,7 +180,7 @@ function Vigente({ clase, alcance, datos, puedeEditar }: { clase: Clase; alcance
         : <Aviso>{t("Este alcance todavía no tiene una versión propia.")}</Aviso>}
     </section>
     {solicitud !== null && <AvisoRequiereAprobacion idSolicitud={solicitud} />}
-    {editando && <Propuesta clase={clase} alcance={alcance} fecha={datos.fechaConsulta} inicial={datos.versiones[0]?.filas ?? datos.baseHeredada ?? []}
+    {editando && <Propuesta clase={clase} alcance={alcance} fecha={datos.fechaConsulta} ultima={datos.versiones[0]?.vigenciaDesde} inicial={datos.versiones[0]?.filas ?? datos.baseHeredada ?? []}
       enviada={idSolicitud => { setSolicitud(idSolicitud); setEditando(false) }} descartar={() => setEditando(false)} />}
   </div>
 }

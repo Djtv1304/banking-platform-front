@@ -1,5 +1,6 @@
 export const productLocalizationMessages = {
   "Campos adicionales": "Additional fields",
+  "Sujeto a cupo": "Subject to a credit limit",
   "Cargando campos adicionales…": "Loading additional fields…",
   "No hay campos adicionales visibles.": "There are no visible additional fields.",
   "Guardamos los campos adicionales.": "Additional fields saved.",

@@ -3,19 +3,21 @@ import { useMutation } from '@tanstack/react-query'
 
 import { proponerConfiguracion, type Fila } from '@/features/credito/configuracion.api'
 import { ENTRADA, filasParaEnviar, SECCION, type Clase } from '@/features/credito/configuracion.campos'
-import { fechaAdmitida } from '@/features/credito/fechas'
+import { diaSiguiente, fechaAdmitida } from '@/features/credito/fechas'
 import { FechaVigencia } from '@/features/credito/FechaVigencia'
 import { errorCredito } from '@/features/credito/presentacion'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Input } from '@/shared/ui'
 
 /** Vigencia, motivo y envío de una versión nueva; las filas las edita quien lo usa. */
-export function SolicitudConfiguracion({ titulo, clase, alcance, fecha, filas, invalida = false, alIntentar, enviada, descartar, acciones, children }: {
+export function SolicitudConfiguracion({ titulo, clase, alcance, fecha, ultima, filas, invalida = false, alIntentar, enviada, descartar, acciones, children }: {
   titulo: string
   clase: Clase
   alcance: number
   /** Fecha contable de la consulta: la primera admitida */
   fecha: string
+  /** Inicio de la última versión: la nueva debe empezar después */
+  ultima?: string
   filas: Fila[]
   invalida?: boolean
   alIntentar?: () => boolean
@@ -25,7 +27,7 @@ export function SolicitudConfiguracion({ titulo, clase, alcance, fecha, filas, i
   children?: ReactNode
 }) {
   const t = useTranslate()
-  const [vigencia, setVigencia] = useState(fecha)
+  const [vigencia, setVigencia] = useState(() => ultima && ultima >= fecha ? diaSiguiente(ultima) : fecha)
   const [motivo, setMotivo] = useState('')
   const propuesta = useMutation({
     mutationFn: () => proponerConfiguracion(clase, alcance, vigencia, motivo.trim(), filasParaEnviar(clase, filas)),

@@ -89,7 +89,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
       <Button className="w-fit" variant="outline" disabled={bandeja.isFetching} onClick={() => { void bandeja.refetch() }}>{t("Recargar revisiones")}</Button>
     </Aviso>}
     {mensaje && <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 font-medium">{t(mensaje.key, mensaje.values)}{exigencia?.ponderacion != null && exigencia.ponderacionRequerida != null
-      && " " + t("· Ponderación {suma} de {requerida}", { suma: exigencia.ponderacion, requerida: exigencia.ponderacionRequerida })}</p>}
+      && " " + t("Ponderación reunida: {suma} de {requerida}.", { suma: exigencia.ponderacion, requerida: exigencia.ponderacionRequerida })}</p>}
     {exigencia && <ExigenciasAprobacion etiqueta={t("Aprobación requerida")} firmas={exigencia.aprobacionesRequeridas} ponderacion={exigencia.ponderacionRequerida}
       organos={exigencia.organosRequeridos} motivos={exigencia.motivos} reunido={{ firmas: exigencia.aprobaciones, ponderacion: exigencia.ponderacion }} />}
     {bandeja.data?.length === 0 && <EstadoPantalla estado="vacio" titulo={t("No tienes revisiones pendientes en esta agencia.")} descripcion={t("Aquí aparecen los refinanciamientos y reestructuraciones que esperan una decisión o su aplicación.")} />}
@@ -123,7 +123,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
           enCurso.current = true
           accion.mutate({ revision, decision: valor, observacion })
         }}>
-          {sinDecision && <p role="note" className="rounded-xl border border-border bg-field px-4 py-3 text-sm text-muted-foreground">{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</p>}
+          {sinDecision && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto, tu nivel no alcanza o no integras el órgano que aprueba.")}</Aviso>}
           {!sinDecision && !RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid min-w-0 gap-4" disabled={accion.isPending}>
             {revision.estado === 'PENDIENTE' && <label className={`grid gap-2 ${ETIQUETA}`}>{t("Observación")}
               <Textarea name="observacion" required maxLength={300} className="rounded-xl border-border bg-field text-base font-normal md:text-base dark:bg-field" /></label>}

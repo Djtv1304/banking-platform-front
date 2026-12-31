@@ -97,9 +97,14 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   const locale = LOCALES[useLanguage()]
   const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const cache = useQueryClient()
-  const esAdmin = useAuthStore(s => s.user?.roles.includes('ADMIN') ?? false)
-  const queryKey = ['clientes', id, 'vinculos-personales']
-  const consulta = useQuery({ queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal) })
+  const usuario = useAuthStore(s => s.user)
+  const esAdmin = usuario?.roles.includes('ADMIN') ?? false
+  const puedeFinalizar = (tipo: TipoVinculoPersonal) => esAdmin || !REGULADOS.includes(tipo)
+  const queryKey = ['clientes', id, 'vinculos-personales', usuario?.idOrganizacion, usuario?.idUsuario]
+  const consulta = useQuery({
+    queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal),
+    enabled: Boolean(usuario?.idOrganizacion && usuario.idUsuario),
+  })
   const tiposRelacion = useTiposRelacion(editable)
   const posibles: TipoVinculoPersonal[] = [...(admiteConyuge ? ['Conyuge'] as const : []), 'Referencia', ...REGULADOS]
   const tipos = posibles.filter(codigo => tiposRelacion.data?.includes(codigo))
@@ -116,7 +121,7 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   const puedeAgregar = editable && consulta.isSuccess && tipos.length > 0
   return <section className="grid gap-3" aria-labelledby="vinculos-personales">
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 id="vinculos-personales" className="font-semibold text-heading">{admiteConyuge ? t('Cónyuge y referencias') : t('Referencias')}</h3>
+      <h3 id="vinculos-personales" className="font-semibold text-heading">{t('Vínculos y referencias')}</h3>
       {puedeAgregar && <Button size="lg" className="px-4" onClick={e => abrir('alta', e.currentTarget)}><Plus aria-hidden />{t('Agregar vínculo')}</Button>}
     </div>
     {consulta.isPending ? <Cargando texto={t('Cargando vínculos…')} />
@@ -134,13 +139,13 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
         <p className="text-sm">{t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}
           {vinculo.fechaFin && <span className="block">{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</span>}</p>
         {!vinculo.fechaFin && REGULADOS.includes(vinculo.tipo) && <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <Landmark aria-hidden className="mt-0.5 size-4 shrink-0 text-link" />{t('Sus créditos los aprueba el Consejo de Administración.')}</p>}
-        {editable && !vinculo.fechaFin && (esAdmin || !REGULADOS.includes(vinculo.tipo)) && <Button className="w-fit" variant="outline"
+          <Landmark aria-hidden className="mt-0.5 size-4 shrink-0 text-link" />{t('Los créditos de ambas personas los aprueba el Consejo de Administración.')}</p>}
+        {editable && !vinculo.fechaFin && puedeFinalizar(vinculo.tipo) && <Button className="w-fit" variant="outline"
           onClick={e => abrir(vinculo, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}</div>}
     {editable && tiposRelacion.isError && <Button variant="outline" className="w-fit" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
     {aviso && <p role="status" className="text-sm font-medium">{t(aviso)}</p>}
-    {editable && edicion && <FormularioVinculo id={id} edicion={edicion} tipos={tipos} disparador={disparador}
+    {editable && edicion && (edicion === 'alta' || puedeFinalizar(edicion.tipo)) && <FormularioVinculo id={id} edicion={edicion} tipos={tipos} disparador={disparador}
       cerrar={() => setEdicion(null)} guardado={() => {
         setAviso(edicion === 'alta' ? 'Vínculo agregado.' : 'Vínculo finalizado.')
         setEdicion(null)

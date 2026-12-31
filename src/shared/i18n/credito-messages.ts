@@ -604,6 +604,7 @@ export const creditoMessages = {
   "Primer vencimiento sin pagar": "Earliest unpaid due date",
   "Aprobadores con el nivel requerido": "Approvers at the required level",
   "Firmas reunidas": "Signatures collected",
+  "Ponderación reunida: {suma} de {requerida}.": "Weight collected: {suma} of {requerida}.",
   "Ponderación reunida": "Weight collected",
   "Se deben cumplir las firmas y la ponderación. Cada persona aporta una sola firma.": "Both the signatures and the weight must be met. Each person provides only one signature.",
   "Aquí aparecen las solicitudes que esperan una decisión.": "Applications awaiting a decision appear here.",
@@ -622,5 +623,5 @@ export const creditoMessages = {
   "Aquí también figuran las personas vinculadas y las sujetas a cupo.": "Related parties and people subject to a quota are also listed here.",
   "Las personas autorizadas a firmar aparecerán aquí.": "People authorized to sign will appear here.",
   "El tutor y sus relevos aparecerán aquí.": "The guardian and any replacements will appear here.",
-  "Sus créditos los aprueba el Consejo de Administración.": "Their loans are approved by the Board of Directors.",
+  "Los créditos de ambas personas los aprueba el Consejo de Administración.": "Loans to either person are approved by the Board of Directors.",
 } as const

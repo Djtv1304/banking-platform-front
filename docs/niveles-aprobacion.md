@@ -18,6 +18,8 @@ El frontend no decide autorizaciones. Revisa el formato antes de enviar y muestr
 - **Persona** es un solo campo: se escribe para buscar y se elige un resultado. Una persona de la lista no se puede repetir.
 - **Monto máximo** y **Sustento** aparecen siempre con el órgano Gerencia. Para las demás personas, solo al marcar
   **Limitar el monto que puede aprobar**, porque el contrato también admite ese tope.
+- Si la última versión rige desde hoy o está programada, **Inicio de vigencia** propone el día siguiente a su inicio: el
+  backend rechaza una versión que no empiece después de la última.
 - Las fechas se muestran como DD/MM/AAAA y se escriben en ese orden (día, mes y año). Al backend viajan en formato ISO.
 
 ## Otras pantallas de BPM-I01

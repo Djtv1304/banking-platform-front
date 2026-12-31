@@ -56,8 +56,8 @@ function CreditosDelCliente({ idCliente, credito, elegir }: { idCliente: number;
   if (!propios.length) return <Aviso>{t('Este cliente no tiene créditos a su nombre en esta agencia.')}</Aviso>
   return <fieldset className="grid min-w-0 gap-2">
     <legend className={`mb-2 ${ETIQUETA}`}>{t('Crédito que se revisa')}</legend>
-    {propios.map(c => <label key={c.idCredito} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-4 py-3 has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
-      <input type="radio" name="credito" className="size-4 shrink-0 accent-primary outline-none" value={c.idCredito}
+    {propios.map(c => <label key={c.idCredito} htmlFor={`credito-${c.idCredito}`} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-4 py-3 has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+      <input id={`credito-${c.idCredito}`} type="radio" name="credito" className="size-4 shrink-0 accent-primary outline-none" value={c.idCredito}
         checked={credito === String(c.idCredito)} onChange={() => elegir(String(c.idCredito))} />
       <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <span className="font-semibold break-words text-heading">{c.numeroCredito}</span>

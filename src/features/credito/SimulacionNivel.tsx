@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ENTRADA } from '@/features/credito/configuracion.campos'
 import { rangoPorMonto, superaUltimoRango, type revisarNiveles } from '@/features/credito/niveles'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { centavosDeTexto } from '@/shared/lib/monto'
@@ -14,8 +15,8 @@ export function SimulacionNivel({ revision }: { revision: ReturnType<typeof revi
     <h3 className="font-semibold text-heading">{t('Simular por monto')}</h3>
     <p className="text-sm text-muted-foreground">{t('Vista previa de los rangos de esta propuesta, sin criterios de escalamiento.')}</p>
     <div className="grid min-w-0 items-end gap-3 sm:grid-cols-2">
-      <label className="grid min-w-0 gap-1 text-sm font-medium">{t('Monto a simular (USD)')}
-        <MontoInput value={monto} onChange={cambiar} />
+      <label className="grid min-w-0 gap-2 text-sm font-semibold text-heading">{t('Monto a simular (USD)')}
+        <MontoInput className={`${ENTRADA} pl-7`} value={monto} onChange={cambiar} />
       </label>
       <output className="text-sm font-semibold text-heading" aria-live="polite">
         {rango ? t('Fila {fila} · Nivel mínimo {nivel} · Firmas requeridas {firmas}', { fila: rango.fila, nivel: rango.nivel, firmas: rango.firmas }) + (rango.ponderacion === null ? '' : ` · ${t('Ponderación requerida')} ${rango.ponderacion}`)
