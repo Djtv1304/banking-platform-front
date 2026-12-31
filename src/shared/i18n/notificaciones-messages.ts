@@ -169,6 +169,7 @@ export const notificacionesMessages = {
   'Cambio de clave de la tarjeta': 'Card PIN change',
   'Persona autorizada agregada': 'Authorized person added',
   'Persona autorizada retirada': 'Authorized person removed',
+  'Cambio de límites de la cuenta': 'Account limits changed',
   'Cambio de datos del cliente': 'Client details changed',
   'Cuota vencida': 'Overdue installment',
   'Recordatorio de cuota': 'Installment reminder',
