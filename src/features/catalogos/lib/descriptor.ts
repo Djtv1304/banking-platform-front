@@ -329,6 +329,32 @@ const originales: Record<string, Definicion> = {
       "vigenciaHasta": ["Vigente hasta", "Effective to"],
     },
   },
+  "motivos-estado-cuenta": {
+    "nombre": ["Motivos de estado de cuentas", "Account status reasons"],
+    "descripcion": [
+      "Vigencia de motivos para operaciones nuevas. Conserva el historial.",
+      "Effective dates apply to new operations. Existing history is preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
+    },
+  },
+  "motivos-estado-tarjeta": {
+    "nombre": ["Motivos de estado de tarjetas", "Card status reasons"],
+    "descripcion": [
+      "Vigencia de motivos para operaciones nuevas. Conserva el historial.",
+      "Effective dates apply to new operations. Existing history is preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
+    },
+  },
   "motivos-rechazo-interbancario": {
     "nombre": ["Motivos de rechazo interbancario", "Interbank rejection reasons"],
     "descripcion": [
