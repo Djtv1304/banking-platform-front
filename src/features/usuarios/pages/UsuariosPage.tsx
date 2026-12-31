@@ -2,6 +2,7 @@ import { PanelPestana, Pestanas } from '@/features/boveda/components/Pestanas'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { PersonalSeleccionado, Sincronizar } from '@/features/usuarios/components/Directorio'
+import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
 import { useState } from 'react'
@@ -50,14 +51,15 @@ export function UsuariosPage() {
   const [filtros, setFiltros] = useState<Filtros>(() => filtrosDesdeRol(searchParams.get('rol')))
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
-  const { solicitar, sincronizar } = useDirectorio()
-  const conDirectorio = !!(solicitar || sincronizar)
+  const { solicitar, sincronizar, consultarMfa } = useDirectorio()
+  const verPersonal = solicitar || (mfaDisponible && consultarMfa)
+  const conDirectorio = !!(verPersonal || sincronizar)
   const [vista, setVista] = useState<'usuarios' | 'directorio'>('usuarios')
   const directorio = conDirectorio && vista === 'directorio'
   const [creando, setCreando] = useState<'directorio' | 'normal' | null>(null)
   const seguimiento = useSeguimientoDirectorio(directorio && !!solicitar && acceso.consulta)
   const [seleccion, seleccionar] = useState<{ alcance: string; id: number } | null>(null)
-  const personal = solicitar && seleccion?.alcance === seguimiento.alcance ? seleccion.id : null
+  const personal = verPersonal && seleccion?.alcance === seguimiento.alcance ? seleccion.id : null
   const [seccion, setSeccion] = useState<'personal' | 'solicitudes'>('personal')
   const pendientes = seguimiento.solicitudes.filter(s => s.estado === 'Pendiente').length
   const seguimientoPersonal = personal === null ? seguimiento : {
@@ -147,6 +149,12 @@ export function UsuariosPage() {
     </section>
   </>
 
+  const contenidoPersonal = personal === null ? listado : (
+    <div className="space-y-4">
+      <Button variant="outline" onClick={() => seleccionar(null)}>{t('Volver al listado de personal')}</Button>
+      <PersonalSeleccionado key={personal} id={personal} seguimiento={seguimientoPersonal} />
+    </div>
+  )
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -181,8 +189,8 @@ export function UsuariosPage() {
             {solicitar && <Button disabled={seguimiento.bloqueado} onClick={() => setCreando('directorio')}>{t('Solicitar alta')}</Button>}
             {sincronizar && <Sincronizar key={seguimiento.alcance} />}
           </div>
-          {directorio && solicitar && <>
-            <Pestanas<'personal' | 'solicitudes'>
+          {directorio && verPersonal && <>
+            {solicitar ? <><Pestanas<'personal' | 'solicitudes'>
               id="directorio" etiqueta={t('Directorio corporativo')} activa={seccion} onCambiar={setSeccion}
               pestanas={[
                 { id: 'personal', texto: t('Personal') },
@@ -190,15 +198,8 @@ export function UsuariosPage() {
               ]}
             />
             <PanelPestana id="directorio" valor={seccion}>
-              {seccion === 'solicitudes' ? (
-                <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} />
-              ) : personal === null ? listado : (
-                <div className="space-y-4">
-                  <Button variant="outline" onClick={() => seleccionar(null)}>{t('Volver al listado de personal')}</Button>
-                  <PersonalSeleccionado key={personal} id={personal} seguimiento={seguimientoPersonal} />
-                </div>
-              )}
-            </PanelPestana>
+              {seccion === 'solicitudes' ? <SeguimientoSolicitudes key={seguimiento.alcance} seguimiento={seguimiento} /> : contenidoPersonal}
+            </PanelPestana></> : contenidoPersonal}
           </>}
         </section>
       </div>}

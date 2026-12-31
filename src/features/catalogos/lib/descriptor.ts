@@ -367,6 +367,21 @@ const originales: Record<string, Definicion> = {
       ]
     }
   },
+  "clases-documento-cliente": {
+    "nombre": ["Clases de documento de cliente", "Customer document classes"],
+    "descripcion": [
+      "Vigencia de clases opcionales para nuevas cargas. Los respaldos exigidos conservan sus reglas.",
+      "Effective dates for optional document classes on new uploads. Required evidence keeps its existing rules."
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "obligatorioNatural": ["Obligatorio para persona natural", "Required for an individual"],
+      "obligatorioJuridico": ["Obligatorio para persona jurídica", "Required for a legal entity"],
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta
+    }
+  },
   "tipos-direccion": {
     "nombre": [
       "Tipos de dirección",

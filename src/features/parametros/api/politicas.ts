@@ -44,8 +44,12 @@ export async function solicitarPolitica(p: Parametro, valor: string, fecha: stri
   if (!c || !p.puedeEditar || p.estado !== 'A' || p.agenciaConsultada !== null) throw new Error()
   const body = propuesta(c, valor, fecha, primeraFecha(p))
   if (!body.success) throw new Error()
-  const { data, status } = await apiClient.post<unknown>('/api/v1/parametros/' + c.clave + '/valores', body.data)
+  return enviarPolitica(c.clave, body.data)
+}
+
+export async function enviarPolitica(clave: Control['clave'] | 'SEG_POLITICA_ROLES', body: { valor: string; vigenciaDesde: string }) {
+  const { data, status, headers } = await apiClient.post<unknown>('/api/v1/parametros/' + clave + '/valores', body)
   const solicitud = aceptadaSchema.safeParse(data)
-  if (status !== 202 || !solicitud.success) throw new ApiError('', status, 'respuesta_invalida')
+  if (status !== 202 || !solicitud.success) throw new ApiError('', status, 'respuesta_invalida', [], headers?.['x-request-id'])
   return solicitud.data.idSolicitud
 }

@@ -194,7 +194,7 @@ export function ArchivosCliente({ idCliente, puedeVer, puedeSubir }: {
               <div className="min-w-0">
                 <p className="break-all font-medium">{archivo.nombreOriginal}</p>
                 <p className="text-sm text-muted-foreground">
-                  {catalogo.find((item) => item.codigo === archivo.claseDocumento)?.nombre ?? archivo.claseDocumento}
+                  {archivo.nombreClaseDocumento ?? catalogo.find((item) => item.codigo === archivo.claseDocumento)?.nombre ?? archivo.claseDocumento}
                   {' · '}{formatosFecha[idioma].format(new Date(archivo.fechaSubida))}
                   {' · '}{t(archivo.reemplazado ? 'Versión {version} (anterior)' : 'Versión {version}', {
                     version: archivo.version.toLocaleString(locale),

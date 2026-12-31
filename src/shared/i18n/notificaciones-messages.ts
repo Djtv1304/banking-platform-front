@@ -38,6 +38,8 @@ export const notificacionesMessages = {
   'Usa solo mayúsculas, números y guion bajo.': 'Use only uppercase letters, numbers and underscores.',
   'Consulta como máximo un año.': 'Search one year at most.',
   // NOT-I02 · Plantillas y preferencias
+  'Ver versiones anteriores': 'View earlier versions',
+  'Cargando versiones anteriores…': 'Loading earlier versions…',
   'Esperando aprobación': 'Awaiting approval',
   'Versión descartada': 'Discarded version',
   'Recordatorios e informativos': 'Reminders and informational notices',
@@ -150,6 +152,9 @@ export const notificacionesMessages = {
   'No hay una plantilla para este aviso.': 'There is no template for this notice.',
   'Hay una plantilla, pero ninguna versión aprobada y vigente.': 'There is a template, but no approved version in effect.',
   'Al aviso le faltaban datos que la plantilla usa.': 'The notice lacked data that the template uses.',
+  'Con los datos del cliente, el mensaje de la plantilla no cabía en un SMS.': 'With the client data, the template message did not fit in an SMS.',
+  'Otra persona cambió estas preferencias mientras las editabas. No se guardó nada: carga las actuales y repite tu cambio.': 'Someone else changed these preferences while you were editing. Nothing was saved: load the current ones and make your change again.',
+  'Cargar las actuales': 'Load the current ones',
   'La plantilla es de otro tipo de aviso.': 'The template belongs to another notice type.',
   'No se pudo leer el archivo adjunto.': 'The attached file could not be read.',
   'Texto del sistema': 'System text',
