@@ -7,6 +7,7 @@ const listaCierreSchema = z.object({
   idCuenta: z.number().int().positive(),
   puedeCerrar: z.boolean(),
   puedeLiquidarIntereses: z.boolean().optional(),
+  motivos: z.array(z.object({ codigo: z.string(), nombre: z.string() })).optional(),
   verificaciones: z.array(z.object({
     codigo: z.string(),
     resultado: z.enum(['Cumple', 'Impide', 'NoVerificable']),
@@ -23,8 +24,10 @@ export async function consultarListaCierre(idCuenta: number) {
   return lista.data
 }
 
-export async function solicitarCierre(idCuenta: number, motivo: string) {
-  const { data, status } = await apiClient.post<unknown>(`${CUENTAS_ENDPOINTS.detalle(idCuenta)}/cierre`, { motivo })
+export async function solicitarCierre(idCuenta: number, motivo: string, codigoMotivo?: string) {
+  const { data, status } = await apiClient.post<unknown>(`${CUENTAS_ENDPOINTS.detalle(idCuenta)}/cierre`, {
+    motivo, ...(codigoMotivo ? { codigoMotivo } : {}),
+  })
   const solicitud = aceptadaSchema.safeParse(data)
   if (!solicitud.success) {
     throw new ApiError('No se pudo leer la confirmación de la solicitud.', status, 'respuesta_invalida')
