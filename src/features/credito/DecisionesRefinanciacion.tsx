@@ -4,10 +4,12 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
-import { OrganosYMotivos } from '@/features/credito/NivelesAprobacion'
-import { RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
+import { ETIQUETA, SECCION } from '@/features/credito/configuracion.campos'
+import { ExigenciasAprobacion } from '@/features/credito/ExigenciasAprobacion'
+import { DatoCredito, DetalleRevision, FilaRevision } from '@/features/credito/FilaRevision'
+import { errorCredito, RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { apiClient, toApiError } from '@/shared/api'
-import { Button, Input } from '@/shared/ui'
+import { Aviso, Button, Cargando, Checkbox, EstadoPantalla, Textarea } from '@/shared/ui'
 
 type Revision = {
   idCredito: number
@@ -78,68 +80,74 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
   const revision = bandeja.data?.find(fila => fila.idRevision === seleccion)
   const sinDecision = revision?.estado === 'PENDIENTE' && revision.puedeDecidir === false
   const errorAccion = accion.isError ? toApiError(accion.error) : null
-  return <section className="grid gap-3 rounded-lg border bg-card p-4" aria-labelledby="revision-condiciones">
-    <h2 className="text-xl font-semibold" id="revision-condiciones">{t("Refinanciamientos y reestructuraciones")}</h2>
-    {bandeja.isPending && <p role="status">{t("Cargando revisiones…")}</p>}
-    {bandeja.isError && <div className="grid gap-2">
-      <p role="alert">{toApiError(bandeja.error).message}</p>
+  const exigencia = mensaje?.exigencia
+  const tipo = (fila: Revision) => fila.tipo === 'Refinanciacion' ? t("Refinanciamiento") : t("Reestructuración")
+  return <section className={SECCION} aria-labelledby="revision-condiciones">
+    <h2 className="text-xl font-semibold text-heading" id="revision-condiciones">{t("Refinanciamientos y reestructuraciones")}</h2>
+    {bandeja.isPending && <Cargando texto={t("Cargando revisiones…")} />}
+    {bandeja.isError && <Aviso tono="error" error={bandeja.error}>{errorCredito(t, bandeja.error)}
       <Button className="w-fit" variant="outline" disabled={bandeja.isFetching} onClick={() => { void bandeja.refetch() }}>{t("Recargar revisiones")}</Button>
-    </div>}
-    {bandeja.data?.length === 0 && <p>{t("No tienes revisiones pendientes en esta agencia.")}</p>}
-    {mensaje && <p role="status">{t(mensaje.key, mensaje.values)}{mensaje.exigencia?.ponderacion != null && mensaje.exigencia.ponderacionRequerida != null
-      && " " + t("· Ponderación {suma} de {requerida}", { suma: mensaje.exigencia.ponderacion, requerida: mensaje.exigencia.ponderacionRequerida })}</p>}
-    {mensaje?.exigencia && <dl className="grid gap-2 sm:grid-cols-2"><OrganosYMotivos organos={mensaje.exigencia.organosRequeridos} motivos={mensaje.exigencia.motivos} /></dl>}
-    <ul className="grid gap-2">{bandeja.data?.map(fila => <li key={fila.idRevision}>
-      <Button variant="outline" className="h-auto w-full justify-start whitespace-normal text-left"
-        aria-pressed={fila.idRevision === seleccion} disabled={accion.isPending} onClick={() => {
+    </Aviso>}
+    {mensaje && <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 font-medium">{t(mensaje.key, mensaje.values)}{exigencia?.ponderacion != null && exigencia.ponderacionRequerida != null
+      && " " + t("· Ponderación {suma} de {requerida}", { suma: exigencia.ponderacion, requerida: exigencia.ponderacionRequerida })}</p>}
+    {exigencia && <ExigenciasAprobacion etiqueta={t("Aprobación requerida")} firmas={exigencia.aprobacionesRequeridas} ponderacion={exigencia.ponderacionRequerida}
+      organos={exigencia.organosRequeridos} motivos={exigencia.motivos} reunido={{ firmas: exigencia.aprobaciones, ponderacion: exigencia.ponderacion }} />}
+    {bandeja.data?.length === 0 && <EstadoPantalla estado="vacio" titulo={t("No tienes revisiones pendientes en esta agencia.")} descripcion={t("Aquí aparecen los refinanciamientos y reestructuraciones que esperan una decisión o su aplicación.")} />}
+    {!!bandeja.data?.length && <div className="grid min-w-0 grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <ul className="grid gap-2">{bandeja.data.map(fila => <FilaRevision key={fila.idRevision} titulo={fila.numeroCredito}
+        detalle={`${tipo(fila)} ${t("· solicitud")} ${fila.idRevision} · ${fila.plazoMeses} ${t("meses")}`} estado={t(estado(fila))}
+        elegida={fila.idRevision === seleccion} disabled={accion.isPending} abrir={() => {
           accion.reset(); informar(null); seleccionar(fila.idRevision)
-        }}>
-        <span className="grid gap-1">
-          <span>{fila.numeroCredito} {t("· solicitud")} {fila.idRevision} · {fila.plazoMeses} {t("meses")}</span>
-          <span className="text-xs text-muted-foreground">{t(estado(fila))}</span>
-        </span>
-      </Button>
-    </li>)}</ul>
-    {revision && <form key={revision.idRevision} className="grid gap-3" onSubmit={evento => {
-      evento.preventDefault()
-      if (enCurso.current) return
-      const valor = (evento.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
-      if (valor !== 'APROBAR' && valor !== 'RECHAZAR' && valor !== 'APLICAR') return
-      const observacion = String(new FormData(evento.currentTarget).get('observacion') ?? '').trim()
-      if (valor !== 'APLICAR' && !observacion) return
-      enCurso.current = true
-      accion.mutate({ revision, decision: valor, observacion })
-    }}>
-      <p className="font-medium">{revision.tipo === 'Refinanciacion' ? t("Refinanciamiento") : t("Reestructuración")} · {t(estado(revision))}</p>
-      <dl className="grid gap-3 rounded-lg border p-3 sm:grid-cols-3">
-        <div><dt>{t("Capital pendiente")}</dt><dd>{usd.format(Number(revision.capital))}</dd></div>
-        <div><dt>{t("Primera cuota propuesta")}</dt><dd>{usd.format(Number(revision.cuotaPropuesta))}</dd></div>
-        {Number(revision.interesCapitalizado) > 0 && <div><dt>{t("Interés incorporado al capital")}</dt><dd>{usd.format(Number(revision.interesCapitalizado))}</dd></div>}
-        <div><dt>{t("Motivo de la solicitud")}</dt><dd className="break-words">{revision.motivo}</dd></div>
-      </dl>
-      {sinDecision && <p role="note">{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</p>}
-      {!sinDecision && !RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid gap-3" disabled={accion.isPending}>
-        {revision.estado === 'PENDIENTE' && <label>{t("Observación")}<Input name="observacion" required maxLength={300} /></label>}
-        {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
-          <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
-          <label className="flex items-center gap-2"><input type="checkbox" required /> {t("Confirmo la aplicación del nuevo plan.")}</label>
-        </>}
-        <div className="flex flex-wrap gap-2">
-          {revision.estado === 'PENDIENTE_APLICACION'
-            ? puedeAplicar && <Button type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
-            : <>
-              <Button type="submit" value="APROBAR">{t("Aprobar revisión")}</Button>
-              <Button type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>
-            </>}
+        }} />)}</ul>
+      {!revision && <p className="hidden rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground lg:block">{t("Elige una revisión para ver sus condiciones.")}</p>}
+      {revision && <DetalleRevision key={revision.idRevision} etiqueta={`${tipo(revision)} ${revision.numeroCredito}`}>
+        <div>
+          <h3 className="text-xl font-bold break-words text-heading">{tipo(revision)} · {revision.numeroCredito}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">{t(estado(revision))}</p>
         </div>
-      </fieldset>}
-      {accion.isPending && <p role="status">{t("Registrando la operación…")}</p>}
-      {errorAccion && <div className="grid gap-2">
-        <p role="alert">{errorAccion.message}</p>
-        <Button className="w-fit" type="button" variant="outline" disabled={bandeja.isFetching} onClick={() => {
-          accion.reset(); seleccionar(undefined); void bandeja.refetch()
-        }}>{t("Consultar estado actual")}</Button>
-      </div>}
-    </form>}
+        <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <DatoCredito titulo={t("Capital pendiente")}>{usd.format(Number(revision.capital))}</DatoCredito>
+          <DatoCredito titulo={t("Nuevo plazo")}>{revision.plazoMeses} {t("meses")}</DatoCredito>
+          <DatoCredito titulo={t("Primera cuota propuesta")}>{usd.format(Number(revision.cuotaPropuesta))}</DatoCredito>
+          {Number(revision.interesCapitalizado) > 0 && <DatoCredito titulo={t("Interés incorporado al capital")}>{usd.format(Number(revision.interesCapitalizado))}</DatoCredito>}
+        </dl>
+        <dl><DatoCredito titulo={t("Motivo de la solicitud")}>{revision.motivo}</DatoCredito></dl>
+        {revision.estado === 'PENDIENTE' && <p className="text-sm text-muted-foreground">{t("Al registrar tu decisión verás el órgano que aprueba, las firmas, la ponderación reunida y los motivos.")}</p>}
+        <form className="grid gap-4 border-t border-border pt-5" onSubmit={evento => {
+          evento.preventDefault()
+          if (enCurso.current) return
+          const valor = (evento.nativeEvent as SubmitEvent).submitter?.getAttribute('value')
+          if (valor !== 'APROBAR' && valor !== 'RECHAZAR' && valor !== 'APLICAR') return
+          const observacion = String(new FormData(evento.currentTarget).get('observacion') ?? '').trim()
+          if (valor !== 'APLICAR' && !observacion) return
+          enCurso.current = true
+          accion.mutate({ revision, decision: valor, observacion })
+        }}>
+          {sinDecision && <p role="note" className="rounded-xl border border-border bg-field px-4 py-3 text-sm text-muted-foreground">{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</p>}
+          {!sinDecision && !RECHAZOS_DE_PERSONA.has(errorAccion?.code ?? '') && <fieldset className="grid min-w-0 gap-4" disabled={accion.isPending}>
+            {revision.estado === 'PENDIENTE' && <label className={`grid gap-2 ${ETIQUETA}`}>{t("Observación")}
+              <Textarea name="observacion" required maxLength={300} className="rounded-xl border-border bg-field text-base font-normal md:text-base dark:bg-field" /></label>}
+            {revision.estado === 'PENDIENTE_APLICACION' && puedeAplicar && <>
+              <p className="text-sm text-muted-foreground">{t("La aplicación actualiza el crédito y genera el PDF y el asiento contable.")}</p>
+              <label className="flex min-h-11 items-center gap-3"><Checkbox required /> {t("Confirmo la aplicación del nuevo plan.")}</label>
+            </>}
+            <div className="flex flex-wrap gap-2">
+              {revision.estado === 'PENDIENTE_APLICACION'
+                ? puedeAplicar && <Button size="lg" className="px-4" type="submit" value="APLICAR">{t("Aplicar plan")}</Button>
+                : <>
+                  <Button size="lg" className="px-4" type="submit" value="APROBAR">{t("Aprobar revisión")}</Button>
+                  <Button size="lg" className="px-4" type="submit" value="RECHAZAR" variant="outline">{t("Rechazar revisión")}</Button>
+                </>}
+            </div>
+          </fieldset>}
+          {accion.isPending && <Cargando texto={t("Registrando la operación…")} />}
+          {errorAccion && <Aviso tono="error" error={errorAccion}>{errorCredito(t, errorAccion)}
+            <Button className="w-fit" type="button" variant="outline" disabled={bandeja.isFetching} onClick={() => {
+              accion.reset(); seleccionar(undefined); void bandeja.refetch()
+            }}>{t("Consultar estado actual")}</Button>
+          </Aviso>}
+        </form>
+      </DetalleRevision>}
+    </div>}
   </section>
 }

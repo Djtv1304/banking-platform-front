@@ -2,7 +2,8 @@ import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useId, useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
-import { Button, FechaInput } from '@/shared/ui'
+import { Landmark, Plus } from 'lucide-react'
+import { Button, Cargando, EstadoPantalla, FechaInput, InsigniaEstado } from '@/shared/ui'
 import {
   agregarVinculoPersonal, finalizarVinculoPersonal, listarVinculosPersonales,
   type TipoVinculoPersonal, type VinculoPersonal,
@@ -112,28 +113,38 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
     setEdicion(valor)
   }
 
-  return <div className="grid gap-3">
-    <h3 className="font-semibold">{admiteConyuge ? t('Cónyuge y referencias') : t('Referencias')}</h3>
-    {consulta.isPending ? <p role="status">{t('Cargando vínculos…')}</p> : consulta.isError ? <p role="alert">
-      {t('No pudimos consultar los vínculos.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button>
-    <CodigoSoporte error={consulta.error} /></p> : <>
-      {consulta.data.length === 0 && <p>{admiteConyuge ? t('No hay cónyuge ni referencias registrados.') : t('No hay referencias registradas.')}</p>}
-      {consulta.data.map(vinculo => <article key={vinculo.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
-        <strong>{vinculo.nombre} · {t(ETIQUETAS[vinculo.tipo])}</strong>
-        <p>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')} · {t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}</p>
-        {vinculo.fechaFin && <p>{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</p>}
-        {editable && !vinculo.fechaFin && (esAdmin || !REGULADOS.includes(vinculo.tipo)) && <Button className="justify-self-start" variant="outline"
+  const puedeAgregar = editable && consulta.isSuccess && tipos.length > 0
+  return <section className="grid gap-3" aria-labelledby="vinculos-personales">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h3 id="vinculos-personales" className="font-semibold text-heading">{admiteConyuge ? t('Cónyuge y referencias') : t('Referencias')}</h3>
+      {puedeAgregar && <Button size="lg" className="px-4" onClick={e => abrir('alta', e.currentTarget)}><Plus aria-hidden />{t('Agregar vínculo')}</Button>}
+    </div>
+    {consulta.isPending ? <Cargando texto={t('Cargando vínculos…')} />
+      : consulta.isError ? <EstadoPantalla estado="error" titulo={t('No pudimos consultar los vínculos.')} error={consulta.error} reintentar={() => void consulta.refetch()} />
+      : consulta.data.length === 0 ? <EstadoPantalla estado="vacio" titulo={admiteConyuge ? t('No hay cónyuge ni referencias registrados.') : t('No hay referencias registradas.')}
+        descripcion={t('Aquí también figuran las personas vinculadas y las sujetas a cupo.')} />
+      : <div className="grid gap-3 sm:grid-cols-2">{consulta.data.map(vinculo => <article key={vinculo.idRelacion} className="grid content-start gap-3 rounded-xl border border-border bg-background p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="font-semibold break-words text-heading">{vinculo.nombre}</p>
+            <p className="text-sm text-muted-foreground">{t(ETIQUETAS[vinculo.tipo])}</p>
+          </div>
+          <InsigniaEstado tono={vinculo.fechaFin ? 'neutro' : 'exito'} icono={null}>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')}</InsigniaEstado>
+        </div>
+        <p className="text-sm">{t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}
+          {vinculo.fechaFin && <span className="block">{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</span>}</p>
+        {!vinculo.fechaFin && REGULADOS.includes(vinculo.tipo) && <p className="flex items-start gap-2 text-sm text-muted-foreground">
+          <Landmark aria-hidden className="mt-0.5 size-4 shrink-0 text-link" />{t('Sus créditos los aprueba el Consejo de Administración.')}</p>}
+        {editable && !vinculo.fechaFin && (esAdmin || !REGULADOS.includes(vinculo.tipo)) && <Button className="w-fit" variant="outline"
           onClick={e => abrir(vinculo, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
-      </article>)}
-      {editable && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
-      {editable && tipos.length > 0 && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar vínculo')}</Button>}
-    </>}
-    {aviso && <p role="status">{t(aviso)}</p>}
+      </article>)}</div>}
+    {editable && tiposRelacion.isError && <Button variant="outline" className="w-fit" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
+    {aviso && <p role="status" className="text-sm font-medium">{t(aviso)}</p>}
     {editable && edicion && <FormularioVinculo id={id} edicion={edicion} tipos={tipos} disparador={disparador}
       cerrar={() => setEdicion(null)} guardado={() => {
         setAviso(edicion === 'alta' ? 'Vínculo agregado.' : 'Vínculo finalizado.')
         setEdicion(null)
         void cache.invalidateQueries({ queryKey })
       }} />}
-  </div>
+  </section>
 }

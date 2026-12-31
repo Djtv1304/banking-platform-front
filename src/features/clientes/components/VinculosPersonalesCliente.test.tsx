@@ -35,7 +35,8 @@ describe('Vínculos que llevan el crédito al Consejo', () => {
     const datos = [vinculo(1, 'SujetoCupo'), vinculo(2, 'Vinculado'), vinculo(3, 'Referencia')]
     sesion.roles = ['ASESOR']
     const asesor = render(datos)
-    expect(asesor).toContain('Persona 1 · Sujeto a cupo')
+    expect(asesor).toMatch(/Persona 1<\/p><p[^>]*>Sujeto a cupo<\/p>/)
+    expect(asesor.match(/Sus créditos los aprueba el Consejo de Administración/g)).toHaveLength(2)
     expect(asesor.match(/Finalizar vínculo/g)).toHaveLength(1)
     sesion.roles = ['ADMIN']
     expect(render(datos).match(/Finalizar vínculo/g)).toHaveLength(3)

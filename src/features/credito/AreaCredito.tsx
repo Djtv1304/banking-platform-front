@@ -57,16 +57,16 @@ export function AprobacionesCredito() {
   const [params] = useSearchParams()
   const solicitada = params.get('vista')
   const vista = puedeDecidir && (solicitada === 'solicitudes' || solicitada === 'condiciones') ? solicitada : 'todas'
-  return <div className="grid gap-4">
+  return <div className="mx-auto grid w-full max-w-6xl min-w-0 grid-cols-1 gap-5">
     <header className="grid gap-2">
       <h1 className="text-3xl font-bold text-heading">{t("Aprobaciones de crédito")}</h1>
       {agencia && <p className="text-sm text-muted-foreground">{t("Agencia operativa")} <strong>{agencia}</strong></p>}
     </header>
-    {agencia ? <div key={agencia} className="grid gap-5">
-      {puedeDecidir && <nav aria-label={t("Vistas de aprobaciones")}><ul className="flex flex-wrap gap-2">
+    {agencia ? <div key={agencia} className="grid min-w-0 grid-cols-1 gap-5">
+      {puedeDecidir && <nav aria-label={t("Vistas de aprobaciones")}><ul className="flex w-full flex-wrap gap-1 rounded-2xl border border-border bg-field p-1 sm:w-fit">
         {vistas.map(({ id, texto, destino }) => <li key={id}>
           <Link to={destino} aria-current={vista === id ? 'page' : undefined}
-            className="block rounded-md border border-border px-3 py-2 text-sm text-link hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold">
+            className="flex min-h-10 items-center rounded-xl px-4 py-2 text-sm font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-card aria-[current=page]:text-heading aria-[current=page]:shadow-sm">
             {localize(texto)}
           </Link>
         </li>)}

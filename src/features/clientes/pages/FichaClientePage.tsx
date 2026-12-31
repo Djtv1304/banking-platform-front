@@ -4,11 +4,11 @@ import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { SituacionFinanciera } from '@/features/credito/SituacionFinanciera'
 import { DocumentosCliente } from '@/features/clientes/components/DocumentosCliente'
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { Tabs } from 'radix-ui'
 import { CarteraCliente } from '@/features/credito/CarteraCliente'
-import { ArrowLeft, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
+import { ArrowLeft, FileText, LoaderCircle, Pencil, UserRoundX } from 'lucide-react'
 
 import { ApiError } from '@/shared/api'
 import { ErrorCliente } from '@/features/clientes/components/ErrorCliente'
@@ -121,9 +121,7 @@ function ClienteNoEncontrado({ error }: { error: unknown }) {
       <UserRoundX className="size-8 text-muted-foreground" />
       <p className="font-semibold text-heading">{t("No existe un cliente con ese ID")}</p>
       <p className="text-sm text-muted-foreground">{t('Vuelve a la búsqueda y comprueba el documento del cliente.')}<CodigoSoporte error={error} /></p>
-      <Link to="/clientes-busqueda" className="text-sm font-semibold text-link underline-offset-4 hover:underline">
-        {t('Buscar otro cliente')}
-      </Link>
+      <Button asChild variant="outline" size="lg" className="px-4"><Link to="/clientes-busqueda">{t('Buscar otro cliente')}</Link></Button>
     </div>
   )
 }
@@ -189,6 +187,13 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
   ]
   const pedida = ubicacion.hash.slice(1)
   const seleccionada = secciones.some(({ id }) => id === pedida) ? pedida : 'ficha-identidad'
+  // En el teléfono las pestañas se deslizan: la elegida (p. ej. por un enlace) debe quedar a la vista
+  const barra = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const lista = barra.current
+    const activa = lista?.querySelector<HTMLElement>('[data-state=active]')
+    if (lista && activa) lista.scrollLeft = activa.offsetLeft - lista.offsetLeft - (lista.clientWidth - activa.offsetWidth) / 2
+  }, [seleccionada])
 
   return (
     <div className="flex flex-col gap-6">
@@ -198,19 +203,20 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           <Badge variant={varianteEstado(cliente.estado)}>{esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado}</Badge>
         </div>
       </GestionCliente>
-      {verBuro && <Link className="w-fit text-link underline" to={`/creditos/solicitudes/${id}`}>
-        {t('Abrir solicitudes en Créditos')}
-      </Link>}
+      {verBuro && <Button asChild variant="outline" size="lg" className="h-auto min-h-9 w-fit max-w-full px-4 py-1.5 whitespace-normal"><Link to={`/creditos/solicitudes/${id}`}>
+        <FileText aria-hidden />{t('Abrir solicitudes en Créditos')}
+      </Link></Button>}
 
       <Tabs.Root value={seleccionada} activationMode="manual" className="min-w-0 rounded-2xl border border-border bg-card"
         onValueChange={valor => void navegar(
           { pathname: ubicacion.pathname, search: ubicacion.search, hash: `#${valor}` },
           { replace: true, preventScrollReset: true, state: ubicacion.state },
         )}>
-      <Tabs.List aria-label={t('Secciones de la ficha')} className="flex gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-muted/35 px-3 pt-2">
+      <Tabs.List aria-label={t('Secciones de la ficha')} ref={barra}
+        className="flex gap-1 overflow-x-auto rounded-t-2xl border-b border-border bg-field p-2 [scrollbar-width:none] sm:flex-wrap [&::-webkit-scrollbar]:hidden">
         {secciones.map((seccion) => (
           <Tabs.Trigger key={seccion.id} value={seccion.id}
-            className="min-h-11 shrink-0 border-b-2 border-transparent px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground hover:text-heading focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[state=active]:border-primary data-[state=active]:bg-card data-[state=active]:text-heading">
+            className="min-h-11 shrink-0 rounded-xl px-3 text-sm font-semibold whitespace-nowrap text-muted-foreground outline-none hover:text-heading focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:bg-card data-[state=active]:text-heading data-[state=active]:shadow-sm">
             {seccion.titulo}
           </Tabs.Trigger>
         ))}
@@ -327,10 +333,9 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           <IndicadorHabilitacion idCliente={id} />
         </Seccion>
       )}
-        {verCartera && <Tabs.Content value="ficha-cartera" className="p-4">
-          <CarteraCliente idCliente={id} />
-
-        </Tabs.Content>}
+      {verCartera && <Seccion id="ficha-cartera" titulo={t('Créditos y garantías')} conservar={false}>
+        <CarteraCliente idCliente={id} />
+      </Seccion>}
       </Tabs.Root>
     </div>
   )
@@ -339,7 +344,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
 function Seccion({ id, titulo, children, conservar = true }: {
   id: string; titulo?: string; children: ReactNode; conservar?: boolean
 }) {
-  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-consultas-externas', 'ficha-relacionados', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
+  const espanol = !['ficha-identidad', 'ficha-documentos', 'ficha-contacto', 'ficha-direcciones', 'ficha-archivos', 'ficha-consultas-externas', 'ficha-relacionados', 'ficha-cartera', 'riesgo-titulo', 'ficha-situacion-financiera', 'ficha-productos'].includes(id)
 
   return (
     <Tabs.Content value={id} forceMount={conservar ? true : undefined}

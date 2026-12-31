@@ -20,6 +20,23 @@ El frontend no decide autorizaciones. Revisa el formato antes de enviar y muestr
   **Limitar el monto que puede aprobar**, porque el contrato también admite ese tope.
 - Las fechas se muestran como DD/MM/AAAA y se escriben en ese orden (día, mes y año). Al backend viajan en formato ISO.
 
+## Otras pantallas de BPM-I01
+
+| Pantalla | Qué muestra |
+|---|---|
+| Refinanciamiento y reestructuración | Crédito, requisitos, propuesta comparada con el plan vigente y exigencias de aprobación. Con rol ADMIN se busca al cliente y se elige uno de sus créditos |
+| Aprobaciones de crédito | Órgano que aprueba, nivel, firmas, ponderación y motivos junto al expediente. Al decidir se ve lo reunido, por ejemplo 1 de 2 firmas |
+| Ficha del cliente | **Créditos y garantías** separa los créditos propios de los garantizados e incluye el número interno. **Relacionados** señala los vínculos que llevan el crédito al Consejo |
+
+Los requisitos son informativos: los comprueba el backend al calcular la propuesta.
+
+### Límites del contrato actual
+
+- El backend solo permite consultar la cartera y el seguimiento a AUDITOR, CONTADOR y ADMIN. Por eso el ASESOR, que sí
+  puede refinanciar, todavía escribe el número interno del crédito.
+- Al registrar una refinanciación, el backend devuelve el nivel y las firmas, pero no el órgano, la ponderación ni los
+  motivos. La bandeja de revisiones tampoco los trae; aparecen al registrar una decisión.
+
 ## Límites de negocio
 
 | Límite | Dónde se configura | Alcance | Valores |
@@ -107,6 +124,12 @@ pasos 11 a 14 usa otro tipo de crédito en cada propuesta, o una vigencia poster
 | 18 | Con una sesión de otra cooperativa, abrir las tres categorías y simular 8000 | No aparecen versiones, personas ni resultados de la primera |
 | 19 | A intenta aprobar su propia propuesta | El backend lo rechaza |
 | 20 | Repetir 4 y 5 en inglés, tema oscuro y 375 px | Textos traducidos y sin desborde horizontal |
+| 21 | Con ADMIN y `cre-refinanciar`, en **Refinanciamiento y reestructuración** buscar un cliente por nombre y elegir su crédito | Resumen del crédito sin escribir el número interno; no aparecen los créditos que solo garantiza |
+| 22 | Calcular la propuesta y cambiar después el plazo | La propuesta anterior desaparece y hay que volver a calcular |
+| 23 | Calcular, escribir el motivo, confirmar y enviar | Número de solicitud, nivel y firmas requeridas |
+| 24 | Un aprobador decide esa solicitud en **Aprobaciones de crédito › Revisiones de condiciones** | Órgano, motivos, firmas y ponderación reunidas. Si con esa decisión queda aprobada, se ofrece aplicar el plan |
+| 25 | Con ASESOR y `cre-refinanciar`, abrir Refinanciamiento | Pide el número interno y explica dónde obtenerlo |
+| 26 | En la ficha del cliente, recorrer las pestañas a 1280 px y a 375 px | Sin barra de desplazamiento visible; la pestaña abierta queda a la vista |
 
-Los pasos 7, 8, 10 a 13, 18 y 19 solo se comprueban con el backend desplegado; las pruebas automáticas de este repositorio
+Los pasos 7, 8, 10 a 13, 18, 19, 23 y 24 solo se comprueban con el backend desplegado; las pruebas automáticas de este repositorio
 usan respuestas simuladas.

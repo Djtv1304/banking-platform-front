@@ -1,14 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth'
 import { useAgencias } from '@/features/catalogos'
-import { consultarConfiguracion, filasVigentes, simularNivel, type Fila, type NivelExigido, type OperacionNivel } from '@/features/credito/configuracion.api'
+import { consultarConfiguracion, filasVigentes, simularNivel, type Fila, type OperacionNivel } from '@/features/credito/configuracion.api'
 import { CRITERIOS, ENTRADA, ETIQUETA, LISTA, SECCION } from '@/features/credito/configuracion.campos'
+import { ExigenciasAprobacion } from '@/features/credito/ExigenciasAprobacion'
 import { FechaVigencia } from '@/features/credito/FechaVigencia'
 import { fechaAdmitida } from '@/features/credito/fechas'
 import { filasInalcanzables } from '@/features/credito/niveles'
-import { errorCredito, motivoNivel, organoCredito } from '@/features/credito/presentacion'
+import { errorCredito } from '@/features/credito/presentacion'
 import { useNombreAprobador } from '@/features/credito/useNombreAprobador'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { centavosDeTexto } from '@/shared/lib/monto'
@@ -39,26 +40,6 @@ export function SelectorOficina({ etiqueta, valor, cambiar }: { etiqueta: string
     </select>
     {agencias.isError && <span role="alert" className="text-sm text-destructive">{errorCredito(t, agencias.error)}</span>}
   </label>
-}
-
-/** Órganos y motivos que resolvió el backend; ausentes en una versión anterior. */
-export function OrganosYMotivos({ organos, motivos }: { organos?: string[]; motivos?: string[] }) {
-  const t = useTranslate()
-  const dato = (titulo: string, valor: ReactNode) => <div><dt>{titulo}</dt><dd className="break-words font-medium">{valor}</dd></div>
-  return <>
-    {!!organos?.length && dato(t('Órgano que aprueba'), organos.map(codigo => organoCredito(t, codigo)).join(` ${t('o')} `))}
-    {!!motivos?.length && dato(t('Motivos del nivel exigido'), <ul className="list-disc pl-5">{motivos.map(codigo => <li key={codigo}>{motivoNivel(t, codigo)}</li>)}</ul>)}
-  </>
-}
-
-function Exigencia({ datos }: { datos: NivelExigido }) {
-  const t = useTranslate()
-  return <dl aria-label={t('Resultado de la simulación')} role="group" className="grid gap-3 rounded-lg border bg-background p-3 text-sm sm:grid-cols-2">
-    <div><dt>{t('Nivel requerido')}</dt><dd className="font-medium">{datos.nivelRequerido}</dd></div>
-    <div><dt>{t('Firmas conjuntas requeridas')}</dt><dd className="font-medium">{datos.aprobacionesRequeridas}</dd></div>
-    {datos.ponderacionRequerida != null && <div><dt>{t('Ponderación requerida')}</dt><dd className="font-medium">{datos.ponderacionRequerida}</dd></div>}
-    <OrganosYMotivos organos={datos.organosRequeridos} motivos={datos.motivos} />
-  </dl>
 }
 
 /** No bloquea: la lista de aprobadores puede tener otra propuesta en curso. */
@@ -126,7 +107,8 @@ export function SimulacionVigente({ alcance, fecha }: { alcance: number; fecha: 
     {porOficina && <div className="max-w-sm"><SelectorOficina etiqueta={t('Oficina del crédito')} valor={oficina} cambiar={con(setOficina)} /></div>}
     {monto && !centavos && <Aviso tono="error">{t('Ingresa un monto mayor que cero.')}</Aviso>}
     <Button type="submit" size="lg" className="w-fit px-4" disabled={simulacion.isPending}>{simulacion.isPending ? t('Simulando…') : t('Simular')}</Button>
-    <div aria-live="polite">{simulacion.data && <Exigencia datos={simulacion.data} />}</div>
+    <div aria-live="polite">{simulacion.data && <ExigenciasAprobacion etiqueta={t('Resultado de la simulación')} nivel={simulacion.data.nivelRequerido} firmas={simulacion.data.aprobacionesRequeridas}
+      ponderacion={simulacion.data.ponderacionRequerida} organos={simulacion.data.organosRequeridos} motivos={simulacion.data.motivos} />}</div>
     {simulacion.isError && <Aviso tono="error">{errorCredito(t, simulacion.error)}</Aviso>}
   </form>
 }

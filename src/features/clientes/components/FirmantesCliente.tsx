@@ -2,7 +2,7 @@ import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useEffect, useId, useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
-import { Button, FechaInput, Input } from '@/shared/ui'
+import { Button, EstadoPantalla, FechaInput, Input } from '@/shared/ui'
 import { useBuscarClientes } from '@/features/clientes/hooks/useConsultaClientes'
 import { formatearFecha, nombreVisible } from '@/features/clientes/lib/consulta'
 import { agregarFirmante, finalizarFirmante, listarFirmantes, type Firmante } from '@/features/clientes/api/firmantes'
@@ -119,14 +119,14 @@ export function FirmantesCliente({ id, editable }: { id: number; editable: boole
   return <div className="grid gap-3">
     {consulta.isPending ? <p role="status">{t('Cargando firmantes…')}</p> : consulta.isError ? <p role="alert">{t('No pudimos consultar los firmantes.')} <Button variant="outline" onClick={() => void consulta.refetch()}>{t('Reintentar')}</Button><CodigoSoporte error={consulta.error} /></p> : <>
       <h3 className="font-semibold">{t('Historial de firmantes')}</h3>
-      {consulta.data.length === 0 && <p>{t('No hay firmantes registrados.')}</p>}
+      {consulta.data.length === 0 && <EstadoPantalla estado="vacio" titulo={t('No hay firmantes registrados.')} descripcion={t('Las personas autorizadas a firmar aparecerán aquí.')} />}
       {consulta.data.map(f => <article key={f.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
         <strong>{f.nombre} · {f.fechaFin ? t('Finalizado') : t('Vigente')}</strong>
         <p>{f.alcance ?? t('Alcance sin registrar')}</p><p>{t('Desde el {date} · Respaldo: {document}', { date: fechaVisible(f.fechaInicio), document: f.respaldoAlta ?? t('Sin referencia registrada') })}</p>
         {f.fechaFin && <p>{t('Dejó de firmar el {date} · {document}', { date: fechaVisible(f.fechaFin), document: f.respaldoFin ?? t('Sin referencia registrada') })}</p>}
         {editable && !f.fechaFin && <Button className="justify-self-start" variant="outline" onClick={e => abrir(f, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
-      {editable && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
+      {editable && tiposRelacion.isError && <Button className="justify-self-start" variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
       {editable && tiposRelacion.data?.includes('Firmante') && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar firmante')}</Button>}
     </>}
     {aviso && <p role="status">{t(aviso)}</p>}

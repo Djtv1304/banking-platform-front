@@ -1,18 +1,21 @@
-import { estadoCredito, RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
+import { errorCredito, estadoCredito, RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
+import { useFechaCorta } from '@/features/credito/fechas'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { CircleCheck, CircleX } from 'lucide-react'
 
 import { useAuthStore } from '@/features/auth'
-import { OrganosYMotivos } from '@/features/credito/NivelesAprobacion'
+import { ENTRADA, ETIQUETA } from '@/features/credito/configuracion.campos'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
 import { apiClient, toApiError } from '@/shared/api'
-import { Aviso, Button, Input } from '@/shared/ui'
+import { centavosDeTexto } from '@/shared/lib/monto'
+import { Aviso, Button, Input, MontoInput, Textarea } from '@/shared/ui'
 
 const base = '/api/v1/creditos/solicitudes'
 
-type Resultado = {
+export type Resultado = {
   estado: string
   votos: number
   requeridos: number
@@ -30,55 +33,79 @@ type VersionPlan = {
   modoDescarga?: 'ARCHIVADO' | 'GENERADO' | 'NO_DISPONIBLE'
 }
 
-export function DecisionCredito({ id, puedeDecidir }: { id: number; puedeDecidir?: boolean }) {
+const OPCIONES = [
+  { valor: 'APROBAR', texto: 'Aprobar', Icono: CircleCheck },
+  { valor: 'RECHAZAR', texto: 'Rechazar', Icono: CircleX },
+] as const
+
+export function DecisionCredito({ id, puedeDecidir, resultado, alDecidir }: {
+  id: number
+  puedeDecidir?: boolean
+  resultado?: Resultado
+  alDecidir: (resultado: Resultado) => void
+}) {
   const t = useTranslate()
+  const fecha = useFechaCorta()
   const cache = useQueryClient()
   const [decision, elegir] = useState<'APROBAR' | 'RECHAZAR'>('APROBAR')
+  const [monto, setMonto] = useState('')
+  const centavos = centavosDeTexto(monto)
+  const montoInvalido = decision === 'APROBAR' && monto !== '' && !centavos
   const resolver = useMutation({
     mutationFn: async (datos: FormData) => {
-      const monto = String(datos.get('monto') ?? '').trim()
       const plazo = String(datos.get('plazo') ?? '').trim()
       return (await apiClient.post<Resultado>(base + '/' + id + '/resolucion', {
         decision,
         observacion: datos.get('observacion'),
-        ...(decision === 'APROBAR' && monto ? { monto } : {}),
+        ...(decision === 'APROBAR' && centavos ? { monto: (centavos / 100).toFixed(2) } : {}),
         ...(decision === 'APROBAR' && plazo ? { plazoMeses: Number(plazo) } : {}),
       })).data
     },
-    onSuccess: () => cache.invalidateQueries({ queryKey: ['creditos', 'revision'] }),
+    onSuccess: datos => {
+      alDecidir(datos)
+      return cache.invalidateQueries({ queryKey: ['creditos', 'revision'] })
+    },
   })
   // PAR-I06: lo del delegante solo se sabe cuando el servidor lo rechaza
   const vetada = resolver.isError && RECHAZOS_DE_PERSONA.has(toApiError(resolver.error).code)
   function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
+    if (montoInvalido || resolver.isPending) return
     resolver.mutate(new FormData(evento.currentTarget))
   }
   return (
-    <section className="grid gap-3">
-      <h3 className="font-semibold">{t("Decisión de crédito")}</h3>
-      {!resolver.data && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</Aviso>}
-      {!resolver.data && puedeDecidir !== false && !vetada && <form className="grid gap-3" onSubmit={enviar}>
-        <label>{t("Decisión")}
-          <select className="block rounded border p-2" value={decision}
-            onChange={e => elegir(e.target.value === 'RECHAZAR' ? 'RECHAZAR' : 'APROBAR')}>
-            <option value="APROBAR">{t("Aprobar")}</option><option value="RECHAZAR">{t("Rechazar")}</option>
-          </select>
-        </label>
-        <label>{t("Observación")} <Input name="observacion" maxLength={300} required /></label>
-        {decision === 'APROBAR' && <>
-          <label>{t("Monto reducido, si corresponde")} <Input name="monto" type="number" min="0.01" step="0.01" /></label>
-          <label>{t("Plazo reducido en meses")} <Input name="plazo" type="number" min="1" max="600" /></label>
-        </>}
-        <Button type="submit" disabled={resolver.isPending}>{t("Registrar decisión")}</Button>
+    <section className="grid gap-4 border-t border-border pt-5" aria-labelledby="decision-credito">
+      <h3 id="decision-credito" className="text-lg font-semibold text-heading">{t("Decisión de crédito")}</h3>
+      {!resultado && puedeDecidir === false && <Aviso>{t("No puedes decidir esto: participas como creador, deudor o garante, involucra a quien reemplazas o a quien encargó, ya consta un voto o tu nivel no alcanza.")}</Aviso>}
+      {!resultado && puedeDecidir !== false && !vetada && <form onSubmit={enviar}>
+        <fieldset className="grid min-w-0 gap-4" disabled={resolver.isPending}>
+          <fieldset className="grid gap-3 sm:grid-cols-2">
+            <legend className={`mb-2 ${ETIQUETA}`}>{t("Decisión")}</legend>
+            {OPCIONES.map(({ valor, texto, Icono }) => <label key={valor}
+              className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-field px-4 py-2 font-medium has-checked:border-primary has-checked:bg-primary/10 has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
+              <input type="radio" name="decision" value={valor} checked={decision === valor} onChange={() => elegir(valor)} className="size-4 accent-primary outline-none" />
+              <Icono aria-hidden className="size-4 text-muted-foreground" />{t(texto)}
+            </label>)}
+          </fieldset>
+          <label className={`grid gap-2 ${ETIQUETA}`}>{t("Observación")}
+            <Textarea name="observacion" maxLength={300} required className="rounded-xl border-border bg-field text-base font-normal md:text-base dark:bg-field" /></label>
+          {decision === 'APROBAR' && <div className="grid gap-4 sm:grid-cols-2">
+            <label className={`grid min-w-0 content-start gap-2 ${ETIQUETA}`}>{t("Monto reducido, si corresponde")}
+              <MontoInput className={`${ENTRADA} pl-7`} value={monto} onChange={setMonto} /></label>
+            <label className={`grid min-w-0 content-start gap-2 ${ETIQUETA}`}>{t("Plazo reducido en meses")}
+              <Input name="plazo" type="number" min="1" max="600" className={ENTRADA} /></label>
+          </div>}
+          {montoInvalido && <Aviso tono="error">{t("Ingresa un monto mayor que cero.")}</Aviso>}
+          <Button type="submit" size="lg" className="w-fit px-4">{resolver.isPending ? t("Registrando la operación…") : t("Registrar decisión")}</Button>
+        </fieldset>
       </form>}
-      {resolver.isError && <p role="alert">{resolver.error.message}</p>}
-      {resolver.data && <p role="status">
-        {estadoCredito(t, resolver.data.estado)} {t("· Votos")} {resolver.data.votos} {t("de")} {resolver.data.requeridos}
-        {resolver.data.ponderacion != null && resolver.data.ponderacionRequerida != null && " " + t("· Ponderación {suma} de {requerida}", { suma: resolver.data.ponderacion, requerida: resolver.data.ponderacionRequerida })}
-        {resolver.data.confirmacionPendiente && " " + t("· Pendiente de aceptación del cliente")}
-        {resolver.data.inicioVigencia && " " + t("· Vigente desde") + " " + resolver.data.inicioVigencia}
+      {resolver.isError && <Aviso tono="error" error={resolver.error}>{errorCredito(t, resolver.error)}</Aviso>}
+      {resultado && <p role="status" className="rounded-xl border border-primary/40 bg-primary/10 px-4 py-3 font-medium">
+        {estadoCredito(t, resultado.estado)} {t("· Votos")} {resultado.votos} {t("de")} {resultado.requeridos}
+        {resultado.ponderacion != null && resultado.ponderacionRequerida != null && " " + t("· Ponderación {suma} de {requerida}", { suma: resultado.ponderacion, requerida: resultado.ponderacionRequerida })}
+        {resultado.confirmacionPendiente && " " + t("· Pendiente de aceptación del cliente")}
+        {resultado.inicioVigencia && " " + t("· Vigente desde") + " " + fecha(resultado.inicioVigencia.slice(0, 10))}
       </p>}
-      {resolver.data && <dl className="grid gap-2 sm:grid-cols-2"><OrganosYMotivos organos={resolver.data.organosRequeridos} motivos={resolver.data.motivos} /></dl>}
     </section>
   )
 }

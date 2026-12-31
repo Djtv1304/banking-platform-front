@@ -52,6 +52,7 @@ async function preparar(page: Page, modo: string, juridico = false, area = 'rela
       return route.fulfill({ status: 204 })
     }
     if (path === '/api/v1/catalogos/agencias') return route.fulfill({ json: [] })
+    if (path === '/api/v1/catalogos/tipos-relacion-cliente') return route.fulfill({ json: ['Tutor', 'Firmante', 'Conyuge', 'Referencia', 'SujetoCupo', 'Vinculado'] })
     if (path === rel + '/tutor') return route.fulfill({ json: { admiteTutor: true, idVigente: 61, historial: [tutor] } })
     if (path === rel + '/firmantes') return route.fulfill({ json: firmantes })
     if (path === rel + '/personales') return route.fulfill({ json: personales })

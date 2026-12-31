@@ -416,3 +416,99 @@ test('BPM-I01.3 · criterios, aprobadores y simulación con el contrato de #1099
   ])
   expect(escrituras).toEqual([])
 })
+
+test('BPM-I01.3 · refinanciamiento, aprobación y ficha sin números internos de memoria', async ({ page }) => {
+  test.setTimeout(90_000)
+  const escrituras = await prepare(page)
+  const cabe = () => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  const cotizaciones: string[] = []
+  const plan = { tasaNominalAnual: '0.12', totalIntereses: '10.00', cuotaReferencial: '85.00', plan: [{ numero: 1, vencimiento: '2027-01-09', capital: '83.33', interes: '1.67', valor: '85.00' }] }
+  await page.route('**/api/v1/creditos/clientes/42/cartera', route => route.fulfill({ json: [
+    { idCredito: 31, numeroCredito: 'CRE-0031', estado: 'Vigente', capitalPendiente: '500.00', titular: true, garante: false },
+    { idCredito: 77, numeroCredito: 'CRE-0077', estado: 'Vigente', capitalPendiente: '900.00', titular: false, garante: true },
+  ] }))
+  await page.route('**/api/v1/creditos/31/seguimiento', route => route.fulfill({ json: {
+    numeroCredito: 'CRE-0031', montoOriginal: '1000.00', capitalPendiente: '500.00', tasaNominalAnual: '0.12', estado: 'Vigente', condicion: 'Normal', fechaDesembolso: '2026-01-09',
+    cuotas: [{ vencimiento: '2026-02-09', estado: 'PAGADA' }, { vencimiento: '2027-01-09', estado: 'PENDIENTE' }],
+  } }))
+  await page.route('**/api/v1/creditos/31/refinanciaciones**', route => {
+    cotizaciones.push(new URL(route.request().url()).pathname)
+    return route.request().url().endsWith('/cotizacion')
+      ? route.fulfill({ json: { saldoCapital: '500.00', interesCapitalizado: '0', versionPlanVigente: 1, planVigente: plan, plan } })
+      : route.fulfill({ status: 202, json: { idRevision: 10, estado: 'PENDIENTE', nivelRequerido: 3, aprobacionesRequeridas: 2 } })
+  })
+
+  await page.goto('/creditos/refinanciaciones')
+  await expect(page.getByLabel('Número interno del crédito')).toHaveCount(0)
+  await page.getByLabel('Nuevo plazo en meses').fill('6')
+  await page.getByRole('button', { name: 'Calcular propuesta' }).click()
+  await expect(page.getByRole('region', { name: 'Crédito', exact: true }).getByRole('alert')).toContainText('Elige un crédito')
+  const buscador = page.getByRole('combobox', { name: 'Cliente', exact: true })
+  await buscador.fill('an')
+  await expect(page.getByRole('listbox').getByRole('option')).toHaveCount(0)
+  await buscador.fill('ana')
+  await expect(page.getByRole('option', { name: /Ana QA Prueba/ })).toBeVisible()
+  await buscador.press('ArrowDown')
+  await buscador.press('Enter')
+  await expect(buscador).toHaveValue('Ana QA Prueba')
+  // Solo se revisan los créditos a su nombre, no los que garantiza
+  await expect(page.getByRole('radio')).toHaveCount(1)
+  await page.getByRole('radio', { name: /CRE-0031/ }).check()
+  const resumen = page.getByRole('region', { name: 'Resumen del crédito CRE-0031' })
+  await expect(resumen).toContainText('1 de 2')
+  await expect(resumen).toContainText('09/01/2027')
+  await expect(page.getByRole('link', { name: 'Ver situación financiera del cliente' })).toHaveAttribute('href', '/clientes-busqueda/42#ficha-situacion-financiera')
+  await page.getByRole('button', { name: 'Calcular propuesta' }).click()
+  await expect(page.getByRole('table', { name: 'Plan propuesto' })).toBeVisible()
+  // Cambiar las condiciones invalida la propuesta anterior
+  await page.getByLabel('Nuevo plazo en meses').fill('9')
+  await expect(page.getByRole('table', { name: 'Plan propuesto' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Calcular propuesta' }).click()
+  await page.getByLabel('Motivo de la solicitud').fill('Ingreso ajustado')
+  await page.getByLabel('Confirmo que revisé el plan propuesto.').check()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await cabe()
+  await page.getByRole('button', { name: 'Enviar a aprobación' }).click()
+  await expect(page.getByRole('group', { name: 'Aprobación requerida' })).toContainText('Nivel requerido3')
+  await cabe()
+  expect(cotizaciones).toEqual(['/api/v1/creditos/31/refinanciaciones/cotizacion', '/api/v1/creditos/31/refinanciaciones/cotizacion', '/api/v1/creditos/31/refinanciaciones'])
+
+  await page.route('**/api/v1/creditos/solicitudes/7/expediente-aprobacion', route => route.fulfill({ json: {
+    monto: '1000.00', plazoMeses: 12, cuotaReferencial: '100.00', capacidadEvaluada: '300.00', nivelRequerido: 3, aprobacionesRequeridas: 2, ponderacionRequerida: 3,
+    organosRequeridos: ['ConsejoAdministracion'], motivos: ['MONTO', 'SUJETO_CUPO'], ingresoMensual: '900.00', gastoMensual: '400.00', cuotaDeudaExterna: '0',
+    fechaDeclaracion: '2026-12-01', score: 720, diasMora: 0, deudaSistema: '0', fechaReporte: '2026-12-02', garantes: [],
+    historial: [{ fechaHora: '2026-12-30T10:00:00', estadoNuevo: 'REVISION_MANUAL', codigoMotivo: null }],
+  } }))
+  await page.route('**/api/v1/creditos/solicitudes/7/resolucion', route => {
+    expect(route.request().postDataJSON()).toEqual({ decision: 'RECHAZAR', observacion: 'Sin sustento' })
+    return route.fulfill({ json: { estado: 'REVISION_MANUAL', votos: 1, requeridos: 2, ponderacion: 2, ponderacionRequerida: 3, organosRequeridos: ['ConsejoAdministracion'], motivos: ['MONTO', 'SUJETO_CUPO'], confirmacionPendiente: false, inicioVigencia: null } })
+  })
+  await page.goto('/creditos/aprobaciones')
+  await page.getByRole('button', { name: /QA-0007/ }).click()
+  await expect(page.getByRole('group', { name: 'Solicitud QA-0007' })).toBeFocused()
+  const exigencias = page.getByRole('group', { name: 'Aprobación requerida' })
+  await expect(exigencias).toContainText('Consejo de Administración')
+  await expect(exigencias).toContainText('Firmas conjuntas requeridas2')
+  await expect(exigencias.getByRole('listitem')).toHaveText(['Rango de monto', 'Sujeta a cupo'])
+  await cabe()
+  // La tarjeta y sus medidas caben; el ancho del documento no lo detecta porque el contenido se recorta
+  await expect.poll(() => exigencias.evaluate(el => Math.max(...[el, ...el.querySelectorAll('*')].map(n => n.getBoundingClientRect().right)))).toBeLessThanOrEqual(375)
+  await page.getByRole('radio', { name: 'Rechazar' }).check()
+  await expect(page.getByLabel('Monto reducido, si corresponde')).toHaveCount(0)
+  await page.getByLabel('Observación').fill('Sin sustento')
+  await page.getByRole('button', { name: 'Registrar decisión' }).click()
+  await expect(exigencias).toContainText('Firmas reunidas1 de 2')
+  await expect(exigencias).toContainText('Ponderación reunida2 de 3')
+
+  await page.goto('/clientes-busqueda/42#ficha-cartera')
+  await expect(page.getByRole('table', { name: 'Créditos a su nombre' })).toContainText('CRE-0031')
+  await expect(page.getByRole('table', { name: 'Créditos que garantiza' })).toContainText('CRE-0077')
+  await expect(page.getByRole('link', { name: 'Ver seguimiento de CRE-0031' })).toHaveAttribute('href', '/creditos/seguimiento?credito=31')
+  await expect(page.getByRole('link', { name: 'Abrir solicitudes en Créditos' })).toBeVisible()
+  await cabe()
+  await expect(page.getByRole('tab', { name: 'Créditos y garantías' })).toBeInViewport({ ratio: 1 })
+  // Con espacio las pestañas pasan a otra línea en vez de desplazarse
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect.poll(() => page.getByRole('tablist', { name: 'Secciones de la ficha' }).evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0)
+  expect(escrituras).toEqual([])
+})

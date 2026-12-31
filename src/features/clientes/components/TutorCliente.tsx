@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { listarArchivos } from '@/features/clientes/api/archivos'
 import { usePuedeFuncion, usePermisos } from '@/features/auth'
-import { Button, FechaInput, Input } from '@/shared/ui'
+import { Button, EstadoPantalla, FechaInput, Input } from '@/shared/ui'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
 import { consultarTutor, guardarTutor, type AltaTutor, type Tutor } from '@/features/clientes/api/tutores'
@@ -170,7 +170,7 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
   return (
     <section aria-labelledby="tutor-titulo" className="mb-5 grid gap-3">
       <h3 id="tutor-titulo" className="font-semibold">{t('Tutor e historial')}</h3>
-      {!datos.historial.length && <p>{t('No hay un tutor registrado.')}</p>}
+      {!datos.historial.length && <EstadoPantalla estado="vacio" titulo={t('No hay un tutor registrado.')} descripcion={t('El tutor y sus relevos aparecerán aquí.')} />}
       {datos.historial.map(item => (
         <article key={item.idRelacion} className="grid gap-1 rounded-xl border border-border p-4">
           <strong>{item.nombre} · {item.idRelacion === datos.idVigente ? t('Vigente') : item.fechaFin ? t('Finalizado') : t('Programado')}</strong>
