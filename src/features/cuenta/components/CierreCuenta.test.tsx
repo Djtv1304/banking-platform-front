@@ -5,6 +5,11 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { CierreCuenta } from '@/features/cuenta/components/CierreCuenta'
 
+vi.mock('@/features/auth', () => ({
+  useAuthStore: (selector: (store: { user: { idOrganizacion: string; idUsuario: string } }) => unknown) =>
+    selector({ user: { idOrganizacion: 'org_a', idUsuario: 'asesor' } }),
+}))
+
 vi.mock('@/shared/ui', () => ({
   Badge: ({ children }: ComponentProps<'span'>) => <span>{children}</span>,
   Button: ({ children, ...props }: ComponentProps<'button'>) => <button {...props}>{children}</button>,
@@ -14,10 +19,11 @@ vi.mock('@/shared/ui', () => ({
 
 function mostrar(puedeCerrar: boolean, puedeLiquidarIntereses: boolean, puedeSolicitar = true) {
   const cliente = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } })
-  cliente.setQueryData(['cuentas', 'cierre', 7, '001'], {
+  cliente.setQueryData(['cuentas', 'cierre', 7, '001', 'org_a', 'asesor'], {
     idCuenta: 7,
     puedeCerrar,
     puedeLiquidarIntereses,
+    motivos: [{ codigo: 'TRASLADO', nombre: 'Traslado de cuenta' }],
     verificaciones: [{
       codigo: 'sinInteresDevengadoImpago',
       resultado: puedeCerrar ? 'Cumple' : 'Impide',
@@ -46,5 +52,10 @@ describe('Cierre de cuenta con intereses', () => {
     expect(mostrar(true, false)).toContain('Solicitar cierre')
     expect(mostrar(false, false)).not.toContain('Solicitar cierre')
     expect(mostrar(false, true, false)).not.toContain('Solicitar liquidación de intereses')
+  })
+
+  it('muestra los motivos configurados para cierre, pero no para liquidar intereses', () => {
+    expect(mostrar(true, false)).toContain('Traslado de cuenta')
+    expect(mostrar(false, true)).not.toContain('Traslado de cuenta')
   })
 })
