@@ -66,7 +66,7 @@ export function DatosClienteStep({ form, onNext, soloDocumento = false, verifica
   const natural = tipoCliente === 'NATURAL'
   const tipos = useTiposIdentidad()
   const paises = usePaises()
-  const opciones = (tipos.data ?? []).filter((tipo) => tipo.activo && tipo.permitePrincipal &&
+  const opciones = (tipos.data ?? []).filter((tipo) => tipo.activo && tipo.vigente !== false && tipo.permitePrincipal &&
     (natural ? tipo.aplicaNatural : tipo.aplicaJuridico && tipo.codigo === 'RUC'))
   const regla = opciones.find((tipo) => tipo.codigo === codigoCatalogo(tipoDocumento))
   const continuar = handleSubmit(onNext)

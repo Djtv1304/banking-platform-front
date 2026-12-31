@@ -176,7 +176,7 @@ export function DocumentosCliente({ idCliente, editar }: { idCliente: number; ed
                   <>
                     <Field id="gestion-documento-tipo" label={t("Tipo de documento")}>
                       <SelectField id="gestion-documento-tipo" value={tipo} onChange={nuevo => { setTipo(nuevo); setEmisor('') }}
-                        options={(tipos.data ?? []).filter(item => item.activo).map(item => ({ value: item.codigo, label: item.nombre }))}
+                        options={(tipos.data ?? []).filter(item => item.activo && item.vigente !== false).map(item => ({ value: item.codigo, label: item.nombre }))}
                         placeholder={t("Selecciona el tipo")} required disabled={guardar.isPending || tipos.isPending} />
                       {tipos.isError && (<>
                         <button type="button" className="self-start text-link underline" onClick={() => void tipos.refetch()}>

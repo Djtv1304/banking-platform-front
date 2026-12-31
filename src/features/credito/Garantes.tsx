@@ -66,7 +66,7 @@ export function GestionGarantes({ idCliente }: { idCliente: number }) {
         {externo ? <>
           <label>{t("Tipo de documento")} <select name="tipoDocumento" required defaultValue="" className="w-full rounded-md border p-2">
             <option value="">{t("Selecciona el tipo")}</option>
-            {tipos.data?.filter(t => t.activo && t.aplicaNatural).map(t => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
+            {tipos.data?.filter(t => t.activo && t.vigente !== false && t.aplicaNatural).map(t => <option key={t.codigo} value={t.codigo}>{t.nombre}</option>)}
           </select></label>
           <label>{t("Identificación")} <Input name="identificacion" required minLength={5} maxLength={13} /></label>
           <label>{t("País emisor (código de tres letras, cuando aplica)")} <Input name="codigoPaisEmision" pattern="[A-Z]{3}" /></label>
