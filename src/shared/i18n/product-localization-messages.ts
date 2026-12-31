@@ -4,6 +4,8 @@ export const productLocalizationMessages = {
   "Habilitada en el catálogo": "Enabled in the catalog",
   "Sin operaciones configuradas para este canal.": "No transactions configured for this channel.",
   "Consultando operaciones del canal…": "Loading transactions for this channel…",
+  "Sujeto a cupo": "Subject to a credit limit",
+  "Vinculado": "Related party",
   "Cargando campos adicionales…": "Loading additional fields…",
   "No hay campos adicionales visibles.": "There are no visible additional fields.",
   "Guardamos los campos adicionales.": "Additional fields saved.",
