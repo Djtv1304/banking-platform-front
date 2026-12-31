@@ -37,6 +37,11 @@ describe('rutas de la aplicación', () => {
     expect(destino('/interbancarias/recibidas/lotes/456')?.path).toBe('/interbancarias/*')
   })
 
+  it('Consejos y representantes solo abre a quien puede consultar', () => {
+    const permitidos = coincidencias('/organizacion/consejos').flatMap(({ route }) => (route.element as { props?: { allowed?: string[] } } | undefined)?.props?.allowed ?? [])
+    expect(permitidos).toEqual(['ADMIN', 'SUPERVISOR', 'AUDITOR'])
+  })
+
   it.each(['/login', '/', '/caja', '/atm-simulador', '/no-existe'])('el fallo de una pantalla en %s tiene su aviso', (ruta) => {
     expect(coincidencias(ruta).some(({ route }) => tipo(route.errorElement) === ErrorDePantalla)).toBe(true)
   })
