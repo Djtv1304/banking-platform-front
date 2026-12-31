@@ -16,7 +16,7 @@ import {
   type UnidadCambio,
 } from '@/features/organizacion/api/organigrama.contract'
 
-function validar<T>(schema: z.ZodType<T>, { data, status }: { data: unknown; status: number }) {
+export function validar<T>(schema: z.ZodType<T>, { data, status }: { data: unknown; status: number }) {
   const result = schema.safeParse(data)
   if (!result.success) throw new ApiError('No pudimos leer la respuesta del servidor.', status, 'respuesta_invalida')
   return result.data

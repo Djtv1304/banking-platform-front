@@ -264,6 +264,10 @@ export const router = createBrowserRouter([
             children: [{ path: '/organizacion/organigrama', ...pagina(organizacion, (m) => <m.OrganigramaPage />) }],
           },
           {
+            element: <RequireRoles allowed={ORGANIZACION_ROLES.gobierno} />,
+            children: [{ path: '/organizacion/consejos', ...pagina(organizacion, (m) => <m.ConsejosPage />) }],
+          },
+          {
             element: <RequireRoles allowed={ROLES_MATRIZ_ORGANIZACION} permisoAlternativo={PERMISOS.organizacionExportar} />,
             children: [
               { path: '/organizacion/directorios', ...pagina(organizacion, (m) => <m.DirectoriosAuditoriaPage />) },

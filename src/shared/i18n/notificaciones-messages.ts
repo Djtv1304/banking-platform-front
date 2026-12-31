@@ -92,6 +92,7 @@ export const notificacionesMessages = {
   'Borrador guardado. Todavía no se usa: falta enviarlo a aprobar.': 'Draft saved. It is not in use yet: submit it for approval.',
   'Esta combinación todavía no tiene plantilla.': 'This combination has no template yet.',
   'Escribir la plantilla': 'Write the template',
+  'Editar el borrador': 'Edit the draft',
   'Plantillas de la entidad': 'Entity templates',
   'Todavía no hay plantillas.': 'No templates yet.',
   'Versión vigente': 'Current version',

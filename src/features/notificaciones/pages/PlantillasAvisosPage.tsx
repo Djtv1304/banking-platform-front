@@ -15,7 +15,7 @@ import {
   type Version,
 } from '@/features/notificaciones/api/plantillas.contract'
 import { DetallePlantilla } from '@/features/notificaciones/components/DetallePlantilla'
-import { EditorPlantilla } from '@/features/notificaciones/components/EditorPlantilla'
+import { VentanaPlantilla } from '@/features/notificaciones/components/EditorPlantilla'
 import { mismaCombinacion, NOMBRE_TIPO_CLIENTE, NOMBRE_VERSION, TONO_VERSION } from '@/features/notificaciones/lib/plantillas'
 import { NOMBRE_CANAL, NOMBRE_CATEGORIA } from '@/features/notificaciones/lib/presentacion'
 
@@ -104,8 +104,8 @@ function Contenido({ catalogo, plantillas }: { catalogo: Catalogo; plantillas: P
           {t(NOMBRE_CATEGORIA[evento.categoria])} · {evento.obligatorio ? t('Aviso obligatorio: el cliente no puede desactivarlo.') : t('El cliente decide si lo recibe.')}
         </p>
         {guardada && <Aviso>{t('Borrador guardado. Todavía no se usa: falta enviarlo a aprobar.')}</Aviso>}
-        {editor ? (
-          <EditorPlantilla
+        {editor && (
+          <VentanaPlantilla
             key={`${combinacion.evento}-${combinacion.canal}-${combinacion.tipoCliente}`}
             combinacion={combinacion}
             evento={evento}
@@ -113,9 +113,10 @@ function Contenido({ catalogo, plantillas }: { catalogo: Catalogo; plantillas: P
             borrador={editor.borrador}
             base={detalle.data?.versiones.find((v) => v.vigente)}
             onGuardada={(plantilla) => { alCambiar(plantilla); setEditor(null); setGuardada(true) }}
-            onCancelar={() => setEditor(null)}
+            onCerrar={() => setEditor(null)}
           />
-        ) : !elegida ? (
+        )}
+        {!elegida ? (
           <>
             <p role="status">{t('Esta combinación todavía no tiene plantilla.')}</p>
             {puedeEditar && <Button type="button" className="self-start" onClick={() => { setGuardada(false); setEditor({}) }}>{t('Escribir la plantilla')}</Button>}

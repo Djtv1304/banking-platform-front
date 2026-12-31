@@ -6,6 +6,7 @@ import { LoaderCircle, Save } from 'lucide-react'
 import { useUsuarios } from '@/features/usuarios'
 import { CampoAgencia, inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { campo, mensajeOrganigrama } from '@/features/organizacion/lib/organigrama'
+import type { Message } from '@/shared/i18n/catalog'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { crearBusquedaProgramada } from '@/shared/lib/busqueda-programada'
 import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, ErrorApi, Input } from '@/shared/ui'
@@ -59,20 +60,22 @@ export function SelectorPersona({ id, label, valor, onCambiar, error, selectRef 
 }
 
 /** Diálogo con formulario: el envío en curso bloquea el cierre y el rechazo del servidor queda dentro. */
-export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, guardando, error, children }: {
+export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, guardando, error, mensajeDe = mensajeOrganigrama, children }: {
   titulo: string
   descripcion: string
   onCerrar: () => void
   onSubmit: FormEventHandler<HTMLFormElement>
   guardando: boolean
   error: unknown
+  /** Texto propio de cada rechazo conocido; `undefined` deja el del servidor. */
+  mensajeDe?: (error: unknown) => Message | undefined
   children: ReactNode
 }) {
   const t = useTranslate()
   const tKnown = useTranslateKnown()
   // Se abre sin `DialogTrigger`: el foco vuelve a mano a lo que lo tenía
   const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
-  const propio = error ? mensajeOrganigrama(error) : undefined
+  const propio = error ? mensajeDe(error) : undefined
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !guardando && onCerrar()}>
       <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(e) => { e.preventDefault(); if (origen?.isConnected) origen.focus() }} className="max-h-[90svh] gap-5 overflow-y-auto p-6 sm:max-w-lg">

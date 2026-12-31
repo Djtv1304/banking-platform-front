@@ -1,10 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, ErrorApi, Input, Label } from '@/shared/ui'
+import {
+  Aviso, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogoConfirmacion, DialogTitle, ErrorApi, Input, Label,
+} from '@/shared/ui'
 import { Textarea } from '@/shared/ui/textarea'
 import { crearVersion, editarVersion, verVistaPrevia } from '@/features/notificaciones/api/plantillas.api'
 import {
@@ -15,6 +17,8 @@ import {
   type TextoPlantilla,
   type Version,
 } from '@/features/notificaciones/api/plantillas.contract'
+import { NOMBRE_TIPO_CLIENTE } from '@/features/notificaciones/lib/plantillas'
+import { NOMBRE_CANAL } from '@/features/notificaciones/lib/presentacion'
 
 interface Props {
   combinacion: Combinacion
@@ -25,16 +29,68 @@ interface Props {
   /** Texto de partida de una versión nueva */
   base?: Version
   onGuardada: (plantilla: PlantillaDetalle) => void
+  onCerrar: () => void
+}
+
+/** Ventana del editor. Con cambios sin guardar, pregunta antes de cerrarse por cualquier vía. */
+export function VentanaPlantilla({ onCerrar, ...editor }: Props) {
+  const t = useTranslate()
+  const conocido = useTranslateKnown()
+  const { combinacion, evento, borrador, base } = editor
+  const [estado, setEstado] = useState({ hayCambios: false, guardando: false })
+  const [confirmarCierre, setConfirmarCierre] = useState(false)
+  // El botón que abrió la ventana: recupera el foco al cerrarla
+  const [disparador] = useState(() => (typeof document === 'undefined' ? null : document.activeElement))
+  const solicitarCierre = () => {
+    if (estado.guardando) return
+    if (estado.hayCambios) setConfirmarCierre(true)
+    else onCerrar()
+  }
+  return (
+    <>
+      <Dialog open onOpenChange={(abierto) => { if (!abierto) solicitarCierre() }}>
+        <DialogContent
+          showCloseButton={!estado.guardando}
+          className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
+          onInteractOutside={(e) => e.preventDefault()}
+          onCloseAutoFocus={(e) => { e.preventDefault(); if (disparador instanceof HTMLElement) disparador.focus() }}
+        >
+          <DialogHeader className="shrink-0 border-b border-border px-5 py-4 pr-14 sm:px-6 sm:pr-14">
+            <DialogTitle>{borrador ? t('Editar el borrador') : base ? t('Preparar una versión nueva') : t('Escribir la plantilla')}</DialogTitle>
+            <DialogDescription>
+              {conocido(evento.nombre)} · {t(NOMBRE_CANAL[combinacion.canal])} · {t(NOMBRE_TIPO_CLIENTE[combinacion.tipoCliente])}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+            <EditorPlantilla {...editor} onEstado={setEstado} onCancelar={solicitarCierre} />
+          </div>
+        </DialogContent>
+      </Dialog>
+      <DialogoConfirmacion
+        abierto={confirmarCierre}
+        onAbiertoChange={setConfirmarCierre}
+        titulo={t('¿Descartar cambios?')}
+        descripcion={t('Los cambios sin guardar se perderán al cerrar.')}
+        textoConfirmar={t('Descartar cambios')}
+        destructiva
+        onConfirmar={onCerrar}
+      />
+    </>
+  )
+}
+
+interface EditorProps extends Omit<Props, 'onCerrar'> {
+  onEstado: (estado: { hayCambios: boolean; guardando: boolean }) => void
   onCancelar: () => void
 }
 
 /** Escribe el texto de un aviso, con sus variables y una vista previa con datos de ejemplo. */
-export function EditorPlantilla({ combinacion, evento, maxSms, borrador, base, onGuardada, onCancelar }: Props) {
+export function EditorPlantilla({ combinacion, evento, maxSms, borrador, base, onGuardada, onEstado, onCancelar }: EditorProps) {
   const t = useTranslate()
   const conocido = useTranslateKnown()
   const partida = borrador ?? base
   const cuerpo = useRef<HTMLTextAreaElement | null>(null)
-  const { register, handleSubmit, getValues, setValue, control, trigger, formState: { errors } } = useForm<TextoPlantilla>({
+  const { register, handleSubmit, getValues, setValue, control, trigger, formState: { errors, isDirty } } = useForm<TextoPlantilla>({
     resolver: zodResolver(textoSchema),
     defaultValues: {
       asunto: partida?.asunto ?? '',
@@ -50,6 +106,8 @@ export function EditorPlantilla({ combinacion, evento, maxSms, borrador, base, o
     mutationFn: (datos: TextoPlantilla) => (borrador ? editarVersion(borrador.idVersion, datos) : crearVersion(combinacion, datos)),
     onSuccess: onGuardada,
   })
+  const guardando = guardar.isPending
+  useEffect(() => { onEstado({ hayCambios: isDirty, guardando }) }, [onEstado, isDirty, guardando])
   const campoCuerpo = register('cuerpo')
 
   const insertar = (nombre: string) => {
