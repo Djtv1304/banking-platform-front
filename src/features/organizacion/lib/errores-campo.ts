@@ -26,6 +26,19 @@ const CAMPOS: Record<string, readonly [etiqueta: string, regla?: string]> = {
   segmento: ['Segmento'],
   codigoTransaccion: ['Transacción'],
   vigenteDesde: ['Rige desde'],
+  idCliente: ['Cliente'],
+  atribuciones: ['Atribuciones'],
+  principalesEstatuto: ['Principales según el estatuto'],
+  aniosPeriodo: ['Años del período'],
+  fechaEleccion: ['Fecha de elección'],
+  fechaRegistro: ['Fecha de registro'],
+  fechaFin: ['Fin de período'],
+  fechaCese: ['Fecha de cese'],
+  referenciaActa: ['Acta de elección'],
+  referenciaResolucion: ['Resolución'],
+  dignidad: ['Puesto'],
+  fechaCapacitacion: ['Fecha de capacitación'],
+  detalle: ['Detalle'],
 }
 
 /** null si el error no señala campos */
