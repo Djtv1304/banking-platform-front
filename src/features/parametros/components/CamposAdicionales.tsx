@@ -14,7 +14,6 @@ import {
   valoresEditables,
   type CampoAdicional,
   type RecursoCampos,
-  type RecursoCamposPersonales,
   type ValoresCampos,
 } from '@/features/parametros/api/campos-valores.api'
 import { toApiError } from '@/shared/api'
@@ -27,6 +26,7 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
   const [abierto, setAbierto] = useState(false)
   if (!usuario?.idOrganizacion) return null
   const sesion = `${usuario.idOrganizacion}:${usuario.idUsuario}:${recurso}:${idRecurso}`
+  const verPanelPersonal = recurso !== 'garantias' || usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN')
 
   return (
     <details onToggle={(evento) => setAbierto(evento.currentTarget.open)} className="rounded-2xl border bg-card p-4">
@@ -36,7 +36,7 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
       {abierto && recurso === 'clientes' && (
         <CamposPersonalesCliente key={`personales:${sesion}`} idRecurso={idRecurso} sesion={sesion} />
       )}
-      {abierto && recurso === 'garantias' && usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN') && (
+      {abierto && recurso !== 'clientes' && verPanelPersonal && (
         <CamposPersonales key={`personales:${sesion}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
       )}
     </details>
@@ -124,7 +124,7 @@ function CamposPersonalesCliente(props: { idRecurso: number | string; sesion: st
 }
 
 function CamposPersonales({ recurso, idRecurso, sesion }: {
-  recurso: RecursoCamposPersonales
+  recurso: RecursoCampos
   idRecurso: number | string
   sesion: string
 }) {
@@ -191,7 +191,7 @@ function CamposPersonales({ recurso, idRecurso, sesion }: {
 }
 
 function RevelarCampoPersonal({ recurso, idRecurso, campo }: {
-  recurso: RecursoCamposPersonales
+  recurso: RecursoCampos
   idRecurso: number | string
   campo: CampoAdicional
 }) {
