@@ -1,4 +1,4 @@
-import { Activity, BellDot, BellOff, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, MailCheck, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Vault, WalletCards, type LucideIcon } from 'lucide-react'
+import { Activity, BellDot, BellOff, BellRing, Banknote, SlidersHorizontal, ClipboardCheck, Building2, BookMarked, BookOpenText, Scale, Calculator, CalendarCheck, CalendarDays, CreditCard, FilePlus, Files, FileSpreadsheet, House, Landmark, Library, ListTree, MailCheck, Network, Package, ReceiptText, ScrollText, ShieldAlert, ShieldCheck, Store, Tags, UserPlus, UserSearch, Users, Vault, WalletCards, type LucideIcon, FileStack } from 'lucide-react'
 
 import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_ROLES, AUDITORIA_ROLES, getAccessProfile, hasAnyRole, PERMISOS, type AccessProfile, type Permiso } from '@/features/auth'
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
@@ -11,6 +11,8 @@ import { TRANSACCIONES_ROLES } from '@/features/transacciones'
 import { ROLES_MATRIZ_ORGANIZACION } from '@/features/organizacion/lib/accesoAuditoria'
 import { PESTANAS_FIJAS, ROLES_CONSULTA_ROLES } from '@/features/seguridad'
 import { TAREAS_ROLES } from '@/features/auditoria/api/tareas.contract'
+import { LOTES_ROLES } from '@/features/lotes/api/lotes.contract'
+import { ABSORCIONES_ROLES } from '@/features/absorciones/api/absorciones.contract'
 import { ALERTAS_ROLES } from '@/features/auditoria/api/alertas.contract'
 import { NOTIFICACIONES_ROLES, PLANTILLAS_AVISOS_ROLES, PREFERENCIAS_AVISOS_ROLES } from '@/features/notificaciones'
 import { CREDITOS_NAVEGACION } from '@/features/credito/navegacion'
@@ -44,6 +46,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/parametros', label: 'Parámetros', Icon: SlidersHorizontal, roles: PARAMETROS_ROLES },
       { to: '/organizacion/agencias', label: 'Agencias', Icon: Building2, profiles: ROUTE_ACCESS.agencias, roles: ORGANIZACION_ROLES.agencias },
       { to: '/organizacion/organigrama', label: 'Organigrama', Icon: Network, profiles: ROUTE_ACCESS.organigrama, roles: ORGANIZACION_ROLES.organigrama },
+      { to: '/organizacion/consejos', label: 'Consejos y representantes', Icon: Users, profiles: ROUTE_ACCESS.gobierno, roles: ORGANIZACION_ROLES.gobierno },
       { to: '/organizacion/directorios', label: 'Directorios', Icon: UserSearch, roles: ROLES_MATRIZ_ORGANIZACION, permisoAlternativo: PERMISOS.organizacionExportar },
     ],
   },
@@ -206,6 +209,8 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
       { to: '/auditoria/integridad', label: 'Integridad de la bitácora', Icon: ShieldCheck, roles: AUDITORIA_ROLES },
       { to: '/auditoria/alertas', label: 'Alertas de seguridad', Icon: ShieldAlert, roles: ALERTAS_ROLES },
       { to: '/sistema/tareas', label: 'Monitor de tareas', Icon: Activity, roles: TAREAS_ROLES },
+      { to: '/sistema/lotes', label: 'Archivos por lotes', Icon: FileStack, roles: LOTES_ROLES },
+      { to: '/sistema/absorciones', label: 'Absorción de entidades', Icon: Files, roles: ABSORCIONES_ROLES },
       { to: '/notificaciones', label: 'Historial de avisos', Icon: BellRing, roles: NOTIFICACIONES_ROLES, end: true },
       { to: '/notificaciones/plantillas', label: 'Plantillas de avisos', Icon: MailCheck, roles: PLANTILLAS_AVISOS_ROLES },
     ],

@@ -1,3 +1,4 @@
+import { Politicas } from '@/features/seguridad/Politicas'
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, Check, LockKeyhole, RefreshCw, RotateCcw, Save, Search, ShieldCheck, Users } from 'lucide-react'
 import { formatRol, useAuthStore } from '@/features/auth'
@@ -63,6 +64,7 @@ export function FuncionesRolPage() {
           {t(config.activa ? "Personalización activa" : "Personalización desactivada")}
         </Badge>
       </header>
+      <Politicas config={config} />
       {!config.activa && <Aviso>{t("Se mantienen las reglas de acceso anteriores. Puedes preparar cambios, pero guardarlos no activa esta personalización.")}</Aviso>}
       {editor.mensaje && <div role="status"><Aviso>{localize(editor.mensaje)}</Aviso></div>}
       {(editor.error || editor.consulta.isError) && <Aviso tono="error">{editor.error ? errorAcceso(editor.error, t) : t("No pudimos actualizar la configuración. Conservamos tu borrador.")}</Aviso>}

@@ -6,6 +6,7 @@ import { ApiError, apiClient } from '@/shared/api'
 const archivoSchema = z.object({
   idArchivo: z.number().int().positive(),
   claseDocumento: z.string(),
+  nombreClaseDocumento: z.string().nullish(),
   nombreOriginal: z.string(),
   tipoContenido: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
   tamanoBytes: z.number().int().positive(),

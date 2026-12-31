@@ -1,9 +1,12 @@
 import { verificacionMessages } from '@/shared/i18n/verificacion-messages'
 import { oficinasMessages } from '@/shared/i18n/oficinas-messages'
 import { organigramaMessages } from '@/shared/i18n/organigrama-messages'
+import { gobiernoMessages } from '@/shared/i18n/gobierno-messages'
 import { cierreMessages } from '@/shared/i18n/cierre-messages'
 import { reportesMessages } from '@/shared/i18n/reportes-messages'
 import { tareasMessages } from '@/shared/i18n/tareas-messages'
+import { lotesMessages } from '@/shared/i18n/lotes-messages'
+import { absorcionesMessages } from '@/shared/i18n/absorciones-messages'
 import { notificacionesMessages } from '@/shared/i18n/notificaciones-messages'
 import { alertasGestionMessages } from '@/shared/i18n/alertas-gestion-messages'
 import { auditoriaMessages } from '@/shared/i18n/auditoria-messages'
@@ -50,10 +53,13 @@ import type { Language } from '@/shared/i18n/language-store'
 export const messageCatalogs = [
   verificacionMessages,
   organigramaMessages,
+  gobiernoMessages,
   oficinasMessages,
   cierreMessages,
   reportesMessages,
   tareasMessages,
+  lotesMessages,
+  absorcionesMessages,
   notificacionesMessages,
   alertasGestionMessages,
   auditoriaMessages,
@@ -90,10 +96,13 @@ export const messageCatalogs = [
 export const english = {
   ...verificacionMessages,
   ...organigramaMessages,
+  ...gobiernoMessages,
   ...oficinasMessages,
   ...cierreMessages,
   ...reportesMessages,
   ...tareasMessages,
+  ...lotesMessages,
+  ...absorcionesMessages,
   ...notificacionesMessages,
   ...alertasGestionMessages,
   ...auditoriaMessages,

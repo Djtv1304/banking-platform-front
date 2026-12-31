@@ -388,6 +388,74 @@ test('E0-08 consulta la misma aprobacion al recuperar un cambio de roles', async
   expect(aprobaciones).toBe(1)
 })
 
+test('SEG009 · excepción para usar contraseña y segundo factor y revisión independiente con datos simulados', async ({ page }) => {
+  const propuesta = { horas: 2, motivo: 'Reposición de equipo', controles: 'Supervisión presencial de operaciones' }
+  let actor = 'qa1'
+  let escrituras = 0
+  let error = true
+  await page.route('**/api/v1/**', route => {
+    const path = new URL(route.request().url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: actor, nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:directorio:solicitar', 'seg:mfa:solicitar', 'seg:mfa:aprobar'], idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/usuarios/32/excepcion-mfa') {
+      if (route.request().method() === 'GET') return route.fulfill({ json: {
+        idSolicitud: 74, desdeUtc: '2026-11-24T10:00:00Z', hastaUtc: '2026-11-24T12:00:00Z',
+        controles: 'Revisión diaria de movimientos', dentroDePlazo: error, revocadaPorCorte: error,
+      } })
+      escrituras++
+      expect(route.request().method()).toBe('POST')
+      expect(route.request().postDataJSON()).toEqual(propuesta)
+      return error ? route.fulfill({ status: 409, json: { traceId: 'qa-traza-mfa', code: 'EXCEPCION_INVALIDA' } })
+        : route.fulfill({ status: 202, json: { idSolicitud: 75 } })
+    }
+    if (path === '/api/v1/aprobaciones/75') return route.fulfill({ json: {
+      idSolicitud: 75, codigoTransaccion: 'SEG-MFA-EXCEPCION', tipoObjetivo: 'Personal', idObjetivo: '32',
+      estado: 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
+      solicitante: { sujeto: 'qa1', nombre: null, idInterno: 29 }, resolutor: null, fechaResolucion: null,
+      comentario: null, codigoError: null, puedeAprobar: true, puedeRechazar: true, puedeCancelar: false,
+      antes: {}, despues: propuesta, eventos: [],
+    } })
+    return responderBase(route)
+  })
+  await seleccionarPersonal(page)
+  if (process.env.VITE_SEG009_QA !== '1') {
+    await expect(page.getByText(/excepciones temporales para usar contraseña y segundo factor/)).toBeVisible()
+    expect(escrituras).toBe(0)
+    return
+  }
+  async function solicitar() {
+    await expect(page.getByText(error ? 'Revocada por corte de acceso' : 'Fuera del plazo')).toBeVisible()
+    await expect(page.getByText('Dentro del plazo', { exact: true })).toHaveCount(0)
+    await page.getByText('Excepción temporal para usar contraseña y segundo factor', { exact: true }).click()
+    await page.getByLabel('Motivo (10').fill(propuesta.motivo)
+    await page.getByLabel('Medidas de seguridad adicionales (20').fill(propuesta.controles)
+    const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
+    await page.getByLabel('Duración (1 a 24 horas)').fill('25')
+    await expect(enviar).toBeDisabled()
+    await page.getByLabel('Duración (1 a 24 horas)').fill('2')
+    await enviar.click()
+  }
+  await solicitar()
+  await expect(page.getByText('qa-traza-mfa').first()).toBeVisible()
+  error = false
+  await seleccionarPersonal(page)
+  await solicitar()
+  await page.getByRole('link', { name: 'Ver solicitud #75' }).click()
+  await expect(page.getByRole('heading', { name: 'Excepción temporal para usar contraseña y segundo factor' })).toBeVisible()
+  await expect(page.getByText('Medidas de seguridad adicionales', { exact: true })).toBeVisible()
+  await expect(page.getByText(propuesta.controles)).toBeVisible()
+  const aprobar = page.getByRole('button', { name: 'Aprobar', exact: true })
+  await expect(aprobar).toHaveCount(0)
+  actor = 'qa2'
+  await page.reload()
+  await expect(aprobar).toBeVisible()
+  expect(escrituras).toBe(2)
+})
+
 async function seleccionarPersonal(page: import('@playwright/test').Page) {
   await page.goto('/usuarios')
   await page.getByRole('tab', { name: 'Directorio corporativo' }).click()

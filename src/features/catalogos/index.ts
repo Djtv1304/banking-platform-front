@@ -29,6 +29,7 @@ export {
   useComisiones,
   useCiudades,
   useDenominaciones,
+  useMotivosEstadoTarjeta,
   usePaises,
   useProductos,
   useRedes,

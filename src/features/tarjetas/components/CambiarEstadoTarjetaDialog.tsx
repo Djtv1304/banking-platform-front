@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { LoaderCircle, TriangleAlert } from 'lucide-react'
 
+import { useMotivosEstadoTarjeta } from '@/features/catalogos'
 import { toApiError } from '@/shared/api'
 import {
   Aviso,
@@ -24,6 +25,7 @@ import {
   bloqueoFormSchema,
   type BloqueoFormInput,
   CAUSAS_BLOQUEO,
+  CODIGOS_MOTIVO,
   esIrreversible,
   MAX_DETALLE_BLOQUEO,
   MAX_MOTIVO,
@@ -181,10 +183,12 @@ const OPCIONES_CAUSA = CAUSAS_BLOQUEO.map((causa) => ({ value: causa, label: cau
 /** Bloqueo inmediato (JPRFM-2026-048-T): causa obligatoria y detalle opcional (obligatorio con «Otra») → «Causa: detalle» */
 function FormularioBloqueo({ onEnviar, children }: FormularioProps) {
   const t = useTranslate()
+  const motivos = useMotivosEstadoTarjeta()
   const {
     control,
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<BloqueoFormInput, unknown, { motivo: string; codigoMotivo: string }>({
     resolver: zodResolver(bloqueoFormSchema),
@@ -193,9 +197,18 @@ function FormularioBloqueo({ onEnviar, children }: FormularioProps) {
   const errorDetalle = errors.detalle?.message
   const detalle = useWatch({ control, name: 'detalle' })
   const causa = useWatch({ control, name: 'causa' })
+  const opciones = OPCIONES_CAUSA.filter(({ value }) => motivos.data.includes(CODIGOS_MOTIVO[value]))
 
   return (
-    <form onSubmit={handleSubmit(onEnviar)} noValidate className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit((datos) => {
+      if (motivos.isError || !motivos.data.includes(datos.codigoMotivo)) {
+        setError('causa', { message: 'Elige un motivo de bloqueo vigente.' })
+        return
+      }
+      onEnviar(datos)
+    })} noValidate className="flex flex-col gap-5">
+      {motivos.isPending && <p role="status">{t('Cargando motivos de bloqueo…')}</p>}
+      {motivos.isError && <p role="alert">{t('No pudimos cargar el catálogo. Inténtalo más tarde.')}</p>}
       <Field id="bloqueo-causa" label={t("Causa del bloqueo")} error={errors.causa?.message}>
         <Controller
           control={control}
@@ -206,7 +219,7 @@ function FormularioBloqueo({ onEnviar, children }: FormularioProps) {
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              options={OPCIONES_CAUSA.map(opcion => ({ ...opcion, label: t(opcion.label) }))}
+              options={opciones.map(opcion => ({ ...opcion, label: t(opcion.label) }))}
               placeholder={t("Elige la causa")}
               error={errors.causa?.message}
             />

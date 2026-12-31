@@ -13,10 +13,11 @@ const FLAGS = [
 
 export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; editar: boolean }) {
   const t = useTranslate()
-  const tipos = useTiposIdentidad()
+  const tipos = useTiposIdentidad(true)
   const cache = useQueryClient()
   const [seleccion, setSeleccion] = useState<TipoIdentidad | 'nuevo'>()
   const anterior = seleccion === 'nuevo' ? undefined : seleccion
+  const admiteVigencia = tipos.data?.some((tipo) => tipo.admiteVigencia) ?? false
   const [solicitud, setSolicitud] = useState<number>()
   const guardar = useMutation({
     mutationFn: (form: FormData) => solicitarTipo({
@@ -31,6 +32,10 @@ export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; edit
       requierePais: form.has('requierePais'), requiereVencimiento: form.has('requiereVencimiento'),
       permitePrincipal: form.has('permitePrincipal'), activo: form.has('activo'),
       accionAlVencer: form.get('vencimiento') as TipoIdentidad['accionAlVencer'],
+      ...(admiteVigencia ? {
+        vigenciaDesde: String(form.get('vigenciaDesde') ?? '') || null,
+        vigenciaHasta: String(form.get('vigenciaHasta') ?? '') || null,
+      } : {}),
       motivo: String(form.get('motivo')).trim(), version: anterior?.version,
     }),
     onSuccess: async (resultado) => {
@@ -57,7 +62,13 @@ export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; edit
       {tipos.isError && <Aviso tono="error"><Button variant="outline" onClick={() => void tipos.refetch()}>{t('Volver a cargar')}</Button></Aviso>}
       {tipos.data?.map((tipo) => (
         <div key={tipo.codigo} className="flex items-center justify-between gap-4 rounded-xl border border-border p-4">
-          <span>{tipo.nombre} ({tipo.codigo}) · {tipo.activo ? t('Activo') : t('Inactivo')}</span>
+          <div>
+            <div>{tipo.nombre} ({tipo.codigo}) · {tipo.activo ? t('Activo') : t('Inactivo')}
+              {tipo.vigente === false && <span> · {t('Fuera de vigencia')}</span>}
+            </div>
+            {tipo.vigenciaDesde && <div className="text-sm text-muted-foreground">{t('Vigente desde')} {tipo.vigenciaDesde}</div>}
+            {tipo.vigenciaHasta && <div className="text-sm text-muted-foreground">{t('Vigente hasta')} {tipo.vigenciaHasta}</div>}
+          </div>
           {editar && <Button variant="outline" onClick={() => elegir(tipo)}>{t('Editar')}</Button>}
         </div>
       ))}
@@ -88,6 +99,10 @@ export function TiposDocumentoCatalogo({ crear, editar }: { crear: boolean; edit
                 <option value="Avisar">{t('Avisar')}</option><option value="Suspender">{t('Suspender')}</option>
               </select>
             </label>
+            {admiteVigencia && <>
+              <label>{t('Vigente desde')}<Input name="vigenciaDesde" type="date" defaultValue={anterior?.vigenciaDesde ?? ''} /></label>
+              <label>{t('Vigente hasta')}<Input name="vigenciaHasta" type="date" defaultValue={anterior?.vigenciaHasta ?? ''} /></label>
+            </>}
             <label>{t('Motivo')}<Input name="motivo" required maxLength={300} /></label>
             {guardar.isError && <Aviso tono="error">{toApiError(guardar.error).message}</Aviso>}
             <div className="flex gap-2 sm:col-span-2">

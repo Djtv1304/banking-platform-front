@@ -12,6 +12,7 @@ import {
   getComisiones,
   getCiudades,
   getDenominaciones,
+  getMotivosEstadoTarjeta,
   getPaises,
   getProductos,
   getRedes,
@@ -69,6 +70,9 @@ export const useActividadesEconomicas = () =>
 
 export const useTiposAntecedente = () =>
   useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'tipos-antecedente'], queryFn: getTiposAntecedente })
+
+export const useMotivosEstadoTarjeta = () =>
+  useCatalogo({ ...CON_VIGENCIA, queryKey: ['catalogos', 'motivos-estado-tarjeta'], queryFn: getMotivosEstadoTarjeta })
 
 export const useDenominaciones = () =>
   useCatalogo({ queryKey: ['catalogos', 'denominaciones'], queryFn: getDenominaciones })

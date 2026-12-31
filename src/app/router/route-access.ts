@@ -31,6 +31,8 @@ export const ROUTE_ACCESS = {
   agencias: ['admin', 'staff'],
   // PAR-I06: consulta ADMIN, SUPERVISOR y AUDITOR
   organigrama: ['admin', 'staff'],
+  // GOB-I01: consulta ADMIN, SUPERVISOR y AUDITOR
+  gobierno: ['admin', 'staff'],
   // NOT-I04: cualquier usuario interno, desde cualquier agencia; el servidor decide qué alertas ve
   alertasGestion: ['staff'],
   // CTA-01: ASESOR y ADMIN
