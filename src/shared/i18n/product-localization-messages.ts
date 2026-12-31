@@ -1,5 +1,9 @@
 export const productLocalizationMessages = {
   "Campos adicionales": "Additional fields",
+  "Tipos de transacción por canal": "Transaction types by channel",
+  "Habilitada en el catálogo": "Enabled in the catalog",
+  "Sin operaciones configuradas para este canal.": "No transactions configured for this channel.",
+  "Consultando operaciones del canal…": "Loading transactions for this channel…",
   "Sujeto a cupo": "Subject to a credit limit",
   "Vinculado": "Related party",
   "Consanguinidad": "Consanguinity",
