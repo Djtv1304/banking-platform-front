@@ -45,6 +45,11 @@ const CAMPOS: Record<string, readonly [etiqueta: string, regla?: string]> = {
   puesto: ['Puesto (opcional)'],
   idUsuario: ['Personal'],
   idTitular: ['Suplente o delegado de'],
+  antiguedadMinimaAnios: ['Antigüedad mínima del estatuto (años)'],
+  fecha: ['Fecha del documento'],
+  horas: ['Horas de capacitación'],
+  grado: ['Grado'],
+  referenciaAutorizacion: ['Resolución que lo autoriza (opcional)'],
 }
 
 /** null si el error no señala campos */

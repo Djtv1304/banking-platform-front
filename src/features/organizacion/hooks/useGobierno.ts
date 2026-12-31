@@ -29,7 +29,8 @@ export function useReemplazables({ avisos, miembros }: Gobierno): Miembro[] {
 }
 
 /** Cualquier escritura relee el listado, también si falló: un rechazo por versión deja a la vista los datos actuales. */
-export function useEscrituraGobierno<V, R>(mutationFn: (datos: V) => Promise<R>) {
+/** `gcTime: 0` para lo que lleva datos delicados: no queda en la caché de escrituras. */
+export function useEscrituraGobierno<V, R>(mutationFn: (datos: V) => Promise<R>, gcTime?: number) {
   const client = useQueryClient()
-  return useMutation({ mutationFn, retry: false, onSettled: () => client.invalidateQueries({ queryKey: GOBIERNO_KEY }) })
+  return useMutation({ mutationFn, retry: false, gcTime, onSettled: () => client.invalidateQueries({ queryKey: GOBIERNO_KEY }) })
 }

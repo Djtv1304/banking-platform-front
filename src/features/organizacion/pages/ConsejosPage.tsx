@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react'
 import { hasAnyRole, useAuthStore } from '@/features/auth'
 import { DIGNIDADES, type AvisoGobierno, type Miembro, type Organo } from '@/features/organizacion/api/gobierno.contract'
 import { AnularDialog, CeseDialog, CeseSecretarioDialog, DesignarDialog, MiembroDialog, OrganoDialog, RegistroDialog, type Guardado } from '@/features/organizacion/components/DialogosGobierno'
+import { ExpedienteDialog } from '@/features/organizacion/components/ExpedienteDialog'
 import { Fecha } from '@/features/organizacion/components/FormularioOrganigrama'
 import { SeccionComites } from '@/features/organizacion/components/SeccionComites'
 import { useGobierno } from '@/features/organizacion/hooks/useGobierno'
@@ -13,12 +14,13 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { fechaEcuador } from '@/shared/lib'
 import { Aviso, Button, ErrorApi, InsigniaEstado, TablaPaginada, type ColumnaTabla } from '@/shared/ui'
 
-type Abierto = { tipo: 'organo' | 'miembro' } | { tipo: 'registro' | 'designar' | 'cese' | 'anular'; miembro: Miembro } | null
+type Abierto = { tipo: 'organo' | 'miembro' } | { tipo: 'expediente' | 'registro' | 'designar' | 'cese' | 'anular'; miembro: Miembro } | null
 
 export function ConsejosPage() {
   const t = useTranslate()
   const idioma = useLanguage()
   const esAdmin = useAuthStore((s) => hasAnyRole(s.user?.roles ?? [], ['ADMIN']))
+  const veExpediente = useAuthStore((s) => hasAnyRole(s.user?.roles ?? [], ['ADMIN', 'AUDITOR']))
   const [fecha, setFecha] = useState(() => fechaEcuador())
   // Al teclear el año llegan fechas como 0002-…: se consulta (y audita) solo con un año plausible
   const [escrita, setEscrita] = useState(fecha)
@@ -49,12 +51,15 @@ export function ConsejosPage() {
     { id: 'registro', titulo: t('Fecha de registro'), celda: (m) => dia(m.fechaRegistro) },
     { id: 'fin', titulo: t('Fin de período'), celda: (m) => dia(m.fechaFin) },
     { id: 'estado', titulo: t('Estado'), celda: (m) => <InsigniaEstado tono={ESTADO[m.estado].tono}>{t(ESTADO[m.estado].texto)}</InsigniaEstado> },
-    ...(esAdmin ? [{
+    ...(veExpediente ? [{
       id: 'acciones', titulo: t('Acciones'), celda: (m: Miembro) => <div className="flex flex-wrap gap-2">
+        {m.idMiembro !== null && <Button size="sm" variant="outline" aria-label={t('Expediente de {nombre}', { nombre: m.nombre })} onClick={() => setAbierto({ tipo: 'expediente', miembro: m })}>{t('Expediente')}</Button>}
+        {esAdmin && <>
         {puedeAnotarRegistro(m) && <Button size="sm" variant="outline" aria-label={t('Anotar registro de {nombre}', { nombre: m.nombre })} onClick={() => setAbierto({ tipo: 'registro', miembro: m })}>{t('Anotar registro')}</Button>}
         {dignidadesDe(m, organoDe(m)).length > 0 && <Button size="sm" variant="outline" aria-label={t('Designar a {nombre}', { nombre: m.nombre })} onClick={() => setAbierto({ tipo: 'designar', miembro: m })}>{t('Designar')}</Button>}
         {m.fechaCese === null && <Button size="sm" variant="outline" aria-label={t('Registrar cese de {nombre}', { nombre: m.nombre })} onClick={() => setAbierto({ tipo: 'cese', miembro: m })}>{t('Registrar cese')}</Button>}
         {m.idMiembro !== null && <Button size="sm" variant="outline" aria-label={t('Anular registro de {nombre}', { nombre: m.nombre })} onClick={() => setAbierto({ tipo: 'anular', miembro: m })}>{t('Anular')}</Button>}
+        </>}
       </div>,
     }] : []),
   ]
@@ -92,19 +97,21 @@ export function ConsejosPage() {
 
       {abierto?.tipo === 'organo' && <OrganoDialog {...dialogo} />}
       {abierto?.tipo === 'miembro' && gobierno.data && <MiembroDialog gobierno={gobierno.data} {...dialogo} />}
-      {abierto && 'miembro' in abierto && <DialogoFila abierto={abierto} organo={organoDe(abierto.miembro)} {...dialogo} />}
+      {abierto && 'miembro' in abierto && <DialogoFila abierto={abierto} organo={organoDe(abierto.miembro)} esAdmin={esAdmin} {...dialogo} />}
     </div>
   )
 }
 
-function DialogoFila({ abierto: { tipo, miembro }, organo, ...dialogo }: {
+function DialogoFila({ abierto: { tipo, miembro }, organo, esAdmin, ...dialogo }: {
   abierto: Extract<Abierto, { miembro: Miembro }>
   organo: Organo | undefined
+  esAdmin: boolean
   onCerrar: () => void
   onGuardado: (guardado: Guardado) => void
 }) {
   const { idMiembro, idDignidad } = miembro
   if (idMiembro === null) return idDignidad !== null && <CeseSecretarioDialog miembro={miembro} idDignidad={idDignidad} {...dialogo} />
+  if (tipo === 'expediente') return <ExpedienteDialog tipo="miembros" id={idMiembro} nombre={miembro.nombre} esAdmin={esAdmin} onCerrar={dialogo.onCerrar} />
   if (tipo === 'registro') return <RegistroDialog miembro={miembro} idMiembro={idMiembro} {...dialogo} />
   if (tipo === 'designar') return <DesignarDialog miembro={miembro} idMiembro={idMiembro} puestos={dignidadesDe(miembro, organo)} {...dialogo} />
   if (tipo === 'anular') return <AnularDialog miembro={miembro} idMiembro={idMiembro} {...dialogo} />
@@ -118,7 +125,7 @@ export function RechazoAnulacion({ error }: { error?: unknown }) {
   return <ErrorApi error={error} mensaje={propio && t(propio)} />
 }
 
-/** Lo que el servidor avisa sin bloquear. Un código que la pantalla no conoce se muestra tal como llega. */
+/** Lo que el servidor avisa sin bloquear. Un código que la pantalla no conoce nunca se muestra solo. */
 export function AvisosGobierno({ avisos, asume, organos, miembros }: { avisos: AvisoGobierno[]; asume?: Miembro | null; organos: Organo[]; miembros: Miembro[] }) {
   const t = useTranslate()
   const idioma = useLanguage()
@@ -130,7 +137,7 @@ export function AvisosGobierno({ avisos, asume, organos, miembros }: { avisos: A
   }
   const lineas = avisos.map((aviso) => {
     const plantilla = plantillaAviso(aviso)
-    if (!plantilla) return aviso.codigo
+    if (!plantilla) return t('Aviso sin descripción en esta pantalla ({codigo}).', { codigo: aviso.codigo })
     const valores = Object.fromEntries(Object.entries(aviso.parametros).map(([clave, valor]) => [clave, textoParametro(valor)]))
     const nombre = miembros.find((m) => m.idMiembro !== null && m.idMiembro === aviso.idMiembro)?.nombre ?? t('Un miembro')
     const organo = organos.find((o) => o.idOrgano === aviso.idOrgano)?.nombre

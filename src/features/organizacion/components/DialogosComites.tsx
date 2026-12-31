@@ -9,16 +9,19 @@ import {
 import { inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { ConfirmarAnulacion } from '@/features/organizacion/components/DialogosGobierno'
 import { Campo, DialogoFormulario, Fecha, Seleccion } from '@/features/organizacion/components/FormularioOrganigrama'
+import { PreguntasImpedimentos } from '@/features/organizacion/components/PreguntasImpedimentos'
 import { SelectorPersonal } from '@/features/organizacion/components/SelectorPersonal'
+import { usePreguntas } from '@/features/organizacion/hooks/useExpediente'
 import { useEscrituraGobierno } from '@/features/organizacion/hooks/useGobierno'
 import {
   admiteAnios, admiteFin, calidadesDe, cuerpoComite, cuerpoIntegrante, esquemaComite, esquemaIntegrante, esquemaSalida, FUNCIONES_DE, mensajeComite,
   NOMBRE_CALIDAD, NOMBRE_COMITE, NOMBRE_FUNCION, NOMBRE_INCOMPATIBLE, soloCliente,
 } from '@/features/organizacion/lib/comites'
+import type { Respuestas } from '@/features/organizacion/lib/expediente'
 import { campo } from '@/features/organizacion/lib/organigrama'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { fechaEcuador } from '@/shared/lib'
-import { Input, Textarea } from '@/shared/ui'
+import { ErrorApi, Input, Textarea } from '@/shared/ui'
 
 export interface GuardadoComite {
   avisos?: AvisoComite[]
@@ -77,7 +80,7 @@ export function IntegranteDialog({ comites, onCerrar, onGuardado }: Cierre & { c
     resolver: zodResolver(esquemaIntegrante),
     defaultValues: {
       idComite: '', funcion: '' as never, calidad: 'Titular' as const, idTitular: '', origen: '' as const, idCliente: '', idUsuario: '', puesto: '' as const,
-      desde: fechaEcuador(), hasta: '', referenciaResolucion: '',
+      desde: fechaEcuador(), hasta: '', referenciaResolucion: '', respuestas: {} as Respuestas,
     },
   })
   const v = useWatch({ control })
@@ -87,9 +90,10 @@ export function IntegranteDialog({ comites, onCerrar, onGuardado }: Cierre & { c
   const conTitular = v.calidad !== 'Titular'
   const origen = soloCliente(funcion) ? 'cliente' : v.origen
   const titulares = comites.integrantes.filter((i) => i.idComite === comite?.idComite && i.funcion === funcion && i.calidad === 'Titular' && i.fechaCese === null)
-  const guardar = useEscrituraGobierno(({ idComite, cuerpo }: { idComite: number; cuerpo: IntegranteAlta }) => agregarIntegrante(idComite, cuerpo))
+  const guardar = useEscrituraGobierno(({ idComite, cuerpo }: { idComite: number; cuerpo: IntegranteAlta }) => agregarIntegrante(idComite, cuerpo), 0)
+  const preguntas = usePreguntas(comite && funcion ? { tipoComite: comite.tipo } : null)
   // Lo elegido para otro comité, función o tipo de persona ya no vale
-  const limpiarPersona = () => { setValue('idCliente', ''); setValue('idUsuario', '') }
+  const limpiarPersona = () => { setValue('idCliente', ''); setValue('idUsuario', ''); setValue('respuestas', {}) }
   const limpiar = () => { setValue('calidad', 'Titular'); setValue('idTitular', ''); setValue('origen', ''); limpiarPersona() }
   // Los buscadores guardan su propia selección: se montan de nuevo cuando deja de valer
   const claveSelector = `${v.idComite}-${funcion}`
@@ -101,8 +105,9 @@ export function IntegranteDialog({ comites, onCerrar, onGuardado }: Cierre & { c
       onCerrar={onCerrar} guardando={guardar.isPending} error={guardar.error} mensajeDe={mensajeComite}
       onSubmit={handleSubmit((datos) => {
         const destino = comites.comites.find((c) => String(c.idComite) === datos.idComite)
-        if (!destino) return
-        guardar.mutate({ idComite: destino.idComite, cuerpo: cuerpoIntegrante(datos, destino.tipo) }, {
+        const declarado = destino && preguntas.preparar(datos.respuestas)
+        if (!destino || !declarado) return
+        guardar.mutate({ idComite: destino.idComite, cuerpo: { ...cuerpoIntegrante(datos, destino.tipo), ...declarado } }, {
           onSuccess: ({ avisos }) => onGuardado({ avisos, desde: datos.desde }),
         })
       })}
@@ -138,12 +143,12 @@ export function IntegranteDialog({ comites, onCerrar, onGuardado }: Cierre & { c
         </Seleccion>
       </Campo>}
       {origen === 'cliente' && <Campo id="integrante-cliente" label={t('Cliente')} error={errors.idCliente?.message}>
-        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente key={claveSelector} id="integrante-cliente" className={inputClassName} onChange={field.onChange} />} />
+        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente key={claveSelector} id="integrante-cliente" className={inputClassName} onChange={(valor) => { field.onChange(valor); setValue('respuestas', {}) }} />} />
       </Campo>}
       {origen === 'usuario' && <Campo id="integrante-personal" label={t('Personal')} error={errors.idUsuario?.message}>
         <Controller control={control} name="idUsuario" render={({ field }) => (
           <SelectorPersonal
-            key={claveSelector} id="integrante-personal" onChange={field.onChange}
+            key={claveSelector} id="integrante-personal" onChange={(valor) => { field.onChange(valor); setValue('respuestas', {}) }}
             invalido={Boolean(errors.idUsuario)} descripcionError={errors.idUsuario ? 'integrante-personal-error' : undefined}
           />
         )} />
@@ -165,6 +170,8 @@ export function IntegranteDialog({ comites, onCerrar, onGuardado }: Cierre & { c
       <Campo id="integrante-resolucion" label={t('Resolución')} error={errors.referenciaResolucion?.message}>
         <Input {...campo('integrante-resolucion', errors.referenciaResolucion?.message)} className={inputClassName} maxLength={120} autoComplete="off" {...register('referenciaResolucion')} />
       </Campo>
+      {preguntas.error && <ErrorApi error={preguntas.error} reintentar={preguntas.reintentar} />}
+      <Controller control={control} name="respuestas" render={({ field }) => <PreguntasImpedimentos codigos={preguntas.codigos} valor={field.value} onCambiar={field.onChange} errores={preguntas.errores} />} />
     </DialogoFormulario>
   )
 }

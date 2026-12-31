@@ -99,12 +99,13 @@ describe('listado de consejos y representantes', () => {
     expect(html).not.toContain('aria-label="Registrar cese de Olga Prueba"')
   })
 
-  it.each(['SUPERVISOR', 'AUDITOR'])('%s consulta sin acciones', (rol) => {
+  it.each([['SUPERVISOR', false], ['AUDITOR', true]])('%s consulta sin editar; expediente: %s', (rol, ve) => {
     prueba.roles = [rol]
     const html = pintar(<ConsejosPage />)
     expect(html).toContain('Ana Prueba')
     expect(html).not.toMatch(BOTONES)
-    expect(html).not.toContain('Acciones')
+    expect(html.includes('aria-label="Expediente de Ana Prueba"')).toBe(ve)
+    expect(html.includes('Acciones')).toBe(ve)
   })
 
   it('muestra carga, vacío y error con su código de soporte', async () => {

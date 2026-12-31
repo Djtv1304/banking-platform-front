@@ -2,6 +2,8 @@ import type { ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+import { TIPOS_COMITE } from '@/features/organizacion/api/comites.contract'
+import { CARGOS } from '@/features/organizacion/api/gobierno.contract'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 
 /*
@@ -50,6 +52,9 @@ export const simularEscritura = async (original: () => Promise<object>) => ({
 
 export function pintarCon(nodo: ReactNode, preparar: (c: QueryClient) => void, idioma: 'es' | 'en') {
   const client = new QueryClient()
+  // Las altas no se guardan sin las preguntas cargadas: por defecto, ninguna
+  for (const cargo of CARGOS) client.setQueryData(['organizacion', 'impedimentos', cargo, ''], [])
+  for (const tipo of TIPOS_COMITE) client.setQueryData(['organizacion', 'impedimentos', '', tipo], [])
   preparar(client)
   const html = renderToStaticMarkup(<TranslationScope.Provider value={idioma}><QueryClientProvider client={client}>{nodo}</QueryClientProvider></TranslationScope.Provider>)
   client.clear()

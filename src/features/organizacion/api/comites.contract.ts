@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { DeclaracionAlta } from '@/features/organizacion/api/expediente.contract'
+
 /*
  * Comités, comisiones y cargos de control (/organizacion/gobierno/comites).
  * Consulta: ADMIN, SUPERVISOR y AUDITOR; escrituras y búsqueda de personal: ADMIN.
@@ -45,6 +47,7 @@ export const integranteSchema = z.object({
   nombre: z.string().nullable(), esPersonal: z.boolean(), funcion: z.enum(FUNCIONES), calidad: z.enum(CALIDADES_COMITE),
   idTitular: id.nullable(), puesto: z.enum(PUESTOS_COMITE).nullable(), conVoto: z.boolean(), desde: fecha, hasta: fecha.nullable(),
   fechaCese: fecha.nullable(), estado: z.enum(ESTADOS_INTEGRANTE), version: z.number().int(),
+  expedienteCompleto: z.boolean().nullable().optional(),
 })
 
 // Un código o un parámetro que la pantalla no conoce no invalida el listado
@@ -70,5 +73,6 @@ export interface ComiteAlta { tipo: TipoComite; nombre: string; aniosPeriodo?: n
 export interface IntegranteAlta {
   idCliente?: number; idUsuario?: number; funcion: Funcion; calidad: CalidadComite; idTitular?: number
   puesto?: (typeof PUESTOS_COMITE)[number]; desde: string; hasta?: string; referenciaResolucion: string
+  declaracion?: DeclaracionAlta
 }
 export interface SalidaAlta { fechaCese: string; motivo: string; version: number }

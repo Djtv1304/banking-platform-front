@@ -17,6 +17,7 @@ import {
   type IntegranteAlta,
   type TipoComite,
 } from '@/features/organizacion/api/comites.contract'
+import { respuestasSchema } from '@/features/organizacion/lib/expediente'
 import { mensajeGobierno } from '@/features/organizacion/lib/gobierno'
 import { isMessage, type Message } from '@/shared/i18n/catalog'
 import type { TonoInsignia } from '@/shared/ui'
@@ -92,6 +93,7 @@ export const esquemaIntegrante = z.object({
   desde: fechaObligatoria,
   hasta: z.union([z.literal(''), fechaObligatoria]),
   referenciaResolucion: texto(120),
+  respuestas: respuestasSchema.optional(),
 }).superRefine((v, ctx) => {
   const falta = (path: keyof typeof v, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
   const origen = soloCliente(v.funcion) ? 'cliente' : v.origen
@@ -141,6 +143,14 @@ const AVISOS: Readonly<Record<string, Message>> = {
   ADMINISTRADOR_RIESGOS_FALTANTE: 'El segmento {segmento} necesita un administrador de riesgos.',
   INCOMPATIBLE_SOBREVENIDO: '{nombre} tiene ahora un cargo incompatible con el comité.',
   EMPLEO_NO_COMPROBADO: '{nombre}: no se pudo comprobar que no forme parte del personal.',
+  DECLARACION_PENDIENTE: '{nombre}: falta su declaración de impedimentos.',
+  EXPEDIENTE_INCOMPLETO: '{nombre}: faltan papeles o datos en su expediente.',
+  PARENTESCO_SIN_AUTORIZACION: '{nombre}: falta la resolución que autorice un parentesco.',
+  PARENTESCO_SIN_REGISTRAR: '{nombre}: declaró un parentesco y falta anotarlo en su expediente.',
+  IMPEDIMENTO_NO_COMPROBADO: '{nombre}: no se pudo comprobar si tiene impedimentos. Revisa su expediente.',
+  PERSONAL_NO_COMPROBADO: '{nombre}: no se pudo comprobar si trabaja en la cooperativa.',
+  MORA_NO_COMPROBADA: '{nombre}: no se pudo comprobar si tiene cuotas atrasadas en la cooperativa.',
+  IMPEDIMENTO_SOBREVINIENTE: '{nombre}: tiene ahora un impedimento para el cargo. Revisa su expediente.',
 }
 
 export const plantillaAvisoComite = ({ codigo }: AvisoComite): Message | undefined => (Object.hasOwn(AVISOS, codigo) ? AVISOS[codigo] : undefined)

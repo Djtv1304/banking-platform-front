@@ -76,17 +76,18 @@ describe('sección de comités', () => {
     for (const texto of ['Committees and commissions', 'No vote', 'Principal member', 'Record exit']) expect(ingles).toContain(texto)
   })
 
-  it('un aviso desconocido se muestra con su código y el conocido con su texto', () => {
+  it('un aviso desconocido se muestra con un texto genérico y el conocido con su texto', () => {
     const html = pintar(<AvisosComites avisos={DATOS.avisos} comites={DATOS.comites} integrantes={DATOS.integrantes} />)
-    expect(html).toContain('Cumplimiento QA: CODIGO_NUEVO')
+    expect(html).toContain('Cumplimiento QA: Aviso sin descripción en esta pantalla (CODIGO_NUEVO).')
     expect(html).toContain('Elecciones QA: Ana Prueba: no se pudo comprobar')
   })
 
-  it.each(['SUPERVISOR', 'AUDITOR'])('%s consulta sin botones', (rol) => {
+  it.each([['SUPERVISOR', false], ['AUDITOR', true]])('%s consulta sin editar; expediente: %s', (rol, ve) => {
     prueba.roles = [rol]
     const html = pintar(<ConsejosPage />)
     expect(html).toContain('Ana Prueba')
-    expect(html).not.toMatch(/Nuevo comité|Añadir integrante|Registrar salida|Anular|Acciones/)
+    expect(html).not.toMatch(/Nuevo comité|Añadir integrante|Registrar salida|Anular/)
+    expect(html.includes('aria-label="Expediente de Ana Prueba"')).toBe(ve)
   })
 
   it('traduce los avisos con el nombre del tipo y de la función', () => {

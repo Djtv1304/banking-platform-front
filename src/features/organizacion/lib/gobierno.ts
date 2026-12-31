@@ -20,6 +20,7 @@ import {
   type OrganoAlta,
   type TipoOrgano,
 } from '@/features/organizacion/api/gobierno.contract'
+import { respuestasSchema } from '@/features/organizacion/lib/expediente'
 import { isMessage, type Message } from '@/shared/i18n/catalog'
 import type { TonoInsignia } from '@/shared/ui'
 
@@ -85,12 +86,14 @@ export const esquemaOrgano = z.object({
   modalidadAsamblea: z.enum(['', ...MODALIDADES]),
   principalesEstatuto: entero(1, 100, 'Escribe un número del 1 al 100.'),
   aniosPeriodo: entero(1, 4, 'El período va de 1 a 4 años.'),
+  antiguedadMinimaAnios: z.string().trim().refine((v) => v === '' || (/^\d{1,2}$/.test(v) && Number(v) <= 20), 'Escribe un número del 0 al 20.').optional(),
 }).refine((v) => v.tipo !== 'AsambleaGeneral' || v.modalidadAsamblea, { path: ['modalidadAsamblea'], message: 'Elige una opción.' })
 
 export const cuerpoOrgano = (v: z.output<typeof esquemaOrgano>): OrganoAlta => ({
   tipo: v.tipo, nombre: v.nombre, atribuciones: v.atribuciones,
   modalidadAsamblea: v.tipo === 'AsambleaGeneral' && v.modalidadAsamblea ? v.modalidadAsamblea : null,
   principalesEstatuto: Number(v.principalesEstatuto), aniosPeriodo: Number(v.aniosPeriodo),
+  ...(v.antiguedadMinimaAnios ? { antiguedadMinimaAnios: Number(v.antiguedadMinimaAnios) } : {}),
 })
 
 export const esquemaMiembro = z.object({
@@ -109,6 +112,7 @@ export const esquemaMiembro = z.object({
   dignidad: z.enum(['', ...DIGNIDADES]),
   fechaFin: fechaOpcional,
   fechaCese: fechaOpcional,
+  respuestas: respuestasSchema.optional(),
 }).superRefine((v, ctx) => {
   const falta = (path: keyof typeof v, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
   if (v.cargo === 'Secretario') {
@@ -205,6 +209,16 @@ const AVISOS: Readonly<Record<string, Message>> = {
   PERIODO_PREVIO_NO_CUENTA: '{nombre}: su paso anterior como suplente o para completar el período de otra persona no cuenta para la reelección.',
   REEMPLAZO_TEMPORAL: '{nombre} reemplaza de forma temporal, como máximo {maximoDias} días: hasta el {fechaFin}.',
   REELECCION_EXCEDIDA: '{nombre} suma {periodos} períodos seguidos en los consejos; el máximo es dos.',
+  DECLARACION_PENDIENTE: '{nombre}: falta su declaración de impedimentos.',
+  EXPEDIENTE_INCOMPLETO: '{nombre}: faltan papeles o datos en su expediente.',
+  PARENTESCO_SIN_AUTORIZACION: '{nombre}: falta la resolución que autorice un parentesco.',
+  PARENTESCO_SIN_REGISTRAR: '{nombre}: declaró un parentesco y falta anotarlo en su expediente.',
+  IMPEDIMENTO_NO_COMPROBADO: '{nombre}: no se pudo comprobar si tiene impedimentos. Revisa su expediente.',
+  PERSONAL_NO_COMPROBADO: '{nombre}: no se pudo comprobar si trabaja en la cooperativa.',
+  MORA_NO_COMPROBADA: '{nombre}: no se pudo comprobar si tiene cuotas atrasadas en la cooperativa.',
+  IMPEDIMENTO_SOBREVINIENTE: '{nombre}: tiene ahora un impedimento para el cargo. Revisa su expediente.',
+  SEGMENTO_NO_REGISTRADO: 'Falta registrar el segmento de la cooperativa: se piden 20 horas de capacitación.',
+  TITULADOS_INSUFICIENTES: 'Faltan personas con título de tercer o cuarto nivel en este órgano.',
 }
 
 export function plantillaAviso({ codigo, parametros }: AvisoGobierno): Message | undefined {
