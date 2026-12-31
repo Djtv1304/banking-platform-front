@@ -2,7 +2,7 @@ import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
 import { fechaProducto } from '@/features/organizacion/lib/producto-form'
 import type { ReactNode } from 'react'
 
-export interface EventoVigencia { id: number; titulo: string; desde: string; hasta: string | null; estado: string; responsable: string; valores?: Record<string, string> }
+export interface EventoVigencia { id: number; titulo: string; desde: string; hasta: string | null; estado: string; responsable: string; valores?: Record<string, ReactNode> }
 
 export function LineaVigencias({ eventos, acciones, dobleColumna = false }: { eventos: EventoVigencia[]; dobleColumna?: boolean; acciones?: (evento: EventoVigencia) => ReactNode }) {
   const t = useTranslateKnown()

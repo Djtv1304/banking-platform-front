@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { useEncargosVigentes, useAuthStore } from '@/features/auth'
+import { OrganosYMotivos } from '@/features/credito/NivelesAprobacion'
 import { DecisionCredito } from '@/features/credito/DecisionCredito'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button } from '@/shared/ui'
@@ -25,6 +26,11 @@ type Expediente = {
   cuotaReferencial: Importe
   capacidadEvaluada: Importe | null
   nivelRequerido: number
+  /** BPM-I01 · Ausentes en un backend anterior */
+  aprobacionesRequeridas?: number
+  ponderacionRequerida?: number
+  organosRequeridos?: string[]
+  motivos?: string[]
   /** PAR-I06 · Falso si el servidor rechazaría la decisión; ausente en un backend anterior */
   puedeDecidir?: boolean
   ingresoMensual: Importe | null
@@ -122,6 +128,9 @@ function DatosExpediente({ datos }: { datos: Expediente }) {
         <div><dt>{t("Cuota")}</dt><dd>{importe(datos.cuotaReferencial)}</dd></div>
         <div><dt>{t("Capacidad evaluada")}</dt><dd>{importe(datos.capacidadEvaluada)}</dd></div>
         <div><dt>{t("Nivel requerido")}</dt><dd>{datos.nivelRequerido}</dd></div>
+        {datos.aprobacionesRequeridas != null && <div><dt>{t("Firmas conjuntas requeridas")}</dt><dd>{datos.aprobacionesRequeridas}</dd></div>}
+        {datos.ponderacionRequerida != null && <div><dt>{t("Ponderación requerida")}</dt><dd>{datos.ponderacionRequerida}</dd></div>}
+        <OrganosYMotivos organos={datos.organosRequeridos} motivos={datos.motivos} />
       </dl>
       <h3 className="font-semibold">{t("Situación financiera vinculada")}</h3>
       <dl className="grid gap-2 sm:grid-cols-2">

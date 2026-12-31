@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { useAuthStore } from '@/features/auth'
+import { OrganosYMotivos } from '@/features/credito/NivelesAprobacion'
 import { FirmasCredito } from '@/features/credito/FirmasCredito'
 import { InstrumentosDemo } from '@/features/credito/InstrumentosDemo'
 import { apiClient, toApiError } from '@/shared/api'
@@ -17,6 +18,11 @@ type Resultado = {
   requeridos: number
   confirmacionPendiente: boolean
   inicioVigencia: string | null
+  /** BPM-I01 · Ausentes en un backend anterior */
+  ponderacion?: number
+  ponderacionRequerida?: number
+  organosRequeridos?: string[]
+  motivos?: string[]
 }
 type VersionPlan = {
   versionPlan: number
@@ -68,9 +74,11 @@ export function DecisionCredito({ id, puedeDecidir }: { id: number; puedeDecidir
       {resolver.isError && <p role="alert">{resolver.error.message}</p>}
       {resolver.data && <p role="status">
         {estadoCredito(t, resolver.data.estado)} {t("· Votos")} {resolver.data.votos} {t("de")} {resolver.data.requeridos}
+        {resolver.data.ponderacion != null && resolver.data.ponderacionRequerida != null && " " + t("· Ponderación {suma} de {requerida}", { suma: resolver.data.ponderacion, requerida: resolver.data.ponderacionRequerida })}
         {resolver.data.confirmacionPendiente && " " + t("· Pendiente de aceptación del cliente")}
         {resolver.data.inicioVigencia && " " + t("· Vigente desde") + " " + resolver.data.inicioVigencia}
       </p>}
+      {resolver.data && <dl className="grid gap-2 sm:grid-cols-2"><OrganosYMotivos organos={resolver.data.organosRequeridos} motivos={resolver.data.motivos} /></dl>}
     </section>
   )
 }

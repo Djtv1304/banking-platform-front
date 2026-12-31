@@ -7,6 +7,7 @@ import {
   agregarVinculoPersonal, finalizarVinculoPersonal, listarVinculosPersonales,
   type TipoVinculoPersonal, type VinculoPersonal,
 } from '@/features/clientes/api/vinculos-personales'
+import { useAuthStore } from '@/features/auth'
 import { useTiposRelacion } from '@/features/clientes/api/tipos-relacion'
 import { DialogoFicha } from '@/features/clientes/components/DialogoFicha'
 import { Field, fieldClassName } from '@/features/clientes/components/form-fields'
@@ -15,7 +16,9 @@ import { formatearFecha } from '@/features/clientes/lib/consulta'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
-const ETIQUETAS = { Conyuge: 'Cónyuge', Referencia: 'Referencia' } as const
+const ETIQUETAS = { Conyuge: 'Cónyuge', Referencia: 'Referencia', SujetoCupo: 'Sujeto a cupo', Vinculado: 'Persona vinculada' } as const
+/** Llevan los créditos al Consejo de Administración: el backend solo deja terminarlos a ADMIN */
+const REGULADOS: readonly TipoVinculoPersonal[] = ['SujetoCupo', 'Vinculado']
 const personaRequerida = new Error('Selecciona una persona.')
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 type Edicion = 'alta' | VinculoPersonal
@@ -60,7 +63,7 @@ function FormularioVinculo({ id, edicion, tipos, disparador, cerrar, guardado }:
         {alta && <>
           <Field id={`${campo}-tipo`} label={t('Tipo de vínculo')}>
             <select id={`${campo}-tipo`} className={`${fieldClassName} w-full border dark:scheme-dark`} value={tipo}
-              onChange={e => setTipo(e.target.value === 'Referencia' ? 'Referencia' : 'Conyuge')}>
+              onChange={e => setTipo(tipos.find(opcion => opcion === e.target.value))}>
               {tipos.map(opcion => <option key={opcion} value={opcion}>{t(ETIQUETAS[opcion])}</option>)}
             </select>
           </Field>
@@ -93,11 +96,12 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   const locale = LOCALES[useLanguage()]
   const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const cache = useQueryClient()
+  const esAdmin = useAuthStore(s => s.user?.roles.includes('ADMIN') ?? false)
   const queryKey = ['clientes', id, 'vinculos-personales']
   const consulta = useQuery({ queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal) })
   const tiposRelacion = useTiposRelacion(editable)
-  const tipos: TipoVinculoPersonal[] = (admiteConyuge ? ['Conyuge', 'Referencia'] as const : ['Referencia'] as const)
-    .filter(codigo => tiposRelacion.data?.includes(codigo))
+  const posibles: TipoVinculoPersonal[] = [...(admiteConyuge ? ['Conyuge'] as const : []), 'Referencia', ...REGULADOS]
+  const tipos = posibles.filter(codigo => tiposRelacion.data?.includes(codigo))
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const [aviso, setAviso] = useState<'' | 'Vínculo agregado.' | 'Vínculo finalizado.'>('')
   const disparador = useRef<HTMLButtonElement>(null)
@@ -118,7 +122,7 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
         <strong>{vinculo.nombre} · {t(ETIQUETAS[vinculo.tipo])}</strong>
         <p>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')} · {t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}</p>
         {vinculo.fechaFin && <p>{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</p>}
-        {editable && !vinculo.fechaFin && <Button className="justify-self-start" variant="outline"
+        {editable && !vinculo.fechaFin && (esAdmin || !REGULADOS.includes(vinculo.tipo)) && <Button className="justify-self-start" variant="outline"
           onClick={e => abrir(vinculo, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
       {editable && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}

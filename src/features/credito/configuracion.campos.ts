@@ -1,22 +1,52 @@
+import type { Fila } from '@/features/credito/configuracion.api'
+
 export const CLASES = {
   tasas: 'Tasas',
   seguros: 'Seguros',
   impuestos: 'Impuestos',
   condiciones: 'Condiciones',
   niveles: 'Niveles de aprobación',
+  escalamientos: 'Criterios de escalamiento',
+  aprobadores: 'Aprobadores',
   categorias: 'Categorías de riesgo',
   recargos: 'Recargos de mora',
   bandas: 'Bandas de maduración',
 }
 export type Clase = keyof typeof CLASES
 export const POR_SUBPRODUCTO: readonly Clase[] = ['tasas', 'seguros', 'impuestos', 'condiciones']
+/** Rigen para toda la cooperativa: no admiten tipo de crédito. */
+export const SOLO_GENERAL: readonly Clase[] = ['aprobadores']
 
-type Campo = {
+export const CRITERIOS: Record<string, string> = {
+  RIESGO_ALTO: 'Riesgo alto',
+  RIESGO_MEDIO: 'Riesgo medio',
+  PEP: 'Persona expuesta políticamente',
+  SIN_GARANTIA: 'Sin garantía',
+  OFICINA: 'Oficina',
+  SUJETO_CUPO: 'Sujeta a cupo',
+  VINCULADO: 'Persona vinculada',
+}
+export const ORGANOS: Record<string, string> = {
+  ConsejoAdministracion: 'Consejo de Administración',
+  Gerencia: 'Gerencia',
+}
+
+const lleno = (valor: unknown) => valor != null && String(valor).trim() !== ''
+
+export type Campo = {
   clave: string
   etiqueta: string
-  tipo: 'texto' | 'entero' | 'decimal' | 'opcion' | 'sistemas' | 'booleano'
+  tipo: 'texto' | 'entero' | 'decimal' | 'opcion' | 'sistemas' | 'booleano' | 'usuario' | 'agencia'
   opciones?: readonly string[]
+  /** Texto de cada opción cuando el código no es legible */
+  textos?: Record<string, string>
+  /** El campo solo aplica a algunas filas; en las demás viaja vacío */
+  aplica?: (fila: Fila) => boolean
+  /** Un campo opcional que otra columna vuelve obligatorio */
+  exigido?: (fila: Fila) => boolean
   opcional?: boolean
+  /** Vacío no viaja, en lugar de viajar como null */
+  omitirVacio?: boolean
   inicial?: string | boolean
 }
 
@@ -59,10 +89,27 @@ export const CAMPOS: Record<Clase, Campo[]> = {
     { clave: 'garanteCuotaCapacidadDesde', etiqueta: 'Exigir garante desde este porcentaje de cuota sobre capacidad', tipo: 'decimal', opcional: true },
   ],
   niveles: [
-    { clave: 'montoDesde', etiqueta: 'Monto desde', tipo: 'decimal' },
-    { clave: 'montoHasta', etiqueta: 'Monto hasta', tipo: 'decimal', opcional: true },
+    { clave: 'montoDesde', etiqueta: 'Monto desde (inclusive)', tipo: 'decimal', inicial: '0' },
+    { clave: 'montoHasta', etiqueta: 'Monto hasta (inclusive)', tipo: 'decimal', opcional: true },
     { clave: 'nivelJerarquiaMinimo', etiqueta: 'Nivel jerárquico mínimo', tipo: 'entero' },
-    { clave: 'aprobacionesRequeridas', etiqueta: 'Aprobaciones requeridas', tipo: 'entero', inicial: '1' },
+    { clave: 'aprobacionesRequeridas', etiqueta: 'Firmas conjuntas requeridas', tipo: 'entero', inicial: '1' },
+    { clave: 'ponderacionRequerida', etiqueta: 'Ponderación requerida', tipo: 'entero', opcional: true, omitirVacio: true },
+  ],
+  escalamientos: [
+    { clave: 'criterio', etiqueta: 'Criterio', tipo: 'opcion', opciones: Object.keys(CRITERIOS), textos: CRITERIOS },
+    { clave: 'idAgencia', etiqueta: 'Oficina del crédito', tipo: 'agencia', opcional: true, inicial: '', aplica: fila => fila.criterio === 'OFICINA' },
+    { clave: 'montoDesde', etiqueta: 'Aplicar desde este monto (USD)', tipo: 'decimal', opcional: true },
+    { clave: 'nivelJerarquiaMinimo', etiqueta: 'Nivel jerárquico mínimo', tipo: 'entero' },
+    { clave: 'aprobacionesRequeridas', etiqueta: 'Firmas conjuntas requeridas', tipo: 'entero', inicial: '1' },
+    { clave: 'ponderacionRequerida', etiqueta: 'Ponderación requerida', tipo: 'entero', opcional: true, omitirVacio: true },
+  ],
+  aprobadores: [
+    { clave: 'idUsuario', etiqueta: 'Persona', tipo: 'usuario' },
+    { clave: 'nivelJerarquia', etiqueta: 'Nivel del aprobador', tipo: 'entero' },
+    { clave: 'ponderacion', etiqueta: 'Ponderación de su firma', tipo: 'entero', inicial: '1' },
+    { clave: 'organo', etiqueta: 'Órgano que integra', tipo: 'opcion', opciones: Object.keys(ORGANOS), textos: ORGANOS, opcional: true, inicial: '' },
+    { clave: 'montoMaximo', etiqueta: 'Monto máximo que puede aprobar (USD)', tipo: 'decimal', opcional: true, exigido: fila => fila.organo === 'Gerencia' || lleno(fila.sustento) },
+    { clave: 'sustento', etiqueta: 'Sustento del monto máximo (estatuto, reglamento o asamblea)', tipo: 'texto', opcional: true, exigido: fila => fila.organo === 'Gerencia' || lleno(fila.montoMaximo) },
   ],
   categorias: [
     ...RANGO_DIAS,

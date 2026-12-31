@@ -17,14 +17,14 @@ const product = {
 }
 const application = { idSolicitud: 7, numeroSolicitud: 'QA-0007', estado: 'APROBADA', cuotaReferencial: '100.00', idCliente: 42, nombreCliente: 'Ana QA Prueba', producto: 'Crédito propio ñ', monto: '1000.00', montoAprobado: '1000.00', tasaNominalAnual: '0.12', plazoMeses: 12, idCuentaDestino: 9 }
 
-async function prepare(page: Page) {
+async function prepare(page: Page, editarNiveles = false) {
   const writes: string[] = []
   const fixtures: Record<string, unknown> = {
-    '/auth/me': { idUsuario: 'qa-credito', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN', 'ASESOR', 'APROBADOR_CREDITO', 'SUPERVISOR', 'CAJERO'], permisos: ['cre-pago', 'cre-desembolsar', 'cre-refinanciar', 'cre-documento:validar', 'cre-solicitar:aprobar'], idOrganizacion: null, idAgencia: '001' },
+    '/auth/me': { idUsuario: 'qa-credito', nombre: 'Operador QA', email: 'qa@example.invalid', roles: ['ADMIN', 'ASESOR', 'APROBADOR_CREDITO', 'SUPERVISOR', 'CAJERO'], permisos: [...(editarNiveles ? ['prd-condicion'] : []), 'prd-consultar', 'cre-pago', 'cre-desembolsar', 'cre-refinanciar', 'cre-documento:validar', 'cre-solicitar:aprobar'], idOrganizacion: null, idAgencia: '001' },
     '/auth/agencias': { idAgencia: '001', agenciasAsignadas: [agency], agenciasPermitidas: [agency], requiereSeleccionAgencia: false, alcanceGlobal: true },
     '/aprobaciones/accesos': { puedeVer: true, puedeSolicitar: false, pendientesParaMi: 0, diasResaltar: 30 },
     '/catalogos/agencias': [agency], '/catalogos/productos': [product], '/productos': [product],
-    '/catalogos/tipos-credito': [], '/creditos/garantes': [], '/clientes/42': client,
+    '/catalogos/tipos-credito': [{ idTipoCredito: 7, codigoTipoCredito: 'CON', nombre: 'Consumo', descripcion: null }], '/creditos/garantes': [], '/clientes/42': client,
     '/creditos/solicitudes': [application],
     '/creditos/solicitudes/7/expediente-aprobacion': {
       monto: '1000.00', plazoMeses: 12, cuotaReferencial: '100.00', capacidadEvaluada: null,
@@ -67,6 +67,77 @@ async function verifyHeading(page: Page, path: string, es: string, en: string) {
 }
 
 test.use({ actionTimeout: 10_000 })
+
+for (const editar of [true, false]) {
+  test(`BPM-I01.3 · niveles por tipo de crédito (${editar ? 'propuesta' : 'consulta'})`, async ({ page }) => {
+    const escrituras = await prepare(page, editar)
+    const propuestas: unknown[] = []
+    await page.route('**/api/v1/creditos/configuracion/niveles?*', async route => {
+      const request = route.request()
+      const alcance = new URL(request.url()).searchParams.get('alcance')
+      if (request.method() === 'PUT') {
+        propuestas.push({ alcance, ...request.postDataJSON() })
+        return route.fulfill({ status: 202, json: { idSolicitud: 88, estado: 'Pendiente' } })
+      }
+      return route.fulfill({ json: {
+        fechaConsulta: '2026-12-31', baseHeredada: null, basePorConfirmar: false,
+        versiones: alcance === '7' ? [{
+          idConfiguracion: 31, vigenciaDesde: '2026-11-01', vigenciaHasta: null, porConfirmar: false,
+          creadoPor: 'Operador QA', idSolicitud: 27,
+          filas: [{ montoDesde: '0', montoHasta: null, nivelJerarquiaMinimo: 1, aprobacionesRequeridas: 1 }],
+        }] : [],
+      } })
+    })
+    await page.goto('/creditos/configuracion')
+    await page.getByRole('combobox', { name: 'Categoría', exact: true }).selectOption('niveles')
+    await page.getByRole('combobox', { name: 'Tipo de crédito', exact: true }).selectOption('7')
+    await expect(page.getByRole('heading', { name: 'Niveles de aprobación · Versión 31' })).toBeVisible()
+    await expect(page.getByText('01/11/2026', { exact: true })).toBeVisible()
+    const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
+    if (!editar) {
+      await expect(enviar).toHaveCount(0)
+      expect(propuestas).toEqual([])
+      return
+    }
+    await page.getByLabel('Motivo', { exact: true }).fill('Ajuste por monto')
+    await page.getByLabel('Monto hasta (inclusive)').fill('5000')
+    await page.getByRole('button', { name: 'Añadir fila' }).click()
+    const desde = page.getByLabel('Monto desde (inclusive)').last()
+    await expect(desde).toHaveValue('5000.01')
+    await page.getByLabel('Nivel jerárquico mínimo').last().fill('2')
+    await page.getByLabel('Firmas conjuntas requeridas').last().fill('2')
+    const monto = page.getByLabel('Monto a simular (USD)')
+    await monto.fill('5000')
+    await expect(page.locator('output')).toContainText('Nivel mínimo 1')
+    await monto.fill('8000')
+    await expect(page.locator('output')).toContainText('Nivel mínimo 2 · Firmas requeridas 2')
+    await desde.fill('5000')
+    await expect(page.getByText(/se solapa con otro rango/)).toBeVisible()
+    await expect(enviar).toBeDisabled()
+    await desde.fill('5000,02')
+    await expect(page.getByText(/montos sin cubrir/)).toBeVisible()
+    await expect(enviar).toBeDisabled()
+    expect(propuestas).toEqual([])
+    await desde.fill('5000,01')
+    await page.getByLabel('Monto hasta (inclusive)').last().fill('20000')
+    await monto.fill('20000,01')
+    await expect(page.locator('output')).toContainText('decide el Consejo de Administración')
+    await page.getByLabel('Monto hasta (inclusive)').last().fill('')
+    await monto.fill('8000')
+    await switchLanguage(page, 'en')
+    await expect(page.locator('output')).toContainText('Minimum level 2')
+    await switchLanguage(page, 'es')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect.poll(() => page.locator('output').evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(375)
+    await enviar.click()
+    await expect(page.getByRole('link', { name: 'Consultar solicitud' })).toHaveAttribute('href', '/aprobaciones/88')
+    expect(propuestas).toEqual([{ alcance: '7', vigenciaDesde: '2026-12-31', motivo: 'Ajuste por monto', filas: [
+      { montoDesde: '0', montoHasta: '5000', nivelJerarquiaMinimo: 1, aprobacionesRequeridas: 1 },
+      { montoDesde: '5000.01', montoHasta: null, nivelJerarquiaMinimo: 2, aprobacionesRequeridas: 2 },
+    ] }])
+    expect(escrituras).toEqual([])
+  })
+}
 test('Crédito inicio y configuración siguen el idioma ES/EN/ES', async ({ page }) => {
   test.setTimeout(150_000)
   const writes = await prepare(page)
@@ -198,4 +269,89 @@ test('Crédito refinanciaciones y evidencias ES/EN/ES', async ({ page }) => {
   await verifyHeading(page, '/creditos/refinanciaciones', 'Refinanciamiento y reestructuración', 'Refinancing and restructuring')
   await verifyHeading(page, '/creditos/evidencias', 'Validar evidencia de crédito', 'Validate credit evidence')
   expect(writes).toEqual([])
+})
+
+test('BPM-I01.3 · criterios, aprobadores y simulación con el contrato de #1099 y #1100', async ({ page }) => {
+  test.setTimeout(90_000)
+  const escrituras = await prepare(page, true)
+  const propuestas: { clase: string; alcance: string | null; filas: unknown }[] = []
+  const consultas: URLSearchParams[] = []
+  const persona = { idUsuario: 4, nombres: 'Gema', apellidos: 'Gerente', username: 'gema.g', email: 'gema@example.invalid', cedula: '******0001', estado: 'Activo', rol: 'APROBADOR_CREDITO', roles: ['APROBADOR_CREDITO'], idAgencia: '001', vinculado: true, fechaCreacion: '2026-11-01T10:00:00', ultimoAcceso: null, emailVerificado: true, requiereMFA: true }
+  await page.route('**/api/v1/catalogos/agencias', route => route.fulfill({ json: [{ ...agency, tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito' }] }))
+  await page.route('**/api/v1/usuarios/busqueda', route => route.fulfill({ json: { items: [persona], total: 1, page: 1, pageSize: 100 } }))
+  await page.route('**/api/v1/usuarios/4', route => route.fulfill({ json: persona }))
+  await page.route('**/api/v1/creditos/configuracion/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const clase = url.pathname.split('/').at(-1) ?? ''
+    const alcance = url.searchParams.get('alcance')
+    if (request.method() === 'PUT') {
+      propuestas.push({ clase, alcance, filas: request.postDataJSON().filas })
+      return route.fulfill({ status: 202, json: { idSolicitud: 90, estado: 'Pendiente', requiereAprobacion: true } })
+    }
+    return route.fulfill({ json: { fechaConsulta: '2026-12-31', baseHeredada: null, basePorConfirmar: false, versiones: [] } })
+  })
+  await page.route('**/api/v1/creditos/niveles-aprobacion?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    consultas.push(params)
+    return route.fulfill({ json: params.getAll('criterio').includes('SUJETO_CUPO')
+      ? { nivelRequerido: 2, aprobacionesRequeridas: 2, ponderacionRequerida: 3, organosRequeridos: ['ConsejoAdministracion'], motivos: ['MONTO', 'SUJETO_CUPO', 'MOTIVO_FUTURO'] }
+      : { nivelRequerido: 2, aprobacionesRequeridas: 1, ponderacionRequerida: 1, organosRequeridos: [], motivos: ['MONTO'] } })
+  })
+  await page.goto('/creditos/configuracion')
+  const categoria = page.getByRole('combobox', { name: 'Categoría', exact: true })
+  await categoria.selectOption('niveles')
+  await page.getByRole('combobox', { name: 'Tipo de crédito', exact: true }).selectOption('7')
+
+  const resultado = page.getByRole('group', { name: 'Resultado de la simulación' })
+  await page.getByLabel('Monto del crédito (USD)').fill('8000')
+  await page.getByRole('button', { name: 'Simular', exact: true }).click()
+  await expect(resultado).toContainText('Nivel requerido2')
+  await expect(resultado).toContainText('Rango de monto')
+  await page.getByLabel('Sujeta a cupo').check()
+  await expect(resultado).toHaveCount(0)
+  await page.getByRole('button', { name: 'Simular', exact: true }).click()
+  await expect(resultado).toContainText('Consejo de Administración')
+  await expect(resultado).toContainText('MOTIVO_FUTURO')
+  expect(consultas.map(c => [c.get('monto'), c.get('idTipoCredito'), c.getAll('criterio')])).toEqual([['8000.00', '7', []], ['8000.00', '7', ['SUJETO_CUPO']]])
+
+  const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
+  await categoria.selectOption('escalamientos')
+  await expect(page.locator('form').getByRole('alert')).toHaveCount(0)
+  await page.getByLabel('Motivo', { exact: true }).fill('Oficina nueva')
+  await page.getByRole('combobox', { name: 'Criterio', exact: true }).selectOption('OFICINA')
+  await page.getByLabel('Oficina del crédito').selectOption('001')
+  await page.getByLabel('Nivel jerárquico mínimo').fill('3')
+  await page.getByRole('button', { name: 'Añadir fila' }).click()
+  await page.getByRole('combobox', { name: 'Criterio', exact: true }).last().selectOption('OFICINA')
+  await page.getByLabel('Oficina del crédito').last().selectOption('001')
+  await expect(page.getByText(/Este criterio ya está en otra fila/)).toBeVisible()
+  await expect(enviar).toBeDisabled()
+  await page.getByRole('button', { name: 'Quitar fila' }).last().click()
+  await enviar.click()
+  await expect(page.getByRole('link', { name: 'Consultar solicitud' })).toBeVisible()
+
+  await categoria.selectOption('aprobadores')
+  await expect(page.getByRole('combobox', { name: 'Tipo de crédito', exact: true })).toHaveCount(0)
+  await page.getByLabel('Motivo', { exact: true }).fill('Tope de gerencia')
+  await page.getByRole('combobox', { name: 'Persona', exact: true }).selectOption({ label: 'Gema Gerente' })
+  await page.getByLabel('Nivel del aprobador').fill('2')
+  await page.getByLabel('Ponderación de su firma').fill('2')
+  await page.getByLabel('Órgano que integra').selectOption('Gerencia')
+  await expect(page.getByText(/La Gerencia requiere monto máximo y sustento/)).toBeVisible()
+  await expect(enviar).toBeDisabled()
+  await page.getByLabel('Monto máximo que puede aprobar (USD)').fill('20000')
+  await page.getByLabel(/^Sustento del monto máximo/).fill('Estatuto, art. 12')
+  await switchLanguage(page, 'en')
+  await expect(page.getByLabel('Governing body')).toBeVisible()
+  await switchLanguage(page, 'es')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  await enviar.click()
+  await expect(page.getByRole('link', { name: 'Consultar solicitud' })).toBeVisible()
+  expect(propuestas).toEqual([
+    { clase: 'escalamientos', alcance: '7', filas: [{ criterio: 'OFICINA', idAgencia: '001', montoDesde: null, nivelJerarquiaMinimo: 3, aprobacionesRequeridas: 1 }] },
+    { clase: 'aprobadores', alcance: '0', filas: [{ idUsuario: 4, nivelJerarquia: 2, ponderacion: 2, organo: 'Gerencia', montoMaximo: '20000', sustento: 'Estatuto, art. 12' }] },
+  ])
+  expect(escrituras).toEqual([])
 })

@@ -4,6 +4,7 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth'
+import { OrganosYMotivos } from '@/features/credito/NivelesAprobacion'
 import { RECHAZOS_DE_PERSONA } from '@/features/credito/presentacion'
 import { apiClient, toApiError } from '@/shared/api'
 import { Button, Input } from '@/shared/ui'
@@ -26,8 +27,13 @@ type Decision = {
   estado: Revision['estado'] | 'RECHAZADA'
   aprobaciones: number
   aprobacionesRequeridas: number
+  /** BPM-I01 · Ausentes en un backend anterior */
+  ponderacion?: number
+  ponderacionRequerida?: number
+  organosRequeridos?: string[]
+  motivos?: string[]
 }
-type Mensaje = { key: Message; values?: MessageValues }
+type Mensaje = { key: Message; values?: MessageValues; exigencia?: Decision }
 type Accion = 'APROBAR' | 'RECHAZAR' | 'APLICAR'
 const clave = ['creditos', 'revision-condiciones'] as const
 const estado = (revision: Revision) => revision.estado === 'PENDIENTE_APLICACION'
@@ -60,7 +66,7 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
       if (data.estado === 'PENDIENTE_APLICACION') {
         return { key: 'Tu decisión quedó registrada. La revisión está aprobada y pendiente de aplicación.' as const }
       }
-      return { key: "Tu decisión quedó registrada. Aprobaciones reunidas: {votos} de {requeridas}." as const, values: { votos: data.aprobaciones, requeridas: data.aprobacionesRequeridas } }
+      return { key: "Tu decisión quedó registrada. Aprobaciones reunidas: {votos} de {requeridas}." as const, values: { votos: data.aprobaciones, requeridas: data.aprobacionesRequeridas }, exigencia: data }
     },
     onSuccess: async resultado => {
       informar(resultado)
@@ -80,7 +86,9 @@ export function DecisionesRefinanciacion({ agencia }: { agencia: string }) {
       <Button className="w-fit" variant="outline" disabled={bandeja.isFetching} onClick={() => { void bandeja.refetch() }}>{t("Recargar revisiones")}</Button>
     </div>}
     {bandeja.data?.length === 0 && <p>{t("No tienes revisiones pendientes en esta agencia.")}</p>}
-    {mensaje && <p role="status">{t(mensaje.key, mensaje.values)}</p>}
+    {mensaje && <p role="status">{t(mensaje.key, mensaje.values)}{mensaje.exigencia?.ponderacion != null && mensaje.exigencia.ponderacionRequerida != null
+      && " " + t("· Ponderación {suma} de {requerida}", { suma: mensaje.exigencia.ponderacion, requerida: mensaje.exigencia.ponderacionRequerida })}</p>}
+    {mensaje?.exigencia && <dl className="grid gap-2 sm:grid-cols-2"><OrganosYMotivos organos={mensaje.exigencia.organosRequeridos} motivos={mensaje.exigencia.motivos} /></dl>}
     <ul className="grid gap-2">{bandeja.data?.map(fila => <li key={fila.idRevision}>
       <Button variant="outline" className="h-auto w-full justify-start whitespace-normal text-left"
         aria-pressed={fila.idRevision === seleccion} disabled={accion.isPending} onClick={() => {

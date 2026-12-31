@@ -55,6 +55,7 @@ export const clientesRelacionesLocalizationMessages = {
   "Firmante agregado.": "Signatory added.",
   "Vínculo finalizado.": "Relationship ended.",
   "Cónyuge": "Spouse",
+  "Sujeto a cupo": "Subject to credit quota",
   "Agregar vínculo": "Add relationship",
   "Selecciona el tipo de vínculo y la persona relacionada.": "Select the relationship type and related person.",
   "El vínculo de {type} quedará en el historial.": "The {type} relationship will remain in the history.",
