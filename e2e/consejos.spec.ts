@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page, type Route } from '@playwright/test'
 
 const agencia = { idAgencia: '001', codigo: 'MATRIZ', nombre: 'Matriz', tipoAgencia: 'Matriz', provincia: 'Pichincha', ciudad: 'Quito', estado: 'A', principal: true }
 const organo = { idOrgano: 1, tipo: 'ConsejoAdministracion', nombre: 'Consejo QA', atribuciones: 'Dirigir', modalidadAsamblea: null, principalesEstatuto: 5, aniosPeriodo: 4, estado: 'A', version: 1 }
@@ -78,6 +78,28 @@ test('#1021 registra a un vocal, consulta otra fecha y explica un cese rechazado
 
   await page.getByLabel('Vigente al').fill('2025-06-30')
   await expect.poll(() => api.fechas.at(-1)).toBe('2025-06-30')
+})
+
+test('#1028 sin el aporte mínimo no se registra y el diálogo dice cuánto falta; con él, sí', async ({ page }) => {
+  await simular(page, ['ADMIN'])
+  const rechazar = (route: Route) => route.request().method() === 'POST'
+    ? route.fulfill({ status: 422, json: { code: 'REQUISITO_APORTES_NO_CUMPLIDO', detail: 'x', traceId: 'traza-qa-0002', bloqueos: ['Requiere USD 100.00 en aportes y tiene USD 40.00.'] } })
+    : route.fallback()
+  await page.route('**/organizacion/gobierno/miembros', rechazar)
+  await page.goto('/organizacion/consejos')
+  await page.getByRole('button', { name: 'Registrar miembro' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('Órgano').selectOption('1')
+  await dialogo.getByLabel('Cargo').selectOption('Vocal')
+  await dialogo.getByLabel('Cliente').fill('luis')
+  await dialogo.getByRole('button', { name: /Luis QA/ }).click()
+  await dialogo.getByLabel('Fecha de elección').fill('2026-03-01')
+  await dialogo.getByRole('button', { name: 'Guardar' }).click()
+  await expect(dialogo.getByText('El cliente no tiene el aporte mínimo para ocupar un cargo. Requiere USD 100.00 en aportes y tiene USD 40.00.')).toBeVisible()
+  await page.unroute('**/organizacion/gobierno/miembros', rechazar)
+  await dialogo.getByRole('button', { name: 'Guardar' }).click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Anotar registro de Luis QA' })).toBeVisible()
 })
 
 test('quien audita consulta sin acciones y un cajero no entra', async ({ page }) => {

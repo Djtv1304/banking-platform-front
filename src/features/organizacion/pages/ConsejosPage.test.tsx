@@ -288,6 +288,17 @@ describe('formularios', () => {
     expect(guardado).not.toHaveBeenCalled()
   })
 
+  it.each(formularios.filter(([nombre]) => ['Registrar miembro', 'Anotar registro'].includes(nombre)))('%s: sin el aporte mínimo dice cuánto exige y cuánto tiene', async (_nombre, dialogo, valores) => {
+    const detalle = 'Requiere USD 100.00 en aportes y tiene USD 40.00.'
+    vi.spyOn(apiClient, 'post').mockRejectedValue(new ApiError('Rechazo', 422, 'REQUISITO_APORTES_NO_CUMPLIDO', [], undefined, [detalle]))
+    prueba.valores = valores
+    pintar(dialogo)
+    await prueba.enviar!()
+    await vi.waitFor(() => expect(prueba.rechazo).not.toBeNull())
+    expect(pintar(dialogo)).toContain(`El cliente no tiene el aporte mínimo para ocupar un cargo. ${detalle}`)
+    expect(guardado).not.toHaveBeenCalled()
+  })
+
   it('«Puesto» sale solo en un período anterior de vocal principal, y «Resolución» al elegirlo', () => {
     const campos = (valores: Record<string, unknown>) => {
       prueba.valores = { idOrgano: '1', cargo: 'Vocal', esHistorico: true, ...valores }
