@@ -3,6 +3,7 @@
 
 export { Aviso, Cargando } from '@/shared/ui/aviso';
 export { Badge, badgeVariants } from '@/shared/ui/badge';
+export { BuscadorRemoto } from '@/shared/ui/buscador-remoto'
 export { Button, buttonVariants } from '@/shared/ui/button';
 export { Checkbox } from '@/shared/ui/checkbox';
 export { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/shared/ui/collapsible';
