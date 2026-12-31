@@ -128,7 +128,7 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
         </Seleccion>
       </Campo>
       <Campo id="miembro-cliente" label={t('Cliente')} error={errors.idCliente?.message}>
-        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente id="miembro-cliente" onChange={field.onChange} />} />
+        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente id="miembro-cliente" className={inputClassName} onChange={field.onChange} />} />
       </Campo>
       {conCalidad(cargo ?? '') && <Campo id="miembro-calidad" label={t('Calidad')}>
         <Seleccion id="miembro-calidad" {...register('calidad', { onChange: limpiar })}>
