@@ -39,6 +39,8 @@ Los requisitos son informativos: los comprueba el backend al calcular la propues
 - Al registrar una refinanciación, el backend devuelve el nivel y las firmas, pero no el órgano, la ponderación ni los
   motivos. La bandeja de revisiones tampoco los trae; aparecen al registrar una decisión.
 
+Las correcciones propuestas y los defectos ajenos a BPM-I01 están en [bpm-i01-pendientes.md](bpm-i01-pendientes.md).
+
 ## Límites de negocio
 
 | Límite | Dónde se configura | Alcance | Valores |
@@ -87,8 +89,9 @@ No fusionar el PR hasta completar todas. El ambiente vigente de desarrollo en Az
 `develop` y las previews (`previews.vars` en `wrangler.jsonc`); no usar `backend-dev` para esta validación.
 
 - [ ] Regla de ponderación validada por el responsable de la HU.
-- [ ] Migraciones de #1099/#1100 aplicadas y verificadas en la base de `backend-dev2`.
-- [ ] Backend de #1099/#1100 desplegado en `backend-dev2`. El anterior rechaza los campos nuevos.
+- [x] Migraciones de #1099/#1100 aplicadas y verificadas en `CooperativaDB`. Confirmado por eliz121 el 31/12/2026.
+- [x] Backend de #1099/#1100 desplegado en `backend-dev2`. Confirmado por eliz121 el 31/12/2026.
+- [x] Cuatro simulaciones integradas correctas contra `backend-dev2`. Confirmado por eliz121 el 31/12/2026.
 - [ ] **Aprobadores** propuestos desde la preview del PR y aprobados en cada cooperativa, con tantos miembros del Consejo como firmas se exijan.
 - [ ] Guía de QA completada en la preview del PR contra `backend-dev2`.
 
