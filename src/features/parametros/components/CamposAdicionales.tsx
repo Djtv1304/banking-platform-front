@@ -28,16 +28,17 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
   if (!usuario?.idOrganizacion) return null
   const sesion = [usuario.idOrganizacion, usuario.idUsuario] as const
   const claveEditor = JSON.stringify([...sesion, recurso, idRecurso])
+  const esFichaCliente = recurso === 'clientes' || recurso === 'empresas'
   const verPanelPersonal = recurso !== 'garantias' || usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN')
 
   return (
     <details onToggle={(evento) => setAbierto(evento.currentTarget.open)} className="rounded-2xl border bg-card p-4">
-      <summary className="cursor-pointer font-semibold text-heading">{t('Campos adicionales')}</summary>
+      <summary className="cursor-pointer font-semibold text-heading">{t(recurso === 'empresas' ? 'Campos adicionales de la empresa' : 'Campos adicionales')}</summary>
       {abierto && <EditorCampos key={claveEditor} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />}
-      {abierto && recurso === 'clientes' && (
-        <CamposPersonalesCliente key={`personales:${claveEditor}`} idRecurso={idRecurso} sesion={sesion} />
+      {abierto && esFichaCliente && (
+        <CamposPersonalesCliente key={`personales:${claveEditor}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
       )}
-      {abierto && recurso !== 'clientes' && verPanelPersonal && (
+      {abierto && !esFichaCliente && verPanelPersonal && (
         <CamposPersonales key={`personales:${claveEditor}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
       )}
     </details>
@@ -120,8 +121,8 @@ function ControlCampo({ campo, bloqueado, permitirConservar = false }: {
   )
 }
 
-function CamposPersonalesCliente(props: { idRecurso: number | string; sesion: readonly [string, string] }) {
-  return usePuedeVerSensible() ? <CamposPersonales recurso="clientes" {...props} /> : null
+function CamposPersonalesCliente(props: Parameters<typeof CamposPersonales>[0]) {
+  return usePuedeVerSensible() ? <CamposPersonales {...props} /> : null
 }
 
 function CamposPersonales({ recurso, idRecurso, sesion }: {

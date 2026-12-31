@@ -43,6 +43,7 @@ describe('valores de campos adicionales', () => {
     ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales'],
     ['oficinas', '001', '/api/v1/organizacion/agencias/001/campos-adicionales'],
     ['clientes', 15, '/api/v1/clientes/15/campos-adicionales'],
+    ['empresas', 15, '/api/v1/clientes/15/campos-adicionales?ambito=EMPRESA'],
     ['garantias', 15, '/api/v1/creditos/bienes-garantia/15/campos-adicionales'],
   ] as const)('usa la operación de %s con el identificador solicitado', async (recurso, id, ruta) => {
     const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [campo], status: 200 })
@@ -76,6 +77,7 @@ describe('valores de campos adicionales', () => {
 
 describe.each([
   ['clientes', 15, '/api/v1/clientes/15/campos-adicionales/personales'],
+  ['empresas', 15, '/api/v1/clientes/15/campos-adicionales/personales?ambito=EMPRESA'],
   ['garantias', 15, '/api/v1/creditos/bienes-garantia/15/campos-adicionales/personales'],
   ['productos', 15, '/api/v1/productos/15/campos-adicionales/personales'],
   ['canales', 15, '/api/v1/catalogos/canales/15/campos-adicionales/personales'],
@@ -100,8 +102,10 @@ describe.each([
     await expect(desafiarCampoPersonal(recurso, id, 'referencia')).resolves.toEqual(desafio)
     await expect(revelarCampoPersonal(recurso, id, 'referencia', prueba)).resolves.toEqual({ valor: 'privado' })
     expect(put).toHaveBeenCalledWith(ruta, { valores: { referencia: 'privado' } })
-    expect(post).toHaveBeenNthCalledWith(1, `${ruta}/revelacion/desafio`, { clave: 'referencia' })
-    expect(post).toHaveBeenNthCalledWith(2, `${ruta}/revelacion`, { clave: 'referencia', ...prueba })
+    const [camino, ambito] = ruta.split('?')
+    const consulta = ambito ? `?${ambito}` : ''
+    expect(post).toHaveBeenNthCalledWith(1, `${camino}/revelacion/desafio${consulta}`, { clave: 'referencia' })
+    expect(post).toHaveBeenNthCalledWith(2, `${camino}/revelacion${consulta}`, { clave: 'referencia', ...prueba })
   })
 
   it('rechaza desafíos sin MFA obligatorio', async () => {

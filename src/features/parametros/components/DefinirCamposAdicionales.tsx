@@ -10,10 +10,10 @@ import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Input, Textarea } from '@/shared/ui'
 
 const claseSelect = 'rounded-lg border border-border bg-field px-3 py-2'
-const etiquetasAmbito = { PRODUCTO: 'Producto', CLIENTE: 'Cliente', GARANTIA: 'Garantía', OFICINA: 'Oficina', CANAL: 'Canal' } as const
+const etiquetasAmbito = { PRODUCTO: 'Producto', CLIENTE: 'Cliente', EMPRESA: 'Empresa', GARANTIA: 'Garantía', OFICINA: 'Oficina', CANAL: 'Canal' } as const
 const etiquetasTipo = { TEXTO: 'Texto', ENTERO: 'Número entero', DECIMAL: 'Número decimal', FECHA: 'Fecha', BOOLEANO: 'Sí o no' } as const
 const recursoPorAmbito: Record<(typeof ambitosCampo)[number], RecursoCampos> = {
-  PRODUCTO: 'productos', CLIENTE: 'clientes', GARANTIA: 'garantias', OFICINA: 'oficinas', CANAL: 'canales',
+  PRODUCTO: 'productos', CLIENTE: 'clientes', EMPRESA: 'empresas', GARANTIA: 'garantias', OFICINA: 'oficinas', CANAL: 'canales',
 }
 
 export function DefinirCamposAdicionales() {

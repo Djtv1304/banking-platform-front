@@ -15,21 +15,23 @@ const campoSchema = z.object({
 export type CampoAdicional = z.infer<typeof campoSchema>
 export type ValoresCampos = Record<string, string | boolean | null>
 
-export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'garantias'
+export type RecursoCampos = 'productos' | 'canales' | 'oficinas' | 'clientes' | 'empresas' | 'garantias'
 
 export function prefijoCampos(recurso: RecursoCampos, sesion: readonly [string, string], personal = false) {
   return [personal ? 'campos-adicionales-personales' : 'campos-adicionales', recurso, ...sesion] as const
 }
 
-function endpoint(recurso: RecursoCampos, id: number | string) {
+function endpoint(recurso: RecursoCampos, id: number | string, ruta = '') {
   const bases = {
     productos: () => PRODUCTOS_ENDPOINTS.producto(Number(id)),
     canales: () => `/api/v1/catalogos/canales/${id}`,
     oficinas: () => `/api/v1/organizacion/agencias/${encodeURIComponent(id)}`,
     clientes: () => `/api/v1/clientes/${encodeURIComponent(id)}`,
+    empresas: () => `/api/v1/clientes/${encodeURIComponent(id)}`,
     garantias: () => `/api/v1/creditos/bienes-garantia/${encodeURIComponent(id)}`,
   } satisfies Record<RecursoCampos, () => string>
-  return `${bases[recurso]()}/campos-adicionales`
+  const ambito = recurso === 'empresas' ? '?ambito=EMPRESA' : ''
+  return `${bases[recurso]()}/campos-adicionales${ruta}${ambito}`
 }
 
 export async function consultarCampos(recurso: RecursoCampos, id: number | string, signal?: AbortSignal) {
@@ -45,12 +47,8 @@ export async function guardarCampos(recurso: RecursoCampos, id: number | string,
   await apiClient.put(endpoint(recurso, id), { valores })
 }
 
-function personales(recurso: RecursoCampos, id: number | string) {
-  return `${endpoint(recurso, id)}/personales`
-}
-
 export async function consultarCamposPersonales(recurso: RecursoCampos, id: number | string, signal?: AbortSignal) {
-  const { data, status } = await apiClient.get<unknown>(personales(recurso, id), { signal })
+  const { data, status } = await apiClient.get<unknown>(endpoint(recurso, id, '/personales'), { signal })
   const campos = campoSchema.extend({ valor: z.null() }).array().safeParse(data)
   if (!campos.success) {
     throw new ApiError('No se pudieron cargar los campos personales.', status, 'respuesta_invalida')
@@ -59,11 +57,11 @@ export async function consultarCamposPersonales(recurso: RecursoCampos, id: numb
 }
 
 export async function guardarCamposPersonales(recurso: RecursoCampos, id: number | string, valores: ValoresCampos) {
-  await apiClient.put(personales(recurso, id), { valores })
+  await apiClient.put(endpoint(recurso, id, '/personales'), { valores })
 }
 
 export async function desafiarCampoPersonal(recurso: RecursoCampos, id: number | string, clave: string) {
-  const { data, status } = await apiClient.post<unknown>(`${personales(recurso, id)}/revelacion/desafio`, { clave })
+  const { data, status } = await apiClient.post<unknown>(endpoint(recurso, id, '/personales/revelacion/desafio'), { clave })
   const desafio = z.object({
     idDesafio: z.string().min(1),
     comprobante: z.string().min(1),
@@ -81,7 +79,7 @@ export async function revelarCampoPersonal(recurso: RecursoCampos, id: number | 
   comprobante?: string
   codigo?: string
 }) {
-  const { data, status } = await apiClient.post<unknown>(`${personales(recurso, id)}/revelacion`, { clave, ...prueba })
+  const { data, status } = await apiClient.post<unknown>(endpoint(recurso, id, '/personales/revelacion'), { clave, ...prueba })
   const respuesta = z.object({ valor: z.string().nullable() }).safeParse(data)
   if (!respuesta.success) {
     throw new ApiError('No se pudo mostrar el campo personal.', status, 'respuesta_invalida')

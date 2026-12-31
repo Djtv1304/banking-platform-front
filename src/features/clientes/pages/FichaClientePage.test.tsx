@@ -8,7 +8,7 @@ import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { FichaClientePage } from '@/features/clientes/pages/FichaClientePage'
 import { TranslationScope } from '@/shared/i18n/translation-scope'
 
-const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[], modulos: undefined as string[] | undefined, organizacion: 'org-a' }))
+const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] as string[], modulos: undefined as string[] | undefined, organizacion: 'org-a', tipo: 'Natural' as Cliente['tipoCliente'] }))
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/features/auth', async () => ({
@@ -41,7 +41,7 @@ const cliente: Cliente = {
   fechaRegistro: '2026-11-06T10:00:00Z', direcciones: [], emailVerificado: false, idAgenciaRegistro: '001',
 }
 vi.mock('@/features/clientes/hooks/useConsultaClientes', () => ({
-  useCliente: () => ({ data: cliente, isPending: false, isError: false, error: null }),
+  useCliente: () => ({ data: { ...cliente, tipoCliente: h.tipo }, isPending: false, isError: false, error: null }),
   useArchivosCliente: () => ({ data: undefined, isError: false, isSuccess: false }),
 }))
 
@@ -55,7 +55,7 @@ const render = (hash = '', idioma: 'es' | 'en' = 'es', cache = new QueryClient()
   </TranslationScope.Provider>,
 )
 
-beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR']; h.organizacion = 'org-a' })
+beforeEach(() => { h.funciones = ['clientes.consultar']; h.roles = ['ASESOR']; h.organizacion = 'org-a'; h.tipo = 'Natural' })
 
 describe('E5-05 · ficha con datos enmascarados por sección', () => {
   it('muestra el historial simulado solo a roles de ficha completa sin compartir caché entre organizaciones', () => {
