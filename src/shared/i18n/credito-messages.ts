@@ -26,8 +26,6 @@ export const creditoMessages = {
   "Sin garantía": "No guarantee",
   "Sujeta a cupo": "Subject to credit quota",
   "Persona vinculada": "Related party",
-  "Consejo de Administración": "Board of Directors",
-  "Gerencia": "Management",
   "Oficina del crédito": "Loan branch",
   "Aplicar desde este monto (USD)": "Apply from this amount (USD)",
   "Nivel del aprobador": "Approver level",
