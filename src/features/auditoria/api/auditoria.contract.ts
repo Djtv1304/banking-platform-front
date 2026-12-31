@@ -102,6 +102,8 @@ export interface FiltrosBusqueda {
   codigoEvento?: string
   resultado?: 'Exitoso' | 'Fallido'
   tipoObjetivo?: string
+  cedula?: string
+  numeroCuenta?: string
   idObjetivo?: string
   origen?: string
   canal?: string

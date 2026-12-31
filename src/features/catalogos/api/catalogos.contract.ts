@@ -18,6 +18,7 @@ export const CATALOGOS_ENDPOINTS = {
   ciudades: (codigoPais: string) => `${BASE}/paises/${encodeURIComponent(codigoPais)}/ciudades`,
   actividadesEconomicas: `${BASE}/actividades-economicas`,
   tiposAntecedente: `${BASE}/tipos-antecedente`,
+  motivosEstadoTarjeta: `${BASE}/motivos-estado-tarjeta/vigentes`,
   denominaciones: `${BASE}/denominaciones`,
   agencias: `${BASE}/agencias`,
   redes: `${BASE}/redes`,

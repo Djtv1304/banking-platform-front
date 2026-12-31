@@ -19,12 +19,15 @@ vi.mock('@/shared/ui', () => ({
   Label: ({ children, htmlFor }: ComponentProps<'label'>) => <label htmlFor={htmlFor}>{children}</label>,
   Select: div,
   SelectContent: div,
-  SelectItem: div,
+  SelectItem: ({ value, children }: { value: string; children: ReactNode }) => <span data-valor={value}>{children}</span>,
   SelectTrigger: ({ id }: ComponentProps<'button'>) => <button id={id} />,
   SelectValue: () => null,
 }))
 vi.mock('@/features/tarjetas/hooks/useAccionesTarjeta', () => ({
   useCambiarEstadoTarjeta: () => ({ isPending: false, isError: false, mutate: vi.fn() }),
+}))
+vi.mock('@/features/catalogos', () => ({
+  useMotivosEstadoTarjeta: () => ({ data: ['ROBO'], isPending: false, isError: false }),
 }))
 
 const tarjeta = { idTarjeta: 7, numeroEnmascarado: '5412 **** **** 0007', estadoActual: 'Activa' } as Tarjeta
@@ -49,6 +52,8 @@ describe('CambiarEstadoTarjetaDialog', () => {
     expect(salida).toContain('Causa del bloqueo')
     expect(salida).toContain('Detalle (opcional)')
     expect(salida).not.toContain('id="estado-motivo"')
+    expect(salida).toContain('data-valor="Robo"')
+    expect(salida).not.toContain('data-valor="Pérdida"')
   })
 
   it('avisa que cancelar, anular o cerrar no se puede deshacer', () => {

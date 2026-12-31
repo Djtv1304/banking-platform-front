@@ -119,7 +119,7 @@ export const motivoFormSchema = z.object({
 /** Causas de bloqueo (JPRFM-2026-048-T: bloqueo inmediato con motivo y trazabilidad) */
 export const CAUSAS_BLOQUEO = ['Pérdida', 'Robo', 'Sospecha de fraude', 'Pedido del cliente', 'Otra'] as const
 export type CausaBloqueo = (typeof CAUSAS_BLOQUEO)[number]
-const CODIGOS_MOTIVO: Record<CausaBloqueo, string> = {
+export const CODIGOS_MOTIVO: Record<CausaBloqueo, string> = {
   'Pérdida': 'PERDIDA',
   Robo: 'ROBO',
   'Sospecha de fraude': 'SOSPECHA_FRAUDE',
