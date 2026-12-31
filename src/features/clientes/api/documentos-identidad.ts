@@ -11,6 +11,8 @@ const reglaSchema = z.object({
   longitudMaxima: z.number(), aplicaNatural: z.boolean(), aplicaJuridico: z.boolean(),
   digitoVerificadorBloquea: z.boolean(), requierePais: z.boolean(), requiereVencimiento: z.boolean(), permitePrincipal: z.boolean(),
   accionAlVencer: z.enum(['Avisar', 'Suspender']), activo: z.boolean(), version: z.string(),
+  admiteVigencia: z.boolean().optional(), vigente: z.boolean().optional(),
+  vigenciaDesde: z.iso.date().nullish(), vigenciaHasta: z.iso.date().nullish(),
 })
 
 const fichaDocumentoSchema = z.object({
@@ -28,9 +30,12 @@ const CLIENTE: Record<string, string> = { CED: 'C', RUC: 'R', PAS: 'P' }
 export const codigoCatalogo = (tipo: string) => CATALOGO[tipo] ?? tipo
 export const codigoCliente = (tipo: string) => CLIENTE[tipo] ?? tipo
 
-export const useTiposIdentidad = () => useQuery({
-  queryKey: ['catalogos', 'tipos-documento'],
-  queryFn: async ({ signal }) => z.array(reglaSchema).parse((await apiClient.get(RUTA_TIPOS, { signal })).data),
+export const useTiposIdentidad = (incluirNoVigentes = false) => useQuery({
+  queryKey: ['catalogos', 'tipos-documento', incluirNoVigentes],
+  queryFn: async ({ signal }) => z.array(reglaSchema).parse((await apiClient.get(RUTA_TIPOS, {
+    signal,
+    params: incluirNoVigentes ? { incluirNoVigentes: true } : undefined,
+  })).data),
 })
 
 export async function comprobarDocumento(documento: {
@@ -63,7 +68,7 @@ export async function solicitarPrincipal(id: number, documento: number, datos: R
   return aceptadaSchema.parse((await apiClient.put(ruta(id) + '/' + documento + '/principal', datos)).data)
 }
 
-export async function solicitarTipo(datos: Omit<TipoIdentidad, 'version'> & { motivo: string; version?: string }) {
+export async function solicitarTipo(datos: Omit<TipoIdentidad, 'version' | 'admiteVigencia' | 'vigente'> & { motivo: string; version?: string }) {
   const { codigo, ...cambio } = datos
   const respuesta = cambio.version
     ? await apiClient.patch(RUTA_TIPOS + '/' + codigo, cambio)
