@@ -99,6 +99,7 @@ function DialogoDecision({ idCampana, seleccion, alCerrar, alGuardar }: {
         <DialogDescription>{seleccion.acceso.nombre} · {formatRol(seleccion.acceso.codigoAcceso)}</DialogDescription>
         <form onSubmit={guardar} className="space-y-3">
           {seleccion.decision === 'Retirar' && <Aviso>{t('El retiro quita este rol y cierra las sesiones activas de la persona en la cooperativa.')}</Aviso>}
+          {seleccion.decision === 'Confirmar' && <label><input required type="checkbox" /> Confirmo que este acceso sigue siendo necesario y se limita a las funciones asignadas.</label>}
           <Label htmlFor="cert-comentario">{t('Comentario de la decisión')}</Label>
           <Textarea id="cert-comentario" required maxLength={500} value={comentario} onChange={(e) => setComentario(e.target.value)} disabled={cambio.isPending} />
           {cambio.isError && <ErrorApi error={cambio.error} />}
@@ -135,6 +136,7 @@ export function CertificacionAccesosPage() {
       {lista.isPending && <p role="status">{t('Cargando campañas…')}</p>}
       {lista.isError && <ErrorApi error={lista.error} reintentar={() => void lista.refetch()} />}
       {lista.isSuccess && hasAnyRole(usuario?.roles ?? [], ['ADMIN']) && <CrearCampanaCertificacion alCrear={() => void lista.refetch()} />}
+      {lista.data?.some(c => !c.cerradaUtc && Date.parse(c.venceUtc) <= lista.dataUpdatedAt) && <p role="alert">Hay certificaciones vencidas. Solicita una nueva revisión a Seguridad.</p>}
       {lista.data?.length === 0 && <Aviso>{t('Todavía no tienes campañas asignadas.')}</Aviso>}
       {!!lista.data?.length && (
         <div className="max-w-md space-y-2">

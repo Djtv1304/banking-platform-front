@@ -14,7 +14,7 @@ export const esquemaFiltros = z.object({
   codigoEvento: texto,
   resultado: z.enum(['', 'Exitoso', 'Fallido']),
   tipoObjetivo: opcional(/^[a-z_]{1,40}$/, 'Elige un tipo de la lista.'),
-  idObjetivo: texto,
+  cedula: texto.optional(), numeroCuenta: texto.optional(), idObjetivo: texto,
   origen: texto,
   canal: texto,
   correlacion: z.string().trim().max(64, 'Máximo 64 caracteres.'),
@@ -55,6 +55,8 @@ export function aFiltros(form: FormularioFiltros): Filtros {
   for (const clave of ['agencia', 'modulo', 'codigoEvento', 'tipoObjetivo', 'idObjetivo', 'origen', 'canal', 'correlacion'] as const) {
     if (form[clave]) filtros[clave] = form[clave]
   }
+  if (form.cedula) filtros.cedula = form.cedula
+  if (form.numeroCuenta) filtros.numeroCuenta = form.numeroCuenta
   if (form.resultado) filtros.resultado = form.resultado
   if (form.usuario) filtros.usuario = Number(form.usuario)
   if (form.idSolicitud) filtros.idSolicitud = Number(form.idSolicitud)
