@@ -88,6 +88,8 @@ export type LoginErrorCode =
   | 'LOGIN_CANCELADO'
   | 'SOLICITUD_INVALIDA'
   | 'CREDENCIALES_INVALIDAS'
+  /** Solo el callback con identidad verificada incluye bloqueoHasta en ISO 8601 con zona. */
+  | 'BLOQUEO_TEMPORAL'
   | 'AUTENTICACION_NO_DISPONIBLE'
   | 'USUARIO_NO_HABILITADO'
   /** El usuario ya tiene una sesión abierta en otro dispositivo; esa sesión sigue */

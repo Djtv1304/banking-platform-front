@@ -20,6 +20,15 @@ export function formatDateTime(language: Language, iso: string) {
   }).format(fecha)
 }
 
+export function horaYFechaEcuador(language: Language, instante: number) {
+  const timeZone = 'America/Guayaquil'
+  const locale = LOCALES[language]
+  return {
+    hora: new Intl.DateTimeFormat(locale, { timeZone, timeStyle: 'medium', hourCycle: 'h23' }).format(instante),
+    fecha: new Intl.DateTimeFormat(locale, { timeZone, dateStyle: 'long' }).format(instante),
+  }
+}
+
 export function monthName(language: Language, index: number) {
   return new Intl.DateTimeFormat(LOCALES[language], { month: 'long', timeZone: 'UTC' })
     .format(new Date(Date.UTC(2000, index, 1)))

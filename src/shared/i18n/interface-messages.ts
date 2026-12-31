@@ -99,6 +99,8 @@ export const interfaceMessages = {
   "Cada operación queda registrada con tu usuario.": "Each operation is recorded under your account.",
   "Cancelaste el inicio de sesión. Puedes intentarlo nuevamente cuando quieras.": "You canceled sign-in. You can try again whenever you're ready.",
   "Tu solicitud de ingreso caducó o no es válida. Vuelve a iniciar sesión.": "Your sign-in request expired or is invalid. Sign in again.",
+  "Acceso bloqueado temporalmente": "Access temporarily locked",
+  "Has superado el límite de intentos fallidos. Podrás volver a intentar ingresar a partir de las {hora} del {fecha}.": "You have exceeded the limit for failed sign-in attempts. You can try signing in again at {hora} on {fecha}.",
   "No pudimos verificar tus credenciales. Inténtalo nuevamente.": "We couldn't verify your credentials. Try again.",
   "El servicio de acceso no está disponible en este momento. Inténtalo nuevamente en unos minutos.": "The sign-in service is unavailable. Try again in a few minutes.",
   "Tu usuario no está habilitado para ingresar. Contacta al administrador.": "Your account isn't enabled for sign-in. Contact your administrator.",

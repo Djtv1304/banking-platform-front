@@ -195,6 +195,26 @@ test('the browser language does not change the system language', async ({ page }
   await expectLogin(page, 'es')
 })
 
+test('1069 · bloqueo temporal en hora de Ecuador y aviso genérico sin vencimiento', async ({ page }) => {
+  await mockApi(page)
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => Object.defineProperty(navigator, 'languages', { value: ['es-EC'] }))
+  await page.goto('/login?error=BLOQUEO_TEMPORAL&bloqueoHasta=2099-01-02T02:15:32%2B00:00&return_to=%2Finicio')
+  const aviso = page.getByRole('alert')
+  await expect(aviso).toContainText('Acceso bloqueado temporalmente')
+  await expect(aviso).toContainText('21:15:32 del 1 de enero de 2099')
+  await expect(page).toHaveURL(/\/login\?return_to=%2Finicio$/)
+  expect(await aviso.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Idioma', exact: true }).click()
+  await page.getByRole('menuitemradio', { name: 'English' }).click()
+  await expect(aviso).toContainText('21:15:32 on January 1, 2099')
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  await expect(aviso).toBeVisible()
+  await page.goto('/login?error=BLOQUEO_TEMPORAL')
+  await expect(aviso).toContainText("We couldn't verify your credentials.")
+})
+
 test('keyboard selection persists through browser language changes and keeps the theme', async ({ page }, testInfo) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await page.addInitScript(() => {
