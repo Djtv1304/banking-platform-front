@@ -208,7 +208,6 @@ export const cuentasMessages = {
   "Motivo de liquidación": "Liquidation reason",
   "Motivo de cierre": "Closure reason",
   "Motivo de cierre del catálogo": "Closure reason from the catalog",
-  "Escribir otro motivo": "Enter another reason",
   "Solicitar cierre": "Request closure",
   "Descargando…": "Downloading…",
   "Cupo personalizado ·": "Custom limit ·",
