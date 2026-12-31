@@ -8,7 +8,7 @@ import { centavosDeTexto } from '@/shared/lib/monto'
 import { Button, ErrorApi, Input, Label, MontoInput } from '@/shared/ui'
 import { toApiError } from '@/shared/api'
 import {
-  consultarRetenciones, RETENCIONES_TIPO, solicitarLiberacion, solicitarRetencion, type TipoRetencion,
+  consultarRetenciones, consultarTiposRetencion, RETENCIONES_TIPO, solicitarLiberacion, solicitarRetencion, type TipoRetencion,
 } from '@/features/cuenta/api/retenciones.api'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
 import { PagoJudicialRetencion } from '@/features/cuenta/components/PagoJudicialRetencion'
@@ -36,7 +36,7 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
   const puedeLeerEvidencia = permisos?.includes('cli-archivo-ver') ?? false
   const [montoAlta, setMontoAlta] = useState('')
   const [errorMonto, setErrorMonto] = useState(false)
-  const [tipoAlta, setTipoAlta] = useState<TipoRetencion>('OrdenJudicial')
+  const [tipoAlta, setTipoAlta] = useState<TipoRetencion | ''>('')
   const [modo, setModo] = useState<Modo | null>(null)
   const [aceptada, setAceptada] = useState<number | null>(null)
   const [evidencia, setEvidencia] = useState<ArchivoCliente | null>(null)
@@ -44,6 +44,13 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
     queryKey: ['cuentas', 'retenciones', idCuenta],
     queryFn: () => consultarRetenciones(idCuenta),
   })
+  const tipos = useQuery({
+    queryKey: ['catalogos', 'tipos-retencion'],
+    queryFn: consultarTiposRetencion,
+    enabled: modo?.tipo === 'alta',
+  })
+  const tipoElegido = tipos.data?.find(({ codigo }) => codigo === tipoAlta)?.codigo
+  const hayTipos = Boolean(tipos.data?.length)
   const enviar = useMutation({
     mutationFn: async (form: FormData) => {
       const motivo = String(form.get('motivo') ?? '').trim()
@@ -73,7 +80,7 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
     enviar.reset()
     setAceptada(null)
     setEvidencia(null)
-    setTipoAlta('OrdenJudicial')
+    setTipoAlta('')
     setMontoAlta('')
     setErrorMonto(false)
     setModo(siguiente)
@@ -84,12 +91,14 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
     if (enviar.isPending || porRevisar || (modo?.tipo === 'liberar' && modo.judicial && !evidencia)) return
     const formulario = new FormData(evento.currentTarget)
     if (modo?.tipo === 'alta') {
+      if (!tipoElegido || tipos.isFetching || tipos.isError) return
       const centavos = centavosDeTexto(montoAlta)
       if (centavos === null || centavos < 1) {
         setErrorMonto(true)
         return
       }
       formulario.set('monto', (centavos / 100).toFixed(2))
+      formulario.set('tipo', tipoElegido)
     }
     enviar.mutate(formulario)
   }
@@ -120,15 +129,19 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Label htmlFor="ret-tipo">{t("Tipo")}</Label>
-                <select id="ret-tipo" name="tipo" value={tipoAlta} onChange={e => setTipoAlta(e.target.value as TipoRetencion)} className="w-full rounded-md border border-border bg-background p-2">
-                  {Object.entries(RETENCIONES_TIPO).map(([codigo, nombre]) => <option key={codigo} value={codigo}>{t(nombre)}</option>)}
+                <select id="ret-tipo" name="tipo" value={tipoElegido ?? ''} required disabled={!hayTipos || tipos.isFetching || tipos.isError} onChange={e => setTipoAlta(e.target.value as TipoRetencion)} className="w-full rounded-md border border-border bg-background p-2">
+                  <option value="">{t("Selecciona un tipo de retención")}</option>
+                  {tipos.data?.map(({ codigo }) => <option key={codigo} value={codigo}>{t(RETENCIONES_TIPO[codigo])}</option>)}
                 </select>
+                {tipos.isFetching && <Cargando texto={t("Consultando tipos de retención…")} />}
+                {tipos.isError && <ErrorApi error={tipos.error} />}
+                {tipos.isSuccess && !hayTipos && <Aviso>{t("No hay tipos de retención vigentes.")}</Aviso>}
               </div>
               <div><Label htmlFor="ret-monto">{t("Monto (USD)")}</Label><MontoInput id="ret-monto" value={montoAlta} required aria-invalid={errorMonto}
                 onChange={monto => { setMontoAlta(monto); setErrorMonto(false) }} />
                 {errorMonto && <p role="alert" className="text-sm text-destructive">{t("Ingresa un monto mayor que cero con hasta dos decimales.")}</p>}</div>
               <div><Label htmlFor="ret-documento">{t("Documento de referencia")}</Label><Input id="ret-documento" name="documento" maxLength={60} required /></div>
-              <div><Label htmlFor="ret-fecha">{t("Fecha fin (opcional)")}</Label><Input id="ret-fecha" name="fecha" type="date" />{tipoAlta === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">{t("Último día contable admisible para pagar. El levantamiento requiere su propia orden.")}</p>}</div>
+              <div><Label htmlFor="ret-fecha">{t("Fecha fin (opcional)")}</Label><Input id="ret-fecha" name="fecha" type="date" />{tipoElegido === 'OrdenJudicial' && <p className="text-sm text-muted-foreground">{t("Último día contable admisible para pagar. El levantamiento requiere su propia orden.")}</p>}</div>
             </div>
           )}
           {modo.tipo === 'liberar' && modo.judicial && <EvidenciaJudicial
@@ -137,7 +150,7 @@ export function RetencionesCuenta({ idCuenta, idCliente, estadoCuenta, puedeGest
           {enviar.isError && <ErrorApi error={enviar.error} />}
           {porRevisar && <Link className="underline" to="/aprobaciones">{t("Consultar solicitudes antes de reintentar")}</Link>}
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" disabled={enviar.isPending || porRevisar || (modo.tipo === 'liberar' && modo.judicial && !evidencia)}>{t("Enviar a aprobación")}</Button>
+            <Button type="submit" disabled={enviar.isPending || porRevisar || (modo.tipo === 'alta' && (!tipoElegido || tipos.isFetching || tipos.isError)) || (modo.tipo === 'liberar' && modo.judicial && !evidencia)}>{t("Enviar a aprobación")}</Button>
             <Button type="button" variant="outline" disabled={enviar.isPending} onClick={() => abrir(null)}>{t("Cancelar")}</Button>
           </div>
         </form>
