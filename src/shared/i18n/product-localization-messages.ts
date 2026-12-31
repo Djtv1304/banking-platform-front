@@ -1,6 +1,11 @@
 export const productLocalizationMessages = {
   "Campos adicionales": "Additional fields",
   "Sujeto a cupo": "Subject to a credit limit",
+  "Consanguinidad": "Consanguinity",
+  "Afinidad": "Affinity",
+  "Grado de parentesco": "Degree of kinship",
+  "Selecciona un grado": "Select a degree",
+  "No hay vínculos personales registrados.": "No personal relationships recorded.",
   "Cargando campos adicionales…": "Loading additional fields…",
   "No hay campos adicionales visibles.": "There are no visible additional fields.",
   "Guardamos los campos adicionales.": "Additional fields saved.",

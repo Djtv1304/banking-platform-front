@@ -5,6 +5,7 @@ import { cierreMessages } from '@/shared/i18n/cierre-messages'
 import { reportesMessages } from '@/shared/i18n/reportes-messages'
 import { tareasMessages } from '@/shared/i18n/tareas-messages'
 import { lotesMessages } from '@/shared/i18n/lotes-messages'
+import { absorcionesMessages } from '@/shared/i18n/absorciones-messages'
 import { notificacionesMessages } from '@/shared/i18n/notificaciones-messages'
 import { alertasGestionMessages } from '@/shared/i18n/alertas-gestion-messages'
 import { auditoriaMessages } from '@/shared/i18n/auditoria-messages'
@@ -56,6 +57,7 @@ export const messageCatalogs = [
   reportesMessages,
   tareasMessages,
   lotesMessages,
+  absorcionesMessages,
   notificacionesMessages,
   alertasGestionMessages,
   auditoriaMessages,
@@ -97,6 +99,7 @@ export const english = {
   ...reportesMessages,
   ...tareasMessages,
   ...lotesMessages,
+  ...absorcionesMessages,
   ...notificacionesMessages,
   ...alertasGestionMessages,
   ...auditoriaMessages,

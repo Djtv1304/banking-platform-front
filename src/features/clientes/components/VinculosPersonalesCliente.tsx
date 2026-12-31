@@ -17,7 +17,10 @@ import { formatearFecha } from '@/features/clientes/lib/consulta'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
-const ETIQUETAS = { Conyuge: 'Cónyuge', Referencia: 'Referencia', SujetoCupo: 'Sujeto a cupo', Vinculado: 'Persona vinculada' } as const
+const ETIQUETAS = {
+  Conyuge: 'Cónyuge', Referencia: 'Referencia', SujetoCupo: 'Sujeto a cupo', Vinculado: 'Persona vinculada',
+  Consanguinidad: 'Consanguinidad', Afinidad: 'Afinidad',
+} as const
 /** Llevan los créditos al Consejo de Administración: el backend solo deja terminarlos a ADMIN */
 const REGULADOS: readonly TipoVinculoPersonal[] = ['SujetoCupo', 'Vinculado']
 const personaRequerida = new Error('Selecciona una persona.')
@@ -37,18 +40,24 @@ function FormularioVinculo({ id, edicion, tipos, disparador, cerrar, guardado }:
   const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const [tipoElegido, setTipo] = useState<TipoVinculoPersonal>()
   const tipo = tipoElegido && tipos.includes(tipoElegido) ? tipoElegido : tipos[0]
+  const [grado, setGrado] = useState('')
+  const maximoGrado = tipo === 'Consanguinidad' ? 4 : tipo === 'Afinidad' ? 2 : 0
   const [persona, setPersona] = useState<PersonaRelacionada | null>(null)
   const [fecha, setFecha] = useState('')
   const campo = useId()
   const alta = edicion === 'alta'
   const hoy = fechaEcuador.format(new Date())
   const fechaValida = z.iso.date().safeParse(fecha).success && fecha <= hoy && (alta || fecha >= edicion.fechaInicio)
-  const listo = fechaValida && (!alta || (persona !== null && tipo !== undefined))
+  const gradoValido = !maximoGrado || (Number(grado) >= 1 && Number(grado) <= maximoGrado)
+  const listo = fechaValida && (!alta || (persona !== null && tipo !== undefined && gradoValido))
   const mutacion = useMutation({
     mutationFn: async () => {
       if (edicion !== 'alta') return finalizarVinculoPersonal(id, edicion.idRelacion, fecha)
       if (!persona || !tipo) throw personaRequerida
-      await agregarVinculoPersonal(id, { tipo, idClienteRelacionado: persona.id, fechaInicio: fecha })
+      await agregarVinculoPersonal(id, {
+        tipo, idClienteRelacionado: persona.id, fechaInicio: fecha,
+        ...(maximoGrado ? { grado: Number(grado) } : {}),
+      })
     },
     onSuccess: guardado,
     retry: false,
@@ -64,11 +73,22 @@ function FormularioVinculo({ id, edicion, tipos, disparador, cerrar, guardado }:
         {alta && <>
           <Field id={`${campo}-tipo`} label={t('Tipo de vínculo')}>
             <select id={`${campo}-tipo`} className={`${fieldClassName} w-full border dark:scheme-dark`} value={tipo}
-              onChange={e => setTipo(tipos.find(opcion => opcion === e.target.value))}>
+              onChange={e => {
+                setTipo(tipos.find(opcion => opcion === e.target.value))
+                setGrado('')
+              }}>
               {tipos.map(opcion => <option key={opcion} value={opcion}>{t(ETIQUETAS[opcion])}</option>)}
             </select>
           </Field>
           <SelectorPersona titular={id} elegir={setPersona} etiqueta={t('Persona relacionada')} />
+          {maximoGrado > 0 && <Field id={`${campo}-grado`} label={t('Grado de parentesco')}>
+            <select id={`${campo}-grado`} className={`${fieldClassName} w-full border dark:scheme-dark`}
+              value={grado} onChange={e => setGrado(e.target.value)} required>
+              <option value="">{t('Selecciona un grado')}</option>
+              {Array.from({ length: maximoGrado }, (_, indice) => indice + 1).map(valor =>
+                <option key={valor} value={valor}>{valor}</option>)}
+            </select>
+          </Field>}
         </>}
         <FechaInput id={`${campo}-fecha`} label={alta ? t('Vigente desde') : t('Finaliza desde')} value={fecha}
           onChange={setFecha} onBlur={() => {}} inputClassName={fieldClassName} required
@@ -106,7 +126,9 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
     enabled: Boolean(usuario?.idOrganizacion && usuario.idUsuario),
   })
   const tiposRelacion = useTiposRelacion(editable)
-  const posibles: TipoVinculoPersonal[] = [...(admiteConyuge ? ['Conyuge'] as const : []), 'Referencia', ...REGULADOS]
+  const posibles: TipoVinculoPersonal[] = [
+    ...(admiteConyuge ? ['Conyuge', 'Referencia', 'Consanguinidad', 'Afinidad'] as const : ['Referencia'] as const), ...REGULADOS,
+  ]
   const tipos = posibles.filter(codigo => tiposRelacion.data?.includes(codigo))
   const [edicion, setEdicion] = useState<Edicion | null>(null)
   const [aviso, setAviso] = useState<'' | 'Vínculo agregado.' | 'Vínculo finalizado.'>('')
@@ -126,13 +148,14 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
     </div>
     {consulta.isPending ? <Cargando texto={t('Cargando vínculos…')} />
       : consulta.isError ? <EstadoPantalla estado="error" titulo={t('No pudimos consultar los vínculos.')} error={consulta.error} reintentar={() => void consulta.refetch()} />
-      : consulta.data.length === 0 ? <EstadoPantalla estado="vacio" titulo={admiteConyuge ? t('No hay cónyuge ni referencias registrados.') : t('No hay referencias registradas.')}
+      : consulta.data.length === 0 ? <EstadoPantalla estado="vacio" titulo={admiteConyuge ? t('No hay vínculos personales registrados.') : t('No hay referencias registradas.')}
         descripcion={t('Aquí también figuran las personas vinculadas y las sujetas a cupo.')} />
       : <div className="grid gap-3 sm:grid-cols-2">{consulta.data.map(vinculo => <article key={vinculo.idRelacion} className="grid content-start gap-3 rounded-xl border border-border bg-background p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-semibold break-words text-heading">{vinculo.nombre}</p>
             <p className="text-sm text-muted-foreground">{t(ETIQUETAS[vinculo.tipo])}</p>
+            {vinculo.grado != null && <p className="text-sm text-muted-foreground">{t('Grado de parentesco')}: {vinculo.grado}</p>}
           </div>
           <InsigniaEstado tono={vinculo.fechaFin ? 'neutro' : 'exito'} icono={null}>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')}</InsigniaEstado>
         </div>
