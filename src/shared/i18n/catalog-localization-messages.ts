@@ -75,5 +75,11 @@ export const catalogLocalizationMessages = {
   "Cierre (HH:MM)": "Closes (HH:MM)",
   "Revisa las horas de apertura y cierre.": "Check the opening and closing times.",
   "No se pudo guardar el horario.": "Opening hours could not be saved.",
-  "Horario guardado.": "Opening hours saved."
+  "Horario guardado.": "Opening hours saved.",
+  "Productos por canal": "Products by channel",
+  "Consultando productos del canal…": "Loading channel products…",
+  "Vigencia al": "Effective on",
+  "No hay subproductos en esta página.": "There are no subproducts on this page.",
+  "Cupo vigente": "Active limit",
+  "Sin cupo vigente": "No active limit"
 } as const
