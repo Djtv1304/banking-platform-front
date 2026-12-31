@@ -7,7 +7,7 @@ vi.mock('@/shared/api', async (original) => ({
 
 import { ApiError, apiClient } from '@/shared/api'
 import { mensajeErrorCaja, obtenerComprobante } from '@/features/caja/api/caja.api'
-import { mostrarPdf } from '@/features/caja/lib/comprobante'
+import { mostrarPdf } from '@/shared/lib'
 import { tieneComprobante } from '@/features/caja/lib/formato'
 
 const get = vi.mocked(apiClient.get)

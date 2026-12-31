@@ -723,6 +723,8 @@ const MENSAJES_CERTIFICADOS: Record<string, string> = {
   DOTACION_INICIAL_PENDIENTE: 'La jornada necesita una dotación inicial antes de recibir aportes.',
   TOPE_APORTES_EXCEDIDO: 'El aporte supera el tope de la cuenta.',
   MONTO_BAJO_APERTURA: 'El primer aporte no alcanza el mínimo de la cuenta.',
+  MOTIVO_NO_CORRESPONDE: 'El motivo del aporte cambió. Vuelve a editar para ver el vigente.',
+  MOTIVOS_APORTACION_NO_DISPONIBLES: 'No se puede emitir el certificado: falta el catálogo oficial de motivos. Avisa a un administrador.',
   CUENTA_SIN_APORTES: 'La cuenta no admite aportes. Revisa su estado, el del cliente y si tiene una redención.',
   CAPITAL_SOCIAL_NO_DISPONIBLE: 'No se puede calcular el tope de aportes: falta el capital social contable aplicable. Avisa a contabilidad.',
   // Pago de la redención

@@ -19,6 +19,10 @@ const controlAnual = z.object({
   montoAsignado: decimal, montoUtilizado: decimal, saldoRestante: decimal.nullable(), saldoPorAsignar: decimal.nullable(),
   distribucionPorAgencia: z.array(z.object({ idAgencia: z.string(), solicitudes: z.number().int(), asignado: decimal, pagado: decimal })),
   bloqueos: z.array(z.object({ codigo: z.string(), detalle: z.string() })),
+  /** GOB-I02 · Capital a la fecha contable frente al mínimo; ausente si el mínimo no está configurado */
+  capitalSocial: z.object({
+    capital: decimal.nullable(), minimo: decimal, estado: z.enum(['SUFICIENTE', 'BAJO_MINIMO', 'EXENTO', 'SIN_DATOS']),
+  }).nullish(),
 })
 function useUsd() {
   const language = useLanguage()
@@ -59,6 +63,7 @@ function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | 
       ? t('Selecciona la agencia matriz para acceder a esta sección.') : undefined}
     reintentar={() => void control.refetch()} />
   const resumen = control.data
+  const social = resumen.capitalSocial
   const datos = [
     [t('Año de redención'), resumen.anio], [t('Ejercicio contable requerido'), resumen.anio - 1],
     [t('Cierre del ejercicio'), resumen.cierreEjercicioAnterior ? formatearFechaLarga(resumen.cierreEjercicioAnterior, language) : t('Pendiente')],
@@ -69,12 +74,14 @@ function ResumenAnual({ alcance, fechaContable }: { alcance: readonly (string | 
     [t('Tope anual'), resumen.aplicaTope === false ? t('No aplica') : usd(resumen.topeAnual)],
     [t('Monto asignado'), usd(resumen.montoAsignado)], [t('Monto utilizado'), usd(resumen.montoUtilizado)],
     [t('Saldo restante'), usd(resumen.saldoRestante)], [t('Saldo por asignar'), usd(resumen.saldoPorAsignar)],
+    ...(social ? [[t('Capital social a la fecha'), usd(social.capital)], [t('Capital social mínimo'), usd(social.minimo)]] : []),
   ]
   return <section className="mb-4 space-y-4 rounded-xl border border-border bg-card p-5">
     <h2 className="font-semibold text-heading">{t("Control anual de redenciones")}</h2>
     <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {datos.map(([etiqueta, valor]) => <div key={etiqueta}><dt className="text-sm text-muted-foreground">{etiqueta}</dt><dd>{valor}</dd></div>)}
     </dl>
+    {social?.estado === 'BAJO_MINIMO' && <Aviso tono="error">{t('El capital social está por debajo del mínimo requerido.')}</Aviso>}
     {resumen.bloqueos.length > 0 && <Aviso tono="error"><ul className="list-disc pl-5">
       {resumen.bloqueos.map(b => <li key={b.codigo}>{b.detalle}</li>)}
     </ul></Aviso>}

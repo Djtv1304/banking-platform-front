@@ -9,6 +9,11 @@ export function formatCurrency(language: Language, amount: number, currency: str
   }).format(amount)
 }
 
+/** Fecha sin hora (`AAAA-MM-DD`): el día no cambia con la zona del navegador */
+export function formatDate(language: Language, iso: string) {
+  return new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`))
+}
+
 /** «14 oct 2026, 17:15», siempre en hora de Ecuador; si no es una fecha válida se muestra tal cual */
 export function formatDateTime(language: Language, iso: string) {
   const fecha = new Date(iso)

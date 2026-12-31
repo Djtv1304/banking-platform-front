@@ -12,6 +12,7 @@ import { MAXIMO_SERIES, type ComprobanteDeposito, type Deposito } from '@/featur
 import { leerSeries, seriesPorRegistrar } from '@/features/caja/lib/deposito'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
 import { useDenominaciones } from '@/features/catalogos'
+import { BotonCertificado } from '@/features/cuenta'
 import { Aviso, Button } from '@/shared/ui'
 
 function RegistroSeries({
@@ -78,10 +79,11 @@ function RegistroSeries({
 }
 
 export function ResultadoDeposito({
-  comprobante, numeroCuenta, datos, aporte = false, alNuevo,
+  comprobante, numeroCuenta, idCuenta, datos, aporte = false, alNuevo,
 }: {
   comprobante: ComprobanteDeposito
   numeroCuenta: string
+  idCuenta: number
   datos: Deposito
   /** Aporte a certificados (E7-10) */
   aporte?: boolean
@@ -113,6 +115,12 @@ export function ResultadoDeposito({
           <dt className="text-sm text-muted-foreground">{aporte ? t("Monto aportado") : t("Monto depositado")}</dt>
           <dd className="font-semibold text-heading tabular-nums">{formatearMonto(comprobante.monto ?? datos.monto, language)}</dd>
         </div>
+        {comprobante.certificado && (
+          <div>
+            <dt className="text-sm text-muted-foreground">{t("Número de certificado")}</dt>
+            <dd className="font-semibold text-heading">{comprobante.certificado.numero}</dd>
+          </div>
+        )}
         {comprobante.fechaHoraSistema && (
           <div>
             <dt className="text-sm text-muted-foreground">{t("Fecha y hora")}</dt>
@@ -150,6 +158,7 @@ export function ResultadoDeposito({
       )}
       <div className="flex flex-wrap items-start justify-end gap-3">
         <BotonComprobante idTransaccion={comprobante.idTransaccion} />
+        {comprobante.certificado && <BotonCertificado idCuenta={idCuenta} {...comprobante.certificado} />}
         <Button onClick={alNuevo} disabled={pendientes}>{t("Nuevo")} {operacion}</Button>
       </div>
     </section>

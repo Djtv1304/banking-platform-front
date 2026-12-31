@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAuthStore } from '@/features/auth'
 
+import type { MotivoAporte } from '@/features/caja/api/certificados.contract'
 import type { ComprobanteDeposito, DatosDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import { ConfirmacionDeposito } from '@/features/caja/components/ConfirmacionDeposito'
 import { ConsultaCertificados } from '@/features/caja/components/ConsultaCertificados'
@@ -11,7 +12,7 @@ import { FormularioDeposito } from '@/features/caja/components/FormularioDeposit
 import { BusquedaCuenta, PaginaVentanilla } from '@/features/caja/components/OperacionVentanilla'
 import { ResultadoDeposito } from '@/features/caja/components/ResultadoDeposito'
 import { CAJA_KEY, CERTIFICADOS_KEY, useDotaciones } from '@/features/caja/hooks/useCaja'
-import { esDeCertificados, impedimentoAporte, limitesAporte } from '@/features/caja/lib/certificados'
+import { esDeCertificados, impedimentoAporte, limitesAporte, MOTIVOS_APORTE } from '@/features/caja/lib/certificados'
 import { nuevoRegistroUnico } from '@/features/caja/lib/efectivo'
 import type { Cuenta } from '@/features/cuenta'
 import { formatearMonto } from '@/features/caja/lib/formato'
@@ -40,7 +41,7 @@ function impedimentoCuenta(t: ReturnType<typeof useTranslate>, cuenta: Cuenta, a
 function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
   idJornada: number
   cuenta: Cuenta
-  alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string) => void
+  alRevisar: (datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string, motivo?: MotivoAporte) => void
 }) {
   const language = useLanguage()
   const t = useTranslate()
@@ -50,6 +51,7 @@ function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
         const impedimento = impedimentoAporte(certificados, language)
         if (impedimento) return <Aviso tono="error">{impedimento}</Aviso>
         const limites = limitesAporte(certificados)
+        const motivo = certificados.motivo?.codigo
         return (
           <>
             <dl className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-2 sm:p-6">
@@ -63,8 +65,14 @@ function DatosDelAporte({ idJornada, cuenta, alRevisar }: {
                   <dd className="text-lg font-semibold text-heading tabular-nums">{formatearMonto(limites.minimo, language)}</dd>
                 </div>
               )}
+              {motivo && (
+                <div>
+                  <dt className="text-sm text-muted-foreground">{t("Motivo")}</dt>
+                  <dd className="text-lg font-semibold text-heading">{t(MOTIVOS_APORTE[motivo])}</dd>
+                </div>
+              )}
             </dl>
-            <FormularioDeposito idJornada={idJornada} cuenta={cuenta} aporte={limites} alRevisar={alRevisar} />
+            <FormularioDeposito idJornada={idJornada} cuenta={cuenta} aporte={limites} alRevisar={(datos, previsto, quien) => alRevisar(datos, previsto, quien, motivo)} />
           </>
         )
       }}
@@ -87,8 +95,8 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
     setBusqueda((actual) => actual + 1)
   }
 
-  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string) {
-    setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico() }, quien, previsto })
+  function revisar(cuenta: Cuenta, datos: DatosDeposito, previsto: PrevalidacionDeposito, quien: string, motivo?: MotivoAporte) {
+    setRevision({ cuenta, deposito: { ...datos, registroUnico: nuevoRegistroUnico(), ...(motivo && { motivo }) }, quien, previsto })
   }
 
   function editar() {
@@ -123,7 +131,7 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
           }}
         >
           {(cuenta) => !impedimentoCuenta(t, cuenta, aporte, agencia) && (aporte ? (
-            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)} />
+            <DatosDelAporte key={cuenta.idCuenta} idJornada={idJornada} cuenta={cuenta} alRevisar={(datos, previsto, quien, motivo) => revisar(cuenta, datos, previsto, quien, motivo)} />
           ) : (
             <FormularioDeposito
               key={cuenta.idCuenta}
@@ -150,6 +158,7 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
         <ResultadoDeposito
           comprobante={comprobante}
           numeroCuenta={revision.cuenta.numeroCuenta}
+          idCuenta={revision.cuenta.idCuenta}
           datos={revision.deposito}
           aporte={esDeCertificados(revision.cuenta)}
           alNuevo={nuevoDeposito}
