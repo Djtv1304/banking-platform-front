@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
 
@@ -8,6 +7,7 @@ import {
   CARGOS_INCOMPATIBLES, PUESTOS_COMITE, TIPOS_COMITE, type AvisoComite, type Comites, type Integrante, type IntegranteAlta,
 } from '@/features/organizacion/api/comites.contract'
 import { inputClassName } from '@/features/organizacion/components/CampoAgencia'
+import { ConfirmarAnulacion } from '@/features/organizacion/components/DialogosGobierno'
 import { Campo, DialogoFormulario, Fecha, Seleccion } from '@/features/organizacion/components/FormularioOrganigrama'
 import { SelectorPersonal } from '@/features/organizacion/components/SelectorPersonal'
 import { useEscrituraGobierno } from '@/features/organizacion/hooks/useGobierno'
@@ -18,7 +18,7 @@ import {
 import { campo } from '@/features/organizacion/lib/organigrama'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { fechaEcuador } from '@/shared/lib'
-import { DialogoConfirmacion, Input, Textarea } from '@/shared/ui'
+import { Input, Textarea } from '@/shared/ui'
 
 export interface GuardadoComite {
   avisos?: AvisoComite[]
@@ -197,21 +197,14 @@ export function SalidaDialog({ integrante, nombre, onCerrar, onGuardado }: Cierr
 /** Solo cambia la vista al terminar: el rechazo se resuelve fuera de la ventana. */
 export function AnularIntegranteDialog({ integrante, nombre, onCerrar, onGuardado }: Cierre & { integrante: Integrante; nombre: string }) {
   const t = useTranslate()
-  const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
   const anular = useEscrituraGobierno((motivo: string) => anularIntegrante(integrante.idIntegrante, { motivo, version: integrante.version }))
 
   return (
-    <DialogoConfirmacion
-      abierto
-      onAbiertoChange={(abierto) => !abierto && onCerrar()}
-      titulo={t('Anular registro')}
+    <ConfirmarAnulacion
       descripcion={t('El registro de {nombre} en el comité deja de contar. No se puede deshacer y queda en la bitácora.', { nombre })}
-      textoConfirmar={t('Anular')}
-      destructiva
-      motivo={{ obligatorio: true, minimo: 10, maximo: 300 }}
       procesando={anular.isPending}
-      onRestaurarFoco={() => { if (origen?.isConnected) origen.focus() }}
-      onConfirmar={(motivo = '') => anular.mutate(motivo, { onSuccess: () => onGuardado({}), onError: (rechazo) => onGuardado({ rechazo }) })}
+      onCerrar={onCerrar}
+      onConfirmar={(motivo) => anular.mutate(motivo, { onSuccess: () => onGuardado({}), onError: (rechazo) => onGuardado({ rechazo }) })}
     />
   )
 }

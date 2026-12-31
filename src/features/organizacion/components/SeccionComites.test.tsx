@@ -3,41 +3,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/* Sin DOM, como en ConsejosPage.test: `valores` simula lo escrito y `enviar` es el envío del último diálogo pintado. */
-const prueba = vi.hoisted(() => ({ roles: ['ADMIN'], valores: {} as Record<string, unknown>, enviar: null as null | (() => Promise<void>), rechazo: null as unknown }))
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
-vi.mock('@/features/auth', async (original) => ({
-  ...(await original<typeof import('@/features/auth')>()),
-  useAuthStore: (selector: (s: { user: { roles: string[] } }) => unknown) => selector({ user: prueba }),
-}))
-vi.mock('@/shared/ui/dialog', async (original) => {
-  const Caja = ({ children }: { children?: ReactNode }) => <div>{children}</div>
-  return { ...(await original<typeof import('@/shared/ui/dialog')>()), Dialog: Caja, DialogContent: Caja, DialogHeader: Caja, DialogFooter: Caja, DialogTitle: Caja, DialogDescription: Caja }
-})
-vi.mock('react-hook-form', async (original) => {
-  const real = await original<typeof import('react-hook-form')>()
-  return {
-    ...real,
-    useForm: (opciones: { defaultValues: object }) => {
-      const form = real.useForm({ ...opciones, defaultValues: { ...opciones.defaultValues, ...prueba.valores } })
-      const handleSubmit: typeof form.handleSubmit = (...args) => {
-        const envio = form.handleSubmit(...args)
-        prueba.enviar = async () => { await envio() }
-        return envio
-      }
-      return { ...form, handleSubmit }
-    },
-  }
-})
-vi.mock('@/features/organizacion/hooks/useGobierno', async (original) => ({
-  ...(await original<typeof import('@/features/organizacion/hooks/useGobierno')>()),
-  useEscrituraGobierno: (escribir: (v: unknown) => Promise<unknown>) => ({
-    isPending: false,
-    error: prueba.rechazo,
-    mutate: (v: unknown, { onSuccess, onError }: { onSuccess: (r: unknown, v: unknown) => void; onError?: (e: unknown) => void }) =>
-      escribir(v).then((r) => onSuccess(r, v), (e: unknown) => { prueba.rechazo = e; onError?.(e) }),
-  }),
-}))
+vi.mock('@/features/auth', async (original) => (await import('@/features/organizacion/gobierno.test-utils')).simularSesion(original))
+vi.mock('@/shared/ui/dialog', async (original) => (await import('@/features/organizacion/gobierno.test-utils')).simularDialogo(original))
+vi.mock('react-hook-form', async (original) => (await import('@/features/organizacion/gobierno.test-utils')).simularFormulario(original))
+vi.mock('@/features/organizacion/hooks/useGobierno', async (original) => (await import('@/features/organizacion/gobierno.test-utils')).simularEscritura(original))
 
 import { buscarPersonal, obtenerComites } from '@/features/organizacion/api/comites.api'
 import type { Comites, Integrante, TipoComite } from '@/features/organizacion/api/comites.contract'
@@ -45,8 +15,8 @@ import { AnularIntegranteDialog, ComiteDialog, IntegranteDialog, SalidaDialog } 
 import { AvisosComites, RechazoAnulacionIntegrante, SeccionComites } from '@/features/organizacion/components/SeccionComites'
 import { calidadesDe, esquemaSalida, FUNCIONES_DE, mensajeComite } from '@/features/organizacion/lib/comites'
 import { ConsejosPage } from '@/features/organizacion/pages/ConsejosPage'
+import { pintarCon, prueba, reiniciar } from '@/features/organizacion/gobierno.test-utils'
 import { ApiError, apiClient } from '@/shared/api'
-import { TranslationScope } from '@/shared/i18n/translation-scope'
 import { fechaEcuador } from '@/shared/lib'
 
 const HOY = fechaEcuador()
@@ -70,11 +40,7 @@ const DATOS: Comites = {
 }
 
 function pintar(nodo: ReactNode, preparar: (c: QueryClient) => void = (c) => c.setQueryData(['organizacion', 'gobierno', 'comites', HOY], DATOS), idioma: 'es' | 'en' = 'es') {
-  const client = new QueryClient()
-  preparar(client)
-  const html = renderToStaticMarkup(<TranslationScope.Provider value={idioma}><QueryClientProvider client={client}>{nodo}</QueryClientProvider></TranslationScope.Provider>)
-  client.clear()
-  return html
+  return pintarCon(nodo, preparar, idioma)
 }
 const seccion = <SeccionComites fecha={HOY} esAdmin onVerDesde={() => {}} />
 const cierre = { onCerrar: () => {}, onGuardado: vi.fn() }
@@ -88,7 +54,7 @@ async function enviar(dialogo: ReactNode, valores: Record<string, unknown>) {
 beforeEach(() => {
   vi.restoreAllMocks()
   cierre.onGuardado.mockReset()
-  Object.assign(prueba, { roles: ['ADMIN'], valores: {}, enviar: null, rechazo: null })
+  reiniciar()
 })
 
 describe('sección de comités', () => {
