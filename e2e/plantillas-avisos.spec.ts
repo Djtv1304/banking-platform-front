@@ -113,6 +113,53 @@ test('Plantillas · escribir con variables, ver la vista previa y enviar a aprob
   await foto(page, 'plantilla-enviada')
 })
 
+test('Plantillas · la ventana no pierde lo escrito sin preguntar', async ({ page, baseURL }) => {
+  test.setTimeout(150_000)
+  test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
+  const escrituras = await instalar(page, baseURL, 'ADMIN')
+  await page.goto('/notificaciones/plantillas', { timeout: 100_000 })
+  const escribir = page.getByRole('button', { name: 'Escribir la plantilla' })
+  const editor = page.getByRole('dialog', { name: 'Escribir la plantilla' })
+  const pregunta = page.getByRole('dialog', { name: '¿Descartar cambios?' })
+  const asunto = editor.getByLabel(/Asunto del aviso/)
+
+  // Sin cambios se cierra directo y el foco vuelve al botón
+  await escribir.click()
+  await expect(editor).toContainText('Débito o retiro')
+  await foto(page, 'plantilla-ventana')
+  await editor.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(editor).toHaveCount(0)
+  await expect(pregunta).toHaveCount(0)
+  await expect(escribir).toBeFocused()
+
+  // Con cambios pregunta por cualquier vía, y al volver el texto sigue ahí
+  await escribir.click()
+  await asunto.fill('Prueba')
+  for (const cerrar of [
+    () => editor.getByRole('button', { name: 'Cancelar' }).click(),
+    () => editor.getByRole('button', { name: 'Cerrar' }).click(),
+    () => page.keyboard.press('Escape'),
+  ]) {
+    await cerrar()
+    await expect(pregunta).toBeVisible()
+    await foto(page, 'plantilla-descartar')
+    await pregunta.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(pregunta).toHaveCount(0)
+    await expect(asunto).toHaveValue('Prueba')
+  }
+  // Un clic fuera no la cierra
+  await page.mouse.click(5, 5)
+  await expect(asunto).toHaveValue('Prueba')
+
+  await editor.getByRole('button', { name: 'Cancelar' }).click()
+  await pregunta.getByRole('button', { name: 'Descartar cambios' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(escribir).toBeFocused()
+  await escribir.click()
+  await expect(asunto).toHaveValue('')
+  expect(escrituras).toEqual([])
+})
+
 test('Preferencias · mínimo de 100, comprobación y autorización comercial', async ({ page, baseURL }) => {
   test.setTimeout(150_000)
   test.skip(process.env.E104_SIMULADO !== '1', 'Solo servicios simulados')
