@@ -1,5 +1,9 @@
 export const productLocalizationMessages = {
   "Campos adicionales": "Additional fields",
+  "Tipos de transacción por canal": "Transaction types by channel",
+  "Habilitada en el catálogo": "Enabled in the catalog",
+  "Sin operaciones configuradas para este canal.": "No transactions configured for this channel.",
+  "Consultando operaciones del canal…": "Loading transactions for this channel…",
   "Cargando campos adicionales…": "Loading additional fields…",
   "No hay campos adicionales visibles.": "There are no visible additional fields.",
   "Guardamos los campos adicionales.": "Additional fields saved.",
