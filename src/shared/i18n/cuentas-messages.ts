@@ -207,6 +207,7 @@ export const cuentasMessages = {
   "Abono realizado. Comprobante": "Credit posted. Receipt",
   "Motivo de liquidación": "Liquidation reason",
   "Motivo de cierre": "Closure reason",
+  "Motivo de cierre del catálogo": "Closure reason from the catalog",
   "Solicitar cierre": "Request closure",
   "Descargando…": "Downloading…",
   "Cupo personalizado ·": "Custom limit ·",

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { useAuthStore } from '@/features/auth'
 import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { useCanales } from '@/features/catalogos/hooks/useCatalogos'
+import { ProductosCanal } from '@/features/catalogos/components/ProductosCanal'
 import { apiClient } from '@/shared/api'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
@@ -54,6 +55,7 @@ function SelectorCanal({ sesion, puedeEditar }: { sesion: readonly [string, stri
       {canal && (
         <>
           <PanelHorario key={canal.idCanal} idCanal={canal.idCanal} sesion={sesion} puedeEditar={puedeEditar} />
+          <ProductosCanal idCanal={canal.idCanal} />
           <CamposAdicionales key={'campos-' + canal.idCanal} recurso="canales" idRecurso={canal.idCanal} />
         </>
       )}
