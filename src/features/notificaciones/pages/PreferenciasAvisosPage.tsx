@@ -26,6 +26,7 @@ import { CANALES } from '@/features/notificaciones/api/notificaciones.contract'
 import { SelectorCliente } from '@/features/notificaciones/components/SelectorCliente'
 import {
   ACCION_HECHA,
+  cambiadasPorOtra,
   exigeRespaldo,
   leerMonto,
   NOMBRE_ACCION,
@@ -64,6 +65,8 @@ export function PreferenciasAvisosPage() {
 
 export function PreferenciasCliente({ idCliente }: { idCliente: number }) {
   const t = useTranslate()
+  // Al cargar las actuales, el formulario se arma de nuevo con ellas
+  const [carga, setCarga] = useState(0)
   const consulta = useQuery({
     queryKey: clave(idCliente),
     queryFn: () => obtenerPreferencias(idCliente),
@@ -75,14 +78,30 @@ export function PreferenciasCliente({ idCliente }: { idCliente: number }) {
   if (consulta.isError) return <ErrorApi error={consulta.error} reintentar={() => void consulta.refetch()} />
   return (
     <>
-      <Canales datos={consulta.data} />
+      <Canales
+        key={carga}
+        datos={consulta.data}
+        cargando={consulta.isFetching}
+        onCargar={() => void consulta.refetch().then((r) => { if (r.isSuccess) setCarga((n) => n + 1) })}
+      />
       <Suscripciones datos={consulta.data} />
       <Simulador datos={consulta.data} />
     </>
   )
 }
 
-function Canales({ datos }: { datos: Preferencias }) {
+export function ErrorAlGuardar({ error, cargando, onCargar }: { error: unknown; cargando: boolean; onCargar: () => void }) {
+  const t = useTranslate()
+  if (!cambiadasPorOtra(error)) return <ErrorApi error={error} />
+  return (
+    <>
+      <ErrorApi error={error} mensaje={t('Otra persona cambió estas preferencias mientras las editabas. No se guardó nada: carga las actuales y repite tu cambio.')} />
+      <Button type="button" variant="outline" className="self-start" disabled={cargando} onClick={onCargar}>{t('Cargar las actuales')}</Button>
+    </>
+  )
+}
+
+function Canales({ datos, cargando, onCargar }: { datos: Preferencias; cargando: boolean; onCargar: () => void }) {
   const t = useTranslate()
   const cliente = useQueryClient()
   const [form, setForm] = useState<FormularioPreferencias>(() => ({
@@ -91,10 +110,15 @@ function Canales({ datos }: { datos: Preferencias }) {
     horaHasta: datos.horaHasta?.slice(0, 5) ?? '',
     montoMinimo: datos.montoMinimo === null ? '' : formatearCentavos(Math.round(datos.montoMinimo * 100)),
   }))
+  // La que se leyó con este formulario: registrar una baja renueva `datos`, pero no lo que se ve aquí
+  const [version, setVersion] = useState(datos.version)
   const [error, setError] = useState<Message | null>(null)
   const guardar = useMutation({
     mutationFn: (edicion: Parameters<typeof guardarPreferencias>[1]) => guardarPreferencias(datos.idCliente, edicion),
-    onSuccess: (nuevas) => cliente.setQueryData(clave(datos.idCliente), nuevas),
+    onSuccess: (nuevas) => {
+      setVersion(nuevas.version)
+      cliente.setQueryData(clave(datos.idCliente), nuevas)
+    },
   })
   const cambiar = (cambio: Partial<FormularioPreferencias>) => {
     setForm((actual) => ({ ...actual, ...cambio }))
@@ -102,7 +126,7 @@ function Canales({ datos }: { datos: Preferencias }) {
     guardar.reset()
   }
   const enviar = () => {
-    const resultado = validarPreferencias(form)
+    const resultado = validarPreferencias(form, version)
     if ('error' in resultado) return setError(resultado.error)
     guardar.mutate(resultado.datos)
   }
@@ -140,7 +164,7 @@ function Canales({ datos }: { datos: Preferencias }) {
       </div>
       <p className="text-xs text-muted-foreground">{t('Horas de Ecuador. Un recordatorio fuera de ese horario espera a que empiece; uno por un monto menor no se envía. Las promociones salen solo de lunes a viernes; sin horas elegidas, de 08:00 a 20:00.')}</p>
       {error && <Aviso tono="error">{t(error)}</Aviso>}
-      {guardar.isError && <ErrorApi error={guardar.error} />}
+      {guardar.isError && <ErrorAlGuardar error={guardar.error} cargando={cargando} onCargar={onCargar} />}
       {guardar.isSuccess && <Aviso>{t('Preferencias guardadas.')}</Aviso>}
       <Button type="submit" className="self-start" disabled={guardar.isPending}>{t('Guardar preferencias')}</Button>
     </form>

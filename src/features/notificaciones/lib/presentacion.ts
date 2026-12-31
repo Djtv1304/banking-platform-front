@@ -50,6 +50,7 @@ const MOTIVOS: Record<string, Message> = {
   SIN_PLANTILLA: 'No hay una plantilla para este aviso.',
   PLANTILLA_SIN_APROBAR: 'Hay una plantilla, pero ninguna versión aprobada y vigente.',
   DATOS_INCOMPLETOS: 'Al aviso le faltaban datos que la plantilla usa.',
+  SMS_DEMASIADO_LARGO: 'Con los datos del cliente, el mensaje de la plantilla no cabía en un SMS.',
   PLANTILLA_DE_OTRA_CATEGORIA: 'La plantilla es de otro tipo de aviso.',
   // Del intento
   ADJUNTO_NO_DISPONIBLE: 'No se pudo leer el archivo adjunto.',

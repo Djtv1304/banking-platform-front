@@ -101,7 +101,7 @@ export function mensajeErrorCreacion(error: unknown) {
   if (e.status === 429) return 'Hiciste demasiados intentos seguidos. Espera un momento y vuelve a intentarlo.'
   if (e.code === 'POLITICA_ROLES_NO_CONFIGURADA' || e.code === 'OPERACION_NO_CONFIGURADA') return mensajeErrorCambio(e)
   if (e.status === 503) {
-    return 'El servicio de invitaciones (WorkOS) no está disponible. Revisa el listado antes de reintentar; tus datos siguen en el formulario.'
+    return 'El servicio de invitaciones no está disponible. Revisa el listado antes de volver a intentarlo. Tus datos siguen en el formulario.'
   }
   if (e.status === null || e.status >= 500) {
     return 'No pudimos confirmar si el usuario se creó. Búscalo en el listado antes de volver a intentarlo; tus datos siguen en el formulario.'

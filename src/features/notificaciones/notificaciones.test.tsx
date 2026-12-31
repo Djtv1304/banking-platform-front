@@ -131,6 +131,20 @@ describe('presentación', () => {
     for (const texto of ['Texto por SMS · versión 3', 'Se debitó 20,00 dólares.', 'Texto del sistema', 'ninguna versión aprobada']) expect(html).toContain(texto)
   })
 
+  it('explica por qué un SMS largo no usó la plantilla', () => {
+    expect(textoMotivo('SMS_DEMASIADO_LARGO', (m) => m)).toContain('no cabía en un SMS')
+  })
+
+  it('el contenido de un aviso con HTML se muestra como texto', () => {
+    const client = new QueryClient()
+    const malo = '<img src=x onerror="aviso">'
+    client.setQueryData(['notificaciones', 'envio', 7], detalleEnvioSchema.parse({ ...DETALLE, asunto: malo, texto: malo, remitente: malo }))
+    const html = renderToStaticMarkup(<QueryClientProvider client={client}><DetalleAviso idEnvio={7} destinatario={() => malo} /></QueryClientProvider>)
+    client.clear()
+    expect(html).toContain('&lt;img src=x onerror=&quot;aviso&quot;&gt;')
+    expect(html).not.toContain('<img')
+  })
+
   it('el detalle muestra cada intento con su motivo y el contacto enmascarado', () => {
     const html = pintar('es', <DetalleAviso idEnvio={5} destinatario={() => 'Ana Prueba'} />)
     for (const texto of ['******4567', 'El canal no respondió.', 'a***@example.com', 'Se realizó un retiro.']) expect(html).toContain(texto)

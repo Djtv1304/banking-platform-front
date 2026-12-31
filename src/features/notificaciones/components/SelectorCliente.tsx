@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 
 import { useTranslate } from '@/shared/i18n/use-translate'
+import { cn } from '@/shared/lib'
 import { Input } from '@/shared/ui'
 import { buscarClientes } from '@/features/notificaciones/api/notificaciones.api'
 import type { ClienteEncontrado } from '@/features/notificaciones/api/notificaciones.contract'
@@ -15,10 +16,12 @@ interface Props {
   id: string
   /** Id interno elegido ('' = todos) */
   onChange: (idCliente: string) => void
+  /** Tamaño y forma de los campos del formulario que lo usa */
+  className?: string
 }
 
 /** Elige al cliente por nombre o razón social; entrega solo su id interno. */
-export function SelectorCliente({ id, onChange }: Props) {
+export function SelectorCliente({ id, onChange, className }: Props) {
   const t = useTranslate()
   const lista = useId()
   const [texto, setTexto] = useState('')
@@ -40,7 +43,7 @@ export function SelectorCliente({ id, onChange }: Props) {
 
   if (elegido) {
     return (
-      <div className="flex h-9 items-center justify-between gap-2 rounded-xl border border-border bg-field px-3 text-sm">
+      <div className={cn('flex h-9 items-center justify-between gap-2 rounded-xl border border-border bg-field px-3 text-sm', className)}>
         <span className="truncate">{nombreCliente(elegido)} · {elegido.identificacion}</span>
         <button
           type="button"
@@ -57,6 +60,7 @@ export function SelectorCliente({ id, onChange }: Props) {
     <div className="relative">
       <Input
         id={id}
+        className={className}
         role="combobox"
         aria-expanded={abierto}
         aria-controls={lista}

@@ -303,6 +303,19 @@ const originales: Record<string, Definicion> = {
       "descripcion": etiquetasComunes.descripcion
     }
   },
+  "tipos-relacion-cliente": {
+    "nombre": ["Tipos de relación de clientes", "Customer relationship types"],
+    "descripcion": [
+      "Vigencia para registrar nuevos vínculos. Conserva las relaciones ya registradas.",
+      "Effective dates apply to new relationships. Existing relationships are preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
+    },
+  },
   "motivos-bloqueo-cuenta": {
     "nombre": ["Motivos de bloqueo de cuenta", "Account block reasons"],
     "descripcion": [
@@ -314,6 +327,32 @@ const originales: Record<string, Definicion> = {
       "nombre": etiquetasComunes.nombre,
       "vigenciaDesde": ["Vigente desde", "Effective from"],
       "vigenciaHasta": ["Vigente hasta", "Effective to"],
+    },
+  },
+  "motivos-estado-cuenta": {
+    "nombre": ["Motivos de estado de cuentas", "Account status reasons"],
+    "descripcion": [
+      "Vigencia de motivos para operaciones nuevas. Conserva el historial.",
+      "Effective dates apply to new operations. Existing history is preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
+    },
+  },
+  "motivos-estado-tarjeta": {
+    "nombre": ["Motivos de estado de tarjetas", "Card status reasons"],
+    "descripcion": [
+      "Vigencia de motivos para operaciones nuevas. Conserva el historial.",
+      "Effective dates apply to new operations. Existing history is preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
     },
   },
   "motivos-rechazo-interbancario": {
@@ -365,6 +404,21 @@ const originales: Record<string, Definicion> = {
         "Impide la vinculación",
         "Prevents onboarding"
       ]
+    }
+  },
+  "clases-documento-cliente": {
+    "nombre": ["Clases de documento de cliente", "Customer document classes"],
+    "descripcion": [
+      "Vigencia de clases opcionales para nuevas cargas. Los respaldos exigidos conservan sus reglas.",
+      "Effective dates for optional document classes on new uploads. Required evidence keeps its existing rules."
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "obligatorioNatural": ["Obligatorio para persona natural", "Required for an individual"],
+      "obligatorioJuridico": ["Obligatorio para persona jurídica", "Required for a legal entity"],
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta
     }
   },
   "tipos-direccion": {

@@ -16,7 +16,7 @@ const campanaSchema = z.object({
 
 const accesoSchema = z.object({
   idAcceso: z.number(),
-  usuarioId: z.number(),
+  usuarioId: z.number().nullable(),
   nombre: z.string(),
   codigoAcceso: z.string(),
   ultimoAcceso: z.string().nullable(),

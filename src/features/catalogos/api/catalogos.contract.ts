@@ -18,6 +18,7 @@ export const CATALOGOS_ENDPOINTS = {
   ciudades: (codigoPais: string) => `${BASE}/paises/${encodeURIComponent(codigoPais)}/ciudades`,
   actividadesEconomicas: `${BASE}/actividades-economicas`,
   tiposAntecedente: `${BASE}/tipos-antecedente`,
+  motivosEstadoTarjeta: `${BASE}/motivos-estado-tarjeta/vigentes`,
   denominaciones: `${BASE}/denominaciones`,
   agencias: `${BASE}/agencias`,
   redes: `${BASE}/redes`,
@@ -296,6 +297,7 @@ export const catalogoAdministrableSchema = z.object({
   ambito: z.enum(['general', 'productos', 'cajas']).default('general'),
   /** Común a todas las cooperativas: solo lo escribe el administrador de plataforma */
   soloPlataforma: z.boolean().default(false),
+  estadoEditable: z.boolean().optional(),
 })
 
 /** Una fila: `id` y `estado` (A/I) siempre; el resto según los campos del catálogo */

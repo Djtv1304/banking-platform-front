@@ -10,11 +10,11 @@ import {
   desafiarCampoPersonal,
   guardarCampos,
   guardarCamposPersonales,
+  prefijoCampos,
   revelarCampoPersonal,
   valoresEditables,
   type CampoAdicional,
   type RecursoCampos,
-  type RecursoCamposPersonales,
   type ValoresCampos,
 } from '@/features/parametros/api/campos-valores.api'
 import { toApiError } from '@/shared/api'
@@ -26,32 +26,32 @@ export function CamposAdicionales({ recurso, idRecurso }: { recurso: RecursoCamp
   const usuario = useAuthStore((s) => s.user)
   const [abierto, setAbierto] = useState(false)
   if (!usuario?.idOrganizacion) return null
-  const sesion = `${usuario.idOrganizacion}:${usuario.idUsuario}:${recurso}:${idRecurso}`
+  const sesion = [usuario.idOrganizacion, usuario.idUsuario] as const
+  const claveEditor = JSON.stringify([...sesion, recurso, idRecurso])
+  const verPanelPersonal = recurso !== 'garantias' || usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN')
 
   return (
     <details onToggle={(evento) => setAbierto(evento.currentTarget.open)} className="rounded-2xl border bg-card p-4">
       <summary className="cursor-pointer font-semibold text-heading">{t('Campos adicionales')}</summary>
-      {abierto && <EditorCampos key={sesion}
-        recurso={recurso} idRecurso={idRecurso} organizacion={usuario.idOrganizacion} usuario={usuario.idUsuario} />}
+      {abierto && <EditorCampos key={claveEditor} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />}
       {abierto && recurso === 'clientes' && (
-        <CamposPersonalesCliente key={`personales:${sesion}`} idRecurso={idRecurso} sesion={sesion} />
+        <CamposPersonalesCliente key={`personales:${claveEditor}`} idRecurso={idRecurso} sesion={sesion} />
       )}
-      {abierto && recurso === 'garantias' && usuario.roles.some(rol => rol === 'ASESOR' || rol === 'ADMIN') && (
-        <CamposPersonales key={`personales:${sesion}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
+      {abierto && recurso !== 'clientes' && verPanelPersonal && (
+        <CamposPersonales key={`personales:${claveEditor}`} recurso={recurso} idRecurso={idRecurso} sesion={sesion} />
       )}
     </details>
   )
 }
 
-function EditorCampos({ recurso, idRecurso, organizacion, usuario }: {
+function EditorCampos({ recurso, idRecurso, sesion }: {
   recurso: RecursoCampos
   idRecurso: number | string
-  organizacion: string
-  usuario: string
+  sesion: readonly [string, string]
 }) {
   const t = useTranslate()
   const cliente = useQueryClient()
-  const clave = ['campos-adicionales', recurso, organizacion, usuario, idRecurso] as const
+  const clave = [...prefijoCampos(recurso, sesion), idRecurso] as const
   const consulta = useQuery({
     queryKey: clave, queryFn: ({ signal }) => consultarCampos(recurso, idRecurso, signal), retry: false, gcTime: 0,
   })
@@ -69,9 +69,10 @@ function EditorCampos({ recurso, idRecurso, organizacion, usuario }: {
     if (!guardar.isPending) guardar.mutate(valoresEditables(campos, new FormData(evento.currentTarget)))
   }
   return (
-    <form className="mt-4 grid gap-4" key={consulta.dataUpdatedAt} onSubmit={enviar}>
+    <form className="mt-4 grid gap-4" onSubmit={enviar}>
       <div className="grid gap-4 sm:grid-cols-2">
-        {campos.map((campo) => <ControlCampo key={campo.clave} campo={campo} bloqueado={guardar.isPending} />)}
+        {campos.map((campo) => <ControlCampo key={JSON.stringify([campo.clave, campo.tipo, campo.valor])}
+          campo={campo} bloqueado={guardar.isPending} />)}
       </div>
       {guardar.isError && <Aviso tono="error">{toApiError(guardar.error).message}</Aviso>}
       {guardar.isSuccess && <Aviso>{t('Guardamos los campos adicionales.')}</Aviso>}
@@ -119,19 +120,19 @@ function ControlCampo({ campo, bloqueado, permitirConservar = false }: {
   )
 }
 
-function CamposPersonalesCliente(props: { idRecurso: number | string; sesion: string }) {
+function CamposPersonalesCliente(props: { idRecurso: number | string; sesion: readonly [string, string] }) {
   return usePuedeVerSensible() ? <CamposPersonales recurso="clientes" {...props} /> : null
 }
 
 function CamposPersonales({ recurso, idRecurso, sesion }: {
-  recurso: RecursoCamposPersonales
+  recurso: RecursoCampos
   idRecurso: number | string
-  sesion: string
+  sesion: readonly [string, string]
 }) {
   const t = useTranslate()
   const titulo = useId()
   const consulta = useQuery({
-    queryKey: ['campos-adicionales-personales', sesion],
+    queryKey: [...prefijoCampos(recurso, sesion, true), idRecurso],
     queryFn: ({ signal }) => consultarCamposPersonales(recurso, idRecurso, signal),
     retry: false,
     gcTime: 0,
@@ -191,7 +192,7 @@ function CamposPersonales({ recurso, idRecurso, sesion }: {
 }
 
 function RevelarCampoPersonal({ recurso, idRecurso, campo }: {
-  recurso: RecursoCamposPersonales
+  recurso: RecursoCampos
   idRecurso: number | string
   campo: CampoAdicional
 }) {

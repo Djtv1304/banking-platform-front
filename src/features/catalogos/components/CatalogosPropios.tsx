@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { useAuthStore } from '@/features/auth'
 import { ApiError, apiClient, toApiError } from '@/shared/api'
+import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Input } from '@/shared/ui'
 
 const BASE = '/api/v1/catalogos/propios'
@@ -34,6 +35,7 @@ export function CatalogosPropios({ puedeEditar }: { puedeEditar: boolean }) {
 }
 
 function Panel({ ambito, puedeEditar }: { ambito: readonly [string, string]; puedeEditar: boolean }) {
+  const t = useTranslate()
   const [seleccion, setSeleccion] = useState('')
   const id = useId()
   const clave = ['catalogos', 'propios', ...ambito] as const
@@ -59,19 +61,26 @@ function Panel({ ambito, puedeEditar }: { ambito: readonly [string, string]; pue
   if (consulta.isPending) return <Cargando texto="Cargando catálogos propios…" />
   if (consulta.isError) return <Aviso tono="error">{toApiError(consulta.error).message}</Aviso>
   const seleccionado = consulta.data.find(c => String(c.idCatalogo) === seleccion)
-  const motivosReverso = consulta.data.find(c => c.codigo === 'motivos-reverso')
+  const catalogos = consulta.data
+  function abrirMotivos(codigo: string, nombre: string) {
+    const existente = catalogos.find(c => c.codigo === codigo)
+    if (existente) setSeleccion(String(existente.idCatalogo))
+    else alta.mutate({ codigo, nombre }, {
+      onSuccess: respuesta => {
+        const catalogo = catalogosSchema.element.safeParse(respuesta.data)
+        if (catalogo.success) setSeleccion(String(catalogo.data.idCatalogo))
+      },
+    })
+  }
   return (
     <section className="grid gap-4 rounded-xl border bg-card p-4">
       {puedeEditar && (
-        <Button type="button" variant="outline" className="w-fit" disabled={alta.isPending} onClick={() => {
-          if (motivosReverso) setSeleccion(String(motivosReverso.idCatalogo))
-          else alta.mutate({ codigo: 'motivos-reverso', nombre: 'Motivos de reverso' }, {
-            onSuccess: respuesta => {
-              const catalogo = catalogosSchema.element.safeParse(respuesta.data)
-              if (catalogo.success) setSeleccion(String(catalogo.data.idCatalogo))
-            },
-          })
-        }}>Configurar motivos de reverso</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={alta.isPending}
+            onClick={() => abrirMotivos('motivos-reverso', 'Motivos de reverso')}>Configurar motivos de reverso</Button>
+          <Button type="button" variant="outline" disabled={alta.isPending}
+            onClick={() => abrirMotivos('motivos-cierre', 'Motivos de cierre')}>{t('Configurar motivos de cierre')}</Button>
+        </div>
       )}
       {puedeEditar && <form className="grid gap-2" onSubmit={crear} aria-label="Crear catálogo propio">
         <Input name="codigo" aria-label="Código de catálogo" placeholder="Código de catálogo" required maxLength={48}

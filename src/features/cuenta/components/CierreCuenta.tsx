@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { useAuthStore } from '@/features/auth'
 import { consultarListaCierre, descargarCertificadoCierre, solicitarCierre, solicitarLiquidacionIntereses } from '@/features/cuenta/api/cierre.api'
 import { claveIntereses } from '@/features/cuenta/api/intereses.api'
 import { Badge, Button, Cargando, ErrorApi } from '@/shared/ui'
@@ -26,15 +27,21 @@ export function CierreCuenta({
   const t = useTranslate()
   const cache = useQueryClient()
   const [motivo, setMotivo] = useState('')
-  const clave = ['cuentas', 'cierre', idCuenta, agencia]
-  const lista = useQuery({ queryKey: clave, queryFn: () => consultarListaCierre(idCuenta), enabled: !cerrada })
+  const [codigoMotivo, setCodigoMotivo] = useState('')
+  const organizacion = useAuthStore(s => s.user?.idOrganizacion)
+  const usuario = useAuthStore(s => s.user?.idUsuario)
+  const clave = ['cuentas', 'cierre', idCuenta, agencia, organizacion, usuario]
+  const lista = useQuery({ queryKey: clave, queryFn: () => consultarListaCierre(idCuenta), enabled: !cerrada, gcTime: 0 })
+  const motivos = lista.data?.motivos ?? []
+  const elegido = motivos.find(opcion => opcion.codigo === codigoMotivo)
   const solicitud = useMutation({
     mutationFn: (liquidar: boolean) => liquidar
       ? solicitarLiquidacionIntereses(idCuenta, motivo.trim())
-      : solicitarCierre(idCuenta, motivo.trim()),
+      : solicitarCierre(idCuenta, elegido?.nombre ?? motivo.trim(), elegido?.codigo),
     onSuccess: async (respuesta, liquidar) => {
       setUltimaSolicitud({ id: respuesta.idSolicitud, liquidar })
       setMotivo('')
+      setCodigoMotivo('')
       await cache.invalidateQueries({ queryKey: clave })
     },
     onError: () => void cache.invalidateQueries({ queryKey: clave }),
@@ -42,6 +49,7 @@ export function CierreCuenta({
   const [ultimaSolicitud, setUltimaSolicitud] = useState<{ id: number; liquidar: boolean }>()
   const certificado = useMutation({ mutationFn: () => descargarCertificadoCierre(idCuenta) })
   const liquidar = lista.data?.puedeLiquidarIntereses === true && !lista.data.puedeCerrar
+  const motivoCompleto = (liquidar ? motivo.trim() : elegido?.nombre ?? motivo.trim()).length > 0
   const habilitado = puedeSolicitar && (lista.data?.puedeCerrar || liquidar) && !lista.isFetching
   const actualizar = () => {
     void cache.invalidateQueries({ queryKey: ['cuentas', 'detalle', idCuenta] })
@@ -89,13 +97,21 @@ export function CierreCuenta({
           {habilitado && (
             <form className="space-y-3" onSubmit={evento => {
               evento.preventDefault()
-              if (motivo.trim() && !solicitud.isPending) solicitud.mutate(liquidar)
+              if (motivoCompleto && !solicitud.isPending) solicitud.mutate(liquidar)
             }}>
-              <label className="grid gap-2 font-medium">
+              {!liquidar && motivos.length > 0 && <label className="grid gap-2 font-medium">
+                {t('Motivo de cierre del catálogo')}
+                <select className="rounded-lg border border-border bg-field p-3" value={elegido?.codigo ?? ''}
+                  disabled={solicitud.isPending} onChange={evento => setCodigoMotivo(evento.target.value)}>
+                  <option value="">{t('Escribir otro motivo')}</option>
+                  {motivos.map(opcion => <option key={opcion.codigo} value={opcion.codigo}>{opcion.nombre}</option>)}
+                </select>
+              </label>}
+              {(liquidar || !elegido) && <label className="grid gap-2 font-medium">
                 {liquidar ? t("Motivo de liquidación") : t("Motivo de cierre")}
                 <textarea className="rounded-lg border border-border bg-field p-3" rows={2} maxLength={300} required value={motivo} onChange={evento => setMotivo(evento.target.value)} />
-              </label>
-              <Button type="submit" disabled={!motivo.trim() || solicitud.isPending}>
+              </label>}
+              <Button type="submit" disabled={!motivoCompleto || solicitud.isPending}>
                 {liquidar ? t("Solicitar liquidación de intereses") : t("Solicitar cierre")}
               </Button>
             </form>

@@ -45,7 +45,7 @@ export function TiposDocumento() {
   return (
     <>
       <option value="">{catalogo.isError ? t("No se pudo cargar el catálogo") : t("Selecciona un tipo")}</option>
-      {catalogo.data?.filter(({ activo }) => activo).map(({ codigo, nombre }) => (
+      {catalogo.data?.filter(({ activo, vigente }) => activo && vigente !== false).map(({ codigo, nombre }) => (
         <option key={codigo} value={codigo}>{nombre}</option>
       ))}
     </>

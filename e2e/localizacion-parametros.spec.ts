@@ -150,6 +150,68 @@ test('historial auditoría comparte idioma y conserva alcance sin acciones de es
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
 
+for (const activa of [true, false]) {
+test(`SEG009 · propone factores sin alterar la política ${activa ? 'activa' : 'desactivada'}`, async ({ page }) => {
+  await parametros(page)
+  const politica = {
+    niveles: { ADMIN: 5, ASESOR: 1, CAJERO: 1, SUPERVISOR: 2, APROBADOR_CREDITO: 2, CONTADOR: 3, AUDITOR: 3 },
+    privilegiados: ['AUDITOR'], incompatibles: [['CAJERO', 'AUDITOR']],
+  }
+  const config = { activa, recuperar_correo: false, permiso: 'usuarios:editar', politica }
+  const envios: unknown[] = []
+  await page.route('**/api/v1/usuarios/acceso/politica', route => route.fulfill({ json: {
+    intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15,
+  } }))
+  await page.route('**/api/v1/parametros/SEG_*', route => route.fulfill({ json: {
+    clave: new URL(route.request().url()).pathname.split('/').pop(), modulo: 'Seguridad', descripcion: 'Roles', tipoDato: 'Texto',
+    unidad: null, minimo: null, maximo: null, puedeEditar: true, valoresPermitidos: null, esSensible: true,
+    admiteAgencia: false, estado: 'A', valorActual: {
+      idParametroValor: 1, idAgencia: null, valor: JSON.stringify(config), vigenciaDesde: '2025-01-01',
+      vigenciaHasta: null, estado: 'A', creadoPor: null, responsable: 'QA', fechaCreacion: '2025-01-01',
+    }, proximoValor: null, valoresProgramados: [], historial: [], agenciaConsultada: null, fechaConsulta: '2026-12-29',
+  } }))
+  await page.route('**/api/v1/parametros/SEG_POLITICA_ROLES/valores', route => {
+    envios.push(route.request().postDataJSON())
+    return route.fulfill({ status: 202, json: { idSolicitud: 76, estado: 'Pendiente', requiereAprobacion: true } })
+  })
+  await page.goto('/parametros')
+  await page.getByRole('button', { name: 'Políticas de acceso' }).click()
+  const factores = page.getByRole('heading', { name: 'Factores admitidos por perfil' })
+  await expect(factores).toHaveCount(0)
+  await page.getByRole('button', { name: 'Autenticación MFA' }).click()
+  await expect(factores).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Políticas de acceso' })).toHaveCount(0)
+  if (process.env.VITE_SEG009_QA !== '1') {
+    await expect(page.getByText(/La consulta y edición de factores/)).toBeVisible()
+    return
+  }
+  await expect(page.getByRole('checkbox', { name: /Administrador/i })).toBeDisabled()
+  await expect(page.getByRole('checkbox', { name: /Auditor/i })).toBeDisabled()
+  await expect(page.getByText(activa ? 'Política de roles activa' : /Política de roles desactivada/)).toBeVisible()
+  await expect(page.getByText(/Selecciona los perfiles que podrán utilizar contraseña y segundo factor mediante una excepción temporal aprobada/)).toBeVisible()
+  await expect(page.getByText(/Los cambios se aplicarán cuando se habilite la política por perfil/)).toHaveCount(activa ? 0 : 1)
+  if (activa) await page.getByRole('checkbox', { name: /Cajero/i }).check()
+  const tabla = page.getByRole('table', { name: 'Factores admitidos por perfil' })
+  const celdas = tabla.getByRole('row', { name: /Cajero/i }).getByRole('cell')
+  await expect(celdas).toHaveText(activa ? ['Passkey', 'Contraseña y segundo factor'] : ['MFA obligatorio', 'Passkey'])
+  await expect(page.getByText(/Vigencia desde 01\/01\/2025/)).toBeHidden()
+  await page.getByText('Detalle de la política').click()
+  await expect(page.getByText(/Vigencia desde 01\/01\/2025/)).toBeVisible()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await expect.poll(() => tabla.evaluate(el => el.getBoundingClientRect().right)).toBeLessThanOrEqual(375)
+  const inicio = page.getByLabel('Inicio de la política propuesta')
+  await expect(inicio).toHaveValue(/^\d{2}\/\d{2}\/\d{4}$/)
+  for (const invalida of ['31/02/2099', '01/01/2024']) {
+    await inicio.fill(invalida)
+    await expect(page.getByRole('button', { name: 'Solicitar cambio de factores' })).toBeDisabled()
+  }
+  await inicio.fill('02/01/2099')
+  await page.getByRole('button', { name: 'Solicitar cambio de factores' }).click()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #76' })).toHaveAttribute('href', '/aprobaciones/76')
+  expect(envios).toEqual([{ valor: JSON.stringify({ ...config, politica: { ...politica, excepcion_authkit: activa ? ['CAJERO'] : [] } }), vigenciaDesde: '2099-01-02' }])
+})
+}
+
 test('Políticas de acceso · conserva el valor vigente y envía una propuesta global', async ({ page }, info) => {
   await parametros(page)
   const envios: unknown[] = []
