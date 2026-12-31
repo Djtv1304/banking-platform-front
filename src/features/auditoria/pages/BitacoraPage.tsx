@@ -135,6 +135,8 @@ export function BitacoraPage() {
               <option value="Fallido">{t('Fallido')}</option>
             </select>
           </div>
+          <label>Cédula del cliente<input className={SELECT} autoComplete="off" inputMode="numeric" pattern="[0-9]{6,20}" {...register('cedula')} /></label>
+          <label>{t('Número de cuenta')}<input className={SELECT} autoComplete="off" pattern="[0-9-]{4,32}" {...register('numeroCuenta')} /></label>
           {CAMPOS.map((campo) => (
             <div key={campo.nombre} className="flex min-w-0 flex-col gap-1.5">
               <Label htmlFor={`aud-${campo.nombre}`}>{t(campo.etiqueta)}</Label>
