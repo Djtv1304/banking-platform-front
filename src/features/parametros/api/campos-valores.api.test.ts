@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
 
 import {
   consultarCampos,
@@ -6,6 +7,7 @@ import {
   desafiarCampoPersonal,
   guardarCampos,
   guardarCamposPersonales,
+  prefijoCampos,
   revelarCampoPersonal,
   valoresEditables,
   type CampoAdicional,
@@ -17,6 +19,23 @@ const campo = {
 } satisfies CampoAdicional
 
 afterEach(() => vi.restoreAllMocks())
+
+it('refresca solo los campos del ámbito y de la sesión que cambió la definición', async () => {
+  const cache = new QueryClient()
+  const sesion = ['org_a', 'asesor'] as const
+  const prefijo = prefijoCampos('clientes', sesion)
+  const propias = [[...prefijo, 1], [...prefijo, 2]]
+  const aisladas = [
+    [...prefijoCampos('clientes', ['org_b', 'asesor']), 1],
+    [...prefijoCampos('clientes', ['org_a', 'otro']), 1],
+    [...prefijoCampos('oficinas', sesion), 1],
+    [...prefijoCampos('clientes', sesion, true), 1],
+  ]
+  for (const clave of [...propias, ...aisladas]) cache.setQueryData(clave, [campo])
+  await cache.invalidateQueries({ queryKey: prefijo })
+  expect(propias.every(clave => cache.getQueryState(clave)?.isInvalidated)).toBe(true)
+  expect(aisladas.some(clave => cache.getQueryState(clave)?.isInvalidated)).toBe(false)
+})
 
 describe('valores de campos adicionales', () => {
   it.each([
