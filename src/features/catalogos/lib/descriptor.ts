@@ -303,6 +303,19 @@ const originales: Record<string, Definicion> = {
       "descripcion": etiquetasComunes.descripcion
     }
   },
+  "tipos-relacion-cliente": {
+    "nombre": ["Tipos de relación de clientes", "Customer relationship types"],
+    "descripcion": [
+      "Vigencia para registrar nuevos vínculos. Conserva las relaciones ya registradas.",
+      "Effective dates apply to new relationships. Existing relationships are preserved.",
+    ],
+    "campos": {
+      "codigo": etiquetasComunes.codigo,
+      "nombre": etiquetasComunes.nombre,
+      "vigenciaDesde": etiquetasComunes.vigenciaDesde,
+      "vigenciaHasta": etiquetasComunes.vigenciaHasta,
+    },
+  },
   "motivos-bloqueo-cuenta": {
     "nombre": ["Motivos de bloqueo de cuenta", "Account block reasons"],
     "descripcion": [
