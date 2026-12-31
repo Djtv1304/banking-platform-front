@@ -2,6 +2,7 @@ import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useId, useRef, useState, type RefObject } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
+import { useAuthStore } from '@/features/auth'
 import { Button, FechaInput } from '@/shared/ui'
 import {
   agregarVinculoPersonal, finalizarVinculoPersonal, listarVinculosPersonales,
@@ -15,7 +16,10 @@ import { formatearFecha } from '@/features/clientes/lib/consulta'
 import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
-const ETIQUETAS = { Conyuge: 'Cónyuge', Referencia: 'Referencia' } as const
+const ETIQUETAS = {
+  Conyuge: 'Cónyuge', Referencia: 'Referencia', SujetoCupo: 'Sujeto a cupo', Vinculado: 'Vinculado',
+} as const
+const requiereAdminParaFinalizar = (tipo: TipoVinculoPersonal) => tipo === 'SujetoCupo' || tipo === 'Vinculado'
 const personaRequerida = new Error('Selecciona una persona.')
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
 type Edicion = 'alta' | VinculoPersonal
@@ -93,8 +97,13 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
   const locale = LOCALES[useLanguage()]
   const fechaVisible = (valor: string) => formatearFecha(valor, locale)
   const cache = useQueryClient()
-  const queryKey = ['clientes', id, 'vinculos-personales']
-  const consulta = useQuery({ queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal) })
+  const usuario = useAuthStore(estado => estado.user)
+  const admin = usuario?.roles.includes('ADMIN') === true
+  const queryKey = ['clientes', id, 'vinculos-personales', usuario?.idOrganizacion, usuario?.idUsuario]
+  const consulta = useQuery({
+    queryKey, queryFn: ({ signal }) => listarVinculosPersonales(id, signal),
+    enabled: Boolean(usuario?.idOrganizacion && usuario.idUsuario),
+  })
   const tiposRelacion = useTiposRelacion(editable)
   const tipos: TipoVinculoPersonal[] = (admiteConyuge ? ['Conyuge', 'Referencia'] as const : ['Referencia'] as const)
     .filter(codigo => tiposRelacion.data?.includes(codigo))
@@ -118,14 +127,14 @@ export function VinculosPersonalesCliente({ id, editable, admiteConyuge }: {
         <strong>{vinculo.nombre} · {t(ETIQUETAS[vinculo.tipo])}</strong>
         <p>{vinculo.fechaFin ? t('Finalizado') : t('Vigente')} · {t('Desde el {date}', { date: fechaVisible(vinculo.fechaInicio) })}</p>
         {vinculo.fechaFin && <p>{t('Finalizó el {date}', { date: fechaVisible(vinculo.fechaFin) })}</p>}
-        {editable && !vinculo.fechaFin && <Button className="justify-self-start" variant="outline"
+        {editable && !vinculo.fechaFin && (admin || !requiereAdminParaFinalizar(vinculo.tipo)) && <Button className="justify-self-start" variant="outline"
           onClick={e => abrir(vinculo, e.currentTarget)}>{t('Finalizar vínculo')}</Button>}
       </article>)}
       {editable && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
       {editable && tipos.length > 0 && <Button className="justify-self-start" onClick={e => abrir('alta', e.currentTarget)}>{t('Agregar vínculo')}</Button>}
     </>}
     {aviso && <p role="status">{t(aviso)}</p>}
-    {editable && edicion && <FormularioVinculo id={id} edicion={edicion} tipos={tipos} disparador={disparador}
+    {editable && edicion && (edicion === 'alta' || admin || !requiereAdminParaFinalizar(edicion.tipo)) && <FormularioVinculo id={id} edicion={edicion} tipos={tipos} disparador={disparador}
       cerrar={() => setEdicion(null)} guardado={() => {
         setAviso(edicion === 'alta' ? 'Vínculo agregado.' : 'Vínculo finalizado.')
         setEdicion(null)
