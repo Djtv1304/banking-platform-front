@@ -1,4 +1,4 @@
-import type { z } from 'zod'
+import { z } from 'zod'
 
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import {
@@ -52,6 +52,8 @@ export const getActividadesEconomicas = () =>
   getLista(CATALOGOS_ENDPOINTS.actividadesEconomicas, actividadEconomicaSchema)
 
 export const getTiposAntecedente = () => getLista(CATALOGOS_ENDPOINTS.tiposAntecedente, tipoAntecedenteSchema)
+
+export const getMotivosEstadoTarjeta = () => getLista(CATALOGOS_ENDPOINTS.motivosEstadoTarjeta, z.string())
 
 export const getDenominaciones = () => getLista(CATALOGOS_ENDPOINTS.denominaciones, denominacionSchema)
 
