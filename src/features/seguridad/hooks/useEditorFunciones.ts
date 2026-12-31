@@ -70,7 +70,7 @@ export function useEditorFunciones(esAdmin: boolean) {
     try {
       const resultado = await mutacion.mutateAsync({ version: base.version, motivo: motivo.trim(), cambios: cambiosParaGuardar(borrador) })
       setBase(resultado); setBorrador({}); setConflictos([]); setMotivo(''); setIncierto(false)
-      setMensaje(resultado.activa
+      setMensaje(resultado.estado === "PENDIENTE" ? `Solicitud ${resultado.revisionId} pendiente en Aprobaciones. Los accesos siguen sin cambios.` : resultado.activa
         ? 'Cambios guardados. Los accesos por función están activos.'
         : 'Cambios guardados. La personalización sigue desactivada; continúan las reglas anteriores.')
       return true

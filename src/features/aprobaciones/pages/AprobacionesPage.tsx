@@ -1,3 +1,4 @@
+import { Revisiones } from '@/features/seguridad/Politicas'
 import { controlPersonal } from '@/features/parametros/api/politicas'
 import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
 import { useLanguage, useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -46,6 +47,7 @@ export function AprobacionesPage() {
   if (!accesos.data.puedeVer) return <Aviso>{t("No tienes acceso a esta bandeja.")}</Aviso>
   return <section className="mx-auto w-full max-w-6xl space-y-6 p-4 sm:p-6">
     <header className="flex flex-wrap items-start justify-between gap-3"><div><h1 className="text-2xl font-semibold text-heading">{t("Aprobaciones")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("Revisa las solicitudes y sus cambios antes de aprobarlas o rechazarlas.")}</p></div><Button variant="outline" disabled={listado.isFetching} onClick={() => { setAhora(Date.now()); void listado.refetch(); void accesos.refetch() }}>{t("Actualizar")}</Button></header>
+      <Revisiones />
     <nav aria-label={t('Bandejas de aprobaciones')} className="flex flex-wrap gap-2">{(soloAuditoria ? ['resueltas'] as const : Object.keys(nombres) as BandejaNombre[]).filter(nombre => nombre !== 'aprobadas' || verCortesAprobados).map((nombre) => <Button key={nombre} variant={!historial && nombre === bandeja ? 'default' : 'outline'} aria-pressed={!historial && nombre === bandeja} onClick={() => { setHistorial(false); setBandeja(nombre); setPage(1) }}>{tKnown(nombres[nombre])}{nombre === 'pendientes' && <Badge variant="secondary">{accesos.data.pendientesParaMi}</Badge>}</Button>)}{verHistorial && <Button variant={historial ? 'default' : 'outline'} aria-pressed={historial} onClick={() => setHistorial(true)}>{t("Historial")}</Button>}</nav>
     {historial ? <PestanaHistorialAprobaciones /> : <>
     {bandeja === 'resueltas' && <label className="flex w-fit items-center gap-2 text-sm">
