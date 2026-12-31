@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { apiClient } from '@/shared/api'
 import { CLIENTES_ENDPOINTS } from '@/features/clientes/api/clientes.contract'
 
-const tipoSchema = z.enum(['Conyuge', 'Referencia'])
+const tipoSchema = z.enum(['Conyuge', 'Referencia', 'SujetoCupo', 'Vinculado'])
 const vinculoSchema = z.object({
   idRelacion: z.number(), idClienteRelacionado: z.number(), tipo: tipoSchema,
   nombre: z.string(), fechaInicio: z.iso.date(), fechaFin: z.iso.date().nullable(),

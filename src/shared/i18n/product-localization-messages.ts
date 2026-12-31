@@ -1,7 +1,7 @@
 export const productLocalizationMessages = {
   "Campos adicionales": "Additional fields",
-  "Campos adicionales de la empresa": "Additional company fields",
-  "Empresa": "Company",
+  "Sujeto a cupo": "Subject to a credit limit",
+  "Vinculado": "Related party",
   "Cargando campos adicionales…": "Loading additional fields…",
   "No hay campos adicionales visibles.": "There are no visible additional fields.",
   "Guardamos los campos adicionales.": "Additional fields saved.",
@@ -404,6 +404,8 @@ export const productLocalizationMessages = {
   "Sí o no": "Yes or no",
   "Definir un campo adicional": "Define an additional field",
   "Ámbito del campo": "Field scope",
+  "Campos adicionales de la empresa": "Additional company fields",
+  "Empresa": "Company",
   "Tipo del campo": "Field type",
   "Clave del campo": "Field key",
   "Etiqueta del campo": "Field label",
