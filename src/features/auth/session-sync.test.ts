@@ -68,6 +68,24 @@ describe('sincronización del acceso de la sesión', () => {
     }
   })
 
+  it('si otra pestaña entra con otra cooperativa, relee la sesión y vacía la caché; con la misma no pide nada', async () => {
+    vi.stubGlobal('window', new EventTarget())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
+    api.getMe.mockResolvedValue({ ...perfil, idOrganizacion: 'org_otra' })
+    const detener = startSessionSync()
+    const otraPestana = new BroadcastChannel('enquocoop-sesion')
+    try {
+      otraPestana.postMessage({ tipo: 'iniciada', idUsuario: 'user_demo', idOrganizacion: 'org_demo' })
+      otraPestana.postMessage({ tipo: 'iniciada', idUsuario: 'user_demo', idOrganizacion: 'org_otra' })
+      await vi.waitFor(() => expect(useAuthStore.getState().user?.idOrganizacion).toBe('org_otra'))
+      expect(api.getMe).toHaveBeenCalledOnce()
+      expect(cache.clear).toHaveBeenCalledOnce()
+    } finally {
+      otraPestana.close()
+      detener()
+    }
+  })
+
   it('un cierre en otra pestaña cierra esta con el mismo motivo', async () => {
     vi.stubGlobal('window', new EventTarget())
     vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
