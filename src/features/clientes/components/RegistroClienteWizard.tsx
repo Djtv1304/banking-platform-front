@@ -17,6 +17,8 @@ import type { RiesgoCreate } from '@/features/clientes/api/riesgo'
 import { comprobarDocumento } from '@/features/clientes/api/documentos-identidad'
 import { consultarRequisitosAlta } from '@/features/clientes/api/tutores'
 import { clasesAltaTemporal, iniciarAltaTemporal, subirAdjuntoAlta } from '@/features/clientes/api/archivos'
+import { buscarParecidas } from '@/features/clientes/api/fichas-repetidas'
+import { FichasParecidas } from '@/features/clientes/components/FichasParecidas'
 import { RegistroStepper, type Paso } from '@/features/clientes/components/RegistroStepper'
 import { DatosClienteStep } from '@/features/clientes/components/steps/DatosClienteStep'
 import { ConfirmacionCorreoTutor, OrigenCorreo } from '@/features/clientes/components/ContactoTutor'
@@ -27,6 +29,7 @@ import { ConsentimientoEmpresa, type AltaEmpresa } from '@/features/clientes/com
 import { TutorAltaCliente, type BorradorTutor } from '@/features/clientes/components/steps/TutorAltaCliente'
 import { mensajeErrorReincorporacion } from '@/features/clientes/lib/estado-presentacion'
 import { esEstadoCliente } from '@/features/clientes/lib/consulta'
+import { datosParecidos } from '@/features/clientes/lib/fichas-repetidas'
 import { MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 import {
   ACTIVIDAD_VACIA,
@@ -118,6 +121,11 @@ export function RegistroClienteWizard({
   const [modoReincorporacion, setModoReincorporacion] = useState(false)
   const [avisosDocumento, setAvisosDocumento] = useState<string[]>([])
   const [coincidencia, setCoincidencia] = useState<Awaited<ReturnType<typeof comprobarDocumento>> | null>(null)
+
+  // CLI-I02 · Lo último que se comparó sin parecidos o que la persona decidió registrar igual
+  const [parecidosRevisados, setParecidosRevisados] = useState('')
+  const parecidas = useMutation({ mutationFn: buscarParecidas, retry: false })
+  const olvidarParecidas = () => { setParecidosRevisados(''); parecidas.reset() }
 
   const cache = useQueryClient()
   const guardado = useMutation({
@@ -213,6 +221,30 @@ export function RegistroClienteWizard({
     inicioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  /** false si hay fichas parecidas por revisar: su aviso queda en el paso de datos */
+  const parecidosResueltos = async (revisados = parecidosRevisados) => {
+    const datos = modoReincorporacion ? null : datosParecidos(datosClienteSchema.parse(datosForm.getValues()))
+    if (!datos || JSON.stringify(datos) === revisados) return true
+    try {
+      if ((await parecidas.mutateAsync(datos)).length > 0) return false
+      setParecidosRevisados(JSON.stringify(datos))
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  const continuarDatos = async (revisados?: string) => {
+    if (validarTutor() && await parecidosResueltos(revisados)) irA(2)
+  }
+
+  /** Registra igual: si los datos cambiaron desde el aviso, se vuelven a comparar */
+  const seguirConParecidas = () => {
+    const revisados = JSON.stringify(parecidas.variables)
+    setParecidosRevisados(revisados)
+    void datosForm.handleSubmit(() => continuarDatos(revisados))()
+  }
+
   const verificarDocumento = async (documento: Parameters<typeof comprobarDocumento>[0]) => {
     if (cargaAdjunto.isPending) return
     setTramite(undefined)
@@ -224,6 +256,7 @@ export function RegistroClienteWizard({
     setRevisionCorreo(undefined)
     datosForm.setValue('usaCorreoTutor', false)
     setErrorTutor('')
+    olvidarParecidas()
     setCoincidencia(null)
     setModoReincorporacion(false)
     setAvisosDocumento([])
@@ -249,6 +282,7 @@ export function RegistroClienteWizard({
     // Si se editó un paso anterior desde el indicador, se vuelve a validar antes de enviar
     if (!(await datosForm.trigger())) { irA(1); return false }
     if (!validarTutor()) { irA(1); return false }
+    if (!(await parecidosResueltos())) { irA(1); return false }
     if (!(await direccionesForm.trigger())) { irA(2); return false }
 
     const solicitud: RegistroClienteData = {
@@ -306,6 +340,7 @@ export function RegistroClienteWizard({
   const nuevoRegistro = () => {
     setTutor(TUTOR_VACIO)
     setErrorTutor('')
+    olvidarParecidas()
     datosForm.reset(DATOS_CLIENTE_VACIOS)
     direccionesForm.reset(DIRECCIONES_VACIAS)
     actividadForm.reset(ACTIVIDAD_VACIA)
@@ -322,7 +357,9 @@ export function RegistroClienteWizard({
     irA(0)
   }
 
-  const ocupado = guardado.isPending || reincorporacion.isPending || consultaDocumento.isPending
+  const ocupado = guardado.isPending || reincorporacion.isPending || consultaDocumento.isPending || parecidas.isPending
+  const avisarParecidas = (parecidas.isError || Boolean(parecidas.data?.length))
+    && JSON.stringify(parecidas.variables) !== parecidosRevisados
   const enviando = guardado.isPending || reincorporacion.isPending
   const { isDirty: datosPendientes } = datosForm.formState
   const { isDirty: direccionesPendientes } = direccionesForm.formState
@@ -387,7 +424,7 @@ export function RegistroClienteWizard({
               {t('No se pudo consultar la mayoría de edad.')}
               <Button type="button" variant="outline" onClick={() => void requisitos.refetch()}>{t('Reintentar')}</Button>
             </Aviso>}
-            <DatosClienteStep form={datosForm} onNext={() => { if (validarTutor()) irA(2) }}
+            <DatosClienteStep form={datosForm} onNext={() => void continuarDatos()}
               usaCorreoTutor={puedeDelegar && usaCorreoTutor}
               correoTutor={(puedeDelegar || usaCorreoTutor) && <div className="grid gap-3">
                 {puedeDelegar && <OrigenCorreo delegado={usaCorreoTutor} cambiar={delegado => {
@@ -410,6 +447,8 @@ export function RegistroClienteWizard({
               </>}
             />
             {errorTutor && <p role="alert" className="text-destructive">{localize(errorTutor)}</p>}
+            {avisarParecidas && <FichasParecidas fichas={parecidas.data ?? []} error={parecidas.error}
+              reintentar={() => void datosForm.handleSubmit(() => continuarDatos())()} seguir={seguirConParecidas} />}
           </>
         )}
         {paso === 2 && <DireccionesStep form={direccionesForm} onBack={() => irA(1)} onNext={() => irA(3)} />}

@@ -18,7 +18,7 @@ const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtal
  * Un 200 no garantiza JSON (si `/api` no llega al backend, el hosting puede responder `index.html`):
  * si la forma no es la esperada se rechaza con un ApiError en vez de romper la pantalla.
  */
-function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
+export function validar<T extends z.ZodType>(schema: T, data: unknown, status: number): z.infer<T> {
   const result = schema.safeParse(data)
   if (!result.success) throw new ApiError(RESPUESTA_INVALIDA, status, 'respuesta_invalida')
   return result.data
