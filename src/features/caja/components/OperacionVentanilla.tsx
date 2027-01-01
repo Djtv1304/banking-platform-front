@@ -11,6 +11,7 @@ import { CuadriculaDenominaciones, erroresPorDenominacion, type Cantidades } fro
 import { mensajeErrorCaja } from '@/features/caja/api/caja.api'
 import type { SolicitudMonetaria } from '@/features/caja/api/deposito.contract'
 import { useDotaciones, useJornadaActual } from '@/features/caja/hooks/useCaja'
+import { elegirCuenta } from '@/features/caja/lib/cuenta'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { useDenominaciones } from '@/features/catalogos'
 import { useTiposIdentidad } from '@/features/clientes'
@@ -148,16 +149,15 @@ export function BusquedaCuenta({ id, titulo, avisos, children }: BusquedaCuentaP
   const busqueda = useBuscarCuentas({ numeroCuenta: filtro, pageSize: '2' }, !!filtro)
   const resumen = busqueda.data?.items.length === 1 ? busqueda.data.items[0] : undefined
   const esLocal = resumen !== undefined && resumen.idAgencia === agenciaActiva
-  // CTA-03 está limitado por agencia; CTA-02 ya entrega los datos para operar entre agencias.
-  const detalle = useCuenta(esLocal ? resumen.idCuenta : null)
-  const cuenta = filtro ? (esLocal ? detalle.data : resumen) : undefined
+  const detalle = useCuenta(resumen?.idCuenta ?? null)
+  const cuenta = filtro ? elegirCuenta(esLocal, detalle, resumen) : undefined
 
   function buscar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault()
     const nuevoFiltro = numero.trim()
     if (!nuevoFiltro) return
     if (nuevoFiltro === filtro) {
-      if (detalle.isError) void detalle.refetch()
+      if (esLocal && detalle.isError) void detalle.refetch()
       else void busqueda.refetch()
     } else {
       setFiltro(nuevoFiltro)

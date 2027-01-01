@@ -339,5 +339,8 @@ export const cuentasMessages = {
   "Causa": "Reason",
   "Pagado": "Paid",
   "Máximo por transacción (USD)": "Maximum per transaction (USD)",
-  "Opcional. Último día en que rige; vacío no caduca.": "Optional. Final valid day; leave blank for no expiration."
+  "Opcional. Último día en que rige; vacío no caduca.": "Optional. Final valid day; leave blank for no expiration.",
+  'Número anterior': 'Previous number',
+  'De una entidad absorbida': 'From an absorbed entity',
+  'La búsqueda por número anterior todavía no está disponible. Deja ese filtro vacío.': 'Search by previous number is not available yet. Leave that filter empty.',
 } as const

@@ -4,6 +4,7 @@ import { puedeConsultarDetalle } from '@/features/cuenta/lib/alcance'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
+import { toApiError } from '@/shared/api'
 import { Paginacion, ErrorApi } from '@/shared/ui'
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
 import { Aviso, Cargando } from '@/features/cuenta/components/Aviso'
@@ -39,7 +40,8 @@ export function BuscarCuentasPage() {
     if (cliente.isError) return <ErrorApi error={cliente.error} />
     if (cliente.isLoading) return <Cargando texto={t("Buscando al cliente…")} />
     if (identificacion && cliente.data === null) return <Aviso>{t("No hay un cliente con esa identificación.")}</Aviso>
-    if (cuentas.isError) return <ErrorApi error={cuentas.error} />
+    if (cuentas.isError) return <ErrorApi error={cuentas.error} mensaje={filtros.numeroAnterior && toApiError(cuentas.error).status === 422
+      ? t("La búsqueda por número anterior todavía no está disponible. Deja ese filtro vacío.") : undefined} />
     if (cuentas.isPending) return <Cargando texto={t("Buscando cuentas…")} />
     if (cuentas.data.items.length === 0) return <Aviso>{t("No se encontraron cuentas con esos filtros.")}</Aviso>
 
