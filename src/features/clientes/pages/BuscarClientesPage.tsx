@@ -127,6 +127,11 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
             className={fieldClassName} {...texto('email')} />
         </Field>
 
+        <Field id="clientes-numero-anterior" label={t("Número anterior (entidad absorbida)")}>
+          <Input id="clientes-numero-anterior" autoComplete="off" maxLength={40}
+            className={fieldClassName} {...texto('numeroAnterior')} />
+        </Field>
+
         <Field id="clientes-estado" label={t("Estado")}>
           <select id="clientes-estado" className={selectClassName} value={filtros.estado}
             onChange={(event) => cambiar('estado', ESTADOS_CLIENTE.find((estado) => estado === event.target.value) ?? '')}>
