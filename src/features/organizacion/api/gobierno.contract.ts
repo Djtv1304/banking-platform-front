@@ -1,5 +1,7 @@
 import { z } from 'zod'
 
+import type { DeclaracionAlta } from '@/features/organizacion/api/expediente.contract'
+
 /*
  * GOB-I01 · Órganos de gobierno, sus miembros y dignidades (/organizacion/gobierno).
  * Consulta: ADMIN, SUPERVISOR y AUDITOR; escrituras: ADMIN.
@@ -35,6 +37,8 @@ const fecha = z.iso.date()
 export const organoSchema = z.object({
   idOrgano: id, tipo: z.enum(TIPOS_ORGANO), nombre: z.string(), atribuciones: z.string(), modalidadAsamblea: z.enum(MODALIDADES).nullable(),
   principalesEstatuto: z.number().int(), aniosPeriodo: z.number().int(), estado: z.string(), version: z.number().int(),
+  // Opcional: la pantalla puede desplegarse antes que el servidor
+  antiguedadMinimaAnios: z.number().int().nullable().optional(),
 })
 
 export const miembroSchema = z.object({
@@ -46,6 +50,8 @@ export const miembroSchema = z.object({
   dignidad: z.enum(DIGNIDADES).nullable(), completaPeriodo: z.boolean(), version: z.number().int(),
   // Era suplente y ocupa el puesto por el cese de su titular; si no llega, no asumió
   asumio: z.boolean().optional(),
+  // null: no se le exige expediente
+  expedienteCompleto: z.boolean().nullable().optional(),
 })
 
 export const avisoSchema = z.object({
@@ -67,13 +73,14 @@ export type Gobierno = z.infer<typeof gobiernoSchema>
 
 export interface OrganoAlta {
   tipo: TipoOrgano; nombre: string; atribuciones: string; modalidadAsamblea: Modalidad | null
-  principalesEstatuto: number; aniosPeriodo: number
+  principalesEstatuto: number; aniosPeriodo: number; antiguedadMinimaAnios?: number
 }
 export interface MiembroAlta {
   idOrgano: number; idCliente: number; cargo: CargoGobierno; calidad: (typeof CALIDADES)[number] | null; idPrincipal: number | null
   fechaEleccion: string | null; fechaRegistro: string | null; idMiembroOrigen: number | null; completaPeriodo: boolean
   referenciaActa: string | null; esHistorico: boolean; fechaFin?: string; fechaCese?: string | null; referenciaResolucion?: string
   dignidad?: Dignidad
+  declaracion?: DeclaracionAlta
 }
 export interface CeseAlta { fechaCese: string; causa: (typeof CAUSAS)[number]; detalle: string | null; version: number }
 export interface DignidadAlta { dignidad: Dignidad; desde: string; referenciaResolucion: string; fechaCapacitacion: string | null; version: number }

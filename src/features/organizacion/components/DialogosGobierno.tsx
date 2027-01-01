@@ -7,15 +7,18 @@ import { anotarRegistro, anularMiembro, cesarDignidad, crearOrgano, designar, re
 import { CALIDADES, CAUSAS, MODALIDADES, TIPOS_ORGANO, type AvisoGobierno, type Dignidad, type Gobierno, type Miembro } from '@/features/organizacion/api/gobierno.contract'
 import { inputClassName } from '@/features/organizacion/components/CampoAgencia'
 import { Campo, DialogoFormulario, Fecha, Seleccion } from '@/features/organizacion/components/FormularioOrganigrama'
+import { PreguntasImpedimentos } from '@/features/organizacion/components/PreguntasImpedimentos'
+import { usePreguntas } from '@/features/organizacion/hooks/useExpediente'
 import { useEscrituraGobierno, useReemplazables } from '@/features/organizacion/hooks/useGobierno'
 import {
   admitePuesto, cargosDe, conCalidad, cuerpoCese, cuerpoDignidad, cuerpoMiembro, cuerpoOrgano, esquemaCese, esquemaCeseDignidad, esquemaDignidad, esquemaMiembro,
   esquemaOrgano, esquemaRegistro, mensajeDesignacion, mensajeGobierno, NOMBRE_CARGO, NOMBRE_CAUSA, NOMBRE_MODALIDAD, NOMBRE_TIPO, puestosDe,
 } from '@/features/organizacion/lib/gobierno'
+import type { Respuestas } from '@/features/organizacion/lib/expediente'
 import { campo } from '@/features/organizacion/lib/organigrama'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { fechaEcuador } from '@/shared/lib'
-import { DialogoConfirmacion, Input, Textarea } from '@/shared/ui'
+import { DialogoConfirmacion, ErrorApi, Input, Textarea } from '@/shared/ui'
 
 export interface Guardado {
   avisos?: AvisoGobierno[]
@@ -37,7 +40,7 @@ export function OrganoDialog({ onCerrar, onGuardado }: Cierre) {
   const t = useTranslate()
   const { register, handleSubmit, control, formState: { errors } } = useForm({
     resolver: zodResolver(esquemaOrgano),
-    defaultValues: { tipo: '' as never, nombre: '', atribuciones: '', modalidadAsamblea: '' as const, principalesEstatuto: '', aniosPeriodo: '' },
+    defaultValues: { tipo: '' as never, nombre: '', atribuciones: '', modalidadAsamblea: '' as const, principalesEstatuto: '', aniosPeriodo: '', antiguedadMinimaAnios: '' },
   })
   const tipo = useWatch({ control, name: 'tipo' })
   const guardar = useEscrituraGobierno(crearOrgano)
@@ -75,6 +78,9 @@ export function OrganoDialog({ onCerrar, onGuardado }: Cierre) {
           <Input {...campo('organo-anios', errors.aniosPeriodo?.message)} className={inputClassName} inputMode="numeric" maxLength={1} autoComplete="off" {...register('aniosPeriodo')} />
         </Campo>
       </div>
+      <Campo id="organo-antiguedad" label={t('Antigüedad mínima del estatuto (años)')} error={errors.antiguedadMinimaAnios?.message} ayuda={t('Opcional.')}>
+        <Input {...campo('organo-antiguedad', errors.antiguedadMinimaAnios?.message, t('Opcional.'))} className={inputClassName} inputMode="numeric" maxLength={2} autoComplete="off" {...register('antiguedadMinimaAnios')} />
+      </Campo>
     </DialogoFormulario>
   )
 }
@@ -86,7 +92,7 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
     resolver: zodResolver(esquemaMiembro),
     defaultValues: {
       idOrgano: '', cargo: '' as never, idCliente: '', calidad: 'Principal' as const, idPrincipal: '', fechaEleccion: '', fechaRegistro: '', referenciaActa: '',
-      referenciaResolucion: '', completaPeriodo: false, idMiembroOrigen: '', esHistorico: false, dignidad: '' as const, fechaFin: '', fechaCese: '',
+      referenciaResolucion: '', completaPeriodo: false, idMiembroOrigen: '', esHistorico: false, dignidad: '' as const, fechaFin: '', fechaCese: '', respuestas: {} as Respuestas,
     },
   })
   const { idOrgano, cargo, calidad, esHistorico, completaPeriodo, dignidad } = useWatch({ control })
@@ -98,9 +104,10 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
   const mismoCargo = (m: Miembro) => m.idOrgano === organo?.idOrgano && m.cargo === cargo
   const principales = gobierno.miembros.filter((m) => mismoCargo(m) && m.calidad === 'Principal' && (esHistorico || m.fechaCese === null))
   const reemplazables = useReemplazables(gobierno).filter((m) => mismoCargo(m) && m.calidad === (suplente ? 'Suplente' : 'Principal'))
-  const guardar = useEscrituraGobierno(registrarMiembro)
+  const guardar = useEscrituraGobierno(registrarMiembro, 0)
+  const preguntas = usePreguntas(cargo && !secretario && !esHistorico ? { cargo } : null)
   // Una elección hecha para otro órgano, cargo o calidad ya no vale
-  const limpiar = () => { setValue('idPrincipal', ''); setValue('idMiembroOrigen', ''); setValue('dignidad', '') }
+  const limpiar = () => { setValue('idPrincipal', ''); setValue('idMiembroOrigen', ''); setValue('dignidad', ''); setValue('respuestas', {}) }
   const ayudaPersona = t('Si no aparece, cierra y consulta una fecha en que estaba en el cargo.')
 
   return (
@@ -108,12 +115,16 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
       titulo={t('Registrar miembro')}
       descripcion={t('El período empieza en la fecha de registro ante la SEPS.')}
       onCerrar={onCerrar} guardando={guardar.isPending} error={guardar.error} mensajeDe={mensajeGobierno}
-      onSubmit={handleSubmit((v) => guardar.mutate(cuerpoMiembro(v), {
-        onSuccess: ({ avisos }, enviado) => onGuardado({
-          avisos, historico: enviado.esHistorico,
-          desde: (enviado.esHistorico ? enviado.fechaRegistro : enviado.fechaEleccion ?? enviado.fechaRegistro) ?? undefined,
-        }),
-      }))}
+      onSubmit={handleSubmit((v) => {
+        const declarado = preguntas.preparar(v.respuestas)
+        if (!declarado) return
+        guardar.mutate({ ...cuerpoMiembro(v), ...declarado }, {
+          onSuccess: ({ avisos }, enviado) => onGuardado({
+            avisos, historico: enviado.esHistorico,
+            desde: (enviado.esHistorico ? enviado.fechaRegistro : enviado.fechaEleccion ?? enviado.fechaRegistro) ?? undefined,
+          }),
+        })
+      })}
     >
       <Campo id="miembro-organo" label={t('Órgano')} error={errors.idOrgano?.message}>
         <Seleccion {...campo('miembro-organo', errors.idOrgano?.message)} {...register('idOrgano', { onChange: () => { setValue('cargo', '' as never); limpiar() } })}>
@@ -128,7 +139,7 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
         </Seleccion>
       </Campo>
       <Campo id="miembro-cliente" label={t('Cliente')} error={errors.idCliente?.message}>
-        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente id="miembro-cliente" className={inputClassName} onChange={field.onChange} />} />
+        <Controller control={control} name="idCliente" render={({ field }) => <SelectorCliente id="miembro-cliente" className={inputClassName} onChange={(valor) => { field.onChange(valor); setValue('respuestas', {}) }} />} />
       </Campo>
       {conCalidad(cargo ?? '') && <Campo id="miembro-calidad" label={t('Calidad')}>
         <Seleccion id="miembro-calidad" {...register('calidad', { onChange: limpiar })}>
@@ -183,6 +194,8 @@ export function MiembroDialog({ gobierno, onCerrar, onGuardado }: Cierre & { gob
       {!secretario && <Campo id="miembro-acta" label={t('Acta de elección (opcional)')} error={errors.referenciaActa?.message}>
         <Input {...campo('miembro-acta', errors.referenciaActa?.message)} className={inputClassName} maxLength={120} autoComplete="off" {...register('referenciaActa')} />
       </Campo>}
+      {preguntas.error && <ErrorApi error={preguntas.error} reintentar={preguntas.reintentar} />}
+      <Controller control={control} name="respuestas" render={({ field }) => <PreguntasImpedimentos codigos={preguntas.codigos} valor={field.value} onCambiar={field.onChange} errores={preguntas.errores} />} />
     </DialogoFormulario>
   )
 }
@@ -274,25 +287,38 @@ export function CeseDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre 
   )
 }
 
-/** Solo cambia la vista al terminar: el rechazo se resuelve fuera de la ventana (otra designación, otro registro). */
-export function AnularDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre & { miembro: Miembro; idMiembro: number }) {
+/** Confirma una anulación con su motivo y devuelve el foco a quien abrió la ventana. */
+export function ConfirmarAnulacion({ descripcion, procesando, onCerrar, onConfirmar }: { descripcion: string; procesando: boolean; onCerrar: () => void; onConfirmar: (motivo: string) => void }) {
   const t = useTranslate()
   const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
-  const explicacion = t('El registro de {nombre} deja de contar para los períodos, las vacantes y los avisos. No se puede deshacer y queda en la bitácora.', { nombre: miembro.nombre })
-  const anular = useEscrituraGobierno((motivo: string) => anularMiembro(idMiembro, { motivo, version: miembro.version }))
-
   return (
     <DialogoConfirmacion
       abierto
       onAbiertoChange={(abierto) => !abierto && onCerrar()}
       titulo={t('Anular registro')}
-      descripcion={miembro.asumio ? `${explicacion} ${t('Quien dejó el cargo vuelve a su puesto y esta persona vuelve a ser suplente.')}` : explicacion}
+      descripcion={descripcion}
       textoConfirmar={t('Anular')}
       destructiva
       motivo={{ obligatorio: true, minimo: 10, maximo: 300 }}
-      procesando={anular.isPending}
+      procesando={procesando}
       onRestaurarFoco={() => { if (origen?.isConnected) origen.focus() }}
-      onConfirmar={(motivo = '') => anular.mutate(motivo, { onSuccess: ({ avisos }) => onGuardado({ avisos }), onError: (rechazo) => onGuardado({ rechazo }) })}
+      onConfirmar={(motivo = '') => onConfirmar(motivo)}
+    />
+  )
+}
+
+/** Solo cambia la vista al terminar: el rechazo se resuelve fuera de la ventana (otra designación, otro registro). */
+export function AnularDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre & { miembro: Miembro; idMiembro: number }) {
+  const t = useTranslate()
+  const explicacion = t('El registro de {nombre} deja de contar para los períodos, las vacantes y los avisos. No se puede deshacer y queda en la bitácora.', { nombre: miembro.nombre })
+  const anular = useEscrituraGobierno((motivo: string) => anularMiembro(idMiembro, { motivo, version: miembro.version }))
+
+  return (
+    <ConfirmarAnulacion
+      descripcion={miembro.asumio ? `${explicacion} ${t('Quien dejó el cargo vuelve a su puesto y esta persona vuelve a ser suplente.')}` : explicacion}
+      procesando={anular.isPending}
+      onCerrar={onCerrar}
+      onConfirmar={(motivo) => anular.mutate(motivo, { onSuccess: ({ avisos }) => onGuardado({ avisos }), onError: (rechazo) => onGuardado({ rechazo }) })}
     />
   )
 }
