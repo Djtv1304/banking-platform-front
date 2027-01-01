@@ -52,7 +52,7 @@ async function prepararUsuarios(page: Page, cajero = false) {
       case '/usuarios/30/agencias': return route.fulfill({ json: asignaciones })
       case '/aprobaciones/42': return route.fulfill({ json: {
         idSolicitud: 42, codigoTransaccion: 'CAMBIO_ROL', tipoObjetivo: 'Usuario', idObjetivo: '30', idAgencia: '001',
-        estado: 'Rechazada', fechaSolicitud: '2026-11-09T04:26:40Z',
+        estado: 'Pendiente', fechaSolicitud: '2026-11-09T04:26:40Z',
         solicitante: { sujeto: 'qa', nombre: 'Admin QA', idInterno: 29 }, resolutor: null,
         fechaResolucion: null, comentario: null, codigoError: null,
         puedeAprobar: false, puedeRechazar: false, puedeCancelar: false, antes: {}, despues: {}, eventos: [],
@@ -144,11 +144,10 @@ test('Usuarios conserva alta y edición y localiza avisos de cambios simulados',
   await switchLanguage(page, 'en')
   await expect(dialogo.getByRole('checkbox', { name: /Auditor/i })).toBeChecked()
   await dialogo.getByRole('button', { name: 'Save roles' }).click()
-  await expect(page.getByText(/Role request #42/)).toBeVisible()
-  await page.getByRole('button', { name: 'Refresh request status' }).click()
-  await expect(page.getByText(/The request was rejected/)).toBeVisible()
+  await expect(page.getByText('Request #42 submitted for approval. You can track it in Approvals, under “My requests”.')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Go to My requests' })).toHaveAttribute('href', '/aprobaciones?bandeja=mias')
   await switchLanguage(page, 'es')
-  await expect(page.getByText(/La solicitud quedó rechazada/)).toBeVisible()
+  await expect(page.getByText('Solicitud #42 enviada a aprobación. Puedes consultarla en Aprobaciones, en «Mis solicitudes».')).toBeVisible()
   expect(escrituras).toEqual(['/usuarios/30', '/usuarios/30', '/usuarios/30', '/usuarios/30/agencias', '/usuarios/30/roles'])
 })
 

@@ -1,3 +1,4 @@
+import { obtenerSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
 import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso, objetivoAlta } from '@/features/usuarios/api/seguimientoDirectorio'
@@ -151,18 +152,28 @@ export function useConsultarCambio(idUsuario: number) {
   })
 }
 
-export function useFinalizarSolicitudRoles(idUsuario: number) {
+/**
+ * El cambio de roles enviado bloquea otro hasta que se resuelve. Su estado se consulta en Aprobaciones;
+ * aquí solo se comprueba para liberar el botón y, si se ejecutó, traer los roles confirmados.
+ */
+export function useLiberarSolicitudRoles(idUsuario: number) {
   const cache = useQueryClient()
-  return useMutation({
-    retry: false,
-    mutationFn: async (ejecutada: boolean) => {
-      if (ejecutada) {
-        await confirmar(cache, await obtenerUsuario(idUsuario))
+  const id = useSolicitudRoles(idUsuario)?.idSolicitud
+  const consulta = useQuery({
+    queryKey: [...solicitudKey(idUsuario), 'estado', id],
+    queryFn: id === undefined ? skipToken : async ({ signal }) => {
+      const solicitud = await obtenerSolicitud(id, signal)
+      if (enCurso(solicitud)) return solicitud.estado
+      if (solicitud.estado === 'Ejecutada') {
+        await confirmar(cache, await obtenerUsuario(idUsuario, signal))
         await actualizarAgencias(cache, idUsuario).catch(() => undefined)
       }
       cache.setQueryData(solicitudKey(idUsuario), null)
+      return solicitud.estado
     },
+    retry: false, staleTime: 0, gcTime: 0, refetchInterval: 30_000,
   })
+  return { id, error: consulta.error, reintentar: () => void consulta.refetch() }
 }
 
 function useCambioUsuario<T, R extends UsuarioDetalle | ResultadoCambio>(

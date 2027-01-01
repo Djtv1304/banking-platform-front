@@ -1,6 +1,6 @@
 import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
+import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
 import { useState } from 'react'
 import { LoaderCircle } from 'lucide-react'
 

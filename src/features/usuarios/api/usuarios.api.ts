@@ -135,6 +135,7 @@ export function mensajeErrorCambio(error: unknown) {
 }
 
 const mensajesCambio: Record<string, string> = {
+  SOLICITUD_YA_PENDIENTE: 'Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.',
   ADMIN_POR_SEPARADO: 'Solicita el rol Administrador por separado de otros roles privilegiados.',
   CORREO_DE_ADMINISTRADOR: 'Quita el rol Administrador, cambia el correo y solicítalo de nuevo.',
   REACTIVACION_DE_ADMINISTRADOR: 'Quita el rol Administrador, reactiva al usuario y solicítalo de nuevo.',

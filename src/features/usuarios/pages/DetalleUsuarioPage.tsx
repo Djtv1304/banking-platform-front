@@ -1,14 +1,14 @@
 import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
-import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, CircleCheck, RefreshCw, X } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
-import { Aviso, Button, Cargando } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi } from '@/shared/ui'
 import { formatRol, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { mensajeErrorDetalle } from '@/features/usuarios/api/usuarios.api'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
@@ -17,8 +17,9 @@ import { DatosPersonales } from '@/features/usuarios/components/detalle/DatosPer
 import { RolYAgencia } from '@/features/usuarios/components/detalle/RolYAgencia'
 import { SesionesUsuarioPanel } from '@/features/usuarios/components/detalle/SesionesUsuarioPanel'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
-import { SeguimientoCambioUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
-import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
+import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
+import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
+import { useAccesoPersonal, useCuentaPropia, useLiberarSolicitudRoles, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
 import { leerIdUsuario } from '@/features/usuarios/lib/filtros'
 import { iniciales, nombreCompleto, tonoEstado } from '@/features/usuarios/lib/formato'
@@ -85,11 +86,8 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
     && state.user.permisos.includes('seg-sesion-cerrar'))
   const t = useTranslate()
   const localize = useTranslateKnown()
-  const language = useLanguage()
   const [aviso, setAviso] = useState<AvisoUsuario | null>(null)
-  const estado = aviso?.estadoSolicitud
-  const estadoVisible = estado && ['Pendiente', 'Aprobada', 'Ejecutada', 'Rechazada', 'Cancelada', 'Fallida'].includes(estado)
-    ? localize(estado).toLocaleLowerCase(language) : estado
+  const solicitudRoles = useLiberarSolicitudRoles(usuario.idUsuario)
   const tono = tonoEstado(usuario.estado)
 
   return (
@@ -122,12 +120,14 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       </header>
 
-      <SeguimientoCambioUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
+      <RecuperacionUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
+      {solicitudRoles.id && <SolicitudEnviada id={solicitudRoles.id} />}
+      {solicitudRoles.error && <ErrorApi error={solicitudRoles.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={solicitudRoles.reintentar} />}
 
       {aviso && (
         <div role="status" className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
           <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-link" />
-          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ahora tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : { ...aviso.valores, ...(estadoVisible ? { estado: estadoVisible } : {}) })}</p>
+          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ahora tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : aviso.valores)}</p>
           <button
             type="button"
             onClick={() => setAviso(null)}

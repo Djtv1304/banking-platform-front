@@ -1,7 +1,7 @@
 import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
 import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
 import { useTranslate } from '@/shared/i18n/use-translate'
-import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
+import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
 import type { FormEvent } from 'react'
 import type { z } from 'zod'
 import { useForm } from 'react-hook-form'

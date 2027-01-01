@@ -258,9 +258,12 @@ for (const resultado of ['Rechazada', 'Ejecutada'] as const) {
     await page.route('**/api/v1/**', (route) => {
       const path = new URL(route.request().url()).pathname
       if (path === '/api/v1/usuarios/32/roles') {
-        escrituras++
+        if (escrituras++) return route.fulfill({ status: 409, json: { code: 'SOLICITUD_YA_PENDIENTE' } })
         return route.fulfill({ status: 202, json: { idSolicitud: 123, estado: 'Pendiente', requiereAprobacion: true } })
       }
+      if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(escrituras ? [{
+        ...solicitudPropia(123, 'Directorio', '32', estado), codigoTransaccion: 'SEG-USUARIO-ROLES', tipoObjetivo: 'UsuarioRoles',
+      }] : []) })
       if (path === '/api/v1/aprobaciones/123') {
         return route.fulfill({ json: {
           idSolicitud: 123, codigoTransaccion: 'SEG-USUARIO-ROLES', tipoObjetivo: 'UsuarioRoles', idObjetivo: '32',
@@ -281,23 +284,38 @@ for (const resultado of ['Rechazada', 'Ejecutada'] as const) {
     const fichaRoles = page.getByRole('listitem').filter({ hasText: 'Define los m\u00f3dulos' })
     await fichaRoles.getByRole('button', { name: 'Cambiar' }).click()
     const dialogo = page.getByRole('dialog')
-    await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
-    await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
-    await expect(page.getByText('Solicitud de roles #123 \u00b7 Pendiente')).toBeVisible()
+    const guardar = async () => {
+      await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
+      await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+    }
+    await guardar()
+    const aviso = page.getByRole('status').filter({ hasText: 'Solicitud #123 enviada a aprobación.' })
+    await expect(aviso).toBeVisible()
     await expect(fichaRoles.getByRole('button')).toBeDisabled()
     await expect(fichaRoles).not.toContainText('Auditor')
-    await page.getByRole('link', { name: 'Consultar solicitud' }).click()
+    await expect(page.getByRole('button', { name: /Actualizar estado/ })).toHaveCount(0)
+    const fila = await verEnAprobaciones(page, 123)
+    await expect(fila).toContainText('Roles de usuario: 32')
+    await expect(fila).toContainText('Pendiente')
+    await fila.getByRole('link').click()
     await expect(page.getByRole('heading', { name: 'Solicitud #123' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
     estado = resultado
     await page.getByRole('button', { name: 'Actualizar estado', exact: true }).click()
     await expect(page.getByText(resultado, { exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Consultar ficha del usuario' }).click()
-    await page.getByRole('button', { name: 'Actualizar estado de la solicitud' }).click()
+    // La ficha se libera sola al resolverse la solicitud
     await expect(fichaRoles.getByRole('button')).toBeEnabled()
+    await expect(aviso).toHaveCount(0)
     if (resultado === 'Ejecutada') await expect(fichaRoles).toContainText('Auditor')
     else await expect(fichaRoles).not.toContainText('Auditor')
     expect(escrituras).toBe(1)
+    if (resultado === 'Ejecutada') return
+    // Otra solicitud en curso que esta sesión no conoce: la rechaza el servidor y se explica
+    await fichaRoles.getByRole('button', { name: 'Cambiar' }).click()
+    await guardar()
+    await expect(dialogo.getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
+    expect(escrituras).toBe(2)
   })
 }
 
