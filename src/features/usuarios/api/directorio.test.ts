@@ -25,10 +25,12 @@ describe('SEG-I04.4 · directorio', () => {
     expect(movimientoSchema.parse({ ...cambio, hasta })).toEqual({ ...cambio, hasta })
   })
 
-  it('envía la baja y conserva la referencia de aprobación', async () => {
+  it('envía el alta anidada y conserva la referencia de aprobación', async () => {
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: pendiente })
-    const result = await solicitarMovimiento({ accion: 'Baja', usuario: 32 })
-    expect(post).toHaveBeenCalledWith('/api/v1/usuarios/directorio/movimientos', { accion: 'Baja', usuario: 32 })
+    const alta = { username: 'qa.1071', nombres: 'Ana', apellidos: 'QA', email: 'qa@example.org',
+      cedula: '1724016660', idAgencia: '001', rol: 'CAJERO' as const }
+    const result = await solicitarMovimiento({ accion: 'Alta', alta })
+    expect(post).toHaveBeenCalledWith('/api/v1/usuarios/directorio/movimientos', { accion: 'Alta', alta })
     expect(result.solicitud).toEqual(pendiente)
   })
 

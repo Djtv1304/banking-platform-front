@@ -1,10 +1,11 @@
 import { z } from 'zod'
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
-import { rolUsuarioSchema } from '@/features/usuarios/api/usuarios.contract'
+import { crearUsuarioSchema, rolUsuarioSchema } from '@/features/usuarios/api/usuarios.contract'
 
 const usuario = z.number().int().positive()
 const fecha = z.iso.datetime({ offset: true }).optional()
 export const movimientoSchema = z.discriminatedUnion('accion', [
+  z.strictObject({ accion: z.literal('Alta'), alta: crearUsuarioSchema }),
   z.strictObject({ accion: z.literal('Baja'), usuario }),
   z.strictObject({
     accion: z.literal('Cambio'), usuario, desde: fecha, hasta: fecha,

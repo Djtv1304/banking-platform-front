@@ -1,4 +1,6 @@
 import { Sincronizar } from '@/features/usuarios/components/Directorio'
+import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
 import { useState } from 'react'
@@ -47,8 +49,14 @@ export function UsuariosPage() {
   const [filtros, setFiltros] = useState<Filtros>(() => filtrosDesdeRol(searchParams.get('rol')))
   const [orden, setOrden] = useState<Orden>(ORDEN_INICIAL)
   const [page, setPage] = useState(1)
-  const { sincronizar } = useDirectorio()
-  const [creando, setCreando] = useState(false)
+  const { solicitar, sincronizar } = useDirectorio()
+  // Quien puede proponer movimientos del directorio da de alta siempre con aprobación independiente (#1070)
+  const viaAlta = solicitar ? 'directorio' : 'normal'
+  // Si el permiso cambia con el diálogo abierto, se cierra: nunca pasa de una vía a la otra
+  const [creando, setCreando] = useState<typeof viaAlta | null>(null)
+  const seguimiento = useSeguimientoDirectorio(!!solicitar && acceso.consulta)
+  // El objetivo de un alta es la huella del correo; los números son cambios y bajas, que se siguen en cada ficha
+  const altas = { ...seguimiento, solicitudes: seguimiento.solicitudes.filter(s => !/^\d+$/.test(s.idObjetivo)) }
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
   const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
@@ -120,7 +128,7 @@ export function UsuariosPage() {
           </p>
         </div>
         {acceso.creacion && (
-          <Button onClick={() => setCreando(true)} className="h-[52px] rounded-xl px-6 text-base font-semibold">
+          <Button disabled={viaAlta === 'directorio' && seguimiento.bloqueado} onClick={() => setCreando(viaAlta)} className="h-[52px] rounded-xl px-6 text-base font-semibold">
             <UserPlus />
             {t('Nuevo usuario')}
           </Button>
@@ -128,6 +136,8 @@ export function UsuariosPage() {
       </header>
 
       {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario])} />}
+
+      {(altas.error || altas.solicitudes.length > 0) && <SeguimientoSolicitudes key={altas.alcance} seguimiento={altas} />}
 
       <div className="space-y-6">
         {alta?.tipo === 'solicitud' && (
@@ -169,13 +179,14 @@ export function UsuariosPage() {
         </section>
       </div>
 
-      {creando && acceso.creacion && (
+      {creando === viaAlta && acceso.creacion && (
         <CrearUsuarioDialog
-          open
-          onOpenChange={setCreando}
+          key={seguimiento.alcance} open directorio={creando === 'directorio' ? seguimiento : undefined}
+          onOpenChange={() => setCreando(null)}
           onConfirmado={(resultadoAlta) => {
-            setCreando(false)
-            setAlta(resultadoAlta)
+            setCreando(null)
+            // El alta del directorio se sigue en la lista de solicitudes
+            setAlta(creando === 'directorio' ? null : resultadoAlta)
           }}
         />
       )}

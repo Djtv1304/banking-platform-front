@@ -629,7 +629,7 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   expect(movimientos).toHaveLength(1)
 })
 
-test('SEG-I04.4 · baja mínima y restricciones de la ficha', async ({ page }) => {
+test('SEG-I04.4 · alta por invitación con aprobación, baja mínima y restricciones de la ficha', async ({ page }) => {
   test.setTimeout(90000)
   const movimientos: unknown[] = []
   let permiso = true
@@ -652,9 +652,29 @@ test('SEG-I04.4 · baja mínima y restricciones de la ficha', async ({ page }) =
     }
     return responderBase(route)
   })
+  // Ninguna alta de quien puede solicitarla al directorio debe saltarse la aprobación
+  let altasDirectas = 0
+  page.on('request', req => { if (req.method() === 'POST' && req.url().endsWith('/api/v1/usuarios')) altasDirectas++ })
   await page.goto('/usuarios')
-  await expect(page.getByRole('button', { name: 'Nuevo usuario' })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toHaveCount(0)
+  const nuevo = page.getByRole('button', { name: 'Nuevo usuario' })
+  await nuevo.click()
+  await expect(page.getByText('La invitación requiere aprobación independiente y sincronización.')).toBeVisible()
+  const persona = { nombres: 'Ana', apellidos: 'QA', email: 'alta@example.org', username: 'alta.qa', cedula: '1724016660' }
+  async function proponer() {
+    for (const [campo, valor] of Object.entries(persona)) await page.locator('#usuario-' + campo).fill(valor)
+    await page.locator('#usuario-rol').selectOption('CAJERO')
+    await page.locator('#usuario-agencia').selectOption('001')
+    await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
+  }
+  await proponer()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
+  await nuevo.click()
+  await proponer()
+  await expect(page.getByText(/Ya tienes una solicitud de alta/)).toBeVisible()
+  await page.keyboard.press('Escape')
+  expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
+  expect(altasDirectas).toBe(0)
   await abrirFicha(page)
   await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
@@ -663,8 +683,10 @@ test('SEG-I04.4 · baja mínima y restricciones de la ficha', async ({ page }) =
   await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
   await confirmarBaja.click()
-  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
-  expect(movimientos).toEqual([{ accion: 'Baja', usuario: 32 }])
+  await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toHaveCount(0)
+  expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
+  expect(movimientos).toHaveLength(2)
   await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
   for (const esPropia of [true, false]) {
     propia = esPropia
@@ -954,6 +976,10 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
       if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
       return responderBase(route)
     })
+    // En el listado solo se siguen las altas: los cambios y bajas están en cada ficha
+    await p.goto('/usuarios')
+    await expect(p.getByRole('button', { name: 'Nuevo usuario' })).toBeEnabled()
+    await expect(p.getByRole('region', { name: 'Mis solicitudes de directorio' })).toHaveCount(0)
     await abrirFicha(p)
     return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
   }
@@ -1022,4 +1048,33 @@ test('SEG-I04 · un 401 SESION_REVOCADA cierra la sesión con actividad y al rec
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page).toHaveURL(/\/login/, { timeout: 3000 })
   await expect(aviso).toBeVisible()
+})
+
+test('SEG-I04 · sin la bandeja de solicitudes no hay alta, y perder el permiso cierra el diálogo', async ({ page }) => {
+  let falla = true
+  let permisos = ['seg:directorio:solicitar']
+  let altas = 0
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'], permisos, idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/aprobaciones' && falla) return route.fulfill({ status: 503, json: { code: 'ERROR', traceId: 'qa-bandeja-alta' } })
+    if (req.method() === 'POST' && /\/usuarios(\/directorio\/movimientos)?$/.test(path)) altas++
+    return responderBase(route)
+  })
+  await page.goto('/usuarios')
+  const nuevo = page.getByRole('button', { name: 'Nuevo usuario' })
+  await expect(page.getByText('qa-bandeja-alta')).toBeVisible()
+  await expect(nuevo).toBeDisabled()
+  falla = false
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await nuevo.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.waitForTimeout(1100)
+  permisos = []
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(altas).toBe(0)
 })
