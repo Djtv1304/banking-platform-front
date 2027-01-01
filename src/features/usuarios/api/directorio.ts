@@ -21,7 +21,10 @@ export const movimientoSchema = z.discriminatedUnion('accion', [
 ))
 
 const cantidad = z.number().int().nonnegative()
-const resumen = z.object({ procesados: cantidad, modificados: cantidad, errores: cantidad })
+const resumen = z.object({
+  procesados: cantidad, modificados: cantidad, errores: cantidad,
+  yaAplicados: cantidad.default(0), pendientesReintento: cantidad.default(0),
+})
 const base = '/api/v1/usuarios/directorio'
 
 export async function solicitarMovimiento(m: z.input<typeof movimientoSchema>) {
@@ -54,7 +57,7 @@ export async function sincronizarDirectorio() {
   if (status !== 200 || !respuesta.success) throw new ApiError('No se pudo confirmar la sincronización.', status, 'respuesta_invalida')
   const conteo = respuesta.data
   const traza = headers?.['x-request-id']
-  const parcial = conteo.errores && typeof traza === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(traza)
+  const parcial = (conteo.errores > 0 || conteo.pendientesReintento > 0) && typeof traza === 'string' && /^[A-Za-z0-9._-]{8,64}$/.test(traza)
     ? new ApiError('', status, 'SINCRONIZACION_PARCIAL', [], traza) : undefined
   return { conteo, parcial }
 }

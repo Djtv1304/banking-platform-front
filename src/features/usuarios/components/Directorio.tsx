@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { CalendarDays, RefreshCw, UserMinus } from 'lucide-react'
+import { CalendarDays, CircleCheck, RefreshCw, UserMinus } from 'lucide-react'
 import type { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import { sincronizarDirectorio, solicitarCambio, solicitarMovimiento, type CambioDirectorio } from '@/features/usuarios/api/directorio'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
@@ -51,6 +51,13 @@ export function Sincronizar({ className }: { className?: string }) {
       </DialogHeader>
       {sync.data && <div role="status" className="space-y-3 text-sm">
         <p>{t('Procesados {procesados} · Modificados {modificados} · Errores {errores}', sync.data.conteo)}</p>
+        {sync.data.conteo.yaAplicados > 0 && <p className="flex items-center gap-2 font-medium text-heading">
+          <CircleCheck aria-hidden className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          {t('Ya aplicados con éxito: {yaAplicados}', sync.data.conteo)}
+        </p>}
+        {sync.data.conteo.pendientesReintento > 0 && <Aviso error={sync.data.conteo.errores === 0 ? sync.data.parcial : undefined}>
+          {t('Pendientes por concurrencia: {pendientesReintento}. Se reintentará en la próxima sincronización.', sync.data.conteo)}
+        </Aviso>}
         {sync.data.conteo.errores > 0 && <Aviso tono="error" error={sync.data.parcial}>{t('Procesamiento parcial. Revisa la ficha y la solicitud en Aprobaciones. No repitas la solicitud original.')}</Aviso>}
       </div>}
       {sync.isError && <ErrorDirectorio error={sync.error} />}
