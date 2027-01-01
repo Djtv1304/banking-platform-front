@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { datosExportacion, etiquetaObjetivo, idLegible, objetivoExportacion, objetivoLegible } from '@/features/aprobaciones/lib/presentacion'
+import { datosExportacion, etiquetaObjetivo, etiquetaOperacion, idLegible, objetivoExportacion, objetivoLegible } from '@/features/aprobaciones/lib/presentacion'
 import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 
 const en = (idioma: 'es' | 'en') => (mensaje: Message, valores?: MessageValues) => translate(idioma, mensaje, valores)
@@ -40,5 +40,12 @@ describe('objetivo legible en la bandeja', () => {
     const etiquetas = (huella: string) => datosExportacion({ idObjetivo: s.idObjetivo, despues: { recurso: 'clientes', huella } }, en('es')).map(d => d.etiqueta)
     expect(etiquetas(s.idObjetivo)).toEqual(['Tipo de exportación', 'Identificador técnico'])
     expect(etiquetas('otra')).toEqual(['Tipo de exportación', 'Huella del contenido', 'Identificador técnico'])
+  })
+
+  it('la absorción y las operaciones del historial no muestran códigos internos', () => {
+    expect(idLegible('Absorcion', '1', en('es'))).toBe('registro n.º 1')
+    expect(etiquetaOperacion('PAR-ABSORCION', en('es'))).toBe('Absorber otra entidad')
+    expect(etiquetaOperacion('PAR-ABSORCION', en('en'))).toBe('Take over another entity')
+    expect(etiquetaOperacion('NUEVA-SIN-NOMBRE', en('es'))).toBe('NUEVA-SIN-NOMBRE')
   })
 })

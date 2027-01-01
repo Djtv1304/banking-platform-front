@@ -29,6 +29,58 @@ const tiposObjetivo = {
   Exportacion: 'Exportación de datos',
 } as const satisfies Record<string, Message>
 
+/** Nombre de cada operación que pasa por aprobación; el historial y los indicadores solo reciben el código */
+const operaciones = {
+  'ATM-CUADRE-REINGRESO': 'Reingreso de cuadre de ATM',
+  'AUD-REGLA-ALERTA': 'Cambiar reglas de alerta',
+  'CLI-DOCUMENTO': 'Cambiar documento principal',
+  'CLI-EDITAR': 'Cambios sensibles del cliente',
+  'CLI-ESTADO': 'Bloquear, desbloquear o eliminar un cliente',
+  'CLI-REEVALUAR-RIESGO': 'Reabrir la evaluación de riesgo de un cliente',
+  'CLI-REINCORPORAR': 'Reincorporar un cliente eliminado',
+  'CLI-RIESGO': 'Evaluación de riesgo PEP, alta o rechazada',
+  'CON-ASIENTO-MANUAL': 'Contabilizar asiento manual',
+  'CON-ASIENTO-REVERSO': 'Reversar asiento manual',
+  'CON-CIERRE-MENSUAL': 'Cerrar mes contable',
+  'CON-MAPEO': 'Asignar cuentas contables a productos',
+  'CON-PLANTILLA': 'Programar plantilla contable',
+  'CON-RED-LIQUIDAR': 'Aplicar liquidación de red de pago',
+  'CRE-CONFIGURACION': 'Programar configuración de crédito',
+  'CRE-REVERSO': 'Reversar desembolso',
+  'CTA-CERRAR': 'Cierre de cuenta',
+  'CTA-ESTADO': 'Desbloquear cuenta',
+  'CTA-LIBERACION': 'Liberar saldo retenido',
+  'CTA-LIQ-INTERES': 'Liquidar intereses antes del cierre',
+  'CTA-LIQUIDAR-APORTES': 'Liquidar certificados de aportación',
+  'CTA-RETENCION': 'Retener saldo',
+  'CTA-SUBPRODUCTO': 'Cambiar subproducto de cuenta',
+  'NOT-PLANTILLA': 'Aprobar una plantilla de avisos',
+  'NOT-REGLA-NEGOCIO': 'Cambiar reglas de alertas de negocio',
+  'ORG-AGENCIA-EDITAR': 'Cambios sensibles de agencias',
+  'ORG-ENCARGO': 'Registrar un encargo temporal',
+  'PAR-ABSORCION': 'Absorber otra entidad',
+  'PAR-CANCELAR': 'Cancelar valores programados de parámetros',
+  'PAR-COMISION': 'Programar tarifa de comisión',
+  'PAR-EDITAR': 'Programar valores de parámetros',
+  'PRD-CONDICION': 'Programar condiciones, cupos y restricciones',
+  'PRD-ESTADO': 'Cambiar estado de productos',
+  'PRD-NUMERACION': 'Definir numeración de cuentas',
+  'RET-EJECUTAR': 'Pagar retención por orden judicial',
+  'SEG-ADMIN-ALTA': 'Crear un usuario Administrador',
+  'SEG-ADMIN-ROL': 'Otorgar el rol Administrador',
+  'SEG-DIRECTORIO': 'Cambio del directorio corporativo',
+  'SEG-EXPORTAR': 'Autorizar exportación masiva',
+  'SEG-MFA-EXCEPCION': 'Excepción temporal de segundo factor',
+  'SEG-USUARIO-ALTA': 'Alta privilegiada de usuario',
+  'SEG-USUARIO-ROLES': 'Cambiar roles de un usuario',
+  'TAR-SOLICITAR': 'Solicitud de tarjeta de débito',
+  'TRX-REVERSAR': 'Reverso de transacción',
+} as const satisfies Record<string, Message>
+
+export function etiquetaOperacion(codigo: string, t: (mensaje: Message) => string) {
+  return Object.hasOwn(operaciones, codigo) ? t(operaciones[codigo as keyof typeof operaciones]) : codigo
+}
+
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
   return Object.hasOwn(tiposObjetivo, codigo) ? t(tiposObjetivo[codigo as keyof typeof tiposObjetivo]) : codigo
 }
@@ -42,6 +94,8 @@ export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje:
     return persona ? `${t('Alta de usuario')} · ${persona.nombre} (${persona.username})` : t('Alta de usuario')
   }
   if (tipoObjetivo === 'Personal') return t('Usuario #{id}', { id: idObjetivo })
+  // La solicitud solo trae el número del registro, no el nombre de la entidad absorbida
+  if (tipoObjetivo === 'Absorcion') return t('registro n.º {id}', { id: idObjetivo })
   return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo
 }
 
