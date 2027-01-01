@@ -519,7 +519,7 @@ async function abrirFicha(page: import('@playwright/test').Page) {
   await page.getByLabel('Buscar', { exact: true }).fill('Ana')
   await busqueda
   await page.locator('a[href="/usuarios/32"]:visible').first().click()
-  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Acceso', exact: true })).toBeVisible()
 }
 
 function responderBase(route: import('@playwright/test').Route) {
@@ -650,6 +650,7 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   })
   await abrirFicha(page)
   const tarjeta = page.getByRole('region', { name: 'Acceso', exact: true })
+  await expect(tarjeta.getByRole('heading', { name: 'Seguridad y acceso' })).toHaveCount(0)
   await expect(tarjeta.getByText('Estado administrativo')).toHaveCount(1)
   await expect(tarjeta.getByText('Baja laboral')).toBeVisible()
   for (const [width, colorScheme] of [[1366, 'light'], [390, 'dark']] as const) {
@@ -942,7 +943,7 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  const panel = page.getByRole('region', { name: 'Seguridad y acceso' })
+  const panel = page.getByRole('region', { name: 'Acceso', exact: true })
   const boton = panel.getByRole('button', { name: 'Desbloquear acceso' })
   const actualizar = panel.getByRole('button', { name: 'Actualizar' })
   await expect(panel.getByText('Bloqueo temporal')).toBeVisible()

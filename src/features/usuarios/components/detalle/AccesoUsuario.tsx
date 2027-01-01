@@ -72,9 +72,9 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado, 
   ]
 
   return (
-    <section aria-labelledby="acceso-usuario" className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
+    <section aria-labelledby="acceso-usuario" className="relative flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
       <div className="flex flex-col gap-3 p-5">
-        <h2 id="acceso-usuario" className="text-lg font-semibold text-heading">
+        <h2 id="acceso-usuario" className="min-h-8 pr-28 text-lg font-semibold text-heading">
           {t("Acceso")}
         </h2>
         <div className="flex flex-col gap-1.5">
@@ -136,9 +136,8 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado, 
         </p>
       </footer>}
 
-      {children}
       <div className="px-5 pb-5">
-        <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-1">
+        <dl className="grid gap-3 border-t border-border pt-4 grid-cols-2 text-sm">
           <Dato label={t("Primer ingreso")} nota={usuario.vinculado ? undefined : localize(notaPrimerIngreso(usuario.estadoInvitacion))}>
             {usuario.vinculado ? t('Completado') : t('Pendiente')}
           </Dato>
@@ -152,6 +151,7 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado, 
         </dl>
       </div>
 
+      {children}
       <CambiarEstadoDialog
         usuario={usuario}
         destino={puedeEditar && (destino !== 'Activo' || sinBaja) ? destino : null}

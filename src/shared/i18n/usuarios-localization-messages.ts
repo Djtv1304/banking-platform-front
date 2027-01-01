@@ -76,6 +76,7 @@ export const usuariosLocalizationMessages = {
   "Solicitar baja": "Request offboarding",
   "Soporte temporal (requiere ambas fechas)": "Temporary support (both dates required)",
   "Hora de Quito (UTC−05:00). El acceso comienza en la fecha y hora de inicio y termina exactamente al llegar al fin de vigencia. Si borras una fecha, se elimina ese límite al aplicar el cambio.": "Quito time (UTC−05:00). Access starts at the specified start time and ends exactly at the end time. Clearing a date removes that limit when the change takes effect.",
+  "Una vez registrada la baja, no podrás reactivar ni desbloquear la cuenta.": "Once termination is recorded, you cannot reactivate or unlock the account.",
   "Baja laboral": "Employment termination",
   "El inicio debe ser anterior al fin.": "Start must precede end.",
   "Confirmo la solicitud de baja de este usuario.": "I confirm the offboarding request for this user.",

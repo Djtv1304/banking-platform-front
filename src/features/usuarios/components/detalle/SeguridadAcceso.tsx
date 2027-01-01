@@ -59,15 +59,12 @@ export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, rolesEn
     && !!roles?.length && !roles.includes('ADMIN')
   const valido = referenciaSchema.safeParse(referencia).success
   const error = toApiError(liberar.error)
-  return <section aria-labelledby="seguridad-personal" className="mx-5 space-y-3 border-t border-border py-4">
-    <header className="flex flex-wrap items-center justify-between gap-2">
-      <h3 id="seguridad-personal" className="font-semibold text-heading">{t('Seguridad y acceso')}</h3>
-      <Button variant="ghost" size="sm" disabled={acceso.isFetching || contexto.isFetching || liberar.isPending} onClick={() => {
-        liberar.reset()
-        void acceso.refetch()
-        if (autorizado) void contexto.refetch()
-      }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
-    </header>
+  return <div className="mx-5 space-y-3 border-t border-border py-4">
+    <Button className="absolute right-5 top-5" variant="ghost" size="sm" disabled={acceso.isFetching || contexto.isFetching || liberar.isPending} onClick={() => {
+      liberar.reset()
+      void acceso.refetch()
+      if (autorizado) void contexto.refetch()
+    }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
     {acceso.isPending && <Cargando texto={t('Cargando la ficha del usuario…')} />}
     {acceso.isError && <ErrorApi error={acceso.error} mensaje={t('No pudimos consultar el acceso. Actualiza la ficha.')} /> }
     {a && <ul className="divide-y divide-border">
@@ -98,15 +95,23 @@ export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, rolesEn
           </div>}
       </Estado>
       <Estado titulo={t('Inactivación por desuso')} valor={a.inactivoPorDesuso ? t('Inactivo por desuso') : t('Sin inactivación')} alerta={a.inactivoPorDesuso} />
-      <Estado titulo={t('Baja laboral')} valor={a.baja ? fecha(a.baja) : t('Sin baja')} alerta={!!a.baja}
-        accion={gestionable && directorio.solicitar && <SolicitarBaja usuario={usuario} seguimiento={seguimiento} bloqueado={bloqueado} />} />
     </ul>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }
     {gestionable && directorio.consultarMfa && mfaDisponible &&
       <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />}
-  </section>
+    {a && <section aria-labelledby="baja-laboral" className="mt-5 space-y-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 id="baja-laboral" className="font-semibold text-heading">{t('Baja laboral')}</h3>
+        <span className="text-muted-foreground">{a.baja ? fecha(a.baja) : t('Sin baja')}</span>
+      </div>
+      {gestionable && directorio.solicitar && <div className="grid gap-3">
+        <p className="text-muted-foreground">{t('Una vez registrada la baja, no podrás reactivar ni desbloquear la cuenta.')}</p>
+        <SolicitarBaja usuario={usuario} seguimiento={seguimiento} bloqueado={bloqueado} />
+      </div>}
+    </section>}
+  </div>
 }
 
 /** Un control de acceso con sus datos y, si la hay, la acción que lo cambia */
@@ -115,8 +120,8 @@ function Estado({ titulo, valor, alerta, datos = [], nota, accion, children }: {
 }) {
   return <li className="py-3 text-sm first:pt-0 last:pb-0">
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-      <div className="contents">
-        <p className="text-muted-foreground">{titulo}</p>
+      <div className={accion ? "contents sm:order-first sm:flex sm:flex-col sm:gap-1" : "contents"}>
+        <p className="font-medium text-heading">{titulo}</p>
         <p className="flex items-center gap-2 font-semibold text-heading">
           <span aria-hidden className={'size-2 shrink-0 rounded-full ' + (alerta ? 'bg-destructive' : 'bg-primary')} />{valor}
         </p>
@@ -127,7 +132,7 @@ function Estado({ titulo, valor, alerta, datos = [], nota, accion, children }: {
         </dl>
         {nota && <p className="mt-2 text-xs text-muted-foreground">{nota}</p>}
       </div>}
-      {accion && <div className="grid w-full">{accion}</div>}
+      {accion && <div className="grid w-full sm:order-first sm:ml-auto sm:w-auto">{accion}</div>}
     </div>
     {children}
   </li>
