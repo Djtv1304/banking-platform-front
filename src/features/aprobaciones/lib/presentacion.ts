@@ -22,6 +22,8 @@ const tiposObjetivo = {
   UsuarioRoles: 'Roles de usuario',
   AltaUsuario: 'Alta de usuario',
   Absorcion: 'Absorción de entidad',
+  Directorio: 'Directorio de usuarios',
+  Personal: 'Excepción temporal de MFA',
 } as const satisfies Record<string, Message>
 
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
@@ -31,6 +33,12 @@ export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string
 /** El identificador del objetivo en palabras del negocio cuando es un código interno */
 export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje: Message, valores?: MessageValues) => string, persona?: { nombre: string; username: string } | null) {
   if (tipoObjetivo === 'AltaUsuario') return persona ? `${persona.nombre} (${persona.username})` : t('Usuario nuevo')
+  if (tipoObjetivo === 'Directorio') {
+    // SEG-I04 · Un cambio o una baja llevan el número del usuario; un alta, la huella de su correo
+    if (/^\d+$/.test(idObjetivo)) return t('Vigencia o baja del usuario #{id}', { id: idObjetivo })
+    return persona ? `${t('Alta de usuario')} · ${persona.nombre} (${persona.username})` : t('Alta de usuario')
+  }
+  if (tipoObjetivo === 'Personal') return t('Usuario #{id}', { id: idObjetivo })
   return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo
 }
 

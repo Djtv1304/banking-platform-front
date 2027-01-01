@@ -1,5 +1,6 @@
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
+import { EnlaceMisSolicitudes, SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatRol } from '@/features/auth'
@@ -25,6 +26,7 @@ function ErrorDirectorio({ error }: { error: unknown }) {
   return <Aviso tono="error" error={error}>
     {e.code === 'BAJA_PERSONAL_REGISTRADA' ? t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')
       : e.code === 'VINCULO_CAMBIO' ? t('El vínculo cambió. Revisa la identidad del solicitante.')
+      : e.code === 'SOLICITUD_YA_PENDIENTE' ? t('Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.')
       : e.status === 403 ? t('No tienes autorización para esta operación.')
       : e.status === 404 ? t('El usuario no está disponible.')
       : e.status === 409 ? t('Conflicto. Revisa los datos actualizados antes de reintentar.')
@@ -69,7 +71,8 @@ type DatosDirectorio = {
 
 /** Propone el cambio de vigencia o la baja de la ficha abierta; otra persona lo aprueba en Aprobaciones */
 export function MovimientoDirectorio({ ficha, acceso, seguimiento }: DatosDirectorio & { seguimiento: SeguimientoDirectorio }) {
-  const bloqueado = seguimiento.bloqueado || seguimiento.solicitudes.some(enCurso)
+  const pendiente = seguimiento.solicitudes.some(enCurso)
+  const bloqueado = seguimiento.bloqueado || pendiente
   const t = useTranslate()
   const actualizar = useActualizar()
   const [abierto, abrir] = useState(false)
@@ -85,7 +88,8 @@ export function MovimientoDirectorio({ ficha, acceso, seguimiento }: DatosDirect
     },
   })
   const roles = rolesDirectorio(ficha)
-  return <Dialog open={abierto && !bloqueado} onOpenChange={valor => {
+  return <>
+    <Dialog open={abierto && !bloqueado} onOpenChange={valor => {
       if (solicitud.isPending) return
       solicitud.reset()
       abrir(valor)
@@ -105,6 +109,11 @@ export function MovimientoDirectorio({ ficha, acceso, seguimiento }: DatosDirect
           enviar={solicitud.mutate} limpiar={solicitud.reset} />
       </DialogContent>
     </Dialog>
+    {solicitud.isSuccess ? <SolicitudEnviada id={solicitud.data.solicitud.idSolicitud} />
+      : pendiente && <p className="text-sm text-muted-foreground">
+        {t('Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.')}{' '}<EnlaceMisSolicitudes />
+      </p>}
+  </>
 }
 
 type FormularioProps = {

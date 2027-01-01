@@ -1,5 +1,5 @@
 import { Sincronizar } from '@/features/usuarios/components/Directorio'
-import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
+import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import { toApiError } from '@/shared/api'
@@ -8,7 +8,7 @@ import { Link, useSearchParams } from 'react-router'
 import { CircleCheck, UserPlus, X } from 'lucide-react'
 
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
-import { Aviso, Button, Cargando, Paginacion } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi, Paginacion } from '@/shared/ui'
 import { useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { mensajeErrorListado, type ResultadoAltaUsuario } from '@/features/usuarios/api/usuarios.api'
 import { USUARIOS_ENDPOINTS, type CampoOrden } from '@/features/usuarios/api/usuarios.contract'
@@ -54,9 +54,8 @@ export function UsuariosPage() {
   const viaAlta = solicitar ? 'directorio' : 'normal'
   // Si el permiso cambia con el diálogo abierto, se cierra: nunca pasa de una vía a la otra
   const [creando, setCreando] = useState<typeof viaAlta | null>(null)
+  // Solo para no repetir una solicitud en curso: el estado se consulta en Aprobaciones
   const seguimiento = useSeguimientoDirectorio(!!solicitar && acceso.consulta)
-  // El objetivo de un alta es la huella del correo; los números son cambios y bajas, que se siguen en cada ficha
-  const altas = { ...seguimiento, solicitudes: seguimiento.solicitudes.filter(s => !/^\d+$/.test(s.idObjetivo)) }
   const [alta, setAlta] = useState<ResultadoAltaUsuario | null>(null)
   const creado = alta?.tipo === 'creado' ? alta.usuario : null
 
@@ -137,13 +136,13 @@ export function UsuariosPage() {
 
       {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario])} />}
 
-      {(altas.error || altas.solicitudes.length > 0) && <SeguimientoSolicitudes key={altas.alcance} seguimiento={altas} />}
+      {seguimiento.error && acceso.creacion && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
 
       <div className="space-y-6">
         {alta?.tipo === 'solicitud' && (
-          <div role="status" className="rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
+          <SolicitudEnviada id={alta.solicitud.idSolicitud}>
             {t('Solicitud {id} pendiente de aprobación. La invitación se enviará cuando se apruebe.', { id: alta.solicitud.idSolicitud })}
-          </div>
+          </SolicitudEnviada>
         )}
         {creado && (
           <div
@@ -185,8 +184,7 @@ export function UsuariosPage() {
           onOpenChange={() => setCreando(null)}
           onConfirmado={(resultadoAlta) => {
             setCreando(null)
-            // El alta del directorio se sigue en la lista de solicitudes
-            setAlta(creando === 'directorio' ? null : resultadoAlta)
+            setAlta(resultadoAlta)
           }}
         />
       )}

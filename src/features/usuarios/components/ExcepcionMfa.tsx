@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { obtenerContextoAgencias } from '@/features/auth'
 import { consultarExcepcion, excepcionSchema, solicitarExcepcion, type Excepcion } from '@/features/usuarios/api/excepcionMfa'
+import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
+import { toApiError } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, ErrorApi, Input, Textarea } from '@/shared/ui'
 
@@ -75,9 +77,7 @@ function DetalleExcepcion({ id, solicitar, alcance, actualizando }: { id: number
       <Link className="text-link underline" to={'/aprobaciones/' + ultima.idSolicitud}>{t('Ver solicitud')} #{ultima.idSolicitud}</Link>
       <Aviso>{t('Aunque la excepción esté vigente, el acceso depende de los permisos del usuario.')}</Aviso>
     </section> : <Aviso>{t('No hay excepciones aplicadas para este usuario.')}</Aviso>}
-    {solicitar && (envio.isSuccess ? <Link className="text-link underline" to={'/aprobaciones/' + envio.data.idSolicitud}>
-      {t('Ver solicitud')} #{envio.data.idSolicitud}
-    </Link> : <form className="grid gap-3" onSubmit={e => {
+    {solicitar && (envio.isSuccess ? <SolicitudEnviada id={envio.data.idSolicitud} /> : <form className="grid gap-3" onSubmit={e => {
       e.preventDefault()
       if (envio.isIdle && datos.success && !actualizando) envio.mutate(datos.data)
     }}>
@@ -89,7 +89,8 @@ function DetalleExcepcion({ id, solicitar, alcance, actualizando }: { id: number
       <label>{t('Medidas de seguridad adicionales (20 a 500 caracteres)')}
         <Textarea required maxLength={500}
           value={controles} onChange={e => definir(e.target.value)} /></label>
-      {envio.isError && <ErrorApi error={envio.error} mensaje={t('Consulta Aprobaciones antes de repetir la solicitud.')} />}
+      {envio.isError && <ErrorApi error={envio.error} mensaje={toApiError(envio.error).code === 'SOLICITUD_YA_PENDIENTE'
+        ? t('Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.') : t('Consulta Aprobaciones antes de repetir la solicitud.')} />}
       <Button type="submit" disabled={!datos.success || !envio.isIdle || actualizando}>{t('Solicitar aprobación')}</Button>
     </form>)}
   </div>

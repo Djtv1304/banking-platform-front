@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaObjetivo, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 
 const en = (idioma: 'es' | 'en') => (mensaje: Message, valores?: MessageValues) => translate(idioma, mensaje, valores)
@@ -11,5 +11,17 @@ describe('objetivo legible en la bandeja', () => {
     expect(idLegible('AutorizacionOperacion', '1-Ejecucion_Retencion', en('en'))).toBe('Segment 1 · Court-ordered payment')
     expect(idLegible('AltaUsuario', 'aGFzaA', en('es'))).toBe('Usuario nuevo')
     expect(idLegible('UsuarioRoles', '7', en('es'))).toBe('7')
+  })
+
+  it('distingue las solicitudes de Directorio y de MFA sin mostrar la huella del correo', () => {
+    const huella = 'n4bQgYhMfWWaL-qgxVrQFaO_TxsrC4Is0V1sFbDwCgg'
+    const persona = { nombre: 'Ana QA', username: 'ana.qa' }
+    expect(etiquetaObjetivo('Directorio', en('es'))).toBe('Directorio de usuarios')
+    expect(idLegible('Directorio', huella, en('es'))).toBe('Alta de usuario')
+    expect(idLegible('Directorio', huella, en('es'), persona)).toBe('Alta de usuario · Ana QA (ana.qa)')
+    expect(idLegible('Directorio', '32', en('es'))).toBe('Vigencia o baja del usuario #32')
+    expect(idLegible('Directorio', '32', en('en'))).toBe('Access dates or offboarding for user #32')
+    expect(etiquetaObjetivo('Personal', en('es'))).toBe('Excepción temporal de MFA')
+    expect(idLegible('Personal', '32', en('en'))).toBe('User #32')
   })
 })

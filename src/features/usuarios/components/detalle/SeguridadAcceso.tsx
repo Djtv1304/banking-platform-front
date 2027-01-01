@@ -2,7 +2,6 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
 import { ExcepcionMfa } from '@/features/usuarios/components/ExcepcionMfa'
-import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
 import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { nombreCompleto } from '@/features/usuarios/lib/formato'
 import { rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
@@ -112,7 +111,7 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
         ? <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
         : <p className="text-sm text-muted-foreground">{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</p>)}
     </div>}
-    {(seguimiento.error || seguimiento.solicitudes.length > 0) && <SeguimientoSolicitudes seguimiento={seguimiento} />}
+    {gestionable && seguimiento.error && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }
