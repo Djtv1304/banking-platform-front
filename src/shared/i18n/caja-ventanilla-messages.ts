@@ -389,7 +389,7 @@ export const cajaVentanillaMessages = {
   "Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.": "The person handing over the cash ceased to be authorized while the request was being approved.",
   "Quien entrega el efectivo ya no es un autorizado vigente de la cuenta. Vuelve a editar y elige de nuevo.": "The person handing over cash is no longer authorized on the account. Edit and select again.",
   "Quién retira": "Who makes the withdrawal",
-  "Quien retira debe ser el titular o un autorizado vigente de la cuenta.": "The person withdrawing must be the account holder or a currently authorized person.",
+  "Quien retira debe ser el titular o un autorizado vigente de la cuenta. Si la cuenta es de un menor de edad, retira su representante o tutor autorizado en la cuenta.": "The person withdrawing must be the account holder or a currently authorized person. For a minor's account, the representative or guardian authorized on the account makes the withdrawal.",
   "Quién solicita la transferencia": "Who requests the transfer",
   "Redención de certificados en efectivo": "Cash certificate redemption",
   "Registra el documento que revisaste de quien entrega el efectivo. Vuelve a editar y complétalo.": "Record the document checked for the person handing over cash. Edit and complete it.",

@@ -5,6 +5,8 @@ import { CLIENTES_ENDPOINTS } from '@/features/clientes/api/clientes.contract'
 const tutorSchema = z.object({
   idRelacion: z.number(),
   nombre: z.string(),
+  /** Documento enmascarado; el backend todavía no lo envía en el historial */
+  identificacion: z.string().nullish(),
   fechaInicio: z.iso.date(),
   fechaFin: z.iso.date().nullable(),
   tipoRespaldoAlta: z.string().nullable(),

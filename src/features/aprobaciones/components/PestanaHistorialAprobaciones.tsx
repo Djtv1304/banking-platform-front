@@ -16,7 +16,7 @@ import {
   type FiltrosHistorial,
   type FormularioFiltrosHistorial,
 } from '@/features/aprobaciones/lib/historial'
-import { etiquetaObjetivo, responsable, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaObjetivo, etiquetaOperacion, responsable, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { Aviso, Badge, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
 import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
 import { NOMBRE_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
@@ -206,7 +206,7 @@ export function PestanaHistorialAprobaciones({ soloReclasificacion = false }: { 
                   <tbody>
                     {indicadores.data.porOperacion.map((op) => (
                       <tr key={op.codigoTransaccion} className="border-t border-border">
-                        <td className="p-2.5 font-medium">{op.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : op.codigoTransaccion}</td>
+                        <td className="p-2.5 font-medium">{op.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : etiquetaOperacion(op.codigoTransaccion, t)}</td>
                         <td className="p-2.5">{op.total}</td>
                         <td className="p-2.5">{op.aprobadas}</td>
                         <td className="p-2.5">{op.rechazadas}</td>
@@ -334,7 +334,7 @@ export function PestanaHistorialAprobaciones({ soloReclasificacion = false }: { 
                           #{item.idSolicitud}
                         </Link>
                       </td>
-                      <td className="p-3">{item.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : item.codigoTransaccion}</td>
+                      <td className="p-3">{item.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : etiquetaOperacion(item.codigoTransaccion, t)}</td>
                       <td className="p-3">
                         {item.codigoTransaccion === CODIGO_CORTE ? item.idObjetivo : `${etiquetaObjetivo(item.tipoObjetivo, t)}: ${idLegible(item.tipoObjetivo, item.idObjetivo, t)}`}
                       </td>

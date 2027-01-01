@@ -97,7 +97,7 @@ describe('mensajes del retiro', () => {
 
   it('explica quién puede retirar y el documento que no coincide', () => {
     expect(mensajeErrorRetiro(errorHttp(422, { code: 'PERSONA_NO_AUTORIZADA', detail: 'x' }), 'registrar el retiro'))
-      .toBe('Quien retira debe ser el titular o un autorizado vigente de la cuenta.')
+      .toBe('Quien retira debe ser el titular o un autorizado vigente de la cuenta. Si la cuenta es de un menor de edad, retira su representante o tutor autorizado en la cuenta.')
     expect(mensajeErrorRetiro(errorHttp(422, { code: 'DOCUMENTO_NO_COINCIDE', detail: 'x' }), 'registrar el retiro'))
       .toBe('El documento no corresponde a quien retira. Revisa el tipo y el número.')
     // El documento es de la persona pero no está vigente: se actualiza en Clientes, con el mensaje del backend

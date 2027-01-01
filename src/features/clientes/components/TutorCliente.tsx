@@ -28,9 +28,36 @@ function registro(valor: string, locale: keyof typeof formatosRegistro) {
   return Number.isNaN(fecha.getTime()) ? valor : formatosRegistro[locale].format(fecha)
 }
 
-function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado, sinCorreoPropio, fechaActual }: {
+const conDocumento = (nombre: string, documento?: string | null) => documento ? `${nombre} · ${documento}` : nombre
+
+/** Última revisión antes de guardar: con el documento, dos personas homónimas no se confunden */
+export function ResumenCambioTutor({ titular, documento, anterior, nuevo, datos, sinCorreoPropio }: {
+  titular: string
+  documento?: string
+  anterior?: Tutor
+  nuevo: PersonaRelacionada
+  datos: AltaTutor
+  sinCorreoPropio: boolean
+}) {
+  const t = useTranslate()
+  const locale = LOCALES[useLanguage()]
+  return (
+    <dl className="grid gap-2 rounded-lg bg-muted p-4">
+      <div><dt className="font-medium">{t('Cliente')}</dt><dd>{conDocumento(titular, documento)}</dd></div>
+      {anterior && <div><dt className="font-medium">{t('Tutor anterior')}</dt><dd>{conDocumento(anterior.nombre, anterior.identificacion)}</dd></div>}
+      <div><dt className="font-medium">{t('Tutor nuevo')}</dt><dd>{conDocumento(nuevo.nombre, nuevo.identificacion)}</dd></div>
+      <div><dt className="font-medium">{t('Representa desde')}</dt><dd>{formatearFecha(datos.fechaEfectiva, locale)}</dd></div>
+      <div><dt className="font-medium">{t('Respaldo')}</dt><dd>{datos.tipoRespaldo} · {datos.referenciaRespaldo}</dd></div>
+      {sinCorreoPropio && <div><dt className="font-medium">{t('Contacto')}</dt><dd>{datos.revisionCorreoTutor
+        ? t('Se usará el correo confirmado del nuevo tutor.') : t('Quedará pendiente de confirmar.')}</dd></div>}
+    </dl>
+  )
+}
+
+function FormularioTutor({ id, titular, documento, vigente, disparador, cancelar, guardado, sinCorreoPropio, fechaActual }: {
   id: number
   titular: string
+  documento?: string
   vigente?: Tutor
   disparador: RefObject<HTMLButtonElement | null>
   cancelar: () => void
@@ -81,15 +108,8 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
       }}>
         <fieldset disabled={mutacion.isPending} className="grid min-w-0 gap-5">
           {confirmacion && persona ? (
-            <dl className="grid gap-2 rounded-lg bg-muted p-4">
-              <div><dt className="font-medium">{t('Cliente')}</dt><dd>{titular}</dd></div>
-              {vigente && <div><dt className="font-medium">{t('Tutor anterior')}</dt><dd>{vigente.nombre}</dd></div>}
-              <div><dt className="font-medium">{t('Tutor nuevo')}</dt><dd>{persona.nombre}</dd></div>
-              <div><dt className="font-medium">{t('Representa desde')}</dt><dd>{fechaVisible(confirmacion.fechaEfectiva)}</dd></div>
-              <div><dt className="font-medium">{t('Respaldo')}</dt><dd>{confirmacion.tipoRespaldo} · {confirmacion.referenciaRespaldo}</dd></div>
-              {sinCorreoPropio && <div><dt className="font-medium">{t('Contacto')}</dt><dd>{confirmacion.revisionCorreoTutor
-                ? t('Se usará el correo confirmado del nuevo tutor.') : t('Quedará pendiente de confirmar.')}</dd></div>}
-            </dl>
+            <ResumenCambioTutor titular={titular} documento={documento} anterior={vigente} nuevo={persona}
+              datos={confirmacion} sinCorreoPropio={sinCorreoPropio} />
           ) : (
             <>
               <SelectorPersona titular={id} elegir={seleccion => {
@@ -141,8 +161,8 @@ function FormularioTutor({ id, titular, vigente, disparador, cancelar, guardado,
   )
 }
 
-export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, fechaActual }: {
-  id: number; titular: string; editable: boolean; sinCorreoPropio?: boolean
+export function TutorCliente({ id, titular, documento, editable, sinCorreoPropio = false, fechaActual }: {
+  id: number; titular: string; documento?: string; editable: boolean; sinCorreoPropio?: boolean
   fechaActual?: string
 }) {
   const t = useTranslate()
@@ -192,7 +212,7 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
         </Button>
       )}
       {editable && datos.admiteTutor && edicion && (
-        <FormularioTutor id={id} titular={titular} vigente={edicion === 'alta' ? undefined : edicion} disparador={disparador}
+        <FormularioTutor id={id} titular={titular} documento={documento} vigente={edicion === 'alta' ? undefined : edicion} disparador={disparador}
           sinCorreoPropio={sinCorreoPropio}
           fechaActual={fechaActual}
           cancelar={() => setEdicion(null)} guardado={() => {
