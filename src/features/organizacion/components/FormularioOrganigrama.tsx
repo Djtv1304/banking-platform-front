@@ -76,6 +76,7 @@ export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, gua
   // Se abre sin `DialogTrigger`: el foco vuelve a mano a lo que lo tenía
   const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
   const propio = error ? mensajeDe(error) : undefined
+  const texto = error ? detalleCampos(toApiError(error), tKnown) ?? (propio && [t(propio), ...toApiError(error).bloqueos].join(' ')) : undefined
   return (
     <Dialog open onOpenChange={(abierto) => !abierto && !guardando && onCerrar()}>
       <DialogContent showCloseButton={!guardando} onCloseAutoFocus={(e) => { e.preventDefault(); if (origen?.isConnected) origen.focus() }} className="max-h-[90svh] gap-5 overflow-y-auto p-6 sm:max-w-lg">
@@ -85,7 +86,7 @@ export function DialogoFormulario({ titulo, descripcion, onCerrar, onSubmit, gua
         </DialogHeader>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           {children}
-          {error !== null && <ErrorApi error={error} mensaje={detalleCampos(toApiError(error), tKnown) ?? (propio && t(propio))} />}
+          {error !== null && <ErrorApi error={error} mensaje={texto} />}
           <DialogFooter className="-mx-6 -mb-6 px-6">
             <Button type="button" variant="outline" size="lg" onClick={onCerrar} disabled={guardando}>{t('Cancelar')}</Button>
             <Button type="submit" size="lg" disabled={guardando} className="font-semibold">

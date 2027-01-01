@@ -93,6 +93,7 @@ export const gobiernoMessages = {
   'El órgano ya no está disponible.': 'The body is no longer available.',
   'El miembro ya no está disponible.': 'The member is no longer available.',
   'Ya existe un órgano activo de ese tipo.': 'There is already an active body of that type.',
+  'El cliente no tiene el aporte mínimo para ocupar un cargo.': 'The client does not have the minimum contribution required to hold a position.',
   'La persona ya cumplió dos períodos seguidos en los consejos. Debe pasar un período completo antes de volver a ocupar un cargo.': 'This person has already served two consecutive terms on the councils. A full term must pass before they hold a position again.',
   'Ese puesto admite una sola reelección seguida.': 'That office allows only one consecutive re-election.',
   'Para reelegirse como vocal, la persona debe constar como representante elegido.': 'To be re-elected as a board member, the person must be on record as an elected representative.',

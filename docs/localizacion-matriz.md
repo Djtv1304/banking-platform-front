@@ -399,3 +399,11 @@ Se habilitó el idioma del módulo tras revisar los remates. Pasaron tipos/build
 | Superficie | Estado actual | Evidencia |
 | --- | --- | --- |
 | `src/features/confirmaciones` | IMPLEMENTADO, sin ruta definitiva | Pruebas unitarias de cada estado en ES y de uno en EN. Solo se ve en desarrollo, en `/vista-previa/confirmacion-operacion`; el rótulo y el selector de esa vista quedan en español a propósito, para no entrar en el catálogo del build. |
+
+## Aporte automático y requisitos de aportes (GOB-I03)
+
+| Superficie | Estado actual | Evidencia |
+| --- | --- | --- |
+| `/cuentas/:idCuenta`, pestaña Certificados | IMPLEMENTADO | Pruebas unitarias en ES y EN; Chrome en ES con API simulada: [`aportes-automaticos.spec.ts`](../e2e/aportes-automaticos.spec.ts) |
+| `/clientes-busqueda/:idCliente`, Productos | IMPLEMENTADO | Pruebas unitarias en ES. El detalle de cada requisito llega del servidor en español. |
+| `/productos/subproductos/:id/condiciones`, Restricciones | IMPLEMENTADO | Prueba unitaria del resumen en ES. |

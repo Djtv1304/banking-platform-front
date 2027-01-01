@@ -34,6 +34,7 @@ import { CampoEnmascarado } from '@/features/clientes/components/CampoEnmascarad
 import { CamposAdicionales } from '@/features/parametros/components/CamposAdicionales'
 import { useTextosFichaCliente } from '@/features/parametros/hooks/useTextosFichaCliente'
 import { IndicadorHabilitacion } from '@/features/clientes/components/IndicadorHabilitacion'
+import { ProductosRestringidos } from '@/features/clientes/components/ProductosRestringidos'
 import { useAgencias } from '@/features/catalogos'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { useCliente } from '@/features/clientes/hooks/useConsultaClientes'
@@ -325,6 +326,7 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
       {verHabilitacion && (
         <Seccion id="ficha-productos" titulo={t("Productos")}>
           <IndicadorHabilitacion idCliente={id} />
+          <ProductosRestringidos idCliente={id} />
         </Seccion>
       )}
         {verCartera && <Tabs.Content value="ficha-cartera" className="p-4">

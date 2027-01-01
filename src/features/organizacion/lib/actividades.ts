@@ -3,7 +3,7 @@ import type { ActividadOficina, MatrizOficina, TipoAgencia } from '@/features/or
 /** Transacciones que el backend contrasta con la matriz (PAR-006) */
 export const TRANSACCIONES_MATRIZ = [
   'Deposito', 'Retiro', 'Transferencia_Enviada', 'Desembolso_Credito', 'Pago_Credito',
-  'Aporte_Certificado', 'Redencion_Certificado', 'Ejecucion_Retencion',
+  'Aporte_Certificado', 'Aporte_Debito_Ahorro', 'Redencion_Certificado', 'Ejecucion_Retencion',
 ] as const
 
 export type Fila = MatrizOficina['actividades'][number]

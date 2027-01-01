@@ -178,6 +178,7 @@ const ERRORES: Readonly<Record<string, Message>> = {
   ORGANO_DUPLICADO: 'Ya existe un órgano activo de ese tipo.',
   REELECCION_NO_PERMITIDA: 'La persona ya cumplió dos períodos seguidos en los consejos. Debe pasar un período completo antes de volver a ocupar un cargo.',
   REQUIERE_REPRESENTANTE: 'Para reelegirse como vocal, la persona debe constar como representante elegido.',
+  REQUISITO_APORTES_NO_CUMPLIDO: 'El cliente no tiene el aporte mínimo para ocupar un cargo.',
   REGISTRO_CAMBIADO: 'Otra persona cambió este registro. Cierra esta ventana y vuelve a abrirla para trabajar con los datos actuales.',
 }
 
