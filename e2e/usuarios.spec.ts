@@ -143,8 +143,7 @@ test('E1-04 protege la edición propia y permite asignar varios roles a otro usu
       case '/usuarios/30/roles':
         expect(route.request().method()).toBe('PUT')
         expect(route.request().postDataJSON()).toEqual({ roles: ['CONTADOR', 'AUDITOR'] })
-        rolesOtro = ['CONTADOR', 'AUDITOR']
-        return route.fulfill({ json: otroUsuario() })
+        return route.fulfill({ status: 202, json: { idSolicitud: 55, estado: 'Pendiente', requiereAprobacion: true } })
       default:
         return route.fulfill({ status: 404, json: { detail: 'Ruta ajena al escenario' } })
     }
@@ -164,8 +163,11 @@ test('E1-04 protege la edición propia y permite asignar varios roles a otro usu
   const dialogo = page.getByRole('dialog', { name: 'Cambiar roles' })
   await expect(dialogo.getByRole('checkbox', { name: /Contador/i })).toBeChecked()
   await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
-  await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
+  await expect(page.getByText(/Solicitud #55 enviada a aprobación/)).toBeVisible()
+  await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toHaveCount(0)
+  // Aprobada y aplicada por el servidor
+  rolesOtro = ['CONTADOR', 'AUDITOR']
   await page.reload()
   await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toBeVisible({ timeout: 15_000 })
   await agencias.getByRole('checkbox', { name: /Sucursal Sur/ }).check()
@@ -286,7 +288,7 @@ for (const resultado of ['Rechazada', 'Ejecutada'] as const) {
     const dialogo = page.getByRole('dialog')
     const guardar = async () => {
       await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
-      await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+      await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
     }
     await guardar()
     const aviso = page.getByRole('status').filter({ hasText: 'Solicitud #123 enviada a aprobación.' })
@@ -335,11 +337,11 @@ test('E1-04 conserva el borrador ante jerarqu\u00eda e incompatibilidad', async 
   const dialogo = page.getByRole('dialog')
   const auditor = dialogo.getByRole('checkbox', { name: /Auditor/i })
   await auditor.check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
   await expect(dialogo.getByText(/nivel de autorizaci\u00f3n es insuficiente/)).toBeVisible()
   await expect(auditor).toBeChecked()
   await dialogo.getByRole('checkbox', { name: /Contador/i }).check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
   await expect(dialogo.getByText(/impide combinar los roles/)).toBeVisible()
   await expect(auditor).toBeChecked()
 })
@@ -704,10 +706,14 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   expect(movimientos).toHaveLength(1)
 })
 
-test('SEG-I04 · «Cambiar» roles se envía a aprobación y conserva la vigencia', async ({ page }, testInfo) => {
+test('SEG-I04 · «Cambiar» roles solicita la aprobación en el servidor y conserva la vigencia', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
   const movimientos: unknown[] = []
-  const directos: unknown[] = []
+  const cambios: unknown[] = []
+  let bandeja: unknown[] = []
   let usuario = { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] }
+  const aceptada = (idSolicitud: number) => ({ status: 202, json: { idSolicitud, estado: 'Pendiente', requiereAprobacion: true } })
+  let respuesta: { status: number; json: unknown } = aceptada(60)
   await page.route('**/api/v1/**', route => {
     const req = route.request()
     const path = new URL(req.url()).pathname
@@ -718,58 +724,98 @@ test('SEG-I04 · «Cambiar» roles se envía a aprobación y conserva la vigenci
     if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
     if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuario })
     if (path === '/api/v1/usuarios/32/roles') {
-      directos.push(req.postDataJSON())
-      return route.fulfill({ status: 202, json: { idSolicitud: 61, estado: 'Pendiente', requiereAprobacion: true } })
+      expect(req.method()).toBe('PUT')
+      cambios.push(req.postDataJSON())
+      if (respuesta.status === 202 && cambios.length === 1) bandeja = [solicitudPropia(60, 'Directorio', '32')]
+      return route.fulfill(respuesta)
     }
-    if (path === '/api/v1/usuarios/directorio/movimientos') {
-      movimientos.push(req.postDataJSON())
-      return route.fulfill({ status: 202, json: { idSolicitud: 60, estado: 'Pendiente', requiereAprobacion: true } })
-    }
-    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(movimientos.length ? [solicitudPropia(60, 'Directorio', '32')] : []) })
-    if (path === '/api/v1/aprobaciones/61') return route.fulfill({ json: {
-      ...solicitudPropia(61, 'Directorio', '32'), codigoTransaccion: 'SEG-ADMIN-ROL', tipoObjetivo: 'UsuarioRoles', antes: {}, despues: {}, eventos: [],
+    if (path === '/api/v1/usuarios/directorio/movimientos') movimientos.push(req.postDataJSON())
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(bandeja) })
+    const detalle = path.match(/^\/api\/v1\/aprobaciones\/(6\d)$/)
+    if (detalle) return route.fulfill({ json: {
+      ...solicitudPropia(Number(detalle[1]), 'Directorio', '32'), antes: {}, despues: {}, eventos: [],
     } })
     return responderBase(route)
   })
-  const cambiar = page.getByRole('region', { name: 'Rol y agencia' }).getByRole('listitem').first().getByRole('button', { name: 'Cambiar' })
+  const region = page.getByRole('region', { name: 'Rol y agencia' })
+  const cambiar = region.getByRole('listitem').first().getByRole('button', { name: 'Cambiar' })
+  const vigencia = page.getByRole('button', { name: 'Cambiar vigencia' })
+  const baja = page.getByRole('button', { name: 'Solicitar baja' })
   const dialogo = page.getByRole('dialog', { name: 'Cambiar roles' })
   const enviar = dialogo.getByRole('button', { name: 'Enviar a aprobación' })
-  // Otorgar Administrador mantiene su aprobación propia
+  const enviadas = page.getByText(/Solicitud #\d+ enviada a aprobación/)
+
+  // Retirar un rol: solo viajan los roles, y el 202 y la bandeja producen un único aviso
   await page.goto('/usuarios/32')
-  await page.getByRole('button', { name: 'Cambiar vigencia' }).click()
-  await expect(page.getByRole('dialog', { name: 'Cambiar vigencia' })).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('vigencia.png') })
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Cambiar vigencia' }).scrollIntoViewIfNeeded()
-  await page.screenshot({ path: testInfo.outputPath('seguridad.png') })
   await cambiar.click()
   await expect(dialogo.getByText(/La vigencia actual se conserva/)).toBeVisible()
-  await dialogo.getByRole('checkbox', { name: /Administrador/ }).check()
-  await enviar.click()
-  await expect(page.getByText(/Solicitud #61 enviada a aprobación/)).toBeVisible()
-  expect(directos).toEqual([{ roles: ['CAJERO', 'ASESOR', 'ADMIN'] }])
-  expect(movimientos).toEqual([])
-  // Cualquier otro cambio, también retirar un rol, va por el directorio
-  await page.goto('/usuarios/32')
-  await cambiar.click()
+  await expect(enviar).toBeDisabled()
   await dialogo.getByRole('checkbox', { name: /Asesor/ }).uncheck()
   await page.screenshot({ path: testInfo.outputPath('roles.png') })
   await enviar.click()
-  await expect(cambiar).toBeDisabled()
-  await expect(page.getByRole('region', { name: 'Rol y agencia' }).getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
-  expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO'], soporte: accesoDirectorio.soporteTemporal,
-    desde: accesoDirectorio.vigenteDesde, hasta: accesoDirectorio.vigenteHasta }])
-  expect(directos).toHaveLength(1)
-  const fila = await verEnAprobaciones(page, 60)
-  await expect(fila).toContainText('Roles, vigencia o baja del usuario #32')
-  // El servidor no aplica cambios aprobados a quien aún no aceptó su invitación
-  movimientos.length = 0
-  usuario = { ...usuario, vinculado: false }
+  await expect(dialogo).toHaveCount(0)
+  await expect(region.getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
+  for (const boton of [cambiar, vigencia, baja]) await expect(boton).toBeDisabled()
+  await expect(enviadas).toHaveCount(1)
+  expect(cambios).toEqual([{ roles: ['CAJERO'] }])
+  await expect(await verEnAprobaciones(page, 60)).toContainText('Roles, vigencia o baja del usuario #32')
+
+  // Otorgar Administrador usa la misma ruta; su solicitud no impide la baja
+  bandeja = []
+  respuesta = aceptada(61)
   await page.goto('/usuarios/32')
-  await expect(page.getByText(/Solo se pueden cambiar los roles de un usuario activo/)).toBeVisible()
-  await expect(cambiar).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Cambiar vigencia' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: 'Solicitar baja' })).toBeEnabled()
+  await cambiar.click()
+  await dialogo.getByRole('checkbox', { name: /Administrador/ }).check()
+  await enviar.click()
+  await expect(page.getByText(/Solicitud #61 enviada a aprobación/)).toBeVisible()
+  expect(cambios[1]).toEqual({ roles: ['CAJERO', 'ASESOR', 'ADMIN'] })
+  for (const boton of [cambiar, vigencia]) await expect(boton).toBeDisabled()
+  await expect(baja).toBeEnabled()
+
+  // Un rechazo o una respuesta incierta conservan el borrador y no bloquean la ficha
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  const auditor = dialogo.getByRole('checkbox', { name: /Auditor/ })
+  await auditor.check()
+  for (const [status, code, texto] of [
+    [409, 'SOLICITUD_YA_PENDIENTE', /Ya hay una solicitud en curso para este usuario/],
+    [409, 'USUARIO_NO_HABILITADO', /haber iniciado sesión al menos una vez/],
+    [403, 'SIN_PERMISO', /No tienes permiso para ejecutar este cambio/],
+    [502, 'ERROR', /Consulta Aprobaciones antes de repetir la solicitud/],
+  ] as const) {
+    respuesta = { status, json: { code, traceId: 'qa-roles' } }
+    await enviar.click()
+    await expect(dialogo.getByRole('alert')).toContainText(texto)
+    await expect(auditor).toBeChecked()
+    await expect(enviar).toBeEnabled()
+  }
+  // 200: ya tenía los roles pedidos; no se anuncia ninguna solicitud
+  usuario = { ...usuario, roles: ['CAJERO', 'ASESOR', 'AUDITOR'] }
+  respuesta = { status: 200, json: usuario }
+  await enviar.click()
+  await expect(page.getByText(/Ana QA ya tiene estos roles: .*Auditor/)).toBeVisible()
+  await expect(enviadas).toHaveCount(0)
+  await expect(cambiar).toBeEnabled()
+
+  // Inactivo: se admite. Invitado: un solo rol y nunca Administrador
+  usuario = { ...usuario, roles: ['CAJERO'], estado: 'Inactivo' }
+  await page.goto('/usuarios/32')
+  await expect(cambiar).toBeEnabled()
+  await expect(vigencia).toBeEnabled()
+  usuario = { ...usuario, estado: 'Activo', vinculado: false }
+  respuesta = aceptada(62)
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  await expect(dialogo.getByText(/Elige un solo rol/)).toBeVisible()
+  await expect(dialogo.getByRole('checkbox')).toHaveCount(0)
+  await expect(dialogo.getByRole('radio', { name: /Administrador/ })).toBeDisabled()
+  await dialogo.getByRole('radio', { name: /Contador/ }).check()
+  await expect(dialogo.getByRole('radio', { checked: true })).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('roles-invitado.png') })
+  await enviar.click()
+  await expect(page.getByText(/Solicitud #62 enviada a aprobación/)).toBeVisible()
+  expect(cambios.at(-1)).toEqual({ roles: ['CONTADOR'] })
+  expect(movimientos).toEqual([])
 })
 
 test('SEG-I04.4 · alta por invitación con aprobación, baja mínima y restricciones de la ficha', async ({ page }) => {

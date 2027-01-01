@@ -43,7 +43,10 @@ export async function trasladarUsuario(idUsuario: number, idAgencia: string) {
   return leerDetalle(data, status, idUsuario)
 }
 
-/** AUT-09 · Reemplaza el rol; el backend rechaza quitar el último ADMIN */
+/**
+ * AUT-09 · Solicita reemplazar los roles. Nunca los aplica: 202 con la solicitud creada, o 200 con el detalle
+ * si ya son los pedidos. La vigencia no se envía porque el servidor la conserva.
+ */
 export async function cambiarRolUsuario(idUsuario: number, roles: RolUsuario[]) {
   const body = cambiarRolSchema.parse({ roles })
   const { data, status } = await apiClient.put<unknown>(USUARIOS_ENDPOINTS.roles(idUsuario), body)
@@ -148,6 +151,7 @@ const mensajesCambio: Record<string, string> = {
   ASIGNACIONES_CAJA_OCUPADAS: 'Hay otra modificaci\u00f3n de asignaciones en curso. Consulta las asignaciones vigentes y vuelve a intentarlo.',
   APROBACION_REQUERIDA: 'El cambio requiere que otro usuario autorizado lo apruebe.',
   USUARIO_PENDIENTE_DE_VINCULO: 'La cuenta debe completar su v\u00ednculo antes del cambio.',
+  USUARIO_NO_HABILITADO: 'El usuario debe estar activo y haber iniciado sesión al menos una vez para recibir estos roles.',
   NIVEL_INSUFICIENTE: 'Tu nivel de autorizaci\u00f3n es insuficiente para estos roles.',
   ROLES_INCOMPATIBLES: 'La pol\u00edtica institucional impide combinar los roles seleccionados.',
   ROLES_DESINCRONIZADOS: 'Los roles del usuario no coinciden con la pol\u00edtica institucional. Consulta sus roles vigentes antes de volver a intentar.',
@@ -157,6 +161,15 @@ const mensajesCambio: Record<string, string> = {
   CORREO_EN_CONCILIACION: 'El correo est\u00e1 en conciliaci\u00f3n.',
   ROLES_PENDIENTES_CONFIRMACION: 'Los roles est\u00e1n pendientes de confirmaci\u00f3n.',
   WORKOS_NO_DISPONIBLE: 'El servicio de accesos no est\u00e1 disponible.',
+}
+
+/**
+ * Solicitud de roles sin respuesta clara. No bloquea la ficha: nada se aplica sin aprobación y el servidor
+ * rechaza una segunda solicitud en curso.
+ */
+export function solicitudSinConfirmar(error: unknown) {
+  const e = toApiError(error)
+  return cambioSinConfirmar(e) && !Object.hasOwn(mensajesCambio, e.code)
 }
 
 /** Una escritura incierta requiere consultar el estado antes de habilitar otro intento. */

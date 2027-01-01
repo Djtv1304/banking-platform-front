@@ -7,9 +7,10 @@ export function rolesDirectorio(usuario: Pick<UsuarioDetalle, 'roles' | 'rol'>) 
   return rol.success ? [rol.data] : undefined
 }
 
-/** El servidor solo aplica un cambio aprobado a un usuario activo, vinculado y con todos sus roles reconocidos */
-export function admiteCambioDirectorio(usuario: Pick<UsuarioDetalle, 'estado' | 'vinculado' | 'roles' | 'rol'>) {
-  return usuario.estado === 'Activo' && usuario.vinculado && rolesDirectorio(usuario) !== undefined
+/** La vigencia se envía con todos los roles: deben reconocerse y, hasta el primer ingreso, solo cabe uno */
+export function admiteCambioDirectorio(usuario: Pick<UsuarioDetalle, 'vinculado' | 'roles' | 'rol'>) {
+  const roles = rolesDirectorio(usuario)?.length ?? 0
+  return roles === 1 || (roles > 1 && usuario.vinculado)
 }
 
 // El control datetime-local usa la hora de Quito, independientemente del navegador.

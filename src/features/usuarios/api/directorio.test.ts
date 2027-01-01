@@ -44,7 +44,6 @@ describe('SEG-I04.4 · directorio', () => {
   })
 
   it.each<[string, CambioDirectorio, object]>([
-    ['solo roles', { roles: ['AUDITOR'] }, { roles: ['AUDITOR'], desde, hasta, soporte: true }],
     ['solo una fecha', { hasta: '2026-01-12T00:00:00-05:00' }, { roles: ['CAJERO', 'ASESOR'], desde, hasta: '2026-01-12T00:00:00-05:00', soporte: true }],
     ['retirar los límites', { desde: null, hasta: null, soporte: false }, { roles: ['CAJERO', 'ASESOR'], soporte: false }],
   ])('conserva lo que no se pide cambiar: %s', async (_, cambios, esperado) => {

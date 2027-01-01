@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { aceptadaSchema, ApiError, apiClient } from '@/shared/api'
 import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import { obtenerUsuario } from '@/features/usuarios/api/usuarios.api'
-import { crearUsuarioSchema, rolUsuarioSchema, type RolUsuario } from '@/features/usuarios/api/usuarios.contract'
+import { crearUsuarioSchema, rolUsuarioSchema } from '@/features/usuarios/api/usuarios.contract'
 import { rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 
 const usuario = z.number().int().positive()
@@ -31,15 +31,15 @@ export async function solicitarMovimiento(m: z.input<typeof movimientoSchema>) {
   return { tipo: 'solicitud' as const, solicitud: respuesta.data }
 }
 
-export type CambioDirectorio = { roles?: RolUsuario[]; desde?: string | null; hasta?: string | null; soporte?: boolean }
+export type CambioDirectorio = { desde?: string | null; hasta?: string | null; soporte?: boolean }
 
 /**
- * El movimiento «Cambio» reemplaza roles y vigencia a la vez. Lo que no se pide cambiar se lee del servidor justo
+ * Cambia la vigencia. El movimiento la reemplaza completa y lleva todos los roles, así que lo que no se pide cambiar se lee del servidor justo
  * antes de enviar, para conservarlo tal cual. Una fecha en null elimina ese límite.
  */
 export async function solicitarCambio(usuario: number, cambios: CambioDirectorio) {
   const [acceso, roles] = await Promise.all([
-    leerAcceso(usuario), cambios.roles ?? obtenerUsuario(usuario).then(rolesDirectorio),
+    leerAcceso(usuario), obtenerUsuario(usuario).then(rolesDirectorio),
   ])
   if (!roles?.length) throw new ApiError('No se pudieron identificar todos los roles actuales.', 409, 'ROLES_NO_IDENTIFICADOS')
   const { desde = acceso.vigenteDesde, hasta = acceso.vigenteHasta, soporte = acceso.soporteTemporal } = cambios

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { fechaDirectorio, horaQuito, rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
+import { admiteCambioDirectorio, fechaDirectorio, horaQuito, rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 
 it('conserva todos los roles y solo usa el rol individual cuando falta la lista', () => {
   expect(rolesDirectorio({ roles: ['ADMIN', 'CAJERO'], rol: 'ADMIN' })).toEqual(['ADMIN', 'CAJERO'])
@@ -21,4 +21,11 @@ it('distingue un límite vacío del valor precargado', () => {
   expect(horaQuito(null)).toBe('')
   expect(fechaDirectorio('', null)).toBeUndefined()
   expect(fechaDirectorio('', '2026-01-01T00:00:00Z')).toBeUndefined()
+})
+
+it('admite cambiar la vigencia de un invitado solo si tiene un rol', () => {
+  expect(admiteCambioDirectorio({ roles: ['CAJERO'], rol: 'CAJERO', vinculado: false })).toBe(true)
+  expect(admiteCambioDirectorio({ roles: ['CAJERO', 'ASESOR'], rol: 'CAJERO', vinculado: false })).toBe(false)
+  expect(admiteCambioDirectorio({ roles: ['CAJERO', 'ASESOR'], rol: 'CAJERO', vinculado: true })).toBe(true)
+  expect(admiteCambioDirectorio({ rol: 'NUEVO_ROL', vinculado: true })).toBe(false)
 })

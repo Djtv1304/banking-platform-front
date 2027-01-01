@@ -90,12 +90,14 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
   const t = useTranslate()
   const localize = useTranslateKnown()
   const [aviso, setAviso] = useState<AvisoUsuario | null>(null)
-  // Con permiso para solicitar al directorio, roles, vigencia y baja pasan siempre por aprobación independiente
+  // Con permiso para solicitar al directorio, se comprueba si ya hay una solicitud propia en curso para esta persona
   const directorio = useDirectorio()
   const porDirectorio = !esPropio && !!directorio.solicitar
   const seguimiento = useSeguimientoDirectorio(porDirectorio)
   const movimiento = seguimiento.solicitudes.find(s => s.idObjetivo === String(usuario.idUsuario) && enCurso(s))
   const solicitudRoles = useLiberarSolicitudRoles(usuario.idUsuario)
+  // Una misma solicitud puede llegar por el 202 y por la bandeja: se avisa una sola vez
+  const enviadas = [...new Set([movimiento?.idSolicitud, solicitudRoles.id])].filter(id => id !== undefined)
   const tono = tonoEstado(usuario.estado)
 
   return (
@@ -129,15 +131,14 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
       </header>
 
       <RecuperacionUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
-      {movimiento && <SolicitudEnviada id={movimiento.idSolicitud} />}
-      {solicitudRoles.id && <SolicitudEnviada id={solicitudRoles.id} />}
+      {enviadas.map(id => <SolicitudEnviada key={id} id={id} />)}
       {seguimiento.error && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
       {solicitudRoles.error && <ErrorApi error={solicitudRoles.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={solicitudRoles.reintentar} />}
 
       {aviso && (
         <div role="status" className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
           <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-link" />
-          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ahora tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : aviso.valores)}</p>
+          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ya tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : aviso.valores)}</p>
           <button
             type="button"
             onClick={() => setAviso(null)}
@@ -149,12 +150,12 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
+      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} rolesEnCurso={!!solicitudRoles.id} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
       {baja && <Aviso tono="error" error={errorBaja}>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
-          <RolYAgencia usuario={usuario} esPropio={esPropio} directorio={porDirectorio ? { seguimiento, enCurso: !!movimiento, bloqueado: seguimiento.bloqueado || !!movimiento || baja } : undefined} onGuardado={setAviso} />
+          <RolYAgencia usuario={usuario} esPropio={esPropio} enCurso={!!movimiento} bloqueado={baja || (porDirectorio && seguimiento.bloqueado)} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
         <div className="lg:sticky lg:top-0">

@@ -143,7 +143,7 @@ test('Usuarios conserva alta y edición y localiza avisos de cambios simulados',
   await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
   await switchLanguage(page, 'en')
   await expect(dialogo.getByRole('checkbox', { name: /Auditor/i })).toBeChecked()
-  await dialogo.getByRole('button', { name: 'Save roles' }).click()
+  await dialogo.getByRole('button', { name: 'Submit for approval' }).click()
   await expect(page.getByText('Request #42 submitted for approval. You can track it in Approvals, under “My requests”.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Go to My requests' })).toHaveAttribute('href', '/aprobaciones?bandeja=mias')
   await switchLanguage(page, 'es')

@@ -21,12 +21,14 @@ type Props = {
   propio: boolean
   seguimiento: SeguimientoDirectorio
   enCurso: boolean
+  /** Una solicitud de roles impide otra de vigencia, pero no la baja */
+  rolesEnCurso: boolean
   acceso: UseQueryResult<Awaited<ReturnType<typeof leerAcceso>>>
   baja: boolean
   onBaja: (error: unknown) => void
 }
 
-export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, acceso, baja, onBaja }: Props) {
+export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, rolesEnCurso, acceso, baja, onBaja }: Props) {
   const id = usuario.idUsuario
   const t = useTranslate()
   const localize = useTranslateKnown()
@@ -107,7 +109,7 @@ export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, acceso,
       </div>}
     </>}
     {gestionable && (directorio.solicitar || directorio.consultarMfa) && <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-      {directorio.solicitar && <CambiarVigencia usuario={usuario} acceso={gestionable} seguimiento={seguimiento} bloqueado={bloqueado || !admiteCambioDirectorio(usuario)} />}
+      {directorio.solicitar && <CambiarVigencia usuario={usuario} acceso={gestionable} seguimiento={seguimiento} bloqueado={bloqueado || rolesEnCurso || !admiteCambioDirectorio(usuario)} />}
       {directorio.consultarMfa && (mfaDisponible
         ? <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
         : <p className="text-sm text-muted-foreground">{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</p>)}
