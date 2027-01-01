@@ -601,7 +601,7 @@ const accesoDirectorio = {
   politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
 }
 
-test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }) => {
+test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }, testInfo) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 390, height: 844 })
   const movimientos: unknown[] = []
@@ -679,10 +679,29 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await expect(page.getByRole('main').locator('header').getByText('Ejecutada')).toBeVisible()
   await expect(page.getByText('Se aplicó el cambio.')).toHaveCount(0)
   await page.goto('/usuarios')
-  await page.getByRole('button', { name: 'Sincronizar directorio' }).click()
-  await page.getByRole('button', { name: 'Confirmar sincronización' }).click()
-  await expect(page.getByText(/Procesamiento parcial/)).toBeVisible()
-  await expect(page.getByText('qa-sync-1070')).toBeVisible()
+  await sinSeguimiento(page)
+  const encabezado = page.getByRole('main').locator('header').filter({ has: page.getByRole('heading', { name: 'Usuarios del sistema' }) })
+  const sincronizar = encabezado.getByRole('button', { name: 'Sincronizar directorio' })
+  const nuevoUsuario = encabezado.getByRole('button', { name: 'Nuevo usuario' })
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [a, b] = [(await sincronizar.boundingBox())!, (await nuevoUsuario.boundingBox())!]
+    expect(a.height).toBe(b.height)
+    if (width === 1280) expect(a.y).toBe(b.y)
+    await page.screenshot({ path: testInfo.outputPath(`usuarios-${width}.png`) })
+  }
+  await sincronizar.click()
+  const confirmacion = page.getByRole('dialog', { name: 'Sincronizar directorio' })
+  await confirmacion.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmacion).toHaveCount(0)
+  expect(sincronizaciones).toBe(0)
+  await sincronizar.click()
+  await confirmacion.getByRole('button', { name: 'Confirmar sincronización' }).click()
+  await expect(confirmacion.getByText(/Procesamiento parcial/)).toBeVisible()
+  await expect(confirmacion.getByText('qa-sync-1070')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('sincronizacion.png') })
+  await confirmacion.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
+  await expect(confirmacion).toHaveCount(0)
   expect(sincronizaciones).toBe(1)
   expect(movimientos).toHaveLength(1)
 })

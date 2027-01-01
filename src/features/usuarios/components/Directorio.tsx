@@ -3,6 +3,7 @@ import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
 import { EnlaceMisSolicitudes, SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { RefreshCw } from 'lucide-react'
 import { formatRol } from '@/features/auth'
 import { toApiError } from '@/shared/api'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -35,33 +36,39 @@ function ErrorDirectorio({ error }: { error: unknown }) {
   </Aviso>
 }
 
-export function Sincronizar() {
+/** Acción del encabezado de Usuarios: la confirmación y el resultado quedan dentro del diálogo */
+export function Sincronizar({ className }: { className?: string }) {
   const t = useTranslate()
   const actualizar = useActualizar()
-  const [confirmar, setConfirmar] = useState(false)
-  const sync = useMutation({
-    mutationFn: sincronizarDirectorio, retry: false,
-    onSettled: async () => {
-      await actualizar()
-      setConfirmar(false)
-    },
-  })
-  return <div className="space-y-3">
-    {!confirmar ? <Button variant="outline" onClick={() => setConfirmar(true)}>
-      {t('Sincronizar directorio')}
-    </Button> : <>
-      <p>{t('Se procesarán todos los movimientos aprobados de esta entidad.')}</p>
-      <div className="flex flex-wrap gap-2">
-        <Button disabled={sync.isPending} onClick={() => sync.mutate()}>{t('Confirmar sincronización')}</Button>
-        <Button variant="outline" disabled={sync.isPending} onClick={() => setConfirmar(false)}>{t('Cancelar')}</Button>
-      </div>
-    </>}
-    {sync.data && <div role="status">
-      {t('Procesados {procesados} · Modificados {modificados} · Errores {errores}', sync.data.conteo)}
-      {sync.data.conteo.errores > 0 && <Aviso tono="error" error={sync.data.parcial}>{t('Procesamiento parcial. Revisa la ficha y la solicitud en Aprobaciones. No repitas la solicitud original.')}</Aviso>}
-    </div>}
-    {sync.isError && <ErrorDirectorio error={sync.error} />}
-  </div>
+  const [abierto, abrir] = useState(false)
+  const sync = useMutation({ mutationFn: sincronizarDirectorio, retry: false, onSettled: actualizar })
+  const terminada = sync.isSuccess || sync.isError
+  return <Dialog open={abierto} onOpenChange={valor => {
+    if (sync.isPending) return
+    if (valor) sync.reset()
+    abrir(valor)
+  }}>
+    <DialogTrigger asChild>
+      <Button type="button" variant="outline" className={className}><RefreshCw aria-hidden />{t('Sincronizar directorio')}</Button>
+    </DialogTrigger>
+    <DialogContent showCloseButton={!sync.isPending} className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
+      <DialogHeader>
+        <DialogTitle>{t('Sincronizar directorio')}</DialogTitle>
+        <DialogDescription>{t('Se procesarán todos los movimientos aprobados de esta entidad.')}</DialogDescription>
+      </DialogHeader>
+      {sync.data && <div role="status" className="space-y-3 text-sm">
+        <p>{t('Procesados {procesados} · Modificados {modificados} · Errores {errores}', sync.data.conteo)}</p>
+        {sync.data.conteo.errores > 0 && <Aviso tono="error" error={sync.data.parcial}>{t('Procesamiento parcial. Revisa la ficha y la solicitud en Aprobaciones. No repitas la solicitud original.')}</Aviso>}
+      </div>}
+      {sync.isError && <ErrorDirectorio error={sync.error} />}
+      <DialogFooter>
+        <DialogClose asChild><Button type="button" variant="outline" disabled={sync.isPending}>{terminada ? t('Cerrar') : t('Cancelar')}</Button></DialogClose>
+        {!terminada && <Button type="button" disabled={sync.isPending} onClick={() => sync.mutate()}>
+          <RefreshCw aria-hidden className={sync.isPending ? 'motion-safe:animate-spin' : undefined} />{t('Confirmar sincronización')}
+        </Button>}
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>
 }
 
 type DatosDirectorio = {

@@ -31,6 +31,9 @@ import {
 import { nombreCompleto } from '@/features/usuarios/lib/formato'
 import { ExportarCsvButton } from '@/features/organizacion/components/ExportarCsvButton'
 
+/** Las acciones del encabezado comparten tamaño; en móvil ocupan todo el ancho */
+const accionClassName = 'h-[52px] w-full rounded-xl px-6 text-base font-semibold sm:w-auto'
+
 /** AUT-05 y AUT-06 · Usuarios internos: búsqueda, filtros, orden, paginación y alta con invitación */
 export function UsuariosPage() {
   const t = useTranslate()
@@ -126,15 +129,16 @@ export function UsuariosPage() {
             {t('Crea los usuarios del personal y asígnales el rol y la agencia con los que operarán.')}
           </p>
         </div>
-        {acceso.creacion && (
-          <Button disabled={viaAlta === 'directorio' && seguimiento.bloqueado} onClick={() => setCreando(viaAlta)} className="h-[52px] rounded-xl px-6 text-base font-semibold">
-            <UserPlus />
-            {t('Nuevo usuario')}
-          </Button>
-        )}
+        <div className="flex w-full flex-wrap gap-3 sm:w-auto">
+          {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario])} className={accionClassName} />}
+          {acceso.creacion && (
+            <Button disabled={viaAlta === 'directorio' && seguimiento.bloqueado} onClick={() => setCreando(viaAlta)} className={accionClassName}>
+              <UserPlus />
+              {t('Nuevo usuario')}
+            </Button>
+          )}
+        </div>
       </header>
-
-      {sincronizar && <Sincronizar key={JSON.stringify([sesion?.idOrganizacion, sesion?.idUsuario])} />}
 
       {seguimiento.error && acceso.creacion && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
 
