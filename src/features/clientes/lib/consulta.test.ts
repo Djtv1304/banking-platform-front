@@ -16,6 +16,12 @@ describe('E5-05 · armarBusqueda', () => {
     })
   })
 
+  it('el teléfono basta como filtro y se pide completo (CLI-I02)', () => {
+    expect(armarBusqueda({ ...FILTROS_INICIALES, telefono: ' +593 99-000 0000 ' }, 1).params).toMatchObject({ telefono: '+593 99-000 0000' })
+    expect(armarBusqueda({ ...FILTROS_INICIALES, telefono: '099-000' }, 1).aviso).toContain('7 dígitos')
+    expect(armarBusqueda({ ...FILTROS_INICIALES, telefono: '099000000x' }, 1).aviso).toContain('solo puede tener números')
+  })
+
   it('avisa si el nombre tiene menos de 3 letras', () => {
     expect(armarBusqueda({ ...FILTROS_INICIALES, nombre: 'pe' }, 1).aviso).toContain('al menos 3')
   })

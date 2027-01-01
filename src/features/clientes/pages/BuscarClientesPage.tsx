@@ -34,7 +34,7 @@ import {
  * C-03 / E5-05 · Búsqueda de clientes (POST /clientes/busqueda).
  *
  * Los filtros viven en el estado del componente y viajan en el cuerpo del POST, nunca en la URL:
- * documento, nombre y correo no deben quedar en el historial ni en los logs (ASVS 14.2.1).
+ * documento, nombre, teléfono y correo no deben quedar en el historial ni en los logs (ASVS 14.2.1).
  * Sin al menos un filtro no se consulta. Los resultados llegan enmascarados.
  */
 
@@ -92,7 +92,7 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
       <p className="mt-2 text-base text-muted-foreground">
         {modo === 'solicitudes'
           ? t("Busca al cliente para consultar sus solicitudes o registrar una nueva.")
-          : t("Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
+          : t("Busca por documento, nombre, teléfono, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.")}
       </p>
 
       <form
@@ -120,6 +120,11 @@ export function BuscarClientesPage({ modo = 'clientes' }: { modo?: 'clientes' | 
               placeholder={t("Al menos 3 letras del inicio de un nombre o apellido")} className={cn(fieldClassName, 'pl-12')}
               aria-describedby="clientes-busqueda-ayuda" {...texto('nombre')} />
           </div>
+        </Field>
+
+        <Field id="clientes-telefono" label={t("Teléfono")}>
+          <Input id="clientes-telefono" type="tel" autoComplete="off" maxLength={25} placeholder={t("Celular o convencional completo")}
+            className={fieldClassName} {...texto('telefono')} />
         </Field>
 
         <Field id="clientes-email" label={t("Correo exacto")}>
