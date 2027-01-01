@@ -1,3 +1,4 @@
+import { obtenerSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
 import { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { enCurso, objetivoAlta } from '@/features/usuarios/api/seguimientoDirectorio'
@@ -151,46 +152,49 @@ export function useConsultarCambio(idUsuario: number) {
   })
 }
 
-export function useFinalizarSolicitudRoles(idUsuario: number) {
+/**
+ * El cambio de roles enviado bloquea otro hasta que se resuelve. Su estado se consulta en Aprobaciones;
+ * aquí solo se comprueba para liberar el botón y, si se ejecutó, traer los roles confirmados.
+ */
+export function useLiberarSolicitudRoles(idUsuario: number) {
   const cache = useQueryClient()
-  return useMutation({
-    retry: false,
-    mutationFn: async (ejecutada: boolean) => {
-      if (ejecutada) {
-        await confirmar(cache, await obtenerUsuario(idUsuario))
+  const id = useSolicitudRoles(idUsuario)?.idSolicitud
+  const consulta = useQuery({
+    queryKey: [...solicitudKey(idUsuario), 'estado', id],
+    queryFn: id === undefined ? skipToken : async ({ signal }) => {
+      const solicitud = await obtenerSolicitud(id, signal)
+      if (enCurso(solicitud)) return solicitud.estado
+      if (solicitud.estado === 'Ejecutada') {
+        await confirmar(cache, await obtenerUsuario(idUsuario, signal))
         await actualizarAgencias(cache, idUsuario).catch(() => undefined)
       }
       cache.setQueryData(solicitudKey(idUsuario), null)
+      return solicitud.estado
     },
+    retry: false, staleTime: 0, gcTime: 0, refetchInterval: 30_000,
   })
+  return { id, error: consulta.error, reintentar: () => void consulta.refetch() }
 }
 
-function useCambioUsuario<T, R extends UsuarioDetalle | ResultadoCambio>(
+function useCambioUsuario<T>(
   idUsuario: number,
-  enviar: (valor: T) => Promise<R>,
+  enviar: (valor: T) => Promise<UsuarioDetalle>,
   verificar: (valor: T, usuario: UsuarioDetalle) => boolean,
   agencias = false,
-  roles = false,
 ) {
   const cache = useQueryClient()
   const recuperacion = useRecuperacionUsuario(idUsuario)
-  const solicitud = useSolicitudRoles(idUsuario)
   const mutacion = useMutation({
     scope: { id: 'usuarios-cambio-' + idUsuario },
     mutationFn: async (valor: T) => {
-      if (cache.getQueryData(recuperacionKey(idUsuario)) || (roles && cache.getQueryData(solicitudKey(idUsuario)))) {
+      if (cache.getQueryData(recuperacionKey(idUsuario))) {
         throw new ApiError('Consulta el cambio pendiente antes de guardar.', 409, 'cambio_pendiente')
       }
       return enviar(valor)
     },
     retry: false,
-    onSuccess: async (resultado) => {
-      if ('tipo' in resultado && resultado.tipo === 'solicitud') {
-        cache.setQueryData(solicitudKey(idUsuario), resultado.solicitud)
-        await cache.invalidateQueries({ queryKey: ['aprobaciones'] })
-        return
-      }
-      await confirmar(cache, 'tipo' in resultado ? resultado.usuario : resultado)
+    onSuccess: async (usuario) => {
+      await confirmar(cache, usuario)
       if (agencias) await actualizarAgencias(cache, idUsuario).catch(() => undefined)
       await refreshSession()
     },
@@ -204,7 +208,7 @@ function useCambioUsuario<T, R extends UsuarioDetalle | ResultadoCambio>(
       })
     },
   })
-  return { ...mutacion, bloqueado: !!recuperacion || (roles && !!solicitud) }
+  return { ...mutacion, bloqueado: !!recuperacion }
 }
 
 /** AUT-08 */
@@ -219,8 +223,29 @@ export const useTrasladarUsuario = (idUsuario: number) =>
   useCambioUsuario(idUsuario, (idAgencia: string) => trasladarUsuario(idUsuario, idAgencia), (idAgencia, usuario) => usuario.idAgencia === idAgencia, true)
 
 /** AUT-09 */
-export const useCambiarRol = (idUsuario: number) =>
-  useCambioUsuario(idUsuario, (roles: RolUsuario[]) => cambiarRolUsuario(idUsuario, roles), (roles, usuario) => {
-    const actuales = usuario.roles ?? (usuario.rol ? [usuario.rol] : [])
-    return roles.length === actuales.length && roles.every((rol) => actuales.includes(rol))
-  }, true, true)
+export function useCambiarRol(idUsuario: number) {
+  const cache = useQueryClient()
+  const recuperacion = useRecuperacionUsuario(idUsuario)
+  const solicitud = useSolicitudRoles(idUsuario)
+  const mutacion = useMutation({
+    scope: { id: 'usuarios-cambio-' + idUsuario },
+    mutationFn: async (roles: RolUsuario[]) => {
+      if (cache.getQueryData(recuperacionKey(idUsuario)) || cache.getQueryData(solicitudKey(idUsuario))) {
+        throw new ApiError('Consulta el cambio pendiente antes de guardar.', 409, 'cambio_pendiente')
+      }
+      return cambiarRolUsuario(idUsuario, roles)
+    },
+    retry: false,
+    onSuccess: async (resultado) => {
+      if (resultado.tipo === 'aplicado') return confirmar(cache, resultado.usuario)
+      cache.setQueryData(solicitudKey(idUsuario), resultado.solicitud)
+      await cache.invalidateQueries({ queryKey: ['aprobaciones'] })
+    },
+    onError: async (error) => {
+      // La ficha o la bandeja pueden estar desactualizadas; el borrador se conserva en el diálogo
+      if (toApiError(error).status !== 409 && !cambioSinConfirmar(error)) return
+      await Promise.all([detalleKey(idUsuario), ['aprobaciones']].map(queryKey => cache.invalidateQueries({ queryKey })))
+    },
+  })
+  return { ...mutacion, bloqueado: !!recuperacion || !!solicitud }
+}

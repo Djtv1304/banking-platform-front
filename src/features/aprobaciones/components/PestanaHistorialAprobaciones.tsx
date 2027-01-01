@@ -16,7 +16,7 @@ import {
   type FiltrosHistorial,
   type FormularioFiltrosHistorial,
 } from '@/features/aprobaciones/lib/historial'
-import { etiquetaObjetivo, etiquetaOperacion, responsable, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaOperacion, objetivoLegible, responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Aviso, Badge, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
 import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
 import { NOMBRE_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
@@ -336,7 +336,7 @@ export function PestanaHistorialAprobaciones({ soloReclasificacion = false }: { 
                       </td>
                       <td className="p-3">{item.codigoTransaccion === CODIGO_CORTE ? NOMBRE_RECLASIFICACION : etiquetaOperacion(item.codigoTransaccion, t)}</td>
                       <td className="p-3">
-                        {item.codigoTransaccion === CODIGO_CORTE ? item.idObjetivo : `${etiquetaObjetivo(item.tipoObjetivo, t)}: ${idLegible(item.tipoObjetivo, item.idObjetivo, t)}`}
+                        {item.codigoTransaccion === CODIGO_CORTE ? item.idObjetivo : objetivoLegible(item, t)}
                       </td>
                       <td className="p-3">{item.idAgencia ?? t('Institucional')}</td>
                       <td className="p-3">{responsable(item.solicitante)}</td>

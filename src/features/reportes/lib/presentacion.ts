@@ -205,6 +205,11 @@ const opciones: Readonly<Record<string, readonly Message[]>> = {
   'CRE-01:estado': ['Por vencer', 'Vencida', 'No devenga'],
 }
 
+/** Nombre de un reporte del sistema por su código; los demás no tienen traducción propia */
+export function nombreReporte(codigo: string): Message | undefined {
+  return Object.hasOwn(originales, codigo) ? originales[codigo].nombre : undefined
+}
+
 export function textoOpcion(idioma: Language, codigo: string, nombre: string, valor: string) {
   const original = opciones[`${codigo}:${nombre}`]?.find(opcion => opcion === valor)
   return original ? translate(idioma, original) : valor

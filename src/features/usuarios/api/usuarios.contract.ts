@@ -12,7 +12,7 @@ import { esCedulaValida } from '@/shared/lib'
  * - AUT-07 GET  /usuarios/{idUsuario} → detalle (`estadoInvitacion` solo si aún no está vinculado)
  * - AUT-08 PATCH /usuarios/{idUsuario} → nombres, apellidos, email, idAgencia o estado (motivo al bloquear).
  *   Bloquear o desactivar corta las sesiones del usuario en WorkOS.
- * - AUT-09 PUT  /usuarios/{idUsuario}/roles → reemplaza el rol (uno). No se puede quitar el último ADMIN.
+ * - AUT-09 PUT  /usuarios/{idUsuario}/roles → solicita reemplazar los roles (202). 200 solo si ya son los pedidos.
  *
  * Roles: ADMIN. Los errores llegan como ProblemDetails con `errors: [{ field, message }]`;
  * el 503 indica que WorkOS (invitaciones) no está disponible. Los esquemas de respuesta solo validan

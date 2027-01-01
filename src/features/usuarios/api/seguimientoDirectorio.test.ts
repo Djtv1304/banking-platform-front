@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { apiClient } from '@/shared/api'
-import { accionEjecutada, enCurso, objetivoAlta, solicitudesPropias } from '@/features/usuarios/api/seguimientoDirectorio'
+import { enCurso, objetivoAlta, solicitudesPropias } from '@/features/usuarios/api/seguimientoDirectorio'
 
 const signal = new AbortController().signal
 const base = {
@@ -25,16 +25,6 @@ it('pagina la bandeja propia y descarta otros solicitantes, operaciones, agencia
     { idSolicitud: 91, estado: 'Ejecutada', idObjetivo: '32' },
   ])
   expect(get).toHaveBeenLastCalledWith('/api/v1/aprobaciones', expect.objectContaining({ params: expect.objectContaining({ bandeja: 'mias', page: 2 }) }))
-})
-
-it.each(['Baja', 'Cambio', 'Alta'])('reconoce %s sin inferir el resultado de la sincronización', async accion => {
-  vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { ...base, antes: {}, despues: { accion }, eventos: [] } })
-  expect(await accionEjecutada(base, 'operador', signal)).toBe(accion)
-})
-
-it('no mezcla una respuesta de otra persona con la ficha', async () => {
-  vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { ...base, idObjetivo: '42', antes: {}, despues: { accion: 'Baja' }, eventos: [] } })
-  await expect(accionEjecutada(base, 'operador', signal)).rejects.toMatchObject({ status: 409 })
 })
 
 it('identifica altas pendientes del mismo correo y permite otras solicitudes', async () => {

@@ -83,6 +83,48 @@ test('bandeja conserva estado, página, CSV y solicitud elegida ES EN ES', async
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
 
+test('una exportación se lee por su nombre y deja la huella en el detalle, sin desbordar', async ({ page }) => {
+  await aprobaciones(page)
+  const huella = '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f0'
+  const solicitud = {
+    idSolicitud: 77, codigoTransaccion: 'SEG-EXPORTAR', tipoObjetivo: 'Exportacion', idObjetivo: huella, idAgencia: '001', estado: 'Pendiente',
+    fechaSolicitud: '2026-12-16T10:00:00-05:00', solicitante: { sujeto: 'qa', nombre: 'Personal QA', idInterno: 7 }, resolutor: null, fechaResolucion: null,
+    comentario: null, codigoError: null, puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+  }
+  await page.route('**/api/v1/aprobaciones?**', route => route.fulfill({ json: { items: [solicitud], total: 1, page: 1, pageSize: 20, pendientesParaMi: 0, diasResaltar: 12 } }))
+  await page.route('**/api/v1/aprobaciones/notificaciones**', route => route.fulfill({ json: { items: [solicitud], total: 1 } }))
+  await page.route('**/api/v1/aprobaciones/historial/busqueda', route => route.fulfill({ json: {
+    items: [{ ...solicitud, aprobador: null, antiguedadDias: 1, vencida: false, resultadoEjecucion: null }], total: 1, page: 1, pageSize: 20, diasAlerta: 12,
+  } }))
+  await page.route('**/api/v1/aprobaciones/77', route => route.fulfill({ json: {
+    ...solicitud, antes: {}, despues: { recurso: 'bitacora-auditoria', formato: 'CSV', filas: 1250, acumulado: 0, huella }, eventos: [],
+  } }))
+  const sinDesborde = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)
+  const main = page.getByRole('main')
+  await page.goto('/aprobaciones')
+  await expect(main.getByRole('cell', { name: 'Exportación de datos', exact: true })).toBeVisible()
+  await expect(main).not.toContainText(huella)
+  await page.screenshot({ path: test.info().outputPath('exportacion-lista.png') })
+  await page.getByRole('button', { name: /^Notificaciones/ }).click()
+  await expect(page.getByRole('menu')).toContainText('Exportación de datos')
+  await expect(page.getByRole('menu')).not.toContainText(huella)
+  await page.keyboard.press('Escape')
+  await page.goto('/aprobaciones?bandeja=historial')
+  await expect(main.getByRole('cell', { name: 'Exportación de datos', exact: true })).toBeVisible()
+  await expect(main).not.toContainText(huella)
+  await page.goto('/aprobaciones/77')
+  for (const width of [1280, 375]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(main.locator('header')).toContainText('Exportación de datos · Bitácora de auditoría · CSV')
+    await expect(main.getByText(huella, { exact: true })).toHaveCount(1)
+    expect(await sinDesborde()).toBe(true)
+    const comparacion = main.getByRole('region', { name: 'Cambio propuesto' })
+    await expect(comparacion.locator('dt')).toHaveText(['Tipo de exportación', 'Formato', 'Filas', 'Filas exportadas recientemente', 'Identificador técnico'])
+    expect(await comparacion.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.screenshot({ path: test.info().outputPath(`exportacion-${width}.png`), fullPage: true })
+  }
+})
+
 test('la bandeja muestra el código de soporte cuando falla la exportación CSV', async ({ page }) => {
   await aprobaciones(page)
   await page.route('**/api/v1/aprobaciones?*formato=csv', route => route.fulfill({
