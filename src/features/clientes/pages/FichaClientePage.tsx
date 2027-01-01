@@ -21,7 +21,7 @@ import { TutorCliente } from '@/features/clientes/components/TutorCliente'
 import { ContactoTutorFicha } from '@/features/clientes/components/ContactoTutor'
 import { VinculosPersonalesCliente } from '@/features/clientes/components/VinculosPersonalesCliente'
 import { puedeGestionarDirecciones } from '@/features/clientes/lib/direcciones'
-import { Badge, Button } from '@/shared/ui'
+import { Aviso, Badge, Button } from '@/shared/ui'
 import { permiteModulo, usePuedeFuncion, useAuthStore, usePermisos } from '@/features/auth'
 import { GestionCliente, type AccionesClienteHandle } from '@/features/clientes/components/GestionCliente'
 import { CorreosCliente } from '@/features/clientes/components/CorreosCliente'
@@ -198,6 +198,11 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
           <Badge variant={varianteEstado(cliente.estado)}>{esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado}</Badge>
         </div>
       </GestionCliente>
+      {cliente.idClientePrincipal != null && <Aviso>
+        <p>{t('Esta ficha se unió a la #{id}.').replace('{id}', String(cliente.idClientePrincipal))}</p>
+        <Link className="w-fit rounded font-medium text-link underline focus-visible:outline-2"
+          to={`/clientes-busqueda/${cliente.idClientePrincipal}`}>{t('Abrir la ficha vigente')}</Link>
+      </Aviso>}
       {verBuro && <Link className="w-fit text-link underline" to={`/creditos/solicitudes/${id}`}>
         {t('Abrir solicitudes en Créditos')}
       </Link>}

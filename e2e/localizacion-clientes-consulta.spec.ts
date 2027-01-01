@@ -203,3 +203,50 @@ test('fallo de consulta conserva referencia y cliente al traducir recuperación'
   await expect(main.getByRole('button', { name: 'Reintentar', exact: true })).toBeVisible()
   expect(api.writes).toEqual([]); expect(api.blocked).toEqual([]); expect(api.documents).toHaveLength(1)
 })
+
+test('une dos fichas: compara, explica lo que lo impide, cambia cuál queda y pasa a aprobación', async ({ page }, info) => {
+  await clientes(page)
+  const nada = { cuentas: 0, tarjetas: 0, creditos: 0, solicitudes: 0, garantias: 0, documentos: 1, relaciones: 0, autorizaciones: 0 }
+  const fichas = {
+    42: { idCliente: 42, tipoCliente: 'Natural', nombre: 'Ana QA Prueba', tipoDocumento: 'CED', documento: '******4065', estado: 'Activo', idAgenciaRegistro: '001', fechaRegistro: '2026-11-06T10:00:00Z', cantidades: { ...nada, cuentas: 2 } },
+    55: { idCliente: 55, tipoCliente: 'Natural', nombre: 'Anna QA Prueba', tipoDocumento: 'PAS', documento: '****567', estado: 'Inactivo', idAgenciaRegistro: null, fechaRegistro: '2026-12-01T10:00:00Z', cantidades: nada },
+  }
+  const solicitudes: unknown[] = []
+  await page.route('**/api/v1/clientes/busqueda', route => route.fulfill({ json: { page: 1, pageSize: 50, total: 2, items: [
+    { idCliente: 42, identificacion: '******4065', tipoCliente: 'Natural', nombres: 'Ana QA', apellidos: 'Prueba', estado: 'Activo' },
+    { idCliente: 55, identificacion: '****567', tipoCliente: 'Natural', nombres: 'Anna QA', apellidos: 'Prueba', estado: 'Inactivo' },
+  ] } }))
+  await page.route(/\/clientes\/(42|55)\/fusion\/(42|55)$/, route => {
+    const [repetida, principal] = new URL(route.request().url()).pathname.match(/\d+/g)!.slice(1).map(Number) as (42 | 55)[]
+    return route.fulfill({ json: {
+      repetida: fichas[repetida], principal: fichas[principal], estadoResultante: fichas[principal].estado, reevaluarRiesgo: true,
+      impedimentos: principal === 55 ? [{ codigo: 'PRINCIPAL_MENOS_ACTIVA', mensaje: 'Elija como principal la ficha que está activa.' }] : [],
+    } })
+  })
+  await page.route('**/api/v1/clientes/55/fusion', route => {
+    solicitudes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 202, json: { idSolicitud: 91, estado: 'Pendiente', requiereAprobacion: true } })
+  })
+  await page.goto('/clientes-busqueda/42')
+  await page.getByRole('button', { name: 'Unir con otra ficha' }).click()
+  const dialogo = page.getByRole('dialog')
+  await dialogo.getByLabel('¿Con qué ficha se une?').fill('prueba')
+  const elegir = dialogo.getByLabel('Ficha encontrada')
+  // La ficha abierta no se ofrece para unirla consigo misma
+  await expect(elegir.getByRole('option')).toHaveText([/Anna QA Prueba/])
+  await elegir.selectOption('55')
+  await expect(dialogo.getByText('La ficha #55 se cierra y todo lo suyo pasa a la #42. No se puede deshacer.')).toBeVisible()
+  const enviar = dialogo.getByRole('button', { name: 'Enviar a aprobación' })
+  await expect(enviar).toBeDisabled()
+  await page.screenshot({ path: info.outputPath('union-lista.png') })
+  await dialogo.getByRole('radio', { name: /Anna QA Prueba/ }).check()
+  await expect(dialogo.getByText('Elige que quede la ficha que está activa.')).toBeVisible()
+  await expect(dialogo.getByLabel('Motivo')).toHaveCount(0)
+  await page.screenshot({ path: info.outputPath('union-impedida.png') })
+  await dialogo.getByRole('radio', { name: /Ana QA Prueba/ }).check()
+  await dialogo.getByLabel('Motivo').fill('PRUEBA misma persona')
+  await enviar.click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(page.getByText('Solicitud #91 pendiente de aprobación. El cambio aún no se aplica.')).toBeVisible()
+  expect(solicitudes).toEqual([{ idClientePrincipal: 42, motivo: 'PRUEBA misma persona' }])
+})

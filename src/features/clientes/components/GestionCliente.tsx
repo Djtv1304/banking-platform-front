@@ -1,7 +1,7 @@
 import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Ban, History, LockOpen, Pencil, PauseCircle, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
+import { Ban, History, LockOpen, Merge, Pencil, PauseCircle, PowerOff, RotateCcw, Trash2 } from 'lucide-react'
 
 import {
   AvisoRequiereAprobacion, Button, Dialog, DialogContent, DialogDescription, DialogHeader,
@@ -17,9 +17,11 @@ import {
   type ResultadoCambioEstado,
   type ResultadoEdicion,
 } from '@/features/clientes/api/gestion-clientes'
+import { solicitarUnion, unionClienteKey } from '@/features/clientes/api/fichas-repetidas'
 import { EditarClienteForm } from '@/features/clientes/components/EditarClienteForm'
 import { EstadoClienteForm } from '@/features/clientes/components/EstadoClienteForm'
 import { HistorialCliente } from '@/features/clientes/components/HistorialCliente'
+import { UnirFichasForm } from '@/features/clientes/components/UnirFichasForm'
 import { useAccionesCliente } from '@/features/clientes/hooks/useAccionesCliente'
 import { esEstadoCliente } from '@/features/clientes/lib/consulta'
 import { accionEstado, estadosPermitidos } from '@/features/clientes/lib/gestion-clientes'
@@ -27,11 +29,11 @@ import { accionEstado, estadosPermitidos } from '@/features/clientes/lib/gestion
 /*
  * E5-04 / E5-07 · Acciones de la ficha como botones visibles (antes vivían en un menú "Acciones"):
  * editar datos, ver historial y un botón por cada cambio de estado permitido (bloquear,
- * desbloquear, inactivar, suspender, reactivar y eliminar). Las pestañas abren los mismos
+ * desbloquear, inactivar, suspender, reactivar y eliminar). CLI-I02 · unir con otra ficha. Las pestañas abren los mismos
  * diálogos con `abrir` (ref).
  */
 
-type Panel = 'edicion' | 'estado' | 'historial'
+type Panel = 'edicion' | 'estado' | 'historial' | 'union'
 
 export interface AccionesClienteHandle {
   abrir: (panel: Panel, destino?: EstadoDestino) => void
@@ -88,10 +90,17 @@ export function GestionCliente({ cliente, children, ref }: {
     mutationFn: ({ destino, motivo }: { destino: EstadoDestino; motivo: string }) => cambiarEstadoCliente(cliente.idCliente, destino, motivo),
     onSuccess: estadoCambiado,
   })
-  const ocupado = edicion.isPending || estado.isPending
+  const union = useMutation({
+    mutationFn: solicitarUnion,
+    // 202: las dos fichas siguen igual hasta que otra persona apruebe la solicitud.
+    onSuccess: (idSolicitud) => { setSolicitud(idSolicitud); setHayBorrador(false); setPanel(null) },
+    // Lo que impide unirlas pudo cambiar: se vuelve a comparar.
+    onError: () => cache.invalidateQueries({ queryKey: unionClienteKey }),
+  })
+  const ocupado = edicion.isPending || estado.isPending || union.isPending
   const estadoVisible = esEstadoCliente(cliente.estado) ? t(cliente.estado) : cliente.estado
   const opcionesEstado = permitidos.estado ? estadosPermitidos(cliente.estado) : []
-  const disponible = (p: Panel) => (p === 'edicion' ? permitidos.edicion : p === 'estado' ? opcionesEstado.length > 0 : permitidos.historial)
+  const disponible = (p: Panel) => (p === 'edicion' ? permitidos.edicion : p === 'estado' ? opcionesEstado.length > 0 : p === 'union' ? permitidos.unir : permitidos.historial)
   const activa = panel !== null && disponible(panel) ? panel : null
 
   function abrir(nuevo: Panel, destinoInicial?: EstadoDestino) {
@@ -103,6 +112,7 @@ export function GestionCliente({ cliente, children, ref }: {
     setConfirmarCierre(false)
     edicion.reset()
     estado.reset()
+    union.reset()
     setDestino(destinoInicial)
     setPanel(nuevo)
   }
@@ -122,7 +132,9 @@ export function GestionCliente({ cliente, children, ref }: {
     ? 'Editar datos del cliente'
     : activa === 'historial'
       ? 'Historial del cliente'
-      : destino ? accionEstado(cliente.estado, destino).etiqueta : 'Cambiar estado del cliente'
+      : activa === 'union'
+        ? 'Unir con otra ficha'
+        : destino ? accionEstado(cliente.estado, destino).etiqueta : 'Cambiar estado del cliente'
 
   const resultado = <>
     {aviso && <p role="status" className="text-sm text-link">{t(aviso)}</p>}
@@ -139,6 +151,9 @@ export function GestionCliente({ cliente, children, ref }: {
           </Button>}
           {permitidos.historial && <Button type="button" variant="outline" onClick={() => abrir('historial')}>
             <History aria-hidden /> {t('Ver historial')}
+          </Button>}
+          {permitidos.unir && <Button type="button" variant="outline" onClick={() => abrir('union')}>
+            <Merge aria-hidden /> {t('Unir con otra ficha')}
           </Button>}
         </div>
       </header>
@@ -187,6 +202,8 @@ export function GestionCliente({ cliente, children, ref }: {
               opciones={opcionesEstado} ocupado={ocupado} error={estado.error} onBorrador={setHayBorrador}
               valoresIniciales={destino ? { destino } : undefined}
               guardar={async (nuevo, motivo) => { setAviso(''); setSolicitud(null); await estado.mutateAsync({ destino: nuevo, motivo }) }} />}
+            {activa === 'union' && <UnirFichasForm cliente={cliente} ocupado={ocupado} error={union.error}
+              onBorrador={setHayBorrador} unir={(datos) => union.mutate(datos)} />}
             {activa === 'historial' && <HistorialCliente id={cliente.idCliente} />}
           </div>
         </DialogContent>}
