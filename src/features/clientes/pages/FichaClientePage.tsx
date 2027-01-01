@@ -242,7 +242,10 @@ function Ficha({ cliente, editarFirmantes }: { cliente: Cliente; editarFirmantes
         </dl>
         {botonEditar(t('Editar datos de identidad'))}
         {fichaCompleta && verDocumentos && cliente.estado !== 'Eliminado' && (
-          <CamposAdicionales recurso="clientes" idRecurso={id} />
+          <>
+            <CamposAdicionales recurso="clientes" idRecurso={id} />
+            {cliente.tipoCliente === 'Juridico' && <CamposAdicionales recurso="empresas" idRecurso={id} />}
+          </>
         )}
       </Seccion>
 

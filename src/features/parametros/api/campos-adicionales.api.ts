@@ -3,7 +3,7 @@ import { z } from 'zod'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { apiClient } from '@/shared/api'
 
-export const ambitosCampo = ['PRODUCTO', 'CLIENTE', 'GARANTIA', 'OFICINA', 'CANAL'] as const
+export const ambitosCampo = ['PRODUCTO', 'CLIENTE', 'EMPRESA', 'GARANTIA', 'OFICINA', 'CANAL'] as const
 export const tiposCampo = ['TEXTO', 'ENTERO', 'DECIMAL', 'FECHA', 'BOOLEANO'] as const
 const definirCampo = z.strictObject({
   ambito: z.enum(ambitosCampo),

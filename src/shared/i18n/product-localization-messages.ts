@@ -414,6 +414,8 @@ export const productLocalizationMessages = {
   "Sí o no": "Yes or no",
   "Definir un campo adicional": "Define an additional field",
   "Ámbito del campo": "Field scope",
+  "Campos adicionales de la empresa": "Additional company fields",
+  "Empresa": "Company",
   "Tipo del campo": "Field type",
   "Clave del campo": "Field key",
   "Etiqueta del campo": "Field label",
