@@ -5,6 +5,7 @@ import { hasAnyRole, useAuthStore } from '@/features/auth'
 import { DIGNIDADES, type AvisoGobierno, type Miembro, type Organo } from '@/features/organizacion/api/gobierno.contract'
 import { AnularDialog, CeseDialog, CeseSecretarioDialog, DesignarDialog, MiembroDialog, OrganoDialog, RegistroDialog, type Guardado } from '@/features/organizacion/components/DialogosGobierno'
 import { Fecha } from '@/features/organizacion/components/FormularioOrganigrama'
+import { SeccionComites } from '@/features/organizacion/components/SeccionComites'
 import { useGobierno } from '@/features/organizacion/hooks/useGobierno'
 import { cargosDe, claveMiembro, dignidadesDe, ESTADO, mensajeAnulacion, NOMBRE_CARGO, plantillaAviso, puedeAnotarRegistro } from '@/features/organizacion/lib/gobierno'
 import { textoFecha } from '@/features/organizacion/lib/organigrama'
@@ -86,6 +87,8 @@ export function ConsejosPage() {
           estado={{ cargando: gobierno.isPending, error: gobierno.error, reintentar: () => void gobierno.refetch(), vacio: { titulo: t('No hay miembros en esta fecha.') } }}
         />
       </section>
+
+      <SeccionComites fecha={fecha} esAdmin={esAdmin} onVerDesde={ver} />
 
       {abierto?.tipo === 'organo' && <OrganoDialog {...dialogo} />}
       {abierto?.tipo === 'miembro' && gobierno.data && <MiembroDialog gobierno={gobierno.data} {...dialogo} />}

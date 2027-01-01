@@ -274,25 +274,38 @@ export function CeseDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre 
   )
 }
 
-/** Solo cambia la vista al terminar: el rechazo se resuelve fuera de la ventana (otra designación, otro registro). */
-export function AnularDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre & { miembro: Miembro; idMiembro: number }) {
+/** Confirma una anulación con su motivo y devuelve el foco a quien abrió la ventana. */
+export function ConfirmarAnulacion({ descripcion, procesando, onCerrar, onConfirmar }: { descripcion: string; procesando: boolean; onCerrar: () => void; onConfirmar: (motivo: string) => void }) {
   const t = useTranslate()
   const [origen] = useState(() => (typeof document === 'undefined' ? null : document.activeElement as HTMLElement | null))
-  const explicacion = t('El registro de {nombre} deja de contar para los períodos, las vacantes y los avisos. No se puede deshacer y queda en la bitácora.', { nombre: miembro.nombre })
-  const anular = useEscrituraGobierno((motivo: string) => anularMiembro(idMiembro, { motivo, version: miembro.version }))
-
   return (
     <DialogoConfirmacion
       abierto
       onAbiertoChange={(abierto) => !abierto && onCerrar()}
       titulo={t('Anular registro')}
-      descripcion={miembro.asumio ? `${explicacion} ${t('Quien dejó el cargo vuelve a su puesto y esta persona vuelve a ser suplente.')}` : explicacion}
+      descripcion={descripcion}
       textoConfirmar={t('Anular')}
       destructiva
       motivo={{ obligatorio: true, minimo: 10, maximo: 300 }}
-      procesando={anular.isPending}
+      procesando={procesando}
       onRestaurarFoco={() => { if (origen?.isConnected) origen.focus() }}
-      onConfirmar={(motivo = '') => anular.mutate(motivo, { onSuccess: ({ avisos }) => onGuardado({ avisos }), onError: (rechazo) => onGuardado({ rechazo }) })}
+      onConfirmar={(motivo = '') => onConfirmar(motivo)}
+    />
+  )
+}
+
+/** Solo cambia la vista al terminar: el rechazo se resuelve fuera de la ventana (otra designación, otro registro). */
+export function AnularDialog({ miembro, idMiembro, onCerrar, onGuardado }: Cierre & { miembro: Miembro; idMiembro: number }) {
+  const t = useTranslate()
+  const explicacion = t('El registro de {nombre} deja de contar para los períodos, las vacantes y los avisos. No se puede deshacer y queda en la bitácora.', { nombre: miembro.nombre })
+  const anular = useEscrituraGobierno((motivo: string) => anularMiembro(idMiembro, { motivo, version: miembro.version }))
+
+  return (
+    <ConfirmarAnulacion
+      descripcion={miembro.asumio ? `${explicacion} ${t('Quien dejó el cargo vuelve a su puesto y esta persona vuelve a ser suplente.')}` : explicacion}
+      procesando={anular.isPending}
+      onCerrar={onCerrar}
+      onConfirmar={(motivo) => anular.mutate(motivo, { onSuccess: ({ avisos }) => onGuardado({ avisos }), onError: (rechazo) => onGuardado({ rechazo }) })}
     />
   )
 }
