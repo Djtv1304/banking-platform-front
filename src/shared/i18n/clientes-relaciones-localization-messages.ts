@@ -31,6 +31,7 @@ export const clientesRelacionesLocalizationMessages = {
   "Relevo registrado: {entry}": "Replacement recorded: {entry}",
   "Usuario {id}": "User {id}",
   "Tutor registrado.": "Guardian registered.",
+  "Para que opere las cuentas del menor, autorízalo en cada cuenta (pestaña Autorizados).": "To let them operate the minor's accounts, authorize them on each account (Authorized tab).",
   "Relevo guardado.": "Guardian replacement saved.",
   "Agregar firmante": "Add signatory",
   "Finalizar vínculo de {name}": "End relationship for {name}",
