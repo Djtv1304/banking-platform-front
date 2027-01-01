@@ -11,8 +11,11 @@ export type MensajeSesion =
   | { tipo: 'renovada'; en: number }
   /** Una pestaña nueva pregunta cuándo fue la última renovación */
   | { tipo: 'consulta' }
-  /** Una pestaña restauró la sesión: las que están en /login pueden entrar sin volver a WorkOS */
-  | { tipo: 'iniciada' }
+  /**
+   * Una pestaña restauró la sesión: las que están en /login pueden entrar sin volver a WorkOS, y las que
+   * siguen con otra persona u otra cooperativa (la cookie se reemplazó sin cerrar) releen quién es
+   */
+  | { tipo: 'iniciada'; idUsuario: string; idOrganizacion: string | null }
   /** Una pestaña eligió otra agencia operativa: las demás avisan sin recargarse solas */
   | { tipo: 'agencia-cambiada'; idAgencia: string | null }
   | { tipo: 'accesos-cambiados' }
