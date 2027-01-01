@@ -46,4 +46,7 @@ export const absorcionesMessages = {
   'Código propio': 'Own code',
   'Código propio para {codigo}': 'Own code for {codigo}',
   'Guardar equivalencias': 'Save mappings',
+  'Saldo total de las cuentas': 'Total account balance',
+  'Total deudor del balance': 'Balance sheet debit total',
+  'Simulada': 'Simulated',
 } as const

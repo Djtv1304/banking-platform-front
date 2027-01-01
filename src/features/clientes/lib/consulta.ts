@@ -28,6 +28,7 @@ export interface FiltrosClientes {
   identificacion: string
   nombre: string
   email: string
+  numeroAnterior: string
   estado: EstadoCliente | ''
   idAgenciaRegistro: string
   tipoCliente: TipoCliente | ''
@@ -35,12 +36,13 @@ export interface FiltrosClientes {
 }
 
 /** Campos de texto libre: se aplican tras una pausa al escribir */
-export const FILTROS_TEXTO = ['identificacion', 'nombre', 'email'] as const
+export const FILTROS_TEXTO = ['identificacion', 'nombre', 'email', 'numeroAnterior'] as const
 
 export const FILTROS_INICIALES: FiltrosClientes = {
   identificacion: '',
   nombre: '',
   email: '',
+  numeroAnterior: '',
   estado: '',
   idAgenciaRegistro: '',
   tipoCliente: '',
@@ -90,6 +92,9 @@ export function armarBusqueda(filtros: FiltrosClientes, page: number):
   if (identificacion) params.identificacion = identificacion
   if (nombre) params.nombre = nombre
   if (email) params.email = email
+  // `?.`: filtros guardados antes de que existiera el campo.
+  const numeroAnterior = filtros.numeroAnterior?.trim()
+  if (numeroAnterior) params.numeroAnterior = numeroAnterior
   if (filtros.estado) params.estado = filtros.estado
   if (filtros.idAgenciaRegistro) params.idAgenciaRegistro = filtros.idAgenciaRegistro
   if (filtros.tipoCliente) params.tipoCliente = filtros.tipoCliente

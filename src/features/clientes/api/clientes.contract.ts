@@ -111,13 +111,14 @@ export const paginaClientesSchema = z.object({
 export const FILTRO_REQUERIDO = 'Indica al menos un filtro: documento, nombre, correo, estado o agencia de registro.'
 
 /** Filtros que bastan por sí solos; `tipoCliente` solo acota */
-const FILTROS_SUFICIENTES = ['identificacion', 'nombre', 'email', 'estado', 'idAgenciaRegistro'] as const
+const FILTROS_SUFICIENTES = ['identificacion', 'nombre', 'email', 'estado', 'idAgenciaRegistro', 'numeroAnterior'] as const
 
 /** Cuerpo de CLI-03 (y de la exportación); los que no se envían no filtran */
 export const busquedaClientesSchema = z.strictObject({
   identificacion: z.string().trim().min(1).max(13).optional(),
   nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.').max(100).optional(),
   email: z.string().trim().max(150).refine(pareceCorreo, 'Escribe el correo completo: la búsqueda por correo es exacta.').optional(),
+  numeroAnterior: z.string().trim().min(1).max(40).optional(),
   estado: z.enum(ESTADOS_CLIENTE).optional(),
   idAgenciaRegistro: z.string().regex(/^\d{3}$/, 'La agencia de registro tiene 3 dígitos.').optional(),
   tipoCliente: tipoClienteSchema.optional(),

@@ -2,6 +2,7 @@ export const clientSearchMessages = {
   "Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.": "Search by document, name, email, status or registration branch and open the client record.",
   "Filtros de clientes": "Client filters",
   "Documento exacto": "Exact document",
+  "Número anterior (entidad absorbida)": "Previous number (absorbed entity)",
   "Cédula, RUC o pasaporte": "National ID, tax ID or passport",
   "Nombre o razón social": "Name or registered company name",
   "Al menos 3 letras del inicio de un nombre o apellido": "At least 3 initial letters of a given or family name",

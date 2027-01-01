@@ -24,7 +24,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esExportacion, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoExportacion, objetivoLegible, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, datosExportacion, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionPlantillaAviso, presentacionReverso, responsable, reversoSinDetalle, rutaPlantillaAviso, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esExportacion, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, objetivoExportacion, objetivoLegible, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionAbsorcion, presentacionCancelacionParametro, datosExportacion, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionPlantillaAviso, presentacionReverso, responsable, reversoSinDetalle, rutaPlantillaAviso, valorProgramadoCancelacion } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios, mostrarValor } from '@/shared/ui/comparador-cambios'
@@ -162,6 +162,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     campo: (clave: string) => presentacionSolicitudPlantilla.campo(clave, language),
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
+    : s.tipoObjetivo === 'Absorcion' ? presentacionAbsorcion(t)
     : esPlantillaAviso ? presentacionPlantillaAviso(t) : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = politica ? t(politica.nombre) : esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
     : exportacion ? objetivoExportacion(s.despues, t)

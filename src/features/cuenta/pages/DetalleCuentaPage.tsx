@@ -278,9 +278,9 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
           else setDocumentoBuscado(cedula)
         }}>
           <label className="grid gap-1">
-            {t("Cédula del autorizado")}
-            <input className="rounded border border-border bg-field p-2" inputMode="numeric" required
-              pattern="[0-9]{10}" maxLength={10} value={cedula} disabled={alta.isPending}
+            {t("Cédula o pasaporte del autorizado")}
+            <input className="rounded border border-border bg-field p-2" required
+              pattern="[A-Za-z0-9]{5,20}" maxLength={20} value={cedula} disabled={alta.isPending}
               onChange={event => {
                 setCedula(event.target.value)
                 setDocumentoBuscado(undefined)
@@ -295,10 +295,10 @@ function AutorizadosCuenta({ idCuenta, editable }: { idCuenta: number; editable:
               <option value="RepresentanteLegal">{t("Representante legal")}</option>
             </select>
           </label>
-          <Button type="submit" disabled={!/^\d{10}$/.test(cedula) || cliente.isFetching || alta.isPending}>
+          <Button type="submit" disabled={!/^[A-Za-z0-9]{5,20}$/.test(cedula) || cliente.isFetching || alta.isPending}>
             {cliente.data == null ? t("Buscar cliente") : t("Agregar autorizado")}
           </Button>
-          {cliente.data === null && <Aviso>{t("No se encontró un cliente con esa cédula.")}</Aviso>}
+          {cliente.data === null && <Aviso>{t("No se encontró un cliente con ese documento.")}</Aviso>}
           {cliente.isError && <ErrorApi error={cliente.error} />}
           {cliente.data != null && <p role="status">{t("Cliente encontrado. Confirma el rol para agregarlo.")}</p>}
         </form>

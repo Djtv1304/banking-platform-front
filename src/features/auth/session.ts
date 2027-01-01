@@ -170,7 +170,12 @@ export function startSessionSync() {
       useAuthStore.getState().clearSession(mensaje.motivo)
       sessionCache?.clear()
     }
-    if (mensaje.tipo === 'iniciada' && (status === 'anonymous' || status === 'unavailable')) void restoreSession()
+    if (mensaje.tipo === 'iniciada') {
+      const actual = useAuthStore.getState().user
+      if (status === 'anonymous' || status === 'unavailable') void restoreSession()
+      // La cookie es una para todas las pestañas: no se sigue mostrando lo de la sesión anterior
+      else if (actual && (actual.idUsuario !== mensaje.idUsuario || actual.idOrganizacion !== mensaje.idOrganizacion)) void refreshSession()
+    }
     if (mensaje.tipo === 'agencia-cambiada' && status === 'authenticated') {
       // Si vuelve a la agencia de esta página, el aviso ya no hace falta
       useEstadoAccesos.setState({ agenciaCambiada: mensaje.idAgencia !== useAuthStore.getState().user?.idAgencia })
@@ -222,7 +227,7 @@ export async function restoreSession() {
     useAuthStore.getState().setSession(usuario)
     ultimaRevisionAccesos = Date.now()
     useEstadoAccesos.setState({ fallo: false, agenciaCambiada: false })
-    publicar({ tipo: 'iniciada' })
+    publicar({ tipo: 'iniciada', idUsuario: usuario.idUsuario, idOrganizacion: usuario.idOrganizacion })
   } catch (error) {
     const { status, clearSession, marcarSinRespuesta } = useAuthStore.getState()
     // Un 401 ya lo atendió el interceptor y no se pisa su motivo.
