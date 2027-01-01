@@ -13,7 +13,7 @@ import { LOCALES } from '@/shared/i18n/language-store'
 import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 
 type Edicion = 'alta' | Firmante
-export type PersonaRelacionada = { id: number; nombre: string }
+export type PersonaRelacionada = { id: number; nombre: string; identificacion?: string }
 
 const personaRequerida = new Error('Selecciona una persona.')
 const fechaEcuador = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
@@ -44,7 +44,7 @@ export function SelectorPersona({ titular, elegir, etiqueta }: {
     {mostrar && consulta.isSuccess && (personas.length ? <Field id={`${campo}-resultado`} label={etiqueta ?? t('Persona firmante')}>
       <select id={`${campo}-resultado`} defaultValue="" key={nombre} className={`${fieldClassName} w-full border dark:scheme-dark`} onChange={e => {
         const persona = personas.find(p => p.idCliente === Number(e.target.value))
-        elegir(persona ? { id: persona.idCliente, nombre: nombreVisible(persona) } : null)
+        elegir(persona ? { id: persona.idCliente, nombre: nombreVisible(persona), identificacion: persona.identificacion } : null)
       }}>
         <option value="" disabled hidden>{t('Selecciona una persona')}</option>
         {personas.map(p => <option key={p.idCliente} value={p.idCliente}>{nombreVisible(p)} · {p.identificacion}</option>)}

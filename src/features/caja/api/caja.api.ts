@@ -691,7 +691,7 @@ export function mensajeSolicitudFallida(solicitud: SolicitudMonetaria | undefine
 }
 
 const MENSAJES_RETIRO: Record<string, string> = {
-  PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta.',
+  PERSONA_NO_AUTORIZADA: 'Quien retira debe ser el titular o un autorizado vigente de la cuenta. Si la cuenta es de un menor de edad, retira su representante o tutor autorizado en la cuenta.',
   DOCUMENTO_NO_VERIFICADO: 'Registra el documento que revisaste de quien retira.',
   DOCUMENTO_NO_COINCIDE: 'El documento no corresponde a quien retira. Revisa el tipo y el número.',
   FONDOS_INSUFICIENTES: 'La cuenta no tiene disponible suficiente para el retiro y su comisión.',
