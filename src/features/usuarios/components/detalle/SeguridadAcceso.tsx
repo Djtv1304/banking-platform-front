@@ -1,4 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query'
+import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
+import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
+import { ExcepcionMfa } from '@/features/usuarios/components/ExcepcionMfa'
+import { SeguimientoSolicitudes } from '@/features/usuarios/components/SeguimientoDirectorio'
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { nombreCompleto } from '@/features/usuarios/lib/formato'
+import { rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { useState } from 'react'
@@ -26,6 +33,8 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
   const cache = useQueryClient()
   const [referencia, cambiar] = useState('')
   const directorio = useDirectorio()
+  const bandeja = useSeguimientoDirectorio(!propio && !!directorio.solicitar)
+  const seguimiento = { ...bandeja, solicitudes: bandeja.solicitudes.filter(s => s.idObjetivo === String(id)) }
   const autorizado = !propio && !baja && directorio.desbloquear
   const contexto = useQuery({
     queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), enabled: !!autorizado,
@@ -41,6 +50,11 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
   }).format(new Date(valor)) : t('Sin límite')
   const a = acceso.isSuccess ? acceso.data : undefined
   const permite = autorizado && contexto.isSuccess && contexto.data.alcanceGlobal && a?.estado === 'Activo' && a.bloqueoTemporal && a.identidadVerificada
+  // Una baja registrada o una ficha sin confirmar no admite movimientos ni excepciones
+  const gestionable = !propio && !baja && a?.idUsuario === id ? a : undefined
+  const roles = rolesDirectorio(usuario)
+  const permiteExcepcion = !!directorio.excepcion && usuario.estado === 'Activo' && a?.estado === 'Activo'
+    && !!roles?.length && !roles.includes('ADMIN')
   const valido = referenciaSchema.safeParse(referencia).success
   const error = toApiError(liberar.error)
   return <section aria-labelledby="seguridad-personal" className="space-y-5 rounded-3xl border border-border bg-card p-5 sm:p-7">
@@ -92,6 +106,13 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
         </form>}
       </div>}
     </>}
+    {gestionable && (directorio.solicitar || directorio.consultarMfa) && <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
+      {directorio.solicitar && <MovimientoDirectorio ficha={usuario} acceso={gestionable} seguimiento={seguimiento} />}
+      {directorio.consultarMfa && (mfaDisponible
+        ? <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
+        : <p className="text-sm text-muted-foreground">{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</p>)}
+    </div>}
+    {(seguimiento.error || seguimiento.solicitudes.length > 0) && <SeguimientoSolicitudes seguimiento={seguimiento} />}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }

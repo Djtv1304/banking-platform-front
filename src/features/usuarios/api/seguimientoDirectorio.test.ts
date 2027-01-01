@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { apiClient } from '@/shared/api'
-import { accionEjecutada, enCurso, objetivoAlta, solicitudesPropias } from '@/features/usuarios/api/seguimientoDirectorio'
+import { accionEjecutada, enCurso, solicitudesPropias } from '@/features/usuarios/api/seguimientoDirectorio'
 
 const signal = new AbortController().signal
 const base = {
@@ -37,10 +37,7 @@ it('no mezcla una respuesta de otra persona con la ficha', async () => {
   await expect(accionEjecutada(base, 'operador', signal)).rejects.toMatchObject({ status: 409 })
 })
 
-it('identifica altas pendientes del mismo correo y permite otras solicitudes', async () => {
-  expect(await objetivoAlta('qa@example.invalid')).toMatch(/^[\w-]{43}$/)
-  expect(await objetivoAlta('QA@example.invalid')).toBe(await objetivoAlta('qa@example.invalid'))
-  expect(await objetivoAlta('qa@example.invalid')).not.toBe(await objetivoAlta('otra@example.invalid'))
+it('distingue las solicitudes en curso de las resueltas', () => {
   expect(enCurso({ ...base, estado: 'Pendiente' })).toBe(true)
   expect(enCurso({ ...base, estado: 'Aprobada' })).toBe(true)
   expect(enCurso({ ...base, estado: 'Rechazada' })).toBe(false)

@@ -4,7 +4,7 @@ const api = vi.hoisted(() => ({ getMe: vi.fn(), refresh: vi.fn() }))
 vi.mock('@/features/auth/api/auth.api', () => ({ ...api, logout: vi.fn() }))
 
 import { apiClient, ApiError } from '@/shared/api'
-import { registerAuthHandlers, refreshSession, restoreSession, startSessionSync } from '@/features/auth/session'
+import { actualizarAccesosPorActividad, registerAuthHandlers, refreshSession, restoreSession, startSessionSync } from '@/features/auth/session'
 import { leerCierrePendiente, borrarCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
 import { useAuthStore } from '@/features/auth/store/auth.store'
 import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
@@ -28,20 +28,82 @@ describe('sincronización del acceso de la sesión', () => {
     vi.useRealTimers()
   })
 
-  it('actualiza al volver con actividad, sin sondeos periódicos', async () => {
-    vi.useFakeTimers()
-    const ventana = new EventTarget()
-    vi.stubGlobal('window', ventana)
-    vi.stubGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }))
-    api.getMe.mockResolvedValue(perfil)
-    const detener = startSessionSync()
-    try {
+  describe('detección de un bloqueo', () => {
+    let hora = Date.now()
+    let detener: () => void
+    let ventana: EventTarget
+    let pagina: EventTarget & { visibilityState: string }
+    beforeEach(() => {
+      vi.useFakeTimers()
+      // Cada caso, una hora después del anterior: el módulo recuerda su última revisión
+      hora += 60 * 60_000
+      vi.setSystemTime(hora)
+      ventana = new EventTarget()
+      pagina = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+      vi.stubGlobal('window', ventana)
+      vi.stubGlobal('document', pagina)
+      api.getMe.mockResolvedValue(perfil)
+      api.refresh.mockResolvedValue(undefined)
+      detener = startSessionSync()
+    })
+    afterEach(() => { detener() })
+
+    it('con actividad consulta una vez cada 30 s, sin repetir la lectura que ya hizo la navegación', async () => {
+      await vi.advanceTimersByTimeAsync(20_000)
+      api.getMe.mockClear()
+      await actualizarAccesosPorActividad()
+      const previas = api.getMe.mock.calls.length
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(api.getMe.mock.calls.length - previas).toBe(2)
+    })
+
+    it.each([0, 15_000, 29_999])('un 401 SESION_REVOCADA cierra la sesión con su motivo (bloqueo a los %i ms)', async (espera) => {
+      await vi.advanceTimersByTimeAsync(1_000 + espera)
+      const adapter = vi.fn().mockRejectedValue({ isAxiosError: true, response: { status: 401, data: { code: 'SESION_REVOCADA' } }, config: { url: '/api/v1/auth/me' } })
+      api.getMe.mockImplementation(() => apiClient.get('/api/v1/auth/me', { adapter }))
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(useAuthStore.getState()).toMatchObject({ status: 'anonymous', user: null, motivoCierre: 'SESION_REVOCADA' })
+      expect(useEstadoAccesos.getState().fallo).toBe(false)
+      expect(cache.clear).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(adapter).toHaveBeenCalledOnce()
+    })
+
+    it('al recuperar el foco revisa ya, una sola vez, y el plazo vuelve a contar', async () => {
+      await vi.advanceTimersByTimeAsync(12_000)
+      api.getMe.mockClear()
       ventana.dispatchEvent(new Event('focus'))
-      document.dispatchEvent(new Event('visibilitychange'))
-      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      pagina.dispatchEvent(new Event('visibilitychange'))
       expect(api.getMe).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(29_000)
+      expect(api.getMe).toHaveBeenCalledOnce()
+      await vi.advanceTimersByTimeAsync(1_000)
+      expect(api.getMe).toHaveBeenCalledTimes(2)
+    })
+
+    it('sin actividad reciente o con la pestaña oculta no consulta: no prolonga la sesión', async () => {
+      pagina.visibilityState = 'hidden'
+      await vi.advanceTimersByTimeAsync(60_000)
+      expect(api.getMe).not.toHaveBeenCalled()
+      pagina.visibilityState = 'visible'
+      await vi.advanceTimersByTimeAsync(60_000)
+      api.getMe.mockClear()
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      expect(api.getMe).not.toHaveBeenCalled()
       expect(api.refresh).not.toHaveBeenCalled()
-    } finally { detener() }
+    })
+
+    it('sin cambios conserva el mismo usuario y la caché; un corte no cierra la sesión', async () => {
+      const antes = useAuthStore.getState().user
+      api.getMe.mockImplementation(() => Promise.resolve({ ...perfil }))
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(useAuthStore.getState().user).toBe(antes)
+      api.getMe.mockRejectedValue(new ApiError('Temporal', 503, 'http_503'))
+      await vi.advanceTimersByTimeAsync(31_000)
+      expect(useEstadoAccesos.getState().fallo).toBe(true)
+      expect(useAuthStore.getState().status).toBe('authenticated')
+      expect(cache.clear).not.toHaveBeenCalled()
+    })
   })
 
   it('al cerrar por inactividad guarda la ruta actual (sin query) para volver tras el login', async () => {

@@ -421,16 +421,16 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
     } })
     return responderBase(route)
   })
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   if (process.env.VITE_SEG009_QA !== '1') {
     await expect(page.getByText(/excepciones temporales para usar contraseña y segundo factor/)).toBeVisible()
     expect(escrituras).toBe(0)
     return
   }
   async function solicitar() {
+    await page.getByRole('button', { name: 'Gestionar excepción temporal de MFA' }).click()
     await expect(page.getByText(error ? 'Revocada por corte de acceso' : 'Fuera del plazo')).toBeVisible()
     await expect(page.getByText('Dentro del plazo', { exact: true })).toHaveCount(0)
-    await page.getByText('Excepción temporal para usar contraseña y segundo factor', { exact: true }).click()
     await page.getByLabel('Motivo (10').fill(propuesta.motivo)
     await page.getByLabel('Medidas de seguridad adicionales (20').fill(propuesta.controles)
     const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
@@ -442,7 +442,7 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
   await solicitar()
   await expect(page.getByText('qa-traza-mfa').first()).toBeVisible()
   error = false
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   await solicitar()
   await page.getByRole('link', { name: 'Ver solicitud #75' }).click()
   await expect(page.getByRole('heading', { name: 'Excepción temporal para usar contraseña y segundo factor' })).toBeVisible()
@@ -456,13 +456,14 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
   expect(escrituras).toBe(2)
 })
 
-async function seleccionarPersonal(page: import('@playwright/test').Page) {
+async function abrirFicha(page: import('@playwright/test').Page) {
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveCount(0)
   const busqueda = page.waitForRequest(req => req.url().endsWith('/usuarios/busqueda') && req.postDataJSON().q === 'Ana')
   await page.getByLabel('Buscar', { exact: true }).fill('Ana')
   await busqueda
-  await page.getByRole('button', { name: 'Seleccionar a cajero.e104' }).click()
+  await page.locator('a[href="/usuarios/32"]:visible').first().click()
+  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
 }
 
 function responderBase(route: import('@playwright/test').Route) {
@@ -589,11 +590,7 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
     }
     return responderBase(route)
   })
-  await page.goto('/usuarios/32')
-  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
-  await expect(page.getByText('Gestionar vigencia y baja')).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Mis solicitudes de directorio' })).toHaveCount(0)
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   const dialogo = page.getByRole('dialog')
   await expect(dialogo.getByRole('checkbox', { checked: true })).toHaveCount(3)
@@ -610,7 +607,6 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await page.getByLabel('Hasta (exclusivo)').fill('2026-01-11T08:00')
   await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
   await enviar.click()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await page.getByRole('link', { name: 'Ver solicitud #71' }).click()
   expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO', 'ASESOR'], soporte: true,
     desde: accesoDirectorio.vigenteDesde, hasta: '2026-01-11T08:00:00-05:00' }])
@@ -625,8 +621,6 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await expect(page.getByRole('main').locator('header').getByText('Ejecutada')).toBeVisible()
   await expect(page.getByText('Se aplicó el cambio.')).toHaveCount(0)
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Usuarios', exact: true }).press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('button', { name: 'Sincronizar directorio' }).click()
   await page.getByRole('button', { name: 'Confirmar sincronización' }).click()
   await expect(page.getByText(/Procesamiento parcial/)).toBeVisible()
@@ -635,7 +629,7 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   expect(movimientos).toHaveLength(1)
 })
 
-test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la ficha', async ({ page }) => {
+test('SEG-I04.4 · baja mínima y restricciones de la ficha', async ({ page }) => {
   test.setTimeout(90000)
   const movimientos: unknown[] = []
   let permiso = true
@@ -659,26 +653,9 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     return responderBase(route)
   })
   await page.goto('/usuarios')
-  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
-  await page.getByRole('button', { name: 'Solicitar alta' }).click()
-  await expect(page.getByText('Sincronizar directorio')).toHaveCount(0)
-  const persona = { nombres: 'Ana', apellidos: 'QA', email: 'alta@example.org', username: 'alta.qa', cedula: '1724016660' }
-  async function proponer() {
-    for (const [campo, valor] of Object.entries(persona)) await page.locator('#usuario-' + campo).fill(valor)
-    await page.locator('#usuario-rol').selectOption('CAJERO')
-    await page.locator('#usuario-agencia').selectOption('001')
-    await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
-  }
-  await proponer()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
-  await page.getByRole('button', { name: 'Solicitar alta' }).click()
-  await proponer()
-  await expect(page.getByText(/Ya tienes una solicitud de alta/)).toBeVisible()
-  await page.keyboard.press('Escape')
-  expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
-  await seleccionarPersonal(page)
+  await expect(page.getByRole('button', { name: 'Nuevo usuario' })).toBeVisible()
+  await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
+  await abrirFicha(page)
   await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
   await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
   const confirmarBaja = page.getByRole('button', { name: 'Enviar baja a aprobación' })
@@ -686,16 +663,9 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
   await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
   await confirmarBaja.click()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
-  expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
+  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
+  expect(movimientos).toEqual([{ accion: 'Baja', usuario: 32 }])
   await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Volver al listado de personal' }).click()
-  await expect(page.getByLabel('Buscar', { exact: true })).toHaveValue('Ana')
-  propia = true
-  await seleccionarPersonal(page)
-  await expect(page.getByText('No puedes gestionar tu propia cuenta desde el directorio.')).toBeVisible()
   for (const esPropia of [true, false]) {
     propia = esPropia
     permiso = esPropia
@@ -795,7 +765,7 @@ test('SEG-I04 · autorización efectiva, cancelación y código de soporte de ba
   await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
   await expect(gestionar).toHaveCount(0)
   administrar = true
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   const dialogo = page.getByRole('dialog')
   for (const cancelar of [true, false]) {
     await gestionar.click()
@@ -905,10 +875,8 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
   roles = ['ADMIN', 'SUPERVISOR']
   await page.goto('/usuarios/32')
-  await expect(gestionar).toHaveCount(0)
-  await expect(desbloquear).toBeVisible()
-  await seleccionarPersonal(page)
   await expect(gestionar).toBeVisible()
+  await expect(desbloquear).toBeVisible()
   async function decisiones(aprobar: number, rechazar: number, cancelar: number) {
     await page.goto('/aprobaciones/71')
     await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible()
@@ -949,7 +917,6 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   acciones = { puedeAprobar: false, puedeRechazar: false, puedeCancelar: true }
   await decisiones(0, 0, 1)
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
   await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
 })
@@ -987,32 +954,20 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
       if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
       return responderBase(route)
     })
-    await seleccionarPersonal(p)
-    await p.getByRole('tab', { name: /^Solicitudes/ }).click()
+    await abrirFicha(p)
     return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
   }
   const panel = await iniciar(page)
   await expect(panel.getByRole('link', { name: 'Ver solicitud #91' })).toHaveAttribute('href', '/aprobaciones/91')
-  await expect(panel.getByText('Solicitud #92')).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Solicitudes 2' })).toBeVisible()
-  await expect(page.getByLabel('Buscar', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
-  await expect(panel).toHaveCount(0)
-
+  // La solicitud de otra persona no aparece en esta ficha
+  await expect(panel.getByText('Solicitud #92')).toHaveCount(0)
   const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
   await expect(gestionar).toBeDisabled()
-  await seleccionarPersonal(page)
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-
-  await expect(panel.getByText('Pendiente', { exact: true })).toHaveCount(2)
+  await expect(panel.getByText('Pendiente', { exact: true })).toHaveCount(1)
   estado = 'Aprobada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
-  await expect(page.getByRole('tab', { name: 'Solicitudes', exact: true })).toBeVisible()
-  await expect(panel.getByText('Aprobada', { exact: true })).toHaveCount(2)
-  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(panel.getByText('Aprobada', { exact: true })).toHaveCount(1)
   await expect(gestionar).toBeDisabled()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
 
   const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-EC' })
   try {
@@ -1021,8 +976,8 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
     await nueva.setViewportSize({ width: 375, height: 812 })
     const nuevo = await iniciar(nueva)
     await nuevo.getByText(/Historial de solicitudes/).click()
-    await expect(nuevo.getByText('Ejecutada', { exact: true })).toHaveCount(2)
-    await expect(nuevo.getByText(/pendiente de sincronizaci.n/)).toHaveCount(2)
+    await expect(nuevo.getByText('Ejecutada', { exact: true })).toHaveCount(1)
+    await expect(nuevo.getByText(/pendiente de sincronizaci.n/)).toHaveCount(1)
     expect(await nuevo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
     await nuevo.getByRole('link', { name: 'Ver solicitud #91' }).click()
     await expect(nueva.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
@@ -1039,14 +994,32 @@ test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin
   estado = 'Rechazada'
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
   await panel.getByText(/Historial de solicitudes/).click()
-  await expect(panel.getByText('Rechazada', { exact: true })).toHaveCount(2)
-  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(panel.getByText('Rechazada', { exact: true })).toHaveCount(1)
   await expect(gestionar).toBeEnabled()
   error = true
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
   await panel.getByRole('button', { name: 'Actualizar estado' }).click()
   await expect(page.getByText('qa-traza-directorio')).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
   await expect(gestionar).toBeDisabled()
   expect(escrituras).toBe(0)
+})
+
+test('SEG-I04 · un 401 SESION_REVOCADA cierra la sesión con actividad y al recuperar el foco', async ({ page }) => {
+  test.setTimeout(90000)
+  const aviso = page.getByText(/Un administrador cerró tu sesión/)
+  let bloqueada = false
+  await page.route('**/api/v1/**', route => bloqueada
+    ? route.fulfill({ status: 401, json: { code: 'SESION_REVOCADA' } }) : responderBase(route))
+  await page.goto('/usuarios')
+  await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  bloqueada = true
+  await expect(page).toHaveURL(/\/login/, { timeout: 35000 })
+  await expect(aviso).toBeVisible()
+  bloqueada = false
+  await page.goto('/usuarios')
+  await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  await page.waitForTimeout(1100)
+  bloqueada = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page).toHaveURL(/\/login/, { timeout: 3000 })
+  await expect(aviso).toBeVisible()
 })

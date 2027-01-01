@@ -1,4 +1,3 @@
-import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { CodigoSoporte } from '@/shared/ui/codigo-soporte'
 import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
 import { useTranslate, useTranslateKnown } from '@/shared/i18n/use-translate'
@@ -36,18 +35,17 @@ const VACIO: CrearUsuarioInput = { username: '', nombres: '', apellidos: '', ema
 const CAMPOS = new Set<string>(Object.keys(VACIO))
 
 interface CrearUsuarioDialogProps {
-  directorio?: SeguimientoDirectorio
   open: boolean
   onOpenChange: (open: boolean) => void
   onConfirmado: (resultado: ResultadoAltaUsuario) => void
 }
 
 /** AUT-06 · El usuario recibe una invitación por correo y define su contraseña al aceptarla */
-export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
+export function CrearUsuarioDialog({ open, onOpenChange, onConfirmado }: CrearUsuarioDialogProps) {
   const t = useTranslate()
   const validarTexto = useMensajeValidacion()
   const localize = useTranslateKnown()
-  const creacion = useCrearUsuario(directorio)
+  const creacion = useCrearUsuario()
   const agencias = useAgencias()
   const agenciasActivas = agencias.data.filter((agencia) => agencia.estado === 'A')
   const {
@@ -79,7 +77,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
   }
 
   const enviar = handleSubmit(async (datos) => {
-    if (pendiente || directorio?.bloqueado) return
+    if (pendiente) return
     try {
       const idAgencias = [...new Set([datos.idAgencia, ...(varias && agregarMas ? adicionales.filter((id) => id !== datos.idAgencia) : [])])]
       const resultado = await creacion.mutateAsync({ ...datos, idAgencias })
@@ -100,11 +98,6 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
 
   const errorCreacion = () => {
     const e = toApiError(creacion.error)
-    if (directorio && e.code === 'ALTA_EN_CURSO') return t('Ya tienes una solicitud de alta para este correo. Revisa Mis solicitudes de directorio.')
-    if (directorio && e.status === 409) return t('Conflicto. Revisa los datos actualizados antes de reintentar.')
-    if (directorio && e.status === 403) return t('No tienes autorización para esta operación.')
-    if (directorio && e.status === 404) return t('El usuario no está disponible.')
-    if (directorio && e.fields.length) return e.fields.map(f => f.message).join(' ')
     const propio = e.status === 403 || e.status === 429 || e.status === 503 || e.status === null || (e.status !== null && e.status >= 500) || (e.status === 422 && e.fields.length > 0)
     return propio ? localize(mensajeErrorCreacion(e)) : e.message
   }
@@ -126,7 +119,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
         <DialogHeader className="gap-2">
           <DialogTitle className="text-2xl font-bold tracking-tight text-heading">{t("Nuevo usuario")}</DialogTitle>
           <DialogDescription className="text-base">
-            {directorio ? t('La invitación requiere aprobación independiente y sincronización.') : localize('Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.')}
+            {localize('Si el alta requiere aprobación, la invitación se enviará después de que otra persona la apruebe.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -270,9 +263,9 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
             <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
               {t('Cancelar')}
             </Button>
-            <Button type="submit" disabled={pendiente || directorio?.bloqueado} className="min-h-11 rounded-xl px-6 font-semibold">
+            <Button type="submit" disabled={pendiente} className="min-h-11 rounded-xl px-6 font-semibold">
               {pendiente ? <LoaderCircle className="animate-spin" /> : <MailPlus />}
-              {pendiente ? localize('Enviando…') : directorio ? t('Solicitar alta') : localize('Registrar usuario')}
+              {pendiente ? localize('Enviando…') : localize('Registrar usuario')}
             </Button>
           </DialogFooter>
         </form>

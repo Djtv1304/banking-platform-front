@@ -3,7 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import { setAgenciaCambiadaHandler, setUnauthorizedHandler, setForbiddenHandler, toApiError, fijarContextoAgencia, limpiarContextoAgencia } from '@/shared/api'
 import { getMe, logout } from '@/features/auth/api/auth.api'
 import { AUTH_ENDPOINTS, ORGANIZACION_NO_AUTORIZADA, esMotivoCierre, type MeResponse, type MotivoCierre } from '@/features/auth/api/auth.contract'
-import { iniciarControlInactividad, permiteActualizarAccesos } from '@/features/auth/inactividad'
+import { iniciarControlInactividad, permiteActualizarAccesos, useInactividad } from '@/features/auth/inactividad'
 import { useEstadoAccesos } from '@/features/auth/store/estado-accesos.store'
 import { escuchar, publicar } from '@/features/auth/lib/canal-sesion'
 import { guardarCierrePendiente } from '@/features/auth/lib/cierre-pendiente'
@@ -15,6 +15,10 @@ let pending: { user: MeResponse; promise: Promise<boolean> } | null = null
 let ultimaRevisionAccesos = 0
 let ultimoIntentoAccesos = 0
 const REVISAR_ACCESOS_TRAS_MS = 30_000
+/** Solo mira el reloj; la petición sale como mucho cada REVISAR_ACCESOS_TRAS_MS */
+const MIRAR_RELOJ_CADA_MS = 1_000
+/** `focus` y `visibilitychange` llegan juntos al volver: cuentan como una sola revisión */
+const MISMO_REGRESO_MS = 1_000
 
 function compareAccessValues(a: string, b: string) {
   if (a === b) return 0
@@ -69,7 +73,7 @@ function conservarAgencia(previous: MeResponse, current: MeResponse): MeResponse
   return { ...current, idAgencia: previous.idAgencia, nombreAgencia: previous.nombreAgencia }
 }
 
-/** Relee /me tras una acción del usuario (403, cambio de rol propio). Nunca con temporizador. */
+/** Relee /me: tras una acción del usuario (403, cambio de rol propio) o para detectar un bloqueo. */
 export function refreshSession(): Promise<boolean> {
   const previous = useAuthStore.getState().user
   if (!previous) return Promise.resolve(false)
@@ -82,7 +86,8 @@ export function refreshSession(): Promise<boolean> {
       if (useAuthStore.getState().user !== previous) return false
       const current = conservarAgencia(previous, leida)
       if (accessKey(previous) !== accessKey(current)) sessionCache?.clear()
-      useAuthStore.getState().setSession(current)
+      // Sin cambios se conserva el mismo usuario: la revisión periódica no debe repintar la pantalla
+      if (JSON.stringify(previous) !== JSON.stringify(current)) useAuthStore.getState().setSession(current)
       ultimaRevisionAccesos = Date.now()
       useEstadoAccesos.setState({ fallo: false })
       return true
@@ -103,14 +108,16 @@ export function refreshSession(): Promise<boolean> {
   return promise
 }
 
-/** Solo por navegación/foco del usuario. Sin sondeos que prolonguen la inactividad. */
-export async function actualizarAccesosPorActividad() {
+async function revisarAccesos(trasMs: number) {
   const ahora = Date.now()
   if (useAuthStore.getState().status !== 'authenticated' || document.visibilityState === 'hidden'
-      || !permiteActualizarAccesos() || ahora - Math.max(ultimaRevisionAccesos, ultimoIntentoAccesos) < REVISAR_ACCESOS_TRAS_MS) return
+      || !permiteActualizarAccesos() || ahora - Math.max(ultimaRevisionAccesos, ultimoIntentoAccesos) < trasMs) return
   ultimoIntentoAccesos = ahora
   await refreshSession()
 }
+
+/** Al navegar y mientras hay actividad comparten el plazo: una lectura cada 30 s, sin repetirla */
+export const actualizarAccesosPorActividad = () => revisarAccesos(REVISAR_ACCESOS_TRAS_MS)
 
 /**
  * Cierre decidido en el navegador, por inactividad o porque la organización ya no tiene entidad activa.
@@ -136,8 +143,10 @@ async function salir(motivo: MotivoCierre) {
 }
 
 /**
- * Sincroniza la sesión sin peticiones en segundo plano:
+ * Mantiene la sesión al día:
  * - con sesión, vigila la inactividad (aviso al minuto 14 y cierre al 15);
+ * - detecta un bloqueo releyendo /me cada 30 s y al recuperar el foco. Solo con la pestaña visible y
+ *   actividad reciente: cada petición cuenta como uso en el servidor y, sin eso, nunca caducaría;
  * - escucha a las demás pestañas: un cierre en una cierra todas, y un login en una hace entrar a
  *   las que estaban en /login (sin volver a WorkOS, que reemplazaría la sesión recién creada).
  */
@@ -169,7 +178,10 @@ export function startSessionSync() {
     if (mensaje.tipo === 'accesos-cambiados' && status === 'authenticated' && permiteActualizarAccesos()) void refreshSession()
   })
 
-  const alVolver = () => { void actualizarAccesosPorActividad() }
+  const alVolver = () => { void revisarAccesos(MISMO_REGRESO_MS) }
+  const vigilarBloqueo = setInterval(() => {
+    if (useInactividad.getState().activo) void actualizarAccesosPorActividad()
+  }, MIRAR_RELOJ_CADA_MS)
   window.addEventListener('focus', alVolver)
   document.addEventListener('visibilitychange', alVolver)
 
@@ -178,6 +190,7 @@ export function startSessionSync() {
     dejarDeEscuchar()
     detenerInactividad?.()
     detenerInactividad = null
+    clearInterval(vigilarBloqueo)
     window.removeEventListener('focus', alVolver)
     document.removeEventListener('visibilitychange', alVolver)
   }

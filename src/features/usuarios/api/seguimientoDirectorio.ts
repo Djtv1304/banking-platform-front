@@ -39,10 +39,3 @@ export async function accionEjecutada(s: Seguimiento, sujeto: string, signal: Ab
   if (accion !== 'Alta' && accion !== 'Cambio' && accion !== 'Baja') throw new ApiError('', 200, 'RESPUESTA_APROBACION_INVALIDA')
   return accion
 }
-
-// El objetivo de un alta es el identificador opaco del correo normalizado del contrato de directorio.
-export async function objetivoAlta(email: string) {
-  const bytes = new TextEncoder().encode(email.toLowerCase())
-  const digest = await crypto.subtle.digest('SHA-256', bytes)
-  return btoa(String.fromCharCode(...new Uint8Array(digest))).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
-}
