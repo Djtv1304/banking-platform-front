@@ -1,7 +1,7 @@
 import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
 import { useTranslate, useTranslateKnown, useLanguage } from '@/shared/i18n/use-translate'
 import { usePuedeFuncion, usePermisos, hasPermission, PERMISOS } from '@/features/auth'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Ban, LockKeyhole, LockKeyholeOpen, Power, PowerOff } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
@@ -42,6 +42,7 @@ function notaPrimerIngreso(estadoInvitacion: string | null | undefined) {
 }
 
 interface AccesoUsuarioProps {
+  children?: ReactNode
   usuario: UsuarioDetalle
   sinBaja: boolean
   onBaja: (error: unknown) => void
@@ -50,7 +51,7 @@ interface AccesoUsuarioProps {
 }
 
 /** Estado, primer ingreso, último acceso y los cambios de estado de AUT-08 */
-export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }: AccesoUsuarioProps) {
+export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado, children }: AccesoUsuarioProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const language = useLanguage()
@@ -72,11 +73,12 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }
 
   return (
     <section aria-labelledby="acceso-usuario" className="flex flex-col overflow-hidden rounded-3xl border border-border bg-card">
-      <div className="flex flex-col gap-6 p-6 sm:p-8">
+      <div className="flex flex-col gap-3 p-5">
         <h2 id="acceso-usuario" className="text-lg font-semibold text-heading">
           {t("Acceso")}
         </h2>
         <div className="flex flex-col gap-1.5">
+          <p className="text-sm text-muted-foreground">{t("Estado administrativo")}</p>
           <p className="flex items-center gap-2.5 text-xl font-semibold text-heading">
             <span aria-hidden className={cn('size-2.5 rounded-full', PUNTO[tono])} />
             <EstadoUsuarioBadge estado={usuario.estado} />
@@ -106,22 +108,9 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }
             </dl>
           </div>
         )}
-
-        <dl className="flex flex-col gap-5 border-t border-border pt-6">
-          <Dato label={t("Primer ingreso")} nota={usuario.vinculado ? undefined : localize(notaPrimerIngreso(usuario.estadoInvitacion))}>
-            {usuario.vinculado ? t('Completado') : t('Pendiente')}
-          </Dato>
-          {!usuario.vinculado && usuario.estadoInvitacion && (
-            <Dato label={t("Invitación")}>{etiquetaInvitacion(usuario.estadoInvitacion) === usuario.estadoInvitacion ? usuario.estadoInvitacion : localize(etiquetaInvitacion(usuario.estadoInvitacion))}</Dato>
-          )}
-          <Dato label={t("Último ingreso")} nota={ultimo ?? undefined}>
-            {usuario.ultimoAcceso ? formatearFechaHora(usuario.ultimoAcceso, language) : t('Todavía no ha ingresado')}
-          </Dato>
-          <Dato label={t("Usuario creado")}>{formatearFecha(usuario.fechaCreacion, language)}</Dato>
-        </dl>
       </div>
 
-      {puedeEditar && <footer className="flex flex-col gap-3 border-t border-border px-6 py-5 sm:px-8">
+      {puedeEditar && <footer className="flex flex-col gap-2 px-5 pb-4">
         <div className="flex flex-wrap gap-2">
           {acciones.map(({ destino: valor, label, Icon, peligro }) => {
             const bloqueadaPorSerPropio = esPropio && valor !== 'Activo'
@@ -132,7 +121,7 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }
                 size="lg"
                 disabled={bloqueadaPorSerPropio || (valor === 'Activo' && !sinBaja)}
                 onClick={() => setDestino(valor)}
-                className={cn('flex-1 rounded-lg px-3', peligro && 'text-destructive hover:bg-destructive/10 hover:text-destructive')}
+                className={cn('flex-1 rounded-lg px-3', valor === 'Bloqueado' && 'border-amber-500/50 text-amber-800 hover:bg-amber-500/10 hover:text-amber-900 dark:text-amber-300 dark:hover:text-amber-200', valor === 'Inactivo' && 'text-destructive hover:bg-destructive/10 hover:text-destructive')}
               >
                 <Icon />
                 {localize(label)}
@@ -146,6 +135,22 @@ export function AccesoUsuario({ usuario, esPropio, sinBaja, onBaja, onGuardado }
             : t('Desactivar o bloquear cierra de inmediato sus sesiones abiertas.')}
         </p>
       </footer>}
+
+      {children}
+      <div className="px-5 pb-5">
+        <dl className="grid gap-3 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-1">
+          <Dato label={t("Primer ingreso")} nota={usuario.vinculado ? undefined : localize(notaPrimerIngreso(usuario.estadoInvitacion))}>
+            {usuario.vinculado ? t('Completado') : t('Pendiente')}
+          </Dato>
+          {!usuario.vinculado && usuario.estadoInvitacion && (
+            <Dato label={t("Invitación")}>{etiquetaInvitacion(usuario.estadoInvitacion) === usuario.estadoInvitacion ? usuario.estadoInvitacion : localize(etiquetaInvitacion(usuario.estadoInvitacion))}</Dato>
+          )}
+          <Dato label={t("Último ingreso")} nota={ultimo ?? undefined}>
+            {usuario.ultimoAcceso ? formatearFechaHora(usuario.ultimoAcceso, language) : t('Todavía no ha ingresado')}
+          </Dato>
+          <Dato label={t("Usuario creado")}>{formatearFecha(usuario.fechaCreacion, language)}</Dato>
+        </dl>
+      </div>
 
       <CambiarEstadoDialog
         usuario={usuario}

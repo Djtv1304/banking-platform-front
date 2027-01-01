@@ -150,7 +150,6 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} rolesEnCurso={!!solicitudRoles.id} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
       {baja && <Aviso tono="error" error={errorBaja}>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
@@ -158,8 +157,10 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
           <RolYAgencia usuario={usuario} esPropio={esPropio} enCurso={!!movimiento} bloqueado={baja || (porDirectorio && seguimiento.bloqueado)} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
-        <div className="lg:sticky lg:top-0">
-          <AccesoUsuario usuario={usuario} esPropio={esPropio} sinBaja={verAcceso && accesoPersonal.isSuccess && !baja} onBaja={notificarBaja} onGuardado={setAviso} />
+        <div className="min-w-0">
+          <AccesoUsuario usuario={usuario} esPropio={esPropio} sinBaja={verAcceso && accesoPersonal.isSuccess && !baja} onBaja={notificarBaja} onGuardado={setAviso}>
+            {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} rolesEnCurso={!!solicitudRoles.id} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
+          </AccesoUsuario>
         </div>
       </div>
     </>

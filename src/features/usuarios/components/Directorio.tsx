@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { RefreshCw } from 'lucide-react'
+import { CalendarDays, RefreshCw, UserMinus } from 'lucide-react'
 import type { leerAcceso } from '@/features/usuarios/api/accesoPersonal'
 import { sincronizarDirectorio, solicitarCambio, solicitarMovimiento, type CambioDirectorio } from '@/features/usuarios/api/directorio'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
@@ -78,7 +78,7 @@ export function CambiarVigencia({ usuario, acceso, seguimiento, bloqueado }: Acc
     abrir(valor)
   }}>
     <DialogTrigger asChild>
-      <Button type="button" variant="outline" disabled={bloqueado}>{t('Cambiar vigencia')}</Button>
+      <Button type="button" variant="outline" size="lg" className="rounded-lg px-3" disabled={bloqueado}><CalendarDays aria-hidden />{t('Cambiar vigencia')}</Button>
     </DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
@@ -114,15 +114,15 @@ function FormularioVigencia({ acceso, pendiente, error, enviar }: {
   }}>
     <fieldset disabled={pendiente} className="min-w-0 space-y-4 text-sm">
       <div className="grid gap-3 sm:grid-cols-2">
-        {([['Desde (inclusive)', desde, setDesde], ['Hasta (exclusivo)', hasta, setHasta]] as const).map(([label, valor, cambiar]) =>
+        {([['Inicio de vigencia', desde, setDesde], ['Fin de vigencia', hasta, setHasta]] as const).map(([label, valor, cambiar]) =>
           <label key={label} className="grid min-w-0 gap-2">{t(label)}
-            <input type="datetime-local" required={soporte} value={valor} onChange={e => cambiar(e.target.value)}
+            <input type="datetime-local" aria-describedby="limites-vigencia" required={soporte} value={valor} onChange={e => cambiar(e.target.value)}
               className="w-full min-w-0 rounded-lg border border-input bg-field p-2" />
           </label>)}
       </div>
       <label className="flex items-center gap-2"><input type="checkbox" checked={soporte}
         onChange={e => setSoporte(e.target.checked)} />{t('Soporte temporal (requiere ambas fechas)')}</label>
-      <p>{t('Hora de Quito (UTC−05:00). Si borras una fecha, se eliminará ese límite al aplicar el cambio.')}</p>
+      <p id="limites-vigencia">{t('Hora de Quito (UTC−05:00). El acceso comienza en la fecha y hora de inicio y termina exactamente al llegar al fin de vigencia. Si borras una fecha, se elimina ese límite al aplicar el cambio.')}</p>
       {invertida && <Aviso tono="error">{t('El inicio debe ser anterior al fin.')}</Aviso>}
       {error != null && <ErrorDirectorio error={error} />}
       <DialogFooter>
@@ -145,7 +145,7 @@ export function SolicitarBaja({ usuario, seguimiento, bloqueado }: Accion) {
     abrir(valor)
   }}>
     <DialogTrigger asChild>
-      <Button type="button" variant="destructive" disabled={bloqueado}>{t('Solicitar baja')}</Button>
+      <Button type="button" variant="destructive" size="lg" className="rounded-lg px-3" disabled={bloqueado}><UserMinus aria-hidden />{t('Solicitar baja')}</Button>
     </DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
       <DialogHeader>
@@ -161,7 +161,7 @@ export function SolicitarBaja({ usuario, seguimiento, bloqueado }: Accion) {
         <fieldset disabled={envio.isPending} className="min-w-0 space-y-4 text-sm">
           <div role="alert" className="space-y-1 rounded-xl border border-destructive/40 bg-destructive/5 p-3">
             <p className="font-semibold">{t('La baja requiere aprobación independiente.')}</p>
-            <p>{t('Al aprobarse, el usuario quedará inactivo y perderá de inmediato el acceso a esta entidad y a todas sus agencias.')}</p>
+            <p>{t('Al aprobarse, el usuario quedará inactivo y perderá de inmediato el acceso a esta entidad y a todas sus agencias. Una vez registrada la baja, no podrás reactivarlo ni desbloquearlo.')}</p>
           </div>
           <label className="flex items-start gap-2"><input type="checkbox" required checked={confirmado}
             onChange={e => confirmar(e.target.checked)} />{t('Confirmo la solicitud de baja de este usuario.')}</label>

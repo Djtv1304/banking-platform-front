@@ -1,7 +1,6 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
 import { CambiarVigencia, SolicitarBaja } from '@/features/usuarios/components/Directorio'
-import { Bloque } from '@/features/usuarios/components/detalle/Bloques'
 import { ExcepcionMfa } from '@/features/usuarios/components/ExcepcionMfa'
 import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { nombreCompleto } from '@/features/usuarios/lib/formato'
@@ -60,20 +59,21 @@ export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, rolesEn
     && !!roles?.length && !roles.includes('ADMIN')
   const valido = referenciaSchema.safeParse(referencia).success
   const error = toApiError(liberar.error)
-  return <Bloque id="seguridad-personal" titulo={t('Seguridad y acceso')} accion={
-    <Button size="lg" variant="outline" className="rounded-lg px-3" disabled={acceso.isFetching || contexto.isFetching || liberar.isPending} onClick={() => {
-      liberar.reset()
-      void acceso.refetch()
-      if (autorizado) void contexto.refetch()
-    }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
-  }>
+  return <section aria-labelledby="seguridad-personal" className="mx-5 space-y-3 border-t border-border py-4">
+    <header className="flex flex-wrap items-center justify-between gap-2">
+      <h3 id="seguridad-personal" className="font-semibold text-heading">{t('Seguridad y acceso')}</h3>
+      <Button variant="ghost" size="sm" disabled={acceso.isFetching || contexto.isFetching || liberar.isPending} onClick={() => {
+        liberar.reset()
+        void acceso.refetch()
+        if (autorizado) void contexto.refetch()
+      }}><RefreshCw aria-hidden />{t('Actualizar')}</Button>
+    </header>
     {acceso.isPending && <Cargando texto={t('Cargando la ficha del usuario…')} />}
     {acceso.isError && <ErrorApi error={acceso.error} mensaje={t('No pudimos consultar el acceso. Actualiza la ficha.')} /> }
-    {a && <ul className="divide-y divide-border rounded-2xl border border-border">
-      <Estado titulo={t('Estado administrativo')} valor={localize(a.estado)} alerta={a.estado !== 'Activo'}
-        datos={[[t('Baja del personal'), a.baja ? fecha(a.baja) : t('Sin baja')]]} />
+    {a && <ul className="divide-y divide-border">
+      {a.estado !== usuario.estado && <Estado titulo={t('Estado administrativo')} valor={localize(a.estado)} alerta={a.estado !== 'Activo'} />}
       <Estado titulo={t('Vigencia')} valor={a.fueraDeVigencia ? t('Fuera de vigencia') : t('Vigente')} alerta={a.fueraDeVigencia}
-        datos={[[t('Desde (inclusive)'), fecha(a.vigenteDesde)], [t('Hasta (exclusivo)'), fecha(a.vigenteHasta)]]}
+        datos={[[t('Inicio de vigencia'), fecha(a.vigenteDesde)], [t('Fin de vigencia'), fecha(a.vigenteHasta)]]}
         nota={t('Hora de Quito (UTC−05:00)') + (a.soporteTemporal ? ' · ' + t('Soporte temporal') : '')}
         accion={gestionable && directorio.solicitar &&
           <CambiarVigencia usuario={usuario} acceso={gestionable} seguimiento={seguimiento} bloqueado={bloqueado || rolesEnCurso || !admiteCambioDirectorio(usuario)} />} />
@@ -98,38 +98,36 @@ export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, rolesEn
           </div>}
       </Estado>
       <Estado titulo={t('Inactivación por desuso')} valor={a.inactivoPorDesuso ? t('Inactivo por desuso') : t('Sin inactivación')} alerta={a.inactivoPorDesuso} />
+      <Estado titulo={t('Baja laboral')} valor={a.baja ? fecha(a.baja) : t('Sin baja')} alerta={!!a.baja}
+        accion={gestionable && directorio.solicitar && <SolicitarBaja usuario={usuario} seguimiento={seguimiento} bloqueado={bloqueado} />} />
     </ul>}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }
-    {gestionable && (directorio.solicitar || directorio.consultarMfa) && <div className="flex flex-col gap-3 border-t border-border pt-5 sm:flex-row sm:flex-wrap sm:items-center">
-      {directorio.consultarMfa && (mfaDisponible
-        ? <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
-        : <p className="min-w-0 flex-1 text-sm text-muted-foreground">{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</p>)}
-      {directorio.solicitar && <div className="grid sm:ml-auto"><SolicitarBaja usuario={usuario} seguimiento={seguimiento} bloqueado={bloqueado} /></div>}
-    </div>}
-  </Bloque>
+    {gestionable && directorio.consultarMfa && mfaDisponible &&
+      <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />}
+  </section>
 }
 
 /** Un control de acceso con sus datos y, si la hay, la acción que lo cambia */
 function Estado({ titulo, valor, alerta, datos = [], nota, accion, children }: {
   titulo: string; valor: string; alerta: boolean; datos?: [string, string][]; nota?: string; accion?: ReactNode; children?: ReactNode
 }) {
-  return <li className="p-4 text-sm sm:px-5">
-    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0 sm:w-44">
+  return <li className="py-3 text-sm first:pt-0 last:pb-0">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <div className="contents">
         <p className="text-muted-foreground">{titulo}</p>
-        <p className="mt-1 flex items-center gap-2 font-semibold text-heading">
+        <p className="flex items-center gap-2 font-semibold text-heading">
           <span aria-hidden className={'size-2 shrink-0 rounded-full ' + (alerta ? 'bg-destructive' : 'bg-primary')} />{valor}
         </p>
       </div>
-      {datos.length > 0 && <div className="min-w-0 flex-1 basis-64">
-        <dl className="flex flex-wrap gap-x-6 gap-y-3">
-          {datos.map(([label, dato]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="mt-1 font-medium">{dato}</dd></div>)}
+      {datos.length > 0 && <div className="w-full">
+        <dl className="grid gap-1.5">
+          {datos.map(([label, dato]) => <div key={label} className="flex flex-wrap justify-between gap-x-2"><dt className="text-muted-foreground">{label}</dt><dd className="font-medium">{dato}</dd></div>)}
         </dl>
         {nota && <p className="mt-2 text-xs text-muted-foreground">{nota}</p>}
       </div>}
-      {accion}
+      {accion && <div className="grid w-full">{accion}</div>}
     </div>
     {children}
   </li>
