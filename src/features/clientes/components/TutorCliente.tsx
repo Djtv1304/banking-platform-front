@@ -183,7 +183,7 @@ export function TutorCliente({ id, titular, editable, sinCorreoPropio = false, f
           {item.finalizadoEn && <p>{t('Relevo registrado: {entry}', { entry: registroVisible(item.finalizadoEn, item.finalizadoPor) })}</p>}
         </article>
       ))}
-      {aviso && <p role="status">{t(aviso)}</p>}
+      {aviso && <p role="status">{t(aviso)} {t('Para que opere las cuentas del menor, autorízalo en cada cuenta (pestaña Autorizados).')}</p>}
       {editable && datos.admiteTutor && tiposRelacion.isError && <Button variant="outline" onClick={() => void tiposRelacion.refetch()}>{t('Reintentar')}</Button>}
       {editable && datos.admiteTutor && tiposRelacion.data?.includes('Tutor') && (
         <Button ref={disparador} className="justify-self-start" disabled={consulta.isFetching}

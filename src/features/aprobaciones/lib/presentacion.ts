@@ -66,6 +66,25 @@ export const presentacionPlantillaAviso = (t: (mensaje: Message) => string) => (
   campo: (clave: string) => Object.hasOwn(camposAviso, clave) ? t(camposAviso[clave as keyof typeof camposAviso]) : nombreCampo(clave),
 })
 
+/** PAR-I09 · El corte de una absorción. `socios` es la clave de las solicitudes ya creadas. */
+const camposAbsorcion = {
+  estado: 'Estado',
+  clientes: 'Clientes',
+  socios: 'Clientes',
+  cuentas: 'Cuentas',
+  totalCuentas: 'Saldo total de las cuentas',
+  totalDebito: 'Total deudor del balance',
+} as const satisfies Record<string, Message>
+const estadosAbsorcion = { SIMULADA: 'Simulada', CONFIRMADA: 'Confirmada' } as const satisfies Record<string, Message>
+
+export const presentacionAbsorcion = (t: (mensaje: Message) => string) => ({
+  campo: (clave: string) => Object.hasOwn(camposAbsorcion, clave) ? t(camposAbsorcion[clave as keyof typeof camposAbsorcion]) : nombreCampo(clave),
+  valor: (clave: string, valor: string) => {
+    if (clave === 'estado') return Object.hasOwn(estadosAbsorcion, valor) ? t(estadosAbsorcion[valor as keyof typeof estadosAbsorcion]) : undefined
+    return clave.startsWith('total') && /^\d+(\.\d+)?$/.test(valor) ? formatCurrency('es', Number(valor), 'USD') : undefined
+  },
+})
+
 /** Abre la plantilla de la solicitud, con sus adjuntos y su historial. */
 export function rutaPlantillaAviso(datos: Record<string, unknown>): string {
   const elegidos = ['evento', 'canal', 'tipoCliente'].flatMap((k) => typeof datos[k] === 'string' ? [[k, datos[k]]] : [])

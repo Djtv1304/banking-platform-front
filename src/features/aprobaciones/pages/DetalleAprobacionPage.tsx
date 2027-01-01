@@ -24,7 +24,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 
 import { comentarioObligatorio, comentarioSchema, type Accion } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { useClaveAprobaciones, useContextoCorte, useDetalleAprobacion, useResolverAprobacion } from '@/features/aprobaciones/hooks/useAprobaciones'
-import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionPlantillaAviso, presentacionReverso, responsable, reversoSinDetalle, rutaPlantillaAviso, valorProgramadoCancelacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { desgloseReverso, esLimiteOperacion, esPagoJudicial, esReversoTransaccion, etiquetaObjetivo, objetivoLimiteOperacion, objetivoPagoJudicial, presentacionAbsorcion, presentacionCancelacionParametro, presentacionLimiteOperacion, presentacionLevantamientoJudicial, presentacionPagoJudicial, presentacionPlantillaAviso, presentacionReverso, responsable, reversoSinDetalle, rutaPlantillaAviso, valorProgramadoCancelacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { ArrowLeft } from 'lucide-react'
 import { Aviso, Badge, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Label, TablaPiezas, type FilaPiezas } from '@/shared/ui'
 import { ComparadorCambios } from '@/shared/ui/comparador-cambios'
@@ -161,6 +161,7 @@ function DetalleAprobacion({ id }: { id: number }) {
     campo: (clave: string) => presentacionSolicitudPlantilla.campo(clave, language),
     valor: (clave: string, valor: string, datos: Record<string, unknown>) => presentacionSolicitudPlantilla.valor(clave, valor, datos, language),
   }
+    : s.tipoObjetivo === 'Absorcion' ? presentacionAbsorcion(t)
     : esPlantillaAviso ? presentacionPlantillaAviso(t) : esCancelacionParametro || esLimiteCaja ? presentacionParametro : esReverso ? presentacionReverso : levantamientoJudicial ? presentacionLevantamientoJudicial : pagoJudicial ? presentacionPagoJudicial : esLimite ? presentacionLimiteOperacion : undefined
   const objetivo = politica ? t(politica.nombre) : esCorte ? translateKnown(NOMBRE_RECLASIFICACION)
     : esEncargo ? t('Encargo temporal')
