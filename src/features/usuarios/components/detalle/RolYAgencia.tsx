@@ -13,16 +13,20 @@ import { Bloque } from '@/features/usuarios/components/detalle/Bloques'
 import { CambiarAgenciaDialog } from '@/features/usuarios/components/detalle/CambiarAgenciaDialog'
 import { CambiarRolDialog } from '@/features/usuarios/components/detalle/CambiarRolDialog'
 
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { admiteCambioDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 import { useRecuperacionUsuario, useSolicitudRoles } from '@/features/usuarios/hooks/useUsuarios'
 
 interface RolYAgenciaProps {
   usuario: UsuarioDetalle
   esPropio: boolean
+  /** Presente cuando el cambio de roles se envía a aprobación por el directorio */
+  directorio?: { seguimiento: SeguimientoDirectorio; bloqueado: boolean; enCurso: boolean }
   onGuardado: (mensaje: AvisoUsuario) => void
 }
 
 /** Qué opera (rol, AUT-09) y dónde (agencia, AUT-08): cada uno con su propio cambio */
-export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps) {
+export function RolYAgencia({ usuario, esPropio, directorio, onGuardado }: RolYAgenciaProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const puedeEditar = usePuedeFuncion('usuarios.administrar', hasPermission(usePermisos(), PERMISOS.usuariosEditar))
@@ -32,6 +36,7 @@ export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps)
   const { data: agencias } = useAgencias()
   const agencia = agencias.find((item) => item.idAgencia === usuario.idAgencia)
   const roles = usuario.roles ?? (usuario.rol ? [usuario.rol] : [])
+  const sinCambioRoles = !!directorio && !admiteCambioDirectorio(usuario)
   const esCajero = roles.includes('CAJERO')
 
   const guardado = (mensaje: AvisoUsuario) => {
@@ -47,9 +52,10 @@ export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps)
           titulo={t("Roles")}
           valor={roles.length ? roles.map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') : t('Sin roles asignados')}
           sinValor={roles.length === 0}
-          nota={t("Define los módulos que puede operar.")}
+          nota={solicitud || directorio?.enCurso ? t('Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.')
+            : sinCambioRoles ? t('Solo se pueden cambiar los roles de un usuario activo que ya aceptó su invitación.') : t("Define los módulos que puede operar.")}
           accion={puedeEditar && !esPropio &&
-            <Button variant="outline" size="lg" disabled={!!solicitud || !!recuperacion} onClick={() => setDialogo('rol')} className="rounded-lg px-3">
+            <Button variant="outline" size="lg" disabled={!!solicitud || !!recuperacion || sinCambioRoles || directorio?.bloqueado} onClick={() => setDialogo('rol')} className="rounded-lg px-3">
               {usuario.rol ? t('Cambiar') : t('Asignar')}
             </Button>
           }
@@ -74,6 +80,7 @@ export function RolYAgencia({ usuario, esPropio, onGuardado }: RolYAgenciaProps)
       <AgenciasUsuarioPanel idUsuario={usuario.idUsuario} roles={roles} esPropio={esPropio} onGuardado={onGuardado} />
       <CambiarRolDialog
         usuario={usuario}
+        seguimiento={directorio?.seguimiento}
         open={puedeEditar && !esPropio && dialogo === 'rol'}
         onOpenChange={(abierto) => setDialogo(abierto ? 'rol' : null)}
         onGuardado={guardado}

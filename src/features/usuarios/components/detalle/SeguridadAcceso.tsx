@@ -1,10 +1,10 @@
 import type { UseQueryResult } from '@tanstack/react-query'
 import { mfaDisponible } from '@/features/usuarios/api/excepcionMfa'
-import { MovimientoDirectorio } from '@/features/usuarios/components/Directorio'
+import { CambiarVigencia, SolicitarBaja } from '@/features/usuarios/components/Directorio'
 import { ExcepcionMfa } from '@/features/usuarios/components/ExcepcionMfa'
-import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { nombreCompleto } from '@/features/usuarios/lib/formato'
-import { rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
+import { admiteCambioDirectorio, rolesDirectorio } from '@/features/usuarios/lib/vigenciaDirectorio'
 import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { useState } from 'react'
@@ -19,12 +19,14 @@ import { Button, Cargando, ErrorApi, Input } from '@/shared/ui'
 type Props = {
   usuario: UsuarioDetalle
   propio: boolean
+  seguimiento: SeguimientoDirectorio
+  enCurso: boolean
   acceso: UseQueryResult<Awaited<ReturnType<typeof leerAcceso>>>
   baja: boolean
   onBaja: (error: unknown) => void
 }
 
-export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props) {
+export function SeguridadAcceso({ usuario, propio, seguimiento, enCurso, acceso, baja, onBaja }: Props) {
   const id = usuario.idUsuario
   const t = useTranslate()
   const localize = useTranslateKnown()
@@ -32,8 +34,7 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
   const cache = useQueryClient()
   const [referencia, cambiar] = useState('')
   const directorio = useDirectorio()
-  const bandeja = useSeguimientoDirectorio(!propio && !!directorio.solicitar)
-  const seguimiento = { ...bandeja, solicitudes: bandeja.solicitudes.filter(s => s.idObjetivo === String(id)) }
+  const bloqueado = seguimiento.bloqueado || enCurso
   const autorizado = !propio && !baja && directorio.desbloquear
   const contexto = useQuery({
     queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), enabled: !!autorizado,
@@ -106,12 +107,12 @@ export function SeguridadAcceso({ usuario, propio, acceso, baja, onBaja }: Props
       </div>}
     </>}
     {gestionable && (directorio.solicitar || directorio.consultarMfa) && <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
-      {directorio.solicitar && <MovimientoDirectorio ficha={usuario} acceso={gestionable} seguimiento={seguimiento} />}
+      {directorio.solicitar && <CambiarVigencia usuario={usuario} acceso={gestionable} seguimiento={seguimiento} bloqueado={bloqueado || !admiteCambioDirectorio(usuario)} />}
       {directorio.consultarMfa && (mfaDisponible
         ? <ExcepcionMfa id={id} nombre={nombreCompleto(usuario)} alcance={seguimiento.alcance} solicitar={permiteExcepcion} />
         : <p className="text-sm text-muted-foreground">{t('Las excepciones temporales para usar contraseña y segundo factor aún no están habilitadas.')}</p>)}
+      {directorio.solicitar && <SolicitarBaja usuario={usuario} seguimiento={seguimiento} bloqueado={bloqueado} />}
     </div>}
-    {gestionable && seguimiento.error && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
     {liberar.isSuccess && <p role="status" className="text-sm font-medium text-link">{t('Bloqueo retirado. El titular debe iniciar una sesión nueva.')}</p>}
     {liberar.isError && !baja && <ErrorApi error={liberar.error} mensaje={error.status === 409 ? t('El estado cambió. Comprueba de nuevo la verificación de identidad.') :
       error.status === 403 ? t('No tienes autorización para esta operación.') : t('No se pudo confirmar el desbloqueo. Actualiza la ficha.')} /> }

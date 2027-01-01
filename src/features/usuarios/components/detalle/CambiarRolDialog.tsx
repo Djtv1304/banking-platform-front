@@ -9,40 +9,51 @@ import { Button, Dialog, DialogContent, DialogDescription, DialogFooter, DialogH
 import { useMensajeErrorCambio } from '@/features/usuarios/lib/useMensajeErrorCambio'
 import type { RolUsuario, UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
 import { dialogoClassName, ErrorAccion } from '@/features/usuarios/components/detalle/Bloques'
+import { ErrorDirectorio } from '@/features/usuarios/components/Directorio'
+import { solicitarCambio } from '@/features/usuarios/api/directorio'
+import { useMovimientoDirectorio } from '@/features/usuarios/hooks/useMovimientoDirectorio'
+import type { SeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { useCambiarRol } from '@/features/usuarios/hooks/useUsuarios'
 import { nombreCompleto, OPCIONES_ROL } from '@/features/usuarios/lib/formato'
 
 interface CambiarRolDialogProps {
   usuario: UsuarioDetalle
+  /** Con permiso de directorio el cambio siempre se envía a aprobación */
+  seguimiento?: SeguimientoDirectorio
   open: boolean
   onOpenChange: (open: boolean) => void
   onGuardado: (mensaje: AvisoUsuario) => void
 }
 
-export function CambiarRolDialog({ usuario, open, onOpenChange, onGuardado }: CambiarRolDialogProps) {
+export function CambiarRolDialog({ usuario, seguimiento, open, onOpenChange, onGuardado }: CambiarRolDialogProps) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const mensajeErrorCambio = useMensajeErrorCambio()
-  const cambio = useCambiarRol(usuario.idUsuario)
+  const directo = useCambiarRol(usuario.idUsuario)
+  const propuesta = useMovimientoDirectorio(usuario.idUsuario, seguimiento, (roles: RolUsuario[]) => solicitarCambio(usuario.idUsuario, { roles }))
   const actuales = usuario.roles ?? OPCIONES_ROL.filter(({ value }) => value === usuario.rol).map(({ value }) => value)
   const [elegidos, setElegidos] = useState<RolUsuario[] | null>(null)
-  const pendiente = cambio.isPending
   const seleccion = elegidos ?? actuales
+  // Otorgar Administrador conserva su aprobación propia (SEG-ADMIN-ROL), que el servidor ya exige siempre
+  const porDirectorio = !!seguimiento && !(seleccion.includes('ADMIN') && !actuales.includes('ADMIN'))
+  const pendiente = directo.isPending || propuesta.isPending
   const sinCambio = seleccion.length === actuales.length && seleccion.every((rol) => actuales.includes(rol))
 
   const cerrar = () => {
     if (pendiente) return
     setElegidos(null)
-    cambio.reset()
+    directo.reset()
+    propuesta.reset()
     onOpenChange(false)
   }
 
   const guardar = async () => {
     if (seleccion.length === 0 || sinCambio) return
     try {
-      const resultado = await cambio.mutateAsync(seleccion)
+      const resultado = await (porDirectorio ? propuesta : directo).mutateAsync(seleccion)
       setElegidos(null)
-      cambio.reset()
+      directo.reset()
+      propuesta.reset()
       if (resultado.tipo === 'solicitud') {
         onOpenChange(false)
         return
@@ -61,6 +72,7 @@ export function CambiarRolDialog({ usuario, open, onOpenChange, onGuardado }: Ca
           <DialogTitle className="text-2xl font-bold tracking-tight text-heading">{t('Cambiar roles')}</DialogTitle>
           <DialogDescription className="text-base">
             {t('Elige los roles que corresponden a las funciones de {nombre}.', { nombre: nombreCompleto(usuario) })}
+            {seguimiento && <> {t('La vigencia actual se conserva. El cambio requiere aprobación independiente.')}</>}
           </DialogDescription>
         </DialogHeader>
 
@@ -82,7 +94,7 @@ export function CambiarRolDialog({ usuario, open, onOpenChange, onGuardado }: Ca
                     name="rol"
                     value={value}
                     checked={marcado}
-                    onChange={() => setElegidos(marcado ? seleccion.filter((rol) => rol !== value) : [...seleccion, value])}
+                    onChange={() => { directo.reset(); propuesta.reset(); setElegidos(marcado ? seleccion.filter((rol) => rol !== value) : [...seleccion, value]) }}
                     className="size-4 accent-primary"
                   />
                   <span className={cn('flex-1 text-[15px] text-heading', marcado && 'font-semibold')}>{localize(label)}</span>
@@ -94,15 +106,16 @@ export function CambiarRolDialog({ usuario, open, onOpenChange, onGuardado }: Ca
         </fieldset>
 
         <RecuperacionUsuario idUsuario={usuario.idUsuario} />
-        {cambio.isError && !cambio.bloqueado && <ErrorAccion error={cambio.error}>{mensajeErrorCambio(cambio.error)}</ErrorAccion>}
+        {directo.isError && !directo.bloqueado && <ErrorAccion error={directo.error}>{mensajeErrorCambio(directo.error)}</ErrorAccion>}
+        {propuesta.isError && <ErrorDirectorio error={propuesta.error} />}
 
         <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
           <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
             {t('Cancelar')}
           </Button>
-          <Button type="button" disabled={pendiente || cambio.bloqueado || sinCambio || seleccion.length === 0} onClick={() => void guardar()} className="min-h-11 rounded-xl px-6 font-semibold">
+          <Button type="button" disabled={pendiente || directo.bloqueado || sinCambio || seleccion.length === 0} onClick={() => void guardar()} className="min-h-11 rounded-xl px-6 font-semibold">
             {pendiente && <LoaderCircle className="animate-spin" />}
-            {pendiente ? t('Guardando…') : t('Guardar roles')}
+            {pendiente ? t('Guardando…') : seguimiento ? t('Enviar a aprobación') : t('Guardar roles')}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -7,6 +7,11 @@ export function rolesDirectorio(usuario: Pick<UsuarioDetalle, 'roles' | 'rol'>) 
   return rol.success ? [rol.data] : undefined
 }
 
+/** El servidor solo aplica un cambio aprobado a un usuario activo, vinculado y con todos sus roles reconocidos */
+export function admiteCambioDirectorio(usuario: Pick<UsuarioDetalle, 'estado' | 'vinculado' | 'roles' | 'rol'>) {
+  return usuario.estado === 'Activo' && usuario.vinculado && rolesDirectorio(usuario) !== undefined
+}
+
 // El control datetime-local usa la hora de Quito, independientemente del navegador.
 export function horaQuito(fecha: string | null) {
   if (!fecha) return ''

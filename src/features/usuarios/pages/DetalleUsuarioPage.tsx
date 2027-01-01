@@ -19,6 +19,9 @@ import { SesionesUsuarioPanel } from '@/features/usuarios/components/detalle/Ses
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
 import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
 import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
+import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
+import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
 import { useAccesoPersonal, useCuentaPropia, useLiberarSolicitudRoles, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
 import { leerIdUsuario } from '@/features/usuarios/lib/filtros'
@@ -87,6 +90,11 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
   const t = useTranslate()
   const localize = useTranslateKnown()
   const [aviso, setAviso] = useState<AvisoUsuario | null>(null)
+  // Con permiso para solicitar al directorio, roles, vigencia y baja pasan siempre por aprobación independiente
+  const directorio = useDirectorio()
+  const porDirectorio = !esPropio && !!directorio.solicitar
+  const seguimiento = useSeguimientoDirectorio(porDirectorio)
+  const movimiento = seguimiento.solicitudes.find(s => s.idObjetivo === String(usuario.idUsuario) && enCurso(s))
   const solicitudRoles = useLiberarSolicitudRoles(usuario.idUsuario)
   const tono = tonoEstado(usuario.estado)
 
@@ -121,7 +129,9 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
       </header>
 
       <RecuperacionUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
+      {movimiento && <SolicitudEnviada id={movimiento.idSolicitud} />}
       {solicitudRoles.id && <SolicitudEnviada id={solicitudRoles.id} />}
+      {seguimiento.error && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
       {solicitudRoles.error && <ErrorApi error={solicitudRoles.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={solicitudRoles.reintentar} />}
 
       {aviso && (
@@ -139,12 +149,12 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
+      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
       {baja && <Aviso tono="error" error={errorBaja}>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
-          <RolYAgencia usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
+          <RolYAgencia usuario={usuario} esPropio={esPropio} directorio={porDirectorio ? { seguimiento, enCurso: !!movimiento, bloqueado: seguimiento.bloqueado || !!movimiento || baja } : undefined} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
         <div className="lg:sticky lg:top-0">
