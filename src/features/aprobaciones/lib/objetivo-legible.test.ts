@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { etiquetaOperacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaObjetivo, etiquetaOperacion, idLegible } from '@/features/aprobaciones/lib/presentacion'
 import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 
 const en = (idioma: 'es' | 'en') => (mensaje: Message, valores?: MessageValues) => translate(idioma, mensaje, valores)
@@ -18,5 +18,8 @@ describe('objetivo legible en la bandeja', () => {
     expect(etiquetaOperacion('PAR-ABSORCION', en('es'))).toBe('Absorber otra entidad')
     expect(etiquetaOperacion('PAR-ABSORCION', en('en'))).toBe('Take over another entity')
     expect(etiquetaOperacion('NUEVA-SIN-NOMBRE', en('es'))).toBe('NUEVA-SIN-NOMBRE')
+    // Herramienta retirada: las solicitudes históricas siguen legibles
+    expect(etiquetaOperacion('CON-CORTE-E201', en('es'))).toBe('Corte contable')
+    expect(etiquetaObjetivo('E201.PlanCorte', en('es'))).toBe('Corte contable')
   })
 })

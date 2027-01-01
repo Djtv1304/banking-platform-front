@@ -22,6 +22,7 @@ const tiposObjetivo = {
   UsuarioRoles: 'Roles de usuario',
   AltaUsuario: 'Alta de usuario',
   Absorcion: 'Absorción de entidad',
+  'E201.PlanCorte': 'Corte contable',
 } as const satisfies Record<string, Message>
 
 /** Nombre de cada operación que pasa por aprobación; el historial y los indicadores solo reciben el código */
@@ -37,6 +38,8 @@ const operaciones = {
   'CON-ASIENTO-MANUAL': 'Contabilizar asiento manual',
   'CON-ASIENTO-REVERSO': 'Reversar asiento manual',
   'CON-CIERRE-MENSUAL': 'Cerrar mes contable',
+  // Herramienta retirada: solo nombra las solicitudes históricas
+  'CON-CORTE-E201': 'Corte contable',
   'CON-MAPEO': 'Asignar cuentas contables a productos',
   'CON-PLANTILLA': 'Programar plantilla contable',
   'CON-RED-LIQUIDAR': 'Aplicar liquidación de red de pago',

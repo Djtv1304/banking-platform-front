@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { CODIGO_CORTE } from '@/features/contabilidad/api/corte.contract'
 import { toApiError } from '@/shared/api'
-import { obtenerContextoAgencias, useActividadReciente, useAuthStore } from '@/features/auth'
+import { useActividadReciente, useAuthStore } from '@/features/auth'
 import {
   buscarHistorialAprobaciones,
   obtenerAccesos,
@@ -23,20 +22,6 @@ import { invalidarComisiones, OPERACION_TARIFA_COMISION } from '@/features/catal
 export function useClaveAprobaciones() {
   const user = useAuthStore((s) => s.user)
   return ['aprobaciones', user?.idUsuario ?? '', user?.idAgencia ?? 'global'] as const
-}
-
-export function useContextoCorte(habilitado: boolean) {
-  const agencia = useAuthStore(s => s.user?.idAgencia)
-  const contexto = useQuery({
-    queryKey: ['auth', 'agencias'],
-    queryFn: ({ signal }) => obtenerContextoAgencias(signal),
-    enabled: habilitado,
-    retry: false,
-  })
-  return {
-    pendiente: contexto.isPending,
-    esMatriz: Boolean(agencia && contexto.data?.idAgencia === agencia && contexto.data.agenciaEsMatriz && !contexto.isError),
-  }
 }
 
 /** Sin acceso también se vuelve a consultar (más despacio): un encargo puede empezar con la sesión abierta (PAR-I06). */
@@ -84,11 +69,8 @@ export function useDetalleAprobacion(id: number) {
 
 export function useResolverAprobacion(id: number, operacion?: string) {
   const client = useQueryClient()
-  return useMutation({ retry: false, mutationFn: (datos: { accion: Accion; comentario: string; hashPlan?: string }) => {
-    if (operacion === CODIGO_CORTE && datos.accion === 'aprobar' && !datos.hashPlan) {
-      throw new Error('Consulta el manifiesto antes de aprobar el corte.')
-    }
-    return resolverSolicitud(id, datos.accion, datos.comentario, datos.hashPlan)
+  return useMutation({ retry: false, mutationFn: (datos: { accion: Accion; comentario: string }) => {
+    return resolverSolicitud(id, datos.accion, datos.comentario)
   }, onSettled: async (resultado, error, { accion }) => {
     // Tambien un 409 o una caida despues del commit exige releer el estado real.
     await client.invalidateQueries({ queryKey: ['aprobaciones'] })
