@@ -98,6 +98,17 @@ export function FiltrosCuentas({ buscando, onBuscar }: FiltrosCuentasProps) {
           />
         </Campo>
 
+        <Campo id="numeroAnterior" label={t("Número anterior")}>
+          <Input
+            id="numeroAnterior"
+            autoComplete="off"
+            maxLength={40}
+            placeholder={t("De una entidad absorbida")}
+            className={campoClassName}
+            {...register('numeroAnterior')}
+          />
+        </Campo>
+
         <Campo id="identificacion" label={t("Cliente")} error={errorIdentificacion}>
           <Input
             id="identificacion"

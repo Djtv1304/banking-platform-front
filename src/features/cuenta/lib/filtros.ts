@@ -21,6 +21,8 @@ export const filtrosCuentasSchema = z.object({
   numeroCuenta: z.string().trim().max(20),
   estado: z.union([z.literal(''), estadoCuentaSchema]),
   idAgencia: z.string(),
+  /** El que tenía la cuenta en una entidad absorbida */
+  numeroAnterior: z.string().trim().max(40),
   identificacion: z
     .string()
     .trim()
@@ -32,14 +34,14 @@ export const filtrosCuentasSchema = z.object({
 export type FiltrosCuentasInput = z.input<typeof filtrosCuentasSchema>
 export type FiltrosCuentas = z.output<typeof filtrosCuentasSchema>
 
-export const FILTROS_VACIOS: FiltrosCuentas = { numeroCuenta: '', estado: '', idAgencia: '', identificacion: '' }
+export const FILTROS_VACIOS: FiltrosCuentas = { numeroCuenta: '', estado: '', idAgencia: '', identificacion: '', numeroAnterior: '' }
 
 /**
  * Parámetros de CTA-02 sin filtros vacíos: el backend compara por igualdad, así que un `''` no
  * encontraría nada. La identificación nunca viaja a CTA-02: se traduce antes a `idCliente`.
  */
 export function armarParametros(
-  filtros: Pick<FiltrosCuentas, 'numeroCuenta' | 'estado' | 'idAgencia'>,
+  filtros: Pick<FiltrosCuentas, 'numeroCuenta' | 'estado' | 'idAgencia'> & Partial<Pick<FiltrosCuentas, 'numeroAnterior'>>,
   idCliente: number | undefined,
   page: number,
 ) {
@@ -48,6 +50,9 @@ export function armarParametros(
   if (numeroCuenta) params.numeroCuenta = numeroCuenta
   if (filtros.estado) params.estado = filtros.estado
   if (filtros.idAgencia) params.idAgencia = filtros.idAgencia
+  // Solo si se escribe: un backend que aún no conoce el parámetro rechaza la petición que lo lleve
+  const numeroAnterior = filtros.numeroAnterior?.trim()
+  if (numeroAnterior) params.numeroAnterior = numeroAnterior
   if (idCliente !== undefined) params.idCliente = String(idCliente)
   return params
 }
