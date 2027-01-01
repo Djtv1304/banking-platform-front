@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { Aviso, Button, Cargando, ErrorApi, Label } from '@/shared/ui'
+import { AporteAutomatico } from '@/features/cuenta/components/AporteAutomatico'
 import { LibroCertificados } from '@/features/cuenta/components/LibroCertificados'
 import { buscarCuentas } from '@/features/cuenta/api/cuentas.api'
 import type { Cuenta } from '@/features/cuenta/api/cuentas.contract'
@@ -85,6 +86,7 @@ export function CertificadosCuenta({ cuenta, puedeSolicitar }: {
         {datos.bloqueosRedencion.map(b => <li key={b.codigo}>{b.detalle}</li>)}
       </ul></Aviso>}
       <LibroCertificados idCuenta={idCuenta} />
+      <AporteAutomatico idCuenta={idCuenta} idCliente={idCliente} />
       {enviada && !liquidacion && <p role="status">{t("Solicitud #")}{enviada} {t("enviada a aprobación.")}</p>}
       {solicitarDisponible && (
         <form className="space-y-3" onSubmit={enviar}>
