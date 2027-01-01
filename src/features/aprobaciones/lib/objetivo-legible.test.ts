@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { etiquetaObjetivo, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { datosExportacion, etiquetaObjetivo, idLegible, objetivoExportacion, objetivoLegible } from '@/features/aprobaciones/lib/presentacion'
 import { translate, type Message, type MessageValues } from '@/shared/i18n/catalog'
 
 const en = (idioma: 'es' | 'en') => (mensaje: Message, valores?: MessageValues) => translate(idioma, mensaje, valores)
@@ -23,5 +23,22 @@ describe('objetivo legible en la bandeja', () => {
     expect(idLegible('Directorio', '32', en('en'))).toBe('Roles, access dates, or offboarding for user #32')
     expect(etiquetaObjetivo('Personal', en('es'))).toBe('Excepción temporal de MFA')
     expect(idLegible('Personal', '32', en('en'))).toBe('User #32')
+  })
+
+  it('nombra una exportación sin su huella y añade el tipo cuando el detalle lo trae', () => {
+    const s = { tipoObjetivo: 'Exportacion', idObjetivo: 'a1b2c3'.repeat(10) }
+    expect(objetivoLegible(s, en('es'))).toBe('Exportación de datos')
+    expect(objetivoLegible(s, en('en'), ' ')).toBe('Data export')
+    expect(objetivoLegible({ tipoObjetivo: 'Personal', idObjetivo: '32' }, en('es'))).toBe('Excepción temporal de MFA: Usuario #32')
+    const tipo = (despues: Record<string, unknown>) => objetivoExportacion(despues, en('es'))
+    expect(tipo({ recurso: 'bitacora-auditoria', formato: 'csv' })).toBe('Exportación de datos · Bitácora de auditoría · CSV')
+    expect(tipo({ recurso: 'CTA-01', formato: 'PDF' })).toBe('Exportación de datos · Estado de cuenta · PDF')
+    expect(tipo({ recurso: 'libro-mayor-1.1.01' })).toBe('Exportación de datos · Libro mayor 1.1.01')
+    expect(tipo({ recurso: 'REP-PROPIO', formato: 'CSV' })).toBe('Exportación de datos · REP-PROPIO · CSV')
+    expect(tipo({ recurso: 'tib-12', formato: 'CSV' })).toBe('Exportación de datos · Interbancarias #12 · CSV')
+    expect(tipo({})).toBe('Exportación de datos')
+    const etiquetas = (huella: string) => datosExportacion({ idObjetivo: s.idObjetivo, despues: { recurso: 'clientes', huella } }, en('es')).map(d => d.etiqueta)
+    expect(etiquetas(s.idObjetivo)).toEqual(['Tipo de exportación', 'Identificador técnico'])
+    expect(etiquetas('otra')).toEqual(['Tipo de exportación', 'Huella del contenido', 'Identificador técnico'])
   })
 })

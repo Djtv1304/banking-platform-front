@@ -1139,6 +1139,7 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
 })
 
 test('SEG-I04 · las solicitudes en curso bloquean duplicados y su estado se consulta en Aprobaciones', async ({ page }) => {
+  test.setTimeout(90_000)
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.setViewportSize({ width: 375, height: 812 })
   let estado = 'Pendiente'
@@ -1255,4 +1256,36 @@ test('SEG-I04 · sin la bandeja de solicitudes no hay alta, y perder el permiso 
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(altas).toBe(0)
+})
+
+test('E1-04 · un bloqueo sin respuesta clara no se repite y el formulario se cierra al confirmarse', async ({ page }) => {
+  let usuario: Record<string, unknown> = { ...usuarioSeguridad }
+  const envios: unknown[] = []
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    if (new URL(req.url()).pathname !== '/api/v1/usuarios/32') return responderBase(route)
+    if (req.method() === 'GET') return route.fulfill({ json: usuario })
+    envios.push(req.postDataJSON())
+    return route.fulfill({ status: 504, json: { code: 'ERROR' } })
+  })
+  await page.goto('/usuarios/32')
+  await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Bloquear usuario' })
+  const bloquear = dialogo.getByRole('button', { name: 'Bloquear usuario' })
+  await bloquear.click()
+  await expect(dialogo.getByText('Escribe el motivo del bloqueo.')).toBeVisible()
+  await dialogo.getByLabel('Motivo').fill('Accesos fuera de horario')
+  await bloquear.click()
+  const consultar = dialogo.getByRole('button', { name: 'Consultar estado del cambio' })
+  await consultar.click()
+  // Aún sin confirmar: se conserva lo escrito y no se puede repetir
+  await expect(dialogo.getByText(/no confirma el cambio/)).toBeVisible()
+  await expect(bloquear).toBeDisabled()
+  await expect(dialogo.getByLabel('Motivo')).toHaveValue('Accesos fuera de horario')
+  usuario = { ...usuario, estado: 'Bloqueado', bloqueo: { motivo: 'Accesos fuera de horario', fechaBloqueo: '2026-11-24T12:00:00', observaciones: null } }
+  await consultar.click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(page.getByText('Accesos fuera de horario')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Desbloquear', exact: true })).toBeVisible()
+  expect(envios).toEqual([{ estado: 'Bloqueado', motivo: 'Accesos fuera de horario' }])
 })

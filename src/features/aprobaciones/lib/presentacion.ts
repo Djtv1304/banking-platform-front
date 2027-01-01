@@ -6,6 +6,8 @@ import { formatCurrency } from '@/shared/i18n/formats'
 import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { objetivoAutorizacion } from '@/shared/i18n/objetivo-autorizacion'
 import { nombreCampo } from '@/shared/ui/comparador-cambios'
+import { nombreReporte } from '@/features/reportes'
+
 const tiposObjetivo = {
   PlantillaAsiento: 'Versión de plantilla contable',
   SubProducto: 'Modelo comercial',
@@ -24,6 +26,7 @@ const tiposObjetivo = {
   Absorcion: 'Absorción de entidad',
   Directorio: 'Directorio de usuarios',
   Personal: 'Excepción temporal de MFA',
+  Exportacion: 'Exportación de datos',
 } as const satisfies Record<string, Message>
 
 export function etiquetaObjetivo(codigo: string, t: (mensaje: Message) => string) {
@@ -40,6 +43,62 @@ export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje:
   }
   if (tipoObjetivo === 'Personal') return t('Usuario #{id}', { id: idObjetivo })
   return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo
+}
+
+/** «Tipo: objetivo» para los listados. El de una exportación es una huella técnica: se consulta en el detalle */
+export function objetivoLegible(s: Pick<Solicitud, 'tipoObjetivo' | 'idObjetivo'> & Partial<Pick<Solicitud, 'persona'>>, t: (mensaje: Message, valores?: MessageValues) => string, separador = ': ') {
+  const etiqueta = etiquetaObjetivo(s.tipoObjetivo, t)
+  return s.tipoObjetivo === 'Exportacion' ? etiqueta : `${etiqueta}${separador}${idLegible(s.tipoObjetivo, s.idObjetivo, t, s.persona)}`
+}
+
+const recursosExportacion = {
+  'bitacora-auditoria': 'Bitácora de auditoría',
+  'libro-diario': 'Libro diario',
+  'parametros-historial': 'Historial de parámetros',
+  agencias: 'Agencias',
+  aprobaciones: 'Aprobaciones',
+  clientes: 'Clientes',
+  usuarios: 'Usuarios',
+} as const satisfies Record<string, Message>
+
+/** Nombre de lo que se exporta; un recurso desconocido se muestra con su código */
+export function recursoExportacion(recurso: string, t: (mensaje: Message, valores?: MessageValues) => string) {
+  if (Object.hasOwn(recursosExportacion, recurso)) return t(recursosExportacion[recurso as keyof typeof recursosExportacion])
+  const cuenta = /^libro-mayor-(.+)$/.exec(recurso)?.[1]
+  if (cuenta) return `${t('Libro mayor')} ${cuenta}`
+  const lote = /^tib-(.+)$/.exec(recurso)?.[1]
+  if (lote) return `${t('Interbancarias')} #${lote}`
+  const reporte = nombreReporte(recurso)
+  return reporte ? t(reporte) : recurso
+}
+
+export const esExportacion = (s: Pick<Solicitud, 'codigoTransaccion' | 'tipoObjetivo'>) =>
+  s.codigoTransaccion === 'SEG-EXPORTAR' && s.tipoObjetivo === 'Exportacion'
+
+/** «Exportación de datos · Bitácora de auditoría · CSV»; el tipo sólo viaja en el detalle */
+export function objetivoExportacion(despues: Record<string, unknown>, t: (mensaje: Message, valores?: MessageValues) => string) {
+  const recurso = typeof despues.recurso === 'string' ? recursoExportacion(despues.recurso, t) : null
+  const formato = typeof despues.formato === 'string' ? despues.formato.toUpperCase() : null
+  return [t('Exportación de datos'), recurso, formato].filter(Boolean).join(' · ')
+}
+
+const camposExportacion = {
+  recurso: 'Tipo de exportación',
+  formato: 'Formato',
+  filas: 'Filas',
+  acumulado: 'Filas exportadas recientemente',
+  huella: 'Huella del contenido',
+  idObjetivo: 'Identificador técnico',
+} as const satisfies Record<string, Message>
+
+/** Todo lo que registró la solicitud, con su identificador al final; la huella sólo se repite si no coincide con él */
+export function datosExportacion(s: Pick<Solicitud, 'idObjetivo'> & { despues: Record<string, unknown> }, t: (mensaje: Message, valores?: MessageValues) => string) {
+  return [...Object.entries(s.despues).filter(([clave, valor]) => clave !== 'huella' || valor !== s.idObjetivo), ['idObjetivo', s.idObjetivo] as const]
+    .map(([clave, valor]) => ({
+      clave,
+      etiqueta: Object.hasOwn(camposExportacion, clave) ? t(camposExportacion[clave as keyof typeof camposExportacion]) : nombreCampo(clave),
+      valor: clave === 'recurso' && typeof valor === 'string' ? recursoExportacion(valor, t) : valor,
+    }))
 }
 
 export function responsable(s: Solicitud['solicitante']) { return `${s.nombre ?? s.sujeto}${s.idInterno != null ? `(${s.idInterno})` : ''}` }
