@@ -1,4 +1,4 @@
-import { obtenerBandeja, obtenerSolicitud } from '@/features/aprobaciones/api/aprobaciones.api'
+import { obtenerBandeja } from '@/features/aprobaciones/api/aprobaciones.api'
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { ApiError } from '@/shared/api'
 
@@ -28,16 +28,6 @@ export async function solicitudesPropias(sujeto: string, signal: AbortSignal) {
     if (!bandeja.items.length || page * bandeja.pageSize >= bandeja.total) break
   }
   return [...filas.values()].sort((a, b) => b.idSolicitud - a.idSolicitud)
-}
-
-export async function accionEjecutada(s: Seguimiento, sujeto: string, signal: AbortSignal) {
-  const detalle = await obtenerSolicitud(s.idSolicitud, signal)
-  signal.throwIfAborted()
-  if (!propia(detalle, sujeto) || detalle.idSolicitud !== s.idSolicitud || detalle.idObjetivo !== s.idObjetivo
-    || detalle.estado !== 'Ejecutada') throw new ApiError('', 409, 'SOLICITUD_DESACTUALIZADA')
-  const accion = detalle.despues.accion
-  if (accion !== 'Alta' && accion !== 'Cambio' && accion !== 'Baja') throw new ApiError('', 200, 'RESPUESTA_APROBACION_INVALIDA')
-  return accion
 }
 
 // El objetivo de un alta es el identificador opaco del correo normalizado del contrato de directorio.

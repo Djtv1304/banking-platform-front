@@ -1,14 +1,14 @@
 import { SeguridadAcceso } from '@/features/usuarios/components/detalle/SeguridadAcceso'
 import { ROLES_USUARIO } from '@/features/usuarios/api/usuarios.contract'
 import { toApiError } from '@/shared/api'
-import { useLanguage, useTranslateKnown } from '@/shared/i18n/use-translate'
+import { useTranslateKnown } from '@/shared/i18n/use-translate'
 import { useTranslate } from '@/shared/i18n/use-translate'
 import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ArrowLeft, CircleCheck, RefreshCw, X } from 'lucide-react'
 
 import { cn } from '@/shared/lib'
-import { Aviso, Button, Cargando } from '@/shared/ui'
+import { Aviso, Button, Cargando, ErrorApi } from '@/shared/ui'
 import { formatRol, useAuthStore, usePermisos, usePuedeFuncion } from '@/features/auth'
 import { mensajeErrorDetalle } from '@/features/usuarios/api/usuarios.api'
 import type { UsuarioDetalle } from '@/features/usuarios/api/usuarios.contract'
@@ -17,8 +17,12 @@ import { DatosPersonales } from '@/features/usuarios/components/detalle/DatosPer
 import { RolYAgencia } from '@/features/usuarios/components/detalle/RolYAgencia'
 import { SesionesUsuarioPanel } from '@/features/usuarios/components/detalle/SesionesUsuarioPanel'
 import { EstadoUsuarioBadge } from '@/features/usuarios/components/EstadoUsuarioBadge'
-import { SeguimientoCambioUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
-import { useAccesoPersonal, useCuentaPropia, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
+import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
+import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
+import { enCurso } from '@/features/usuarios/api/seguimientoDirectorio'
+import { useDirectorio } from '@/features/usuarios/hooks/useDirectorio'
+import { useSeguimientoDirectorio } from '@/features/usuarios/hooks/useSeguimientoDirectorio'
+import { useAccesoPersonal, useCuentaPropia, useLiberarSolicitudRoles, useUsuario } from '@/features/usuarios/hooks/useUsuarios'
 import { accesoUsuarios } from '@/features/usuarios/lib/acceso'
 import { leerIdUsuario } from '@/features/usuarios/lib/filtros'
 import { iniciales, nombreCompleto, tonoEstado } from '@/features/usuarios/lib/formato'
@@ -85,11 +89,15 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
     && state.user.permisos.includes('seg-sesion-cerrar'))
   const t = useTranslate()
   const localize = useTranslateKnown()
-  const language = useLanguage()
   const [aviso, setAviso] = useState<AvisoUsuario | null>(null)
-  const estado = aviso?.estadoSolicitud
-  const estadoVisible = estado && ['Pendiente', 'Aprobada', 'Ejecutada', 'Rechazada', 'Cancelada', 'Fallida'].includes(estado)
-    ? localize(estado).toLocaleLowerCase(language) : estado
+  // Con permiso para solicitar al directorio, se comprueba si ya hay una solicitud propia en curso para esta persona
+  const directorio = useDirectorio()
+  const porDirectorio = !esPropio && !!directorio.solicitar
+  const seguimiento = useSeguimientoDirectorio(porDirectorio)
+  const movimiento = seguimiento.solicitudes.find(s => s.idObjetivo === String(usuario.idUsuario) && enCurso(s))
+  const solicitudRoles = useLiberarSolicitudRoles(usuario.idUsuario)
+  // Una misma solicitud puede llegar por el 202 y por la bandeja: se avisa una sola vez
+  const enviadas = [...new Set([movimiento?.idSolicitud, solicitudRoles.id])].filter(id => id !== undefined)
   const tono = tonoEstado(usuario.estado)
 
   return (
@@ -122,12 +130,15 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       </header>
 
-      <SeguimientoCambioUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
+      <RecuperacionUsuario idUsuario={usuario.idUsuario} onConfirmado={setAviso} />
+      {enviadas.map(id => <SolicitudEnviada key={id} id={id} />)}
+      {seguimiento.error && <ErrorApi error={seguimiento.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={seguimiento.actualizar} />}
+      {solicitudRoles.error && <ErrorApi error={solicitudRoles.error} mensaje={t('No se pudo comprobar si hay solicitudes en curso.')} reintentar={solicitudRoles.reintentar} />}
 
       {aviso && (
         <div role="status" className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/10 px-5 py-4 text-sm text-foreground">
           <CircleCheck aria-hidden className="mt-0.5 size-5 shrink-0 text-link" />
-          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ahora tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : { ...aviso.valores, ...(estadoVisible ? { estado: estadoVisible } : {}) })}</p>
+          <p className="flex-1">{t(aviso.mensaje, aviso.mensaje === '{nombre} ya tiene estos roles: {roles}.' && typeof aviso.valores?.roles === 'string' ? { ...aviso.valores, roles: aviso.valores.roles.split(', ').map(rol => ROLES_USUARIO.some(r => r === rol) ? localize(formatRol(rol)) : rol).join(', ') } : aviso.valores)}</p>
           <button
             type="button"
             onClick={() => setAviso(null)}
@@ -139,16 +150,17 @@ function FichaUsuario({ usuario, esPropio, actualizando, verAcceso }: { verAcces
         </div>
       )}
 
-      {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
       {baja && <Aviso tono="error" error={errorBaja}>{t('La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.')}</Aviso>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex min-w-0 flex-col gap-6">
           <DatosPersonales usuario={usuario} onGuardado={setAviso} />
-          <RolYAgencia usuario={usuario} esPropio={esPropio} onGuardado={setAviso} />
+          <RolYAgencia usuario={usuario} esPropio={esPropio} enCurso={!!movimiento} bloqueado={baja || (porDirectorio && seguimiento.bloqueado)} onGuardado={setAviso} />
           {puedeCerrarSesiones && <SesionesUsuarioPanel idUsuario={usuario.idUsuario} onCerrada={() => setAviso({ mensaje: 'Cerramos la sesión seleccionada.' })} />}
         </div>
-        <div className="lg:sticky lg:top-0">
-          <AccesoUsuario usuario={usuario} esPropio={esPropio} sinBaja={verAcceso && accesoPersonal.isSuccess && !baja} onBaja={notificarBaja} onGuardado={setAviso} />
+        <div className="min-w-0">
+          <AccesoUsuario usuario={usuario} esPropio={esPropio} sinBaja={verAcceso && accesoPersonal.isSuccess && !baja} onBaja={notificarBaja} onGuardado={setAviso}>
+            {verAcceso && <SeguridadAcceso usuario={usuario} propio={esPropio} seguimiento={seguimiento} enCurso={!!movimiento} rolesEnCurso={!!solicitudRoles.id} acceso={accesoPersonal} baja={baja} onBaja={notificarBaja} />}
+          </AccesoUsuario>
         </div>
       </div>
     </>

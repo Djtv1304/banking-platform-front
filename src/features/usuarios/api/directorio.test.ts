@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apiClient } from '@/shared/api'
-import { movimientoSchema, sincronizarDirectorio, solicitarMovimiento } from '@/features/usuarios/api/directorio'
+import { movimientoSchema, sincronizarDirectorio, solicitarCambio, solicitarMovimiento, type CambioDirectorio } from '@/features/usuarios/api/directorio'
 
 const cambio = { accion: 'Cambio', usuario: 32, roles: ['CAJERO'], soporte: false }
 const desde = '2026-01-10T00:00:00-05:00'
@@ -41,6 +41,25 @@ describe('SEG-I04.4 · directorio', () => {
     await expect(solicitarMovimiento(baja)).rejects.toThrow()
     await expect(solicitarMovimiento(baja)).rejects.toThrow()
     expect(post).toHaveBeenCalledWith('/api/v1/usuarios/directorio/movimientos', baja)
+  })
+
+  it.each<[string, CambioDirectorio, object]>([
+    ['solo una fecha', { hasta: '2026-01-12T00:00:00-05:00' }, { roles: ['CAJERO', 'ASESOR'], desde, hasta: '2026-01-12T00:00:00-05:00', soporte: true }],
+    ['retirar los límites', { desde: null, hasta: null, soporte: false }, { roles: ['CAJERO', 'ASESOR'], soporte: false }],
+  ])('conserva lo que no se pide cambiar: %s', async (_, cambios, esperado) => {
+    vi.spyOn(apiClient, 'get').mockImplementation(async url => ({ data: url.endsWith('/acceso') ? {
+      idUsuario: 32, estado: 'Activo', vigenteDesde: desde, vigenteHasta: hasta, baja: null, soporteTemporal: true,
+      intentosFallidos: 0, bloqueoHasta: null, bloqueoTemporal: false, identidadVerificada: false,
+      fueraDeVigencia: false, inactivoPorDesuso: false, politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 60, minutosInactividad: 15 },
+    } : {
+      idUsuario: 32, username: 'ana.qa', nombres: 'Ana', apellidos: 'QA', email: 'ana@example.org', rol: 'CAJERO',
+      roles: ['CAJERO', 'ASESOR'], estado: 'Activo', idAgencia: '001', vinculado: true, fechaCreacion: '2026-01-01T00:00:00Z',
+      cedula: '1724016660', ultimoAcceso: null, estadoInvitacion: null, bloqueo: null,
+    }, status: 200 }))
+    const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 202, data: pendiente })
+    await solicitarCambio(32, cambios)
+    const cuerpo = JSON.parse(JSON.stringify(post.mock.calls[0][1]))
+    expect(cuerpo).toEqual({ accion: 'Cambio', usuario: 32, ...esperado })
   })
 
   it('sincroniza sin cuerpo y conserva errores parciales', async () => {

@@ -100,7 +100,7 @@ export function CrearUsuarioDialog({ directorio, open, onOpenChange, onConfirmad
 
   const errorCreacion = () => {
     const e = toApiError(creacion.error)
-    if (directorio && e.code === 'ALTA_EN_CURSO') return t('Ya tienes una solicitud de alta para este correo. Revisa Mis solicitudes de directorio.')
+    if (directorio && (e.code === 'ALTA_EN_CURSO' || e.code === 'SOLICITUD_YA_PENDIENTE')) return t('Ya hay una solicitud de alta en curso para este correo. Consúltala en Aprobaciones.')
     if (directorio && e.status === 409) return t('Conflicto. Revisa los datos actualizados antes de reintentar.')
     if (directorio && e.status === 403) return t('No tienes autorización para esta operación.')
     if (directorio && e.status === 404) return t('El usuario no está disponible.')

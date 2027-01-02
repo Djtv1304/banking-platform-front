@@ -12,7 +12,7 @@ const estadoPersonal = z.object({
 })
 const ruta = (id: number) => '/api/v1/usuarios/' + id + '/acceso'
 
-export async function leerAcceso(id: number, signal: AbortSignal) {
+export async function leerAcceso(id: number, signal?: AbortSignal) {
   const { data } = await apiClient.get<unknown>(ruta(id), { signal })
   return estadoPersonal.extend({ idUsuario: z.literal(id) }).parse(data)
 }

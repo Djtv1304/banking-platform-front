@@ -1,7 +1,7 @@
 import { useMensajeValidacion } from '@/features/usuarios/lib/useMensajeValidacion'
 import type { AvisoUsuario } from '@/features/usuarios/lib/avisoUsuario'
 import { useTranslate } from '@/shared/i18n/use-translate'
-import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/SeguimientoCambioUsuario'
+import { RecuperacionUsuario } from '@/features/usuarios/components/detalle/RecuperacionUsuario'
 import type { FormEvent } from 'react'
 import type { z } from 'zod'
 import { useForm } from 'react-hook-form'
@@ -44,7 +44,7 @@ function texto(destino: EstadoUsuario, desdeBloqueado: boolean, nombre: string, 
   if (destino === 'Bloqueado') {
     return {
       titulo: traducir("Bloquear usuario"),
-      descripcion: traducir("{nombre} saldrá de inmediato de todas sus sesiones y no podrá ingresar. Úsalo ante un riesgo de seguridad: el motivo queda registrado en su ficha.", { nombre }),
+      descripcion: traducir("Se cerrarán de inmediato todas las sesiones de {nombre}. No podrá ingresar hasta que se retire el bloqueo de seguridad. El motivo quedará registrado en su ficha.", { nombre }),
       boton: traducir("Bloquear usuario"),
       enCurso: traducir("Bloqueando…"),
       peligro: true,
@@ -53,7 +53,7 @@ function texto(destino: EstadoUsuario, desdeBloqueado: boolean, nombre: string, 
   if (destino === 'Inactivo') {
     return {
       titulo: traducir("Desactivar usuario"),
-      descripcion: traducir("{nombre} saldrá de todas sus sesiones y no podrá ingresar hasta que lo actives de nuevo. Úsalo cuando deje de operar por un tiempo o de forma definitiva.", { nombre }),
+      descripcion: traducir("Se cerrarán de inmediato todas las sesiones de {nombre}. La cuenta quedará inactiva hasta que la reactives. Esta acción no registra una baja laboral.", { nombre }),
       boton: traducir("Desactivar usuario"),
       enCurso: traducir("Desactivando…"),
       peligro: true,
@@ -119,7 +119,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuar
   }
 
   const confirmar = async (cambio: CambioEstado) => {
-    if (!t) return
+    if (!t || edicion.bloqueado) return
     try {
       await edicion.mutateAsync(cambio)
       reset(BLOQUEO_VACIO)
@@ -166,6 +166,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuar
                   <Input
                     id="bloqueo-motivo"
                     autoComplete="off"
+                    aria-required
                     maxLength={BLOQUEO_LIMITES.motivo}
                     placeholder={traducir('Ej.: accesos fuera de horario')}
                     className={campoClassName}
@@ -198,8 +199,12 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuar
               </fieldset>
             )}
 
-            <RecuperacionUsuario idUsuario={usuario.idUsuario} />
-        {edicion.isError && !edicion.bloqueado && <ErrorAccion error={edicion.error}>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
+            <RecuperacionUsuario idUsuario={usuario.idUsuario} onConfirmado={(mensaje) => {
+              reset(BLOQUEO_VACIO)
+              edicion.reset()
+              onGuardado(mensaje)
+            }} />
+            {edicion.isError && !edicion.bloqueado && <ErrorAccion error={edicion.error}>{mensajeErrorCambio(edicion.error)}</ErrorAccion>}
 
             <DialogFooter className="-mx-6 -mb-6 rounded-b-3xl border-t border-border p-6 sm:-mx-8 sm:-mb-8 sm:px-8">
               <Button type="button" variant="outline" disabled={pendiente} onClick={cerrar} className="min-h-11 rounded-xl px-6">
@@ -208,7 +213,7 @@ export function CambiarEstadoDialog({ usuario, destino, onCerrar, onBaja, onGuar
               <Button
                 type="submit"
                 variant={t.peligro ? 'destructive' : 'default'}
-                disabled={pendiente}
+                disabled={pendiente || edicion.bloqueado}
                 className="min-h-11 rounded-xl px-6 font-semibold"
               >
                 {pendiente && <LoaderCircle className="animate-spin" />}

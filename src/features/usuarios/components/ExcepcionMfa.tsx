@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { obtenerContextoAgencias } from '@/features/auth'
 import { consultarExcepcion, excepcionSchema, solicitarExcepcion, type Excepcion } from '@/features/usuarios/api/excepcionMfa'
+import { SolicitudEnviada } from '@/features/usuarios/components/SolicitudEnviada'
+import { toApiError } from '@/shared/api'
 import { useTranslate } from '@/shared/i18n/use-translate'
-import { Aviso, Button, ErrorApi, Input, Textarea } from '@/shared/ui'
+import { Aviso, Button, Cargando, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, ErrorApi, Input, Textarea } from '@/shared/ui'
 
 export function ResumenExcepcion({ datos }: { datos: Excepcion }) {
   const t = useTranslate()
@@ -19,14 +21,34 @@ export function ResumenExcepcion({ datos }: { datos: Excepcion }) {
   </section>
 }
 
-export function ExcepcionMfa({ id, solicitar, alcance }: { id: number; solicitar: boolean; alcance: string }) {
+/** Consulta la última excepción aplicada y, con permiso, solicita otra; la aprueba otra persona */
+export function ExcepcionMfa({ id, nombre, solicitar, alcance }: { id: number; nombre: string; solicitar: boolean; alcance: string }) {
   const t = useTranslate()
-  const cache = useQueryClient()
+  const [abierto, abrir] = useState(false)
   const contexto = useQuery({
     queryKey: ['auth', 'agencias'], queryFn: ({ signal }) => obtenerContextoAgencias(signal), retry: false,
   })
+  if (contexto.isError) return <ErrorApi error={contexto.error} reintentar={() => void contexto.refetch()} />
+  if (!contexto.data?.alcanceGlobal) return null
+  return <Dialog open={abierto} onOpenChange={abrir}>
+    <DialogTrigger asChild>
+      <Button type="button" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal">{t('Gestionar excepción temporal de MFA')}</Button>
+    </DialogTrigger>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+      <DialogHeader>
+        <DialogTitle>{t('Excepción temporal para usar contraseña y segundo factor')}</DialogTitle>
+        <DialogDescription className="break-words">{nombre}</DialogDescription>
+      </DialogHeader>
+      <DetalleExcepcion id={id} alcance={alcance} solicitar={solicitar} actualizando={contexto.isFetching} />
+    </DialogContent>
+  </Dialog>
+}
+
+function DetalleExcepcion({ id, solicitar, alcance, actualizando }: { id: number; solicitar: boolean; alcance: string; actualizando: boolean }) {
+  const t = useTranslate()
+  const cache = useQueryClient()
   const estado = useQuery({
-    queryKey: ['usuarios', 'excepcion-mfa', alcance, id], enabled: contexto.isSuccess && contexto.data.alcanceGlobal,
+    queryKey: ['usuarios', 'excepcion-mfa', alcance, id],
     queryFn: ({ signal }) => consultarExcepcion(id, signal), retry: false, gcTime: 0, refetchInterval: 30000,
   })
   const [horas, cambiar] = useState('')
@@ -41,10 +63,8 @@ export function ExcepcionMfa({ id, solicitar, alcance }: { id: number; solicitar
       void cache.invalidateQueries({ queryKey: ['auth', 'agencias'] })
     },
   })
-  if (contexto.isError) return <ErrorApi error={contexto.error} />
-  if (!contexto.data?.alcanceGlobal) return null
   if (estado.isError) return <ErrorApi error={estado.error} reintentar={() => void estado.refetch()} />
-  if (estado.isPending) return null
+  if (estado.isPending) return <Cargando texto={t('Consultando la excepción…')} />
   const ultima = estado.data
   return <div className="grid gap-3 text-sm">
     {ultima ? <section className="space-y-2 rounded-xl border border-border p-3">
@@ -57,13 +77,9 @@ export function ExcepcionMfa({ id, solicitar, alcance }: { id: number; solicitar
       <Link className="text-link underline" to={'/aprobaciones/' + ultima.idSolicitud}>{t('Ver solicitud')} #{ultima.idSolicitud}</Link>
       <Aviso>{t('Aunque la excepción esté vigente, el acceso depende de los permisos del usuario.')}</Aviso>
     </section> : <Aviso>{t('No hay excepciones aplicadas para este usuario.')}</Aviso>}
-    {solicitar && (envio.isSuccess ? <Link className="text-link underline" to={'/aprobaciones/' + envio.data.idSolicitud}>
-      {t('Ver solicitud')} #{envio.data.idSolicitud}
-    </Link> : <details className="rounded-2xl border border-border p-4">
-      <summary className="cursor-pointer font-semibold">{t('Excepción temporal para usar contraseña y segundo factor')}</summary>
-    <form className="mt-3 grid gap-3" onSubmit={e => {
+    {solicitar && (envio.isSuccess ? <SolicitudEnviada id={envio.data.idSolicitud} /> : <form className="grid gap-3" onSubmit={e => {
       e.preventDefault()
-      if (envio.isIdle && datos.success && !contexto.isFetching) envio.mutate(datos.data)
+      if (envio.isIdle && datos.success && !actualizando) envio.mutate(datos.data)
     }}>
       <Aviso>{t('La excepción permite usar contraseña y segundo factor en lugar de Passkey. El plazo comienza cuando se aplica la excepción aprobada.')}</Aviso>
       <label>{t('Duración (1 a 24 horas)')}
@@ -73,9 +89,9 @@ export function ExcepcionMfa({ id, solicitar, alcance }: { id: number; solicitar
       <label>{t('Medidas de seguridad adicionales (20 a 500 caracteres)')}
         <Textarea required maxLength={500}
           value={controles} onChange={e => definir(e.target.value)} /></label>
-      {envio.isError && <ErrorApi error={envio.error} mensaje={t('Consulta Aprobaciones antes de repetir la solicitud.')} />}
-      <Button type="submit" disabled={!datos.success || !envio.isIdle || contexto.isFetching}>{t('Solicitar aprobación')}</Button>
-    </form>
-  </details>)}
+      {envio.isError && <ErrorApi error={envio.error} mensaje={toApiError(envio.error).code === 'SOLICITUD_YA_PENDIENTE'
+        ? t('Ya hay una solicitud en curso para este usuario. Consúltala en Aprobaciones.') : t('Consulta Aprobaciones antes de repetir la solicitud.')} />}
+      <Button type="submit" disabled={!datos.success || !envio.isIdle || actualizando}>{t('Solicitar aprobación')}</Button>
+    </form>)}
   </div>
 }

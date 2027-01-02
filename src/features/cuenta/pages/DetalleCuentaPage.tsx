@@ -95,6 +95,8 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const usuario = useAuthStore(state => state.user)
   const puedeAbrir = usePuedeFuncion('cuentas.abrir', !!usuario?.roles?.some(rol => rol === 'ASESOR' || rol === 'ADMIN'))
   const mismaAgencia = usuario?.idAgencia === cuenta.idAgencia
+  // El cajero consulta las cuentas de toda la cooperativa; operar sigue exigiendo la misma agencia
+  const lectura = mismaAgencia || (usuario?.roles.includes('CAJERO') ?? false)
   const supervisor = usuario?.roles.includes('SUPERVISOR') ?? false
   const asesor = usuario?.roles.includes('ASESOR') ?? false
   const cumplimiento = usuario?.roles.includes('CUMPLIMIENTO') ?? false
@@ -107,7 +109,7 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
   const puedeRetirar = usuario?.roles.includes('CAJERO') ?? false
   const verCierre = mismaAgencia && puedeConsultarCierre && !certificados
   const verCertificados = certificados && mismaAgencia && puedeConsultarCierre
-  const verIntereses = mismaAgencia && puedeConsultarCuenta && !certificados && cuenta.tipoCuenta === 'Ahorro'
+  const verIntereses = lectura && puedeConsultarCuenta && !certificados && cuenta.tipoCuenta === 'Ahorro'
   const [pestana, setPestana] = useState<string>()
   const puedeCambiarEstado = usePuedeFuncion('cuentas.cambiarEstado', supervisor || asesor || cumplimiento)
   const accionEstado = (supervisor || cumplimiento) && cuenta.estado === 'ACTIVA' ? 'bloquear'
@@ -181,8 +183,8 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
         <Tabs.List aria-label={t("Detalle de cuenta")} className="flex flex-wrap gap-2">
           {verCertificados && <Tabs.Trigger value="certificados" className={tabClassName}>{t("Certificados")}</Tabs.Trigger>}
           <Tabs.Trigger value="movimientos" className={tabClassName}>{t("Movimientos")}</Tabs.Trigger>
-          {mismaAgencia && <Tabs.Trigger value="autorizados" className={tabClassName}>{t("Autorizados")}</Tabs.Trigger>}
-          {mismaAgencia && <Tabs.Trigger value="historial" className={tabClassName}>{t("Historial")}</Tabs.Trigger>}
+          {lectura && <Tabs.Trigger value="autorizados" className={tabClassName}>{t("Autorizados")}</Tabs.Trigger>}
+          {lectura && <Tabs.Trigger value="historial" className={tabClassName}>{t("Historial")}</Tabs.Trigger>}
           {puedeRetener && <Tabs.Trigger value="retenciones" className={tabClassName}>{t("Retenciones")}</Tabs.Trigger>}
           {verIntereses && <Tabs.Trigger value="intereses" className={tabClassName}>{t("Intereses")}</Tabs.Trigger>}
           {verCierre && <Tabs.Trigger value="cierre" className={tabClassName}>{t("Cierre")}</Tabs.Trigger>}
@@ -209,10 +211,10 @@ function DetalleCuenta({ cuenta }: { cuenta: Cuenta }) {
             />
           </Tabs.Content>
         )}
-        {mismaAgencia && (
+        {lectura && (
           <>
             <Tabs.Content value="autorizados">
-              <AutorizadosCuenta idCuenta={cuenta.idCuenta} editable={puedeAbrir && !['Anulada', 'CERRADA'].includes(cuenta.estado)} />
+              <AutorizadosCuenta idCuenta={cuenta.idCuenta} editable={mismaAgencia && puedeAbrir && !['Anulada', 'CERRADA'].includes(cuenta.estado)} />
             </Tabs.Content>
             <Tabs.Content value="historial"><HistorialCuenta idCuenta={cuenta.idCuenta} /></Tabs.Content>
           </>

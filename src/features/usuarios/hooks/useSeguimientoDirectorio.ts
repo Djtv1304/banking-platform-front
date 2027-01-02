@@ -28,8 +28,8 @@ export function useSeguimientoDirectorio(permitido: boolean) {
     guardar({ alcance, filas: [{ idSolicitud, idObjetivo, estado: 'Pendiente' }, ...nuevas.filter(s => s.idSolicitud !== idSolicitud)] })
   }
   return {
-    solicitudes, registrar, sujeto, alcance,
-    ocupado: consulta.isFetching, error: activo ? consulta.error : null,
+    solicitudes, registrar, alcance,
+    error: activo ? consulta.error : null,
     bloqueado: !activo || !consulta.isSuccess,
     actualizar: () => void consulta.refetch(),
   }

@@ -16,7 +16,7 @@ import {
   type FiltrosHistorial,
   type FormularioFiltrosHistorial,
 } from '@/features/aprobaciones/lib/historial'
-import { etiquetaObjetivo, etiquetaOperacion, responsable, idLegible } from '@/features/aprobaciones/lib/presentacion'
+import { etiquetaOperacion, objetivoLegible, responsable } from '@/features/aprobaciones/lib/presentacion'
 import { Aviso, Badge, Button, Cargando, ErrorApi, Input, InsigniaEstado, Label, Paginacion } from '@/shared/ui'
 
 const PAGE_SIZE = 20
@@ -334,7 +334,7 @@ export function PestanaHistorialAprobaciones() {
                       </td>
                       <td className="p-3">{etiquetaOperacion(item.codigoTransaccion, t)}</td>
                       <td className="p-3">
-                        {`${etiquetaObjetivo(item.tipoObjetivo, t)}: ${idLegible(item.tipoObjetivo, item.idObjetivo, t)}`}
+                        {objetivoLegible(item, t)}
                       </td>
                       <td className="p-3">{item.idAgencia ?? t('Institucional')}</td>
                       <td className="p-3">{responsable(item.solicitante)}</td>

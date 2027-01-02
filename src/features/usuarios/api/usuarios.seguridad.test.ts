@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, apiClient } from '@/shared/api'
-import { cambiarRolUsuario, cambioSinConfirmar, crearUsuario, listarUsuarios, mensajeErrorCambio } from '@/features/usuarios/api/usuarios.api'
+import { cambiarRolUsuario, cambioSinConfirmar, crearUsuario, listarUsuarios, mensajeErrorCambio, solicitudSinConfirmar } from '@/features/usuarios/api/usuarios.api'
 
 describe('E1-03 alta de usuario', () => {
   const datos = {
@@ -82,12 +82,22 @@ describe('E1-04 respuestas simuladas', () => {
     [503, 'OPERACION_NO_CONFIGURADA', false],
     [403, 'SIN_PERMISO', false],
     [409, 'ROLES_DESINCRONIZADOS', false],
+    [409, 'SOLICITUD_YA_PENDIENTE', false],
+    [409, 'USUARIO_NO_HABILITADO', false],
+    [409, 'USUARIO_PENDIENTE_DE_VINCULO', false],
     [422, 'ROLES_INCOMPATIBLES', false],
     [422, 'NIVEL_INSUFICIENTE', false],
   ] as const)('maneja %s %s', (status, code, requiereConsulta) => {
     const error = new ApiError('respuesta del servidor', status, code)
     expect(cambioSinConfirmar(error)).toBe(requiereConsulta)
     expect(mensajeErrorCambio(error)).not.toBe(error.message)
+  })
+
+  it.each([
+    [null, 'sin_conexion', true], [502, 'ERROR', true], [202, 'respuesta_invalida', true],
+    [503, 'WORKOS_NO_DISPONIBLE', false], [409, 'SOLICITUD_YA_PENDIENTE', false], [403, 'SIN_PERMISO', false],
+  ] as const)('solicitud de roles sin confirmar: %s %s', (status, code, sinConfirmar) => {
+    expect(solicitudSinConfirmar(new ApiError('', status, code))).toBe(sinConfirmar)
   })
 
   it('ante otra modificación de asignaciones en curso pide reintentar', () => {

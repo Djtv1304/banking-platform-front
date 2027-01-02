@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { expect, test, type Page } from '@playwright/test'
 import { revisarAcceso } from './helpers/revision-acceso'
 
@@ -81,6 +82,7 @@ test('SEG-I05 abre una campaña, confirma dos accesos y retira el tercero', asyn
     await page.getByRole('row', { name: new RegExp(`${persona.nombres} QA`) }).getByRole('button', { name: accion }).click()
     const dialogo = page.getByRole('dialog')
     await expect(dialogo.getByRole('button', { name: accion })).toBeDisabled()
+    if (accion === 'Confirmar') await dialogo.getByRole('checkbox').check()
     await dialogo.getByLabel('Comentario de la decisión').fill('Revisado en campaña QA')
     await dialogo.getByRole('button', { name: accion }).click()
     await expect(dialogo).toBeHidden()
@@ -142,8 +144,7 @@ test('E1-04 protege la edición propia y permite asignar varios roles a otro usu
       case '/usuarios/30/roles':
         expect(route.request().method()).toBe('PUT')
         expect(route.request().postDataJSON()).toEqual({ roles: ['CONTADOR', 'AUDITOR'] })
-        rolesOtro = ['CONTADOR', 'AUDITOR']
-        return route.fulfill({ json: otroUsuario() })
+        return route.fulfill({ status: 202, json: { idSolicitud: 55, estado: 'Pendiente', requiereAprobacion: true } })
       default:
         return route.fulfill({ status: 404, json: { detail: 'Ruta ajena al escenario' } })
     }
@@ -163,8 +164,11 @@ test('E1-04 protege la edición propia y permite asignar varios roles a otro usu
   const dialogo = page.getByRole('dialog', { name: 'Cambiar roles' })
   await expect(dialogo.getByRole('checkbox', { name: /Contador/i })).toBeChecked()
   await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
-  await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toBeVisible()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
+  await expect(page.getByText(/Solicitud #55 enviada a aprobación/)).toBeVisible()
+  await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toHaveCount(0)
+  // Aprobada y aplicada por el servidor
+  rolesOtro = ['CONTADOR', 'AUDITOR']
   await page.reload()
   await expect(rolesYAgencia.getByText(/Contador, Auditor/i)).toBeVisible({ timeout: 15_000 })
   await agencias.getByRole('checkbox', { name: /Sucursal Sur/ }).check()
@@ -257,9 +261,12 @@ for (const resultado of ['Rechazada', 'Ejecutada'] as const) {
     await page.route('**/api/v1/**', (route) => {
       const path = new URL(route.request().url()).pathname
       if (path === '/api/v1/usuarios/32/roles') {
-        escrituras++
+        if (escrituras++) return route.fulfill({ status: 409, json: { code: 'SOLICITUD_YA_PENDIENTE' } })
         return route.fulfill({ status: 202, json: { idSolicitud: 123, estado: 'Pendiente', requiereAprobacion: true } })
       }
+      if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(escrituras ? [{
+        ...solicitudPropia(123, 'Directorio', '32', estado), codigoTransaccion: 'SEG-USUARIO-ROLES', tipoObjetivo: 'UsuarioRoles',
+      }] : []) })
       if (path === '/api/v1/aprobaciones/123') {
         return route.fulfill({ json: {
           idSolicitud: 123, codigoTransaccion: 'SEG-USUARIO-ROLES', tipoObjetivo: 'UsuarioRoles', idObjetivo: '32',
@@ -277,26 +284,41 @@ for (const resultado of ['Rechazada', 'Ejecutada'] as const) {
     })
 
     await page.goto('/usuarios/32')
-    const fichaRoles = page.getByRole('listitem').filter({ hasText: 'Define los m\u00f3dulos' })
+    const fichaRoles = page.getByRole('listitem').filter({ has: page.getByText('Roles', { exact: true }) })
     await fichaRoles.getByRole('button', { name: 'Cambiar' }).click()
     const dialogo = page.getByRole('dialog')
-    await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
-    await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
-    await expect(page.getByText('Solicitud de roles #123 \u00b7 Pendiente')).toBeVisible()
+    const guardar = async () => {
+      await dialogo.getByRole('checkbox', { name: /Auditor/i }).check()
+      await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
+    }
+    await guardar()
+    const aviso = page.getByRole('status').filter({ hasText: 'Solicitud #123 enviada a aprobación.' })
+    await expect(aviso).toBeVisible()
     await expect(fichaRoles.getByRole('button')).toBeDisabled()
     await expect(fichaRoles).not.toContainText('Auditor')
-    await page.getByRole('link', { name: 'Consultar solicitud' }).click()
+    await expect(page.getByRole('button', { name: /Actualizar estado/ })).toHaveCount(0)
+    const fila = await verEnAprobaciones(page, 123)
+    await expect(fila).toContainText('Roles de usuario: 32')
+    await expect(fila).toContainText('Pendiente')
+    await fila.getByRole('link').click()
     await expect(page.getByRole('heading', { name: 'Solicitud #123' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
     estado = resultado
     await page.getByRole('button', { name: 'Actualizar estado', exact: true }).click()
     await expect(page.getByText(resultado, { exact: true })).toBeVisible()
     await page.getByRole('link', { name: 'Consultar ficha del usuario' }).click()
-    await page.getByRole('button', { name: 'Actualizar estado de la solicitud' }).click()
+    // La ficha se libera sola al resolverse la solicitud
     await expect(fichaRoles.getByRole('button')).toBeEnabled()
+    await expect(aviso).toHaveCount(0)
     if (resultado === 'Ejecutada') await expect(fichaRoles).toContainText('Auditor')
     else await expect(fichaRoles).not.toContainText('Auditor')
     expect(escrituras).toBe(1)
+    if (resultado === 'Ejecutada') return
+    // Otra solicitud en curso que esta sesión no conoce: la rechaza el servidor y se explica
+    await fichaRoles.getByRole('button', { name: 'Cambiar' }).click()
+    await guardar()
+    await expect(dialogo.getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
+    expect(escrituras).toBe(2)
   })
 }
 
@@ -312,15 +334,15 @@ test('E1-04 conserva el borrador ante jerarqu\u00eda e incompatibilidad', async 
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  await page.getByRole('listitem').filter({ hasText: 'Define los m\u00f3dulos' }).getByRole('button', { name: 'Cambiar' }).click()
+  await page.getByRole('listitem').filter({ has: page.getByText('Roles', { exact: true }) }).getByRole('button', { name: 'Cambiar' }).click()
   const dialogo = page.getByRole('dialog')
   const auditor = dialogo.getByRole('checkbox', { name: /Auditor/i })
   await auditor.check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
   await expect(dialogo.getByText(/nivel de autorizaci\u00f3n es insuficiente/)).toBeVisible()
   await expect(auditor).toBeChecked()
   await dialogo.getByRole('checkbox', { name: /Contador/i }).check()
-  await dialogo.getByRole('button', { name: 'Guardar roles' }).click()
+  await dialogo.getByRole('button', { name: 'Enviar a aprobación' }).click()
   await expect(dialogo.getByText(/impide combinar los roles/)).toBeVisible()
   await expect(auditor).toBeChecked()
 })
@@ -409,9 +431,10 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
       escrituras++
       expect(route.request().method()).toBe('POST')
       expect(route.request().postDataJSON()).toEqual(propuesta)
-      return error ? route.fulfill({ status: 409, json: { traceId: 'qa-traza-mfa', code: 'EXCEPCION_INVALIDA' } })
+      return error ? route.fulfill({ status: 409, json: { traceId: 'qa-traza-mfa', code: 'SOLICITUD_YA_PENDIENTE' } })
         : route.fulfill({ status: 202, json: { idSolicitud: 75 } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(escrituras > 1 ? [solicitudPropia(75, 'Personal', '32')] : []) })
     if (path === '/api/v1/aprobaciones/75') return route.fulfill({ json: {
       idSolicitud: 75, codigoTransaccion: 'SEG-MFA-EXCEPCION', tipoObjetivo: 'Personal', idObjetivo: '32',
       estado: 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
@@ -421,16 +444,16 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
     } })
     return responderBase(route)
   })
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   if (process.env.VITE_SEG009_QA !== '1') {
-    await expect(page.getByText(/excepciones temporales para usar contraseña y segundo factor/)).toBeVisible()
+    await expect(page.getByText(/excepciones temporales para usar contraseña y segundo factor/)).toHaveCount(0)
     expect(escrituras).toBe(0)
     return
   }
   async function solicitar() {
+    await page.getByRole('button', { name: 'Gestionar excepción temporal de MFA' }).click()
     await expect(page.getByText(error ? 'Revocada por corte de acceso' : 'Fuera del plazo')).toBeVisible()
     await expect(page.getByText('Dentro del plazo', { exact: true })).toHaveCount(0)
-    await page.getByText('Excepción temporal para usar contraseña y segundo factor', { exact: true }).click()
     await page.getByLabel('Motivo (10').fill(propuesta.motivo)
     await page.getByLabel('Medidas de seguridad adicionales (20').fill(propuesta.controles)
     const enviar = page.getByRole('button', { name: 'Solicitar aprobación' })
@@ -441,10 +464,14 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
   }
   await solicitar()
   await expect(page.getByText('qa-traza-mfa').first()).toBeVisible()
+  await expect(page.getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
   error = false
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   await solicitar()
-  await page.getByRole('link', { name: 'Ver solicitud #75' }).click()
+  const fila = await verEnAprobaciones(page, 75)
+  await expect(fila).toContainText('Excepción temporal de MFA: Usuario #32')
+  await expect(fila).toContainText('Pendiente')
+  await fila.getByRole('link').click()
   await expect(page.getByRole('heading', { name: 'Excepción temporal para usar contraseña y segundo factor' })).toBeVisible()
   await expect(page.getByText('Medidas de seguridad adicionales', { exact: true })).toBeVisible()
   await expect(page.getByText(propuesta.controles)).toBeVisible()
@@ -456,13 +483,43 @@ test('SEG009 · excepción para usar contraseña y segundo factor y revisión in
   expect(escrituras).toBe(2)
 })
 
-async function seleccionarPersonal(page: import('@playwright/test').Page) {
+/** Solicitud propia tal como la entrega la bandeja «mias» */
+function solicitudPropia(idSolicitud: number, tipoObjetivo: 'Directorio' | 'Personal', idObjetivo: string, estado = 'Pendiente') {
+  return {
+    idSolicitud, codigoTransaccion: tipoObjetivo === 'Personal' ? 'SEG-MFA-EXCEPCION' : 'SEG-DIRECTORIO', tipoObjetivo, idObjetivo,
+    estado, idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z', solicitante: { sujeto: 'qa1', nombre: 'Admin QA', idInterno: 29 },
+    resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
+    puedeAprobar: false, puedeRechazar: false, puedeCancelar: false,
+  }
+}
+
+const bandejaPropia = (items: unknown[]) => ({ items, total: items.length, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 })
+
+/** Usuarios ya no sigue solicitudes: el estado se consulta solo en Aprobaciones */
+async function sinSeguimiento(page: Page) {
+  await expect(page.getByText(/Mis solicitudes de directorio|Historial de solicitudes/)).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Actualizar estado' })).toHaveCount(0)
+}
+
+/** Desde la confirmación abre «Mis solicitudes» y devuelve la fila de la solicitud */
+async function verEnAprobaciones(page: Page, id: number) {
+  const aviso = page.getByRole('status').filter({ hasText: 'Puedes consultarla en Aprobaciones, en «Mis solicitudes».' })
+  await expect(aviso).toContainText(String(id))
+  await sinSeguimiento(page)
+  await aviso.getByRole('link', { name: 'Ir a Mis solicitudes' }).click()
+  await expect(page).toHaveURL(/\/aprobaciones\?bandeja=mias$/)
+  await expect(page.getByRole('button', { name: 'Mis solicitudes', exact: true })).toHaveAttribute('aria-pressed', 'true')
+  return page.getByRole('table', { name: 'Mis solicitudes' }).getByRole('row').filter({ has: page.getByRole('link', { name: '#' + id, exact: true }) })
+}
+
+async function abrirFicha(page: import('@playwright/test').Page) {
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
+  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveCount(0)
   const busqueda = page.waitForRequest(req => req.url().endsWith('/usuarios/busqueda') && req.postDataJSON().q === 'Ana')
   await page.getByLabel('Buscar', { exact: true }).fill('Ana')
   await busqueda
-  await page.getByRole('button', { name: 'Seleccionar a cajero.e104' }).click()
+  await page.locator('a[href="/usuarios/32"]:visible').first().click()
+  await expect(page.getByRole('region', { name: 'Acceso', exact: true })).toBeVisible()
 }
 
 function responderBase(route: import('@playwright/test').Route) {
@@ -547,7 +604,7 @@ const accesoDirectorio = {
   politica: { intentos: 3, minutosBloqueo: 30, diasSinUso: 90, minutosInactividad: 15 },
 }
 
-test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }) => {
+test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización parcial', async ({ page }, testInfo) => {
   test.setTimeout(90000)
   await page.setViewportSize({ width: 390, height: 844 })
   const movimientos: unknown[] = []
@@ -574,6 +631,8 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
       aprobada = true
       return route.fulfill({ json: { idSolicitud: 71, estado: 'Ejecutada' } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(
+      movimientos.length && sujeto === 'qa1' ? [solicitudPropia(71, 'Directorio', '32')] : []) })
     if (path === '/api/v1/aprobaciones/71') return route.fulfill({ json: {
       idSolicitud: 71, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
       estado: aprobada ? 'Ejecutada' : 'Pendiente', idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z',
@@ -589,29 +648,41 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
     }
     return responderBase(route)
   })
-  await page.goto('/usuarios/32')
-  await expect(page.getByRole('region', { name: 'Seguridad y acceso' })).toBeVisible()
-  await expect(page.getByText('Gestionar vigencia y baja')).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Mis solicitudes de directorio' })).toHaveCount(0)
-  await seleccionarPersonal(page)
-  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
+  await abrirFicha(page)
+  const tarjeta = page.getByRole('region', { name: 'Acceso', exact: true })
+  await expect(tarjeta.getByRole('heading', { name: 'Seguridad y acceso' })).toHaveCount(0)
+  await expect(tarjeta.getByText('Estado administrativo')).toHaveCount(1)
+  await expect(tarjeta.getByText('Baja laboral')).toBeVisible()
+  for (const [width, colorScheme] of [[1366, 'light'], [390, 'dark']] as const) {
+    await page.setViewportSize({ width, height: 844 })
+    await page.emulateMedia({ colorScheme })
+    await page.reload()
+    await expect(tarjeta.getByText('Baja laboral')).toBeVisible()
+    await expect(page.locator('html')).toHaveCSS('color-scheme', colorScheme)
+    expect(await tarjeta.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await page.setViewportSize({ width, height: 1400 })
+    await tarjeta.screenshot({ path: testInfo.outputPath('acceso-' + colorScheme + '.png') })
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Cambiar vigencia' }).click()
   const dialogo = page.getByRole('dialog')
-  await expect(dialogo.getByRole('checkbox', { checked: true })).toHaveCount(3)
-  await expect(dialogo.getByRole('checkbox', { name: 'Cajero', exact: true })).toBeChecked()
+  // Los roles se gestionan solo en «Rol y agencia»
+  await expect(dialogo.getByRole('checkbox')).toHaveCount(1)
   await expect(dialogo.getByLabel('Soporte temporal', { exact: false })).toBeChecked()
-  await expect(dialogo.getByLabel('Desde (inclusive)')).toHaveValue('2026-01-10T08:00')
-  await expect(dialogo.getByLabel('Hasta (exclusivo)')).toHaveValue('2026-01-12T08:00')
-  await dialogo.getByLabel('Confirmo el reemplazo', { exact: false }).check()
+  await expect(dialogo.getByText(/termina exactamente/)).toBeVisible()
+  await expect(dialogo.getByLabel('Inicio de vigencia')).toHaveValue('2026-01-10T08:00')
+  await expect(dialogo.getByLabel('Fin de vigencia')).toHaveValue('2026-01-12T08:00')
   await expect(dialogo.getByRole('button', { name: 'Enviar a aprobación' })).toBeDisabled()
-  await dialogo.getByLabel('Hasta (exclusivo)').fill('')
-  await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
+  await dialogo.getByLabel('Fin de vigencia').fill('')
   const enviar = page.getByRole('button', { name: 'Enviar a aprobación' })
   await expect(enviar).toBeDisabled()
-  await page.getByLabel('Hasta (exclusivo)').fill('2026-01-11T08:00')
-  await page.getByLabel('Confirmo el reemplazo', { exact: false }).check()
+  await page.getByLabel('Fin de vigencia').fill('2026-01-11T08:00')
   await enviar.click()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await page.getByRole('link', { name: 'Ver solicitud #71' }).click()
+  for (const nombre of ['Cambiar vigencia', 'Solicitar baja']) await expect(page.getByRole('button', { name: nombre })).toBeDisabled()
+  await expect(page.getByRole('listitem').filter({ has: page.getByText('Roles', { exact: true }) }).getByRole('button', { name: 'Cambiar' })).toBeDisabled()
+  const fila = await verEnAprobaciones(page, 71)
+  await expect(fila).toContainText('Directorio de usuarios: Roles, vigencia o baja del usuario #32')
+  await fila.getByRole('link').click()
   expect(movimientos).toEqual([{ accion: 'Cambio', usuario: 32, roles: ['CAJERO', 'ASESOR'], soporte: true,
     desde: accesoDirectorio.vigenteDesde, hasta: '2026-01-11T08:00:00-05:00' }])
   await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible({ timeout: 25000 })
@@ -625,19 +696,149 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   await expect(page.getByRole('main').locator('header').getByText('Ejecutada')).toBeVisible()
   await expect(page.getByText('Se aplicó el cambio.')).toHaveCount(0)
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Usuarios', exact: true }).press('ArrowRight')
-  await expect(page.getByRole('tab', { name: 'Directorio corporativo' })).toHaveAttribute('aria-selected', 'true')
-  await page.getByRole('button', { name: 'Sincronizar directorio' }).click()
-  await page.getByRole('button', { name: 'Confirmar sincronización' }).click()
-  await expect(page.getByText(/Procesamiento parcial/)).toBeVisible()
-  await expect(page.getByText('qa-sync-1070')).toBeVisible()
+  await sinSeguimiento(page)
+  const encabezado = page.getByRole('main').locator('header').filter({ has: page.getByRole('heading', { name: 'Usuarios del sistema' }) })
+  const sincronizar = encabezado.getByRole('button', { name: 'Sincronizar directorio' })
+  const nuevoUsuario = encabezado.getByRole('button', { name: 'Nuevo usuario' })
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: 844 })
+    const [a, b] = [(await sincronizar.boundingBox())!, (await nuevoUsuario.boundingBox())!]
+    expect(a.height).toBe(b.height)
+    if (width === 1280) expect(a.y).toBe(b.y)
+    await page.screenshot({ path: testInfo.outputPath(`usuarios-${width}.png`) })
+  }
+  await sincronizar.click()
+  const confirmacion = page.getByRole('dialog', { name: 'Sincronizar directorio' })
+  await confirmacion.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(confirmacion).toHaveCount(0)
+  expect(sincronizaciones).toBe(0)
+  await sincronizar.click()
+  await confirmacion.getByRole('button', { name: 'Confirmar sincronización' }).click()
+  await expect(confirmacion.getByText(/Procesamiento parcial/)).toBeVisible()
+  await expect(confirmacion.getByText('qa-sync-1070')).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('sincronizacion.png') })
+  await confirmacion.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
+  await expect(confirmacion).toHaveCount(0)
   expect(sincronizaciones).toBe(1)
   expect(movimientos).toHaveLength(1)
 })
 
-test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la ficha', async ({ page }) => {
+test('SEG-I04 · «Cambiar» roles solicita la aprobación en el servidor y conserva la vigencia', async ({ page }, testInfo) => {
+  test.setTimeout(90_000)
+  const movimientos: unknown[] = []
+  const cambios: unknown[] = []
+  let bandeja: unknown[] = []
+  let usuario = { ...usuarioSeguridad, roles: ['CAJERO', 'ASESOR'] }
+  const aceptada = (idSolicitud: number) => ({ status: 202, json: { idSolicitud, estado: 'Pendiente', requiereAprobacion: true } })
+  let respuesta: { status: number; json: unknown } = aceptada(60)
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:directorio:solicitar', 'usuariosEditar'], idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuario })
+    if (path === '/api/v1/usuarios/32/roles') {
+      expect(req.method()).toBe('PUT')
+      cambios.push(req.postDataJSON())
+      if (respuesta.status === 202 && cambios.length === 1) bandeja = [solicitudPropia(60, 'Directorio', '32')]
+      return route.fulfill(respuesta)
+    }
+    if (path === '/api/v1/usuarios/directorio/movimientos') movimientos.push(req.postDataJSON())
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia(bandeja) })
+    const detalle = path.match(/^\/api\/v1\/aprobaciones\/(6\d)$/)
+    if (detalle) return route.fulfill({ json: {
+      ...solicitudPropia(Number(detalle[1]), 'Directorio', '32'), antes: {}, despues: {}, eventos: [],
+    } })
+    return responderBase(route)
+  })
+  const region = page.getByRole('region', { name: 'Rol y agencia' })
+  const cambiar = region.getByRole('listitem').first().getByRole('button', { name: 'Cambiar' })
+  const vigencia = page.getByRole('button', { name: 'Cambiar vigencia' })
+  const baja = page.getByRole('button', { name: 'Solicitar baja' })
+  const dialogo = page.getByRole('dialog', { name: 'Cambiar roles' })
+  const enviar = dialogo.getByRole('button', { name: 'Enviar a aprobación' })
+  const enviadas = page.getByText(/Solicitud #\d+ enviada a aprobación/)
+
+  // Retirar un rol: solo viajan los roles, y el 202 y la bandeja producen un único aviso
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  await expect(dialogo.getByText(/La vigencia actual se conserva/)).toBeVisible()
+  await expect(enviar).toBeDisabled()
+  await dialogo.getByRole('checkbox', { name: /Asesor/ }).uncheck()
+  await page.screenshot({ path: testInfo.outputPath('roles.png') })
+  await enviar.click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(region.getByText(/Ya hay una solicitud en curso para este usuario/)).toBeVisible()
+  for (const boton of [cambiar, vigencia, baja]) await expect(boton).toBeDisabled()
+  await expect(enviadas).toHaveCount(1)
+  expect(cambios).toEqual([{ roles: ['CAJERO'] }])
+  await expect(await verEnAprobaciones(page, 60)).toContainText('Roles, vigencia o baja del usuario #32')
+
+  // Otorgar Administrador usa la misma ruta; su solicitud no impide la baja
+  bandeja = []
+  respuesta = aceptada(61)
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  await dialogo.getByRole('checkbox', { name: /Administrador/ }).check()
+  await enviar.click()
+  await expect(page.getByText(/Solicitud #61 enviada a aprobación/)).toBeVisible()
+  expect(cambios[1]).toEqual({ roles: ['CAJERO', 'ASESOR', 'ADMIN'] })
+  for (const boton of [cambiar, vigencia]) await expect(boton).toBeDisabled()
+  await expect(baja).toBeEnabled()
+
+  // Un rechazo o una respuesta incierta conservan el borrador y no bloquean la ficha
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  const auditor = dialogo.getByRole('checkbox', { name: /Auditor/ })
+  await auditor.check()
+  for (const [status, code, texto] of [
+    [409, 'SOLICITUD_YA_PENDIENTE', /Ya hay una solicitud en curso para este usuario/],
+    [409, 'USUARIO_NO_HABILITADO', /haber iniciado sesión al menos una vez/],
+    [403, 'SIN_PERMISO', /No tienes permiso para ejecutar este cambio/],
+    [502, 'ERROR', /Consulta Aprobaciones antes de repetir la solicitud/],
+  ] as const) {
+    respuesta = { status, json: { code, traceId: 'qa-roles' } }
+    await enviar.click()
+    await expect(dialogo.getByRole('alert')).toContainText(texto)
+    await expect(auditor).toBeChecked()
+    await expect(enviar).toBeEnabled()
+  }
+  // 200: ya tenía los roles pedidos; no se anuncia ninguna solicitud
+  usuario = { ...usuario, roles: ['CAJERO', 'ASESOR', 'AUDITOR'] }
+  respuesta = { status: 200, json: usuario }
+  await enviar.click()
+  await expect(page.getByText(/Ana QA ya tiene estos roles: .*Auditor/)).toBeVisible()
+  await expect(enviadas).toHaveCount(0)
+  await expect(cambiar).toBeEnabled()
+
+  // Inactivo: se admite. Invitado: un solo rol y nunca Administrador
+  usuario = { ...usuario, roles: ['CAJERO'], estado: 'Inactivo' }
+  await page.goto('/usuarios/32')
+  await expect(cambiar).toBeEnabled()
+  await expect(vigencia).toBeEnabled()
+  usuario = { ...usuario, estado: 'Activo', vinculado: false }
+  respuesta = aceptada(62)
+  await page.goto('/usuarios/32')
+  await cambiar.click()
+  await expect(dialogo.getByText(/Elige un solo rol/)).toBeVisible()
+  await expect(dialogo.getByRole('checkbox')).toHaveCount(0)
+  await expect(dialogo.getByRole('radio', { name: /Administrador/ })).toBeDisabled()
+  await dialogo.getByRole('radio', { name: /Contador/ }).check()
+  await expect(dialogo.getByRole('radio', { checked: true })).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('roles-invitado.png') })
+  await enviar.click()
+  await expect(page.getByText(/Solicitud #62 enviada a aprobación/)).toBeVisible()
+  expect(cambios.at(-1)).toEqual({ roles: ['CONTADOR'] })
+  expect(movimientos).toEqual([])
+})
+
+test('SEG-I04.4 · alta por invitación con aprobación, baja mínima y restricciones de la ficha', async ({ page }) => {
   test.setTimeout(90000)
   const movimientos: unknown[] = []
+  const huellaAlta = createHash('sha256').update('alta@example.org').digest('base64url')
   let permiso = true
   let propia = false
   await page.route('**/api/v1/**', async route => {
@@ -656,13 +857,18 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
         idSolicitud: 80 + movimientos.length, estado: 'Pendiente', requiereAprobacion: true,
       } })
     }
+    if (path === '/api/v1/aprobaciones') return route.fulfill({ json: bandejaPropia([
+      solicitudPropia(82, 'Directorio', '32'), solicitudPropia(81, 'Directorio', huellaAlta)].slice(2 - movimientos.length)) })
     return responderBase(route)
   })
+  // Ninguna alta de quien puede solicitarla al directorio debe saltarse la aprobación
+  let altasDirectas = 0
+  page.on('request', req => { if (req.method() === 'POST' && req.url().endsWith('/api/v1/usuarios')) altasDirectas++ })
   await page.goto('/usuarios')
-  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
-  await page.getByRole('button', { name: 'Solicitar alta' }).click()
-  await expect(page.getByText('Sincronizar directorio')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toHaveCount(0)
+  const nuevo = page.getByRole('button', { name: 'Nuevo usuario' })
+  await nuevo.click()
+  await expect(page.getByText('La invitación requiere aprobación independiente y sincronización.')).toBeVisible()
   const persona = { nombres: 'Ana', apellidos: 'QA', email: 'alta@example.org', username: 'alta.qa', cedula: '1724016660' }
   async function proponer() {
     for (const [campo, valor] of Object.entries(persona)) await page.locator('#usuario-' + campo).fill(valor)
@@ -671,38 +877,37 @@ test('SEG-I04.4 · alta por invitación, baja mínima y restricciones de la fich
     await page.getByRole('dialog').getByRole('button', { name: 'Solicitar alta' }).click()
   }
   await proponer()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await expect(page.getByRole('link', { name: 'Ver solicitud #81' })).toBeVisible()
-  await page.getByRole('button', { name: 'Solicitar alta' }).click()
+  const alta = await verEnAprobaciones(page, 81)
+  await expect(alta).toContainText('Directorio de usuarios: Alta de usuario')
+  await expect(page.getByText(huellaAlta)).toHaveCount(0)
+  // Con la sesión recargada, la bandeja sigue impidiendo repetir el alta
+  await page.goto('/usuarios')
+  await nuevo.click()
   await proponer()
-  await expect(page.getByText(/Ya tienes una solicitud de alta/)).toBeVisible()
+  await expect(page.getByText(/Ya hay una solicitud de alta en curso para este correo/)).toBeVisible()
   await page.keyboard.press('Escape')
   expect(movimientos).toEqual([{ accion: 'Alta', alta: { ...persona, rol: 'CAJERO', idAgencia: '001', idAgencias: ['001'] } }])
-  await seleccionarPersonal(page)
-  await page.getByRole('button', { name: 'Gestionar vigencia y baja' }).click()
-  await page.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
+  expect(altasDirectas).toBe(0)
+  await abrirFicha(page)
+  await page.getByRole('button', { name: 'Solicitar baja' }).click()
   const confirmarBaja = page.getByRole('button', { name: 'Enviar baja a aprobación' })
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('todas sus agencias')
   await expect(confirmarBaja).toBeDisabled()
   await page.getByLabel('Confirmo la solicitud de baja', { exact: false }).check()
   await confirmarBaja.click()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await expect(page.getByRole('link', { name: 'Ver solicitud #82' })).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
+  await expect(page.getByRole('button', { name: 'Solicitar baja' })).toBeDisabled()
+  const baja = await verEnAprobaciones(page, 82)
+  await expect(baja).toContainText('Directorio de usuarios: Roles, vigencia o baja del usuario #32')
+  await expect(page.getByRole('link', { name: '#81', exact: true })).toBeVisible()
   expect(movimientos[1]).toEqual({ accion: 'Baja', usuario: 32 })
-  await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toBeDisabled()
-  await page.getByRole('button', { name: 'Volver al listado de personal' }).click()
-  await expect(page.getByLabel('Buscar', { exact: true })).toHaveValue('Ana')
-  propia = true
-  await seleccionarPersonal(page)
-  await expect(page.getByText('No puedes gestionar tu propia cuenta desde el directorio.')).toBeVisible()
+  expect(movimientos).toHaveLength(2)
   for (const esPropia of [true, false]) {
     propia = esPropia
     permiso = esPropia
     await page.goto('/usuarios/32')
     await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
     await expect(page.getByText('Sin bloqueo', { exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /Cambiar vigencia|Solicitar baja/ })).toHaveCount(0)
   }
 })
 
@@ -738,7 +943,7 @@ test('Seguridad y acceso · verifica la identidad en el servidor antes del desbl
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  const panel = page.getByRole('region', { name: 'Seguridad y acceso' })
+  const panel = page.getByRole('region', { name: 'Acceso', exact: true })
   const boton = panel.getByRole('button', { name: 'Desbloquear acceso' })
   const actualizar = panel.getByRole('button', { name: 'Actualizar' })
   await expect(panel.getByText('Bloqueo temporal')).toBeVisible()
@@ -791,16 +996,15 @@ test('SEG-I04 · autorización efectiva, cancelación y código de soporte de ba
     return responderBase(route)
   })
   await page.goto('/usuarios/32')
-  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  const gestionar = page.getByRole('button', { name: 'Solicitar baja' })
   await expect(page.getByRole('heading', { name: 'Ana QA' })).toBeVisible()
   await expect(gestionar).toHaveCount(0)
   administrar = true
-  await seleccionarPersonal(page)
+  await abrirFicha(page)
   const dialogo = page.getByRole('dialog')
   for (const cancelar of [true, false]) {
     await gestionar.click()
     expect(await dialogo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    await dialogo.getByRole('combobox', { name: 'Movimiento' }).selectOption('Baja')
     const confirmar = dialogo.getByLabel('Confirmo la solicitud de baja', { exact: false })
     await expect(confirmar).not.toBeChecked()
     await confirmar.check()
@@ -848,7 +1052,7 @@ test('SEG-I04 · bloquea la reactivación ante baja registrada o ficha inaccesib
   await expect(aviso).toBeVisible()
   await expect(activar).toBeDisabled()
   await expect(page.getByRole('button', { name: 'Desbloquear acceso' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Gestionar vigencia y baja' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Cambiar vigencia|Solicitar baja/ })).toHaveCount(0)
   caso = 'error'
   await page.reload()
   await expect(page.getByText(/No pudimos consultar el acceso/)).toBeVisible()
@@ -893,7 +1097,7 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
     } })
     return responderBase(route)
   })
-  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
+  const gestionar = page.getByRole('button', { name: 'Cambiar vigencia' })
   const desbloquear = page.getByRole('button', { name: 'Desbloquear acceso' })
   await page.goto('/usuarios/32')
   await expect(page.getByText('Identidad verificada', { exact: true })).toBeVisible()
@@ -905,10 +1109,8 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   await expect(page.getByRole('button', { name: /Solicitar alta|Sincronizar directorio/ })).toHaveCount(0)
   roles = ['ADMIN', 'SUPERVISOR']
   await page.goto('/usuarios/32')
-  await expect(gestionar).toHaveCount(0)
-  await expect(desbloquear).toBeVisible()
-  await seleccionarPersonal(page)
   await expect(gestionar).toBeVisible()
+  await expect(desbloquear).toBeVisible()
   async function decisiones(aprobar: number, rechazar: number, cancelar: number) {
     await page.goto('/aprobaciones/71')
     await expect(page.getByRole('heading', { name: 'Solicitud #71' })).toBeVisible()
@@ -949,104 +1151,158 @@ test('SEG-I04 · roles combinados, permisos directos y decisiones independientes
   acciones = { puedeAprobar: false, puedeRechazar: false, puedeCancelar: true }
   await decisiones(0, 0, 1)
   await page.goto('/usuarios')
-  await page.getByRole('tab', { name: 'Directorio corporativo' }).click()
   await expect(page.getByRole('button', { name: 'Sincronizar directorio' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Solicitar alta' })).toHaveCount(0)
 })
 
-test('SEG-I04 · seguimiento del directorio entre sesiones y sincronización sin duplicados', async ({ page, browser, baseURL }) => {
+test('SEG-I04 · las solicitudes en curso bloquean duplicados y su estado se consulta en Aprobaciones', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.setViewportSize({ width: 375, height: 812 })
   let estado = 'Pendiente'
   let error = false
   let escrituras = 0
-  const solicitud = () => ({
-    idSolicitud: 91, codigoTransaccion: 'SEG-DIRECTORIO', tipoObjetivo: 'Directorio', idObjetivo: '32',
-    estado, idAgencia: null, fechaSolicitud: '2026-11-24T12:00:00Z', solicitante: { sujeto: 'qa1', nombre: null, idInterno: 29 },
-    resolutor: null, fechaResolucion: null, comentario: null, codigoError: null,
-    puedeAprobar: false, puedeRechazar: false, puedeCancelar: estado === 'Pendiente',
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url())
+    const path = url.pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
+      permisos: ['seg:directorio:solicitar'], idOrganizacion: 'org_qa', idAgencia: '001',
+    } })
+    if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
+    if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
+    if (path === '/api/v1/aprobaciones') {
+      expect(url.searchParams.get('bandeja')).toBe('mias')
+      if (error) return route.fulfill({ status: 503, json: { code: 'ERROR', traceId: 'qa-traza-directorio' } })
+      return route.fulfill({ json: bandejaPropia([solicitudPropia(91, 'Directorio', '32', estado), solicitudPropia(92, 'Directorio', '33')]) })
+    }
+    if (path === '/api/v1/aprobaciones/91') return route.fulfill({ json: {
+      ...solicitudPropia(91, 'Directorio', '32', estado), antes: {}, despues: { accion: 'Cambio', roles: ['CAJERO'] }, eventos: [],
+    } })
+    if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
+    return responderBase(route)
   })
-  async function iniciar(p: Page) {
-    await p.route('**/api/v1/**', async route => {
-      const req = route.request()
-      const url = new URL(req.url())
-      const path = url.pathname
-      if (path === '/api/v1/auth/me') return route.fulfill({ json: {
-        idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'],
-        permisos: ['seg:directorio:solicitar'], idOrganizacion: 'org_qa', idAgencia: '001',
-      } })
-      if (path === '/api/v1/usuarios/32/acceso') return route.fulfill({ json: accesoDirectorio })
-      if (path === '/api/v1/usuarios/32') return route.fulfill({ json: usuarioSeguridad })
-      if (path === '/api/v1/aprobaciones') {
-        expect(url.searchParams.get('bandeja')).toBe('mias')
-        if (error) return route.fulfill({ status: 503, json: { code: 'ERROR', traceId: 'qa-traza-directorio' } })
-        return route.fulfill({ json: { items: [solicitud(), { ...solicitud(), idObjetivo: '33', idSolicitud: 92 }],
-          total: 2, page: 1, pageSize: 100, pendientesParaMi: 0, diasResaltar: 12 } })
-      }
-      if (path === '/api/v1/aprobaciones/91' || path === '/api/v1/aprobaciones/92') return route.fulfill({ json: {
-        ...solicitud(), ...(path.endsWith('/92') ? { idSolicitud: 92, idObjetivo: '33' } : {}), antes: {}, despues: { accion: 'Cambio', roles: ['CAJERO'] }, eventos: [],
-      } })
-      if (path === '/api/v1/usuarios/directorio/movimientos') escrituras++
-      return responderBase(route)
-    })
-    await seleccionarPersonal(p)
-    await p.getByRole('tab', { name: /^Solicitudes/ }).click()
-    return p.getByRole('region', { name: 'Mis solicitudes de directorio' })
+  const gestionar = page.getByRole('button', { name: 'Cambiar vigencia' })
+  const enCurso = page.getByText(/Solicitud #91 enviada a aprobación/)
+  await page.goto('/usuarios')
+  await expect(page.getByRole('button', { name: 'Nuevo usuario' })).toBeEnabled()
+  await sinSeguimiento(page)
+  for (const actual of ['Pendiente', 'Aprobada']) {
+    estado = actual
+    await abrirFicha(page)
+    await expect(enCurso).toBeVisible()
+    await expect(gestionar).toBeDisabled()
+    await sinSeguimiento(page)
   }
-  const panel = await iniciar(page)
-  await expect(panel.getByRole('link', { name: 'Ver solicitud #91' })).toHaveAttribute('href', '/aprobaciones/91')
-  await expect(panel.getByText('Solicitud #92')).toBeVisible()
-  await expect(page.getByRole('tab', { name: 'Solicitudes 2' })).toBeVisible()
-  await expect(page.getByLabel('Buscar', { exact: true })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Solicitar alta' })).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
-  await expect(panel).toHaveCount(0)
 
-  const gestionar = page.getByRole('button', { name: 'Gestionar vigencia y baja' })
-  await expect(gestionar).toBeDisabled()
-  await seleccionarPersonal(page)
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-
-  await expect(panel.getByText('Pendiente', { exact: true })).toHaveCount(2)
-  estado = 'Aprobada'
-  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
-  await expect(page.getByRole('tab', { name: 'Solicitudes', exact: true })).toBeVisible()
-  await expect(panel.getByText('Aprobada', { exact: true })).toHaveCount(2)
-  await page.getByRole('tab', { name: /^Personal/ }).click()
-  await expect(gestionar).toBeDisabled()
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-
-  const nueva = await browser.newPage({ baseURL, viewport: page.viewportSize(), locale: 'es-EC' })
-  try {
-    estado = 'Ejecutada'
-    await nueva.emulateMedia({ colorScheme: 'dark' })
-    await nueva.setViewportSize({ width: 375, height: 812 })
-    const nuevo = await iniciar(nueva)
-    await nuevo.getByText(/Historial de solicitudes/).click()
-    await expect(nuevo.getByText('Ejecutada', { exact: true })).toHaveCount(2)
-    await expect(nuevo.getByText(/pendiente de sincronizaci.n/)).toHaveCount(2)
-    expect(await nuevo.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
-    await nuevo.getByRole('link', { name: 'Ver solicitud #91' }).click()
-    await expect(nueva.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
-    await expect(nueva.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
-    const tabla = nueva.getByRole('table', { name: 'Comparación del estado anterior y el cambio propuesto' })
-    await expect(tabla.getByRole('rowheader')).toHaveCount(6)
-    await expect(tabla.getByText('CAJERO')).toBeVisible()
-    await expect(tabla.locator('mark')).toHaveCount(0)
-    await expect(tabla).not.toContainText('Información histórica no disponible')
-    expect(await tabla.evaluate(el => el.scrollWidth <= el.parentElement!.clientWidth + 1)).toBe(true)
-  } finally {
-    await nueva.close()
-  }
-  estado = 'Rechazada'
-  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
-  await panel.getByText(/Historial de solicitudes/).click()
-  await expect(panel.getByText('Rechazada', { exact: true })).toHaveCount(2)
-  await page.getByRole('tab', { name: /^Personal/ }).click()
+  estado = 'Ejecutada'
+  await abrirFicha(page)
+  // La solicitud 92, en curso, es de otra persona y no bloquea esta ficha
   await expect(gestionar).toBeEnabled()
+  await expect(enCurso).toHaveCount(0)
+  await sinSeguimiento(page)
+  await page.goto('/aprobaciones?bandeja=mias')
+  const tabla = page.getByRole('table', { name: 'Mis solicitudes' })
+  await expect(tabla.getByRole('row')).toHaveCount(3)
+  await expect(tabla.getByText('Ejecutada', { exact: true })).toHaveCount(1)
+  await tabla.getByRole('link', { name: '#91', exact: true }).click()
+  await expect(page.getByRole('alert').filter({ hasText: 'La comparación está incompleta' })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Aprobar', exact: true })).toHaveCount(0)
+  const cambios = page.getByRole('table', { name: 'Comparación del estado anterior y el cambio propuesto' })
+  await expect(cambios.getByRole('rowheader')).toHaveCount(6)
+  await expect(cambios.getByText('CAJERO')).toBeVisible()
+  await expect(cambios.locator('mark')).toHaveCount(0)
+  await expect(cambios).not.toContainText('Información histórica no disponible')
+  expect(await cambios.evaluate(el => el.scrollWidth <= el.parentElement!.clientWidth + 1)).toBe(true)
+
   error = true
-  await page.getByRole('tab', { name: /^Solicitudes/ }).click()
-  await panel.getByRole('button', { name: 'Actualizar estado' }).click()
+  await abrirFicha(page)
   await expect(page.getByText('qa-traza-directorio')).toBeVisible()
-  await page.getByRole('tab', { name: /^Personal/ }).click()
   await expect(gestionar).toBeDisabled()
+  error = false
+  await page.getByRole('alert').filter({ hasText: 'No se pudo comprobar si hay solicitudes en curso.' }).getByRole('button', { name: 'Reintentar' }).click()
+  await expect(gestionar).toBeEnabled()
   expect(escrituras).toBe(0)
+})
+
+test('SEG-I04 · un 401 SESION_REVOCADA cierra la sesión con actividad y al recuperar el foco', async ({ page }) => {
+  test.setTimeout(90000)
+  const aviso = page.getByText(/Un administrador cerró tu sesión/)
+  let bloqueada = false
+  await page.route('**/api/v1/**', route => bloqueada
+    ? route.fulfill({ status: 401, json: { code: 'SESION_REVOCADA' } }) : responderBase(route))
+  await page.goto('/usuarios')
+  await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  bloqueada = true
+  await expect(page).toHaveURL(/\/login/, { timeout: 35000 })
+  await expect(aviso).toBeVisible()
+  bloqueada = false
+  await page.goto('/usuarios')
+  await expect(page.getByRole('heading', { name: 'Usuarios del sistema', exact: true })).toBeVisible()
+  await page.waitForTimeout(1100)
+  bloqueada = true
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page).toHaveURL(/\/login/, { timeout: 3000 })
+  await expect(aviso).toBeVisible()
+})
+
+test('SEG-I04 · sin la bandeja de solicitudes no hay alta, y perder el permiso cierra el diálogo', async ({ page }) => {
+  let falla = true
+  let permisos = ['seg:directorio:solicitar']
+  let altas = 0
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    const path = new URL(req.url()).pathname
+    if (path === '/api/v1/auth/me') return route.fulfill({ json: {
+      idUsuario: 'qa1', nombre: 'Admin QA', email: 'admin@e104.invalid', roles: ['ADMIN'], permisos, idOrganizacion: null, idAgencia: '001',
+    } })
+    if (path === '/api/v1/aprobaciones' && falla) return route.fulfill({ status: 503, json: { code: 'ERROR', traceId: 'qa-bandeja-alta' } })
+    if (req.method() === 'POST' && /\/usuarios(\/directorio\/movimientos)?$/.test(path)) altas++
+    return responderBase(route)
+  })
+  await page.goto('/usuarios')
+  const nuevo = page.getByRole('button', { name: 'Nuevo usuario' })
+  await expect(page.getByText('qa-bandeja-alta')).toBeVisible()
+  await expect(nuevo).toBeDisabled()
+  falla = false
+  await page.getByRole('button', { name: 'Reintentar' }).click()
+  await nuevo.click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.waitForTimeout(1100)
+  permisos = []
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect(altas).toBe(0)
+})
+
+test('E1-04 · un bloqueo sin respuesta clara no se repite y el formulario se cierra al confirmarse', async ({ page }) => {
+  let usuario: Record<string, unknown> = { ...usuarioSeguridad }
+  const envios: unknown[] = []
+  await page.route('**/api/v1/**', route => {
+    const req = route.request()
+    if (new URL(req.url()).pathname !== '/api/v1/usuarios/32') return responderBase(route)
+    if (req.method() === 'GET') return route.fulfill({ json: usuario })
+    envios.push(req.postDataJSON())
+    return route.fulfill({ status: 504, json: { code: 'ERROR' } })
+  })
+  await page.goto('/usuarios/32')
+  await page.getByRole('button', { name: 'Bloquear', exact: true }).click()
+  const dialogo = page.getByRole('dialog', { name: 'Bloquear usuario' })
+  const bloquear = dialogo.getByRole('button', { name: 'Bloquear usuario' })
+  await bloquear.click()
+  await expect(dialogo.getByText('Escribe el motivo del bloqueo.')).toBeVisible()
+  await dialogo.getByLabel('Motivo').fill('Accesos fuera de horario')
+  await bloquear.click()
+  const consultar = dialogo.getByRole('button', { name: 'Consultar estado del cambio' })
+  await consultar.click()
+  // Aún sin confirmar: se conserva lo escrito y no se puede repetir
+  await expect(dialogo.getByText(/no confirma el cambio/)).toBeVisible()
+  await expect(bloquear).toBeDisabled()
+  await expect(dialogo.getByLabel('Motivo')).toHaveValue('Accesos fuera de horario')
+  usuario = { ...usuario, estado: 'Bloqueado', bloqueo: { motivo: 'Accesos fuera de horario', fechaBloqueo: '2026-11-24T12:00:00', observaciones: null } }
+  await consultar.click()
+  await expect(dialogo).toHaveCount(0)
+  await expect(page.getByText('Accesos fuera de horario')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Desbloquear', exact: true })).toBeVisible()
+  expect(envios).toEqual([{ estado: 'Bloqueado', motivo: 'Accesos fuera de horario' }])
 })
