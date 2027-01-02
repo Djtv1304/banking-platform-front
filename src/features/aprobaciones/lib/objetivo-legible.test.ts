@@ -49,5 +49,8 @@ describe('objetivo legible en la bandeja', () => {
     expect(idLegible('ClienteFusion', '10', en('es'))).toBe('cliente #10')
     expect(etiquetaOperacion('CLI-FUSION', en('en'))).toBe('Merge two records of one client')
     expect(etiquetaOperacion('NUEVA-SIN-NOMBRE', en('es'))).toBe('NUEVA-SIN-NOMBRE')
+    // Herramienta retirada: las solicitudes históricas siguen legibles
+    expect(etiquetaOperacion('CON-CORTE-E201', en('es'))).toBe('Corte contable')
+    expect(etiquetaObjetivo('E201.PlanCorte', en('es'))).toBe('Corte contable')
   })
 })

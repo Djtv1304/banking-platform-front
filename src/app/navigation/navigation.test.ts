@@ -11,23 +11,6 @@ import { ROLES_USUARIO } from '@/features/usuarios'
 const opciones = (rol: string) => getRoleNavigation(rol).flatMap((s) => s.opciones.map((o) => o.titulo))
 
 describe('vista de roles y menú comparten la configuración', () => {
-  it('muestra Reclasificación contable después de Fecha contable y respeta el rol, permiso y agencia', () => {
-    const ruta = '/contabilidad/reclasificacion'
-    const opcionesCorte = (rol: string, acciones: string[], matriz: boolean) => getVisibleSections(
-      getAccessProfile([rol]), [rol], acciones, undefined,
-      { version: 'a'.repeat(64), habilitadas: ['/contabilidad/fecha-contable'] }, { matriz },
-    ).flatMap(s => s.items.map(i => i.to))
-    for (const rutas of [opcionesCorte('ADMIN', [], true), opcionesCorte('CONTADOR', [PERMISOS.corteAcceder], true)]) {
-      expect(rutas).toContain(ruta)
-      expect(rutas[rutas.indexOf(ruta) - 1]).toBe('/contabilidad/fecha-contable')
-    }
-    expect(opcionesCorte('ADMIN', [], false)).not.toContain(ruta)
-    expect(opcionesCorte('CONTADOR', [PERMISOS.corteAcceder], false)).not.toContain(ruta)
-    expect(opcionesCorte('CONTADOR', [], true)).not.toContain(ruta)
-    expect(opcionesCorte('AUDITOR', [], true)).not.toContain(ruta)
-    expect(getPestanasConfigurables().map(p => p.to)).not.toContain(ruta)
-  })
-
   it('reserva Contabilidad y Auditoría a la agencia operativa matriz', () => {
     const roles = ['ADMIN']
     const consultar = (matriz: boolean) => getVisibleSections(getAccessProfile(roles), roles, [], undefined, undefined, { matriz }).flatMap(section => section.items.map(item => item.to))
@@ -142,7 +125,7 @@ describe('contratos de consulta por rol', () => {
 
 describe('matriz completa de consultas del menu por rol', () => {
   const rutas: Record<string, string[]> = {
-    ADMIN: ['/', '/alertas-gestion', '/organizacion/entidad', '/organizacion/agencias', '/organizacion/organigrama', '/organizacion/consejos', '/productos', '/catalogos', '/clientes-busqueda', '/notificaciones/preferencias', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/dotaciones', '/caja/cierres', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/contabilidad/reclasificacion', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/seguridad/certificaciones', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/sistema/lotes', '/sistema/absorciones', '/notificaciones', '/notificaciones/plantillas', '/reportes'],
+    ADMIN: ['/', '/alertas-gestion', '/organizacion/entidad', '/organizacion/agencias', '/organizacion/organigrama', '/organizacion/consejos', '/productos', '/catalogos', '/clientes-busqueda', '/notificaciones/preferencias', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/seguimiento', '/creditos/configuracion', '/tarjetas', '/caja/cajas-fisicas', '/caja/dotaciones', '/caja/cierres', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/asientos', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/usuarios', '/seguridad/pestanas', '/seguridad/roles', '/seguridad/certificaciones', '/auditoria', '/auditoria/integridad', '/auditoria/alertas', '/sistema/tareas', '/sistema/lotes', '/sistema/absorciones', '/notificaciones', '/notificaciones/plantillas', '/reportes'],
     ASESOR: ['/', '/alertas-gestion', '/organizacion/entidad', '/productos', '/catalogos', '/clientes-busqueda', '/notificaciones/preferencias', '/cuentas', '/creditos/simulador', '/creditos/solicitudes', '/creditos/configuracion', '/tarjetas', '/caja/tipos-movimiento', '/sistema/lotes', '/reportes'],
     CAJERO: ['/', '/alertas-gestion', '/clientes-busqueda', '/cuentas', '/creditos/cobros', '/caja/cajas-fisicas', '/caja', '/bovedas', '/reportes'],
     SUPERVISOR: ['/', '/alertas-gestion', '/organizacion/agencias', '/organizacion/organigrama', '/organizacion/consejos', '/productos', '/catalogos', '/clientes-busqueda', '/notificaciones/preferencias', '/cuentas', '/tarjetas', '/caja/cajas-fisicas', '/caja/jornadas', '/caja/dotaciones', '/caja/cierres', '/caja/fin-de-dia', '/caja/tipos-movimiento', '/transacciones', '/bovedas', '/atm', '/contabilidad', '/contabilidad/cuentas-producto', '/contabilidad/mayor', '/contabilidad/balance-comprobacion', '/contabilidad/tipos-conceptos', '/contabilidad/plantillas', '/contabilidad/fecha-contable', '/seguridad/certificaciones', '/auditoria', '/auditoria/integridad', '/notificaciones', '/notificaciones/plantillas', '/reportes'],

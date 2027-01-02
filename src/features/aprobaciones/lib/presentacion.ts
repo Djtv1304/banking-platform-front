@@ -25,6 +25,7 @@ const tiposObjetivo = {
   AltaUsuario: 'Alta de usuario',
   Absorcion: 'Absorción de entidad',
   ClienteFusion: 'Unión de fichas',
+  'E201.PlanCorte': 'Corte contable',
   Directorio: 'Directorio de usuarios',
   Personal: 'Excepción temporal de MFA',
   Exportacion: 'Exportación de datos',
@@ -44,6 +45,8 @@ const operaciones = {
   'CON-ASIENTO-MANUAL': 'Contabilizar asiento manual',
   'CON-ASIENTO-REVERSO': 'Reversar asiento manual',
   'CON-CIERRE-MENSUAL': 'Cerrar mes contable',
+  // Herramienta retirada: solo nombra las solicitudes históricas
+  'CON-CORTE-E201': 'Corte contable',
   'CON-MAPEO': 'Asignar cuentas contables a productos',
   'CON-PLANTILLA': 'Programar plantilla contable',
   'CON-RED-LIQUIDAR': 'Aplicar liquidación de red de pago',

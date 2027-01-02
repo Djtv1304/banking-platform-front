@@ -42,7 +42,6 @@ Dependencias confirmadas en backend:
 - `agencias:aprobar`: aprobación de bajas de agencias, en `modules/organizacion/aprobacion.py`.
 - `parametros:aprobar`: aprobación de cambios de parámetros, en `modules/aprobaciones/manejadores.py`.
 - `con-plantilla-editar`: mantenimiento de plantillas contables, en `modules/contabilidad/plantillas.py`.
-- `con-reclasificacion-preparar` y `con-reclasificacion-aprobar`: preparación y aprobación de reclasificaciones, en `modules/contabilidad/corte_workos.py`.
 - Los permisos `prd-*` y `con-cuenta-editar` siguen siendo relevantes con el modelo nuevo desactivado. Con el control activo, solo las operaciones exactamente clasificadas utilizan la decisión por funciones; las restantes conservan sus guardas anteriores.
 
 Los permisos de procesos todavía no migrados mantienen su administración técnica en WorkOS y sus verificaciones anteriores. Esta tarea no unifica esas integraciones ni retira los escritores del backend. Los componentes internos y adaptadores HTTP anteriores se conservan sin una pantalla que los monte; la retirada no supone una revocación de sus endpoints. La demo usa identidad simulada y bloquea conexiones al proveedor y a SQL externo.

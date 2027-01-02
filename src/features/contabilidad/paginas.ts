@@ -7,6 +7,5 @@ export { NuevoAsientoPage } from '@/features/contabilidad/pages/NuevoAsientoPage
 export { FechaContablePage } from '@/features/contabilidad/pages/FechaContablePage'
 export { CuentasProductoPage } from '@/features/contabilidad/pages/CuentasProductoPage'
 export { TiposConceptosPage } from '@/features/contabilidad/pages/TiposConceptosPage'
-export { CortePage } from '@/features/contabilidad/pages/CortePage'
 export { PlantillasPage } from '@/features/contabilidad/pages/PlantillasPage'
 export { ImportarCatalogoPage } from '@/features/contabilidad/pages/ImportarCatalogoPage'
