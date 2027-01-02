@@ -789,6 +789,11 @@ const MENSAJES_REVERSO: Record<string, string> = {
   COMISION_SIN_TRAZABILIDAD: 'La comisión de esta operación necesita una conciliación antes del reverso. Avisa a contabilidad.',
   TRANSACCION_INCONSISTENTE: 'Los registros de esta operación no coinciden y no se puede reversar. Avisa a tu supervisor.',
   SIN_PERMISO: 'No tienes permiso para solicitar reversos.',
+  FECHA_VALOR_INVALIDA: 'La fecha valor va desde el día de la operación hasta hoy.',
+  PERIODO_CONTABLE_NO_ABIERTO: 'El mes de esa fecha valor está cerrado. Elige una fecha de un mes abierto.',
+  INTERES_YA_PAGADO: 'El interés de esos días ya se pagó a la cuenta. Elige una fecha posterior al último pago.',
+  SALDO_HISTORICO_INSUFICIENTE: 'Desde esa fecha la cuenta habría quedado en negativo. Elige una fecha posterior.',
+  INTERES_CAMBIO_PRODUCTO: 'La cuenta cambió de producto en esas fechas. Elige una fecha posterior al cambio.',
 }
 
 const SIN_CONFIRMAR_REVERSO = 'No pudimos confirmar si la solicitud de reverso quedó registrada. Consulta Aprobaciones antes de volver a intentarlo.'
