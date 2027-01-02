@@ -56,6 +56,7 @@ export const CAJA_ENDPOINTS = {
   aportes: (idJornada: number) => `${BASE}/jornadas/${idJornada}/aportes`,
   retiros: (idJornada: number) => `${BASE}/jornadas/${idJornada}/retiros`,
   certificados: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}/certificados`,
+  tiposPropios: (idCuenta: number) => `${BASE}/cuentas/${idCuenta}/tipos-propios`,
   seriesDeposito: (idTransaccion: number) => `${BASE}/depositos/${idTransaccion}/series`,
   solicitudMonetaria: (idSolicitud: number) => `${BASE}/solicitudes/${idSolicitud}`,
   autorizadoresDotacion: (idJornada: number) => `${BASE}/jornadas/${idJornada}/autorizadores-dotacion`,

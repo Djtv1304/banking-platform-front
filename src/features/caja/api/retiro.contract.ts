@@ -16,6 +16,8 @@ export interface DatosRetiro {
   numeroDocumentoVerificado: string
   /** E7-10 · Paga en efectivo la redención aprobada de una cuenta de certificados */
   idRedencion?: number
+  /** PAR-I04 · Tipo de transacción propio de la cooperativa; sin él, la operación es la normal */
+  codigoTipoPropio?: string
 }
 
 export interface Retiro extends DatosRetiro {
@@ -35,6 +37,7 @@ export const prevalidacionRetiroSchema = z.object({
 export const comprobanteRetiroSchema = z.object({
   idTransaccion: z.number().int().positive(),
   numeroComprobante: z.string().min(1),
+  nombreTipoPropio: z.string().nullish(),
   estado: z.literal('Completada'),
   monto: z.number().positive().nullish(),
   comision: z.number().nonnegative().nullish(),

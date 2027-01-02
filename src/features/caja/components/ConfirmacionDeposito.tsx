@@ -7,6 +7,7 @@ import {
 import type { ComprobanteDeposito, Deposito, PrevalidacionDeposito } from '@/features/caja/api/deposito.contract'
 import { SeccionSeries } from '@/features/caja/components/CampoSeriesBilletes'
 import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
+import { DatoTipoPropio } from '@/features/caja/components/SelectorTipoPropio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { esDeCertificados, MOTIVOS_APORTE } from '@/features/caja/lib/certificados'
 import { revisarSeries } from '@/features/caja/lib/deposito'
@@ -58,6 +59,7 @@ export function ConfirmacionDeposito({ idJornada, cuenta, deposito, quien, previ
         {envio.solicitud ? (aporte ? t("Solicitud de aporte") : t("Solicitud de depósito")) : (aporte ? t("Confirmar aporte") : t("Confirmar depósito"))}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
+        <DatoTipoPropio idCuenta={cuenta.idCuenta} codigo={deposito.codigoTipoPropio} />
         <div>
           <dt className="text-sm text-muted-foreground">{t("Cuenta")}</dt>
           <dd className="font-semibold text-heading">{cuenta.numeroCuenta}</dd>

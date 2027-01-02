@@ -24,6 +24,8 @@ export interface DatosDeposito {
   desglose: PiezaDotacion[]
   depositante: Depositante
   declaracionOrigenFondos?: string
+  /** PAR-I04 · Tipo de transacción propio de la cooperativa; sin él, la operación es la normal */
+  codigoTipoPropio?: string
 }
 
 export interface Deposito extends DatosDeposito {
@@ -62,6 +64,7 @@ export const excedenteLimiteEfectivoSchema = z.number().positive().nullish()
 export const comprobanteDepositoSchema = z.object({
   idTransaccion: z.number().int().positive(),
   numeroComprobante: z.string().min(1),
+  nombreTipoPropio: z.string().nullish(),
   estado: z.literal('Completada'),
   monto: z.number().positive().nullish(),
   comision: z.number().nonnegative().nullish(),

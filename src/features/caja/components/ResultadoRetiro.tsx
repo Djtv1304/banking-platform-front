@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { useAuthStore } from '@/features/auth'
 import type { ComprobanteRetiro, Retiro } from '@/features/caja/api/retiro.contract'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
+import { NombreTipoPropio } from '@/features/caja/components/SelectorTipoPropio'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { TablaPiezas } from '@/features/caja/components/TablaPiezas'
 import { formatearFechaHora, formatearMonto } from '@/features/caja/lib/formato'
@@ -30,6 +31,7 @@ export function ResultadoRetiro({
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="retiro-comprobante">
       <h2 ref={titulo} tabIndex={-1} id="retiro-comprobante" className="text-xl font-semibold text-heading">{redencion ? t("Pago de redención registrado") : t("Retiro registrado")}</h2>
       <dl className="grid gap-4 sm:grid-cols-2">
+        <NombreTipoPropio nombre={comprobante.nombreTipoPropio} />
         <div>
           <dt className="text-sm text-muted-foreground">{t("Número de comprobante")}</dt>
           <dd className="font-semibold text-heading">{comprobante.numeroComprobante}</dd>

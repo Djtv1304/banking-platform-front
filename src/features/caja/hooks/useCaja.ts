@@ -18,6 +18,7 @@ import {
   listarSolicitudesDevolucion,
   listarSolicitudesDotacion,
   obtenerFinDeDia,
+  listarTiposPropiosCuenta,
   listarUltimosMovimientos,
   obtenerCertificadosVentanilla,
   obtenerCuadre,
@@ -60,6 +61,14 @@ export const useCertificadosVentanilla = (idCuenta: number) =>
     ...SIEMPRE_FRESCO,
     queryKey: [...CERTIFICADOS_KEY, idCuenta],
     queryFn: ({ signal }) => obtenerCertificadosVentanilla(idCuenta, signal),
+  })
+
+/** PAR-I04 · Tipos de transacción propios que la cuenta admite en ventanilla */
+export const useTiposPropiosCuenta = (idCuenta: number | null) =>
+  useQuery({
+    ...SIEMPRE_FRESCO,
+    queryKey: [...CAJA_KEY, 'tipos-propios', idCuenta],
+    queryFn: idCuenta === null ? skipToken : ({ signal }) => listarTiposPropiosCuenta(idCuenta, signal),
   })
 
 /** CAJ-01 · Solo hace falta mientras no hay jornada abierta */
