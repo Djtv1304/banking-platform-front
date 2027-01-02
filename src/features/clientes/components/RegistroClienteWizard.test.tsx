@@ -1,10 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 
 import { ApiError } from '@/shared/api'
-import { RegistroClienteWizard, type RegistroClienteWizardProps } from '@/features/clientes/components/RegistroClienteWizard'
+import type { ClienteRegistrado } from '@/features/clientes/api/registro-cliente'
+import { RegistroClienteWizard, RegistroCompletado, type RegistroClienteWizardProps } from '@/features/clientes/components/RegistroClienteWizard'
 import { BOTON_SOLICITAR_REINCORPORACION, MENSAJE_CLIENTE_ELIMINADO } from '@/features/clientes/lib/reincorporacion'
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
@@ -58,5 +59,17 @@ describe('RegistroClienteWizard · aviso y botón de reincorporación', () => {
     expect(html).toContain(textoEsperado)
     expect(html).toContain('Consultar clientes')
     expect(html).not.toContain(BOTON_SOLICITAR_REINCORPORACION)
+  })
+})
+
+describe('RegistroCompletado · aviso de tutor', () => {
+  const registro = { idCliente: 1, nombres: 'Menor', apellidos: 'Prueba', tipoDocumento: 'P', identificacion: '****896D', tipoCliente: 'Natural', estado: 'Activo', email: null, direcciones: [], evaluacionRiesgo: { estado: 'REGISTRADA', resultado: 'Aprobado' } } as unknown as ClienteRegistrado
+
+  it.each([true, false])('avisa que hay que autorizar al tutor en cada cuenta solo si el alta lleva tutor (%s)', (conTutor) => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter><RegistroCompletado registro={registro} conTutor={conTutor} onNuevo={() => {}} /></MemoryRouter>,
+    )
+
+    expect(html.includes('autorízalo en cada cuenta')).toBe(conTutor)
   })
 })

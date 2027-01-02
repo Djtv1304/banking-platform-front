@@ -565,7 +565,7 @@ export function RegistroClienteWizard({
           </div>
         )}
 
-        {registro && <RegistroCompletado registro={registro} onNuevo={nuevoRegistro} />}
+        {registro && <RegistroCompletado registro={registro} conTutor={Boolean(ultimoPayload?.tutor)} onNuevo={nuevoRegistro} />}
       </section>
       </fieldset>
       {salida.state === 'blocked' && (
@@ -607,7 +607,7 @@ function mensajeEvaluacion(cliente: ClienteRegistrado) {
   return ' La verificación quedó registrada; el cliente aún no está activo (revisa sus documentos en la ficha).'
 }
 
-function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteRegistrado; onNuevo: () => void }) {
+export function RegistroCompletado({ registro: cliente, conTutor, onNuevo }: { registro: ClienteRegistrado; conTutor: boolean; onNuevo: () => void }) {
   const t = useTranslate()
   const localize = useTranslateKnown()
   const { direcciones } = cliente
@@ -632,6 +632,7 @@ function RegistroCompletado({ registro: cliente, onNuevo }: { registro: ClienteR
           {confirmacion}<span className="font-semibold text-heading">{nombre}</span>{cierre}{' '}
           {localize(mensajeEvaluacion(cliente).trim())}
         </p>
+        {conTutor && <p className="max-w-md font-medium text-heading">{t('Para que opere las cuentas del menor, autorízalo en cada cuenta (pestaña Autorizados).')}</p>}
       </div>
 
       <dl className="grid w-full max-w-lg gap-px overflow-hidden rounded-2xl border border-border bg-border text-left sm:grid-cols-2">

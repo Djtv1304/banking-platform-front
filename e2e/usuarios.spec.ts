@@ -644,7 +644,9 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
     if (path === '/api/v1/usuarios/directorio/sincronizar') {
       expect(req.postData()).toBeNull()
       sincronizaciones++
-      return route.fulfill({ headers: { 'X-Request-Id': 'qa-sync-1070' }, json: { procesados: 2, modificados: 1, errores: 1 } })
+      return route.fulfill({ headers: { 'X-Request-Id': 'qa-sync-1070' }, json: {
+        procesados: 4, modificados: 1, yaAplicados: 2, pendientesReintento: 1, errores: sincronizaciones === 1 ? 1 : 0,
+      } })
     }
     return responderBase(route)
   })
@@ -714,12 +716,22 @@ test('SEG-I04.4 · cambio en móvil, aprobación independiente y sincronización
   expect(sincronizaciones).toBe(0)
   await sincronizar.click()
   await confirmacion.getByRole('button', { name: 'Confirmar sincronización' }).click()
-  await expect(confirmacion.getByText(/Procesamiento parcial/)).toBeVisible()
+  await expect(confirmacion.getByText('Ya aplicados con éxito: 2')).toBeVisible()
+  await expect(confirmacion.getByText(/Pendientes por concurrencia: 1/)).toBeVisible()
+  await expect(confirmacion.getByRole('alert')).toContainText('Procesamiento parcial')
   await expect(confirmacion.getByText('qa-sync-1070')).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('sincronizacion.png') })
   await confirmacion.getByRole('button', { name: 'Cerrar', exact: true }).first().click()
   await expect(confirmacion).toHaveCount(0)
   expect(sincronizaciones).toBe(1)
+  await sincronizar.click()
+  await confirmacion.getByRole('button', { name: 'Confirmar sincronización' }).click()
+  await expect(confirmacion.getByText(/Se reintentará en la próxima sincronización/)).toBeVisible()
+  await expect(confirmacion.getByRole('alert')).toHaveCount(0)
+  await expect(confirmacion.getByText('qa-sync-1070')).toBeVisible()
+  await confirmacion.getByRole('button', { name: 'Copiar' }).click()
+  await expect(confirmacion.getByRole('button', { name: 'Copiado' })).toBeVisible()
+  expect(sincronizaciones).toBe(2)
   expect(movimientos).toHaveLength(1)
 })
 

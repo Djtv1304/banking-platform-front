@@ -62,10 +62,16 @@ describe('SEG-I04.4 · directorio', () => {
     expect(cuerpo).toEqual({ accion: 'Cambio', usuario: 32, ...esperado })
   })
 
+  it('conserva los contadores y la traza de concurrencia sin errores', async () => {
+    const data = { procesados: 3, modificados: 1, errores: 0, yaAplicados: 1, pendientesReintento: 1 }
+    vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 200, data, headers: { 'x-request-id': 'trace-sync-1070' } })
+    expect(await sincronizarDirectorio()).toMatchObject({ conteo: data, parcial: { traceId: 'trace-sync-1070' } })
+  })
+
   it('sincroniza sin cuerpo y conserva errores parciales', async () => {
     const data = { procesados: 3, modificados: 2, errores: 1 }
     const post = vi.spyOn(apiClient, 'post').mockResolvedValue({ status: 200, data, headers: { 'x-request-id': 'trace-sync-1070' } })
-    expect(await sincronizarDirectorio()).toMatchObject({ conteo: data, parcial: { traceId: 'trace-sync-1070' } })
+    expect(await sincronizarDirectorio()).toMatchObject({ conteo: { ...data, yaAplicados: 0, pendientesReintento: 0 }, parcial: { traceId: 'trace-sync-1070' } })
     expect(post).toHaveBeenCalledWith('/api/v1/usuarios/directorio/sincronizar')
   })
 })
