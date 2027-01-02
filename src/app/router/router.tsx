@@ -1,4 +1,3 @@
-import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { PARAMETROS_ROLES } from '@/features/parametros/api/parametros.contract'
 import { createBrowserRouter, Navigate } from 'react-router'
 import { DashboardLayout } from '@/app/layouts/DashboardLayout'
@@ -116,12 +115,6 @@ export const router = createBrowserRouter([
             { path: '/parametros/series-indices', ...pagina(parametros, (m) => <m.SeriesIndicesPage />) },
             { path: '/parametros/series-indices/:codigo', ...pagina(parametros, (m) => <m.SerieValoresPage />) },
             { path: '/parametros/comisiones', element: <Navigate to="/productos" replace /> },
-          ] },
-          { element: <RequireRoles allowed={['ADMIN']} permisoAlternativo={PERMISOS.corteAcceder} />, children: [
-            { element: <RequireMatriz />, children: [
-              { path: RUTA_RECLASIFICACION, ...pagina(contabilidad, (m) => <m.CortePage />) },
-              { path: '/contabilidad/cortes-e201', element: <Navigate to={RUTA_RECLASIFICACION} replace /> },
-            ] },
           ] },
           // Consultan CONTADOR, ADMIN, SUPERVISOR y AUDITOR; editar se decide dentro de la página
           { element: <RequireRoles allowed={PLANTILLAS_ROLES.consultar} />, children: [

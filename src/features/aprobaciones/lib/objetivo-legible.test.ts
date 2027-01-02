@@ -47,5 +47,8 @@ describe('objetivo legible en la bandeja', () => {
     expect(etiquetaOperacion('PAR-ABSORCION', en('es'))).toBe('Absorber otra entidad')
     expect(etiquetaOperacion('PAR-ABSORCION', en('en'))).toBe('Take over another entity')
     expect(etiquetaOperacion('NUEVA-SIN-NOMBRE', en('es'))).toBe('NUEVA-SIN-NOMBRE')
+    // Herramienta retirada: las solicitudes históricas siguen legibles
+    expect(etiquetaOperacion('CON-CORTE-E201', en('es'))).toBe('Corte contable')
+    expect(etiquetaObjetivo('E201.PlanCorte', en('es'))).toBe('Corte contable')
   })
 })

@@ -1,5 +1,4 @@
 import { z } from 'zod'
-import { RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 
 /** SEG-01..08 (backend app/modules/seguridad): permisos de los roles en WorkOS y pestañas por rol. */
 export const SEGURIDAD_ENDPOINTS = {
@@ -50,4 +49,4 @@ export const pestanaRolesSchema = z.object({
 export type PestanaRoles = z.infer<typeof pestanaRolesSchema>
 
 /** Entradas sin configuración individual por rol. Plantillas usa su permiso de WorkOS. */
-export const PESTANAS_FIJAS: readonly string[] = ['/', '/organizacion/organigrama', '/organizacion/consejos', '/seguridad/roles', '/seguridad/pestanas', '/seguridad/certificaciones', '/contabilidad/plantillas', RUTA_RECLASIFICACION, '/auditoria', '/auditoria/integridad']
+export const PESTANAS_FIJAS: readonly string[] = ['/', '/organizacion/organigrama', '/organizacion/consejos', '/seguridad/roles', '/seguridad/pestanas', '/seguridad/certificaciones', '/contabilidad/plantillas', '/auditoria', '/auditoria/integridad']

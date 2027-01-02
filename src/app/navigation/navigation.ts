@@ -4,7 +4,6 @@ import { canAccess, CLIENTES_ROLES, CUENTAS_ROLES, TARJETAS_ROLES, ORGANIZACION_
 import { ROLES_GESTION_USUARIOS, ROLES_USUARIO } from '@/features/usuarios'
 import { CATALOGOS_ROLES } from '@/features/catalogos'
 import { CONTABILIDAD_ROLES, PLANTILLAS_ROLES } from '@/features/contabilidad'
-import { NOMBRE_RECLASIFICACION, RUTA_RECLASIFICACION } from '@/features/contabilidad/lib/reclasificacion'
 import { BOVEDA_ROLES } from '@/features/boveda'
 import { CAJA_ROLES } from '@/features/caja'
 import { TRANSACCIONES_ROLES } from '@/features/transacciones'
@@ -176,13 +175,6 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         Icon: CalendarDays,
         profiles: ROUTE_ACCESS.cuentasContables,
         roles: CONTABILIDAD_ROLES.planCuentas,
-      },
-      {
-        to: RUTA_RECLASIFICACION,
-        label: NOMBRE_RECLASIFICACION,
-        Icon: ClipboardCheck,
-        roles: ['ADMIN'],
-        permisoAlternativo: PERMISOS.corteAcceder,
       },
     ],
   },

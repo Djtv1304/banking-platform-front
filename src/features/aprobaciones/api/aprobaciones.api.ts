@@ -1,9 +1,7 @@
-import { hashPlanSchema } from '@/features/contabilidad/api/corte.contract'
 import { aceptadaSchema, apiClient, ApiError } from '@/shared/api'
 import {
   accesosSchema,
   bandejaSchema,
-  comentarioSchema,
   detalleSchema,
   historialBusquedaSchema,
   indicadoresAprobacionSchema,
@@ -30,12 +28,8 @@ export async function obtenerSolicitud(id: number, signal?: AbortSignal) {
   if (solicitud.idSolicitud !== id) throw new ApiError('La respuesta corresponde a otra solicitud.', 200, 'RESPUESTA_APROBACION_INVALIDA')
   return solicitud
 }
-export async function resolverSolicitud(id: number, accion: Accion, comentario: string, hashPlan?: string) {
-  const aprobarCorte = accion === 'aprobar' && hashPlan !== undefined
-  const cuerpo = aprobarCorte
-    ? { ...comentarioSchema(accion, true).parse({ comentario }), hashPlan: hashPlanSchema.parse(hashPlan) }
-    : { comentario }
-  const { data, status } = await apiClient.post(BASE + '/' + id + '/' + accion, cuerpo)
+export async function resolverSolicitud(id: number, accion: Accion, comentario: string) {
+  const { data, status } = await apiClient.post(BASE + '/' + id + '/' + accion, { comentario })
   const resultado = resultadoSchema.safeParse(data)
   if (!resultado.success || resultado.data.idSolicitud !== id) {
     throw new ApiError('Consulta la solicitud para confirmar el resultado.', status, 'RESPUESTA_APROBACION_INVALIDA')
