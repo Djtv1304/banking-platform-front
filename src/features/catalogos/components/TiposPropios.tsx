@@ -32,7 +32,8 @@ function Panel({ sesion, puedeCrear, puedeEditar }: { sesion: readonly [string, 
   const [edicion, setEdicion] = useState<TipoPropio | 'nuevo'>()
   const consulta = useQuery({ queryKey: clave, queryFn: ({ signal }) => listarTiposPropios(signal), gcTime: 0, retry: false })
   const productos = useProductos('Cuenta')
-  const cuentas: Opcion[] = productos.data.flatMap(p => p.subproductos.map(s => ({ id: s.idSubProducto, nombre: `${p.nombreProducto} · ${s.nombreSubProducto}` })))
+  // Los certificados tienen su propia operación (aporte y redención): no admiten un depósito ni un retiro
+  const cuentas: Opcion[] = productos.data.filter(p => p.tipoCuenta !== 'CERTIFICADO_APORTACION').flatMap(p => p.subproductos.map(s => ({ id: s.idSubProducto, nombre: `${p.nombreProducto} · ${s.nombreSubProducto}` })))
   const nombres = (ids: readonly number[], opciones: readonly Opcion[]) =>
     ids.map(id => opciones.find(o => o.id === id)?.nombre ?? `ID ${id}`).join(', ')
 

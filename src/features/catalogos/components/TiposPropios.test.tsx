@@ -11,7 +11,10 @@ vi.mock('@/features/auth', () => ({
   useAuthStore: (selector: (store: { user: typeof sesion }) => unknown) => selector({ user: sesion }),
 }))
 vi.mock('@/features/catalogos/hooks/useCatalogos', () => ({
-  useProductos: () => ({ data: [{ nombreProducto: 'Ahorros', subproductos: [{ idSubProducto: 4, nombreSubProducto: 'Programado' }] }], isPending: false, isError: false }),
+  useProductos: () => ({ data: [
+    { nombreProducto: 'Ahorros', tipoCuenta: 'Ahorro', subproductos: [{ idSubProducto: 4, nombreSubProducto: 'Programado' }] },
+    { nombreProducto: 'Certificados', tipoCuenta: 'CERTIFICADO_APORTACION', subproductos: [{ idSubProducto: 9, nombreSubProducto: 'Estándar' }] },
+  ], isPending: false, isError: false }),
 }))
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 
@@ -41,7 +44,9 @@ it('quien solo consulta ve los tipos, sus canales y sus cuentas, sin editar', ()
   const html = renderizar(false)
   expect(html).toContain('Ahorro navideño')
   expect(html).toContain('Ventanilla')
+  // El 9 es un certificado: no se ofrece como cuenta
   expect(html).toContain('Ahorros · Programado, ID 9')
+  expect(html).not.toContain('Certificados · Estándar')
   expect(html).not.toContain('Crear tipo')
   expect(html).not.toContain('Editar')
 })
