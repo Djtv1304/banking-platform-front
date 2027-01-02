@@ -63,6 +63,8 @@ export const usuariosLocalizationMessages = {
   "Sincronizar directorio": "Sync directory",
   "Se procesarán todos los movimientos aprobados de esta entidad.": "All approved changes for this institution will be processed.",
   "Confirmar sincronización": "Confirm synchronization",
+  "Ya aplicados con éxito: {yaAplicados}": "Already applied successfully: {yaAplicados}",
+  "Pendientes por concurrencia: {pendientesReintento}. Se reintentará en la próxima sincronización.": "Pending due to concurrent processing: {pendientesReintento}. The next sync will retry these movements.",
   "Procesados {procesados} · Modificados {modificados} · Errores {errores}": "Processed {procesados} · Modified {modificados} · Errors {errores}",
   "Procesamiento parcial. Revisa la ficha y la solicitud en Aprobaciones. No repitas la solicitud original.": "Partially processed. Review the user profile and the request in Approvals. Do not submit the original request again.",
   "La baja laboral está registrada. No se puede reactivar ni desbloquear a este usuario.": "Offboarding has been recorded. This user cannot be reactivated or unlocked.",
