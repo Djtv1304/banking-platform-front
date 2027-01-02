@@ -99,6 +99,8 @@ export const clienteSchema = clienteResumenSchema.extend({
   emailVerificado: z.boolean().default(false),
   /** E5-07 · motivo del último cambio de estado */
   motivoEstado: z.string().nullable().optional(),
+  /** CLI-I02 · la ficha que quedó en lugar de esta, si se unió a otra */
+  idClientePrincipal: z.number().nullish(),
 })
 
 export const paginaClientesSchema = z.object({
@@ -108,15 +110,19 @@ export const paginaClientesSchema = z.object({
   total: z.number(),
 })
 
-export const FILTRO_REQUERIDO = 'Indica al menos un filtro: documento, nombre, correo, estado o agencia de registro.'
+export const FILTRO_REQUERIDO = 'Indica al menos un filtro: documento, nombre, teléfono, correo, estado o agencia de registro.'
 
 /** Filtros que bastan por sí solos; `tipoCliente` solo acota */
-const FILTROS_SUFICIENTES = ['identificacion', 'nombre', 'email', 'estado', 'idAgenciaRegistro', 'numeroAnterior'] as const
+const FILTROS_SUFICIENTES = ['identificacion', 'nombre', 'telefono', 'email', 'estado', 'idAgenciaRegistro', 'numeroAnterior'] as const
 
 /** Cuerpo de CLI-03 (y de la exportación); los que no se envían no filtran */
 export const busquedaClientesSchema = z.strictObject({
   identificacion: z.string().trim().min(1).max(13).optional(),
   nombre: z.string().trim().min(3, 'El nombre debe tener al menos 3 caracteres.').max(100).optional(),
+  telefono: z.string().trim().max(25)
+    .regex(/^[0-9+(). -]+$/, 'El teléfono solo puede tener números, espacios, guiones, paréntesis y el signo +.')
+    .refine((valor) => valor.replace(/\D/g, '').length >= 7, 'Escribe el teléfono completo, con 7 dígitos o más.')
+    .optional(),
   email: z.string().trim().max(150).refine(pareceCorreo, 'Escribe el correo completo: la búsqueda por correo es exacta.').optional(),
   numeroAnterior: z.string().trim().min(1).max(40).optional(),
   estado: z.enum(ESTADOS_CLIENTE).optional(),

@@ -27,6 +27,7 @@ export type Orden = (typeof ORDENES)[number]['value']
 export interface FiltrosClientes {
   identificacion: string
   nombre: string
+  telefono: string
   email: string
   numeroAnterior: string
   estado: EstadoCliente | ''
@@ -36,11 +37,12 @@ export interface FiltrosClientes {
 }
 
 /** Campos de texto libre: se aplican tras una pausa al escribir */
-export const FILTROS_TEXTO = ['identificacion', 'nombre', 'email', 'numeroAnterior'] as const
+export const FILTROS_TEXTO = ['identificacion', 'nombre', 'telefono', 'email', 'numeroAnterior'] as const
 
 export const FILTROS_INICIALES: FiltrosClientes = {
   identificacion: '',
   nombre: '',
+  telefono: '',
   email: '',
   numeroAnterior: '',
   estado: '',
@@ -92,6 +94,8 @@ export function armarBusqueda(filtros: FiltrosClientes, page: number):
   if (identificacion) params.identificacion = identificacion
   if (nombre) params.nombre = nombre
   if (email) params.email = email
+  const telefono = filtros.telefono.trim()
+  if (telefono) params.telefono = telefono
   // `?.`: filtros guardados antes de que existiera el campo.
   const numeroAnterior = filtros.numeroAnterior?.trim()
   if (numeroAnterior) params.numeroAnterior = numeroAnterior

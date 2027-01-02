@@ -24,6 +24,7 @@ const tiposObjetivo = {
   UsuarioRoles: 'Roles de usuario',
   AltaUsuario: 'Alta de usuario',
   Absorcion: 'Absorción de entidad',
+  ClienteFusion: 'Unión de fichas',
   'E201.PlanCorte': 'Corte contable',
   Directorio: 'Directorio de usuarios',
   Personal: 'Excepción temporal de MFA',
@@ -37,6 +38,7 @@ const operaciones = {
   'CLI-DOCUMENTO': 'Cambiar documento principal',
   'CLI-EDITAR': 'Cambios sensibles del cliente',
   'CLI-ESTADO': 'Bloquear, desbloquear o eliminar un cliente',
+  'CLI-FUSION': 'Unir dos fichas de un cliente',
   'CLI-REEVALUAR-RIESGO': 'Reabrir la evaluación de riesgo de un cliente',
   'CLI-REINCORPORAR': 'Reincorporar un cliente eliminado',
   'CLI-RIESGO': 'Evaluación de riesgo PEP, alta o rechazada',
@@ -97,6 +99,7 @@ export function idLegible(tipoObjetivo: string, idObjetivo: string, t: (mensaje:
     return persona ? `${t('Alta de usuario')} · ${persona.nombre} (${persona.username})` : t('Alta de usuario')
   }
   if (tipoObjetivo === 'Personal') return t('Usuario #{id}', { id: idObjetivo })
+  if (tipoObjetivo === 'ClienteFusion') return t('cliente #{id}', { id: idObjetivo })
   // La solicitud solo trae el número del registro, no el nombre de la entidad absorbida
   if (tipoObjetivo === 'Absorcion') return t('registro n.º {id}', { id: idObjetivo })
   return tipoObjetivo === 'AutorizacionOperacion' ? objetivoAutorizacion(idObjetivo, t) : idObjetivo

@@ -9,6 +9,7 @@ test.use({ actionTimeout: 10_000 })
 async function prepare(page: Page) {
   await page.addInitScript(() => localStorage.setItem('enquocoop-language', 'es'))
   const blocked: string[] = [], documents: string[] = [], readChecks: unknown[] = []
+  const parecidos = { consultas: [] as unknown[], fichas: [] as unknown[] }
   page.on('request', req => { if (req.isNavigationRequest() && req.resourceType() === 'document' && req.frame() === page.mainFrame()) documents.push(req.url()) })
   await page.route('**/*', route => {
     const req = route.request()
@@ -22,6 +23,10 @@ async function prepare(page: Page) {
     if (path === base + '/clientes/validaciones/documento' && method === 'POST') {
       readChecks.push(req.postDataJSON())
       return route.fulfill({ json: { valida: true, existe: false, idCliente: null, mensaje: 'Documento QA', tipoCoincidencia: null, estadoDocumento: null, advertencias: [] } })
+    }
+    if (path === base + '/clientes/validaciones/parecidos' && method === 'POST') {
+      parecidos.consultas.push(req.postDataJSON())
+      return route.fulfill({ json: { fichas: parecidos.fichas } })
     }
     if (method !== 'GET') { blocked.push(method + ' ' + path); return route.fulfill({ status: 405, json: {} }) }
     if (path === base + '/auth/me') return route.fulfill({ json: { idUsuario: 'qa-registro', nombre: 'Personal QA', email: 'qa@example.invalid', roles: ['ASESOR'], permisos: [], autorizacion: { activa: true, version: 'a'.repeat(64), funciones: ['clientes.registrar'], rutas: ['/registrar-cliente'] }, idOrganizacion: null, idAgencia: '001' } })
@@ -40,7 +45,7 @@ async function prepare(page: Page) {
     return route.fulfill({ status: 404, json: { code: 'RUTA_AJENA_AL_ESCENARIO' } })
   })
   await page.goto('/registrar-cliente')
-  return { blocked, documents, readChecks }
+  return { blocked, documents, readChecks, parecidos }
 }
 const next = (page: Page) => page.getByRole('button', { name: 'Continuar', exact: true })
 async function select(page: Page, id: string, label: string) {
@@ -146,5 +151,40 @@ test('persona jurídica conserva tipo, número y borrador al cambiar de idioma',
   await switchLanguage(page, 'es')
   await expect(page.locator('#razonSocial')).toHaveValue('Empresa QA ñ')
   expect(api.readChecks).toEqual([{ tipoDocumento: 'RUC', numero: '1790011674001', tipoCliente: 'Juridico' }])
+  isolated(api)
+})
+
+// REQ asvs 14.2.1 — los datos personales de la comparación van en el cuerpo.
+test('las fichas parecidas avisan antes del alta, se vuelven a comparar si cambian los datos y no impiden seguir', async ({ page }, info) => {
+  test.setTimeout(90_000)
+  const api = await prepare(page)
+  api.parecidos.fichas = [{ idCliente: 7, nombre: 'María QA Peña', identificacion: '******4065', estado: 'Activo', idAgenciaRegistro: '001', coincidencias: ['NACIMIENTO', 'TELEFONO'] }]
+  await page.locator('#identificacion').fill('1710034065')
+  await next(page).click()
+  await page.locator('#nombres').fill('María QA')
+  await page.locator('#apellidos').fill('Peña')
+  await date(page, 'fechaNacimiento', '1992')
+  await select(page, 'genero', 'Femenino')
+  await select(page, 'estadoCivil', 'Soltero/a')
+  await contact(page)
+  await next(page).click()
+  await expect(page.getByText('Ya hay una ficha parecida')).toBeVisible()
+  await expect(page.getByText('Coincide en: nombre, fecha de nacimiento y celular')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Abrir la ficha de María QA Peña en otra pestaña' })).toHaveAttribute('href', '/clientes-busqueda/7')
+  await page.screenshot({ path: info.outputPath('fichas-parecidas.png'), fullPage: true })
+  await switchLanguage(page, 'en')
+  await expect(page.getByText('A similar record already exists')).toBeVisible()
+  await switchLanguage(page, 'es')
+  // Con otro celular, lo que se aceptó ya no vale: se compara de nuevo
+  await page.locator('#telefonoCelular').fill('997654321')
+  await page.getByRole('button', { name: 'Seguir con el registro' }).click()
+  await expect.poll(() => api.parecidos.consultas.length).toBe(2)
+  await expect(page.locator('#direccion-0-calle')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Seguir con el registro' }).click()
+  await expect(page.locator('#direccion-0-calle')).toBeVisible()
+  expect(api.parecidos.consultas).toEqual([
+    { nombres: 'María QA', apellidos: 'Peña', fechaNacimiento: '1992-01-15', telefonoCelular: '+593991234567', email: 'qa@example.invalid' },
+    { nombres: 'María QA', apellidos: 'Peña', fechaNacimiento: '1992-01-15', telefonoCelular: '+593997654321', email: 'qa@example.invalid' },
+  ])
   isolated(api)
 })

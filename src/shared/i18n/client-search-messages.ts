@@ -1,5 +1,5 @@
 export const clientSearchMessages = {
-  "Busca por documento, nombre, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.": "Search by document, name, email, status or registration branch and open the client record.",
+  "Busca por documento, nombre, teléfono, correo, estado o agencia de registro y abre la ficha del cliente que atiendes.": "Search by document, name, phone, email, status or registration branch and open the client record.",
   "Filtros de clientes": "Client filters",
   "Documento exacto": "Exact document",
   "Número anterior (entidad absorbida)": "Previous number (absorbed entity)",
@@ -41,7 +41,7 @@ export const clientSearchMessages = {
   "El nombre debe tener al menos 3 caracteres.": "The name must have at least 3 characters.",
   "Escribe el correo completo: la búsqueda por correo es exacta.": "Enter the complete email address: the email search requires an exact match.",
   "La agencia de registro tiene 3 dígitos.": "The registration branch has 3 digits.",
-  "Indica al menos un filtro: documento, nombre, correo, estado o agencia de registro.": "Enter at least one filter: document, name, email, status or registration branch.",
+  "Indica al menos un filtro: documento, nombre, teléfono, correo, estado o agencia de registro.": "Enter at least one filter: document, name, phone, email, status or registration branch.",
   "{total} cliente encontrado": "{total} client found",
   "{total} clientes encontrados": "{total} clients found",
   "Página {page} de {paginas} · {total} resultado": "Page {page} of {paginas} · {total} result",

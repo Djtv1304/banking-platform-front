@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Cliente } from '@/features/clientes/api/clientes.contract'
 import { GestionCliente } from '@/features/clientes/components/GestionCliente'
 
-const h = vi.hoisted(() => ({ funciones: [] as string[] }))
+const h = vi.hoisted(() => ({ funciones: [] as string[], roles: ['ASESOR'] }))
 
 vi.mock('@/shared/theme', () => ({ useThemeStore: vi.fn() }))
 vi.mock('@/features/auth', () => ({
   usePuedeFuncion: (funcion: string) => h.funciones.includes(funcion),
-  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: ['ASESOR'] } }),
+  useAuthStore: (selector: (estado: unknown) => unknown) => selector({ user: { roles: h.roles } }),
   usePermisos: () => [],
 }))
 vi.mock('@/features/clientes/components/HistorialCliente', () => ({ HistorialCliente: () => null }))
@@ -28,7 +28,7 @@ const render = (cliente: Partial<Cliente> = {}) => renderToStaticMarkup(
   </QueryClientProvider>,
 )
 
-beforeEach(() => { h.funciones = ['clientes.editar', 'clientes.cambiarEstado', 'clientes.verHistorial'] })
+beforeEach(() => { h.funciones = ['clientes.editar', 'clientes.cambiarEstado', 'clientes.verHistorial']; h.roles = ['ASESOR'] })
 
 describe('E5-04 / E5-07 · acciones visibles en la ficha', () => {
   it('muestra editar, historial y un botón por cada cambio de estado permitido', () => {
@@ -52,6 +52,13 @@ describe('E5-04 / E5-07 · acciones visibles en la ficha', () => {
     expect(html).not.toContain('Eliminar cliente')
     expect(html).not.toContain('Editar datos')
     expect(html).toContain('Ver historial')
+  })
+
+  it('la unión de fichas es del asesor, el supervisor y el administrador, y no de una ficha eliminada (CLI-I02)', () => {
+    expect(render()).toContain('Unir con otra ficha')
+    expect(render({ estado: 'Eliminado' })).not.toContain('Unir con otra ficha')
+    h.roles = ['CAJERO']
+    expect(render()).not.toContain('Unir con otra ficha')
   })
 
   it('sin la función de cambiar estado no aparecen los botones de estado', () => {

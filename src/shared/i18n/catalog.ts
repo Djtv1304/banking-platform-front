@@ -43,6 +43,7 @@ import { adminLocalizationMessages } from '@/shared/i18n/admin-localization-mess
 import { navigation } from '@/shared/i18n/navigation-messages'
 import { interfaceMessages } from '@/shared/i18n/interface-messages'
 import { registrationMessages } from '@/shared/i18n/registration-messages'
+import { clientMergeMessages } from '@/shared/i18n/client-merge-messages'
 import { clientSearchMessages } from '@/shared/i18n/client-search-messages'
 import { clientProfileMessages } from '@/shared/i18n/client-profile-messages'
 import { clientContactMessages } from '@/shared/i18n/client-contact-messages'
@@ -90,7 +91,7 @@ export const messageCatalogs = [
   agenciasLocalizationMessages,
   usuariosLocalizationMessages,
   adminWaveMessages, navigation, interfaceMessages, registrationMessages,
-  clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages, adminLocalizationMessages, commonLocalizationMessages, catalogLocalizationMessages,
+  clientMergeMessages, clientSearchMessages, clientProfileMessages, clientContactMessages, clientErrorMessages, securityMessages, adminLocalizationMessages, commonLocalizationMessages, catalogLocalizationMessages,
 ] as const
 
 export const english = {
@@ -133,7 +134,7 @@ export const english = {
   ...agenciasLocalizationMessages,
   ...usuariosLocalizationMessages,
   ...adminWaveMessages, ...navigation, ...interfaceMessages, ...registrationMessages,
-  ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages, ...adminLocalizationMessages, ...commonLocalizationMessages, ...catalogLocalizationMessages,
+  ...clientMergeMessages, ...clientSearchMessages, ...clientProfileMessages, ...clientContactMessages, ...clientErrorMessages, ...securityMessages, ...adminLocalizationMessages, ...commonLocalizationMessages, ...catalogLocalizationMessages,
 } as const
 
 export type Message = keyof typeof english
