@@ -8,7 +8,7 @@ import { z } from 'zod'
  *
  * Los consulta cualquier usuario autenticado. Errores ProblemDetails: 400 FECHA_INVALIDA y
  * 404 (FECHA_NO_ENCONTRADA o CALENDARIO_SIN_FECHA) cuando la fecha no está en el calendario.
- * Generar el calendario y los períodos todavía no existe en el backend: aquí solo hay consulta.
+ * El calendario de cada año se genera en `calendario-anual.contract.ts`.
  */
 
 const BASE = '/api/v1/contabilidad/fechas-contables'

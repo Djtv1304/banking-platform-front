@@ -13,6 +13,7 @@ export const NOMBRE_REGLA: Record<CodigoRegla, Message> = {
   LIMITE_SUPERADO: 'Bóveda o caja sobre su límite máximo',
   EXCEPCION_VENCIDA: 'Diferencia de cajero vencida sin resolver',
   POLIZA_POR_CADUCAR: 'Póliza por caducar',
+  CALENDARIO_POR_VENCER: 'Calendario contable por terminar',
 }
 
 const SIGNIFICADO_UMBRAL: Record<CodigoRegla, Message> = {
@@ -21,6 +22,7 @@ const SIGNIFICADO_UMBRAL: Record<CodigoRegla, Message> = {
   LIMITE_SUPERADO: '100 % = el límite máximo de la bóveda o caja. Avisa cuando el saldo supera ese porcentaje.',
   EXCEPCION_VENCIDA: 'Días que pasan desde que vence la diferencia hasta que se avisa.',
   POLIZA_POR_CADUCAR: 'Días antes de que caduque la póliza en que se avisa.',
+  CALENDARIO_POR_VENCER: 'Días antes de que termine el calendario en que se avisa.',
 }
 
 const conocida = (codigo: string): codigo is CodigoRegla => Object.hasOwn(NOMBRE_REGLA, codigo)

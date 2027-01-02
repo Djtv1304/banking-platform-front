@@ -3,6 +3,7 @@ import { Tabs } from 'radix-ui'
 import { toApiError } from '@/shared/api'
 import { Aviso, Button, Cargando } from '@/shared/ui'
 import { AprobacionEstados } from '@/features/contabilidad/components/AprobacionEstados'
+import { CalendarioAnual } from '@/features/contabilidad/components/CalendarioAnual'
 import { ConsultarFecha } from '@/features/contabilidad/components/ConsultarFecha'
 import { FechaVigente } from '@/features/contabilidad/components/FechaVigente'
 import { FeriadosAnio } from '@/features/contabilidad/components/FeriadosAnio'
@@ -56,7 +57,7 @@ export function FechaContablePage() {
             {t(etiqueta)}
           </Tabs.Trigger>)}
         </Tabs.List>
-        <Tabs.Content value="calendario" className="flex flex-col gap-6">{contenido}<ConsultarFecha /></Tabs.Content>
+        <Tabs.Content value="calendario" className="flex flex-col gap-6">{contenido}<CalendarioAnual /><ConsultarFecha /></Tabs.Content>
         <Tabs.Content value="diario"><CierreDiario /></Tabs.Content>
         <Tabs.Content value="mensual">{actual.data ? <CierreMensual fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
         <Tabs.Content value="seguro">{actual.data ? <CierreMensual seguro fechaContable={actual.data.fecha} /> : contenido}</Tabs.Content>
