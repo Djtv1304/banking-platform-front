@@ -82,5 +82,17 @@ export const catalogLocalizationMessages = {
   "No hay subproductos en esta página.": "There are no subproducts on this page.",
   "Cupo vigente": "Active limit",
   "Sin cupo vigente": "No active limit",
-  "Configurar motivos de cierre": "Configure closure reasons"
+  "Configurar motivos de cierre": "Configure closure reasons",
+  "Cargando tipos de transacción…": "Loading transaction types…",
+  "Crear tipo": "Create type",
+  "Crear tipo de transacción": "Create transaction type",
+  "Cuentas que lo admiten": "Accounts that allow it",
+  "De 3 a 30 letras, números o guiones bajos. Empieza con una letra.": "3 to 30 letters, numbers or underscores. Start with a letter.",
+  "Elige al menos un canal.": "Choose at least one channel.",
+  "Nace de": "Based on",
+  "No pudimos consultar los productos de cuenta.": "We could not load the account products.",
+  "Sin marcar ninguna, lo admiten todas.": "If none is selected, all of them allow it.",
+  "Tipos de transacción": "Transaction types",
+  "Todavía no hay tipos de transacción propios.": "There are no custom transaction types yet.",
+  "Usa la autorización, los límites y el asiento contable del depósito o del retiro del que nace.": "It uses the authorization, limits and accounting entry of the deposit or withdrawal it is based on.",
 } as const

@@ -116,6 +116,8 @@ export interface FilaTransaccion {
   fechaHora: string
   comprobante: string
   tipo: string
+  /** Tipo propio de la cooperativa (PAR-I04) */
+  nombreTipoPropio: string | null
   idCuenta: number | null
   /** Número que se pidió en un rechazo sin cuenta */
   cuentaSolicitada: number | null
@@ -133,6 +135,7 @@ export function filaTransaccion(item: ItemTransaccion): FilaTransaccion {
       fechaHora: item.fechaHoraSistema,
       comprobante: '—',
       tipo: item.tipoTransaccion,
+      nombreTipoPropio: null,
       idCuenta: null,
       cuentaSolicitada: item.cuentaSolicitada,
       idAgencia: item.idAgencia,
@@ -147,6 +150,7 @@ export function filaTransaccion(item: ItemTransaccion): FilaTransaccion {
     fechaHora: item.fechaHoraSistema ?? '',
     comprobante: item.numeroComprobante ?? '—',
     tipo: item.tipoTransaccion ?? '',
+    nombreTipoPropio: item.nombreTipoPropio ?? null,
     idCuenta: item.idCuenta ?? null,
     cuentaSolicitada: null,
     idAgencia: item.idAgencia ?? '',

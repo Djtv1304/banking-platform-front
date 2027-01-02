@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import { mensajeErrorRedencion, mensajeErrorRetiro, registrarRetiro } from '@/features/caja/api/caja.api'
 import type { ComprobanteRetiro, PrevalidacionRetiro, Retiro } from '@/features/caja/api/retiro.contract'
 import { CierreEnvio } from '@/features/caja/components/CierreEnvio'
+import { DatoTipoPropio } from '@/features/caja/components/SelectorTipoPropio'
 import { useEnvioVentanilla } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import type { Cuenta } from '@/features/cuenta'
@@ -45,6 +46,7 @@ export function ConfirmacionRetiro({ idJornada, cuenta, retiro, presentante, pre
         {envio.solicitud ? (redencion ? t('Solicitud de pago de redención') : t('Solicitud de retiro')) : (redencion ? t('Confirmar pago de redención') : t('Confirmar retiro'))}
       </h2>
       <dl className="grid gap-4 sm:grid-cols-2">
+        <DatoTipoPropio idCuenta={cuenta.idCuenta} codigo={retiro.codigoTipoPropio} />
         <div>
           <dt className="text-sm text-muted-foreground">{t("Cuenta")}</dt>
           <dd className="font-semibold text-heading">{cuenta.numeroCuenta}</dd>

@@ -137,6 +137,7 @@ function FlujoDeposito({ idJornada, aporte }: { idJornada: number; aporte: boole
               key={cuenta.idCuenta}
               idJornada={idJornada}
               cuenta={cuenta}
+              conTipoPropio
               alRevisar={(datos, previsto, quien) => revisar(cuenta, datos, previsto, quien)}
             />
           ))}

@@ -52,7 +52,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
       <Dato etiqueta={t('Estado')}>
         <InsigniaEstado tono={tonoEstado(trx.estado)}>{etiquetaCodigo(trx.estado, idioma)}</InsigniaEstado>
       </Dato>
-      <Dato etiqueta={t('Tipo')}>{etiquetaTipo(trx.tipoTransaccion, idioma)}</Dato>
+      <Dato etiqueta={t('Tipo')}>{trx.nombreTipoPropio ? `${trx.nombreTipoPropio} (${etiquetaTipo(trx.tipoTransaccion, idioma)})` : etiquetaTipo(trx.tipoTransaccion, idioma)}</Dato>
       <Dato etiqueta={t('Operación')}>{etiquetaCodigo(trx.tipoOperacion, idioma)}</Dato>
       <Dato etiqueta={t('Fecha y hora')}>{formatearFechaHora(trx.fechaHoraSistema, idioma)}</Dato>
       <Dato etiqueta={t('Comprobante')}>{trx.numeroComprobante ?? '—'}</Dato>

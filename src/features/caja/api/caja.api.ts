@@ -56,6 +56,7 @@ import {
 } from '@/features/caja/api/caja.contract'
 import { formatearMonto } from '@/features/caja/lib/formato'
 import { cuentaDestinoSchema, operacionPendienteSchema, type Transferencia } from '@/features/caja/api/transferencia.contract'
+import { tiposPropiosCuentaSchema } from '@/features/caja/api/tipos-propios.contract'
 import { reversoEndpoint, solicitudReversoSchema, type SolicitudReverso } from '@/features/caja/api/reverso.contract'
 
 const RESPUESTA_INVALIDA = 'No pudimos leer la respuesta del servidor. Inténtalo más tarde.'
@@ -96,6 +97,11 @@ export const registrarAporte = (idJornada: number, aporte: Deposito) =>
 export async function obtenerCertificadosVentanilla(idCuenta: number, signal?: AbortSignal) {
   const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.certificados(idCuenta), { signal })
   return validar(certificadosVentanillaSchema, data, status)
+}
+
+export async function listarTiposPropiosCuenta(idCuenta: number, signal?: AbortSignal) {
+  const { data, status } = await apiClient.get<unknown>(CAJA_ENDPOINTS.tiposPropios(idCuenta), { signal })
+  return validar(tiposPropiosCuentaSchema, data, status)
 }
 
 /** E7-04 · El backend calcula comisión, total y disponible; con fondos o efectivo insuficientes responde 422/409 */
@@ -509,6 +515,10 @@ const MENSAJES_CODIGO: Record<string, string> = {
   JORNADA_CANCELADA: 'Tu jornada fue cancelada. Actualiza la pantalla.',
   JORNADA_YA_CERRADA: 'Tu jornada ya está cerrada. Actualiza la pantalla.',
   LIMITE_EFECTIVO_CAJA_EXCEDIDO: 'Con esta dotación la ventanilla pasaría su límite de efectivo. Recházala o pide al cajero un monto menor.',
+  // Tipos de transacción propios (PAR-I04)
+  TIPO_PROPIO_NO_DISPONIBLE: 'Ese tipo de transacción ya no está disponible. Elige otro.',
+  TIPO_PROPIO_NO_PERMITIDO_EN_CANAL: 'Ese tipo de transacción ya no se usa en ventanilla. Elige otro.',
+  TIPO_PROPIO_NO_ADMITE_PRODUCTO: 'Esta cuenta no admite ese tipo de transacción. Elige otro.',
 }
 
 function traducirMensajePropio(mensaje: string, language: Language) {
@@ -677,6 +687,9 @@ const CAUSAS_FALLIDA: Record<string, string> = {
   DECLARACION_ORIGEN_FONDOS_REQUERIDA: 'Mientras se aprobaba la solicitud, el monto pasó a exigir una declaración de origen de fondos.',
   PERSONA_NO_AUTORIZADA: 'Quien entrega el efectivo dejó de ser un autorizado vigente mientras se aprobaba la solicitud.',
   DOCUMENTO_NO_VIGENTE: 'El documento de quien entrega el efectivo dejó de estar vigente mientras se aprobaba la solicitud. Actualízalo en Clientes.',
+  TIPO_PROPIO_NO_DISPONIBLE: 'Mientras se aprobaba la solicitud, el tipo de transacción elegido dejó de estar disponible para la cuenta.',
+  TIPO_PROPIO_NO_PERMITIDO_EN_CANAL: 'Mientras se aprobaba la solicitud, el tipo de transacción elegido dejó de estar disponible para la cuenta.',
+  TIPO_PROPIO_NO_ADMITE_PRODUCTO: 'Mientras se aprobaba la solicitud, el tipo de transacción elegido dejó de estar disponible para la cuenta.',
 }
 
 /**

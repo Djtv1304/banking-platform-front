@@ -112,7 +112,7 @@ export function TransaccionesPage() {
         ),
       csv: (f) => f.comprobante,
     },
-    { id: 'tipo', titulo: t('Tipo'), celda: (f) => etiquetaTipo(f.tipo, idioma), csv: (f) => f.tipo },
+    { id: 'tipo', titulo: t('Tipo'), celda: (f) => f.nombreTipoPropio ?? etiquetaTipo(f.tipo, idioma), csv: (f) => f.nombreTipoPropio ?? f.tipo },
     {
       id: 'cuenta',
       titulo: t('Cuenta'),

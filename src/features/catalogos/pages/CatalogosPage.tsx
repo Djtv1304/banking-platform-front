@@ -18,6 +18,7 @@ import { ImportarCiiu } from '@/features/catalogos/components/ImportarCiiu'
 import { ImportarGeografia } from '@/features/catalogos/components/ImportarGeografia'
 import { TablaCatalogo, type ConfirmacionCatalogo } from '@/features/catalogos/components/TablaCatalogo'
 import { presentarConfirmacion } from '@/features/catalogos/lib/confirmacion'
+import { TiposPropios } from '@/features/catalogos/components/TiposPropios'
 import { TiposDocumentoCatalogo } from '@/features/catalogos/components/TiposDocumentoCatalogo'
 import { useActividadesEconomicas, useCatalogosAdministrables } from '@/features/catalogos/hooks/useCatalogos'
 import { mensajeErrorCatalogoLocalizado } from '@/features/catalogos/lib/mensajes'
@@ -85,6 +86,7 @@ export function CatalogosPage() {
             <Button variant="ghost" type="button" onClick={() => elegir('tipos-documento')}>{t('Tipos de documento')}</Button>
             {consultar && <Button variant="ghost" type="button" onClick={() => elegir('geografia-ecuador')}>{t('Cantones y parroquias')}</Button>}
             {consultar && <Button variant="ghost" type="button" onClick={() => elegir('propios')}>{t('Catálogos propios')}</Button>}
+            {consultar && <Button variant="ghost" type="button" onClick={() => elegir('tipos-transaccion')}>{t('Tipos de transacción')}</Button>}
             {consultar && <Button variant="ghost" type="button" onClick={() => elegir('oficiales')}>{tKnown('Catálogos oficiales')}</Button>}
             {catalogos.data.map((c) => (
               <button
@@ -107,6 +109,7 @@ export function CatalogosPage() {
             {clave === 'tipos-documento' && <TiposDocumentoCatalogo crear={crear && esPlataforma} editar={editar && esPlataforma} />}
             {clave === 'geografia-ecuador' && consultar && <GeografiaEcuador />}
             {clave === 'propios' && consultar && <CatalogosPropios puedeEditar={crear} />}
+            {clave === 'tipos-transaccion' && consultar && <TiposPropios puedeCrear={crear} puedeEditar={editar} />}
             {clave === 'oficiales' && consultar && <CatalogosOficiales puedePublicar={crear && esPlataforma} />}
             {clave === 'geografia-ecuador' && crear && publicadorCiiu && <ImportarGeografia key={publicadorCiiu} />}
             {clave === 'actividades-economicas' && crear && publicadorCiiu && <ImportarCiiu key={publicadorCiiu} />}

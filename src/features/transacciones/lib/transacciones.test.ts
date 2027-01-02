@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ApiError } from '@/shared/api'
-import { paginaTransaccionesSchema } from '@/features/transacciones/api/transacciones.contract'
+import { paginaTransaccionesSchema, type ItemTransaccion } from '@/features/transacciones/api/transacciones.contract'
 import {
   admiteReverso,
   alternarOrden,
@@ -105,6 +105,11 @@ describe('filas de la lista', () => {
     const [trx, rechazo] = pagina.items.map(filaTransaccion)
     expect(trx).toMatchObject({ clave: 'trx-41', idTransaccion: 41, comprobante: 'CMP-000041', idCuenta: 7, cuentaSolicitada: null, monto: 125.5 })
     expect(rechazo).toMatchObject({ clave: 'rechazo-5', idTransaccion: null, comprobante: '—', idCuenta: null, cuentaSolicitada: 999, estado: 'Rechazada' })
+  })
+
+  it('lleva el nombre del tipo propio a la fila', () => {
+    expect(filaTransaccion({ ...TRANSACCION, nombreTipoPropio: 'Ahorro navideño' } as ItemTransaccion).nombreTipoPropio).toBe('Ahorro navideño')
+    expect(filaTransaccion(TRANSACCION as ItemTransaccion).nombreTipoPropio).toBeNull()
   })
 
   it('nombra los tipos y colorea los estados', () => {

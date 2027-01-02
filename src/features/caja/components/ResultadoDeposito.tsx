@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { etiquetaValor } from '@/features/boveda'
 import { mensajeErrorDeposito, registrarSeriesDeposito } from '@/features/caja/api/caja.api'
 import { AvisoExcedente } from '@/features/caja/components/AvisoExcedente'
+import { NombreTipoPropio } from '@/features/caja/components/SelectorTipoPropio'
 import { BotonComprobante } from '@/features/caja/components/BotonComprobante'
 import { CampoSeriesBilletes } from '@/features/caja/components/CampoSeriesBilletes'
 import type { PiezaDotacion } from '@/features/caja/api/caja.contract'
@@ -103,6 +104,7 @@ export function ResultadoDeposito({
     <section className="grid gap-5 rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="deposito-comprobante">
       <h2 ref={titulo} tabIndex={-1} id="deposito-comprobante" className="text-xl font-semibold text-heading">{aporte ? t("Aporte registrado") : t("Depósito registrado")}</h2>
       <dl className="grid gap-4 sm:grid-cols-2">
+        <NombreTipoPropio nombre={comprobante.nombreTipoPropio} />
         <div>
           <dt className="text-sm text-muted-foreground">{t("Número de comprobante")}</dt>
           <dd className="font-semibold text-heading">{comprobante.numeroComprobante}</dd>

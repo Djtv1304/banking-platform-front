@@ -1,6 +1,6 @@
 import { localizarValidacionCaja } from '@/features/caja/lib/localizacion'
 import { useTranslate, useLanguage } from '@/shared/i18n/use-translate'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Controller, useForm, useWatch } from 'react-hook-form'
@@ -13,6 +13,7 @@ import { depositoInicial, formularioDepositoSchema, nombreDepositante, rechazoEn
 import type { Presentante } from '@/features/caja/lib/retiro'
 import { Campo, CamposDocumento, SeccionDesglose, SelectCampo } from '@/features/caja/components/OperacionVentanilla'
 import { ConPresentantes, OpcionesPresentantes } from '@/features/caja/components/PresentantesCuenta'
+import { SelectorTipoPropio } from '@/features/caja/components/SelectorTipoPropio'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import type { Cuenta } from '@/features/cuenta'
 import { toApiError } from '@/shared/api'
@@ -23,6 +24,8 @@ interface Props {
   cuenta: Cuenta
   /** E7-10 · Límites del aporte a certificados; se prevalida como `Aporte_Certificado` */
   aporte?: LimitesAporte
+  /** PAR-I04 · Deja elegir un tipo propio; el aporte y el cobro de crédito no lo admiten */
+  conTipoPropio?: boolean
   /** `quien` es el nombre de quien entrega el efectivo, para el resumen */
   alRevisar: (datos: DatosDeposito, prevalidacion: PrevalidacionDeposito, quien: string) => void
 }
@@ -50,6 +53,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
     defaultValues: depositoInicial(cuenta),
     resolver: zodResolver(formularioDepositoSchema(cuenta, presentantes, valores, props.aporte)),
   })
+  const [tipoPropio, setTipoPropio] = useState('')
   const persona = useWatch({ control, name: 'persona' })
   const tercero = persona === TERCERO
   const cantidades = useWatch({ control, name: 'cantidades' }) ?? {}
@@ -64,7 +68,8 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
   useEffect(() => {
     if (rechazoCampo && !revisar.isPending) setFocus(rechazoCampo.campo)
   }, [rechazoCampo, revisar.isPending, setFocus])
-  const enviar = handleSubmit((datos) => {
+  const enviar = handleSubmit((campos) => {
+    const datos: DatosDeposito = tipoPropio ? { ...campos, codigoTipoPropio: tipoPropio } : campos
     revisar.mutate(datos, {
       onSuccess: (previsto) => props.alRevisar(datos, previsto, nombreDepositante(datos.depositante, presentantes)),
       onError: (error) => {
@@ -80,6 +85,7 @@ function Formulario(props: Props & { presentantes: readonly Presentante[] }) {
         <div className="grid items-start gap-6 lg:grid-cols-2">
           <div className="grid gap-5">
             <h2 className="text-lg font-semibold text-heading">{props.aporte ? t('Datos del aporte') : t('Datos del depósito')}</h2>
+            {props.conTipoPropio && <SelectorTipoPropio id="deposito-tipo-propio" idCuenta={cuenta.idCuenta} base="Deposito" valor={tipoPropio} alCambiar={setTipoPropio} />}
             <Controller
               name="monto"
               control={control}
