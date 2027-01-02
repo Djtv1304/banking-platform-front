@@ -10,7 +10,7 @@ import { z } from 'zod'
 export const ROLES_TODAS: readonly string[] = ['ADMIN', 'SUPERVISOR']
 export const ROLES_EDITAR_REGLAS: readonly string[] = ['ADMIN']
 
-export const CODIGOS_REGLA = ['SALDO_NEGATIVO', 'SALDO_BOVEDA_BAJO', 'LIMITE_SUPERADO', 'EXCEPCION_VENCIDA', 'POLIZA_POR_CADUCAR'] as const
+export const CODIGOS_REGLA = ['SALDO_NEGATIVO', 'SALDO_BOVEDA_BAJO', 'LIMITE_SUPERADO', 'EXCEPCION_VENCIDA', 'POLIZA_POR_CADUCAR', 'CALENDARIO_POR_VENCER'] as const
 export type CodigoRegla = (typeof CODIGOS_REGLA)[number]
 
 export const ESTADOS_ALERTA_GESTION = ['Pendiente', 'EnAtencion', 'Atendida'] as const
