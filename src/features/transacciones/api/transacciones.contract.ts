@@ -162,11 +162,14 @@ const reversoRecibidoSchema = z.object({
   estado: z.string(),
   fechaHoraSistema: z.string(),
   motivo: texto,
+  /** PAR-I05 · Solo si es anterior a su fecha contable */
+  fechaValor: texto,
 })
 
 export const transaccionDetalleSchema = transaccionSchema.extend({
   /** Solo si esta transacción es un reverso */
   motivoReverso: texto,
+  fechaValor: texto,
   movimientosCuenta: z.array(movimientoCuentaSchema).default([]),
   movimientosCaja: z.array(movimientoCajaSchema).default([]),
   comisiones: z.array(comisionSchema).default([]),

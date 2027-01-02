@@ -115,6 +115,7 @@ export function SeccionesDetalle({ trx, verCuenta, verAsiento, verAprobacion, on
             </Dato>
             <Dato etiqueta={t('Fecha y hora')}>{formatearFechaHora(trx.reverso.fechaHoraSistema, idioma)}</Dato>
             <Dato etiqueta={t('Comprobante')}>{trx.reverso.numeroComprobante ?? '—'}</Dato>
+            {trx.reverso.fechaValor && <Dato etiqueta={t('Fecha valor')}>{formatearFecha(trx.reverso.fechaValor, idioma)}</Dato>}
             {trx.reverso.motivo && <Dato etiqueta={t('Motivo')}>{trx.reverso.motivo}</Dato>}
           </dl>
         </Seccion>
