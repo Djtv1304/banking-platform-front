@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { FILTRO_REQUERIDO } from '@/features/clientes/api/clientes.contract'
-import { armarBusqueda, FILTROS_INICIALES } from '@/features/clientes/lib/consulta'
+import { armarBusqueda, FILTROS_INICIALES, formatearFecha } from '@/features/clientes/lib/consulta'
 
 describe('E5-05 · armarBusqueda', () => {
   it('sin filtro (o solo con tipo) no hay búsqueda y se avisa', () => {
@@ -24,5 +24,18 @@ describe('E5-05 · armarBusqueda', () => {
 
   it('avisa si el nombre tiene menos de 3 letras', () => {
     expect(armarBusqueda({ ...FILTROS_INICIALES, nombre: 'pe' }, 1).aviso).toContain('al menos 3')
+  })
+})
+
+describe('formatearFecha', () => {
+  it('muestra el día de Ecuador de un instante en UTC, con zona o sin ella', () => {
+    expect(formatearFecha('2027-01-02T01:16:00.123456')).toBe('1 de enero de 2027')
+    expect(formatearFecha('2027-01-02T01:16:00Z')).toBe('1 de enero de 2027')
+    expect(formatearFecha('2027-01-02T05:00:00Z', 'en-US')).toBe('January 2, 2027')
+  })
+
+  it('un día sin hora no se mueve y lo ilegible queda igual', () => {
+    expect(formatearFecha('1990-01-15')).toBe('15 de enero de 1990')
+    expect(formatearFecha('Tres de enero')).toBe('Tres de enero')
   })
 })
