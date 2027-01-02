@@ -54,6 +54,8 @@ export const transaccionSchema = z.object({
   registroUnico: texto,
   tipoOperacion: texto,
   tipoTransaccion: texto,
+  /** PAR-I04 · Nombre del tipo propio con que se registró */
+  nombreTipoPropio: texto,
   idCuenta: entero,
   idCuentaDestino: entero,
   idTarjeta: entero,
