@@ -137,8 +137,17 @@ const FORMATO_FECHA = {
   'en-US': new Intl.DateTimeFormat('en-US', { dateStyle: 'long' }),
 }
 
+const DIA_ECUADOR = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Guayaquil' })
+
+/** Un `YYYY-MM-DD` ya es un día; un datetime del API es un instante en UTC y su día es el de Ecuador */
+function diaDe(valor: string) {
+  if (!valor.includes('T')) return valor
+  const instante = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(valor) ? valor : `${valor}Z`)
+  return Number.isNaN(instante.getTime()) ? valor : DIA_ECUADOR.format(instante)
+}
+
 /** `YYYY-MM-DD` (o un datetime ISO) → «12 de mayo de 1990»; si no se puede leer, el texto original */
 export function formatearFecha(valor: string, locale: keyof typeof FORMATO_FECHA = 'es-EC') {
-  const fecha = new Date(`${valor.slice(0, 10)}T00:00:00`)
+  const fecha = new Date(`${diaDe(valor).slice(0, 10)}T00:00:00`)
   return Number.isNaN(fecha.getTime()) ? valor : FORMATO_FECHA[locale].format(fecha)
 }
