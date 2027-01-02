@@ -3,7 +3,7 @@ import { useLanguage, useTranslate } from '@/shared/i18n/use-translate'
 import { ErrorApi } from '@/shared/ui/error-api'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 
@@ -12,6 +12,8 @@ import { toApiError } from '@/shared/api'
 import { mensajeErrorReverso, solicitarReverso } from '@/features/caja/api/caja.api'
 import { useAuthStore } from '@/features/auth'
 import { consultarMotivosReverso, MOTIVO_REVERSO_MAX, type EfectivoReverso, type SolicitudReverso as Solicitud } from '@/features/caja/api/reverso.contract'
+import { consultarVistaPreviaReverso } from '@/features/caja/api/reverso-vista.contract'
+import { VistaPreviaReverso } from '@/features/caja/components/VistaPreviaReverso'
 import { Campo, SeccionDesglose } from '@/features/caja/components/OperacionVentanilla'
 import { useValoresDenominaciones } from '@/features/caja/hooks/useOperacionVentanilla'
 import { formatearMonto } from '@/features/caja/lib/formato'
@@ -26,6 +28,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Input,
   Textarea,
 } from '@/shared/ui'
 
@@ -119,6 +122,21 @@ function FormularioReverso({
     gcTime: 0,
     retry: false,
   })
+  // La primera consulta, sin fecha, trae los días que se pueden elegir.
+  const [dias, setDias] = useState<{ desde: string; hasta: string }>()
+  const [elegida, setElegida] = useState<string>()
+  const fechaValor = elegida && elegida !== dias?.hasta ? elegida : undefined
+  const fueraDeRango = Boolean(dias && fechaValor && (fechaValor < dias.desde || fechaValor > dias.hasta))
+  const vista = useQuery({
+    queryKey: ['transacciones', 'reverso-vista-previa', usuario?.idOrganizacion, usuario?.idUsuario, idTransaccion, fechaValor],
+    queryFn: ({ signal }) => consultarVistaPreviaReverso(idTransaccion, fechaValor, signal),
+    enabled: Boolean(usuario?.idOrganizacion) && !fueraDeRango && idSolicitud === undefined,
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+    retry: false,
+  })
+  if (!dias && vista.data) setDias({ desde: vista.data.fechaOperacion, hasta: vista.data.fechaContable })
+  const sinVistaPrevia = fechaValor !== undefined && (fueraDeRango || !vista.isSuccess || vista.isPlaceholderData)
   const { register, control, handleSubmit, setValue, formState: { errors } } = useForm({
     defaultValues: REVERSO_VACIO,
     resolver: zodResolver(formularioReversoSchema(monto, efectivo, valores)),
@@ -154,11 +172,14 @@ function FormularioReverso({
   }
 
   const enviar = handleSubmit((solicitud) => {
-    if (!solicitar.isPending) solicitar.mutate(
-      codigoMotivo ? { ...solicitud, codigoMotivo } : solicitud,
-    )
+    if (!solicitar.isPending && !sinVistaPrevia) solicitar.mutate({
+      ...solicitud,
+      ...(codigoMotivo && { codigoMotivo }),
+      ...(fechaValor && { fechaValor }),
+    })
   })
   const idMotivo = `reverso-motivo-${idTransaccion}`
+  const idFechaValor = `reverso-fecha-valor-${idTransaccion}`
   return (
     <form noValidate aria-busy={solicitar.isPending} onSubmit={enviar} className="grid gap-5">
       <fieldset disabled={solicitar.isPending} className="grid min-w-0 gap-5">
@@ -194,6 +215,23 @@ function FormularioReverso({
             {...register('motivo')}
           />
         </Campo>
+        {dias && dias.desde < dias.hasta && (
+          <Campo id={idFechaValor} etiqueta={t('Fecha valor')} error={fueraDeRango ? t('La fecha valor va desde el día de la operación hasta hoy.') : undefined}>
+            <Input
+              id={idFechaValor}
+              type="date"
+              className="w-fit"
+              min={dias.desde}
+              max={dias.hasta}
+              value={elegida ?? dias.hasta}
+              aria-invalid={fueraDeRango}
+              aria-describedby={fueraDeRango ? `${idFechaValor}-error` : undefined}
+              onChange={(evento) => setElegida(evento.target.value)}
+            />
+          </Campo>
+        )}
+        {vista.data && !vista.isError && !fueraDeRango && <VistaPreviaReverso vista={vista.data} />}
+        {fechaValor && !fueraDeRango && vista.isError && <ErrorApi error={vista.error} mensaje={mensajeErrorReverso(vista.error, language)} />}
         {efectivo === 'ninguna' ? (
           <p className="text-sm text-muted-foreground">{t("La transferencia se reversa entre las cuentas, sin efectivo.")}</p>
         ) : (
@@ -213,7 +251,7 @@ function FormularioReverso({
         <Button type="button" variant="ghost" disabled={solicitar.isPending} onClick={cerrar}>
           {t("Cancelar")}
         </Button>
-        <Button type="submit" variant="destructive" disabled={solicitar.isPending || (efectivo !== 'ninguna' && !catalogo.data?.length)}>
+        <Button type="submit" variant="destructive" disabled={solicitar.isPending || sinVistaPrevia || (efectivo !== 'ninguna' && !catalogo.data?.length)}>
           {solicitar.isPending ? t("Enviando…") : t("Solicitar reverso")}
         </Button>
       </DialogFooter>

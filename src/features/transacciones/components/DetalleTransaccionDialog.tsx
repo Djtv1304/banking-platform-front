@@ -9,7 +9,7 @@ import { TIPO_PAGO_CREDITO, type Transaccion, type TransaccionDetalle } from '@/
 import { ReversoTransaccion } from '@/features/transacciones/components/ReversoTransaccion'
 import { Dato, SeccionesDetalle, type SeccionesDetalleProps } from '@/features/transacciones/components/SeccionesDetalle'
 import { useTransaccion } from '@/features/transacciones/hooks/useTransacciones'
-import { admiteReverso, etiquetaCodigo, etiquetaTipo, formatearDinero, formatearFechaHora, mensajeError, resumenImpresiones, tonoEstado } from '@/features/transacciones/lib/transacciones'
+import { admiteReverso, etiquetaCodigo, etiquetaTipo, formatearDinero, formatearFecha, formatearFechaHora, mensajeError, resumenImpresiones, tonoEstado } from '@/features/transacciones/lib/transacciones'
 
 interface DetalleTransaccionDialogProps extends Pick<SeccionesDetalleProps, 'verAsiento' | 'verAprobacion'> {
   idTransaccion: number | null
@@ -72,6 +72,7 @@ export function DetalleTransaccionDialog({ idTransaccion, nombreAgencia, nombreC
         </Dato>
       )}
       {trx.motivoReverso && <Dato etiqueta={t('Motivo del reverso')}>{trx.motivoReverso}</Dato>}
+      {trx.fechaValor && <Dato etiqueta={t('Fecha valor')}>{formatearFecha(trx.fechaValor, idioma)}</Dato>}
     </dl>
     )
   }

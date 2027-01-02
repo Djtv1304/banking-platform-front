@@ -74,6 +74,11 @@ describe('reverso de transacción (E7-08)', () => {
     expect(presentacionReverso.valor('tipoTransaccion', 'Deposito')).toBe('Depósito')
     expect(presentacionReverso.valor('monto', '60.00')?.replace(/\s/g, '')).toBe('$60,00')
     expect(presentacionReverso.valor('motivo', 'Error de digitación')).toBeUndefined()
+    expect(presentacionReverso.campo('fechaValor')).toBe('Fecha valor')
+    expect(presentacionReverso.valor('fechaValor', '2026-12-28')).toBe('28 de diciembre de 2026')
+    expect(presentacionReverso.valor('fechaValor', '—')).toBeUndefined()
+    expect(presentacionReverso.campo('ajusteInteres')).toBe('Ajuste de interés')
+    expect(presentacionReverso.valor('ajusteInteres', '-0.05')?.replace(/\s/g, '')).toBe('$-0,05')
   })
 
   it('separa el desglose para su tabla y suma en centavos', () => {

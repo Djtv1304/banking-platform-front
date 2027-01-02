@@ -2,7 +2,7 @@ import { translate, type Message, type MessageValues } from '@/shared/i18n/catal
 import type { Solicitud } from '@/features/aprobaciones/api/aprobaciones.contract'
 import { z } from 'zod'
 
-import { formatCurrency } from '@/shared/i18n/formats'
+import { formatCurrency, formatDate } from '@/shared/i18n/formats'
 import { etiquetaTipo } from '@/shared/lib/tipos-transaccion'
 import { objetivoAutorizacion } from '@/shared/i18n/objetivo-autorizacion'
 import { nombreCampo } from '@/shared/ui/comparador-cambios'
@@ -272,6 +272,7 @@ export function objetivoLimiteOperacion(despues: Record<string, unknown>, nuevo:
  * el desglose; las solicitudes anteriores no los traen. No incluye datos del cliente.
  */
 const MONTO = /^\d+(\.\d+)?$/
+const FECHA = /^\d{4}-\d{2}-\d{2}$/
 const camposReverso: Record<string, string> = {
   estado: 'Estado de la transacción',
   jornadaSolicitante: 'Jornada de caja de quien lo solicita',
@@ -279,13 +280,17 @@ const camposReverso: Record<string, string> = {
   tipoTransaccion: 'Operación que se reversa',
   numeroComprobante: 'Comprobante original',
   monto: 'Monto',
+  fechaValor: 'Fecha valor',
+  ajusteInteres: 'Ajuste de interés',
 }
 
 export const presentacionReverso = {
   campo: (clave: string) => camposReverso[clave] ?? nombreCampo(clave),
   valor: (clave: string, valor: string) => {
     if (clave === 'tipoTransaccion') return etiquetaTipo(valor)
-    return clave === 'monto' && MONTO.test(valor) ? formatCurrency('es', Number(valor), 'USD') : undefined
+    if (clave === 'fechaValor') return FECHA.test(valor) ? formatDate('es', valor) : undefined
+    const importe = clave === 'ajusteInteres' ? valor.replace(/^-/, '') : clave === 'monto' ? valor : ''
+    return MONTO.test(importe) ? formatCurrency('es', Number(valor), 'USD') : undefined
   },
 }
 

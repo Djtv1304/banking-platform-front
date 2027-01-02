@@ -28,6 +28,8 @@ export const solicitudReversoSchema = z.object({
   motivo: z.string().trim().min(1).max(MOTIVO_REVERSO_MAX),
   codigoMotivo: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,47}$/).optional(),
   desglose: z.array(piezaDotacionSchema).min(1).max(DENOMINACIONES_MAXIMAS).optional(),
+  /** PAR-I05 · Desde qué día deja de contar la operación; sin ella, desde hoy */
+  fechaValor: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 })
 export type SolicitudReverso = z.infer<typeof solicitudReversoSchema>
 
